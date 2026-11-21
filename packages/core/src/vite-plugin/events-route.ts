@@ -163,7 +163,9 @@ import {
   buildChangeEventStream,
   enforceRouteLimits,
   eventStreamCapacityExceededResponse,
+  eventStreamStartFailedResponse,
   getRequestTenantContext,
+  resolveChangeEventStartCursor,
   resolveDispatchTenantScope,
   tryReserveChangeEventSubscriberSlot,
 } from '@happyvertical/smrt-core';
@@ -194,9 +196,17 @@ function requireRouteAuth(locals: unknown): void {
   }
 }
 
+// A client whose previous response gave it no start reconnects with this
+// Last-Event-ID (core's eventStreamStartFailedResponse sets it): it opens
+// live-forward and resyncs first, so it reloads its state after the start.
+function reconnectsWithoutStart(request: Request): boolean {
+  return request.headers.get('Last-Event-ID')?.trim() === 'resync';
+}
+
 // Last-Event-ID (auto-reconnect) takes precedence over ?since=; default is
 // live-forward only (no catch-up replay).
 function parseCursor(request: Request, url: URL): number | null {
+  if (reconnectsWithoutStart(request)) return null;
   const lastEventId = request.headers.get('Last-Event-ID');
   if (lastEventId !== null && lastEventId.trim() !== '') {
     const n = Number(lastEventId);
@@ -245,11 +255,29 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
   if (!releaseSubscriberSlot) {
     return eventStreamCapacityExceededResponse();
   }
+  // The start is fixed before the response (live-forward: the head sampled
+  // now), so a client that sees the response misses nothing committed after.
+  // A start that cannot be resolved answers with a retryable stream, so the
+  // client reconnects instead of giving up on live events.
+  let startCursor: number;
+  try {
+    startCursor = await resolveChangeEventStartCursor(collection.db, cursor);
+  } catch (startError) {
+    releaseSubscriberSlot();
+    return eventStreamStartFailedResponse(startError);
+  }
+  // The client may have gone while the start was resolved: build nothing it
+  // would never cancel.
+  if (request.signal?.aborted) {
+    releaseSubscriberSlot();
+    return eventStreamStartFailedResponse();
+  }
   return new Response(
     buildChangeEventStream(collection.db, {
-      cursor,
+      cursor: startCursor,
       tenantScope,
       manifestHash: MANIFEST_HASH,
+      resyncOnOpen: reconnectsWithoutStart(request),
       releaseSubscriberSlot,
       locals,
       request,

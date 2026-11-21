@@ -213,3 +213,11 @@ migration diff, OpenAPI, MCP output, config/registration files, and deployment
 SQL remain unchanged. The permanent test still hashes unmodified output bytes;
 no capture gate or normalization was added. Executable emitted-route policy
 suites and real packed production SSR additionally validate the new imports.
+
+### Fixed `_events` start (#5291)
+
+The `_events` route of both cases changed on purpose: the handler resolves its
+start with `resolveChangeEventStartCursor` before it responds, answers a start
+it cannot resolve with `eventStreamStartFailedResponse`, and reads
+`Last-Event-ID: resync`. Two digests were replaced by hand; every other digest
+is unchanged.
