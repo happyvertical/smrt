@@ -2323,6 +2323,11 @@ the opt-in. SQLite only; the coordinator throws for PostgreSQL, so a deployed
 database still needs `smrt db:migrate`. Tables of models not yet enabled are not
 covered by the acceptance; activation migrates them before publishing them.
 
+What such a database gives up, because no whole-schema run ever happens on it:
+declared retirements are not applied, the removed-package comparison is not made,
+and a change on a build table that does more than add is never applied (boot
+fails with the stop, and this app has no other step that would apply it).
+
 Wait mode is opt-in (#5530) and the default stays fail-fast. For a workload
 that starts while another workload's init container migrates, pass
 `assertDatabaseMigratedForBuild(db, { wait: { timeoutMs, initialDelayMs?, maxDelayMs? } })`

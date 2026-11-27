@@ -661,6 +661,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
         const replayActivation = createActivationCoordinator({
           ...hostOptions.lazyActivation,
           packageName: APP,
+          provisionsDatabase: true,
           db: db!,
           readEnabled: async () => (await createCookbookHostState(
             db!, hostOptions.app!.catalog, hostOptions.app!.cookbook,

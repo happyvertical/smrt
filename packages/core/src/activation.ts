@@ -124,6 +124,7 @@ export function createActivationCoordinator(
     options.manifest,
     options.alwaysOn ?? [],
     options.packageName,
+    options.provisionsDatabase === true,
   ]);
   const previous = process.slots.get(options.scope);
   if (previous) {

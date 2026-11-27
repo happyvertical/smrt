@@ -62,7 +62,11 @@ describe('lazy activation and the startup check (#5732)', () => {
 
   function coordinator(
     db: DatabaseInterface,
-    options: { provisionsDatabase?: boolean; fail?: boolean } = {},
+    options: {
+      provisionsDatabase?: boolean;
+      fail?: boolean;
+      addedColumn?: boolean;
+    } = {},
   ) {
     const entry = manifestEntry({
       className: 'Item',
@@ -76,6 +80,10 @@ describe('lazy activation and the startup check (#5732)', () => {
       title: { type: 'TEXT' },
     };
     entry.fields = { title: { type: 'text' } };
+    if (options.addedColumn) {
+      entry.schema!.columns.note = { type: 'TEXT' };
+      entry.fields.note = { type: 'text' };
+    }
     const manifest: SmartObjectManifest = {
       version: '1',
       timestamp: 0,
@@ -156,6 +164,26 @@ describe('lazy activation and the startup check (#5732)', () => {
     );
     await coordinator(second, { provisionsDatabase: true }).boot();
     await assertDatabaseMigratedForBuild(second);
+  });
+
+  it('migrates and accepts the database again after an app update', async () => {
+    const first = await open();
+    await coordinator(first, { provisionsDatabase: true }).boot();
+    await first.query(
+      `INSERT INTO ${TABLE} (id, slug, title) VALUES ('1', 'one', 'kept')`,
+    );
+    await first.close?.();
+    handles.length = 0;
+    ObjectRegistry.clear();
+    registerBuild('changed');
+    const updated = await open();
+    await coordinator(updated, {
+      provisionsDatabase: true,
+      addedColumn: true,
+    }).boot();
+    await assertDatabaseMigratedForBuild(updated);
+    const { rows } = await updated.query(`SELECT title, note FROM ${TABLE}`);
+    expect(rows).toEqual([{ title: 'kept', note: null }]);
   });
 
   it('holds for the build it migrated for, and no other', async () => {
