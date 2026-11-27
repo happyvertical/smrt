@@ -160,3 +160,14 @@ Re-baselined again for the typecheck fix of the emitted denials (#5195): the
 `_events` routes of both cases) because denial bodies are built as a variable
 before `error()`. Every other digest is unchanged, and the revision above is the
 commit whose production sources produced them.
+- Route limits (#5198; every emitted route file): each handler, and the feed
+  and sync routes, begins with `routeRateLimit(locals, request, getClientAddress)`, which calls
+  `enforceRouteLimits` from core and returns its 429 (`Retry-After`) before any
+  decision; with no limits configured it admits. The digests of the emitted
+  routes were re-baselined by hand for this one addition; nothing else moved.
+- Request metering (#5199; every emitted route file): each method handler is
+  renamed `<METHOD>Metered` and re-exported behind `withRouteMetering`
+  (`vite-plugin/route-metering.ts`, applied inside the CORS wrapper), which
+  reports the response status and the decided principal to core's meter sink
+  after the handler decided. The digests of the emitted routes were
+  re-baselined by hand for that wrapper; nothing else moved.
