@@ -229,6 +229,18 @@ export function acceptActivatedDatabase(
   );
 }
 
+/**
+ * @internal Withdraw lazy activation's acceptance of `db` (a new `boot()` is
+ * starting). A runtime-managed declaration is left alone.
+ */
+export function revokeActivatedDatabase(db: DatabaseInterface): void {
+  if (declaredHandles.get(db)?.builtFor !== undefined)
+    declaredHandles.delete(db);
+  const client = clientOf(db);
+  if (client && declaredClients.get(client)?.builtFor !== undefined)
+    declaredClients.delete(client);
+}
+
 function mark(db: DatabaseInterface, record: DeclarationRecord): void {
   declaredHandles.set(db, record);
   const client = clientOf(db);

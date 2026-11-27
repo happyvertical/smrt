@@ -66,6 +66,7 @@ describe('lazy activation and the startup check (#5732)', () => {
       provisionsDatabase?: boolean;
       fail?: boolean;
       addedColumn?: boolean;
+      readEnabled?: () => Promise<string[]>;
     } = {},
   ) {
     const entry = manifestEntry({
@@ -113,7 +114,7 @@ describe('lazy activation and the startup check (#5732)', () => {
         },
       },
       alwaysOn: [ITEM],
-      readEnabled: async () => [],
+      readEnabled: options.readEnabled ?? (async () => []),
     });
   }
 
@@ -194,6 +195,41 @@ describe('lazy activation and the startup check (#5732)', () => {
       REFUSED,
     );
     registerBuildSchema(undefined);
+    await expect(assertDatabaseMigratedForBuild(db)).rejects.toMatchObject(
+      REFUSED,
+    );
+  });
+
+  it('withdraws the acceptance when a later boot fails', async () => {
+    const db = await open();
+    let broken = false;
+    const host = coordinator(db, {
+      provisionsDatabase: true,
+      readEnabled: async () => {
+        if (broken) throw new Error('state unreadable');
+        return [];
+      },
+    });
+    await host.boot();
+    broken = true;
+    await expect(host.boot()).rejects.toThrow('state unreadable');
+    await expect(assertDatabaseMigratedForBuild(db)).rejects.toMatchObject(
+      REFUSED,
+    );
+    await db.transaction!(async (tx: DatabaseInterface) => {
+      await expect(assertDatabaseMigratedForBuild(tx)).rejects.toMatchObject(
+        REFUSED,
+      );
+    });
+  });
+
+  it('never vouches for a build its tables were not migrated under', async () => {
+    const db = await open();
+    const host = coordinator(db, { provisionsDatabase: true });
+    await host.boot();
+    registerBuild('changed');
+    // The same coordinator finds every model ready and migrates nothing.
+    await host.boot();
     await expect(assertDatabaseMigratedForBuild(db)).rejects.toMatchObject(
       REFUSED,
     );

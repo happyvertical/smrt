@@ -12,7 +12,10 @@ import {
   assertMigrationAccepted,
   migrateSmrtSchemas,
 } from './migrations/orchestrate.js';
-import { acceptActivatedDatabase } from './migrations/runtime-managed-database.js';
+import {
+  acceptActivatedDatabase,
+  revokeActivatedDatabase,
+} from './migrations/runtime-managed-database.js';
 import { isFrameworkBaseClass } from './registry/framework-base-classes.js';
 import { ObjectRegistry } from './registry.js';
 import {
@@ -42,7 +45,8 @@ export interface ActivationCoordinatorOptions {
    * This process provisions `db` by activation alone (a local app no one can
    * run `smrt db:migrate` for). After a successful `boot()` the startup check
    * accepts this handle for the registered build without a migrate record
-   * (a build found only by file is not accepted);
+   * (a build found only by file is not accepted, and the build must be
+   * registered before the coordinator is created);
    * nothing is written. SQLite only: a deployed database is migrated by
    * `smrt db:migrate`.
    */
@@ -135,6 +139,11 @@ export function createActivationCoordinator(
     }
     return previous.coordinator;
   }
+  // `ready` models were migrated under this build, so the coordinator vouches
+  // for no other one: a different registered build needs a new process.
+  const provisionedBuild = options.provisionsDatabase
+    ? registeredBuildSchema()?.fingerprint
+    : undefined;
   const ready = new Set<string>();
   const loaded = new Set<string>();
   const pending = new Map<string, Promise<void>>();
@@ -142,15 +151,21 @@ export function createActivationCoordinator(
   const coordinator: ActivationCoordinator = {
     manifest: options.manifest,
     async boot() {
+      // A failed or refused boot leaves nothing accepted, also on a retry.
+      if (options.provisionsDatabase) revokeActivatedDatabase(options.db);
       await coordinator.activate(await options.readEnabled());
       // Only a boot that migrated every enabled table gets here. Only a
       // registered, stamped build is accepted (what the app's bundle loads):
       // the startup check compares it on each query without reading files.
-      const built = options.provisionsDatabase
-        ? registeredBuildSchema()?.fingerprint
-        : undefined;
-      if (built)
-        acceptActivatedDatabase(options.db, options.packageName, built);
+      if (
+        provisionedBuild &&
+        registeredBuildSchema()?.fingerprint === provisionedBuild
+      )
+        acceptActivatedDatabase(
+          options.db,
+          options.packageName,
+          provisionedBuild,
+        );
     },
     activate(requested) {
       // Validate before scheduling or importing anything. Capture iterators now.
