@@ -312,6 +312,9 @@ export function createCookbookApplication(
         scope: graph.scope,
         packageName: options.packageName!,
         db,
+        // The only schema step this local app has: after boot() the startup
+        // check accepts this handle without a `smrt db:migrate` record.
+        provisionsDatabase: true,
         manifest: graph.manifest,
         loaders: graph.loaders,
         alwaysOn:

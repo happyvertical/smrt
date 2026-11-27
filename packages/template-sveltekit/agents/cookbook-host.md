@@ -172,6 +172,11 @@ Export its `runtime` from the app server module. Feed generated
 `activationManifest`/`activationLoaders` from `smrt-register`, and opt into
 `smrt({lazyActivation:true})` during generation. Its runtime preparation disables
 eager full-registry schema creation and awaits the existing activation coordinator.
+Activation is the only schema step this local app has, so the host passes
+`provisionsDatabase: true`: a production start passes the migrate check after boot
+without a `smrt db:migrate` record (core
+[schema paths](../../core/agents/schema-paths.md), "Migrate before runtime starts").
+An app update with a change a table-limited run may not make still fails boot.
 Boot reads the latest editor journal document for every checkpointed tenant,
 falling back to that checkpoint/default only without history. It excludes only
 declared custom-list identities from the fixed graph; pending journal recipes

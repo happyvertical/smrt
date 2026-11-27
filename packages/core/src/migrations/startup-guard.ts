@@ -12,7 +12,10 @@ import {
   type MigrateRecordOptions,
   readLastMigrateRecord,
 } from './migrate-record.js';
-import { runtimeManagedDatabaseDeclaration } from './runtime-managed-database.js';
+import {
+  activatedDatabaseBuild,
+  runtimeManagedDatabaseDeclaration,
+} from './runtime-managed-database.js';
 
 const logger = createLogger({ level: 'info' });
 // Keep in-flight work too: concurrent first queries share the same read.
@@ -146,6 +149,10 @@ async function assertOnce(
   // record; its opener declared that, with an owner and a reason. Only this
   // comparison is skipped: callers still verify table existence.
   if (runtimeManagedDatabaseDeclaration(db)) return;
+  // Lazy activation never records a migrate run. Its acceptance holds only
+  // for the build it migrated for; anything else falls through to the record.
+  const activated = activatedDatabaseBuild(db);
+  if (activated && activated === registeredBuildSchema()?.fingerprint) return;
   const key = getVerificationKey(db);
   const build = registeredBuildSchema();
   let entry = starts.get(key);

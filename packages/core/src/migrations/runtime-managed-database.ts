@@ -16,6 +16,12 @@ export interface RuntimeManagedDatabaseDeclaration {
   reason: string;
 }
 
+/** A declaration, or an activation acceptance that holds for one build only. */
+interface DeclarationRecord extends RuntimeManagedDatabaseDeclaration {
+  /** Set by lazy activation: the build stamp the acceptance was granted for. */
+  builtFor?: string;
+}
+
 // Keyed by the handle and by its driver client: a transaction handle is a new
 // object over the same client, so it stays declared; a second handle opened
 // on the same file has its own client and is not.
@@ -27,14 +33,8 @@ export interface RuntimeManagedDatabaseDeclaration {
 // handle, and a new worker is spawned on every definition change; a draft copy
 // or publish rehearsal is a different file with its own handle. Each of those
 // boots declares its own handle; none inherits another's.
-const declaredHandles = new WeakMap<
-  object,
-  RuntimeManagedDatabaseDeclaration
->();
-const declaredClients = new WeakMap<
-  object,
-  RuntimeManagedDatabaseDeclaration
->();
+const declaredHandles = new WeakMap<object, DeclarationRecord>();
+const declaredClients = new WeakMap<object, DeclarationRecord>();
 
 /**
  * What identifies the database in the log: the key the startup check already
@@ -83,7 +83,7 @@ function resolveWritableMethodDescriptor(
 
 function inheritDeclarationOnChildHandle(
   child: DatabaseInterface,
-  record: RuntimeManagedDatabaseDeclaration,
+  record: DeclarationRecord,
 ): void {
   if (!child || typeof child !== 'object') return;
   declaredHandles.set(child, record);
@@ -112,7 +112,7 @@ function wrapTransactionMethods(handle: DatabaseInterface): void {
       callback: (tx: DatabaseInterface) => Promise<T>,
       ...rest: unknown[]
     ): Promise<T> => {
-      const active = runtimeManagedDatabaseDeclaration(handle);
+      const active = runtimeManagedRecord(handle);
       return originalTransaction(
         async (tx: DatabaseInterface) => {
           if (active && tx !== handle) {
@@ -145,7 +145,7 @@ function wrapTransactionMethods(handle: DatabaseInterface): void {
         ...args: Parameters<NonNullable<DatabaseInterface['beginTransaction']>>
       ) => {
         const tx = await originalBegin(...args);
-        const active = runtimeManagedDatabaseDeclaration(handle);
+        const active = runtimeManagedRecord(handle);
         if (active && tx !== handle) {
           inheritDeclarationOnChildHandle(tx, active);
         }
@@ -188,12 +188,48 @@ export function declareRuntimeManagedDatabase(
     throw new TypeError(
       'declareRuntimeManagedDatabase needs an owner and a reason',
     );
-  const record = Object.freeze({ owner, reason });
   if (!declaredHandles.has(db))
     logger.info(
       `Runtime-managed database declared: owner ${owner}; reason: ${reason}; database ${describeDatabase(db)}. ` +
         "Core's migrate-record and build-stamp check is skipped for this handle.",
     );
+  mark(db, Object.freeze({ owner, reason }));
+}
+
+/**
+ * @internal Lazy activation's acceptance, granted by the activation
+ * coordinator (`provisionsDatabase`) after `boot()` succeeded: every enabled
+ * table was just migrated, but no whole-schema migrate record exists. It holds
+ * for this handle, its transactions, and the build stamp given here. Not
+ * exported from the package.
+ */
+export function acceptActivatedDatabase(
+  db: DatabaseInterface,
+  owner: string,
+  builtFor: string,
+): void {
+  // An explicit runtime-managed declaration already covers more.
+  const current = runtimeManagedRecord(db);
+  if (
+    current &&
+    (current.builtFor === undefined || current.builtFor === builtFor)
+  )
+    return;
+  logger.info(
+    `Lazily activated database accepted: package ${owner}; database ${describeDatabase(db)}. ` +
+      'The startup check passes for this handle and build without a migrate record.',
+  );
+  mark(
+    db,
+    Object.freeze({
+      owner,
+      reason: 'Lazy activation migrated the enabled tables at this start.',
+      builtFor,
+    }),
+  );
+}
+
+function mark(db: DatabaseInterface, record: DeclarationRecord): void {
   declaredHandles.set(db, record);
   const client = clientOf(db);
   if (client) declaredClients.set(client, record);
@@ -204,6 +240,20 @@ export function declareRuntimeManagedDatabase(
 export function runtimeManagedDatabaseDeclaration(
   db: DatabaseInterface,
 ): RuntimeManagedDatabaseDeclaration | undefined {
+  const record = runtimeManagedRecord(db);
+  return record?.builtFor === undefined ? record : undefined;
+}
+
+/** The build stamp lazy activation accepted `db` for, if it did. */
+export function activatedDatabaseBuild(
+  db: DatabaseInterface,
+): string | undefined {
+  return runtimeManagedRecord(db)?.builtFor;
+}
+
+function runtimeManagedRecord(
+  db: DatabaseInterface,
+): DeclarationRecord | undefined {
   if (!db || typeof db !== 'object') return undefined;
   const direct = declaredHandles.get(db);
   if (direct) return direct;
