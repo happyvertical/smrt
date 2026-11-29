@@ -49,6 +49,7 @@ import { postgresPrincipalSettings } from '@happyvertical/smrt-users/postgres-se
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import {
   type AppDefinition,
+  EngineError,
   PermissionDeniedError,
   type RequestCapRefusal,
   type RequestCapReservation,
@@ -88,6 +89,7 @@ import { requestCapGate } from './request-cap.ts';
 import { requestMeter } from './request-metering.ts';
 import {
   isPostgresHandle,
+  SHELL_PROTECTED_EXTERNAL_MODELS,
   SHELL_TENANT_MODELS,
   shellRlsState,
   wrapTransactionDb,
@@ -96,8 +98,6 @@ import { ShellVersionStore } from './version-store.ts';
 
 export { GUEST_MAX_LIST_LIMIT };
 
-const POSTURE_RETRY_MS = 10_000;
-const MAX_FAILED_SIGNATURES = 64;
 const ROOT_LIKE_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'app', 'admin']);
 const SCOPED_SESSION_COOKIE = /^smrt_[0-9a-f]{24}_sid$/i;
@@ -153,8 +153,6 @@ function buildReadLimiter(
 
 let createLimiter: GuestCreateLimiter = createGuestCreateLimiter();
 let readLimiter: GuestCreateLimiter = buildReadLimiter();
-const verifiedPostures = new Set<string>();
-const postureFailedAt = new Map<string, number>();
 const postureInFlight = new Map<string, Promise<boolean>>();
 const appProbeHandles = new Map<string, Promise<DatabaseInterface>>();
 
@@ -166,12 +164,10 @@ export function configureGuestRateLimits(
   readLimiter = buildReadLimiter(options.read);
 }
 
-/** Tests & shell reset: clear rate limiters, posture caches, and probe handles. */
+/** Tests & shell reset: clear rate limiters, in-flight probes, and probe handles. */
 export async function resetGuestAccess(): Promise<void> {
   createLimiter = createGuestCreateLimiter();
   readLimiter = buildReadLimiter();
-  verifiedPostures.clear();
-  postureFailedAt.clear();
   postureInFlight.clear();
   const handles = [...appProbeHandles.values()];
   appProbeHandles.clear();
@@ -397,7 +393,9 @@ async function verifyShellRlsPosture(
   const role = await probeRolePosture(baseDb);
   if (!role || role.rolsuper || role.rolbypassrls) return false;
   const states = await shellRlsState(baseDb as never);
-  if (states.length !== SHELL_TENANT_MODELS.length) return false;
+  const expectedCount =
+    SHELL_TENANT_MODELS.length + SHELL_PROTECTED_EXTERNAL_MODELS.length;
+  if (states.length !== expectedCount) return false;
   return states.every((s) => s.rls && s.forced && s.policies === 4);
 }
 
@@ -435,27 +433,13 @@ async function appDatabaseHandleFor(appSchema: string): Promise<{
   return { kind: 'postgres', db: await pending, appRole: cfg.roles?.app };
 }
 
-function pruneFailures(now: number): void {
-  for (const [sig, at] of postureFailedAt)
-    if (now - at >= POSTURE_RETRY_MS) postureFailedAt.delete(sig);
-}
-
-function recordPostureFailure(sig: string): void {
-  const now = Date.now();
-  pruneFailures(now);
-  if (
-    !postureFailedAt.has(sig) &&
-    postureFailedAt.size >= MAX_FAILED_SIGNATURES
-  ) {
-    const oldest = postureFailedAt.keys().next().value;
-    if (oldest !== undefined) postureFailedAt.delete(oldest);
-  }
-  postureFailedAt.set(sig, now);
-}
-
 /**
  * Verify PostgreSQL role (`NOSUPERUSER NOBYPASSRLS`) and forced-RLS posture on
- * BOTH `shell.db` AND the tenant app's `app_<32hex>` schema tables.
+ * BOTH `shell.db` (including `_smrt_tenant_guest_grants`) AND the tenant app's
+ * `app_<32hex>` schema tables live against `pg_roles` / `pg_class` / `pg_policy`.
+ * Concurrent simultaneous checks for the same signature share one in-flight
+ * catalog read; completed results are never cached across subsequent requests so
+ * dropping `FORCE ROW LEVEL SECURITY` or granting `BYPASSRLS` fails closed at once.
  */
 async function verifyGuestPosture(
   baseDb: DatabaseInterface,
@@ -463,6 +447,13 @@ async function verifyGuestPosture(
   appId: string,
   def: AppDefinition,
 ): Promise<boolean> {
+  const sessionCtx = getCurrentSessionPermissionContext();
+  if (
+    isTenancyEnabled() !== true ||
+    (sessionCtx !== undefined && sessionCtx.postgresRls !== true)
+  )
+    return false;
+
   const appSchema = appSchemaName(tenantId, appId);
   const appTables = [
     ...new Set(Object.entries(def.models).map(([m, md]) => tableFor(m, md))),
@@ -470,20 +461,6 @@ async function verifyGuestPosture(
   if (appTables.length === 0) return false;
   const expectedApp = appTables.map((t) => `${appSchema}.${t}`);
   const signature = `${tenantId}:${appSchema}:${expectedApp.join(',')}`;
-
-  if (verifiedPostures.has(signature)) {
-    // Re-assert dynamic runtime flags on every request even on a cached catalog hit.
-    const sessionCtx = getCurrentSessionPermissionContext();
-    return (
-      isTenancyEnabled() === true &&
-      (!sessionCtx || sessionCtx.postgresRls === true)
-    );
-  }
-
-  const now = Date.now();
-  pruneFailures(now);
-  const failedAt = postureFailedAt.get(signature);
-  if (failedAt !== undefined && now - failedAt < POSTURE_RETRY_MS) return false;
 
   let inflight = postureInFlight.get(signature);
   if (!inflight) {
@@ -521,27 +498,31 @@ async function verifyGuestPosture(
             return false;
           effectiveRole = workerRole;
         }
+        const placeholders = appTables.map(() => '?').join(', ');
+        const found = rowsOf(
+          await appConn.db.query(
+            `SELECT c.relname AS relname,
+                    c.relrowsecurity AS row_security,
+                    c.relforcerowsecurity AS force_row_security,
+                    (SELECT count(DISTINCT p.polcmd)
+                       FROM pg_policy p
+                      WHERE p.polrelid = c.oid
+                        AND p.polcmd IN ('r', 'a', 'w', 'd')) AS policy_count
+               FROM pg_class c
+               JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = ? AND c.relname IN (${placeholders}) AND c.relkind IN ('r', 'p')`,
+            [appSchema, ...appTables],
+          ),
+        );
+        if (found.length !== appTables.length) return false;
         const ceilingTables: GuestRlsTablePosture[] = [];
-        for (const table of appTables) {
-          const found = rowsOf(
-            await appConn.db.query(
-              `SELECT c.relrowsecurity AS row_security,
-                      c.relforcerowsecurity AS force_row_security,
-                      (SELECT count(DISTINCT p.polcmd)
-                         FROM pg_policy p
-                        WHERE p.polrelid = c.oid
-                          AND p.polcmd IN ('r', 'a', 'w', 'd')) AS policy_count
-                 FROM pg_class c
-                 JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = ? AND c.relname = ? AND c.relkind IN ('r', 'p')`,
-              [appSchema, table],
-            ),
-          );
-          if (found.length !== 1) return false;
-          const rowSecurity = found[0].row_security;
-          const forceRowSecurity = found[0].force_row_security;
-          const policyCount = Number(found[0].policy_count);
+        for (const row of found) {
+          const relname = String(row.relname ?? '');
+          const rowSecurity = row.row_security;
+          const forceRowSecurity = row.force_row_security;
+          const policyCount = Number(row.policy_count);
           if (
+            !relname ||
             typeof rowSecurity !== 'boolean' ||
             typeof forceRowSecurity !== 'boolean' ||
             !Number.isInteger(policyCount) ||
@@ -549,7 +530,7 @@ async function verifyGuestPosture(
           )
             return false;
           ceilingTables.push({
-            table: `${appSchema}.${table}`,
+            table: `${appSchema}.${relname}`,
             rowSecurity,
             forceRowSecurity,
             policyCount,
@@ -572,14 +553,7 @@ async function verifyGuestPosture(
   }
 
   try {
-    const ok = await inflight;
-    if (!ok) {
-      recordPostureFailure(signature);
-      return false;
-    }
-    postureFailedAt.delete(signature);
-    verifiedPostures.add(signature);
-    return true;
+    return await inflight;
   } finally {
     if (postureInFlight.get(signature) === inflight)
       postureInFlight.delete(signature);
@@ -743,6 +717,102 @@ function denyAnonymous(): never {
   throw new PolicyError(401, 'sign in first');
 }
 
+interface EvaluatedGuestState {
+  version: number;
+  modelStamps: Map<string, string>;
+  engineSlugs: string[];
+  createFields: Map<string, readonly string[]>;
+  host: Awaited<ReturnType<typeof hostFor>>;
+}
+
+async function evaluateLiveGuestState(
+  baseDb: DatabaseInterface,
+  tenantId: string,
+): Promise<EvaluatedGuestState | null> {
+  const grantedSlugs = await resolveTenantGrantedGuestSlugs(baseDb, tenantId);
+  if (grantedSlugs.size === 0) return null;
+
+  const state = await withTenant(
+    { tenantId, permissions: new Set<string>() },
+    async () => {
+      const shellDb = await getShellDb();
+      const store = new ShellVersionStore(shellDb, tenantId);
+      const appRow = await store.appRow();
+      const storeVersion = await store.current();
+      const { def, stamps } = await store.modelStamps();
+      if (!def || storeVersion === null) return null;
+      const configs = await (
+        await GuestModelConfigCollection.create({ db: shellDb })
+      ).list({ limit: 10000 });
+      const host = await hostFor('live');
+      return {
+        appId: appRow.id as string,
+        host,
+        def: host.def,
+        version: host.version,
+        storeVersion,
+        stamps,
+        configs: configs.filter((c) => c.tenantId === tenantId),
+      };
+    },
+  );
+  if (!state || state.version !== state.storeVersion) return null;
+
+  const configByModel = new Map(
+    state.configs.map((c) => [c.modelName, c] as const),
+  );
+  const engineSlugs: string[] = [];
+  const createFields = new Map<string, readonly string[]>();
+  const modelStamps = new Map<string, string>();
+
+  for (const [model, md] of Object.entries(state.def.models)) {
+    if (guestModelIneligibleReason(state.def, model) !== null) continue;
+    const cfg = configByModel.get(model);
+    const stamp = state.stamps.get(model);
+    if (!cfg || stamp === undefined || cfg.modelStamp !== stamp) continue;
+    const table = tableFor(model, md);
+    let grantedAny = false;
+    if (grantedSlugs.has(`${table}.read`)) {
+      engineSlugs.push(`${table}.list`, `${table}.get`, `${table}.count`);
+      grantedAny = true;
+    }
+    if (grantedSlugs.has(`${table}.create`)) {
+      try {
+        const fields = validateGuestAllowedFields(
+          state.def,
+          model,
+          cfg.getAllowedFields(),
+        );
+        engineSlugs.push(`${table}.create`);
+        createFields.set(model, Object.freeze(fields));
+        grantedAny = true;
+      } catch {
+        // Invalid or stale field list grants nothing (fail closed).
+      }
+    }
+    if (grantedAny) modelStamps.set(model, stamp);
+  }
+  if (engineSlugs.length === 0) return null;
+
+  if (!(await verifyGuestPosture(baseDb, tenantId, state.appId, state.def)))
+    return null;
+
+  // Re-check that the live host did not advance while posture was probed.
+  const latestHost = await withTenant(
+    { tenantId, permissions: new Set<string>() },
+    async () => hostFor('live'),
+  );
+  if (latestHost.version !== state.version) return null;
+
+  return {
+    version: state.version,
+    modelStamps,
+    engineSlugs,
+    createFields,
+    host: latestHost,
+  };
+}
+
 /**
  * Admit a session-less guest caller on a record route (#5197 G1). Any failing
  * gate yields `PolicyError(401, 'sign in first')`, identical to an anonymous
@@ -766,78 +836,15 @@ export async function admitShellGuest(
         ? await resolveGuestCorsOrigin(event)
         : null);
 
-    const grantedSlugs = await resolveTenantGrantedGuestSlugs(baseDb, tenantId);
-    if (grantedSlugs.size === 0) denyAnonymous();
-
-    const state = await withTenant(
-      { tenantId, permissions: new Set<string>() },
-      async () => {
-        const shellDb = await getShellDb();
-        const store = new ShellVersionStore(shellDb, tenantId);
-        const appRow = await store.appRow();
-        const storeVersion = await store.current();
-        const { def, stamps } = await store.modelStamps();
-        if (!def || storeVersion === null) return null;
-        const configs = await (
-          await GuestModelConfigCollection.create({ db: shellDb })
-        ).list({ limit: 10000 });
-        const host = await hostFor('live');
-        return {
-          appId: appRow.id as string,
-          def: host.def,
-          version: host.version,
-          storeVersion,
-          stamps,
-          configs: configs.filter((c) => c.tenantId === tenantId),
-        };
-      },
-    );
-    if (!state || state.version !== state.storeVersion) denyAnonymous();
-
-    const configByModel = new Map(
-      state.configs.map((c) => [c.modelName, c] as const),
-    );
-    const engineSlugs: string[] = [];
-    const createFields = new Map<string, readonly string[]>();
-
-    for (const [model, md] of Object.entries(state.def.models)) {
-      if (guestModelIneligibleReason(state.def, model) !== null) continue;
-      const cfg = configByModel.get(model);
-      if (!cfg || cfg.modelStamp !== state.stamps.get(model)) continue;
-      const table = tableFor(model, md);
-      if (grantedSlugs.has(`${table}.read`)) {
-        engineSlugs.push(`${table}.list`, `${table}.get`, `${table}.count`);
-      }
-      if (grantedSlugs.has(`${table}.create`)) {
-        try {
-          const fields = validateGuestAllowedFields(
-            state.def,
-            model,
-            cfg.getAllowedFields(),
-          );
-          engineSlugs.push(`${table}.create`);
-          createFields.set(model, Object.freeze(fields));
-        } catch {
-          // Invalid or stale field list grants nothing (fail closed).
-        }
-      }
-    }
-    if (engineSlugs.length === 0) denyAnonymous();
-
-    if (!(await verifyGuestPosture(baseDb, tenantId, state.appId, state.def)))
-      denyAnonymous();
-
-    // Re-check that the live host did not advance while posture was probed.
-    const stillSame = await withTenant(
-      { tenantId, permissions: new Set<string>() },
-      async () => (await hostFor('live')).version === state.version,
-    );
-    if (!stillSame) denyAnonymous();
+    const evaluated = await evaluateLiveGuestState(baseDb, tenantId);
+    if (!evaluated) denyAnonymous();
 
     return mintVerifiedGuest({
       tenantId,
-      slugs: engineSlugs,
-      createFields,
+      version: evaluated.version,
+      modelStamps: evaluated.modelStamps,
+      slugs: evaluated.engineSlugs,
+      createFields: evaluated.createFields,
       corsOrigin,
     });
   } catch (error) {
@@ -1013,11 +1020,23 @@ export async function runGuestRead(
   }
   let served = false;
   try {
+    const baseDb = await getGuestBaseDb();
+    const evaluated = await evaluateLiveGuestState(baseDb, guest.tenantId);
+    if (!evaluated || evaluated.version !== guest.version)
+      throw new PermissionDeniedError('permission denied');
+    const freshGuest = mintVerifiedGuest({
+      tenantId: guest.tenantId,
+      version: evaluated.version,
+      modelStamps: evaluated.modelStamps,
+      slugs: evaluated.engineSlugs,
+      createFields: evaluated.createFields,
+      corsOrigin: guest.corsOrigin,
+    });
     const response = await withTenant(
       { tenantId: guest.tenantId, permissions: new Set<string>() },
       async () => {
-        const host = await hostFor('live');
-        const caller = guestPrincipalFor(guest, host.def);
+        const host = evaluated.host;
+        const caller = guestPrincipalFor(freshGuest, host.def, host.version);
         return fn({ host, caller });
       },
     );
@@ -1168,11 +1187,23 @@ export async function runGuestCreate(
 
   let served = false;
   try {
+    const baseDb = await getGuestBaseDb();
+    const evaluated = await evaluateLiveGuestState(baseDb, guest.tenantId);
+    if (!evaluated || evaluated.version !== guest.version)
+      throw new PermissionDeniedError('permission denied: guest create');
+    const freshGuest = mintVerifiedGuest({
+      tenantId: guest.tenantId,
+      version: evaluated.version,
+      modelStamps: evaluated.modelStamps,
+      slugs: evaluated.engineSlugs,
+      createFields: evaluated.createFields,
+      corsOrigin: guest.corsOrigin,
+    });
     await withTenant(
       { tenantId: guest.tenantId, permissions: new Set<string>() },
       async () => {
-        const host = await hostFor('live');
-        const caller = guestPrincipalFor(guest, host.def);
+        const host = evaluated.host;
+        const caller = guestPrincipalFor(freshGuest, host.def, host.version);
         let model: string | null = null;
         if (modelOrRoute.kind === 'model') {
           model = Object.hasOwn(host.def.models, modelOrRoute.model)
@@ -1184,8 +1215,20 @@ export async function runGuestCreate(
             .map(([m]) => m);
           model = matches.length === 1 ? matches[0] : null;
         }
-        const allowedFields = model ? guest.createFields.get(model) : undefined;
-        if (!model || !allowedFields || allowedFields.length === 0)
+        const admittedStamp = model ? guest.modelStamps.get(model) : undefined;
+        const currentStamp = model
+          ? freshGuest.modelStamps.get(model)
+          : undefined;
+        const allowedFields = model
+          ? freshGuest.createFields.get(model)
+          : undefined;
+        if (
+          !model ||
+          admittedStamp === undefined ||
+          currentStamp !== admittedStamp ||
+          !allowedFields ||
+          allowedFields.length === 0
+        )
           throw new PermissionDeniedError('permission denied: guest create');
         await host.guestCreate(
           caller,
@@ -1206,6 +1249,26 @@ export async function runGuestCreate(
       event.request.headers.has('origin'),
     );
   } catch (error) {
+    if (error instanceof EngineError && error.details?.code === 'app_limit') {
+      noteGuestRequest(guest.tenantId, false, 'app_limit', reservation?.at);
+      return withGuestCors(
+        new Response(
+          JSON.stringify({
+            error: 'submission limit reached',
+            code: 'app_limit',
+          }),
+          {
+            status: 429,
+            headers: {
+              'content-type': 'application/json',
+              'cache-control': 'no-store',
+            },
+          },
+        ),
+        guest.corsOrigin,
+        event.request.headers.has('origin'),
+      );
+    }
     const code = (error as { code?: unknown } | null)?.code;
     if (error instanceof PermissionDeniedError || code === 'forbidden') {
       noteGuestRequest(guest.tenantId, false, 'forbidden', reservation?.at);

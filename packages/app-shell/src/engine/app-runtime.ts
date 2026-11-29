@@ -178,7 +178,10 @@ export class AppRuntime {
             label: md.label ?? model,
             table: tableFor(model, md),
           })),
-        (table, h) => this.countRowsIn(h as Handle, table),
+        (table, h) =>
+          this.brokered
+            ? this.brokered.countTable(table)
+            : this.countRowsIn(h as Handle, table),
         undefined,
         // PostgreSQL: the caps lock lives and dies with the operation's transaction.
         database.kind === 'sqlite'

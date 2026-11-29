@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { DatabaseConfig } from '../../engine/db/index.ts';
 import { appRoles, provisionAppRoles } from '../../engine/db/roles.ts';
+import type { AppLimits } from '../../engine/index.ts';
 import {
   GET as appGET,
   OPTIONS as appOPTIONS,
@@ -32,7 +33,7 @@ import { applyOwnBatch } from './approvals.ts';
 import { changesState, flushChecks } from './changes.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
 import { resetGuestAccess } from './guest-access.ts';
-import { appSchemaName, getShellDb, hostFor } from './host.ts';
+import { appSchemaName, closeHost, getShellDb, hostFor } from './host.ts';
 import { type Principal, runAs } from './owner.ts';
 import { applyShellRls, bindShellScope } from './shell-tenancy.ts';
 import { ShellVersionStore } from './version-store.ts';
@@ -63,6 +64,7 @@ describe.each(
   let slugA = '';
   let slugB = '';
   let appSchemaA = '';
+  let currentAppLimits: AppLimits | undefined;
 
   const roleUrl = (): string => {
     const url = new URL(serverUrl as string);
@@ -164,6 +166,7 @@ describe.each(
           },
         },
         tenantBaseDomain: () => BASE_DOMAIN,
+        appLimits: () => currentAppLimits,
       },
       {
         db,
@@ -514,8 +517,18 @@ describe.each(
     });
   });
 
-  it('fails closed (401) if FORCE ROW LEVEL SECURITY is removed from an app schema table', async () => {
-    await resetGuestAccess();
+  it('fails closed (401) immediately without cache reset when FORCE RLS is removed from an app table or _smrt_tenant_guest_grants', async () => {
+    // Warm up with a live 200 guest read first so any stale posture cache would mask tampering.
+    expect(
+      (
+        await appGET(
+          guestReq(slugA, '/api/app/catalogs', {
+            params: { path: 'catalogs' },
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
     const targetDb =
       backend === 'postgres'
         ? admin
@@ -534,13 +547,83 @@ describe.each(
       await targetDb.query(
         `ALTER TABLE "${appSchemaA}"."u_orders" FORCE ROW LEVEL SECURITY`,
       );
-      await resetGuestAccess();
     }
 
-    // Restoring FORCE ROW LEVEL SECURITY restores guest access
+    // Restoring FORCE ROW LEVEL SECURITY immediately restores guest access (no resetGuestAccess).
+    expect(
+      (
+        await appGET(
+          guestReq(slugA, '/api/app/catalogs', {
+            params: { path: 'catalogs' },
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    // Tamper with `tenant_guest_grants` in shell.db while all app tables stay forced:
+    await db.query(
+      `ALTER TABLE "${schema}"."tenant_guest_grants" NO FORCE ROW LEVEL SECURITY`,
+    );
+    try {
+      const res = await appGET(
+        guestReq(slugA, '/api/app/catalogs', {
+          params: { path: 'catalogs' },
+        }),
+      );
+      expect(res.status).toBe(401);
+    } finally {
+      await db.query(
+        `ALTER TABLE "${schema}"."tenant_guest_grants" FORCE ROW LEVEL SECURITY`,
+      );
+    }
+
     const ok = await appGET(
       guestReq(slugA, '/api/app/catalogs', { params: { path: 'catalogs' } }),
     );
     expect(ok.status).toBe(200);
+  });
+
+  it('enforces AppCaps (maxRowsPerModel & maxRows) on create-only guest submissions despite zero SELECT RLS visibility', async () => {
+    await resetGuestAccess();
+    // Ann already has 2 Order rows and 1 Catalog row from earlier tests.
+    currentAppLimits = { maxRowsPerModel: 3, maxRows: 4 };
+    await closeHost();
+    try {
+      // 3rd Order row (total rows = 4: 1 Catalog + 3 Order) is within cap -> 201
+      const third = await appPOST(
+        guestReq(slugA, '/api/app/orders', {
+          method: 'POST',
+          params: { path: 'orders' },
+          origin: `https://${slugA}.${BASE_DOMAIN}`,
+          body: { customerEmail: 'cap-3@example.test', note: 'fits cap' },
+        }),
+      );
+      expect(third.status).toBe(201);
+
+      // 4th Order row exceeds maxRowsPerModel (3) AND maxRows (4) -> 429 app_limit!
+      const fourth = await appPOST(
+        guestReq(slugA, '/api/app/orders', {
+          method: 'POST',
+          params: { path: 'orders' },
+          origin: `https://${slugA}.${BASE_DOMAIN}`,
+          body: { customerEmail: 'cap-4@example.test', note: 'over cap' },
+        }),
+      );
+      expect(fourth.status).toBe(429);
+      const body = await fourth.json();
+      expect(body).toEqual({
+        error: 'submission limit reached',
+        code: 'app_limit',
+      });
+
+      // Verify row count stayed strictly at 3 (no silent bypass under create-only RLS).
+      await runAs(h.a, async () => {
+        const host = await hostFor('live');
+        expect(await host.list(hostOwner(host), 'Order')).toHaveLength(3);
+      });
+    } finally {
+      currentAppLimits = undefined;
+      await closeHost();
+    }
   });
 });

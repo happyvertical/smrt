@@ -53,6 +53,13 @@ export interface PostgresPolicyScope {
     collection: string;
     tableName: string;
   }) => Partial<Record<PostgresPermissionAction, string[]>> | undefined;
+  /**
+   * Explicit table bindings inside `schemaName`, for co-located tables whose
+   * class does not carry `@tenantScoped({ mode: 'required' })` (such as
+   * `tenant_guest_grants` inside a host's shell database). Any qualified
+   * `tableName` or mismatched `schemaName` is rejected.
+   */
+  bindings?: PostgresPermissionBinding[];
 }
 
 interface TablePolicyTarget {
@@ -684,6 +691,24 @@ export function generatePostgresPermissionSql(
     }
     for (const binding of config.permissions?.postgres?.bindings ?? []) {
       explicitBindings.push(normalizePostgresPermissionBinding(binding));
+    }
+  } else if (scope.bindings) {
+    for (const binding of scope.bindings) {
+      if (
+        binding.tableName.includes('.') ||
+        (binding.schemaName !== undefined &&
+          binding.schemaName !== scope.schemaName)
+      ) {
+        throw new Error(
+          `Scoped Postgres permission binding for '${binding.tableName}' cannot target another schema than '${scope.schemaName}'.`,
+        );
+      }
+      explicitBindings.push(
+        normalizePostgresPermissionBinding({
+          ...binding,
+          schemaName: scope.schemaName,
+        }),
+      );
     }
   }
 

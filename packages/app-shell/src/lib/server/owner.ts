@@ -295,6 +295,8 @@ export async function staffPrincipalFor(
  */
 export interface VerifiedGuest {
   readonly tenantId: string;
+  readonly version: number;
+  readonly modelStamps: ReadonlyMap<string, string>;
   readonly slugs: readonly string[];
   readonly createFields: ReadonlyMap<string, readonly string[]>;
   readonly corsOrigin: string | null;
@@ -304,14 +306,18 @@ const verifiedGuests = new WeakSet<VerifiedGuest>();
 
 export function mintVerifiedGuest(input: {
   tenantId: string;
+  version: number;
+  modelStamps: ReadonlyMap<string, string>;
   slugs: Iterable<string>;
   createFields: ReadonlyMap<string, readonly string[]>;
   corsOrigin: string | null;
 }): VerifiedGuest {
   const guest: VerifiedGuest = Object.freeze({
     tenantId: input.tenantId,
+    version: input.version,
+    modelStamps: new Map(input.modelStamps),
     slugs: Object.freeze([...input.slugs]),
-    createFields: input.createFields,
+    createFields: new Map(input.createFields),
     corsOrigin: input.corsOrigin,
   });
   verifiedGuests.add(guest);
@@ -329,15 +335,17 @@ export function isVerifiedGuest(value: unknown): value is VerifiedGuest {
 
 /**
  * The engine principal of a verified GUEST caller (#5197 G1): `kind: 'guest'`,
- * `userId: null`, `authenticated: false`, narrowed by `finalGuestSlugs` (read
- * and create slugs of non-shared, non-recipe models only; never `_engine.owner`,
- * `update`, `delete` or a method slug).
+ * `userId: null`, `authenticated: false`, bound to `hostVersion === guest.version`
+ * and narrowed by `finalGuestSlugs` (read and create slugs of non-shared,
+ * non-recipe models only; never `_engine.owner`, `update`, `delete` or a method slug).
  */
 export function guestPrincipalFor(
   guest: VerifiedGuest,
   def: AppDefinition,
+  hostVersion: number,
 ): EnginePrincipal {
-  if (!isVerifiedGuest(guest)) throw new PolicyError(401, 'sign in first');
+  if (!isVerifiedGuest(guest) || hostVersion !== guest.version)
+    throw new PolicyError(401, 'sign in first');
   return enginePrincipal({
     kind: 'guest',
     tenantId: guest.tenantId,

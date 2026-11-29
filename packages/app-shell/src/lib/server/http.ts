@@ -157,11 +157,12 @@ export async function callerOf(
 export function principalOfCaller(
   caller: Caller,
   def: Parameters<typeof principalFor>[1],
+  hostVersion = -1,
 ): Promise<EnginePrincipal> | EnginePrincipal {
   if (caller.kind === 'owner') return principalFor(caller.principal, def);
   if (caller.kind === 'staff')
     return staffPrincipalFor(caller.principal, caller.principal.tenantId, def);
-  return guestPrincipalFor(caller.guest, def);
+  return guestPrincipalFor(caller.guest, def, hostVersion);
 }
 
 /** A page `load`'s refusal: the policy error's status as a SvelteKit error page. */

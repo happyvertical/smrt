@@ -1220,10 +1220,16 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
           await GuestModelConfigCollection.create({ db: await getShellDb() })
         ).list({ limit: 100 }),
       );
-      const slugs = await withSystemContext(async () =>
-        (await TenantGuestGrantCollection.create({ db })).getGrantedSlugs(
+      // Bare `db` with no RLS settings sees zero rows under forced shell RLS on `tenant_guest_grants`.
+      expect(
+        await (await TenantGuestGrantCollection.create({ db })).getGrantedSlugs(
           h.a.tenantId,
         ),
+      ).toEqual([]);
+      const slugs = await runAs(h.a, async () =>
+        (
+          await TenantGuestGrantCollection.create({ db: await getShellDb() })
+        ).getGrantedSlugs(h.a.tenantId),
       );
       return {
         configs: cfgs.filter(
@@ -1344,8 +1350,98 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
       slugs: 0,
     });
 
-    // 5. `unstage(..., null)` clears remaining `Order` guest grants
-    expect(await countGuestArtifacts('Order', 'u_orders')).toEqual({
+    // 5. Paused/streamed guest POST body cannot survive model recreation (`Order` removed + recreated mid-stream)
+    await resetGuestAccess();
+    let releaseBody!: () => void;
+    let bodyGateOpened!: () => void;
+    const gateReady = new Promise<void>((r) => {
+      bodyGateOpened = r;
+    });
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        bodyGateOpened();
+        await new Promise<void>((r) => {
+          releaseBody = r;
+        });
+        controller.enqueue(
+          new TextEncoder().encode(
+            JSON.stringify({ customerEmail: 'late-stream@example.test' }),
+          ),
+        );
+        controller.close();
+      },
+    });
+    const hostUrl = `https://${slugA}.${BASE_DOMAIN}/api/app/orders`;
+    const inFlightPost = appPOST({
+      request: new Request(hostUrl, {
+        method: 'POST',
+        headers: {
+          host: `${slugA}.${BASE_DOMAIN}`,
+          origin: `https://${slugA}.${BASE_DOMAIN}`,
+          'content-type': 'application/json',
+        },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit),
+      url: new URL(hostUrl),
+      params: { path: 'orders' },
+      locals: {},
+      getClientAddress: () => '203.0.113.77',
+    } as never);
+
+    // Wait until `admitShellGuest` has already succeeded and `runGuestCreate` is awaiting the body stream
+    await gateReady;
+
+    // Recreate `Order` (remove + define again; also keep `Catalog` public read so guest admission itself isn't empty)
+    await runAs(h.a, async () => {
+      const host = await hostFor('live');
+      await host.execute(
+        hostOwner(host),
+        { type: 'removeModel', model: 'Order' },
+        { author: 'test', approved: true },
+      );
+      await host.execute(
+        hostOwner(host),
+        {
+          type: 'defineModel',
+          name: 'Order',
+          fields: { customerEmail: { type: 'text', required: true } },
+        },
+        { author: 'test', approved: true },
+      );
+      await host.execute(
+        hostOwner(host),
+        {
+          type: 'defineModel',
+          name: 'Catalog',
+          fields: { title: { type: 'text', required: true } },
+        },
+        { author: 'test', approved: true },
+      );
+    });
+    expect(
+      (
+        await accessPUT(
+          ownerAccessEvent(h.a, 'PUT', {
+            audience: 'guest',
+            model: 'Catalog',
+            action: 'read',
+            allowed: true,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    releaseBody();
+    const postRes = await inFlightPost;
+    expect(postRes.status).toBe(403);
+    await runAs(h.a, async () => {
+      const host = await hostFor('live');
+      expect(await host.list(hostOwner(host), 'Order')).toEqual([]);
+    });
+
+    // 6. `unstage(..., null)` clears remaining guest grants
+    expect(await countGuestArtifacts('Catalog', 'u_catalogs')).toEqual({
       configs: 1,
       slugs: 1,
     });
@@ -1353,7 +1449,7 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
       const s = new ShellVersionStore(await getShellDb(), h.a.tenantId);
       await s.unstage([], null);
     });
-    expect(await countGuestArtifacts('Order', 'u_orders')).toEqual({
+    expect(await countGuestArtifacts('Catalog', 'u_catalogs')).toEqual({
       configs: 0,
       slugs: 0,
     });

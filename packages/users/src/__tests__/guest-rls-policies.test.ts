@@ -149,4 +149,44 @@ describe('guest audit table setup is the default when guests can create (#5196)'
     expect(sql).toContain('smrt_current_tenant_id() IS NULL');
     expect(sql).not.toContain('actor_kind');
   });
+
+  it('supports explicit schema-fenced bindings inside a PostgresPolicyScope and rejects cross-schema targets', () => {
+    const scoped = generatePostgresPermissionSql(
+      {},
+      {
+        schemaName: 'shell_custom',
+        includeClass: () => false,
+        bindings: [
+          {
+            action: 'SELECT',
+            permission: 'smrt-app-shell.store',
+            tableName: 'tenant_guest_grants',
+            tenantField: 'tenant_id',
+          },
+        ],
+      },
+    );
+    expect(scoped.targets.map((t) => `${t.schemaName}.${t.tableName}`)).toEqual(
+      ['shell_custom.tenant_guest_grants'],
+    );
+    expect(scoped.sql).toContain(
+      'ALTER TABLE "shell_custom"."tenant_guest_grants" FORCE ROW LEVEL SECURITY',
+    );
+    expect(() =>
+      generatePostgresPermissionSql(
+        {},
+        {
+          schemaName: 'shell_custom',
+          includeClass: () => false,
+          bindings: [
+            {
+              action: 'SELECT',
+              permission: 'smrt-app-shell.store',
+              tableName: 'public.tenant_guest_grants',
+            },
+          ],
+        },
+      ),
+    ).toThrow(/cannot target another schema/);
+  });
 });
