@@ -2928,7 +2928,8 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     ) => SmrtCollection<SmrtObject>);
     if (this.constructor !== SmrtCollection && collectionCtor._itemClass) {
       const itemClass = collectionCtor._itemClass;
-      const registeredItem = ObjectRegistry.getClassByConstructor(itemClass);
+      const registeredItem =
+        ObjectRegistry.getEffectiveClassByConstructor(itemClass);
       const itemClassName =
         registeredItem?.qualifiedName ?? registeredItem?.name ?? itemClass.name;
       ObjectRegistry.registerCollection(itemClassName, collectionCtor);

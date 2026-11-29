@@ -3,13 +3,13 @@
  * identifier minification (#5216).
  *
  * Bundlers with identifier minification rewrite `class BillingRelationship` to
- * `class a`, causing `ctor.name` to lose the declared model name and collide
- * across unrelated classes. Whenever declared or manifest-backed identity is
- * available (`config.name`, `config._manifestKey`, single-entry `_manifest`,
- * existing constructor registration, or an unambiguous entry in the class's
- * stamped/explicit package manifest), use that identity instead of `ctor.name`.
- * When two distinct unannotated classes still collide on a mangled runtime
- * `ctor.name`, fail fast with a `ConfigurationError` naming identifier
+ * `class a` or `class aB`, causing `ctor.name` to lose the declared model name
+ * and collide across unrelated classes. Whenever declared or manifest-backed
+ * identity is available (`config.name`, `config._manifestKey`, single-entry
+ * `_manifest`, existing constructor registration, or an unambiguous entry in
+ * the class's stamped/explicit package manifest), use that identity instead of
+ * `ctor.name`. When two distinct unannotated classes still collide on a mangled
+ * runtime `ctor.name`, fail fast with a `ConfigurationError` naming identifier
  * minification (`keepNames` or `@smrt({ name: '...' })`).
  */
 
@@ -27,6 +27,7 @@ import {
   isQualifiedName,
   parseQualifiedName,
 } from '../utils/qualified-names.js';
+import { getReplacementClassByConstructor } from './name-resolver.js';
 import {
   getClasses,
   getConstructorFieldDecorators,
@@ -38,15 +39,16 @@ import type { SmartObjectConfig, SmrtObjectConstructor } from './types.js';
 
 /**
  * Whether `name` looks like an identifier produced by a JS minifier (`''`,
- * single-character `'a'`..`'Z'`, `'a0'`, or short lowercase/sigil tokens like
- * `'ab'`, `'c1'`, `'_a'`, `'$0'`). Real unminified SMRT classes use PascalCase
- * (`Product`, `Ad`, `Ui`, `BillingRelationship`), so 2+ char PascalCase names
- * without trailing minifier digits return `false`.
+ * 1-2 character tokens like `'a'`..`'Z'`, `'a0'`, `'aB'`, `'Ab'`, `'AB'`, or
+ * 1-3 character lowercase/sigil-leading tokens like `'abc'`, `'aBc'`, `'_a'`,
+ * `'$0'`). Unminified SMRT classes use 3+ char PascalCase (`Product`,
+ * `BillingRelationship`); any genuine 2-char PascalCase class in a manifest is
+ * preserved first via `declaresRuntimeName`.
  */
 export function isMinifiedRuntimeClassName(name: string): boolean {
   if (!name) return true;
-  if (/^[A-Za-z_$][0-9]?$/.test(name)) return true;
-  return /^[a-z_$][a-z0-9_$]{0,2}$/.test(name);
+  if (/^[A-Za-z_$][A-Za-z0-9_$]?$/.test(name)) return true;
+  return /^[a-z_$][A-Za-z0-9_$]{0,2}$/.test(name);
 }
 
 function escapeRegExp(value: string): string {
@@ -93,6 +95,7 @@ interface PackageCandidate {
   className: string;
   qualifiedKey: string;
   entry: SmartObjectDefinition;
+  claimed: boolean;
 }
 
 function collectPackageManifestCandidates(
@@ -100,6 +103,7 @@ function collectPackageManifestCandidates(
   explicitPackageName: string,
   config: SmartObjectConfig,
   isCollection: boolean,
+  allowExternalLoad: boolean,
 ): {
   declaresRuntimeName: boolean;
   candidates: PackageCandidate[];
@@ -117,13 +121,21 @@ function collectPackageManifestCandidates(
         (existing.constructor as { _isManifestStub?: boolean })
           ._isManifestStub === true)
     ) {
-      return { declaresRuntimeName: true, candidates: [] };
+      const existingTable =
+        existing.schema?.tableName ?? existing.config?.tableName;
+      const contradictsExplicitTable =
+        Boolean(config.tableName) &&
+        Boolean(existingTable) &&
+        existingTable !== config.tableName;
+      if (!contradictsExplicitTable) {
+        return { declaresRuntimeName: true, candidates: [] };
+      }
     }
   }
 
   let manifest: SmartObjectManifest | null | undefined =
     config._manifest ?? getManifestCache().get(explicitPackageName);
-  if (!manifest && isMinifiedRuntimeClassName(ctor.name)) {
+  if (!manifest && allowExternalLoad) {
     try {
       manifest = loadExternalManifestSyncWithNode(explicitPackageName, {
         warn: false,
@@ -153,8 +165,11 @@ function collectPackageManifestCandidates(
   }
 
   // Also include pre-registered manifest stubs for this package if the raw
-  // manifest object was not stored in `__smrtManifestCache`.
-  for (const [key, reg] of getClasses()) {
+  // manifest object was not stored in `__smrtManifestCache`. Never treat
+  // ad-hoc live runtime registrations (when no manifest is loaded) as a
+  // complete package manifest, or an unminified runtime subclass would see
+  // only its already-registered base class.
+  for (const [, reg] of getClasses()) {
     if (reg.packageName !== explicitPackageName) continue;
     if (rawEntries.has(reg.name)) continue;
     if (
@@ -189,32 +204,31 @@ function collectPackageManifestCandidates(
   }
 
   if (runtimeName && rawEntries.has(runtimeName)) {
-    return { declaresRuntimeName: true, candidates: [] };
+    const runtimeEntry = rawEntries.get(runtimeName);
+    const runtimeTable =
+      runtimeEntry?.schema?.tableName ??
+      runtimeEntry?.decoratorConfig?.tableName;
+    const contradictsExplicitTable =
+      Boolean(config.tableName) &&
+      Boolean(runtimeTable) &&
+      runtimeTable !== config.tableName;
+    if (!contradictsExplicitTable) {
+      return { declaresRuntimeName: true, candidates: [] };
+    }
   }
 
   const candidates: PackageCandidate[] = [];
   for (const [className, entry] of rawEntries) {
     if (Boolean(entry.collectionOf) !== isCollection) continue;
-    // Only disambiguate when runtime `ctor.name` is minified or bundler-deconflicted
-    // from `className` (`Foo2`, `Foo$1`). Never remap an unrelated unminified class.
-    if (
-      !isMinifiedRuntimeClassName(runtimeName) &&
-      !isBundlerDeconflictedOf(runtimeName, className)
-    ) {
-      continue;
-    }
     const qualifiedKey = createQualifiedName(explicitPackageName, className);
     const existing = getClasses().get(qualifiedKey);
-    if (
+    const claimed = Boolean(
       existing &&
-      existing.constructor !== ctor &&
-      (existing.constructor as { _isManifestStub?: boolean })
-        ._isManifestStub !== true
-    ) {
-      // Already claimed by a different live constructor.
-      continue;
-    }
-    candidates.push({ className, qualifiedKey, entry });
+        existing.constructor !== ctor &&
+        (existing.constructor as { _isManifestStub?: boolean })
+          ._isManifestStub !== true,
+    );
+    candidates.push({ className, qualifiedKey, entry, claimed });
   }
 
   return { declaresRuntimeName: false, candidates };
@@ -227,7 +241,9 @@ function parentMatchesCandidate(
   const proto = Object.getPrototypeOf(ctor) as Function | null;
   if (!proto || proto === Function.prototype) return true;
   const parentKey = getConstructorIndex().get(proto as SmrtObjectConstructor);
-  const parentReg = parentKey ? getClasses().get(parentKey) : undefined;
+  const parentReg =
+    (parentKey ? getClasses().get(parentKey) : undefined) ??
+    getReplacementClassByConstructor(proto as SmrtObjectConstructor);
   const declaredExtends = entry.extendsQualified ?? entry.extends;
   if (parentReg) {
     if (
@@ -292,7 +308,9 @@ export function resolveDeclaredConstructorName(
 
   const indexedKey = getConstructorIndex().get(ctor as SmrtObjectConstructor);
   if (indexedKey) {
-    const existing = getClasses().get(indexedKey);
+    const existing =
+      getClasses().get(indexedKey) ??
+      getReplacementClassByConstructor(ctor as SmrtObjectConstructor);
     if (existing?.name) {
       return {
         name: existing.name,
@@ -318,18 +336,26 @@ export function resolveDeclaredConstructorName(
 
   const rawMinified = isMinifiedRuntimeClassName(ctor.name);
   const maybeDeconflicted = !rawMinified && /(\$\d+|\d+)$/.test(ctor.name);
-  const explicitPackageName = config.packageName ?? getStampedPackageName(ctor);
-  if (!rawMinified && !maybeDeconflicted) {
+  const stampedPackageName = getStampedPackageName(ctor);
+  const explicitPackageName = config.packageName ?? stampedPackageName;
+  const isCollection = Boolean(options?.isCollection);
+  const hasStampedAuthoritativeAnchor =
+    stampedPackageName !== undefined &&
+    (isCollection || Boolean(config.tableName)) &&
+    Boolean(config._manifest ?? getManifestCache().get(stampedPackageName));
+
+  if (!rawMinified && !maybeDeconflicted && !hasStampedAuthoritativeAnchor) {
     return { name: ctor.name, disambiguated: true };
   }
+
   if (explicitPackageName) {
-    const isCollection = Boolean(options?.isCollection);
     const { declaresRuntimeName, candidates } =
       collectPackageManifestCandidates(
         ctor,
         explicitPackageName,
         config,
         isCollection,
+        rawMinified,
       );
     if (declaresRuntimeName) {
       return { name: ctor.name, disambiguated: true };
@@ -343,8 +369,11 @@ export function resolveDeclaredConstructorName(
       if (deconflicted.length === 1) {
         return { name: deconflicted[0].className, disambiguated: true };
       }
+      if (!rawMinified && !hasStampedAuthoritativeAnchor) {
+        return { name: ctor.name, disambiguated: true };
+      }
 
-      // 1. Collection `_itemClass` binding.
+      // 1. Authoritative collection `_itemClass` binding (independent of spelling heuristic).
       if (isCollection) {
         const itemClass = (
           ctor as unknown as { _itemClass?: SmrtObjectConstructor }
@@ -352,7 +381,9 @@ export function resolveDeclaredConstructorName(
         const itemKey = itemClass
           ? getConstructorIndex().get(itemClass)
           : undefined;
-        const itemReg = itemKey ? getClasses().get(itemKey) : undefined;
+        const itemReg =
+          (itemKey ? getClasses().get(itemKey) : undefined) ??
+          (itemClass ? getReplacementClassByConstructor(itemClass) : undefined);
         if (itemReg) {
           const byItem = candidates.filter(
             (c) =>
@@ -365,41 +396,69 @@ export function resolveDeclaredConstructorName(
         }
       }
 
-      // 2. Explicit `tableName` match within the class's own package.
-      const byParent = candidates.filter((c) =>
+      // Never fall back to `candidates` when `byParent` is empty: a subclass
+      // extending a registered base class can never be that base class itself.
+      const pool = candidates.filter((c) =>
         parentMatchesCandidate(ctor, c.entry),
       );
-      const pool = byParent.length > 0 ? byParent : candidates;
 
+      // 2. Authoritative explicit `tableName` match within the class's own package
+      // (never falls through to field-signature matching that would contradict
+      // `config.tableName`). When `!rawMinified`, require an explicit
+      // `decoratorConfig.tableName` match rather than an inherited STI table.
       if (config.tableName) {
-        const tableMatches = pool.filter(
-          (c) =>
-            (c.entry.schema?.tableName ??
-              c.entry.decoratorConfig?.tableName) === config.tableName,
+        const tableMatches = pool.filter((c) =>
+          rawMinified
+            ? (c.entry.schema?.tableName ??
+                c.entry.decoratorConfig?.tableName) === config.tableName
+            : c.entry.decoratorConfig?.tableName === config.tableName,
         );
         if (tableMatches.length === 1) {
           return { name: tableMatches[0].className, disambiguated: true };
         }
         if (tableMatches.length > 1) {
-          const narrowed = narrowByConstructorDecorators(ctor, tableMatches);
-          if (narrowed.length === 1) {
-            return { name: narrowed[0].className, disambiguated: true };
+          const narrowedTable = narrowByConstructorDecorators(
+            ctor,
+            tableMatches,
+          );
+          if (narrowedTable.length === 1) {
+            return { name: narrowedTable[0].className, disambiguated: true };
+          }
+          const unclaimedTable = (
+            narrowedTable.length > 0 ? narrowedTable : tableMatches
+          ).filter((c) => !c.claimed);
+          if (unclaimedTable.length === 1) {
+            return { name: unclaimedTable[0].className, disambiguated: true };
           }
         }
+        return { name: ctor.name, disambiguated: !rawMinified };
       }
 
-      // 3. Own `@field()` / `@method()` decorator signature or single-model package.
-      const narrowed = narrowByConstructorDecorators(ctor, pool);
-      if (narrowed.length === 1) {
-        return { name: narrowed[0].className, disambiguated: true };
-      }
-      if (!config.tableName && pool.length === 1 && candidates.length === 1) {
-        return { name: pool[0].className, disambiguated: true };
+      // 3. Heuristic-only `@field()` / `@method()` signature or single-model fallback
+      // (restricted to minified runtime identifiers; checks ambiguity across ALL
+      // candidates including live-claimed entries so HMR reloads never misbind to
+      // an unclaimed sibling).
+      if (rawMinified) {
+        const compatiblePool = pool.filter(
+          (c) => !c.entry.decoratorConfig?.tableName,
+        );
+        const candidatePool = compatiblePool.length > 0 ? compatiblePool : pool;
+        const narrowed = narrowByConstructorDecorators(ctor, candidatePool);
+        if (narrowed.length === 1) {
+          return { name: narrowed[0].className, disambiguated: true };
+        }
+        if (
+          narrowed.length === 0 &&
+          candidatePool.length === 1 &&
+          candidates.length === 1
+        ) {
+          return { name: candidatePool[0].className, disambiguated: true };
+        }
       }
     }
   }
 
-  return { name: ctor.name, disambiguated: false };
+  return { name: ctor.name, disambiguated: !rawMinified };
 }
 
 function narrowByConstructorDecorators(

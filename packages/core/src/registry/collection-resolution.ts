@@ -1,4 +1,5 @@
 import { SmrtCollection } from '../collection.js';
+import { getReplacementClassByConstructor } from './name-resolver.js';
 import { getClasses, getConstructorIndex } from './shared-state.js';
 import type { RegisteredClass, SmrtObjectConstructor } from './types';
 
@@ -154,9 +155,9 @@ function getStaticItemClassName(
     return undefined;
   }
   const indexedKey = getConstructorIndex().get(itemClass);
-  const itemRegistration = indexedKey
-    ? getClasses().get(indexedKey)
-    : undefined;
+  const itemRegistration =
+    (indexedKey ? getClasses().get(indexedKey) : undefined) ??
+    getReplacementClassByConstructor(itemClass);
   return (
     itemRegistration?.qualifiedName || itemRegistration?.name || itemClass.name
   );

@@ -562,4 +562,169 @@ describe('issue #5216: registry and runtime survive identifier minification', ()
     });
     expect(similar[0]?.id).toBe(quantumNote.id);
   });
+
+  it('disambiguates mixed-case minifier identifiers ("aB", "Ab") and prevents HMR field-signature misbinding across sibling tables', () => {
+    const pkg = '@test/hmr5216';
+    const manifest: SmartObjectManifest = {
+      version: '1.0.0',
+      timestamp: 0,
+      packageName: pkg,
+      stampsConstructors: true,
+      objects: {
+        [`${pkg}:Foo`]: {
+          name: 'foo',
+          className: 'Foo',
+          qualifiedName: `${pkg}:Foo`,
+          packageName: pkg,
+          collection: 'foos',
+          filePath: 'src/foo.ts',
+          fields: { sharedField: { type: 'text' } },
+          methods: {},
+          decoratorConfig: { tableName: 'foos_5216' },
+          schema: {
+            tableName: 'foos_5216',
+            ddl: '',
+            columns: { shared_field: { type: 'TEXT' } },
+            indexes: [],
+            version: '1',
+          },
+        },
+        [`${pkg}:Bar`]: {
+          name: 'bar',
+          className: 'Bar',
+          qualifiedName: `${pkg}:Bar`,
+          packageName: pkg,
+          collection: 'bars',
+          filePath: 'src/bar.ts',
+          fields: { sharedField: { type: 'text' } },
+          methods: {},
+          decoratorConfig: {},
+          schema: {
+            tableName: 'bars_5216',
+            ddl: '',
+            columns: { shared_field: { type: 'TEXT' } },
+            indexes: [],
+            version: '1',
+          },
+        },
+      },
+    };
+
+    ObjectRegistry.registerPackageManifest(manifest);
+
+    // 1. Mixed-case minifier identifier "aB" with explicit tableName resolves to Foo
+    class InitialFoo extends SmrtObject {
+      static __smrtPackage__ = pkg;
+      sharedField = '';
+    }
+    field({ type: 'text' })(InitialFoo.prototype, 'sharedField');
+    mangleName(InitialFoo, 'aB');
+    smrt({ tableName: 'foos_5216' })(InitialFoo);
+
+    expect(
+      ObjectRegistry.getClassByConstructor(InitialFoo)?.qualifiedName,
+    ).toBe(`${pkg}:Foo`);
+
+    // 2. HMR reload of Foo (fresh constructor mangled to "Ab" with tableName: 'foos_5216')
+    // while Bar (same sharedField, unclaimed stub) is still in the package manifest:
+    // must resolve to Foo and NEVER fall through to field-signature matching onto Bar!
+    class ReloadedFoo extends SmrtObject {
+      static __smrtPackage__ = pkg;
+      sharedField = '';
+    }
+    field({ type: 'text' })(ReloadedFoo.prototype, 'sharedField');
+    mangleName(ReloadedFoo, 'Ab');
+    smrt({ tableName: 'foos_5216' })(ReloadedFoo);
+
+    expect(
+      ObjectRegistry.getClassByConstructor(ReloadedFoo)?.qualifiedName,
+    ).toBe(`${pkg}:Foo`);
+    // Bar must remain untouched (still a manifest stub, not hijacked by ReloadedFoo)
+    expect(
+      (
+        ObjectRegistry.getClass(`${pkg}:Bar`)?.constructor as {
+          _isManifestStub?: boolean;
+        }
+      )?._isManifestStub,
+    ).toBe(true);
+
+    // 3. A constructor with an explicit unmatched tableName must never bind to Bar via sharedField
+    class UnmatchedTable extends SmrtObject {
+      static __smrtPackage__ = pkg;
+      sharedField = '';
+    }
+    field({ type: 'text' })(UnmatchedTable.prototype, 'sharedField');
+    mangleName(UnmatchedTable, 'aC');
+    smrt({ tableName: 'unrelated_table_5216' })(UnmatchedTable);
+
+    expect(
+      ObjectRegistry.getClassByConstructor(UnmatchedTable)?.qualifiedName,
+    ).not.toBe(`${pkg}:Bar`);
+    expect(
+      (
+        ObjectRegistry.getClass(`${pkg}:Bar`)?.constructor as {
+          _isManifestStub?: boolean;
+        }
+      )?._isManifestStub,
+    ).toBe(true);
+  });
+
+  it('preserves collection exposure caps and instantiation when a minified base model is replaced via replaceParent: true', async () => {
+    class BaseCustomer extends SmrtObject {
+      email = '';
+    }
+    field({ type: 'text' })(BaseCustomer.prototype, 'email');
+    mangleName(BaseCustomer, 'a');
+    smrt({
+      name: 'Customer5216',
+      packageName: '@test/pkg5216',
+    })(BaseCustomer);
+
+    class BaseCustomerCollection extends SmrtCollection<BaseCustomer> {
+      static readonly _itemClass = BaseCustomer;
+    }
+    mangleName(BaseCustomerCollection, 'a');
+    smrt({
+      name: 'CustomerCollection5216',
+      packageName: '@test/pkg5216',
+    })(BaseCustomerCollection);
+    ObjectRegistry.register(
+      BaseCustomerCollection as unknown as typeof SmrtObject,
+      {
+        name: 'CustomerCollection5216',
+        packageName: '@test/pkg5216',
+      },
+    );
+
+    class AppCustomer extends BaseCustomer {
+      loyaltyTier = 'gold';
+    }
+    field({ type: 'text' })(AppCustomer.prototype, 'loyaltyTier');
+    mangleName(AppCustomer, 'b');
+    smrt({
+      name: 'Customer5216',
+      packageName: '@test/app5216',
+      replaceParent: true,
+      api: { exclude: ['delete'] },
+    })(AppCustomer);
+
+    // Base collection's getConfig must resolve the replacing AppCustomer even when BaseCustomer.name === 'a'
+    const collectionConfig = ObjectRegistry.getConfig(
+      '@test/pkg5216:CustomerCollection5216',
+    );
+    const apiConfig =
+      typeof collectionConfig.api === 'object'
+        ? collectionConfig.api
+        : undefined;
+    expect(apiConfig?.exclude).toContain('delete');
+
+    const db = await getTestDatabase({
+      classes: ['@test/pkg5216:CustomerCollection5216'],
+    });
+    const customers = await BaseCustomerCollection.create({ db });
+    const created = await customers.create({
+      email: 'alice@example.test',
+    } as never);
+    expect(created).toBeInstanceOf(AppCustomer);
+  });
 });
