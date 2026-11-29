@@ -5,10 +5,10 @@ description: "A smrt app that builds and runs a person's own smrt app from defin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-26T21:20:30Z"
+  at: "2026-11-29T11:50:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d3ce7f6131203ae2c91f5fb578bd2b9875ef724ab085dbc933d03635831721f3"
+source_revision: "sha256:db8b9fb4334b0207d512adae4d2d3d1b81ad1b07d48a339965b170370b821b9d"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/package.json"
@@ -129,6 +129,8 @@ sources:
 - `ChangeBatchCollection` (collection `changebatches`, extends `SmrtCollection`)
 - `ChangeCard` (collection `changecards`, extends `SmrtObject`)
 - `ChangeCardCollection` (collection `changecards`, extends `SmrtCollection`)
+- `ModelAccessGrant` (collection `modelaccessgrants`, extends `SmrtObject`)
+- `ModelAccessGrantCollection` (collection `modelaccessgrants`, extends `SmrtCollection`)
 - `ReceiveLink` (collection `receivelinks`, extends `SmrtObject`)
 - `ReceiveLinkCollection` (collection `receivelinks`, extends `SmrtCollection`)
 
