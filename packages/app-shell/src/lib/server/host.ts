@@ -39,12 +39,12 @@ import {
   discardOrphanDraft,
   downgradeUserAppToSqlite,
   EngineError,
+  type HostOptions,
   isMigratedToPostgres,
   type LimitNotice,
   type MethodCodeGate,
   type MigrateToPostgresResult,
   migrateUserAppToPostgres,
-  type RequestCapRefusal,
   type WorkerLimits,
   wantsBundledWorker,
 } from '../../engine/index.ts';
@@ -1075,9 +1075,12 @@ function meterWake(holder: Holder, wakeMs: number): void {
     .catch(() => {});
 }
 
+let loadedRequestMeter: typeof import('./request-metering.ts') | null = null;
+
 /**
  * Request counts (#5199): cloud only, on the HOST's tenant when core reports
- * none. After the response, never awaited; a failure is swallowed.
+ * none. Synchronous once `request-metering.ts` is loaded (and lazy before, so
+ * the desktop never imports it); a failure is swallowed.
  */
 function requestCounter(
   hostTenant: string,
@@ -1088,17 +1091,18 @@ function requestCounter(
   refused: string | null;
 }) => void {
   return (request) => {
-    // A served request counts toward the plan's period cap at once (#5198).
-    if (!request.refused && !request.limited)
-      void import('./request-cap.ts')
-        .then((m) => m.requestCapGate()?.noteServed(hostTenant))
-        .catch(() => {});
+    const counted = { ...request, tenantId: request.tenantId ?? hostTenant };
+    if (loadedRequestMeter) {
+      try {
+        loadedRequestMeter.requestMeter().note(counted);
+      } catch {}
+      return;
+    }
     void import('./request-metering.ts')
-      .then((m) =>
-        m
-          .requestMeter()
-          .note({ ...request, tenantId: request.tenantId ?? hostTenant }),
-      )
+      .then((m) => {
+        loadedRequestMeter = m;
+        m.requestMeter().note(counted);
+      })
       .catch(() => {});
   };
 }
@@ -1111,10 +1115,19 @@ function requestCounter(
  */
 function requestCapOf(
   hostTenant: string,
-): () => Promise<RequestCapRefusal | null> {
+): NonNullable<HostOptions['requestCap']> {
   return async () => {
-    const gate = (await import('./request-cap.ts')).requestCapGate();
-    return gate ? gate.check(hostTenant) : null;
+    const [capMod, meterMod] = await Promise.all([
+      import('./request-cap.ts'),
+      loadedRequestMeter
+        ? Promise.resolve(loadedRequestMeter)
+        : import('./request-metering.ts'),
+    ]);
+    loadedRequestMeter = meterMod;
+    const gate = capMod.requestCapGate();
+    return gate
+      ? gate.check(hostTenant)
+      : { refusal: null, commit: () => {}, release: () => {} };
   };
 }
 

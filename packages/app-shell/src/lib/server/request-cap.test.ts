@@ -9,6 +9,8 @@ import {
 } from '@happyvertical/smrt-subscriptions';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { enginePrincipal } from '../../engine/index.ts';
+import { slugFor } from '../../engine/permissions.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
 import { getHost } from './host.ts';
@@ -39,6 +41,13 @@ const cap = (limit: number, over: Partial<PlanThreshold> = {}) =>
     ...over,
   }) as PlanThreshold;
 
+/** Reserve and commit as served, like a request core served. */
+async function serve(g: RequestCapGate, t: string) {
+  const r = await g.check(t);
+  if (!r.refusal) r.commit();
+  return r.refusal;
+}
+
 describe('RequestCapGate', () => {
   const T = 't1';
   const at = Date.UTC(2026, 10, 15, 12);
@@ -67,11 +76,8 @@ describe('RequestCapGate', () => {
 
   it('admits up to the limit then refuses, naming the cap and the renewal date', async () => {
     const { g } = gate([cap(3)]);
-    for (let i = 0; i < 3; i++) {
-      expect(await g.check(T)).toBeNull();
-      g.noteServed(T);
-    }
-    const refused = await g.check(T);
+    for (let i = 0; i < 3; i++) expect(await serve(g, T)).toBeNull();
+    const refused = await serve(g, T);
     expect(refused).toMatchObject({
       limit: 3,
       used: 3,
@@ -84,24 +90,181 @@ describe('RequestCapGate', () => {
 
   it('counts what is persisted and what this process has not written yet; refusals do not burn the cap', async () => {
     const { g } = gate([cap(10)], 7, { now: at }, 2);
-    expect(await g.check(T)).toBeNull(); // 9 of 10
-    g.noteServed(T);
-    expect(await g.check(T)).not.toBeNull();
-    expect((await g.check(T))?.used).toBe(10);
+    expect(await serve(g, T)).toBeNull(); // 9 of 10
+    expect(await serve(g, T)).not.toBeNull();
+    expect((await serve(g, T))?.used).toBe(10);
   });
 
-  it('requests that are asked about but never served (core refused them) do not burn the cap', async () => {
+  it('a request core refuses (or that throws) releases its slot and never burns the cap', async () => {
     const { g } = gate([cap(2)]);
-    for (let i = 0; i < 50; i++) expect(await g.check(T)).toBeNull();
-    g.noteServed(T);
-    expect(await g.check(T)).toBeNull();
-    g.noteServed(T);
-    expect(await g.check(T)).not.toBeNull();
+    for (let i = 0; i < 50; i++) {
+      const r = await g.check(T);
+      expect(r.refusal).toBeNull();
+      r.release(); // 401, 403, a route limit, an app cap, a 404, a throw
+      r.release(); // idempotent
+    }
+    expect(await serve(g, T)).toBeNull();
+    expect(await serve(g, T)).toBeNull();
+    expect(await serve(g, T)).not.toBeNull();
+  });
+
+  it('coalesces 100 concurrent cold and expired checks onto 1 plan read and enforces the exact cap', async () => {
+    const clock = { now: at };
+    const { g, plan, usage } = gate([cap(1)], 0, clock);
+    const cold = await Promise.all(
+      Array.from({ length: 100 }, () => g.check(T)),
+    );
+    expect(cold.filter((r) => !r.refusal)).toHaveLength(1);
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(usage).toHaveBeenCalledTimes(1);
+
+    // Downstream refusal releases the one slot; the next caller gets it.
+    cold.find((r) => !r.refusal)?.release();
+    const next = await g.check(T);
+    expect(next.refusal).toBeNull();
+    // Idempotent lease: release after commit never gives back a committed slot,
+    // and commit after commit never counts twice.
+    next.commit();
+    next.commit();
+    next.release();
+    expect((await g.check(T)).refusal).not.toBeNull();
+
+    // Expired cache: 100 concurrent callers share 1 refresh load too.
+    clock.now = at + 30_001;
+    const expired = await Promise.all(
+      Array.from({ length: 100 }, () => g.check(T)),
+    );
+    expect(expired.filter((r) => !r.refusal)).toHaveLength(1);
+    expect(plan).toHaveBeenCalledTimes(2);
+    expect(usage).toHaveBeenCalledTimes(2);
+  });
+
+  it('reset() invalidates an in-flight load and detaches pre-reset reservations', async () => {
+    let currentLimit = 1;
+    let resolveLoad!: (value: PlanThreshold[]) => void;
+    let calls = 0;
+    const g = new RequestCapGate({
+      plan: () => {
+        calls += 1;
+        if (calls === 1)
+          return new Promise<PlanThreshold[]>((resolve) => {
+            resolveLoad = resolve;
+          });
+        return Promise.resolve([cap(currentLimit)]);
+      },
+      usage: async () => 0,
+      windowOf: getWindowForThreshold,
+    });
+
+    const staleCall = g.check(T);
+    currentLimit = 2;
+    g.reset(T);
+
+    // A caller after reset starts a fresh load instead of sharing the invalidated one.
+    const fresh = await g.check(T);
+    expect(fresh.refusal).toBeNull();
+    expect(calls).toBe(2);
+
+    // Completing the stale load neither overwrites the post-reset cache nor drops `fresh`.
+    resolveLoad([cap(1)]);
+    const old = await staleCall;
+    old.commit();
+
+    const second = await g.check(T);
+    expect(second.refusal).toBeNull();
+    fresh.commit();
+    second.commit();
+    expect((await g.check(T)).refusal).not.toBeNull();
+  });
+
+  it('preserves an active reservation across a TTL refresh without underflow on release or lost count on commit', async () => {
+    const clock = { now: at };
+    const { g, plan } = gate([cap(1)], 0, clock);
+
+    // R1 reserves at t=0 and stays in-flight past the 30 s TTL.
+    const r1 = await g.check(T);
+    expect(r1.refusal).toBeNull();
+
+    clock.now = at + 31_000;
+    // R2 triggers a TTL refresh while R1 is still in-flight: R1's active slot is NOT dropped.
+    const r2 = await g.check(T);
+    expect(plan).toHaveBeenCalledTimes(2);
+    expect(r2.refusal).toMatchObject({ limit: 1, used: 1 });
+
+    // Releasing R1 after the TTL refresh frees the slot cleanly (no underflow below 0).
+    r1.release();
+    const r3 = await g.check(T);
+    expect(r3.refusal).toBeNull();
+
+    // Now test committing across another TTL refresh while persisted/pending are still 0.
+    clock.now = at + 62_000;
+    const blocked = await g.check(T);
+    expect(blocked.refusal).toMatchObject({ limit: 1, used: 1 });
+    r3.commit();
+    // R3 committed into the refreshed window, so the cap remains full.
+    expect((await g.check(T)).refusal).toMatchObject({ limit: 1, used: 1 });
+  });
+
+  it('handles calendar-month rollover while a request is in-flight without underflow or charging the new month', async () => {
+    const novEnd = Date.UTC(2026, 10, 30, 23, 59, 59);
+    const decStart = Date.UTC(2026, 11, 1, 0, 0, 1);
+    const clock = { now: novEnd };
+    const { g, usage } = gate([cap(1)], 0, clock);
+
+    // R1 reserves in November and is still running when December begins.
+    const novReq = await g.check(T);
+    expect(novReq.refusal).toBeNull();
+
+    clock.now = decStart;
+    // December starts clean: R1's November reservation does not block December.
+    const decReq = await g.check(T);
+    expect(decReq.refusal).toBeNull();
+    expect(usage).toHaveBeenCalledTimes(2);
+
+    // Releasing November's request does not underflow or erase December's reservation.
+    novReq.release();
+    expect((await g.check(T)).refusal).toMatchObject({ limit: 1, used: 1 });
+    decReq.commit();
+    expect((await g.check(T)).refusal).toMatchObject({ limit: 1, used: 1 });
+
+    // Also verify committing a late November request does not charge January's month cap,
+    // while a rolling 30-day threshold still counts it.
+    const clock2 = { now: Date.UTC(2026, 11, 31, 23, 59, 59) };
+    const both = gate([cap(2), cap(1, { window: 'rolling' })], 0, clock2);
+    const decLate = await both.g.check(T);
+    expect(decLate.refusal).toBeNull();
+    clock2.now = Date.UTC(2027, 0, 1, 0, 0, 1);
+    // Rolling 30d window still holds decLate while in-flight, even across midnight.
+    expect((await both.g.check(T)).refusal).toMatchObject({
+      limit: 1,
+      used: 1,
+      resetsAt: null,
+    });
+    decLate.release();
+    // Once decLate releases, January + rolling both admit cleanly with no underflow.
+    const janOk = await both.g.check(T);
+    expect(janOk.refusal).toBeNull();
+    janOk.commit();
+  });
+
+  it('a failed load is not cached: the next request reads again', async () => {
+    let fail = true;
+    const g = new RequestCapGate({
+      plan: async () => {
+        if (fail) throw new Error('db down');
+        return [cap(1)];
+      },
+      usage: async () => 0,
+      windowOf: getWindowForThreshold,
+    });
+    await expect(g.check(T)).rejects.toThrow('db down');
+    fail = false;
+    expect((await g.check(T)).refusal).toBeNull();
   });
 
   it('has no cap without a threshold, and reads the plan once per ttl', async () => {
     const none = gate([]);
-    for (let i = 0; i < 5; i++) expect(await none.g.check(T)).toBeNull();
+    for (let i = 0; i < 5; i++) expect(await serve(none.g, T)).toBeNull();
     expect(none.plan).toHaveBeenCalledTimes(1);
     expect(none.usage).not.toHaveBeenCalled();
   });
@@ -109,19 +272,17 @@ describe('RequestCapGate', () => {
   it('starts a new period when the calendar window ends', async () => {
     const clock = { now: at };
     const { g, usage } = gate([cap(1)], 0, clock);
-    expect(await g.check(T)).toBeNull();
-    g.noteServed(T);
-    expect(await g.check(T)).not.toBeNull();
+    expect(await serve(g, T)).toBeNull();
+    expect(await serve(g, T)).not.toBeNull();
     clock.now = Date.UTC(2026, 11, 1, 0, 0, 1);
-    expect(await g.check(T)).toBeNull();
+    expect(await serve(g, T)).toBeNull();
     expect(usage).toHaveBeenCalledTimes(2);
   });
 
   it('the strictest of several caps wins; a lookup error propagates (the host admits)', async () => {
     const { g } = gate([cap(100), cap(1, { window: 'day' })]);
-    expect(await g.check(T)).toBeNull();
-    g.noteServed(T);
-    expect((await g.check(T))?.limit).toBe(1);
+    expect(await serve(g, T)).toBeNull();
+    expect((await serve(g, T))?.limit).toBe(1);
     const broken = new RequestCapGate({
       plan: async () => {
         throw new Error('db down');
@@ -192,7 +353,7 @@ describe('a cloud shell with a plan cap', () => {
     });
   }
 
-  it('reads the cap from the plan, refuses a request with a 429, tells the owner, and counts the refusal apart', async () => {
+  it('reads the cap from the plan, releases refused requests, refuses over-cap with 429, tells the owner, and counts the refusal apart', async () => {
     cloud = await openCloudShell();
     const h = cloud;
     await plan(h, h.a.tenantId, [cap(2)]);
@@ -211,9 +372,43 @@ describe('a cloud shell with a plan cap', () => {
       { type: 'defineModel', name: 'Chore', fields: { t: { type: 'text' } } },
       { author: 't', approved: true },
     );
-    const get = () =>
-      host.rest(hostOwner(host), { method: 'GET', url: '/api/chores' });
-    expect((await get()).status).toBe(200);
+    const owner = hostOwner(host);
+    const get = () => host.rest(owner, { method: 'GET', url: '/api/chores' });
+    expect((await get()).status).toBe(200); // 1 of 2 served
+
+    // A downstream 403 (reader lacking create), a 404, and a thrown foreign principal
+    // each release their slot and never burn the remaining allowance of 1.
+    const reader = enginePrincipal({
+      kind: 'user',
+      tenantId: host.tenantId,
+      userId: 'staff-reader',
+      permissions: [slugFor(host.def, 'Chore', 'list')],
+    });
+    expect(
+      (
+        await host.rest(reader, {
+          method: 'POST',
+          url: '/api/chores',
+          body: JSON.stringify({ t: 'nope' }),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await host.rest(owner, { method: 'GET', url: '/api/nowhere' })).status,
+    ).toBe(404);
+    await expect(
+      host.rest(
+        enginePrincipal({
+          kind: 'user',
+          tenantId: h.b.tenantId,
+          userId: 'foreign',
+          permissions: ['chores.list'],
+        }),
+        { method: 'GET', url: '/api/chores' },
+      ),
+    ).rejects.toThrow();
+
+    // The 2nd served request still succeeds, and the 3rd hits the period cap.
     expect((await get()).status).toBe(200);
     const over = await get();
     expect(over.status).toBe(429);
@@ -254,10 +449,7 @@ describe('a cloud shell with a plan cap', () => {
       cap(1, { metricKey: 'other.metric' }),
     ]);
     const g = await createRequestCapGate(h.db);
-    for (let i = 0; i < 3; i++) {
-      expect(await g.check(h.a.tenantId)).toBeNull();
-      g.noteServed(h.a.tenantId);
-    }
+    for (let i = 0; i < 3; i++) expect(await serve(g, h.a.tenantId)).toBeNull();
   });
 
   it('refused rows persisted earlier do not count; served rows do', async () => {
@@ -286,9 +478,8 @@ describe('a cloud shell with a plan cap', () => {
     await meter.flush();
     meter.stop();
     const g = await createRequestCapGate(h.db);
-    expect(await g.check(h.a.tenantId)).toBeNull(); // 4 served, 1 left
-    g.noteServed(h.a.tenantId);
-    expect(await g.check(h.a.tenantId)).not.toBeNull();
+    expect(await serve(g, h.a.tenantId)).toBeNull(); // 4 served, 1 left
+    expect(await serve(g, h.a.tenantId)).not.toBeNull();
   });
 
   it('the desktop builds no gate, loads no plan and is never capped', async () => {

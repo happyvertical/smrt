@@ -11,16 +11,20 @@
 //
 // What counts: SERVED requests, the `api.requests` rows that carry no
 // `refused` reason (`request-metering.ts`). A refused request (401, 403, 429,
-// a 404, a parked DELETE, a cap refusal) never burns the cap. A row is
-// assigned to the window its `windowStart` falls in, so a batch that straddles
-// a boundary is counted once, in the period it began.
+// a 404, a parked DELETE, a cap refusal, a thrown call) never burns the cap:
+// `check` reserves a slot synchronously before `onApp`, `commit()` keeps it
+// once the request is served, and `release()` returns it on any downstream
+// refusal or failure. A row is assigned to the window its `windowStart` falls
+// in, so a batch that straddles a boundary is counted once, in the period it
+// began.
 //
-// Cheap: one plan read and one usage sum per tenant per `ttlMs` (30 s), then
-// an in-memory count of requests admitted since. The persisted count lags the
-// meter's flush (60 s, per process), drops on a failed write and is per
-// process, so the cap is approximate: a tenant can pass it by about the
-// requests one replica serves between reads, never by a lot more, and never
-// stays over it past the next read. A failed lookup admits.
+// Cheap: one plan read and one usage sum per tenant per `ttlMs` (30 s), with
+// concurrent cold or expired callers coalesced onto one in-flight load per
+// tenant, plus an in-memory count of served and in-flight requests since. The
+// persisted count lags the meter's flush (60 s, per process), drops on a
+// failed write and is per process, so the cap is approximate: a tenant can
+// pass it by about the requests one replica serves between reads, never by a
+// lot more, and never stays over it past the next read. A failed lookup admits.
 //
 // smrt-subscriptions is imported lazily and only on the cloud path (as in
 // `method-code.ts`): the desktop never loads, builds or asks anything of this.
@@ -29,7 +33,10 @@ import type {
   UsageWindow,
 } from '@happyvertical/smrt-subscriptions';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import type { RequestCapRefusal } from '../../engine/index.ts';
+import type {
+  RequestCapRefusal,
+  RequestCapReservation,
+} from '../../engine/index.ts';
 import { shellProfile } from './host.ts';
 import { inTenant } from './hosted-inference.ts';
 import { requestMeter } from './request-metering.ts';
@@ -51,27 +58,63 @@ export type RequestUsage = (
 export interface RequestCapOptions {
   plan: RequestCapPlan;
   usage: RequestUsage;
-  /** Served requests this process holds that are not yet persisted. */
-  pending?: (tenantId: string) => number;
+  /** Served requests this process holds for `window` that are not yet persisted. */
+  pending?: (
+    tenantId: string,
+    window: UsageWindow,
+    kind: PlanThreshold['window'],
+  ) => number;
   /** `getWindowForThreshold`. */
   windowOf: (window: PlanThreshold['window'], now: Date) => UsageWindow;
   now?: () => number;
   ttlMs?: number;
 }
 
+/** What one request holds while it runs. */
+export type CapReservation = RequestCapReservation;
+
+interface ActiveReservation {
+  /** Timestamp (`ms`) when this reservation was admitted. */
+  readonly at: number;
+}
+
+interface CapWindow {
+  readonly threshold: PlanThreshold;
+  readonly window: UsageWindow;
+  readonly base: number;
+  /** Requests served since `at` whose reservation timestamp fell in `window`. */
+  served: number;
+}
+
 interface Cached {
-  at: number;
-  caps: Array<{ threshold: PlanThreshold; window: UsageWindow; base: number }>;
-  /** Requests served here since `at`. */
-  admitted: number;
+  readonly at: number;
+  readonly caps: CapWindow[];
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US');
+const noop = () => {};
+
+function inCapWindow(at: number, cap: CapWindow): boolean {
+  if (at < cap.window.start.getTime()) return false;
+  return cap.threshold.window === 'rolling' || at < cap.window.end.getTime();
+}
+
+function countActiveInWindow(
+  active: ReadonlySet<ActiveReservation> | undefined,
+  cap: CapWindow,
+): number {
+  if (!active || active.size === 0) return 0;
+  let n = 0;
+  for (const r of active) if (inCapWindow(r.at, cap)) n += 1;
+  return n;
+}
 
 export class RequestCapGate {
   private readonly now: () => number;
   private readonly ttlMs: number;
   private readonly state = new Map<string, Cached>();
+  private readonly inflight = new Map<string, Promise<Cached>>();
+  private readonly active = new Map<string, Set<ActiveReservation>>();
 
   constructor(private readonly options: RequestCapOptions) {
     this.now = options.now ?? Date.now;
@@ -79,25 +122,23 @@ export class RequestCapGate {
   }
 
   /**
-   * Admit one request for the tenant (counting it), or return the refusal.
+   * Reserve a slot for one request of the tenant, or return the refusal. The
+   * slot counts against the cap until `release()` or `commit()`, so concurrent
+   * requests share one counter and cannot pass a cap with one slot left; a
+   * downstream refusal or error calls `release()` and never burns the cap.
    * The tenant is the HOST's, never the request's.
    */
-  async check(tenantId: string): Promise<RequestCapRefusal | null> {
-    const at = this.now();
-    let held = this.state.get(tenantId);
-    if (!held || at - held.at >= this.ttlMs || this.rolledOver(held, at)) {
-      held = await this.load(tenantId, at);
-      this.state.delete(tenantId);
-      this.state.set(tenantId, held);
-      while (this.state.size > MAX_TENANTS) {
-        const oldest = this.state.keys().next().value;
-        if (oldest === undefined) break;
-        this.state.delete(oldest);
-      }
+  async check(tenantId: string): Promise<CapReservation> {
+    let held = await this.fresh(tenantId, this.now());
+    let at = this.now();
+    if (this.expired(held, at)) {
+      held = await this.fresh(tenantId, at);
+      at = this.now();
     }
+    const active = this.active.get(tenantId);
     let worst: RequestCapRefusal | null = null;
     for (const cap of held.caps) {
-      const used = cap.base + held.admitted;
+      const used = cap.base + cap.served + countActiveInWindow(active, cap);
       if (used < cap.threshold.limit) continue;
       const resetsAt =
         cap.threshold.window === 'rolling' ? null : cap.window.end;
@@ -112,21 +153,106 @@ export class RequestCapGate {
           message: `This app has used ${fmt(used)} of the ${fmt(cap.threshold.limit)} requests its plan allows ${periodWord(cap.threshold.window)}${resetsAt ? `; the count renews on ${resetsAt.toISOString().slice(0, 10)}` : ''}.`,
         };
     }
-    // Asking never counts: core may still refuse an admitted request (401,
-    // 403, a route limit). `noteServed` counts it once it was served.
-    return worst;
+    if (worst) return { refusal: worst, commit: noop, release: noop };
+
+    const reservation: ActiveReservation = { at };
+    let tenantActive = this.active.get(tenantId);
+    if (!tenantActive) {
+      tenantActive = new Set();
+      this.active.set(tenantId, tenantActive);
+    }
+    tenantActive.add(reservation);
+
+    let settled = false;
+    const takeSlot = (): boolean => {
+      if (settled) return false;
+      settled = true;
+      const current = this.active.get(tenantId);
+      if (!current?.delete(reservation)) return false;
+      if (current.size === 0) this.active.delete(tenantId);
+      return true;
+    };
+
+    return {
+      refusal: null,
+      commit: () => {
+        if (!takeSlot()) return;
+        const current = this.state.get(tenantId);
+        if (!current) return;
+        for (const cap of current.caps) {
+          if (inCapWindow(reservation.at, cap)) cap.served += 1;
+        }
+      },
+      release: () => {
+        takeSlot();
+      },
+    };
   }
 
-  /** One request was served for the tenant (the host's meter says so). */
-  noteServed(tenantId: string): void {
+  /**
+   * The tenant's current cached read; concurrent cold or expired callers share
+   * one in-flight load per tenant.
+   */
+  private fresh(tenantId: string, at: number): Promise<Cached> {
     const held = this.state.get(tenantId);
-    if (held) held.admitted += 1;
+    if (held && !this.expired(held, at)) return Promise.resolve(held);
+    const existing = this.inflight.get(tenantId);
+    if (existing) return existing;
+    const loading = this.loadPersisted(tenantId, at).then(
+      (rows) => {
+        const loaded: Cached = {
+          at,
+          caps: rows.map(({ threshold, window, persisted }) => ({
+            threshold,
+            window,
+            base:
+              persisted +
+              (this.options.pending?.(tenantId, window, threshold.window) ?? 0),
+            served: 0,
+          })),
+        };
+        if (this.inflight.get(tenantId) === loading) {
+          this.inflight.delete(tenantId);
+          this.storeCached(tenantId, loaded);
+        }
+        return loaded;
+      },
+      (error) => {
+        if (this.inflight.get(tenantId) === loading) {
+          this.inflight.delete(tenantId);
+        }
+        throw error;
+      },
+    );
+    this.inflight.set(tenantId, loading);
+    return loading;
   }
 
-  /** Forget what is held (tests, a plan change). */
+  private storeCached(tenantId: string, loaded: Cached): void {
+    this.state.delete(tenantId);
+    this.state.set(tenantId, loaded);
+    while (this.state.size > MAX_TENANTS) {
+      const oldest = this.state.keys().next().value;
+      if (oldest === undefined) break;
+      this.state.delete(oldest);
+    }
+  }
+
+  /** Forget what is held and invalidate any in-flight load (tests, a plan change). */
   reset(tenantId?: string): void {
-    if (tenantId) this.state.delete(tenantId);
-    else this.state.clear();
+    if (tenantId) {
+      this.state.delete(tenantId);
+      this.inflight.delete(tenantId);
+      this.active.delete(tenantId);
+    } else {
+      this.state.clear();
+      this.inflight.clear();
+      this.active.clear();
+    }
+  }
+
+  private expired(held: Cached, at: number): boolean {
+    return at - held.at >= this.ttlMs || this.rolledOver(held, at);
   }
 
   /** A calendar window that ended since the last read must be read again. */
@@ -136,21 +262,21 @@ export class RequestCapGate {
     );
   }
 
-  private async load(tenantId: string, at: number): Promise<Cached> {
+  private async loadPersisted(
+    tenantId: string,
+    at: number,
+  ): Promise<
+    Array<{ threshold: PlanThreshold; window: UsageWindow; persisted: number }>
+  > {
     const thresholds = await this.options.plan(tenantId);
     const now = new Date(at);
-    const caps = await Promise.all(
+    return Promise.all(
       thresholds.map(async (threshold) => {
         const window = this.options.windowOf(threshold.window, now);
         const persisted = await this.options.usage(tenantId, window);
-        return {
-          threshold,
-          window,
-          base: persisted + (this.options.pending?.(tenantId) ?? 0),
-        };
+        return { threshold, window, persisted };
       }),
     );
-    return { at, caps, admitted: 0 };
   }
 }
 
@@ -230,7 +356,12 @@ export async function installRequestCapGate(options: {
     options.gate ??
     (await createRequestCapGate(await options.db(), {
       // Served requests this process has not written yet count too.
-      pending: (tenantId) => requestMeter().pendingServed(tenantId),
+      pending: (tenantId, window, kind) =>
+        requestMeter().pendingServed(tenantId, {
+          start: window.start,
+          end: window.end,
+          inclusiveEnd: kind === 'rolling',
+        }),
     }));
 }
 

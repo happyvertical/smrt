@@ -111,6 +111,7 @@ export {
   type PublishStage,
   type PublishVersionPreview,
   type RequestCapRefusal,
+  type RequestCapReservation,
   type RestResult,
   type ToolResult,
   type VersionSummary,

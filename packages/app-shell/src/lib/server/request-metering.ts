@@ -101,11 +101,26 @@ export class RequestMeter {
     }
   }
 
-  /** Served requests held for the tenant that are not written yet. */
-  pendingServed(tenantId: string): number {
+  /**
+   * Served requests held for the tenant that are not written yet. When `bounds`
+   * is supplied, only batches whose `since` falls inside the window are counted
+   * (`[start, end)` for calendar windows, `[start, end]` when `inclusiveEnd` is
+   * set for rolling windows), matching the persisted `windowStart` query.
+   */
+  pendingServed(
+    tenantId: string,
+    bounds?: { start: Date; end: Date; inclusiveEnd?: boolean },
+  ): number {
     let n = 0;
-    for (const b of this.batches.values())
-      if (b.tenantId === tenantId && !b.refused && !b.limited) n += b.count;
+    for (const b of this.batches.values()) {
+      if (b.tenantId !== tenantId || b.refused || b.limited) continue;
+      if (bounds) {
+        if (b.since < bounds.start.getTime()) continue;
+        const endMs = bounds.end.getTime();
+        if (bounds.inclusiveEnd ? b.since > endMs : b.since >= endMs) continue;
+      }
+      n += b.count;
+    }
     return n;
   }
 

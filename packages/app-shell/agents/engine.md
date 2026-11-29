@@ -702,18 +702,26 @@ reaches the owner even when the refused caller was someone else.
 **Plan request cap per period (#5198, cloud only).** `request-cap.ts`:
 `installRequestCapGate` (from `init`, after the method-code gate) builds a gate
 over the plan's thresholds; `HostOptions.requestCap` (passed with `onRequest`,
-so only for a holder with a tenant) asks it before each generated REST request.
+so only for a holder with a tenant) reserves one slot synchronously before
+`onApp` and returns an idempotent lease (`commit()` / `release()`).
 The cap is a plan threshold on `api.requests` with `enforcement: 'block'`;
 its `window` (`day|week|month|year` calendar UTC, `rolling` = 30 days) is the
 period, the strictest threshold wins, `observe`/`warn` thresholds and other
 metrics are not caps. Counts SERVED requests only (rows with no refusal
 reason; a row belongs to the window its batch began in). One plan read and one
-usage sum per tenant per 30 s plus an in-memory count of requests SERVED since (the host reports each served request; asking never counts, so a request core refuses never burns the cap); persisted counts
-lag the meter's 60 s flush and are per process, so the cap is approximate (a
-tenant can pass it by about one replica's requests per read interval). A
-refusal is 429 `{code: 'app_limit', cap: 'maxRequests', limit, current,
-resetsAt}`, counted as `refused: 'period_cap'`. A failed lookup admits. The
-desktop builds no gate and passes no option.
+usage sum per tenant per 30 s, with concurrent cold or expired callers
+coalesced onto one in-flight load per tenant (`inflight` cleared on settle and
+invalidated on `reset()`), plus an in-memory count of served and in-flight
+reservations: `commit()` keeps the slot once the request is served, while every
+downstream refusal or failure (`401`/`403`, route `429`, `AppCaps` `403`,
+unmetered `404`, or thrown `onApp`) calls `release()` so unserved requests
+never burn the cap, and TTL or calendar rollover during an in-flight request
+neither drops active reservations nor underflows the new window's counter.
+Persisted counts lag the meter's 60 s flush and are per process, so the cap is
+approximate (a tenant can pass it by about one replica's requests per read
+interval). A refusal is 429 `{code: 'app_limit', cap: 'maxRequests', limit,
+current, requested, resetsAt}`, counted as `refused: 'period_cap'`. A failed
+lookup admits. The desktop builds no gate and passes no option.
 
 Refusals are `AppLimitError` (an `AppError`): `app limit reached (maxRows):
 this app holds 3 records of the 3 allowed; adding 1 would pass the limit`.

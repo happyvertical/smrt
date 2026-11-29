@@ -138,4 +138,38 @@ describe('request metering', () => {
     ).not.toThrow();
     await expect(m.flush()).resolves.toBeUndefined();
   });
+
+  it('pendingServed filters unflushed batches by window bounds', () => {
+    let clock = Date.UTC(2026, 10, 30, 23, 59, 55);
+    const m = new RequestMeter({
+      db: async () => h.db,
+      profile: async () => 'cloud',
+      flushMs: 3_600_000,
+      now: () => clock,
+    });
+    meters.push(m);
+    m.note({
+      tenantId: h.a.tenantId,
+      callerKind: 'user',
+      limited: false,
+      refused: null,
+    });
+    clock = Date.UTC(2026, 11, 1, 0, 0, 5);
+    m.note({
+      tenantId: h.a.tenantId,
+      callerKind: 'staff',
+      limited: false,
+      refused: null,
+    });
+    const dec = monthWindow(new Date(clock));
+    expect(m.pendingServed(h.a.tenantId)).toBe(2);
+    expect(m.pendingServed(h.a.tenantId, dec)).toBe(1);
+    expect(
+      m.pendingServed(h.a.tenantId, {
+        start: new Date(clock - 30 * 86_400_000),
+        end: new Date(clock),
+        inclusiveEnd: true,
+      }),
+    ).toBe(2);
+  });
 });

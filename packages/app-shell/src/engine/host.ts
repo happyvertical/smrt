@@ -189,12 +189,15 @@ export interface HostOptions {
   onRequest?: (request: RestMeter) => void;
   /**
    * Cloud only (#5198): asked before each generated REST request is served;
-   * a refusal answers it with a 429 and never reaches the app. It is the
-   * plan's request cap for the billing period, so the host decides from its
-   * own tenant, never from the request. A throw admits (the cap is a guard,
-   * not a gate on the app being up). Absent: no cap (the desktop).
+   * a refusal answers it with a 429 and never reaches the app. Reserves one
+   * slot synchronously before `onApp` and returns an idempotent lease:
+   * `commit()` keeps the slot only when the request was served, `release()`
+   * returns it on any downstream refusal or error. It is the plan's request
+   * cap for the billing period, so the host decides from its own tenant,
+   * never from the request. A throw admits (the cap is a guard, not a gate on
+   * the app being up). Absent: no cap (the desktop).
    */
-  requestCap?: () => Promise<RequestCapRefusal | null>;
+  requestCap?: () => Promise<RequestCapReservation>;
   /**
    * Whether the app's tenant may run app-authored method code (#5194). Asked
    * on the host before each call that would run method code and before a
@@ -416,6 +419,16 @@ export interface RequestCapRefusal {
   resetsAt: string | null;
 }
 
+/** An idempotent period-cap reservation held while a REST request runs (#5198). */
+export interface RequestCapReservation {
+  /** Non-null when the tenant is at or over its period cap. */
+  refusal: RequestCapRefusal | null;
+  /** Keep the reserved slot once the request was served; idempotent. */
+  commit(): void;
+  /** Return the reserved slot when the request was refused or threw; idempotent. */
+  release(): void;
+}
+
 /**
  * A cap or limit refused a request: told to the owner (#5198). `cap` is the
  * engine cap named (`maxRows`, `maxModels`, `maxMethodRuns`, ...) or
@@ -560,7 +573,7 @@ export class AppHost extends EventEmitter {
   private workerLimits: WorkerLimits | undefined;
   private appLimits: AppLimits | undefined;
   #onRequest: ((request: RestMeter) => void) | undefined;
-  #requestCap: (() => Promise<RequestCapRefusal | null>) | undefined;
+  #requestCap: HostOptions['requestCap'];
   private methodCode: MethodCodeGate | undefined;
   private database: DatabaseConfig;
   private dialect: EngineDialect;
@@ -4167,6 +4180,8 @@ export class AppHost extends EventEmitter {
   ) {
     const method = req.method.toUpperCase();
     let reported = false;
+    let reservation: RequestCapReservation | null = null;
+    let served = false;
     const report = (meter: RestMeter) => {
       if (reported) return;
       reported = true;
@@ -4202,7 +4217,8 @@ export class AppHost extends EventEmitter {
           preview: { method, url: req.url },
         });
       }
-      const capped = await this.#capRefusal();
+      reservation = await this.#reserve();
+      const capped = reservation?.refusal ?? null;
       if (capped) {
         report(refusal('period_cap'));
         this.#noteLimit({
@@ -4228,8 +4244,12 @@ export class AppHost extends EventEmitter {
         ...req,
         method,
       });
-      report(meter ?? this.#unmetered(r, refusal));
-      if (meter?.refused === 'rate_limited')
+      const finalMeter = limitBody(r)
+        ? refusal('app_limit')
+        : (meter ?? this.#unmetered(r, refusal));
+      report(finalMeter);
+      served = !finalMeter.refused && !finalMeter.limited;
+      if (finalMeter.refused === 'rate_limited')
         this.#noteLimit({
           kind: 'route',
           message:
@@ -4243,11 +4263,19 @@ export class AppHost extends EventEmitter {
       // A call that threw before core answered: counted once, with a reason.
       report(refusal('error'));
       throw e;
+    } finally {
+      // The period cap's slot: kept only by a request that was served.
+      try {
+        if (served) reservation?.commit();
+        else reservation?.release();
+      } catch {
+        // The cap never fails a request.
+      }
     }
   }
 
-  /** The period cap's answer; a failed lookup admits. */
-  async #capRefusal(): Promise<RequestCapRefusal | null> {
+  /** Reserve a slot under the period cap; a failed lookup admits. */
+  async #reserve() {
     if (!this.#requestCap) return null;
     try {
       return await this.#requestCap();
