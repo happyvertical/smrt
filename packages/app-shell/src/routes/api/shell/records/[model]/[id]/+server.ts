@@ -14,6 +14,7 @@
  */
 
 import { isPending, requestRecordDelete } from '$lib/server/builder';
+import { guestPreflight, runGuestRead } from '$lib/server/guest-access';
 import { hostFor } from '$lib/server/host';
 import {
   callerOf,
@@ -26,15 +27,20 @@ import {
 } from '$lib/server/http';
 import type { RequestHandler } from './$types';
 
+export const OPTIONS: RequestHandler = (event) => guestPreflight(event);
+
 export const GET: RequestHandler = guarded(async (event) => {
-  const who = await callerOf(event);
+  const who = await callerOf(event, { allowGuest: true });
+  const model = ident(event.params.model, 'model');
+  const id = ident(event.params.id, 'id');
+  if (who.kind === 'guest') {
+    return runGuestRead(event, who.guest, async ({ host, caller }) =>
+      json(await host.get(caller, model, id)),
+    );
+  }
   const host = await hostFor('live');
   return json(
-    await host.get(
-      await principalOfCaller(who, host.def),
-      ident(event.params.model, 'model'),
-      ident(event.params.id, 'id'),
-    ),
+    await host.get(await principalOfCaller(who, host.def), model, id),
   );
 });
 

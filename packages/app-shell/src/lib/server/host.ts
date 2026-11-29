@@ -158,6 +158,12 @@ export interface ShellContext {
     config: (schema: string) => DatabaseConfig;
     provision: (schema: string) => Promise<void>;
   };
+  /** Cloud only (#5197 G1): `TENANT_BASE_DOMAIN` for subdomain guest resolution. */
+  tenantBaseDomain?: () => string | undefined;
+  /** Cloud only (#5197 G1): trusted reverse-proxy hops for client IP / host (default 0). */
+  trustedProxyHops?: () => number;
+  /** Session cookie name so guest admission refuses any cookie-bearing request. */
+  sessionCookieName?: () => string | undefined;
 }
 
 /** Everything the shell holds for one app (one tenant's, or the local one). */
@@ -283,6 +289,46 @@ export async function getShellDb(): Promise<DatabaseInterface> {
 export async function getAccountsDb(): Promise<DatabaseInterface> {
   await requireCloudProfile('Sign-in with an account');
   return requireContext().db();
+}
+
+/**
+ * Base database handle for fail-closed guest admission and catalog posture
+ * verification (#5197 G1). Cloud profile only.
+ */
+export async function getGuestBaseDb(): Promise<DatabaseInterface> {
+  await requireCloudProfile('Guest access');
+  return requireContext().db();
+}
+
+export function getAppDatabaseProvider(): ShellContext['appDatabase'] {
+  return context?.appDatabase;
+}
+
+export function getGuestTenantBaseDomain(): string | undefined {
+  const raw =
+    context?.tenantBaseDomain !== undefined
+      ? context.tenantBaseDomain()
+      : process.env.TENANT_BASE_DOMAIN;
+  const trimmed = raw
+    ?.trim()
+    .toLowerCase()
+    .replace(/^\.+|\.+$/g, '');
+  return trimmed ? trimmed : undefined;
+}
+
+export function getTrustedProxyHops(): number {
+  if (context?.trustedProxyHops) {
+    const n = context.trustedProxyHops();
+    return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  }
+  const envRaw = process.env.SMRT_APP_SHELL_TRUSTED_PROXY_HOPS;
+  if (!envRaw) return 0;
+  const parsed = Number(envRaw.trim());
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+export function getConfiguredSessionCookieName(): string | undefined {
+  return context?.sessionCookieName?.();
 }
 
 /** The runtime's secrets master key, or null when it supplies none. */
@@ -1303,6 +1349,8 @@ export async function closeHost(): Promise<void> {
 /** Tests: forget everything. */
 export async function resetShell(): Promise<void> {
   await closeHost();
+  const { resetGuestAccess } = await import('./guest-access.ts');
+  await resetGuestAccess();
   context = null;
   syncDb = null;
   profileCache = null;

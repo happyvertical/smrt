@@ -5,6 +5,14 @@ import { error as kitError } from '@sveltejs/kit';
 import type { EnginePrincipal } from '../../engine/index.ts';
 import { EngineError, METHOD_CODE_DENIED } from '../../engine/index.ts';
 import {
+  admitShellGuest,
+  type GuestEventLike,
+  hasSessionCookie,
+  resolveGuestCorsOrigin,
+  withGuestCors,
+} from './guest-access.ts';
+import {
+  guestPrincipalFor,
   isOwner,
   PolicyError,
   type Principal,
@@ -13,6 +21,7 @@ import {
   requireOwner,
   staffPrincipalFor,
   staffRoleOf,
+  type VerifiedGuest,
 } from './owner.ts';
 
 export const MAX_BODY_BYTES = 1_000_000;
@@ -37,11 +46,16 @@ export function json(data: unknown, status = 200, headers: HeadersInit = {}) {
   });
 }
 
-interface EventLike {
+interface EventLike extends GuestEventLike {
   request: Request;
   url: URL;
   locals: Parameters<typeof principalFromLocals>[0];
 }
+
+const guestCorsByEvent = new WeakMap<
+  object,
+  { corsOrigin: string | null; hadOrigin: boolean }
+>();
 
 /** Writes must come from this origin (cookie sessions are ambient). */
 export function assertSameOrigin(event: EventLike): void {
@@ -63,39 +77,92 @@ export async function ownerOf(event: EventLike): Promise<Principal> {
   return requireOwner(principalFromLocals(event.locals));
 }
 
-/** The verified caller of a record route (#5197): the owner, or a staff member. */
-export type Caller =
+/** The verified authenticated caller of a shell route (owner or staff). */
+export type AuthenticatedCaller =
   | { kind: 'owner'; principal: Principal }
   | { kind: 'staff'; principal: Principal };
 
+/** The verified caller of a record route (#5197): owner, staff, or fail-closed guest. */
+export type Caller =
+  | AuthenticatedCaller
+  | { kind: 'guest'; guest: VerifiedGuest; corsOrigin: string | null };
+
+export interface CallerOptions {
+  /**
+   * True ONLY on the 6 guest-capable record handlers (`/api/shell/records/[model]`
+   * `GET`/`POST`, `/api/shell/records/[model]/[id]` `GET`, and `/api/app/[...path]`
+   * `GET`/`HEAD`/`POST`). Cookie-bearing requests NEVER take the guest branch.
+   */
+  allowGuest?: boolean;
+}
+
 /**
- * The verified owner or staff member of the request, or a 401 (nobody) / 403
- * (not the owner and not an ACTIVE member). Same-origin for writes, like
- * `ownerOf`. Fails closed. Staff get an engine principal from
- * `staffPrincipalFor`; this only says who they are.
+ * The verified owner, staff member, or (when `allowGuest: true` and NO session
+ * cookie is present) fail-closed guest caller of the request.
  */
-export async function callerOf(event: EventLike): Promise<Caller> {
-  assertSameOrigin(event);
+export function callerOf(
+  event: EventLike,
+  options: { allowGuest: true },
+): Promise<Caller>;
+export function callerOf(
+  event: EventLike,
+  options?: { allowGuest?: false },
+): Promise<AuthenticatedCaller>;
+export async function callerOf(
+  event: EventLike,
+  options?: CallerOptions,
+): Promise<Caller> {
   const principal = principalFromLocals(event.locals);
-  if (!principal) throw new PolicyError(401, 'sign in first');
-  if (await isOwner(principal)) return { kind: 'owner', principal };
-  if ((await staffRoleOf(principal)) !== null)
-    return { kind: 'staff', principal };
-  throw new PolicyError(403, 'you are not a member of this app');
+  const cookiePresent = hasSessionCookie(event);
+  if (!options?.allowGuest || principal !== null || cookiePresent) {
+    assertSameOrigin(event);
+    if (!principal) throw new PolicyError(401, 'sign in first');
+    if (await isOwner(principal)) return { kind: 'owner', principal };
+    if ((await staffRoleOf(principal)) !== null)
+      return { kind: 'staff', principal };
+    throw new PolicyError(403, 'you are not a member of this app');
+  }
+
+  // Session-less request on a guest-capable record route: check cross-origin
+  // allow-list BEFORE guest admission, and NEVER relax `assertSameOrigin`
+  // unless `Origin` exactly matches one of the addressed tenant's origins.
+  const rawOrigin = event.request.headers.get('origin');
+  const hadOrigin = rawOrigin !== null;
+  let corsOrigin: string | null = null;
+  if (rawOrigin !== null && rawOrigin !== event.url.origin) {
+    corsOrigin = await resolveGuestCorsOrigin(event);
+    guestCorsByEvent.set(event, { corsOrigin, hadOrigin: true });
+    if (corsOrigin === null) {
+      throw new HttpError(403, 'cross-origin request refused');
+    }
+  } else {
+    guestCorsByEvent.set(event, { corsOrigin: null, hadOrigin });
+    const method = event.request.method.toUpperCase();
+    if (method !== 'POST' && method !== 'GET' && method !== 'HEAD') {
+      assertSameOrigin(event);
+    } else if (method === 'POST') {
+      assertSameOrigin(event);
+    }
+  }
+
+  const guest = await admitShellGuest(event, corsOrigin);
+  return { kind: 'guest', guest, corsOrigin };
 }
 
 /**
  * The engine principal a record route acts as: the owner's (every slug of the
- * app) or the staff member's (only what the owner's grants allow; the engine's
- * `authorize.ts` then decides each operation). Never built from a request.
+ * app), the staff member's (only what the owner's grants allow), or the
+ * verified guest's (`read` / `create` ceiling). Never built from a request.
  */
 export function principalOfCaller(
   caller: Caller,
   def: Parameters<typeof principalFor>[1],
+  hostVersion = -1,
 ): Promise<EnginePrincipal> | EnginePrincipal {
-  return caller.kind === 'owner'
-    ? principalFor(caller.principal, def)
-    : staffPrincipalFor(caller.principal, caller.principal.tenantId, def);
+  if (caller.kind === 'owner') return principalFor(caller.principal, def);
+  if (caller.kind === 'staff')
+    return staffPrincipalFor(caller.principal, caller.principal.tenantId, def);
+  return guestPrincipalFor(caller.guest, def, hostVersion);
 }
 
 /** A page `load`'s refusal: the policy error's status as a SvelteKit error page. */
@@ -181,7 +248,9 @@ export function guarded<E extends EventLike>(
     try {
       return await handler(event);
     } catch (error) {
-      return errorResponse(error);
+      const res = errorResponse(error);
+      const cors = guestCorsByEvent.get(event);
+      return cors ? withGuestCors(res, cors.corsOrigin, cors.hadOrigin) : res;
     }
   };
 }

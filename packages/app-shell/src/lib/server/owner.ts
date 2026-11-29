@@ -29,6 +29,7 @@ import { ModelAccessGrantCollection } from '../objects/ModelAccessGrant.ts';
 import { getShellDb } from './host.ts';
 import {
   type AccessAction,
+  finalGuestSlugs,
   finalStaffSlugs,
   isAccessAction,
   sharedTableModels,
@@ -284,5 +285,72 @@ export async function staffPrincipalFor(
     tenantId: tenant,
     userId: user.id,
     permissions: finalStaffSlugs(def, permissions),
+  });
+}
+
+/**
+ * A guest caller verified by `admitShellGuest` (#5197 G1). Minted only through
+ * {@link mintVerifiedGuest} and tracked in a `WeakSet` so no route can forge
+ * one or pass arbitrary slugs into {@link guestPrincipalFor}.
+ */
+export interface VerifiedGuest {
+  readonly tenantId: string;
+  readonly version: number;
+  readonly modelStamps: ReadonlyMap<string, string>;
+  readonly slugs: readonly string[];
+  readonly createFields: ReadonlyMap<string, readonly string[]>;
+  readonly corsOrigin: string | null;
+}
+
+const verifiedGuests = new WeakSet<VerifiedGuest>();
+
+export function mintVerifiedGuest(input: {
+  tenantId: string;
+  version: number;
+  modelStamps: ReadonlyMap<string, string>;
+  slugs: Iterable<string>;
+  createFields: ReadonlyMap<string, readonly string[]>;
+  corsOrigin: string | null;
+}): VerifiedGuest {
+  const guest: VerifiedGuest = Object.freeze({
+    tenantId: input.tenantId,
+    version: input.version,
+    modelStamps: new Map(input.modelStamps),
+    slugs: Object.freeze([...input.slugs]),
+    createFields: new Map(input.createFields),
+    corsOrigin: input.corsOrigin,
+  });
+  verifiedGuests.add(guest);
+  return guest;
+}
+
+export function isVerifiedGuest(value: unknown): value is VerifiedGuest {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    verifiedGuests.has(value as VerifiedGuest) &&
+    Object.isFrozen(value)
+  );
+}
+
+/**
+ * The engine principal of a verified GUEST caller (#5197 G1): `kind: 'guest'`,
+ * `userId: null`, `authenticated: false`, bound to `hostVersion === guest.version`
+ * and narrowed by `finalGuestSlugs` (read and create slugs of non-shared,
+ * non-recipe models only; never `_engine.owner`, `update`, `delete` or a method slug).
+ */
+export function guestPrincipalFor(
+  guest: VerifiedGuest,
+  def: AppDefinition,
+  hostVersion: number,
+): EnginePrincipal {
+  if (!isVerifiedGuest(guest) || hostVersion !== guest.version)
+    throw new PolicyError(401, 'sign in first');
+  return enginePrincipal({
+    kind: 'guest',
+    tenantId: guest.tenantId,
+    userId: null,
+    permissions: finalGuestSlugs(def, guest.slugs),
+    expectedVersion: guest.version,
   });
 }

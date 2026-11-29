@@ -326,6 +326,62 @@ export class Broker {
   }
 
   /**
+   * Authoritative tenant row count of `table` inside `this.binding.schema` on
+   * the operation's open transaction (`AppCaps` `maxRows` / `maxRowsPerModel`).
+   * Temporarily sets `smrt.system_context=true` solely for the `SELECT COUNT(*)`
+   * and restores the caller's setting before returning, aborting the operation
+   * if restoration fails (#5197).
+   */
+  async countTable(opId: number, table: string): Promise<number> {
+    if (!/^[a-z_][a-z0-9_]{0,62}$/i.test(table))
+      throw new EngineError(`invalid table name: ${table}`, 'invalid');
+    const tx = await this.open(opId);
+    const st = this.state(opId);
+    const { schema, tenantId } = this.binding;
+    const fq = `${quoteIdent(schema)}.${quoteIdent(table)}`;
+    const meta = (
+      await tx.query(
+        'SELECT to_regclass($1) IS NOT NULL AS has_table, EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = $2 AND table_name = $3 AND column_name = $4) AS has_tenant',
+        [fq, schema, table, 'tenant_id'],
+      )
+    ).rows[0] as { has_table?: boolean; has_tenant?: boolean } | undefined;
+    if (!meta?.has_table) return 0;
+    const restoreSystem = st.reg.principal.kind === 'system' ? 'true' : 'false';
+    await tx.query("SELECT set_config('smrt.system_context', 'true', true)");
+    let restored = false;
+    try {
+      const res = meta.has_tenant
+        ? await tx.query(
+            `SELECT COUNT(*) AS n FROM ${fq} WHERE tenant_id = CAST($1 AS UUID)`,
+            [tenantId],
+          )
+        : await tx.query(`SELECT COUNT(*) AS n FROM ${fq}`);
+      await tx.query('SELECT set_config($1, $2, true)', [
+        'smrt.system_context',
+        restoreSystem,
+      ]);
+      restored = true;
+      return Number(res.rows[0]?.n ?? 0);
+    } finally {
+      if (!restored) {
+        try {
+          await tx.query('SELECT set_config($1, $2, true)', [
+            'smrt.system_context',
+            restoreSystem,
+          ]);
+        } catch (err) {
+          await this.abort(
+            opId,
+            err instanceof Error
+              ? err
+              : new EngineError('failed to restore RLS context', 'refused'),
+          );
+        }
+      }
+    }
+  }
+
+  /**
    * The operation is over: commit (`ok`) or roll back, then clean the
    * connection. Resolves after COMMIT; rejects when the commit failed or the
    * broker had already rolled the operation back. The id is gone afterwards.
@@ -409,7 +465,8 @@ export class Broker {
           sql: string;
           params?: unknown[];
         }
-      | { id: number; kind: 'x'; opId: number; sql: string };
+      | { id: number; kind: 'x'; opId: number; sql: string }
+      | { id: number; kind: 'c'; opId: number; table: string };
     port.on('message', (m: Msg) => {
       const run = async (): Promise<unknown> => {
         if (!m || !Number.isInteger(m.opId))
@@ -419,6 +476,8 @@ export class Broker {
           return this.query(m.opId, m.sql, m.params);
         if (m.kind === 'x' && typeof m.sql === 'string')
           return this.exec(m.opId, m.sql);
+        if (m.kind === 'c' && typeof m.table === 'string')
+          return this.countTable(m.opId, m.table);
         throw new EngineError('unknown database message', 'refused');
       };
       run().then(

@@ -25,6 +25,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
+import '@happyvertical/smrt-users';
 import { postgresPrincipalSettings } from '@happyvertical/smrt-users/postgres-settings';
 import type { DatabaseInterface } from '@happyvertical/sql';
 
@@ -46,10 +47,21 @@ export const SHELL_TENANT_MODELS = [
   'ChangeCard',
   'ReceiveLink',
   'ModelAccessGrant',
+  'GuestModelConfig',
+  'TenantAllowedOrigin',
 ] as const;
 
-/** Qualified-name prefix of the shell's own classes (a same-named class elsewhere is not ours). */
+/**
+ * External-package models whose tables live in `shell.db` and MUST also carry
+ * mandatory forced PostgreSQL RLS (`tenant_guest_grants` from `@happyvertical/smrt-users`, #5197).
+ */
+export const SHELL_PROTECTED_EXTERNAL_MODELS = ['TenantGuestGrant'] as const;
+
+/** Qualified-name prefix of the shell's own classes, plus external classes stored in `shell.db`. */
 const SHELL_PACKAGE = '@happyvertical/smrt-app-shell:';
+const EXTERNAL_SHELL_CLASSES = new Set([
+  '@happyvertical/smrt-users:TenantGuestGrant',
+]);
 
 /**
  * The one permission slug the shell's policies check. It is not an owner's
@@ -79,6 +91,16 @@ export function requireShellTenancy(): void {
     ObjectRegistry.registerOverride(qualified, {
       tenancy: { mode: 'required' },
     });
+  }
+  for (const name of SHELL_PROTECTED_EXTERNAL_MODELS) {
+    const registered = ObjectRegistry.getClass(name);
+    if (
+      !registered?.qualifiedName ||
+      !EXTERNAL_SHELL_CLASSES.has(registered.qualifiedName)
+    )
+      throw new Error(
+        `the external shell model ${name} is not registered, so its table cannot be protected`,
+      );
   }
   tenancyRequired = true;
 }
@@ -126,7 +148,9 @@ export async function bindShellScope(
     userId: null,
     session: null,
     sessionId: null,
-    permissions: [SHELL_STORE_PERMISSION],
+    permissions: scope.system
+      ? [SHELL_STORE_PERMISSION]
+      : [SHELL_STORE_PERMISSION, 'tenantguestgrants.delete'],
     superAdminBypass: false,
     systemContext: scope.system === true,
   });
@@ -174,6 +198,38 @@ const scopeKey = (scope: Scope) =>
   scope.system ? 'system' : `tenant:${scope.tenantId}`;
 
 const bound = new WeakMap<object, DatabaseInterface>();
+
+/**
+ * Wrap a `@happyvertical/sql` transaction handle `tx` so `SmrtCollection.create`
+ * still sees `base`'s adapter metadata (`engine`, `url`) while routing every
+ * data operation through `tx`.
+ */
+export function wrapTransactionDb(
+  base: DatabaseInterface,
+  tx: DatabaseInterface,
+): DatabaseInterface {
+  const proxy: DatabaseInterface = new Proxy(base, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string') {
+        if (prop === 'transaction')
+          return <T>(fn: (inner: DatabaseInterface) => Promise<T>) => fn(proxy);
+        if (DATA_METHODS.has(prop)) {
+          const fn = (tx as never as Record<string, unknown>)[prop];
+          if (typeof fn === 'function') return fn.bind(tx);
+        }
+        if (REFUSED_METHODS.has(prop))
+          return () => {
+            throw new Error(
+              `${prop}() is not available inside a scoped transaction`,
+            );
+          };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as DatabaseInterface;
+  return proxy;
+}
 
 /**
  * The shell's database handle in the cloud profile on PostgreSQL: each
@@ -285,7 +341,10 @@ export async function shellRlsState(db: Queryable): Promise<ShellRlsState[]> {
 /** The tables of the shell models, from the registry (never a list kept in step by hand). */
 function shellTables(): Map<string, string> {
   const tables = new Map<string, string>();
-  for (const name of SHELL_TENANT_MODELS) {
+  for (const name of [
+    ...SHELL_TENANT_MODELS,
+    ...SHELL_PROTECTED_EXTERNAL_MODELS,
+  ]) {
     const registered = ObjectRegistry.getClass(name);
     const table = registered?.schema?.tableName;
     if (!table)
@@ -309,6 +368,14 @@ export function shellPolicySlugs(
   className: string,
 ): Record<'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE', string[]> {
   const marker = [SHELL_STORE_PERMISSION];
+  if (className === 'TenantGuestGrant') {
+    return {
+      SELECT: [...marker, 'tenantguestgrants.read'],
+      INSERT: [...marker, 'tenantguestgrants.create'],
+      UPDATE: [...marker, 'tenantguestgrants.update'],
+      DELETE: [...marker, 'tenantguestgrants.delete'],
+    };
+  }
   return {
     SELECT: className === 'Approval' ? [...marker, 'approvals.read'] : marker,
     INSERT: marker,
@@ -325,12 +392,22 @@ const POLICY_HELPERS = [
 
 /** The policy scope the generator is run with, for a schema. */
 function policyScope(schemaName: string) {
+  const guestGrantSlugs = shellPolicySlugs('TenantGuestGrant');
+  const actions = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
   return {
     schemaName,
     includeClass: (c: { className: string; qualifiedName?: string }) =>
       c.qualifiedName?.startsWith(SHELL_PACKAGE) === true &&
       (SHELL_TENANT_MODELS as readonly string[]).includes(c.className),
     permissionsFor: (c: { className: string }) => shellPolicySlugs(c.className),
+    bindings: actions.flatMap((action) =>
+      guestGrantSlugs[action].map((permission) => ({
+        action,
+        permission,
+        tableName: 'tenant_guest_grants',
+        tenantField: 'tenant_id',
+      })),
+    ),
   };
 }
 
@@ -391,7 +468,7 @@ const STAMP_PREFIX = 'smrt-app-shell:rls:';
  * expected policy digest to this number, so changing the text without bumping
  * it fails.
  */
-export const SHELL_RLS_POLICY_VERSION = 3;
+export const SHELL_RLS_POLICY_VERSION = 5;
 
 const STAMP_PATTERN =
   /^smrt-app-shell:rls:(?:v(\d+):)?([0-9a-f]{64}):([0-9a-f]{64})$/;

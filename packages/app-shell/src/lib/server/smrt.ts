@@ -126,6 +126,8 @@ configureShell({
   methodCode: (tenantId) => isMethodCodeEntitled(tenantId),
   // Cloud only (a local owner's app is a file in the data root).
   appDatabase: cloudAppDatabase(),
+  tenantBaseDomain: () => process.env.TENANT_BASE_DOMAIN,
+  sessionCookieName: () => runtime.sessionCookie.name,
 });
 
 // Keys saved in Settings and stored tier bindings apply to every inference

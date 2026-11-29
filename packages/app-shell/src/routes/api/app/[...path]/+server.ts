@@ -10,17 +10,32 @@
  */
 
 import { isPending, runRest } from '$lib/server/builder';
+import {
+  GUEST_MAX_LIST_LIMIT,
+  guestPreflight,
+  noteGuestRequest,
+  runGuestCreate,
+  runGuestRead,
+  withGuestCors,
+} from '$lib/server/guest-access';
 import { hostFor } from '$lib/server/host';
 import {
   type Caller,
   callerOf,
   guarded,
   HttpError,
+  ident,
   json,
   MAX_BODY_BYTES,
   ownerOf,
   principalOfCaller,
 } from '$lib/server/http';
+import type { VerifiedGuest } from '$lib/server/owner';
+import {
+  EngineError,
+  PermissionDeniedError,
+  routeFor,
+} from '../../../../engine/index.ts';
 import type { RequestHandler } from './$types';
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -42,10 +57,85 @@ function appUrl(path: string, search: string): string {
   return `/api/${segments.map(encodeURIComponent).join('/')}${search}`;
 }
 
+async function passGuestApp(
+  event: Parameters<RequestHandler>[0],
+  guest: VerifiedGuest,
+): Promise<Response> {
+  const method = event.request.method.toUpperCase();
+  const segments = (event.params.path ?? '')
+    .split('/')
+    .filter((s) => s.length > 0);
+  if (segments.length === 0 || !segments.every(safeSegment))
+    throw new HttpError(400, 'invalid path');
+
+  if (method === 'POST') {
+    if (segments.length !== 1) {
+      noteGuestRequest(guest.tenantId, false, 'forbidden');
+      return withGuestCors(
+        json({ error: 'guests cannot call custom actions' }, 403),
+        guest.corsOrigin,
+        event.request.headers.has('origin'),
+      );
+    }
+    return runGuestCreate(event, guest, { kind: 'route', route: segments[0] });
+  }
+
+  if (method !== 'GET' && method !== 'HEAD')
+    throw new HttpError(405, 'method not allowed');
+  if (segments.length > 2) throw new HttpError(404, 'not found');
+
+  const rawLimit = event.url.searchParams.get('limit');
+  let limit = GUEST_MAX_LIST_LIMIT;
+  if (rawLimit !== null) {
+    const parsed = Number(rawLimit);
+    if (!Number.isInteger(parsed) || parsed < 1)
+      throw new HttpError(400, 'invalid limit');
+    limit = Math.min(GUEST_MAX_LIST_LIMIT, parsed);
+  }
+
+  return runGuestRead(event, guest, async ({ host, caller }) => {
+    const matches = Object.entries(host.def.models).filter(
+      ([m, md]) => routeFor(m, md) === segments[0],
+    );
+    if (matches.length !== 1)
+      throw new PermissionDeniedError('permission denied');
+    const [model, md] = matches[0];
+    const asMethod = (res: Response) =>
+      method === 'HEAD'
+        ? new Response(null, { status: res.status, headers: res.headers })
+        : res;
+
+    if (segments.length === 1) {
+      return asMethod(json(await host.list(caller, model, limit)));
+    }
+    const sub = segments[1];
+    if (sub === 'count') {
+      return asMethod(json({ count: await host.countRows(caller, model) }));
+    }
+    if (sub.startsWith('_') || Object.hasOwn(md.methods ?? {}, sub)) {
+      throw new PermissionDeniedError('guests cannot call methods');
+    }
+    const id = ident(sub, 'id');
+    try {
+      return asMethod(json(await host.get(caller, model, id)));
+    } catch (e) {
+      if (
+        e instanceof EngineError &&
+        e.code === 'invalid' &&
+        e.message === `no ${model} ${id}`
+      ) {
+        return asMethod(json({ error: 'not found' }, 404));
+      }
+      throw e;
+    }
+  });
+}
+
 async function pass(
   event: Parameters<RequestHandler>[0],
   who: Caller,
 ): Promise<Response> {
+  if (who.kind === 'guest') return passGuestApp(event, who.guest);
   const method = event.request.method.toUpperCase();
   if (!METHODS.has(method)) throw new HttpError(405, 'method not allowed');
   let body: string | undefined;
@@ -74,14 +164,20 @@ async function pass(
   });
 }
 
-/** Record reads and writes: the owner or staff. */
+/** Record writes that never admit guests (`PUT`, `PATCH`): the owner or staff. */
 const record: RequestHandler = guarded(async (event) =>
   pass(event, await callerOf(event)),
 );
 
-export const GET = record;
-export const HEAD = record;
-export const POST = record;
+/** Record reads and public submissions (`GET`, `HEAD`, `POST`): owner, staff, or fail-closed guest. */
+const guestCapable: RequestHandler = guarded(async (event) =>
+  pass(event, await callerOf(event, { allowGuest: true })),
+);
+
+export const OPTIONS: RequestHandler = (event) => guestPreflight(event);
+export const GET = guestCapable;
+export const HEAD = guestCapable;
+export const POST = guestCapable;
 export const PUT = record;
 export const PATCH = record;
 // A delete becomes an approval only the owner can decide: owner only.

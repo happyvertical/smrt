@@ -18,6 +18,7 @@ import {
   PermissionDeniedError,
 } from './index.ts';
 import { slugFor } from './permissions.ts';
+import { onPglite } from './pglite-env.ts';
 import type { AppWorker } from './worker-handle.ts';
 import { WORKER_OPS } from './worker-protocol.ts';
 
@@ -328,18 +329,39 @@ describe('principal: two callers, each sees what its permissions allow', () => {
       ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
-  it('a guest is refused: row level security is not in this slice', async () => {
+  it('a guest is refused on SQLite; on PostgreSQL, obeys the guest read ceiling (#5197)', async () => {
     const guest = enginePrincipal({
       kind: 'guest',
       tenantId: TENANT,
       permissions: appPermissionSlugs(host.def),
     });
-    await expect(host.list(guest, 'Chore')).rejects.toMatchObject({
-      code: 'forbidden',
-    });
+    if (!onPglite) {
+      await expect(host.list(guest, 'Chore')).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+      await expect(
+        host.rest(guest, { method: 'GET', url: '/api/chores' }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      return;
+    }
+    expect(await host.list(guest, 'Chore')).toHaveLength(1);
     await expect(
       host.rest(guest, { method: 'GET', url: '/api/chores' }),
     ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      host.create(guest, 'Chore', { title: 'no' }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(host.runReport(guest, 'chores')).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const ungranted = enginePrincipal({
+      kind: 'guest',
+      tenantId: TENANT,
+      permissions: [],
+    });
+    await expect(host.list(ungranted, 'Chore')).rejects.toMatchObject({
+      code: 'forbidden',
+    });
   });
 
   it('interleaved callers keep their own permissions', async () => {

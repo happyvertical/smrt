@@ -30,6 +30,7 @@ import {
   applyShellRls,
   bindShellScope,
   protectShellTables,
+  SHELL_PROTECTED_EXTERNAL_MODELS,
   SHELL_RLS_POLICY_VERSION,
   SHELL_TENANT_MODELS,
   shellPoliciesCurrent,
@@ -317,6 +318,10 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         2: '7eea979dbbd5ea19ef8b3dc69f184f8f05d264ac1d96c8fe5a76fc2f432f8939',
         // v3 adds model_access_grants (per-model staff access, #5197).
         3: '12c848e56c5633597d7bae657e23fb7aeaaf12e5eeceacdaad154e038b97c5b2',
+        // v4 adds guest_model_configs and tenant_allowed_origins (guest access & CORS allow-list, #5197).
+        4: 'd475765ddc6a39932034f67f0a52dbcba98e176513aede651884f3d696e209e5',
+        // v5 adds tenant_guest_grants to mandatory forced shell RLS (#5197).
+        5: 'e54827c2aae7f66823bbbbcba261fba65d1b2133bb4dccfda51238c281c1c9f1',
       };
       expect(await shellPolicyDigest('public')).toBe(
         pinned[SHELL_RLS_POLICY_VERSION],
@@ -503,7 +508,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
     expect(problems).toEqual([]);
     const state = await shellRlsState(db as never);
     expect(state.map((s) => s.table).sort()).toHaveLength(
-      SHELL_TENANT_MODELS.length,
+      SHELL_TENANT_MODELS.length + SHELL_PROTECTED_EXTERNAL_MODELS.length,
     );
     for (const s of state)
       expect(s, s.table).toMatchObject({

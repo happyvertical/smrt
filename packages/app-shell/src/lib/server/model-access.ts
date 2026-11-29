@@ -20,11 +20,14 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type AppDefinition,
   EngineError,
+  recipeModelFor,
   tableFor,
 } from '../../engine/index.ts';
 
 export const ACCESS_ACTIONS = ['read', 'create', 'update'] as const;
 export type AccessAction = (typeof ACCESS_ACTIONS)[number];
+export const GUEST_ACCESS_ACTIONS = ['read', 'create'] as const;
+export type GuestAccessAction = (typeof GUEST_ACCESS_ACTIONS)[number];
 
 /** The engine slug actions (the part after `<table>.`) each access action stands for. */
 export const ACTION_SLUG_ACTIONS: Record<AccessAction, readonly string[]> = {
@@ -120,6 +123,30 @@ export function finalStaffSlugs(
 }
 
 /**
+ * The last filter before a guest principal is built (#5197 G1): only
+ * `<table>.list`, `<table>.get`, `<table>.count`, and `<table>.create` of
+ * non-shared, non-recipe models in `def`. Never `_engine.owner`, `update`,
+ * `delete`, or a method slug. Unlike staff, guest `create` returns no record,
+ * so it does not require `read`.
+ */
+export function finalGuestSlugs(
+  def: AppDefinition,
+  slugs: Iterable<string>,
+): string[] {
+  const allowed = new Set<string>();
+  const shared = sharedTableModels(def);
+  for (const [m, md] of Object.entries(def.models)) {
+    if (shared.has(m) || md.extends || recipeModelFor(m, md)) continue;
+    const table = tableFor(m, md);
+    for (const action of GUEST_ACCESS_ACTIONS)
+      for (const s of ACTION_SLUG_ACTIONS[action]) allowed.add(`${table}.${s}`);
+  }
+  return [...new Set(slugs)].filter(
+    (s) => s !== '_engine.owner' && allowed.has(s),
+  );
+}
+
+/**
  * Per-model creation identities from the version chain: a model's stamp is the
  * number of the version that created it in the chain leading to `current`
  * (parent links; an undone branch is not in it). Removing and adding a model
@@ -167,21 +194,27 @@ export function accessGrantId(
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
 }
 
-function modelsOf(json: string): Set<string> | null {
+function parseDefModels(json: string): AppDefinition['models'] | null {
   try {
-    const def = JSON.parse(json) as { models?: Record<string, unknown> };
-    return new Set(Object.keys(def.models ?? {}));
+    const def = JSON.parse(json) as { models?: AppDefinition['models'] };
+    return def &&
+      typeof def === 'object' &&
+      def.models &&
+      typeof def.models === 'object'
+      ? def.models
+      : {};
   } catch {
     return null;
   }
 }
 
 /**
- * Delete the grants of every model that was in `previous` and is not in `next`
- * (a removal, an undo or undo-to past a model's creation); of every model when
- * there was none before (an import into an empty app) or either definition
- * cannot be read (fail closed). Raw SQL, so the tenant is named here; a store
- * with no tenant (the desktop's one owner) clears all rows.
+ * Delete the staff and guest grants of every model that was in `previous` and
+ * is not in `next` (a removal, an undo or undo-to past a model's creation), or
+ * that became a shared-table model in `next`; of every model when there was
+ * none before (an import into an empty app) or either definition cannot be
+ * read (fail closed). Clears `model_access_grants`, `guest_model_configs`, and
+ * `tenant_guest_grants` in the caller's transaction so rollback is atomic.
  */
 export async function clearGrants(
   db: Pick<DatabaseInterface, 'query'>,
@@ -190,8 +223,10 @@ export async function clearGrants(
   next: string,
   all = false,
 ): Promise<void> {
-  const before = modelsOf(previous);
-  const after = modelsOf(next);
+  const beforeModels = parseDefModels(previous);
+  const afterModels = parseDefModels(next);
+  const before = beforeModels ? new Set(Object.keys(beforeModels)) : null;
+  const after = afterModels ? new Set(Object.keys(afterModels)) : null;
   const tenant = tenantId ? ' AND tenant_id = ?' : '';
   const params = tenantId ? [tenantId] : [];
   if (all || !before || !after || before.size === 0) {
@@ -199,14 +234,40 @@ export async function clearGrants(
       `DELETE FROM model_access_grants WHERE 1 = 1${tenant}`,
       params,
     );
+    await db.query(
+      `DELETE FROM guest_model_configs WHERE 1 = 1${tenant}`,
+      params,
+    );
+    await db.query(
+      `DELETE FROM tenant_guest_grants WHERE 1 = 1${tenant}`,
+      params,
+    );
     return;
   }
-  for (const model of before)
-    if (!after.has(model))
+  const newlyShared = sharedTableModels({
+    format: 1,
+    name: '',
+    recipes: [],
+    models: afterModels ?? {},
+  });
+  for (const model of before) {
+    if (!after.has(model) || newlyShared.has(model)) {
       await db.query(
         `DELETE FROM model_access_grants WHERE model_name = ?${tenant}`,
         [model, ...params],
       );
+      await db.query(
+        `DELETE FROM guest_model_configs WHERE model_name = ?${tenant}`,
+        [model, ...params],
+      );
+      const table = tableFor(model, beforeModels?.[model]);
+      const guestSlugs = [`${table}.read`, `${table}.create`];
+      await db.query(
+        `DELETE FROM tenant_guest_grants WHERE permission_slug IN (?, ?)${tenant}`,
+        [...guestSlugs, ...params],
+      );
+    }
+  }
 }
 
 /**

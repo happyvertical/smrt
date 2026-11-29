@@ -365,9 +365,27 @@ describe('approval gate invariants', () => {
       'routes/reports/+page.server.ts#load',
       'routes/reports/[name]/+page.server.ts#load',
     ].sort();
+    // Exact subset of RECORD that may opt in to fail-closed guest admission
+    // (`callerOf(event, { allowGuest: true })`): never PUT, PATCH, DELETE,
+    // reports, /api/events, /mcp, or UI loads (#5197 G1).
+    const GUEST_RECORD = [
+      'routes/api/app/[...path]/+server.ts#GET',
+      'routes/api/app/[...path]/+server.ts#HEAD',
+      'routes/api/app/[...path]/+server.ts#POST',
+      'routes/api/shell/records/[model]/+server.ts#GET',
+      'routes/api/shell/records/[model]/+server.ts#POST',
+      'routes/api/shell/records/[model]/[id]/+server.ts#GET',
+    ].sort();
+    // CORS preflight handlers for session-less guest record routes (#5197 G3).
+    const GUEST_PREFLIGHT = [
+      'routes/api/app/[...path]/+server.ts#OPTIONS',
+      'routes/api/shell/records/[model]/+server.ts#OPTIONS',
+      'routes/api/shell/records/[model]/[id]/+server.ts#OPTIONS',
+    ].sort();
     // Neither: public, or one delegating to code that checks (and is itself
     // pinned elsewhere in this file or by its own test).
     const PUBLIC_OR_DELEGATING = [
+      ...GUEST_PREFLIGHT,
       // liveness, sign-in and sign-out
       'routes/api/_runtime/health/+server.ts#GET',
       'routes/api/_runtime/owner-link/+server.ts#GET',
@@ -447,6 +465,20 @@ describe('approval gate invariants', () => {
       .sort();
     // callerOf only where pinned, and every pinned one calls it
     expect(callers).toEqual(RECORD);
+    const guestCallers = handlers
+      .filter((h) => /\ballowGuest\s*:\s*true\b/.test(h.text))
+      .map((h) => h.id)
+      .sort();
+    expect(guestCallers).toEqual(GUEST_RECORD);
+    const preflights = handlers
+      .filter((h) => /\bguestPreflight\(/.test(h.text))
+      .map((h) => h.id)
+      .sort();
+    expect(preflights).toEqual(GUEST_PREFLIGHT);
+    for (const h of handlers.filter((x) => GUEST_PREFLIGHT.includes(x.id)))
+      expect(h.text, h.id).not.toMatch(
+        /\b(ownerOf|callerOf|hostFor|getHost|runCommand|runRest)\(/,
+      );
     for (const h of handlers) {
       if (named.has(h.id)) {
         // a public/delegating handler claims no verified owner of its own
