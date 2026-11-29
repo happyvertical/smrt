@@ -107,6 +107,13 @@ describe('issue #5216: registry and runtime survive identifier minification', ()
         beforeQueryNames.push(className);
         return query;
       },
+      afterQuery(className, results) {
+        beforeQueryNames.push(`after:${className}`);
+        return results;
+      },
+      beforeDelete(_instance, context) {
+        beforeQueryNames.push(`delete:${context.className}`);
+      },
     });
 
     const invoices = await RawInvoiceCollection.create({ db });
@@ -135,9 +142,11 @@ describe('issue #5216: registry and runtime survive identifier minification', ()
 
     await invoices.query('SELECT * FROM minified_invoice5216s');
     expect(beforeQueryNames).toContain('MinifiedInvoice5216');
+    expect(beforeQueryNames).toContain('after:MinifiedInvoice5216');
 
     await loadedInvoice?.delete();
     expect(beforeDeleteSpy).toHaveBeenCalledTimes(1);
+    expect(beforeQueryNames).toContain('delete:MinifiedInvoice5216');
   });
 
   it('disambiguates package-stamped manifest-backed classes mangled to "a" without table claim collisions (_smrt_billing_relationships pattern)', async () => {
@@ -396,5 +405,161 @@ describe('issue #5216: registry and runtime survive identifier minification', ()
     );
     expect((caught as Error).message).toMatch(/identifier minification/i);
     expect((caught as Error).message).toMatch(/keepNames/);
+  });
+
+  it('preserves collection exposure caps, _smrt_contexts memory isolation, and semantic search when classes are mangled to "a"', async () => {
+    const mockAi = {
+      embed: async (texts: string | string[]) => {
+        const list = Array.isArray(texts) ? texts : [texts];
+        return {
+          embeddings: list.map((text) =>
+            text.includes('quantum') ? [1, 0, 0] : [0, 1, 0],
+          ),
+        };
+      },
+    };
+
+    class RawNote extends SmrtObject {
+      body = '';
+    }
+    field({ type: 'text' })(RawNote.prototype, 'body');
+    mangleName(RawNote, 'a');
+    smrt({
+      name: 'MinifiedNote5216',
+      packageName: '@test/mem5216',
+      api: { exclude: ['delete'] },
+      embeddings: {
+        fields: ['body'],
+        provider: 'ai',
+        autoGenerate: false,
+      },
+    })(RawNote);
+
+    class RawMemo extends SmrtObject {
+      summary = '';
+    }
+    field({ type: 'text' })(RawMemo.prototype, 'summary');
+    mangleName(RawMemo, 'a');
+    smrt({
+      name: 'MinifiedMemo5216',
+      packageName: '@test/mem5216',
+    })(RawMemo);
+
+    class RawNoteCollection extends SmrtCollection<RawNote> {
+      static readonly _itemClass = RawNote;
+    }
+    mangleName(RawNoteCollection, 'a');
+    smrt({
+      name: 'MinifiedNoteCollection5216',
+      packageName: '@test/mem5216',
+    })(RawNoteCollection);
+    ObjectRegistry.register(RawNoteCollection as unknown as typeof SmrtObject, {
+      name: 'MinifiedNoteCollection5216',
+      packageName: '@test/mem5216',
+    });
+
+    class RawMemoCollection extends SmrtCollection<RawMemo> {
+      static readonly _itemClass = RawMemo;
+    }
+    mangleName(RawMemoCollection, 'a');
+    smrt({
+      name: 'MinifiedMemoCollection5216',
+      packageName: '@test/mem5216',
+    })(RawMemoCollection);
+
+    // Decorating the collection with its own @smrt({ name }) must NOT rename the item model
+    expect(ObjectRegistry.getClassByConstructor(RawNote)?.qualifiedName).toBe(
+      '@test/mem5216:MinifiedNote5216',
+    );
+
+    // Collection config must inherit/cap item model's api.exclude even when _itemClass.name === 'a'
+    const noteCollectionConfig = ObjectRegistry.getConfig(
+      '@test/mem5216:MinifiedNoteCollection5216',
+    );
+    const apiConfig =
+      typeof noteCollectionConfig.api === 'object'
+        ? noteCollectionConfig.api
+        : undefined;
+    expect(apiConfig?.exclude).toContain('delete');
+
+    // Passing the collection class name to getTestDatabase resolves schema via getStaticItemClassName -> constructor index
+    const db = await getTestDatabase({
+      classes: [
+        '@test/mem5216:MinifiedNoteCollection5216',
+        '@test/mem5216:MinifiedMemo5216',
+      ],
+    });
+
+    const notes = await RawNoteCollection.create({
+      db,
+      ai: mockAi as never,
+    });
+    const memos = await RawMemoCollection.create({
+      db,
+      ai: mockAi as never,
+    });
+
+    // Collection memory (_smrt_contexts) must isolate two collections whose _itemClass.name === 'a'
+    await notes.remember({
+      scope: 'parser/default',
+      key: 'strategy',
+      value: 'note-parser',
+    });
+    await memos.remember({
+      scope: 'parser/default',
+      key: 'strategy',
+      value: 'memo-parser',
+    });
+
+    expect(
+      await notes.recall({ scope: 'parser/default', key: 'strategy' }),
+    ).toBe('note-parser');
+    expect(
+      await memos.recall({ scope: 'parser/default', key: 'strategy' }),
+    ).toBe('memo-parser');
+    expect(
+      (await notes.recallAll({ scope: 'parser/default' })).get('strategy'),
+    ).toBe('note-parser');
+    await notes.forget({ scope: 'parser/default', key: 'strategy' });
+    expect(
+      await notes.recall({ scope: 'parser/default', key: 'strategy' }),
+    ).toBeNull();
+    expect(
+      await memos.recall({ scope: 'parser/default', key: 'strategy' }),
+    ).toBe('memo-parser');
+
+    // Embeddings generation + semanticSearch / semanticSearchIds / findSimilar / generateMissingEmbeddings
+    const quantumNote = await notes.create({
+      body: 'quantum computing breakthroughs',
+      ai: mockAi as never,
+    });
+    await quantumNote.save();
+    await quantumNote.generateEmbeddings();
+
+    const gardenNote = await notes.create({
+      body: 'organic vegetable gardening',
+      ai: mockAi as never,
+    });
+    await gardenNote.save();
+    const batchStats = await notes.generateMissingEmbeddings();
+    expect(batchStats.generated).toBeGreaterThanOrEqual(1);
+
+    const searchHits = await notes.semanticSearch('quantum physics', {
+      limit: 1,
+    });
+    expect(searchHits).toHaveLength(1);
+    expect(searchHits[0]?.id).toBe(quantumNote.id);
+
+    const idHits = await notes.semanticSearchIds('quantum physics', {
+      limit: 1,
+    });
+    expect(idHits).toHaveLength(1);
+    expect(idHits[0]?.id).toBe(quantumNote.id);
+
+    const similar = await notes.findSimilar(quantumNote, {
+      limit: 2,
+      excludeSelf: false,
+    });
+    expect(similar[0]?.id).toBe(quantumNote.id);
   });
 });

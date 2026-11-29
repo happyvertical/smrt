@@ -138,6 +138,8 @@ import {
   resolveRuntimePoolDbid,
 } from './postgres-timeouts.js';
 import { UNBOUNDED_LIMIT_SQL } from './query-bounds.js';
+import { getClasses, getConstructorIndex } from './registry/shared-state.js';
+import type { SmrtObjectConstructor } from './registry/types.js';
 import { detectEngine } from './schema/ddl/index.js';
 import { SignalBus } from './signals/bus.js';
 import {
@@ -614,7 +616,12 @@ export class SmrtClass {
    */
   constructor(options: SmrtClassOptions = {}) {
     this.options = options;
-    this._className = this.constructor.name;
+    const indexedKey = getConstructorIndex().get(
+      this.constructor as SmrtObjectConstructor,
+    );
+    const registered = indexedKey ? getClasses().get(indexedKey) : undefined;
+    this._className =
+      options._className || registered?.name || this.constructor.name;
   }
 
   /**

@@ -1420,7 +1420,7 @@ export class SmrtObject extends SmrtClass {
     await verifyPersistenceTable(
       this.db,
       this.tableName,
-      this.constructor.name,
+      this.getResolvedClassName(),
       this.getDatabaseEngineHint(),
     );
   }
@@ -3248,7 +3248,7 @@ export class SmrtObject extends SmrtClass {
     if (removed.length > 0) await first.warmChangeFeedOwnerFields();
     for (const instance of removed) {
       const context = createInterceptorContext(
-        instance.constructor.name,
+        instance.getResolvedClassName(),
         'delete',
         undefined,
         undefined,
@@ -6841,7 +6841,7 @@ export class SmrtObject extends SmrtClass {
     await this.warmChangeFeedOwnerFields();
     // Execute beforeDelete interceptors (e.g., tenant validation)
     const interceptorContext = createInterceptorContext(
-      this.constructor.name,
+      className,
       'delete',
       undefined,
       undefined,

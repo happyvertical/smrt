@@ -5360,9 +5360,16 @@ export function smrt(config: SmartObjectConfig = {}) {
           ? tableName
           : ObjectRegistry.getClassByConstructor(itemClass)?.schema
               ?.tableName || tableName;
-        // `replaceParent` is the collection's own declaration about a
-        // same-named parent collection; it says nothing about the item (#5143).
-        const { replaceParent: _collectionChoice, ...itemConfig } = config;
+        // `replaceParent`, `name`, and `_manifestKey` / `_manifest` are the
+        // collection's own identity declarations; they must never rename or
+        // re-key the paired item model (#5143, #5216).
+        const {
+          replaceParent: _collectionChoice,
+          name: _collectionName,
+          _manifestKey: _collectionManifestKey,
+          _manifest: _collectionManifest,
+          ...itemConfig
+        } = config;
         ObjectRegistry.register(itemClass, {
           ...itemConfig,
           // The collection may belong to a different package. Its config must
