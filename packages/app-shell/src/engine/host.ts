@@ -75,6 +75,7 @@ import {
   type Migration,
   RECIPES,
   refuseChanges,
+  restModelFor,
   restRouteAllowed,
   type Step,
   snake,
@@ -4236,7 +4237,7 @@ export class AppHost extends EventEmitter {
         });
       else this.#noteCapBody(r);
       if (method !== 'GET' && method !== 'HEAD' && r.status < 400)
-        this.emit('records', { model: null });
+        this.emit('records', { model: restModelFor(this.def, req.url) });
       return r;
     } catch (e) {
       // A call that threw before core answered: counted once, with a reason.
