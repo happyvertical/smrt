@@ -63,7 +63,11 @@ import type {
   SchemaDefinition,
   TableCheckDefinition,
 } from '../schema/types.js';
-import { tableNameFromClass, toSnakeCase } from '../utils';
+import {
+  classnameToTablename,
+  tableNameFromClass,
+  toSnakeCase,
+} from '../utils';
 import {
   createQualifiedName,
   isQualifiedName,
@@ -85,6 +89,11 @@ import {
   createFieldFromManifest,
   mergeManifestField,
 } from './manifest-field-merge.js';
+import {
+  isMinifiedRuntimeClassName,
+  minifiedClassNameCollisionError,
+  resolveDeclaredConstructorName,
+} from './minified-name.js';
 import {
   findClass,
   findClassesByName,
@@ -797,6 +806,9 @@ function applyRegisterCollisionPolicy(args: {
           args.sameName.ownName,
         );
       }
+      if (isMinifiedRuntimeClassName(args.name)) {
+        throw minifiedClassNameCollisionError(args.name, args.existingKey);
+      }
       const matchSuffix =
         args.matchKind === 'case-insensitive'
           ? ` (case-insensitive match with "${args.existingKey}")`
@@ -1284,7 +1296,7 @@ function resolveTableName(
     manifestEntry?.schema?.tableName ||
     manifestEntry?.decoratorConfig?.tableName ||
     config.tableName ||
-    tableNameFromClass(ctor)
+    classnameToTablename(name || ctor.name)
   );
 }
 
@@ -1625,7 +1637,8 @@ function registerUntracked(
   ctor: typeof SmrtObject,
   config: SmartObjectConfig = {},
 ): void {
-  const name = config.name || ctor.name;
+  const resolvedIdentity = resolveDeclaredConstructorName(ctor, config);
+  const name = resolvedIdentity.name;
   // A library build stamps each class it declares with its package (#3490):
   // constructor-bound identity that holds wherever a consumer bundles it.
   const explicitPackageName = config.packageName ?? getStampedPackageName(ctor);
@@ -2087,6 +2100,46 @@ function registerUntracked(
   )
     return;
 
+  const manifestDeclaresStackClass =
+    !!stackPackageName &&
+    (() => {
+      const qk = createQualifiedName(stackPackageName, name);
+      const existing = getClasses().get(qk);
+      if (
+        existing &&
+        (existing.constructor as { _isManifestStub?: boolean })
+          ._isManifestStub === true
+      ) {
+        return true;
+      }
+      const entry = discoverManifestSync(qk);
+      return (
+        !!entry &&
+        (entry.packageName === undefined ||
+          entry.packageName === stackPackageName)
+      );
+    })();
+  const unverifiedMinifiedRuntimeName =
+    !resolvedIdentity.disambiguated &&
+    !manifestDeclaresStackClass &&
+    !sourceManifestPackage &&
+    isMinifiedRuntimeClassName(name);
+  const assertNotMinifiedCollision = (
+    existingKey: string,
+    existing: RegisteredClass,
+  ): void => {
+    if (!unverifiedMinifiedRuntimeName) return;
+    if (existing.constructor === ctor) return;
+    if (
+      (existing.constructor as { _isManifestStub?: boolean })
+        ._isManifestStub === true
+    ) {
+      return;
+    }
+    if (sameNameParent || sameNameChildren.length > 0) return;
+    throw minifiedClassNameCollisionError(name, existingKey);
+  };
+
   // 1. Exact-match check (existingKey === name)
   const exactExisting = getClasses().get(name);
   if (
@@ -2094,6 +2147,7 @@ function registerUntracked(
     exactExisting !== isolatedSubtypeParent?.[1] &&
     !belongsToAnotherPackage(exactExisting)
   ) {
+    assertNotMinifiedCollision(name, exactExisting);
     const existing = exactExisting;
     const handled = applyRegisterCollisionPolicy({
       ctor,
@@ -2137,6 +2191,8 @@ function registerUntracked(
     if (belongsToAnotherPackage(existing)) {
       continue;
     }
+
+    assertNotMinifiedCollision(existingKey, existing);
 
     const handled = applyRegisterCollisionPolicy({
       ctor,
@@ -2363,11 +2419,10 @@ function registerUntracked(
 
   // Apply decorator metadata to override/extend manifest fields
   // Decorators take priority over AST-scanned types (Issue #316)
-  const decoratorKey = isolatedManifestEntry ? ctor.name : name;
-  // Only explicit string-only registrations are ownerless legacy metadata.
-  // Public decorators also expose a simple-name inspection mirror, but that
-  // mirror must never become another constructor's schema.
-  const simpleDecorators = getLegacyFieldDecorators().get(decoratorKey);
+  const simpleDecorators =
+    (isolatedManifestEntry
+      ? getLegacyFieldDecorators().get(ctor.name)
+      : undefined) ?? getLegacyFieldDecorators().get(name);
   const constructorDecorators = getConstructorFieldDecorators().get(ctor);
   const decorators = new Map(simpleDecorators);
   for (const [fieldName, options] of constructorDecorators ?? []) {
@@ -2657,7 +2712,7 @@ function registerUntracked(
     manifestEntry?.schema?.tableName ||
     manifestEntry?.decoratorConfig?.tableName ||
     config.tableName ||
-    tableNameFromClass(ctor);
+    classnameToTablename(name || ctor.name);
   setSmrtTableName(ctor, tableName);
 
   // Load pre-generated schema from manifest if available, otherwise placeholder
@@ -2737,7 +2792,20 @@ function registerUntracked(
   assertRegisteredStiParent(ctor);
   if (!extendsClass) {
     const proto = Object.getPrototypeOf(ctor);
-    if (proto?.name && proto.name !== 'SmrtObject' && proto.name !== 'Object') {
+    const protoKey =
+      typeof proto === 'function'
+        ? getConstructorIndex().get(proto as typeof SmrtObject)
+        : undefined;
+    if (protoKey) {
+      extendsClass = protoKey;
+    } else if (
+      proto &&
+      proto !== Function.prototype &&
+      !Object.hasOwn(proto, Symbol.for('smrt.frameworkBase')) &&
+      proto?.name &&
+      proto.name !== 'SmrtObject' &&
+      proto.name !== 'Object'
+    ) {
       extendsClass = proto.name;
     }
   }

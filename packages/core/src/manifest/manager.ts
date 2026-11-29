@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { publishAtomicArtifact } from '../consumer-plugin/artifact-publication.js';
-import { ManifestGenerator } from '../scanner/manifest-generator.js';
 import type { ScanResult, SmartObjectManifest } from '../scanner/types.js';
 import { LocalManifestReader } from './local-manifest-reader.js';
 
@@ -50,6 +49,9 @@ export class ManifestManager extends LocalManifestReader {
       smrtDependencies?: string[];
     },
   ): Promise<SmartObjectManifest> {
+    const { ManifestGenerator } = await import(
+      '../scanner/manifest-generator.js'
+    );
     const generator = new ManifestGenerator();
     const manifest = generator.generateManifest(scanResults, options);
     this.write(manifest, options.mode);

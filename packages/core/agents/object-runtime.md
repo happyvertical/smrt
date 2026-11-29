@@ -441,3 +441,25 @@ rescanned the environment twice. It now verifies no second scan, separate buses,
 old/new levels across an environment change and independent custom configurations.
 The cleanup/bus/sanitizer suites remain unchanged. This is runtime-neutral and
 has no database executor, persistence or transaction changes.
+
+### Identifier minification and lazy root
+
+- Runtime registration, STI `_meta_type`, hooks, tools, embeddings, and
+  collection query interceptors resolve class identity through
+  `resolveDeclaredConstructorName()` (`src/registry/minified-name.ts`) and
+  `getConstructorIndex()` rather than raw `ctor.name` / `this.constructor.name`.
+  Classes with `@smrt({ name })`, `_manifestKey`, constructor-indexed manifest
+  entries, or stamped package manifests (`__smrtPackage__` + `tableName` or
+  decorator field/method signature) survive identifier minification (`esbuild
+  --minify`, Vite/Rollup mangling) without colliding on identity or table
+  claims. Two distinct unannotated classes that mangle to the same runtime
+  identifier fail fast with `ConfigurationError`
+  (`CONFIG_MINIFIED_CLASS_NAME_COLLISION`) naming `keepNames: true` and
+  `@smrt({ name: '...' })`.
+- Optional heavy subsystems re-exported from `src/index.ts` and `src/browser.ts`
+  (`migrations/differ`, `generators/mcp`, `generators/rest`, `manifest/generator`,
+  `schema/live-parity`, `schema/foreign-key-orphan-report`,
+  `postgres-permissions`, `system/{diagnostics,retention,ai-prompt-compare,ai-usage-observability}`)
+  keep synchronous public shells in the shared module and load `*-impl.ts` via
+  dynamic `import()` so `nodeEntry[k] === browserEntry[k]` holds while boot and
+  CRUD avoid loading unused subsystems (`issue-5216-import-footprint.test.ts`).
