@@ -5,10 +5,10 @@ description: "Multi-tenant user management for the SMRT framework - users, tenan
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T01:35:38Z"
+  at: "2026-11-29T09:45:13Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:615e11f5e9a379b62c50640cbbceddbec98b246e175704fa2e753add4f3db968"
+source_revision: "sha256:4df8ebae8f56a96ccb70f292ebc5ec26ead9224ae84306f114127972081c383c"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/package.json"
@@ -132,6 +132,8 @@ sources:
 - `SessionCollection` (collection `sessions`, extends `SmrtCollection`)
 - `Tenant` (collection `tenants`, extends `SmrtObject`, STI table)
 - `TenantCollection` (collection `tenants`, extends `SmrtCollection`)
+- `TenantGuestGrant` (collection `tenantguestgrants`, extends `SmrtObject`)
+- `TenantGuestGrantCollection` (collection `tenantguestgrants`, extends `SmrtCollection`)
 - `TenantIntegration` (collection `tenantintegrations`, extends `SmrtObject`)
 - `TenantIntegrationCollection` (collection `tenantintegrations`, extends `SmrtCollection`)
 - `TenantPermissionOverride` (collection `tenantpermissionoverrides`, extends `SmrtObject`)
@@ -189,6 +191,8 @@ sources:
 - `rolepermission_list`: list on `@happyvertical/smrt-users:RolePermission`
 - `tenant_get`: get on `@happyvertical/smrt-users:Tenant`
 - `tenant_list`: list on `@happyvertical/smrt-users:Tenant`
+- `tenantguestgrant_get`: get on `@happyvertical/smrt-users:TenantGuestGrant`
+- `tenantguestgrant_list`: list on `@happyvertical/smrt-users:TenantGuestGrant`
 - `tenantintegration_get`: get on `@happyvertical/smrt-users:TenantIntegration`
 - `tenantintegration_list`: list on `@happyvertical/smrt-users:TenantIntegration`
 - `tenantpermissionoverride_get`: get on `@happyvertical/smrt-users:TenantPermissionOverride`
