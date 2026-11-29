@@ -21,11 +21,7 @@ import {
   SmrtObject,
   smrt,
 } from '@happyvertical/smrt-core';
-import {
-  createIsolatedTestDbFromManifest,
-  type IsolatedTestDbResult,
-  isPostgresAvailable,
-} from '@happyvertical/smrt-vitest';
+import { isPostgresAvailable } from '@happyvertical/smrt-vitest';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../models/index.js';
@@ -91,13 +87,9 @@ function rowsOf(result: unknown): Array<Record<string, unknown>> {
 
 describeBackend(`guest grants on ${backendName} (#5196)`, () => {
   let db: DatabaseInterface;
-  let options: { db: unknown };
-  let isolated: IsolatedTestDbResult | undefined;
-  let adminDb: DatabaseInterface | undefined;
-  const tenantIds: string[] = [];
-  const userIds: string[] = [];
-  const permissionIds: string[] = [];
-  const roleIds: string[] = [];
+  let options: { db: DatabaseInterface };
+  let rootDb: DatabaseInterface | undefined;
+  let schemaName: string | undefined;
 
   let tenants: TenantCollection;
   let grants: TenantGuestGrantCollection;
@@ -106,10 +98,6 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
   let resolver: GuestPermissionResolver;
 
   beforeEach(async () => {
-    tenantIds.length = 0;
-    userIds.length = 0;
-    permissionIds.length = 0;
-    roleIds.length = 0;
     if (usePglite) {
       db = await getTestDatabase({
         type: 'pglite',
@@ -118,16 +106,32 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
       });
       options = { db };
     } else {
-      // Tables are created once in the shared test database; rows written
-      // here commit, so afterEach removes exactly what the test created.
-      isolated = await createIsolatedTestDbFromManifest();
-      if (isolated.config.type !== 'postgres') {
-        throw new Error('Expected a Postgres test database.');
+      const databaseUrl = process.env.DATABASE_URL;
+      if (!databaseUrl) {
+        throw new Error('Expected DATABASE_URL for Postgres test database.');
       }
-      const config = { type: 'postgres' as const, url: isolated.config.url };
-      adminDb = await getDatabase(config);
-      db = adminDb;
-      options = { db: config };
+      // Run inside a dedicated per-test schema so durable writes — including
+      // unseeded system roles from TenantService.initialize() and table
+      // renames — never leak into `public` for later suites such as
+      // operator-provisioning-postgres.test.ts.
+      rootDb = await getDatabase({
+        type: 'postgres',
+        url: databaseUrl,
+        dbid: randomUUID(),
+        __smrtSkipVitestSchemaPreparation: true,
+      } as Parameters<typeof getDatabase>[0]);
+      schemaName = `gg5196_${randomUUID().replaceAll('-', '')}`;
+      await rootDb.query(`CREATE SCHEMA "${schemaName}"`);
+      const scopedUrl = new URL(databaseUrl);
+      scopedUrl.searchParams.set('options', `-c search_path=${schemaName}`);
+      db = await getDatabase({
+        type: 'postgres',
+        url: scopedUrl.toString(),
+        dbid: randomUUID(),
+        __smrtSkipVitestSchemaPreparation: true,
+      } as Parameters<typeof getDatabase>[0]);
+      await getTestDatabase({ db, classes: CLASSES });
+      options = { db };
     }
     tenants = await TenantCollection.create(options);
     grants = await TenantGuestGrantCollection.create(options);
@@ -140,69 +144,19 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
   });
 
   afterEach(async () => {
-    if (usePglite) {
-      if (typeof db.close === 'function') await db.close();
-      return;
+    if (typeof db?.close === 'function') await db.close();
+    if (rootDb && schemaName) {
+      await rootDb.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
     }
-    if (adminDb) {
-      const run = async (sql: string, ids: string[]) => {
-        if (ids.length === 0) return;
-        try {
-          await adminDb?.query(sql, [ids]);
-        } catch {
-          // best-effort cleanup against a shared test database
-        }
-      };
-      const byTenant = (table: string) =>
-        `DELETE FROM ${table} WHERE tenant_id = ANY($1::uuid[])`;
-      await run(
-        `DELETE FROM membership_overrides WHERE membership_id IN
-           (SELECT id FROM memberships WHERE tenant_id = ANY($1::uuid[]))`,
-        tenantIds,
-      );
-      await run(
-        `DELETE FROM group_members WHERE group_id IN
-           (SELECT id FROM groups WHERE tenant_id = ANY($1::uuid[]))`,
-        tenantIds,
-      );
-      await run(
-        `DELETE FROM group_roles WHERE group_id IN
-           (SELECT id FROM groups WHERE tenant_id = ANY($1::uuid[]))`,
-        tenantIds,
-      );
-      for (const table of [
-        'users_cli_auth_requests',
-        'sessions',
-        'memberships',
-        'groups',
-        'resource_grants',
-        'tenant_permission_overrides',
-        'tenant_guest_grants',
-      ]) {
-        await run(byTenant(table), tenantIds);
-      }
-      await run(
-        'DELETE FROM role_permissions WHERE role_id = ANY($1::uuid[])',
-        roleIds,
-      );
-      await run('DELETE FROM roles WHERE id = ANY($1::uuid[])', roleIds);
-      await run('DELETE FROM tenants WHERE id = ANY($1::uuid[])', tenantIds);
-      await run(
-        'DELETE FROM permissions WHERE id = ANY($1::uuid[])',
-        permissionIds,
-      );
-      await run('DELETE FROM users WHERE id = ANY($1::uuid[])', userIds);
-    }
-    if (isolated) await isolated.cleanup();
-    isolated = undefined;
-    adminDb = undefined;
+    if (typeof rootDb?.close === 'function') await rootDb.close();
+    rootDb = undefined;
+    schemaName = undefined;
   });
 
   async function tenant(label: string, parentTenantId?: string) {
     const slug = `${label}-${randomUUID()}`;
     const row = await tenants.create({ name: slug, slug, parentTenantId });
     await row.save();
-    tenantIds.push(row.id as string);
     return row;
   }
 
@@ -211,7 +165,6 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
     if (existing) return existing;
     const row = await permissions.create({ slug, name: slug });
     await row.save();
-    permissionIds.push(row.id as string);
     return row;
   }
 
@@ -228,7 +181,8 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
       const columns = rowsOf(
         await db.query(
           `SELECT column_name, data_type FROM information_schema.columns
-            WHERE table_name = 'tenant_guest_grants'
+            WHERE table_schema = current_schema()
+              AND table_name = 'tenant_guest_grants'
               AND column_name IN ('id', 'tenant_id')
             ORDER BY column_name`,
         ),
@@ -355,14 +309,12 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
         });
         await user.save();
         id = user.id as string;
-        userIds.push(id);
       }
       const role = await roles.create({
         name: `Role ${randomUUID()}`,
         slug: `role-${randomUUID()}`,
       });
       await role.save();
-      roleIds.push(role.id as string);
       for (const slug of slugs) {
         const perm = await permission(slug);
         await rolePermissions.addPermission(
@@ -437,13 +389,11 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
         email: `own-${randomUUID()}@example.com`,
       });
       await user.save();
-      userIds.push(user.id as string);
       const { tenant: created } = await service.createTenantWithOwnership(
         user.id as string,
         name,
         { slug: `${name}-${randomUUID()}` },
       );
-      tenantIds.push(created.id as string);
       return { userId: user.id as string, tenantId: created.id as string };
     }
 
@@ -472,7 +422,6 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
         tenantId,
       });
       await role.save();
-      roleIds.push(role.id as string);
       const perm = await permission('tenants.read');
       await (await RolePermissionCollection.create(options)).addPermission(
         role.id as string,
@@ -482,7 +431,6 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
         email: `inv-${randomUUID()}@example.com`,
       });
       await invitee.save();
-      userIds.push(invitee.id as string);
       await (
         await (
           await MembershipCollection.create(options)

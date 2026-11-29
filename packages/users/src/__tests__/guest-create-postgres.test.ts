@@ -269,7 +269,23 @@ describeBackend(`guest creates on ${backendName} (#5196)`, () => {
         // best-effort cleanup against a shared test database
       }
     }
-    if (!usePglite) await resetPostgresPermissionPolicies(db);
+    if (!usePglite) {
+      await resetPostgresPermissionPolicies(db);
+      try {
+        await db.query(
+          `DELETE FROM ${table} WHERE tenant_id::text IN ($1, $2)`,
+          tenantA,
+          tenantB,
+        );
+        await db.query(
+          `DELETE FROM ${GUEST_AUDIT_TABLE_DEFAULTS.tableName} WHERE tenant_id::text IN ($1, $2)`,
+          tenantA,
+          tenantB,
+        );
+      } catch {
+        // best-effort cleanup against a shared test database
+      }
+    }
     roleName = '';
     clearCache();
     if (isolated) {

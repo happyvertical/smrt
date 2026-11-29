@@ -235,6 +235,7 @@ describePostgres('guest callers under Postgres RLS', () => {
       await resetPostgresPermissionPolicies(adminDb);
       if (roleName) {
         try {
+          await adminDb.query(`DROP OWNED BY "${roleName}"`);
           await adminDb.query(`DROP ROLE IF EXISTS "${roleName}"`);
         } catch {
           // best-effort cleanup
