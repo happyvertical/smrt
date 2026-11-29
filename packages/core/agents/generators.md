@@ -1195,9 +1195,9 @@ same tenant as `locals.tenantId`, no user/session/`smrtAuth`). The same
 `authorize` decides it. `requireRouteAccess` passes `guestReadAllowed` for a
 `list`/`get` the guest set grants (`isGuestOperationAllowed`: `<collection>.read`,
 generated operations only), which stands in for sign-in on a non-public read.
-Every other non-public operation answers a guest 401 like an anonymous caller;
-`public` routes stay public for a guest exactly as for an anonymous one (the
-row policies bound what it reads to its guest set). `listBounds(url, locals)`
+Every other operation — including `public` routes of ungranted collections and
+all `public: true` mutations — answers a guest 401 (because a guest carries a
+bound `locals.tenantId`, unlike an anonymous caller). `listBounds(url, locals)`
 caps a guest page at `GUEST_MAX_LIST_LIMIT` (100). The emitted routes import
 `GUEST_MAX_LIST_LIMIT`, `guestPrincipalOf` and `isGuestOperationAllowed` from
 `@happyvertical/smrt-core`; hand-written core stubs in emitted-route tests must

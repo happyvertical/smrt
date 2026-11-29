@@ -36,8 +36,8 @@ export interface TenantGuestGrantOptions extends SmrtObjectOptions {
   // (an omitted mcp config generates the FULL tool surface).
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
-  // #3742: `cli` without `include` is full CRUD.
-  cli: { include: ['list', 'get'] },
+  // #3742: grant models expose no generated CLI surface (`cli: false`).
+  cli: false,
   // One grant per tenant/permission pair: natural-key writes are conflict
   // tolerant and the pair is unique.
   conflictColumns: ['tenant_id', 'permission_slug'],

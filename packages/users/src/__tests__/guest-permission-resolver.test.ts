@@ -83,6 +83,16 @@ class GpOptional5196 extends SmrtObject {
 @smrt({
   packageName: '@test/gp5196',
   tenantScoped: true,
+  collection: 'gp5196_publicall',
+  api: { public: true },
+})
+class GpPublicAll5196 extends SmrtObject {
+  @field() title = '';
+}
+
+@smrt({
+  packageName: '@test/gp5196',
+  tenantScoped: true,
   collection: 'gp5196_exports',
   operationPermissions: { exportAll: { action: 'read' } },
 })
@@ -117,6 +127,7 @@ const COLLECTIONS = [
   'gp5196_flagged',
   'gp5196_owned',
   'gp5196_optional',
+  'gp5196_publicall',
   'gp5196_exports',
   'gp5196_noread',
   'rt5196_things',
@@ -142,7 +153,11 @@ describe('GuestPermissionResolver (#5196)', () => {
       { db },
       {
         collections: COLLECTIONS,
-        createCollections: ['gp5196_products', 'gp5196_noread'],
+        createCollections: [
+          'gp5196_products',
+          'gp5196_noread',
+          'gp5196_publicall',
+        ],
       },
     );
   }
@@ -303,18 +318,21 @@ describe('GuestPermissionResolver (#5196)', () => {
     expect((await resolver.resolveGuestPermissions(t.id!)).size).toBe(0);
   });
 
-  it('excludes sensitive, owner-scoped, optional-mode and unexposed collections', async () => {
+  it('excludes sensitive, owner-scoped, optional-mode, api.public: true and unexposed collections', async () => {
     const t = await tenant('gp-excluded');
     for (const c of [
       'gp5196_secrets',
       'gp5196_flagged',
       'gp5196_owned',
       'gp5196_optional',
+      'gp5196_publicall',
     ]) {
       await grant(t.id!, `${c}.read`);
     }
+    await grant(t.id!, 'gp5196_publicall.create');
     await grant(t.id!, 'gp5196_noread.read');
     expect((await resolver.resolveGuestPermissions(t.id!)).size).toBe(0);
+    expect(GpPublicAll5196).toBeDefined();
     // The create-only collection still admits create.
     await grant(t.id!, 'gp5196_noread.create');
     expect([...(await resolver.resolveGuestPermissions(t.id!))]).toEqual([

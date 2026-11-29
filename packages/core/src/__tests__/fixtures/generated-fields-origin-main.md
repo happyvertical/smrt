@@ -143,7 +143,7 @@ DDL, migration and OpenAPI digests have not moved since the recapture above.
   and goes through the same `authorize`; `requireRouteAccess` passes
   `guestReadAllowed` for a `list`/`get` the guest permission set grants
   (`<collection>.read`), and `listBounds(url, locals)` caps a guest page at
-  100. `public` routes stay public for a guest as for an anonymous caller.
+  100. `public` routes of ungranted collections and `public: true` mutations answer a guest 401.
   Only those four route digests move (by hand, as for #5195: the capture gate
   needs the baseline sources unchanged).
 

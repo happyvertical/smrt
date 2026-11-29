@@ -314,26 +314,56 @@ describe('Issue #1540 (2c): fail-closed auth on generated routes', () => {
       }
     });
 
-    it('a guest on a public route is served as the public contract says', async () => {
-      // `public` routes stay public for a guest as for an anonymous caller
-      // (#5195 semantics): row policies bound a guest to its permission set.
+    it('refuses ungranted public: "read" routes for a guest while keeping anonymous reads public', async () => {
+      // A guest carries a bound tenantId (`locals.tenantId`), unlike an
+      // anonymous caller (`tenantId: null`), so `public` routes admit a guest
+      // only when its guest set grants that exact model (`permissions.md`).
       const { requireRouteAuth } = await emitted({
         include: ['list', 'get', 'create'],
         public: 'read',
       });
+      expect(
+        statusOf(() =>
+          requireRouteAuth(guestLocals(['widgets.read']), 'list', false),
+        ),
+      ).toBeUndefined();
+      for (const guest of [guestLocals([]), guestLocals(['gadgets.read'])]) {
+        expect(statusOf(() => requireRouteAuth(guest, 'list', false))).toBe(
+          401,
+        );
+      }
       for (const guest of [
-        guestLocals(['widgets.read']),
+        guestLocals(['widgets.read', 'widgets.create']),
         guestLocals([]),
-        guestLocals(['gadgets.read']),
       ]) {
-        expect(
-          statusOf(() => requireRouteAuth(guest, 'list', false)),
-        ).toBeUndefined();
-        // A write on a read-public route still needs sign-in.
         expect(statusOf(() => requireRouteAuth(guest, 'create', true))).toBe(
           401,
         );
       }
+      expect(
+        statusOf(() => requireRouteAuth({}, 'list', false)),
+      ).toBeUndefined();
+    });
+
+    it('refuses all public: true writes and ungranted reads for a guest while keeping anonymous access', async () => {
+      const { requireRouteAuth } = await emitted({
+        include: ['list', 'get', 'create', 'update', 'delete'],
+        public: true,
+      });
+      for (const guest of [
+        guestLocals(['widgets.read', 'widgets.create']),
+        guestLocals([]),
+      ]) {
+        for (const op of ['create', 'update', 'delete', 'sync']) {
+          expect(statusOf(() => requireRouteAuth(guest, op, true))).toBe(401);
+        }
+      }
+      expect(
+        statusOf(() => requireRouteAuth(guestLocals([]), 'list', false)),
+      ).toBe(401);
+      expect(
+        statusOf(() => requireRouteAuth({}, 'create', true)),
+      ).toBeUndefined();
     });
 
     it('anonymous and forged callers stay 401', async () => {

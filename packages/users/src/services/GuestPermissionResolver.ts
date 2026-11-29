@@ -151,16 +151,22 @@ export function collectionPassesGuestCeiling(
   // tenant-match only (nothing generated reads `smrt.user_id`), so ownership
   // is detectable only through the principal-context opt-in and through
   // explicit extra policy bindings (checked below).
-  // `principalContext` is an `api` option (`@smrt({ api: { principalContext } })`),
-  // not a top-level one.
-  const api = (config as { api?: { principalContext?: unknown } | boolean })
-    .api;
-  if (
-    api &&
-    typeof api === 'object' &&
-    (api as { principalContext?: unknown }).principalContext === true
-  ) {
-    return false;
+  // `principalContext` and `public` are `api` options (`@smrt({ api: ... })`).
+  // `api: { public: true }` opens unauthenticated writes outside the bounded
+  // guest-create pipeline (`guestCreateAdmission` refuses it), so it is never
+  // admitted to the guest ceiling.
+  const api = (
+    config as {
+      api?: { principalContext?: unknown; public?: unknown } | boolean;
+    }
+  ).api;
+  if (api && typeof api === 'object') {
+    if ((api as { principalContext?: unknown }).principalContext === true) {
+      return false;
+    }
+    if ((api as { public?: unknown }).public === true) {
+      return false;
+    }
   }
 
   // The policy for this action must be exactly the generated slug, with no

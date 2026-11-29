@@ -50,11 +50,50 @@ describe('a guest is the shared principal contract (#5196, #5195)', () => {
     ).toBe(false);
   });
 
-  it('a public route stays public for a guest', () => {
-    const principal = apiPrincipalFromLocals(guestLocals([]));
-    expect(authorize({ ...base, principal, publicAccess: 'read' }).allow).toBe(
-      true,
+  it('refuses ungranted public reads and all public mutations for a guest while keeping anonymous public access', () => {
+    const ungrantedGuest = apiPrincipalFromLocals(guestLocals([]));
+    expect(
+      authorize({ ...base, principal: ungrantedGuest, publicAccess: 'read' }),
+    ).toMatchObject({ allow: false, status: 401 });
+    expect(
+      authorize({ ...base, principal: ungrantedGuest, publicAccess: true }),
+    ).toMatchObject({ allow: false, status: 401 });
+
+    // Even with a create grant, a guest never bypasses handleGuestCreate via publicAccess: true.
+    const createGuest = apiPrincipalFromLocals(
+      guestLocals(['widgets.create', 'widgets.update', 'widgets.delete']),
     );
+    for (const op of ['create', 'update', 'delete', 'sync']) {
+      expect(
+        authorize({
+          ...base,
+          op,
+          principal: createGuest,
+          publicAccess: true,
+        }),
+      ).toMatchObject({ allow: false, status: 401 });
+    }
+
+    // Granted guestReadAllowed still admits a read on a public: 'read' model.
+    const readGuest = apiPrincipalFromLocals(guestLocals(['widgets.read']));
+    expect(
+      authorize({
+        ...base,
+        principal: readGuest,
+        publicAccess: 'read',
+        guestReadAllowed: true,
+      }).allow,
+    ).toBe(true);
+
+    // Ordinary anonymous callers (no guest principal / no bound tenant) keep public access.
+    const anon = apiPrincipalFromLocals({});
+    expect(
+      authorize({ ...base, principal: anon, publicAccess: 'read' }).allow,
+    ).toBe(true);
+    expect(
+      authorize({ ...base, op: 'create', principal: anon, publicAccess: true })
+        .allow,
+    ).toBe(true);
   });
 
   it('guestCreateAllowed stands in for sign-in on the generated create only, and the grant still counts', () => {

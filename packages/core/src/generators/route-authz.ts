@@ -151,30 +151,42 @@ function holds(
  * body tenant (403 `TENANT_MISMATCH`). A `body` key on a tenant column passes
  * only when its value equals `principal.tenantId`; `null` and any other value
  * are refused.
+ *
+ * Guests (`callerKind: 'guest'`) carry a bound `tenantId`, unlike anonymous
+ * callers (`tenantId: null`), so `api.public` never opens an ungranted route or
+ * mutation for a guest: only `guestReadAllowed` (`list`/`get`) or
+ * `guestCreateAllowed` (`create`, still requiring `<collection>.create`) may
+ * admit a guest.
  */
 export function authorize(input: AuthorizeInput): AuthorizeDecision {
   const { principal, op, publicAccess } = input;
   const mutating = isMutatingOperation(op, input.mutating);
+  const isGuest = principal.callerKind === GUEST_CALLER_KIND;
 
-  const guestRead =
-    input.guestReadAllowed === true &&
-    principal.callerKind === GUEST_CALLER_KIND &&
-    !mutating;
+  const guestRead = isGuest && input.guestReadAllowed === true && !mutating;
   const guestCreate =
+    isGuest &&
     input.guestCreateAllowed === true &&
-    principal.callerKind === GUEST_CALLER_KIND &&
     input.op === 'create' &&
     mutating;
-  if (
+  if (isGuest) {
+    if (!guestRead && !guestCreate) {
+      return deny(401, 'AUTHENTICATION_REQUIRED', 'Authentication required');
+    }
+    if (guestCreate) {
+      const slug = `${input.permissionCollection}.${input.permissionAction ?? op}`;
+      if (!holds(principal.permissions, slug)) {
+        return deny(403, 'PERMISSION_DENIED', 'Permission denied.');
+      }
+    }
+  } else if (
     !principal.authenticated &&
-    !guestRead &&
-    !guestCreate &&
     !isOperationPublic(publicAccess, mutating)
   ) {
     return deny(401, 'AUTHENTICATION_REQUIRED', 'Authentication required');
   }
 
-  if (mutating && publicAccess !== true) {
+  if (!isGuest && mutating && publicAccess !== true) {
     const bypass =
       principal.superAdminBypass === true &&
       input.allowSuperAdminBypass === true;

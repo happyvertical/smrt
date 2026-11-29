@@ -30,6 +30,7 @@ import { reportUnexpectedHttpError } from '../generators/route-error';
 import { enforceRouteLimits } from '../generators/route-limits.js';
 import {
   createGuestRequestPrincipal,
+  isGuestAllowedOnRoute,
   guestPrincipalOf as realGuestPrincipalOf,
 } from '../guest-request.js';
 import {
@@ -313,7 +314,7 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export function boundTenancyEtagDiscriminator() { return undefined; }',
       // Guest callers (#5196): these fixtures have none.
       'export const GUEST_MAX_LIST_LIMIT = 100;',
-      'export const guestPrincipalOf = () => null;',
+      'export const guestPrincipalOf = (...a) => globalThis.__smrtGuest?.guestPrincipalOf?.(...a) ?? null;',
       'export const isGuestLocals = () => false;',
       'export const isGuestOperationAllowed = () => false;',
       'export const isGuestAllowedOnRoute = (...a) => globalThis.__smrtGuest?.isGuestAllowedOnRoute?.(...a) ?? false;',
@@ -3468,7 +3469,11 @@ describe('generated SvelteKit helper runtime', () => {
 
     it('charges a guest read against the per-client read limit and answers 429 with Retry-After', async () => {
       const globals = globalThis as Record<string, unknown>;
-      globals.__smrtGuest = { guestReadThrottle };
+      globals.__smrtGuest = {
+        guestPrincipalOf: realGuestPrincipalOf,
+        guestReadThrottle,
+        isGuestAllowedOnRoute,
+      };
       try {
         const runtime = createGuestRuntime({ read: { perClient: 1 } });
         const guest = {
@@ -3478,6 +3483,17 @@ describe('generated SvelteKit helper runtime', () => {
             tenantId: 'tenant-a',
             permissions: ['widgets.read'],
             runtime,
+            slugModels: [['widgets.read', '@test/generated-helper-app:Widget']],
+          }),
+        };
+        const ungrantedGuest = {
+          tenantId: 'tenant-a',
+          permissions: ['gadgets.read'],
+          guestPrincipal: createGuestRequestPrincipal({
+            tenantId: 'tenant-a',
+            permissions: ['gadgets.read'],
+            runtime,
+            slugModels: [['gadgets.read', '@test/generated-helper-app:Gadget']],
           }),
         };
         expect(realGuestPrincipalOf(guest)).not.toBeNull();
@@ -3491,6 +3507,12 @@ describe('generated SvelteKit helper runtime', () => {
             url,
             getClientAddress: () => '8.8.8.8',
           });
+        // An ungranted guest on a public: 'read' optional-mode route is refused
+        // with 401 instead of reading tenant-a rows without RLS.
+        await expect(get(ungrantedGuest)).rejects.toMatchObject({
+          status: 401,
+        });
+        expect(listCalls).toHaveLength(0);
         expect((await get(guest)).status).toBe(200);
         const limited = await get(guest);
         expect(limited.status).toBe(429);

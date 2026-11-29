@@ -64,6 +64,7 @@ const LOCKED_MODELS = [
   'GroupMember',
   'Role',
   'Permission',
+  'TenantGuestGrant',
   'TenantPermissionOverride',
   'User',
   'Tenant',
