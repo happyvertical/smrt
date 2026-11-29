@@ -39,7 +39,9 @@ import {
   discardOrphanDraft,
   downgradeUserAppToSqlite,
   EngineError,
+  type HostOptions,
   isMigratedToPostgres,
+  type LimitNotice,
   type MethodCodeGate,
   type MigrateToPostgresResult,
   migrateUserAppToPostgres,
@@ -60,6 +62,7 @@ import {
   type HostLifecyclePolicy,
   type HostMetrics,
 } from './host-lifecycle.ts';
+import { recordLimitNotice } from './limit-notices.ts';
 import { assertOwner, PolicyError } from './owner.ts';
 import {
   bindAmbientShellScope,
@@ -449,6 +452,12 @@ export function wireHostEvents(
   host.on('records', (e: { model: string | null }) =>
     publish({ type: 'records', target, model: e.model }, tenantId),
   );
+  // A cap or limit refused a request: the owner is told (#5198). A draft is the
+  // owner's own working copy, so only the live app speaks.
+  if (target === 'live')
+    host.on('limit', (notice: LimitNotice) =>
+      recordLimitNotice(tenantId, notice),
+    );
 }
 
 /**
@@ -992,7 +1001,10 @@ async function openLive(holder: Holder): Promise<AppHost> {
       workerLimits: budgetedLimits(),
       ...(appLimits ? { appLimits } : {}),
       ...(holder.tenantId
-        ? { onRequest: requestCounter(holder.tenantId) }
+        ? {
+            onRequest: requestCounter(holder.tenantId),
+            requestCap: requestCapOf(holder.tenantId),
+          }
         : {}),
       ...(methodCodeOf(holder) ? { methodCode: methodCodeOf(holder) } : {}),
       ...(database ? { database } : {}),
@@ -1063,9 +1075,12 @@ function meterWake(holder: Holder, wakeMs: number): void {
     .catch(() => {});
 }
 
+let loadedRequestMeter: typeof import('./request-metering.ts') | null = null;
+
 /**
  * Request counts (#5199): cloud only, on the HOST's tenant when core reports
- * none. After the response, never awaited; a failure is swallowed.
+ * none. Synchronous once `request-metering.ts` is loaded (and lazy before, so
+ * the desktop never imports it); a failure is swallowed.
  */
 function requestCounter(
   hostTenant: string,
@@ -1074,15 +1089,46 @@ function requestCounter(
   callerKind: string | null;
   limited: boolean;
   refused: string | null;
+  at?: number;
 }) => void {
   return (request) => {
+    const counted = { ...request, tenantId: request.tenantId ?? hostTenant };
+    if (loadedRequestMeter) {
+      try {
+        loadedRequestMeter.requestMeter().note(counted);
+      } catch {}
+      return;
+    }
     void import('./request-metering.ts')
-      .then((m) =>
-        m
-          .requestMeter()
-          .note({ ...request, tenantId: request.tenantId ?? hostTenant }),
-      )
+      .then((m) => {
+        loadedRequestMeter = m;
+        m.requestMeter().note(counted);
+      })
       .catch(() => {});
+  };
+}
+
+/**
+ * The plan's request cap for this tenant's app (#5198): cloud only (a holder
+ * with no tenant never gets one). Lazy, so nothing of smrt-subscriptions loads
+ * on the desktop; no installed gate (a cloud process that never installed
+ * one) admits.
+ */
+function requestCapOf(
+  hostTenant: string,
+): NonNullable<HostOptions['requestCap']> {
+  return async () => {
+    const [capMod, meterMod] = await Promise.all([
+      import('./request-cap.ts'),
+      loadedRequestMeter
+        ? Promise.resolve(loadedRequestMeter)
+        : import('./request-metering.ts'),
+    ]);
+    loadedRequestMeter = meterMod;
+    const gate = capMod.requestCapGate();
+    return gate
+      ? gate.check(hostTenant)
+      : { refusal: null, at: Date.now(), commit: () => {}, release: () => {} };
   };
 }
 

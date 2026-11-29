@@ -138,4 +138,68 @@ describe('request metering', () => {
     ).not.toThrow();
     await expect(m.flush()).resolves.toBeUndefined();
   });
+
+  it('pendingServed filters unflushed batches by window bounds', () => {
+    let clock = Date.UTC(2026, 10, 30, 23, 59, 55);
+    const m = new RequestMeter({
+      db: async () => h.db,
+      profile: async () => 'cloud',
+      flushMs: 3_600_000,
+      now: () => clock,
+    });
+    meters.push(m);
+    m.note({
+      tenantId: h.a.tenantId,
+      callerKind: 'user',
+      limited: false,
+      refused: null,
+    });
+    clock = Date.UTC(2026, 11, 1, 0, 0, 5);
+    m.note({
+      tenantId: h.a.tenantId,
+      callerKind: 'staff',
+      limited: false,
+      refused: null,
+    });
+    const dec = monthWindow(new Date(clock));
+    expect(m.pendingServed(h.a.tenantId)).toBe(2);
+    expect(m.pendingServed(h.a.tenantId, dec)).toBe(1);
+    expect(
+      m.pendingServed(h.a.tenantId, {
+        start: new Date(clock - 30 * 86_400_000),
+        end: new Date(clock),
+        inclusiveEnd: true,
+      }),
+    ).toBe(2);
+  });
+
+  it('keeps pre-midnight admission timestamps in their own UTC period when flushed after midnight', async () => {
+    const novEnd = Date.UTC(2026, 10, 30, 23, 59, 59, 500);
+    const decStart = Date.UTC(2026, 11, 1, 0, 0, 2);
+    const m = new RequestMeter({
+      db: async () => h.db,
+      profile: async () => 'cloud',
+      flushMs: 3_600_000,
+      now: () => decStart,
+    });
+    meters.push(m);
+    // Completed and flushed in December, but admitted in November (`at: novEnd`).
+    m.note({
+      tenantId: h.b.tenantId,
+      callerKind: 'owner',
+      limited: false,
+      refused: null,
+      at: novEnd,
+    });
+    await m.flush();
+
+    const readWindow = (d: Date) =>
+      runAs(h.b, () =>
+        new StorageMeter({ db: async () => h.db }).read(monthWindow(d)),
+      );
+    const nov = await readWindow(new Date(Date.UTC(2026, 10, 15)));
+    const dec = await readWindow(new Date(Date.UTC(2026, 11, 15)));
+    expect(nov.requests.count).toBeGreaterThanOrEqual(1);
+    expect(dec.requests.count).toBe(0);
+  });
 });
