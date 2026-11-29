@@ -161,7 +161,8 @@ function holds(
 export function authorize(input: AuthorizeInput): AuthorizeDecision {
   const { principal, op, publicAccess } = input;
   const mutating = isMutatingOperation(op, input.mutating);
-  const isGuest = principal.callerKind === GUEST_CALLER_KIND;
+  const isGuest =
+    !principal.authenticated && principal.callerKind === GUEST_CALLER_KIND;
 
   const guestRead = isGuest && input.guestReadAllowed === true && !mutating;
   const guestCreate =

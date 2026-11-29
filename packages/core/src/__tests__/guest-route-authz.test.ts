@@ -94,6 +94,19 @@ describe('a guest is the shared principal contract (#5196, #5195)', () => {
       authorize({ ...base, op: 'create', principal: anon, publicAccess: true })
         .allow,
     ).toBe(true);
+
+    // A signed-in caller tagged with `callerKind: 'guest'` (#5198/#5199 opaque
+    // kind on an authenticated principal) is decided as signed-in, not guest.
+    const signedInTagged = apiPrincipalFromLocals({
+      user: { id: 'u1', tenantId: 'tenant-a' },
+      permissions: ['widgets.create'],
+      callerKind: 'guest',
+    });
+    expect(signedInTagged.authenticated).toBe(true);
+    expect(authorize({ ...base, principal: signedInTagged }).allow).toBe(true);
+    expect(
+      authorize({ ...base, op: 'create', principal: signedInTagged }).allow,
+    ).toBe(true);
   });
 
   it('guestCreateAllowed stands in for sign-in on the generated create only, and the grant still counts', () => {
