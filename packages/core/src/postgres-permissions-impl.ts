@@ -161,6 +161,15 @@ const frameworkRoutines = [
   ),
 ];
 
+/** `pg_roles` attributes a runtime role must not hold. */
+const PRIVILEGED_ROLE_ATTRIBUTES = [
+  'rolsuper',
+  'rolcreaterole',
+  'rolcreatedb',
+  'rolreplication',
+  'rolbypassrls',
+] as const;
+
 const acl = (expression: string) =>
   `COALESCE((SELECT json_agg(json_build_object('grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END, 'grantor', pg_get_userbyid(a.grantor), 'privilege', a.privilege_type, 'grantable', a.is_grantable) ORDER BY a.grantee, a.privilege_type, a.grantor) FROM aclexplode(${expression}) a), '[]'::json)`;
 
@@ -316,13 +325,7 @@ async function plan(
     }
     if (
       roles.includes(role) &&
-      [
-        'rolsuper',
-        'rolcreaterole',
-        'rolcreatedb',
-        'rolreplication',
-        'rolbypassrls',
-      ].some((key) => row[key])
+      PRIVILEGED_ROLE_ATTRIBUTES.some((key) => row[key])
     )
       unsupported(
         'privileged-role',
