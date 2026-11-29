@@ -351,5 +351,6 @@ export function guestPrincipalFor(
     tenantId: guest.tenantId,
     userId: null,
     permissions: finalGuestSlugs(def, guest.slugs),
+    expectedVersion: guest.version,
   });
 }

@@ -256,4 +256,51 @@ describe('guest authorizeOp ceiling and SQLite fail-closed guard', () => {
       ),
     ).rejects.toBeInstanceOf(EngineError);
   });
+
+  it('refuses both guest reads and creates queued behind a model recreation via expectedVersion', async () => {
+    const oldVersion = pgHost.version;
+    const pinnedGuest = enginePrincipal({
+      kind: 'guest',
+      tenantId: TENANT,
+      userId: null,
+      permissions: [
+        slugFor(pgHost.def, 'Order', 'list'),
+        slugFor(pgHost.def, 'Order', 'get'),
+        slugFor(pgHost.def, 'Order', 'create'),
+      ],
+      expectedVersion: oldVersion,
+    });
+
+    // Enqueue a remove + recreate on the change queue without awaiting first,
+    // then immediately dispatch `list` and `guestCreate` carrying `expectedVersion: oldVersion`
+    // so both block at `await this.queue` in `AppHost.onApp` while `Order` is replaced.
+    const recreate = (async () => {
+      await pgHost.execute(
+        hostOwner(pgHost),
+        { type: 'removeModel', model: 'Order' },
+        { author: 'test', approved: true },
+      );
+      await pgHost.execute(
+        hostOwner(pgHost),
+        {
+          type: 'defineModel',
+          name: 'Order',
+          fields: { customerEmail: { type: 'text', required: true } },
+        },
+        { author: 'test', approved: true },
+      );
+    })();
+    const queuedRead = pgHost.list(pinnedGuest, 'Order');
+    const queuedCreate = pgHost.guestCreate(
+      pinnedGuest,
+      'Order',
+      ['customerEmail'],
+      { customerEmail: 'queued@example.test' },
+    );
+
+    await recreate;
+    await expect(queuedRead).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(queuedCreate).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect(await pgHost.list(hostOwner(pgHost), 'Order')).toEqual([]);
+  });
 });

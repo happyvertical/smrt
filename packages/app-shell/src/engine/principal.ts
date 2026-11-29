@@ -55,6 +55,12 @@ export interface EnginePrincipal {
   readonly userId: string | null;
   readonly authenticated: boolean;
   readonly permissions: readonly string[];
+  /**
+   * Optional live-definition version fence (#5197): when set (always on shell
+   * guest principals), `AppHost.onApp` (after `this.queue` settles) and
+   * `app-worker` refuse the call if the app's version no longer matches.
+   */
+  readonly expectedVersion?: number;
   readonly allowCrossTenant: false;
   readonly superAdminBypass: false;
 }
@@ -101,6 +107,7 @@ function build(
   tenantId: unknown,
   userId: unknown,
   permissions: unknown,
+  expectedVersion?: unknown,
 ): EnginePrincipal {
   const tenant = id('tenantId', tenantId) as string;
   const user = id('userId', userId, true);
@@ -108,6 +115,18 @@ function build(
     throw new NoPrincipalError('a user principal needs a userId');
   if (kind === 'guest' && user !== null)
     throw new NoPrincipalError('a guest principal cannot carry a userId');
+  let ver: number | undefined;
+  if (expectedVersion !== undefined) {
+    if (
+      typeof expectedVersion !== 'number' ||
+      !Number.isSafeInteger(expectedVersion) ||
+      expectedVersion < 0
+    )
+      throw new NoPrincipalError(
+        'principal.expectedVersion must be a non-negative integer',
+      );
+    ver = expectedVersion;
+  }
   const parsedSlugs = slugs(permissions);
   const finalSlugs =
     kind === 'guest'
@@ -119,6 +138,7 @@ function build(
     userId: user,
     authenticated: kind !== 'guest',
     permissions: Object.freeze(finalSlugs),
+    ...(ver !== undefined ? { expectedVersion: ver } : {}),
     allowCrossTenant: false as const,
     superAdminBypass: false as const,
   });
@@ -133,10 +153,17 @@ export function enginePrincipal(input: {
   tenantId: string;
   userId?: string | null;
   permissions?: Iterable<string>;
+  expectedVersion?: number;
 }): EnginePrincipal {
   if (input.kind !== 'user' && input.kind !== 'guest')
     throw new NoPrincipalError('only the engine can act as the system');
-  const p = build(input.kind, input.tenantId, input.userId, input.permissions);
+  const p = build(
+    input.kind,
+    input.tenantId,
+    input.userId,
+    input.permissions,
+    input.expectedVersion,
+  );
   minted.add(p);
   return p;
 }
@@ -207,7 +234,13 @@ export function readPrincipal(v: unknown, tenantId: string): EnginePrincipal {
   const r = v as Record<string, unknown>;
   if (typeof r.kind !== 'string' || !KINDS.includes(r.kind))
     throw new NoPrincipalError('principal.kind is not valid');
-  const p = build(r.kind as PrincipalKind, r.tenantId, r.userId, r.permissions);
+  const p = build(
+    r.kind as PrincipalKind,
+    r.tenantId,
+    r.userId,
+    r.permissions,
+    r.expectedVersion,
+  );
   if (r.allowCrossTenant !== false || r.superAdminBypass !== false)
     throw new NoPrincipalError('principal carries a cross-tenant grant');
   if (p.tenantId !== tenantId)

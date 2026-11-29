@@ -1440,7 +1440,94 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
       expect(await host.list(hostOwner(host), 'Order')).toEqual([]);
     });
 
-    // 6. `unstage(..., null)` clears remaining guest grants
+    // 6. Queued-recreation race: guest GET and POST admitted/revalidated BEFORE a
+    //    queued remove+recreate commits on `AppHost.queue` still fail closed (403)
+    //    once `this.queue` settles (`expectedVersion` mismatch in `AppHost.onApp`).
+    expect(
+      (
+        await accessPUT(
+          ownerAccessEvent(h.a, 'PUT', {
+            audience: 'guest',
+            model: 'Order',
+            action: 'create',
+            allowed: true,
+            allowedFields: ['customerEmail'],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const liveHost = await runAs(h.a, () => hostFor('live'));
+    const queuedRecreation = runAs(h.a, async () => {
+      await liveHost.execute(
+        hostOwner(liveHost),
+        { type: 'removeModel', model: 'Catalog' },
+        { author: 'test', approved: true },
+      );
+      await liveHost.execute(
+        hostOwner(liveHost),
+        {
+          type: 'defineModel',
+          name: 'Catalog',
+          fields: { title: { type: 'text', required: true } },
+        },
+        { author: 'test', approved: true },
+      );
+      await liveHost.execute(
+        hostOwner(liveHost),
+        { type: 'removeModel', model: 'Order' },
+        { author: 'test', approved: true },
+      );
+      await liveHost.execute(
+        hostOwner(liveHost),
+        {
+          type: 'defineModel',
+          name: 'Order',
+          fields: { customerEmail: { type: 'text', required: true } },
+        },
+        { author: 'test', approved: true },
+      );
+    });
+
+    // Launch guest GET + POST concurrently while `liveHost.execute` is booting the replacement workers
+    const [concurrentRead, concurrentCreate] = await Promise.all([
+      appGET(
+        guestEvent(slugA, '/api/app/catalogs', {
+          params: { path: 'catalogs' },
+        }),
+      ),
+      appPOST(
+        guestEvent(slugA, '/api/app/orders', {
+          method: 'POST',
+          params: { path: 'orders' },
+          origin: `https://${slugA}.${BASE_DOMAIN}`,
+          body: { customerEmail: 'queued-race@example.test' },
+        }),
+      ),
+      queuedRecreation,
+    ]);
+    expect([401, 403]).toContain(concurrentRead.status);
+    expect([401, 403]).toContain(concurrentCreate.status);
+    await runAs(h.a, async () => {
+      const host = await hostFor('live');
+      expect(await host.list(hostOwner(host), 'Order')).toEqual([]);
+    });
+
+    // Re-grant `Catalog` read once so step 7 can verify `unstage(..., null)` clearing
+    expect(
+      (
+        await accessPUT(
+          ownerAccessEvent(h.a, 'PUT', {
+            audience: 'guest',
+            model: 'Catalog',
+            action: 'read',
+            allowed: true,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+
+    // 7. `unstage(..., null)` clears remaining guest grants
     expect(await countGuestArtifacts('Catalog', 'u_catalogs')).toEqual({
       configs: 1,
       slugs: 1,

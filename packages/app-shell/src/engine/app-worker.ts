@@ -134,6 +134,13 @@ if (!isMainThread && workerData?.appWorker) {
         throw new PermissionDeniedError(
           'guests require PostgreSQL row-level security',
         );
+      if (
+        caller.expectedVersion !== undefined &&
+        version !== caller.expectedVersion
+      )
+        throw new PermissionDeniedError(
+          'permission denied: app version changed before operation ran',
+        );
       authorizeOp(rt.def, caller, op as WorkerOp, args);
       reply = {
         id,

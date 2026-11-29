@@ -3196,6 +3196,13 @@ export class AppHost extends EventEmitter {
     }
     if (this.closed) throw new EngineError('the host is closed', 'refused');
     if (this.claimLost) throw this.claimLost;
+    if (
+      principal.expectedVersion !== undefined &&
+      this.version !== principal.expectedVersion
+    )
+      throw new PermissionDeniedError(
+        'permission denied: app version changed before operation ran',
+      );
     this.inflight++;
     try {
       return await this.callAs<T>(principal, op, ...args);
