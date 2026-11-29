@@ -29,7 +29,11 @@ import {
   resetRequestCapGate,
 } from './request-cap.ts';
 import { RequestMeter, resetRequestMeter } from './request-metering.ts';
-import { REQUEST_COUNT_METRIC } from './storage-metering.ts';
+import {
+  monthWindow,
+  REQUEST_COUNT_METRIC,
+  StorageMeter,
+} from './storage-metering.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
 
 const cap = (limit: number, over: Partial<PlanThreshold> = {}) =>
@@ -396,6 +400,17 @@ describe('a cloud shell with a plan cap', () => {
     expect(
       (await host.rest(owner, { method: 'GET', url: '/api/nowhere' })).status,
     ).toBe(404);
+    // Core missing-record 404 also releases its slot and persists as `not_found`, never served.
+    expect(
+      (
+        await host.rest(owner, {
+          method: 'GET',
+          url: '/api/chores/00000000-0000-4000-8000-0000000000ff',
+        })
+      ).status,
+    ).toBe(404);
+    await meter.flush();
+    requestCapGate()?.reset(h.a.tenantId);
     await expect(
       host.rest(
         enginePrincipal({
@@ -480,6 +495,236 @@ describe('a cloud shell with a plan cap', () => {
     const g = await createRequestCapGate(h.db);
     expect(await serve(g, h.a.tenantId)).toBeNull(); // 4 served, 1 left
     expect(await serve(g, h.a.tenantId)).not.toBeNull();
+  });
+
+  it('reconciles a TTL refresh interleaved with an in-flight meter flush without omission or double counting', async () => {
+    cloud = await openCloudShell();
+    const h = cloud;
+    await plan(h, h.a.tenantId, [cap(2)]);
+
+    let clock = Date.UTC(2026, 10, 15, 12, 0, 0);
+    let releaseDb!: () => void;
+    let enteredFlush = false;
+    const notifyFlush = { resolve: () => {} };
+    const flushEntered = new Promise<void>((resolve) => {
+      notifyFlush.resolve = resolve;
+    });
+    const gatedDb = new Proxy(h.db, {
+      get(target, prop, receiver) {
+        if (prop === 'tableExists' && !enteredFlush) {
+          enteredFlush = true;
+          notifyFlush.resolve();
+          return async (...args: unknown[]) => {
+            await new Promise<void>((resolve) => {
+              releaseDb = resolve;
+            });
+            return (
+              Reflect.get(target, prop, receiver) as (
+                ...a: unknown[]
+              ) => Promise<boolean>
+            ).apply(target, args);
+          };
+        }
+        const v = Reflect.get(target, prop, receiver);
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    });
+
+    const meter = new RequestMeter({
+      db: async () => gatedDb,
+      profile: async () => 'cloud',
+      flushMs: 3_600_000,
+      now: () => clock,
+    });
+    resetRequestMeter(meter);
+    const gate = await createRequestCapGate(h.db, {
+      now: () => clock,
+      ttlMs: 30_000,
+      pending: (tenantId, window, kind) =>
+        meter.pendingServed(tenantId, {
+          start: window.start,
+          end: window.end,
+          inclusiveEnd: kind === 'rolling',
+        }),
+      aroundSnapshot: (read) => meter.withConsistentSnapshot(read),
+    });
+    await installRequestCapGate({ db: async () => h.db, gate });
+
+    // Record 2 served requests (at the cap of 2) and start flushing while DB is paused.
+    meter.note({
+      tenantId: h.a.tenantId,
+      callerKind: 'owner',
+      limited: false,
+      refused: null,
+      at: clock,
+    });
+    meter.note({
+      tenantId: h.a.tenantId,
+      callerKind: 'owner',
+      limited: false,
+      refused: null,
+      at: clock,
+    });
+    const flushing = meter.flush();
+    await flushEntered;
+
+    // Detached batches remain visible to `pendingServed` while the flush is mid-flight.
+    expect(meter.pendingServed(h.a.tenantId)).toBe(2);
+
+    // Expire TTL and start a cap check mid-flush: it waits for the flush snapshot cleanly.
+    clock += 31_000;
+    const refreshingCheck = gate.check(h.a.tenantId);
+    releaseDb();
+    await flushing;
+
+    const result = await refreshingCheck;
+    expect(result.refusal).toMatchObject({ limit: 2, used: 2 });
+
+    // Reverse interleaving: a cap snapshot starts reading `usage` first while 1 new
+    // batch sits in `pending`; `meter.flush()` called mid-read waits until the
+    // snapshot completes so the batch is never counted in both `persisted` and `pending`.
+    await plan(h, h.b.tenantId, [cap(2)]);
+    meter.note({
+      tenantId: h.b.tenantId,
+      callerKind: 'owner',
+      limited: false,
+      refused: null,
+      at: clock,
+    });
+    let releaseUsage!: () => void;
+    const usageStarted = new Promise<void>((resolve) => {
+      releaseUsage = resolve;
+    });
+    let unblockUsage!: () => void;
+    const gateB = new RequestCapGate({
+      plan: async () => [cap(2)],
+      usage: async (tenantId, window) => {
+        releaseUsage();
+        await new Promise<void>((resolve) => {
+          unblockUsage = resolve;
+        });
+        return withTenant({ tenantId }, async () => {
+          const { TenantUsageMetricCollection } = await import(
+            '@happyvertical/smrt-subscriptions'
+          );
+          const rows = await (
+            await TenantUsageMetricCollection.create({ db: h.db })
+          ).list({
+            where: {
+              tenantId,
+              subscriberKind: 'tenant',
+              metricKey: REQUEST_COUNT_METRIC,
+              'windowStart >=': window.start.toISOString(),
+              'windowStart <': window.end.toISOString(),
+            },
+            limit: 100,
+          });
+          return rows.reduce((s, r) => s + r.quantity, 0);
+        });
+      },
+      pending: (tenantId, window, kind) =>
+        meter.pendingServed(tenantId, {
+          start: window.start,
+          end: window.end,
+          inclusiveEnd: kind === 'rolling',
+        }),
+      aroundSnapshot: (read) => meter.withConsistentSnapshot(read),
+      windowOf: getWindowForThreshold,
+      now: () => clock,
+    });
+
+    const snapshotCheck = gateB.check(h.b.tenantId);
+    await usageStarted;
+    // Start a flush while `usage` is mid-flight: `flush` waits for `aroundSnapshot` to finish.
+    const queuedFlush = meter.flush();
+    unblockUsage();
+    const resB = await snapshotCheck;
+    // Only 1 request exists (not double-counted to 2!), so the 2nd request is admitted.
+    expect(resB.refusal).toBeNull();
+    resB.commit();
+    await queuedFlush;
+  });
+
+  it('attributes a request admitted before UTC midnight but completed afterward to the prior period end to end', async () => {
+    cloud = await openCloudShell();
+    const h = cloud;
+    await plan(h, h.a.tenantId, [cap(1)]);
+
+    let clock = Date.UTC(2026, 10, 30, 23, 59, 59, 500);
+    const meter = new RequestMeter({
+      db: async () => h.db,
+      profile: async () => 'cloud',
+      flushMs: 3_600_000,
+      now: () => clock,
+    });
+    resetRequestMeter(meter);
+    const gate = await createRequestCapGate(h.db, {
+      now: () => clock,
+      ttlMs: 30_000,
+      pending: (tenantId, window, kind) =>
+        meter.pendingServed(tenantId, {
+          start: window.start,
+          end: window.end,
+          inclusiveEnd: kind === 'rolling',
+        }),
+      aroundSnapshot: (read) => meter.withConsistentSnapshot(read),
+    });
+    await installRequestCapGate({ db: async () => h.db, gate });
+
+    const host = await runAs(h.a, () => getHost());
+    await host.execute(
+      hostOwner(host),
+      { type: 'defineModel', name: 'Chore', fields: { t: { type: 'text' } } },
+      { author: 't', approved: true },
+    );
+    const owner = hostOwner(host);
+
+    // Pause `onApp` right after `#reserve()` admitted the request in November, then cross midnight.
+    const origOnApp = (
+      host as unknown as { onApp: (...a: unknown[]) => Promise<unknown> }
+    ).onApp.bind(host);
+    let jumped = false;
+    (
+      host as unknown as { onApp: (...a: unknown[]) => Promise<unknown> }
+    ).onApp = async (...args: unknown[]) => {
+      if (!jumped) {
+        jumped = true;
+        clock = Date.UTC(2026, 11, 1, 0, 0, 2);
+      }
+      return origOnApp(...args);
+    };
+
+    const straddling = await host.rest(owner, {
+      method: 'GET',
+      url: '/api/chores',
+    });
+    expect(straddling.status).toBe(200);
+
+    // Flush in December and force a fresh December read: December still has 0 used of 1!
+    await meter.flush();
+    gate.reset(h.a.tenantId);
+    const decFirst = await host.rest(owner, {
+      method: 'GET',
+      url: '/api/chores',
+    });
+    expect(decFirst.status).toBe(200);
+    const decSecond = await host.rest(owner, {
+      method: 'GET',
+      url: '/api/chores',
+    });
+    expect(decSecond.status).toBe(429);
+
+    await meter.flush();
+    const readUsage = (d: Date) =>
+      runAs(h.a, () =>
+        new StorageMeter({ db: async () => h.db }).read(monthWindow(d)),
+      );
+    expect(
+      (await readUsage(new Date(Date.UTC(2026, 10, 15)))).requests.count,
+    ).toBe(1);
+    expect(
+      (await readUsage(new Date(Date.UTC(2026, 11, 15)))).requests.count,
+    ).toBe(1);
   });
 
   it('the desktop builds no gate, loads no plan and is never capped', async () => {

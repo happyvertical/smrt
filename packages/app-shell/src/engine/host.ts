@@ -423,6 +423,8 @@ export interface RequestCapRefusal {
 export interface RequestCapReservation {
   /** Non-null when the tenant is at or over its period cap. */
   refusal: RequestCapRefusal | null;
+  /** Accounting timestamp (`ms`) when this request was checked against the period window. */
+  readonly at?: number;
   /** Keep the reserved slot once the request was served; idempotent. */
   commit(): void;
   /** Return the reserved slot when the request was refused or threw; idempotent. */
@@ -447,6 +449,8 @@ export interface RestMeter {
   limited: boolean;
   /** Why core refused it (`unauthenticated`, `forbidden`, `rate_limited`), else null; a refused request names no tenant. */
   refused: string | null;
+  /** Accounting timestamp (`ms`) from the period-cap reservation when present. */
+  at?: number;
 }
 
 export interface VersionSummary {
@@ -4181,12 +4185,15 @@ export class AppHost extends EventEmitter {
     const method = req.method.toUpperCase();
     let reported = false;
     let reservation: RequestCapReservation | null = null;
+    let reservedAt: number | undefined;
     let served = false;
     const report = (meter: RestMeter) => {
       if (reported) return;
       reported = true;
       try {
-        this.#onRequest?.(meter);
+        this.#onRequest?.(
+          reservedAt !== undefined ? { ...meter, at: reservedAt } : meter,
+        );
       } catch {
         // Metering never fails a request.
       }
@@ -4218,6 +4225,7 @@ export class AppHost extends EventEmitter {
         });
       }
       reservation = await this.#reserve();
+      reservedAt = reservation?.at;
       const capped = reservation?.refusal ?? null;
       if (capped) {
         report(refusal('period_cap'));
@@ -4246,7 +4254,9 @@ export class AppHost extends EventEmitter {
       });
       const finalMeter = limitBody(r)
         ? refusal('app_limit')
-        : (meter ?? this.#unmetered(r, refusal));
+        : r.status === 404
+          ? refusal('not_found')
+          : (meter ?? this.#unmetered(r, refusal));
       report(finalMeter);
       served = !finalMeter.refused && !finalMeter.limited;
       if (finalMeter.refused === 'rate_limited')

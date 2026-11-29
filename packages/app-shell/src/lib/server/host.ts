@@ -1089,6 +1089,7 @@ function requestCounter(
   callerKind: string | null;
   limited: boolean;
   refused: string | null;
+  at?: number;
 }) => void {
   return (request) => {
     const counted = { ...request, tenantId: request.tenantId ?? hostTenant };
@@ -1127,7 +1128,7 @@ function requestCapOf(
     const gate = capMod.requestCapGate();
     return gate
       ? gate.check(hostTenant)
-      : { refusal: null, commit: () => {}, release: () => {} };
+      : { refusal: null, at: Date.now(), commit: () => {}, release: () => {} };
   };
 }
 

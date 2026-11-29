@@ -172,4 +172,34 @@ describe('request metering', () => {
       }),
     ).toBe(2);
   });
+
+  it('keeps pre-midnight admission timestamps in their own UTC period when flushed after midnight', async () => {
+    const novEnd = Date.UTC(2026, 10, 30, 23, 59, 59, 500);
+    const decStart = Date.UTC(2026, 11, 1, 0, 0, 2);
+    const m = new RequestMeter({
+      db: async () => h.db,
+      profile: async () => 'cloud',
+      flushMs: 3_600_000,
+      now: () => decStart,
+    });
+    meters.push(m);
+    // Completed and flushed in December, but admitted in November (`at: novEnd`).
+    m.note({
+      tenantId: h.b.tenantId,
+      callerKind: 'owner',
+      limited: false,
+      refused: null,
+      at: novEnd,
+    });
+    await m.flush();
+
+    const readWindow = (d: Date) =>
+      runAs(h.b, () =>
+        new StorageMeter({ db: async () => h.db }).read(monthWindow(d)),
+      );
+    const nov = await readWindow(new Date(Date.UTC(2026, 10, 15)));
+    const dec = await readWindow(new Date(Date.UTC(2026, 11, 15)));
+    expect(nov.requests.count).toBeGreaterThanOrEqual(1);
+    expect(dec.requests.count).toBe(0);
+  });
 });

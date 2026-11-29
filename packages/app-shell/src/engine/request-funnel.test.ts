@@ -244,7 +244,10 @@ describe('the period cap lease across served and refused exits', () => {
       kind: 'user',
       tenantId: host.tenantId,
       userId: 'reader-1',
-      permissions: [slugFor(host.def, 'Note', 'list')],
+      permissions: [
+        slugFor(host.def, 'Note', 'list'),
+        slugFor(host.def, 'Note', 'get'),
+      ],
     });
     const guest = enginePrincipal({
       kind: 'guest',
@@ -291,8 +294,17 @@ describe('the period cap lease across served and refused exits', () => {
     ).toBe(403);
 
     // 4. Host 404 (`/api/nowhere`): rejected before reserve, metered once as `not_found`.
+    //    Core missing-record 404 (`/api/notes/<missing>`): metered by core, still releases lease and counts as `not_found`.
     expect(
       (await host.rest(owner, { method: 'GET', url: '/api/nowhere' })).status,
+    ).toBe(404);
+    expect(
+      (
+        await host.rest(reader, {
+          method: 'GET',
+          url: '/api/notes/00000000-0000-4000-8000-0000000000ff',
+        })
+      ).status,
     ).toBe(404);
 
     // 5. Unauthenticated / missing principal (401 `NoPrincipalError`) and guest refusal:
@@ -362,13 +374,14 @@ describe('the period cap lease across served and refused exits', () => {
     await hookReady;
     expect((await inFlight404).status).toBe(404);
 
-    // Every call reported to `onRequest` exactly once (13 calls total).
+    // Every call reported to `onRequest` exactly once (14 calls total).
     expect(seen.map((m) => m.refused)).toEqual([
       null, // 1. owner POST 201
       'app_limit', // 2. AppCaps 403
       null, // 3a. reader GET 200
-      'forbidden', // 3b. reader POST 403
-      'not_found', // 4. host 404 (no reserve)
+      'forbidden', // 3b. reader PUT 403
+      'not_found', // 4a. host 404 (no reserve)
+      'not_found', // 4b. core missing-record 404 (reserved then released)
       'error', // 5a. null principal 401 throw
       'error', // 5b. guest principal throw
       'error', // 6. foreign tenant throw
@@ -378,12 +391,13 @@ describe('the period cap lease across served and refused exits', () => {
       'rate_limited', // 7d. owner GET 429
       'not_found', // 8. worker 404 after model removal
     ]);
-    // 12 reserved calls (host 404 returned before reserve): 5 served committed, 7 refused/thrown released.
+    // 13 reserved calls (host 404 returned before reserve): 5 served committed, 8 refused/thrown released.
     expect(outcomes).toEqual([
       'commit', // 1
       'release', // 2
       'commit', // 3a
       'release', // 3b
+      'release', // 4b
       'release', // 5a
       'release', // 5b
       'release', // 6

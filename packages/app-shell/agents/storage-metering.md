@@ -67,8 +67,9 @@ strips it from the answer; the cloud host (`lib/server/host.ts`) passes
 The desktop host passes no `onRequest`: nothing is counted or imported there.
 Drafts are not counted.
 
-`RequestMeter` batches counts in memory per `(tenant, callerKind, limited)` (a
-map increment per request) and an unref'd timer (60 s, or 1,000 distinct keys)
+`RequestMeter` batches counts in memory per `(tenant, callerKind, refused, utcDay)` (a
+map increment per request, stamped with the cap reservation's admission time when
+present and clamped to that UTC day's midnight on flush) and an unref'd timer (60 s, or 1,000 distinct keys)
 writes one `api.requests` COUNTER row per key (`source: 'app-shell.requests'`,
 random `sourceId`, window = first request to flush, `dimensions {callerKind,
 limited, refused}`; summing is right). A refused request (`unauthenticated`,
@@ -86,8 +87,8 @@ staff traffic.
 `AppHost.rest` reports EVERY request that reaches it to `onRequest` exactly
 once (one `try`/`catch`, a `reported` flag), whichever way it leaves. Core's
 own event covers served and core-refused requests. The host adds the exits
-core never saw, each with `tenantId: null` and a reason in `refused`: `not_found`
-(a route outside the app's collections: the host 404, or one inside the
+core never saw (plus 404 responses inside core), each with `tenantId: null` and a reason in `refused`: `not_found`
+(a route outside the app's collections, a missing record/action 404, or a 404 inside the
 worker), `approval_required` (a live DELETE parked for approval; the approved
 replay later counts once as served), `app_limit` (a per-app cap refused a
 create), `period_cap` (the plan's request cap, below), `error` (the call threw)

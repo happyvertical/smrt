@@ -64,6 +64,8 @@ export interface RequestCapOptions {
     window: UsageWindow,
     kind: PlanThreshold['window'],
   ) => number;
+  /** Optional barrier aligning `usage` + `pending` against an in-flight meter flush. */
+  aroundSnapshot?: <T>(read: () => Promise<T>) => Promise<T>;
   /** `getWindowForThreshold`. */
   windowOf: (window: PlanThreshold['window'], now: Date) => UsageWindow;
   now?: () => number;
@@ -153,7 +155,7 @@ export class RequestCapGate {
           message: `This app has used ${fmt(used)} of the ${fmt(cap.threshold.limit)} requests its plan allows ${periodWord(cap.threshold.window)}${resetsAt ? `; the count renews on ${resetsAt.toISOString().slice(0, 10)}` : ''}.`,
         };
     }
-    if (worst) return { refusal: worst, commit: noop, release: noop };
+    if (worst) return { refusal: worst, at, commit: noop, release: noop };
 
     const reservation: ActiveReservation = { at };
     let tenantActive = this.active.get(tenantId);
@@ -175,6 +177,7 @@ export class RequestCapGate {
 
     return {
       refusal: null,
+      at: reservation.at,
       commit: () => {
         if (!takeSlot()) return;
         const current = this.state.get(tenantId);
@@ -198,19 +201,23 @@ export class RequestCapGate {
     if (held && !this.expired(held, at)) return Promise.resolve(held);
     const existing = this.inflight.get(tenantId);
     if (existing) return existing;
-    const loading = this.loadPersisted(tenantId, at).then(
-      (rows) => {
-        const loaded: Cached = {
-          at,
-          caps: rows.map(({ threshold, window, persisted }) => ({
-            threshold,
-            window,
-            base:
-              persisted +
-              (this.options.pending?.(tenantId, window, threshold.window) ?? 0),
-            served: 0,
-          })),
-        };
+    const wrap =
+      this.options.aroundSnapshot ?? (<T>(fn: () => Promise<T>) => fn());
+    const loading = wrap(async () => {
+      const rows = await this.loadPersisted(tenantId, at);
+      return {
+        at,
+        caps: rows.map(({ threshold, window, persisted }) => ({
+          threshold,
+          window,
+          base:
+            persisted +
+            (this.options.pending?.(tenantId, window, threshold.window) ?? 0),
+          served: 0,
+        })),
+      } satisfies Cached;
+    }).then(
+      (loaded) => {
         if (this.inflight.get(tenantId) === loading) {
           this.inflight.delete(tenantId);
           this.storeCached(tenantId, loaded);
@@ -355,13 +362,15 @@ export async function installRequestCapGate(options: {
   installed =
     options.gate ??
     (await createRequestCapGate(await options.db(), {
-      // Served requests this process has not written yet count too.
+      // Served requests this process has not written yet count too; coordinate
+      // with in-flight flushes so batches are neither omitted nor double-counted.
       pending: (tenantId, window, kind) =>
         requestMeter().pendingServed(tenantId, {
           start: window.start,
           end: window.end,
           inclusiveEnd: kind === 'rolling',
         }),
+      aroundSnapshot: (read) => requestMeter().withConsistentSnapshot(read),
     }));
 }
 

@@ -714,9 +714,13 @@ coalesced onto one in-flight load per tenant (`inflight` cleared on settle and
 invalidated on `reset()`), plus an in-memory count of served and in-flight
 reservations: `commit()` keeps the slot once the request is served, while every
 downstream refusal or failure (`401`/`403`, route `429`, `AppCaps` `403`,
-unmetered `404`, or thrown `onApp`) calls `release()` so unserved requests
+any `404` including missing records, or thrown `onApp`) calls `release()` so unserved requests
 never burn the cap, and TTL or calendar rollover during an in-flight request
-neither drops active reservations nor underflows the new window's counter.
+neither drops active reservations nor underflows the new window's counter (the
+reservation's admission timestamp rides into `RequestMeter`, which buckets per
+UTC day and coordinates snapshot reads with `flush()` so flushing or
+midnight-straddling requests are neither omitted, double-counted, nor charged
+to the next period).
 Persisted counts lag the meter's 60 s flush and are per process, so the cap is
 approximate (a tenant can pass it by about one replica's requests per read
 interval). A refusal is 429 `{code: 'app_limit', cap: 'maxRequests', limit,
