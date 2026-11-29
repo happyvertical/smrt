@@ -790,6 +790,11 @@ function noteDeletedRowOwner(
  * ```
  */
 export class SmrtObject extends SmrtClass {
+  static {
+    Object.defineProperty(SmrtObject, Symbol.for('smrt.frameworkBase'), {
+      value: true,
+    });
+  }
   private _writeThroughDraft: Record<string, unknown> = {};
   private _writeThroughRead: Record<string, unknown> = {};
   private _writingThrough = false;
@@ -1218,6 +1223,7 @@ export class SmrtObject extends SmrtClass {
     ) {
       ObjectRegistry.register(this.constructor as typeof SmrtObject, {});
     }
+    this._className = this.options._className || this.getResolvedClassName();
   }
 
   private getRegisteredClassInfo() {
@@ -6720,7 +6726,7 @@ export class SmrtObject extends SmrtClass {
     // reachable after that promotion.
     const config =
       this.getRegisteredClassInfo()?.config ??
-      ObjectRegistry.getConfig(this.constructor.name);
+      ObjectRegistry.getConfig(this.getResolvedQualifiedName());
     const hook = config.hooks?.[hookName as keyof typeof config.hooks];
 
     if (!hook) {
@@ -6735,7 +6741,7 @@ export class SmrtObject extends SmrtClass {
         await (method as (this: SmrtObject) => unknown).call(this);
       } else {
         logger.warn(
-          `Hook method '${hook}' not found on ${this.constructor.name}`,
+          `Hook method '${hook}' not found on ${this.getResolvedClassName()}`,
         );
       }
     } else if (typeof hook === 'function') {
@@ -7734,7 +7740,9 @@ export class SmrtObject extends SmrtClass {
    * ```
    */
   public getAvailableTools(): AITool[] {
-    const classInfo = ObjectRegistry.getClass(this.constructor.name);
+    const classInfo =
+      this.getRegisteredClassInfo() ??
+      ObjectRegistry.getClass(this.getResolvedQualifiedName());
     return classInfo?.tools || [];
   }
 
@@ -8168,10 +8176,13 @@ export class SmrtObject extends SmrtClass {
     // names carrying *different* embeddings config is rare, and switching to
     // qualified names would need consistent instance→qualified-name resolution
     // across STI and non-STI, a coordinated change beyond this config lookup.
-    const config = ObjectRegistry.resolveEmbeddingConfig(this.constructor.name);
+    const objectClassName = this.getResolvedClassName();
+    const config =
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedQualifiedName()) ??
+      ObjectRegistry.resolveEmbeddingConfig(objectClassName);
     if (!config) {
       throw new Error(
-        `No embedding configuration found for ${this.constructor.name}. ` +
+        `No embedding configuration found for ${objectClassName}. ` +
           `Add embeddings config to the @smrt() decorator.`,
       );
     }
@@ -8211,7 +8222,7 @@ export class SmrtObject extends SmrtClass {
       if (!options.force) {
         const existing = await EmbeddingStorage.get(
           this.systemDb,
-          this.constructor.name,
+          objectClassName,
           this.id,
           fieldName,
           embeddingProvider.getModelName(),
@@ -8230,7 +8241,7 @@ export class SmrtObject extends SmrtClass {
       await EmbeddingStorage.upsert(
         this.systemDb,
         {
-          objectClass: this.constructor.name,
+          objectClass: objectClassName,
           objectId: this.id,
           fieldName,
           contentHash,
@@ -8263,7 +8274,7 @@ export class SmrtObject extends SmrtClass {
         if (!options.force) {
           const existing = await EmbeddingStorage.get(
             this.systemDb,
-            this.constructor.name,
+            objectClassName,
             this.id,
             name,
             embeddingProvider.getModelName(),
@@ -8280,7 +8291,7 @@ export class SmrtObject extends SmrtClass {
         await EmbeddingStorage.upsert(
           this.systemDb,
           {
-            objectClass: this.constructor.name,
+            objectClass: objectClassName,
             objectId: this.id,
             fieldName: name,
             contentHash,
@@ -8325,12 +8336,14 @@ export class SmrtObject extends SmrtClass {
       return null;
     }
 
+    const objectClassName = this.getResolvedClassName();
     // Determine model name using EmbeddingProvider for consistency with generateEmbeddings()
     let modelName = model;
     if (!modelName) {
-      const config = ObjectRegistry.resolveEmbeddingConfig(
-        this.constructor.name,
-      );
+      const config =
+        ObjectRegistry.resolveEmbeddingConfig(
+          this.getResolvedQualifiedName(),
+        ) ?? ObjectRegistry.resolveEmbeddingConfig(objectClassName);
       if (config) {
         const aiClient = await this.getOptionalAiClient();
         // Create EmbeddingProvider to get consistent model name
@@ -8353,7 +8366,7 @@ export class SmrtObject extends SmrtClass {
 
     const stored = await EmbeddingStorage.get(
       this.systemDb,
-      this.constructor.name,
+      objectClassName,
       this.id,
       fieldName,
       modelName,
@@ -8382,7 +8395,10 @@ export class SmrtObject extends SmrtClass {
       return false;
     }
 
-    const config = ObjectRegistry.resolveEmbeddingConfig(this.constructor.name);
+    const objectClassName = this.getResolvedClassName();
+    const config =
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedQualifiedName()) ??
+      ObjectRegistry.resolveEmbeddingConfig(objectClassName);
     if (!config) {
       return false;
     }
@@ -8403,7 +8419,7 @@ export class SmrtObject extends SmrtClass {
     // Get stored embeddings for this object
     const storedEmbeddings = await EmbeddingStorage.getForObject(
       this.systemDb,
-      this.constructor.name,
+      objectClassName,
       this.id,
     );
 
@@ -8473,7 +8489,7 @@ export class SmrtObject extends SmrtClass {
 
     await EmbeddingStorage.deleteForObject(
       this.systemDb,
-      this.constructor.name,
+      this.getResolvedClassName(),
       this.id,
     );
   }

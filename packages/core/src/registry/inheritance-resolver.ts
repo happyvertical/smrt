@@ -24,6 +24,7 @@ import {
 } from './partial-chain';
 import {
   getClasses,
+  getConstructorIndex,
   getInheritanceCache,
   getInheritanceConfig,
   verboseLog,
@@ -56,21 +57,35 @@ export function buildInheritanceChain(ctor: typeof SmrtObject): string[] {
   const visited = new Set<Function>();
   let current: Function | null = ctor;
 
-  // Walk up the prototype chain
-  while (current?.name) {
-    if (current.name === 'SmrtObject') {
+  const frameworkBaseMarker = Symbol.for('smrt.frameworkBase');
+  // Walk up the prototype chain, stopping at SmrtObject/SmrtClass by symbol
+  // marker as well as name so identifier minification cannot walk past framework bases.
+  while (current && current !== Function.prototype) {
+    if (
+      Object.hasOwn(current, frameworkBaseMarker) ||
+      current.name === 'SmrtObject' ||
+      current.name === 'SmrtClass'
+    ) {
+      break;
+    }
+
+    const indexedKey = getConstructorIndex().get(current as typeof SmrtObject);
+    const resolvedName =
+      (indexedKey ? getClasses().get(indexedKey)?.name : undefined) ||
+      current.name;
+    if (!resolvedName) {
       break;
     }
 
     if (visited.has(current)) {
       throw ConfigurationError.circularInheritance(
-        current.name,
+        resolvedName,
         Array.from(chain),
       );
     }
 
     visited.add(current);
-    chain.unshift(current.name);
+    chain.unshift(resolvedName);
 
     current = Object.getPrototypeOf(current);
   }

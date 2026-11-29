@@ -13,6 +13,7 @@ import { toSnakeCase } from '../utils.js';
 import { isCollectionRegistration } from './collection-resolution.js';
 import { isFrameworkBaseClass } from './framework-base-classes.js';
 import { getRegistryGeneration } from './generation.js';
+import { isMinifiedRuntimeClassName } from './minified-name.js';
 import type { RegisteredClass } from './types.js';
 
 function bindings(): Record<string, string> {
@@ -154,9 +155,14 @@ export function assertTableFamilies(
         (!left.pkg || !right.pkg || left.pkg === right.pkg)
       )
         continue;
+      const likelyMinified =
+        isMinifiedRuntimeClassName(left.name) ||
+        isMinifiedRuntimeClassName(right.name);
       throw new ConfigurationError(
         `Table '${tableName}' is claimed by unrelated classes ${left.key} and ${right.key}. ` +
-          'Classes share a table only as one single-table-inheritance family; give one of them its own @smrt({ tableName }).',
+          (likelyMinified
+            ? "Runtime class names appear mangled by identifier minification; bundle with `keepNames: true` or declare `@smrt({ name: '...' })`."
+            : 'Classes share a table only as one single-table-inheritance family; give one of them its own @smrt({ tableName }).'),
         'CONFIG_TABLE_NAME_COLLISION',
         { tableName, classes: [left.key, right.key] },
       );

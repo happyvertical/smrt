@@ -633,14 +633,18 @@ export function loadStaticManifestSyncWithNode(): SmartObjectManifest | null {
   }
 
   // store.ts lives at src/manifest/store.ts (source) → dist/manifest/store.js
-  // (compiled). In src, the static manifest is a sibling JSON; in dist, it is
-  // the package's dist/manifest.json one level up.
+  // (compiled). Resolve string paths via node:path rather than `new URL(...,
+  // import.meta.url)` so Vite does not inline the JSON files as base64 data
+  // URLs into the compiled module (#5216).
+  const moduleDir = builtins.path.dirname(
+    builtins.url.fileURLToPath(import.meta.url),
+  );
   const candidates = import.meta.url.endsWith('.ts')
     ? [
-        new URL('./static-manifest.json', import.meta.url),
-        new URL('../../dist/manifest.json', import.meta.url),
+        builtins.path.join(moduleDir, 'static-manifest.json'),
+        builtins.path.join(moduleDir, '..', '..', 'dist', 'manifest.json'),
       ]
-    : [new URL('../manifest.json', import.meta.url)];
+    : [builtins.path.join(moduleDir, '..', 'manifest.json')];
 
   for (const candidate of candidates) {
     try {

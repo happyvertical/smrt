@@ -2,6 +2,8 @@
  * @smrt/core generators - Create REST APIs and MCP servers from SMRT objects
  */
 
+import { createRequire } from 'node:module';
+
 // Conditional GET for generated read routes (#1757 v1 body-hash, #1765 v2
 // per-table change-feed version source)
 export {
@@ -181,11 +183,18 @@ export {
   rateLimitedResponse,
 } from './route-limits';
 export type { OpenAPIConfig } from './swagger';
-// Swagger/OpenAPI documentation utilities
-export {
-  generateOpenAPISpec,
-  setupSwaggerUI,
-} from './swagger';
+
+// Swagger/OpenAPI documentation utilities (loaded lazily on call, #5216)
+function loadSwaggerModule(): typeof import('./swagger') {
+  return createRequire(import.meta.url)(
+    '@happyvertical/smrt-core/generators/swagger',
+  ) as typeof import('./swagger');
+}
+export const generateOpenAPISpec: typeof import('./swagger').generateOpenAPISpec =
+  (...args) => loadSwaggerModule().generateOpenAPISpec(...args);
+export const setupSwaggerUI: typeof import('./swagger').setupSwaggerUI = (
+  ...args
+) => loadSwaggerModule().setupSwaggerUI(...args);
 // Tenant entry-point gate (dependency-inversion hook filled by smrt-tenancy)
 export {
   runWithTenantGate,

@@ -485,6 +485,11 @@ export interface SmrtClassOptions {
  * SMRT framework.
  */
 export class SmrtClass {
+  static {
+    Object.defineProperty(SmrtClass, Symbol.for('smrt.frameworkBase'), {
+      value: true,
+    });
+  }
   /**
    * AI client instance for interacting with AI models
    */

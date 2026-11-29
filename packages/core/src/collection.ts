@@ -5388,15 +5388,16 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     await this.ensureStorageReady();
 
     // Execute beforeQuery interceptors (e.g., tenant raw SQL policy)
+    const itemClassName = this.getResolvedItemClassName();
     const interceptorContext = createInterceptorContext(
-      this._itemClass.name,
+      itemClassName,
       'query',
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
     );
     const interceptedQuery = await GlobalInterceptors.executeBeforeQuery(
-      this._itemClass.name,
+      itemClassName,
       { sql, params, allowRawOnTenantScoped: options.allowRawOnTenantScoped },
       interceptorContext,
     );
