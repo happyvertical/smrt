@@ -5,16 +5,17 @@
 // gates every op on the `<collection>.<action>` slug of the model it touches.
 //
 // - `system` (the engine's own authority) may do everything.
-// - A guest is refused: the policies (#5189) gate by slug and tenant, and no
-//   rule yet says what a guest may read.
+// - A guest (#5197) may only run `list`, `get`, `countRows`, and `guestCreate`
+//   on own unshared, non-recipe models on PostgreSQL (refused on SQLite in
+//   `app-worker.ts`, where no RLS exists).
 // - Ops that exist for the change engine (previews, counts of values, dumps,
 //   archive purges, imports) are system-only.
 
 import type { AppDefinition } from './definition.ts';
-import { routeFor } from './definition.ts';
+import { recipeModelFor, routeFor, tableFor } from './definition.ts';
 import { PermissionDeniedError } from './errors.ts';
 import { modelOfTable, slugFor, toolTarget } from './permissions.ts';
-import { type EnginePrincipal, holds } from './principal.ts';
+import { type EnginePrincipal, holds, OWNER_SLUG } from './principal.ts';
 import type { WorkerOp } from './worker-protocol.ts';
 
 const SYSTEM_ONLY = new Set<WorkerOp>([
@@ -33,9 +34,9 @@ const SYSTEM_ONLY = new Set<WorkerOp>([
   'importRecords',
 ]);
 
-const deny = (what: string): never => {
+function deny(what: string): never {
   throw new PermissionDeniedError(`permission denied: ${what}`);
-};
+}
 
 /**
  * Require the slug of `action` on `model`. A name the app does not have is
@@ -56,6 +57,30 @@ function need(
     Object.hasOwn(md.methods ?? {}, action);
   if (known && !holds(p, slugFor(def, model, action)))
     deny(`${action} on ${model}`);
+}
+
+/**
+ * Guest ceiling per model (#5197 G1): only own models that do not share a
+ * table with another model and are not shipped recipe subclasses. Unknown,
+ * shared, recipe-backed, and ungranted models all fail with the same
+ * `PermissionDeniedError` so model names cannot be enumerated.
+ */
+function needForGuest(
+  def: AppDefinition,
+  p: EnginePrincipal,
+  model: unknown,
+  action: 'list' | 'get' | 'create',
+): void {
+  if (typeof model !== 'string' || !Object.hasOwn(def.models, model))
+    deny('guest access denied');
+  const md = def.models[model];
+  if (md.extends || recipeModelFor(model, md)) deny('guest access denied');
+  const table = tableFor(model, md);
+  let shared = 0;
+  for (const [m, other] of Object.entries(def.models))
+    if (tableFor(m, other) === table) shared++;
+  if (shared !== 1) deny('guest access denied');
+  if (!holds(p, slugFor(def, model, action))) deny('guest access denied');
 }
 
 /** Models a report reads: its source and the models its source references. */
@@ -107,7 +132,30 @@ export function authorizeOp(
   args: unknown[],
 ): void {
   if (p.kind === 'system') return;
+  if (p.kind === 'guest') {
+    if (holds(p, OWNER_SLUG)) deny('guests cannot hold owner authority');
+    switch (op) {
+      case 'list':
+        needForGuest(def, p, args[0], 'list');
+        return;
+      case 'get':
+        needForGuest(def, p, args[0], 'get');
+        return;
+      case 'countRows': {
+        const model =
+          typeof args[0] === 'string' ? modelOfTable(def, args[0]) : null;
+        needForGuest(def, p, model, 'list');
+        return;
+      }
+      case 'guestCreate':
+        needForGuest(def, p, args[0], 'create');
+        return;
+      default:
+        deny('guests cannot run this operation');
+    }
+  }
   if (p.kind !== 'user') deny('guests cannot use this app');
+  if (op === 'guestCreate') deny('guestCreate is for guest callers only');
   if (SYSTEM_ONLY.has(op)) deny(`${op} is for the engine`);
   switch (op) {
     case 'list':

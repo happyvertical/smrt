@@ -3,9 +3,13 @@
 //
 // The database comes from the host (`./db`): this file holds no SQL that names
 // one.
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import {
+  classifyDatabaseError,
+  defineGuestCreate,
+  guestRowDefaults,
   isEmbeddedDatabase,
   ObjectRegistry,
   planRuntimeModelDDL,
@@ -19,6 +23,9 @@ import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
+
+const DEFAULT_GUEST_MAX_STRING_LENGTH = 4_000;
+
 import {
   applyLoad,
   type LoadRecordsCommand,
@@ -1588,6 +1595,127 @@ export class AppRuntime {
           }, db)
         : await insert();
     return this.get(model, String(obj.id), db);
+  }
+
+  /**
+   * Guest public submission (#5197 G1): plain parameterized INSERT without
+   * RETURNING or read-back (safe under create-only PostgreSQL RLS where no
+   * SELECT policy is granted), projecting only `allowedFields`, stamping a
+   * server UUID `id` and `tenant_id`, and rolling back data-dependent DB
+   * constraint conflicts inside a savepoint so constraint state is never leaked.
+   */
+  async guestCreate(
+    model: string,
+    allowedFields: string[],
+    data: Row,
+  ): Promise<{ created: boolean }> {
+    if (this.database.kind === 'sqlite')
+      throw new PermissionDeniedError(
+        'guests require PostgreSQL row-level security',
+      );
+    const caller = currentOpPrincipal();
+    if (caller.kind !== 'guest')
+      throw new PermissionDeniedError('guestCreate is for guest callers only');
+    const md = this.modelDef(model);
+    if (md.extends || recipeModelFor(model, md))
+      throw new PermissionDeniedError('guest access denied');
+    const table = tableFor(model, md);
+    const qualified = this.qualified(model);
+    const resolved = defineGuestCreate(
+      table,
+      { allowedFields },
+      { className: qualified },
+    );
+    if (!data || typeof data !== 'object' || Array.isArray(data))
+      throw new AppError('body must be a JSON object');
+    const ownVisible = visible(md.fields);
+    const projected: Row = {};
+    for (const fieldName of resolved.allowedFields) {
+      if (!Object.hasOwn(ownVisible, fieldName))
+        throw new PermissionDeniedError('guest access denied');
+      const fd = ownVisible[fieldName];
+      if (fd.calculated || fd.type === 'reference' || fd.ref)
+        throw new PermissionDeniedError('guest access denied');
+      if (!Object.hasOwn(data, fieldName)) continue;
+      const raw = data[fieldName];
+      if (
+        typeof raw === 'string' &&
+        raw.length > DEFAULT_GUEST_MAX_STRING_LENGTH
+      )
+        throw new AppError(`${model}.${fieldName} is too long`);
+      const c = coerceValue(fd, raw);
+      if (!c.ok) throw new AppError(`${model}.${fieldName} ${c.error}`);
+      projected[fieldName] =
+        c.value instanceof Date
+          ? c.value.toISOString()
+          : fd.type === 'json' && c.value !== null
+            ? JSON.stringify(c.value)
+            : c.value;
+    }
+    for (const [k, fd] of Object.entries(ownVisible)) {
+      if (
+        !fd.calculated &&
+        fd.required &&
+        (projected[k] === undefined ||
+          projected[k] === null ||
+          projected[k] === '')
+      )
+        throw new AppError(
+          `${fd.label ?? k} is required for ${md.label ?? model}`,
+        );
+    }
+    const defaults = guestRowDefaults(qualified);
+    for (const [f, fd] of Object.entries(md.fields))
+      if (fd.calculated) delete defaults[snake(f)];
+    const values: Record<string, unknown> = { ...defaults };
+    for (const [f, v] of Object.entries(projected)) values[snake(f)] = v;
+    const id = randomUUID();
+    const stamp = new Date().toISOString();
+    values.id = id;
+    values.slug = id;
+    values.context = '';
+    values.created_at = stamp;
+    values.updated_at = stamp;
+    values.tenant_id = this.tenantId;
+    const cols = Object.keys(values);
+    const sql = `INSERT INTO ${q(table)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT DO NOTHING`;
+    const params = cols.map((c) => values[c]);
+    const dataConstraintKinds = new Set([
+      'unique_violation',
+      'not_null_violation',
+      'foreign_key_violation',
+      'check_violation',
+      'exclusion_violation',
+      'invalid_input',
+    ]);
+    class GuestConstraintRollback extends Error {}
+    const runInsert = async (): Promise<{ created: boolean }> => {
+      let inserted = false;
+      try {
+        await this.tx(async (tx: Handle) => {
+          let res: { rowCount?: number | null } | undefined;
+          try {
+            res = await tx.query(sql, params);
+          } catch (err) {
+            if (dataConstraintKinds.has(classifyDatabaseError(err).kind))
+              throw new GuestConstraintRollback();
+            throw err;
+          }
+          inserted = (res?.rowCount ?? 1) !== 0;
+        });
+      } catch (err) {
+        if (!(err instanceof GuestConstraintRollback)) throw err;
+        inserted = false;
+      }
+      if (inserted) this.caps?.noteAdded(model);
+      return { created: inserted };
+    };
+    return this.caps
+      ? this.caps.withWriteLock(async () => {
+          await this.caps?.checkAdd({ [model]: 1 }, this.db);
+          return runInsert();
+        }, this.db)
+      : runInsert();
   }
 
   /**

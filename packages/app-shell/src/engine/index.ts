@@ -1,4 +1,5 @@
 // The shared app engine: runs a person's own smrt app from a definition.
+export { authorizeOp } from './authorize.ts';
 export {
   type BatchBlocker,
   type BatchCheck,
@@ -55,13 +56,16 @@ export {
   RECIPES,
   type Recipe,
   type RecipeModel,
+  recipeModelFor,
   refuseChanges,
+  routeFor,
   type Step,
   snake,
   suggestFieldName,
   tableFor,
   USER_PKG,
   validate,
+  visible,
 } from './definition.ts';
 export type { DraftMarker } from './draft.ts';
 

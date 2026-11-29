@@ -106,12 +106,19 @@ function build(
   const user = id('userId', userId, true);
   if (kind === 'user' && !user)
     throw new NoPrincipalError('a user principal needs a userId');
+  if (kind === 'guest' && user !== null)
+    throw new NoPrincipalError('a guest principal cannot carry a userId');
+  const parsedSlugs = slugs(permissions);
+  const finalSlugs =
+    kind === 'guest'
+      ? parsedSlugs.filter((s) => s !== OWNER_SLUG)
+      : parsedSlugs;
   return Object.freeze({
     kind,
     tenantId: tenant,
     userId: user,
     authenticated: kind !== 'guest',
-    permissions: Object.freeze(slugs(permissions)),
+    permissions: Object.freeze(finalSlugs),
     allowCrossTenant: false as const,
     superAdminBypass: false as const,
   });
@@ -216,8 +223,9 @@ const permissionSet = (p: EnginePrincipal) => {
   return s;
 };
 
-/** Whether `p` holds `slug`. The system holds every one. */
+/** Whether `p` holds `slug`. The system holds every one; a guest never holds `OWNER_SLUG`. */
 export function holds(p: EnginePrincipal, slug: string): boolean {
+  if (p.kind === 'guest' && slug === OWNER_SLUG) return false;
   return p.kind === 'system' || permissionSet(p).has(slug);
 }
 

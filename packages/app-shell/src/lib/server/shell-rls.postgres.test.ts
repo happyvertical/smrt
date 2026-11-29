@@ -317,6 +317,8 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         2: '7eea979dbbd5ea19ef8b3dc69f184f8f05d264ac1d96c8fe5a76fc2f432f8939',
         // v3 adds model_access_grants (per-model staff access, #5197).
         3: '12c848e56c5633597d7bae657e23fb7aeaaf12e5eeceacdaad154e038b97c5b2',
+        // v4 adds guest_model_configs and tenant_allowed_origins (guest access & CORS allow-list, #5197).
+        4: 'd475765ddc6a39932034f67f0a52dbcba98e176513aede651884f3d696e209e5',
       };
       expect(await shellPolicyDigest('public')).toBe(
         pinned[SHELL_RLS_POLICY_VERSION],

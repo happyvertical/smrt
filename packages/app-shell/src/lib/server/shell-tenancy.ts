@@ -46,6 +46,8 @@ export const SHELL_TENANT_MODELS = [
   'ChangeCard',
   'ReceiveLink',
   'ModelAccessGrant',
+  'GuestModelConfig',
+  'TenantAllowedOrigin',
 ] as const;
 
 /** Qualified-name prefix of the shell's own classes (a same-named class elsewhere is not ours). */
@@ -126,7 +128,9 @@ export async function bindShellScope(
     userId: null,
     session: null,
     sessionId: null,
-    permissions: [SHELL_STORE_PERMISSION],
+    permissions: scope.system
+      ? [SHELL_STORE_PERMISSION]
+      : [SHELL_STORE_PERMISSION, 'tenantguestgrants.delete'],
     superAdminBypass: false,
     systemContext: scope.system === true,
   });
@@ -174,6 +178,38 @@ const scopeKey = (scope: Scope) =>
   scope.system ? 'system' : `tenant:${scope.tenantId}`;
 
 const bound = new WeakMap<object, DatabaseInterface>();
+
+/**
+ * Wrap a `@happyvertical/sql` transaction handle `tx` so `SmrtCollection.create`
+ * still sees `base`'s adapter metadata (`engine`, `url`) while routing every
+ * data operation through `tx`.
+ */
+export function wrapTransactionDb(
+  base: DatabaseInterface,
+  tx: DatabaseInterface,
+): DatabaseInterface {
+  const proxy: DatabaseInterface = new Proxy(base, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string') {
+        if (prop === 'transaction')
+          return <T>(fn: (inner: DatabaseInterface) => Promise<T>) => fn(proxy);
+        if (DATA_METHODS.has(prop)) {
+          const fn = (tx as never as Record<string, unknown>)[prop];
+          if (typeof fn === 'function') return fn.bind(tx);
+        }
+        if (REFUSED_METHODS.has(prop))
+          return () => {
+            throw new Error(
+              `${prop}() is not available inside a scoped transaction`,
+            );
+          };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as DatabaseInterface;
+  return proxy;
+}
 
 /**
  * The shell's database handle in the cloud profile on PostgreSQL: each
@@ -391,7 +427,7 @@ const STAMP_PREFIX = 'smrt-app-shell:rls:';
  * expected policy digest to this number, so changing the text without bumping
  * it fails.
  */
-export const SHELL_RLS_POLICY_VERSION = 3;
+export const SHELL_RLS_POLICY_VERSION = 4;
 
 const STAMP_PATTERN =
   /^smrt-app-shell:rls:(?:v(\d+):)?([0-9a-f]{64}):([0-9a-f]{64})$/;

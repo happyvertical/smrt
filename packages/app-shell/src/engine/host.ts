@@ -3172,6 +3172,10 @@ export class AppHost extends EventEmitter {
   ): Promise<T> {
     // No principal, or one of another tenant: nothing is queued or posted.
     requirePrincipal(principal, this.tenantId);
+    if (principal.kind === 'guest' && this.database.kind === 'sqlite')
+      throw new PermissionDeniedError(
+        'guests require PostgreSQL row-level security',
+      );
     // Never talk to an app that is being replaced: wait until the queue is
     // idle AND no change was queued while waiting. The check and the call below
     // run in one synchronous step, so no change can start in between.
@@ -3992,6 +3996,8 @@ export class AppHost extends EventEmitter {
   ): Promise<AppReportResult> {
     try {
       requirePrincipal(principal, this.tenantId);
+      if (principal.kind === 'guest')
+        throw new PermissionDeniedError('guests cannot run reports');
     } catch (e) {
       return Promise.reject(e);
     }
@@ -4049,8 +4055,13 @@ export class AppHost extends EventEmitter {
     if (
       !Object.hasOwn(this.def.models, model) ||
       this.def.models[model].extends
-    )
+    ) {
+      if (principal.kind === 'guest')
+        return Promise.reject(
+          new PermissionDeniedError('permission denied: countRows'),
+        );
       throw new EngineError('Row counting requires an app-owned model.');
+    }
     return this.onApp<number>(
       principal,
       'countRows',
@@ -4093,6 +4104,21 @@ export class AppHost extends EventEmitter {
     const r = await this.onApp<Row>(principal, 'create', model, data);
     this.emit('records', { model });
     return r;
+  }
+  async guestCreate(
+    principal: EnginePrincipal,
+    model: string,
+    allowedFields: string[],
+    data: Row,
+  ): Promise<void> {
+    const r = await this.onApp<{ created: boolean }>(
+      principal,
+      'guestCreate',
+      model,
+      allowedFields,
+      data,
+    );
+    if (r.created) this.emit('records', { model });
   }
   async update(
     principal: EnginePrincipal,
