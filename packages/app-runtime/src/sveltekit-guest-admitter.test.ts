@@ -346,6 +346,245 @@ describe('createGuestAdmitter caching', () => {
       expect(await guests.admit('t1')).toBeNull();
     });
 
+    it('runs a separate verification when a new table registers mid-flight and refuses unverified posture', async () => {
+      let tables = [...TABLES];
+      const releases: Array<() => void> = [];
+      const calls: string[][] = [];
+      const probe = vi.fn(
+        (_db: unknown, requested: readonly { tableName: string }[]) =>
+          new Promise<GuestCatalogPosture>((resolve) => {
+            calls.push(requested.map((t) => t.tableName));
+            releases.push(() =>
+              resolve({
+                ...posture,
+                // The new table is NOT forced: neither request may admit while
+                // rt_late is reachable and unverified.
+                ceilingTables: [
+                  ...posture.ceilingTables,
+                  ...(requested.some((t) => t.tableName === 'rt_late')
+                    ? [lateTable(false)]
+                    : []),
+                ],
+                expectedCeilingTables: requested.map(
+                  (t) => `public.${t.tableName}`,
+                ),
+              } as GuestCatalogPosture),
+            );
+          }),
+      );
+      const guests = createGuestAdmitter({
+        rawConfig: () => ({ collections: ['products'] }),
+        postgresRls: () => true,
+        defaultSelector: true,
+        baseDomain: () => 'base.test',
+        baseClassOptions: () => ({}),
+        baseDatabase: async () => ({}) as DatabaseInterface,
+        ceilingTables: () => tables,
+        probeCatalog: probe as never,
+        resolver: async () => ({
+          resolveGuestPermissions: async () =>
+            new Set(['products.read', 'rt_late.read']),
+        }),
+      });
+      const tick = () => new Promise((r) => setTimeout(r, 5));
+      // A starts its check for {products} and is held open.
+      const a = guests.admit('t1');
+      await tick();
+      expect(calls).toEqual([['products']]);
+      // The model is registered and opted in; B starts and must run its OWN
+      // check for both tables, not wait on A's.
+      tables = [...TABLES, LATE];
+      const b = guests.admit('t1');
+      await tick();
+      expect(calls).toEqual([['products'], ['products', 'rt_late']]);
+      // A finishes (it verified only {products}, while {products, rt_late} is
+      // now reachable and unverified): A fails closed and B stays pending.
+      releases[0]();
+      expect(await a).toBeNull();
+      let settled = false;
+      b.then(() => {
+        settled = true;
+      });
+      await tick();
+      expect(settled).toBe(false);
+      // B's own check finds the new table unprotected: refused.
+      releases[1]();
+      expect(await b).toBeNull();
+    });
+
+    it('never overwrites a verified {T1, T2} posture when an older {T1} check resolves second', async () => {
+      let tables = [...TABLES];
+      const releases: Array<() => void> = [];
+      const calls: string[][] = [];
+      const probe = vi.fn(
+        (_db: unknown, requested: readonly { tableName: string }[]) =>
+          new Promise<GuestCatalogPosture>((resolve) => {
+            calls.push(requested.map((t) => t.tableName));
+            releases.push(() =>
+              resolve({
+                ...posture,
+                ceilingTables: [
+                  ...posture.ceilingTables,
+                  ...(requested.some((t) => t.tableName === 'rt_late')
+                    ? [lateTable(true)]
+                    : []),
+                ],
+                expectedCeilingTables: requested.map(
+                  (t) => `public.${t.tableName}`,
+                ),
+              } as GuestCatalogPosture),
+            );
+          }),
+      );
+      const guests = createGuestAdmitter({
+        rawConfig: () => ({ collections: ['products'] }),
+        postgresRls: () => true,
+        defaultSelector: true,
+        baseDomain: () => 'base.test',
+        baseClassOptions: () => ({}),
+        baseDatabase: async () => ({}) as DatabaseInterface,
+        ceilingTables: () => tables,
+        probeCatalog: probe as never,
+        resolver: async () => ({
+          resolveGuestPermissions: async () => new Set(['products.read']),
+        }),
+      });
+      const tick = () => new Promise((r) => setTimeout(r, 5));
+      // A starts for {products}; mid-flight T2 registers and B starts for {products, rt_late}.
+      const a = guests.admit('t1');
+      await tick();
+      tables = [...TABLES, LATE];
+      const b = guests.admit('t1');
+      await tick();
+      expect(calls).toEqual([['products'], ['products', 'rt_late']]);
+      // B ({products, rt_late}) resolves FIRST and caches {products, rt_late}.
+      releases[1]();
+      expect(await b).not.toBeNull();
+      // A ({products}) resolves SECOND: it must never overwrite {products, rt_late}.
+      releases[0]();
+      expect(await a).not.toBeNull();
+      // A subsequent call hits the {products, rt_late} cache with zero extra probes.
+      expect(await guests.admit('t1')).not.toBeNull();
+      expect(probe).toHaveBeenCalledTimes(2);
+    });
+
+    it('isolates failure backoff per table-list signature', async () => {
+      vi.useFakeTimers();
+      // 1. A failed {products} check backs off {products} without blocking {products, rt_late}.
+      let tables = [...TABLES];
+      let failSingle = true;
+      const probe1 = vi.fn(
+        async (_db: unknown, requested: readonly { tableName: string }[]) => {
+          if (requested.length === 1 && failSingle) {
+            throw new Error('single down');
+          }
+          return {
+            ...posture,
+            ceilingTables: [
+              ...posture.ceilingTables,
+              ...(requested.length > 1 ? [lateTable(true)] : []),
+            ],
+            expectedCeilingTables: requested.map(
+              (t) => `public.${t.tableName}`,
+            ),
+          } as GuestCatalogPosture;
+        },
+      );
+      const guests1 = createGuestAdmitter({
+        rawConfig: () => ({ collections: ['products'] }),
+        postgresRls: () => true,
+        defaultSelector: true,
+        baseDomain: () => 'base.test',
+        baseClassOptions: () => ({}),
+        baseDatabase: async () => ({}) as DatabaseInterface,
+        ceilingTables: () => tables,
+        probeCatalog: probe1 as never,
+        resolver: async () => ({
+          resolveGuestPermissions: async () => new Set(['products.read']),
+        }),
+      });
+      expect(await guests1.admit('t1')).toBeNull();
+      expect(await guests1.admit('t1')).toBeNull();
+      expect(probe1).toHaveBeenCalledTimes(1);
+      failSingle = false;
+      tables = [...TABLES, LATE];
+      expect(await guests1.admit('t1')).not.toBeNull();
+      expect(probe1).toHaveBeenCalledTimes(2);
+
+      // 2. A slow {products} check finishing in failure after {products, rt_late}
+      // already failed must not clear {products, rt_late}'s backoff.
+      let tables2 = [...TABLES];
+      let releaseSlowSingle: (() => void) | undefined;
+      const probe2 = vi.fn(
+        async (_db: unknown, requested: readonly { tableName: string }[]) => {
+          if (requested.length === 1) {
+            await new Promise<void>((r) => {
+              releaseSlowSingle = r;
+            });
+            throw new Error('single down');
+          }
+          return {
+            ...posture,
+            ceilingTables: [...posture.ceilingTables, lateTable(false)],
+            expectedCeilingTables: ['public.products', 'public.rt_late'],
+          } as GuestCatalogPosture;
+        },
+      );
+      const guests2 = createGuestAdmitter({
+        rawConfig: () => ({ collections: ['products'] }),
+        postgresRls: () => true,
+        defaultSelector: true,
+        baseDomain: () => 'base.test',
+        baseClassOptions: () => ({}),
+        baseDatabase: async () => ({}) as DatabaseInterface,
+        ceilingTables: () => tables2,
+        probeCatalog: probe2 as never,
+        resolver: async () => ({
+          resolveGuestPermissions: async () => new Set(['products.read']),
+        }),
+      });
+      const slowSingle = guests2.admit('t1');
+      for (let i = 0; i < 5 && !releaseSlowSingle; i++) {
+        await Promise.resolve();
+      }
+      expect(releaseSlowSingle).toBeDefined();
+      tables2 = [...TABLES, LATE];
+      expect(await guests2.admit('t1')).toBeNull();
+      expect(probe2).toHaveBeenCalledTimes(2);
+      releaseSlowSingle?.();
+      expect(await slowSingle).toBeNull();
+      // {products, rt_late} remains backed off despite {products} failing after it.
+      expect(await guests2.admit('t1')).toBeNull();
+      expect(probe2).toHaveBeenCalledTimes(2);
+    });
+
+    it('re-verifies currentTables after loadResolver and refuses if a table appears unverified', async () => {
+      let tables = [...TABLES];
+      let resolveHook: (() => void) | undefined;
+      const guests = createGuestAdmitter({
+        rawConfig: () => ({ collections: ['products'] }),
+        postgresRls: () => true,
+        defaultSelector: true,
+        baseDomain: () => 'base.test',
+        baseClassOptions: () => ({}),
+        baseDatabase: async () => ({}) as DatabaseInterface,
+        ceilingTables: () => tables,
+        probeCatalog: async () => {
+          // Suppose a new table registers right as loadPosture returns a smaller posture.
+          const current = posture;
+          resolveHook?.();
+          return current;
+        },
+        resolver: async () => ({
+          resolveGuestPermissions: async () => new Set(['products.read']),
+        }),
+      });
+      resolveHook = () => {
+        tables = [...TABLES, LATE];
+      };
+      expect(await guests.admit('t1')).toBeNull();
+    });
+
     it('refuses when verifying the new table errors', async () => {
       const { guests, register } = lateAdmitter('throw');
       expect(await guests.admit('t1')).not.toBeNull();

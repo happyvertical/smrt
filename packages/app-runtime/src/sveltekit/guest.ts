@@ -231,11 +231,15 @@ export async function probeGuestCatalog(
 
 /** How long a failed catalog check is remembered before it is retried. */
 const POSTURE_RETRY_MS = 10_000;
+const MAX_FAILED_SIGNATURES = 64;
 
 export function createGuestAdmitter(deps: GuestAdmissionDeps): GuestAdmitter {
   let posture: GuestCatalogPosture | undefined;
-  let postureFailedAt = 0;
-  let postureInFlight: Promise<GuestCatalogPosture | null> | undefined;
+  const postureFailedAt = new Map<string, number>();
+  const postureInFlight = new Map<
+    string,
+    Promise<GuestCatalogPosture | null>
+  >();
   let resolverPromise:
     | Promise<{
         resolveGuestPermissions(tenantId: string): Promise<Set<string>>;
@@ -256,7 +260,33 @@ export function createGuestAdmitter(deps: GuestAdmissionDeps): GuestAdmitter {
         );
   const nameOf = (table: { schemaName: string; tableName: string }) =>
     `${table.schemaName}.${table.tableName}`;
-  let failedFor = '';
+  const covers = (
+    candidate: GuestCatalogPosture | undefined | null,
+    requiredNames: readonly string[],
+  ): candidate is GuestCatalogPosture =>
+    !!candidate &&
+    requiredNames.every((name) =>
+      candidate.expectedCeilingTables.includes(name),
+    );
+  const pruneFailures = (now: number) => {
+    for (const [sig, failedAt] of postureFailedAt) {
+      if (now - failedAt >= POSTURE_RETRY_MS) {
+        postureFailedAt.delete(sig);
+      }
+    }
+  };
+  const recordFailure = (signature: string) => {
+    const now = Date.now();
+    pruneFailures(now);
+    if (
+      !postureFailedAt.has(signature) &&
+      postureFailedAt.size >= MAX_FAILED_SIGNATURES
+    ) {
+      const oldest = postureFailedAt.keys().next().value;
+      if (oldest !== undefined) postureFailedAt.delete(oldest);
+    }
+    postureFailedAt.set(signature, now);
+  };
 
   /**
    * The verified catalog posture covering EVERY table guests can reach right
@@ -269,61 +299,79 @@ export function createGuestAdmitter(deps: GuestAdmissionDeps): GuestAdmitter {
   const loadPosture = async (
     guest: GuestPermissionConfig,
   ): Promise<GuestCatalogPosture | null> => {
-    const tables = currentTables(guest);
+    const tables = [...currentTables(guest)];
     // No ceiling table means nothing a guest could ever hold.
     if (tables.length === 0) return null;
-    const signature = tables.map(nameOf).sort().join(',');
-    if (
-      posture &&
-      tables.every((table) =>
-        posture?.expectedCeilingTables.includes(nameOf(table)),
-      )
-    ) {
+    const expected = tables.map(nameOf);
+    const signature = [...expected].sort().join(',');
+    if (covers(posture, expected)) {
       return posture;
     }
     posture = undefined;
-    if (
-      postureFailedAt &&
-      failedFor === signature &&
-      Date.now() - postureFailedAt < POSTURE_RETRY_MS
-    ) {
+    const now = Date.now();
+    pruneFailures(now);
+    const failedAt = postureFailedAt.get(signature);
+    if (failedAt !== undefined && now - failedAt < POSTURE_RETRY_MS) {
       return null;
     }
-    postureInFlight ??= (async () => {
-      try {
-        const probe = deps.probeCatalog ?? probeGuestCatalog;
-        // Every guest config needs the protected audit table, read-only
-        // ones included: a config can gain a create collection at any
-        // deploy, and "refuse unless protected" must not depend on it.
-        const result = await probe(await deps.baseDatabase(), tables, {
-          audit: true,
-        });
-        if (!result) return null;
-        const verdict = assertGuestRuntimeActive({
-          postgresRls: true,
-          tenancyEnabled: true,
-          rolePosture: result.rolePosture,
-          ceilingTables: result.ceilingTables,
-          expectedCeilingTables: result.expectedCeilingTables,
-          auditRequired: true,
-          auditTable: result.auditTable,
-        });
-        return verdict.active ? result : null;
-      } catch {
+    // One check in flight per distinct table list: a caller whose list is
+    // longer never waits on, or inherits, a check that verified fewer tables.
+    let inflight = postureInFlight.get(signature);
+    if (!inflight) {
+      inflight = (async () => {
+        try {
+          const probe = deps.probeCatalog ?? probeGuestCatalog;
+          // Every guest config needs the protected audit table, read-only
+          // ones included: a config can gain a create collection at any
+          // deploy, and "refuse unless protected" must not depend on it.
+          const result = await probe(await deps.baseDatabase(), tables, {
+            audit: true,
+          });
+          if (!result) return null;
+          const verdict = assertGuestRuntimeActive({
+            postgresRls: true,
+            tenancyEnabled: true,
+            rolePosture: result.rolePosture,
+            ceilingTables: result.ceilingTables,
+            expectedCeilingTables: expected,
+            auditRequired: true,
+            auditTable: result.auditTable,
+          });
+          return verdict.active ? result : null;
+        } catch {
+          return null;
+        }
+      })();
+      postureInFlight.set(signature, inflight);
+    }
+    try {
+      const result = await inflight;
+      if (!covers(result, expected)) {
+        recordFailure(signature);
         return null;
       }
-    })();
-    try {
-      const result = await postureInFlight;
-      if (result) {
+      postureFailedAt.delete(signature);
+      const latestExpected = currentTables(guest).map(nameOf);
+      if (latestExpected.length === 0) return null;
+      // Another in-flight call may have populated `posture` while `inflight`
+      // was awaiting; an older, smaller check never downgrades it.
+      const currentPosture = posture as GuestCatalogPosture | undefined;
+      const canReplaceCache =
+        !currentPosture ||
+        currentPosture.expectedCeilingTables.every((name: string) =>
+          result.expectedCeilingTables.includes(name),
+        );
+      if (covers(result, latestExpected) && canReplaceCache) {
         posture = result;
-      } else {
-        postureFailedAt = Date.now();
-        failedFor = signature;
       }
-      return result;
+      if (covers(posture, latestExpected)) {
+        return posture;
+      }
+      return covers(result, latestExpected) ? result : null;
     } finally {
-      postureInFlight = undefined;
+      if (postureInFlight.get(signature) === inflight) {
+        postureInFlight.delete(signature);
+      }
     }
   };
 
@@ -393,6 +441,8 @@ export function createGuestAdmitter(deps: GuestAdmissionDeps): GuestAdmitter {
         // registry only grows, so what was resolved is covered by the list
         // recomputed afterwards. Nothing is granted unless that holds.
         const resolver = await loadResolver(guest);
+        const postLoadResolverTables = currentTables(guest).map(nameOf);
+        if (postLoadResolverTables.length === 0) return null;
         // Uncached: every request reads live grants, DENYs and tenant status.
         // A resolver without the admitted-model map admits no route.
         const { permissions, slugModels } = resolver.resolveGuestAdmission
@@ -403,15 +453,27 @@ export function createGuestAdmitter(deps: GuestAdmissionDeps): GuestAdmitter {
               slugModels: new Map<string, string>(),
             };
         if (permissions.size === 0) return null;
+        const postResolveTables = currentTables(guest).map(nameOf);
+        if (postResolveTables.length === 0) return null;
         const verified = await loadPosture(guest);
         if (!verified) return null;
+        const postPostureTables = currentTables(guest).map(nameOf);
+        if (postPostureTables.length === 0) return null;
+        const requiredTables = Array.from(
+          new Set([
+            ...postLoadResolverTables,
+            ...postResolveTables,
+            ...postPostureTables,
+          ]),
+        );
+        if (!covers(verified, requiredTables)) return null;
         // Re-assert with the live gates on every request: RLS and tenancy
         // are read now, the catalog facts come from the verified cache.
         const verdict = assertGuestRuntimeActive({
           postgresRls: deps.postgresRls(),
           rolePosture: verified.rolePosture,
           ceilingTables: verified.ceilingTables,
-          expectedCeilingTables: verified.expectedCeilingTables,
+          expectedCeilingTables: requiredTables,
           auditRequired: true,
           auditTable: verified.auditTable,
         });
