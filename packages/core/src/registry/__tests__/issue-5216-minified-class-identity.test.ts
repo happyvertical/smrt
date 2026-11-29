@@ -669,6 +669,170 @@ describe('issue #5216: registry and runtime survive identifier minification', ()
     ).toBe(true);
   });
 
+  it('never uses unclaimed stub status as an STI shared-table tie-breaker or binds omitted tableName to explicit-table manifest entries', () => {
+    // 1. Two STI siblings sharing table + field signature: reloading minified StiFoo
+    // while StiBar is still a stub must NOT tie-break onto StiBar.
+    const stiPkg = '@test/stihmr5216';
+    ObjectRegistry.registerPackageManifest({
+      version: '1.0.0',
+      timestamp: 0,
+      packageName: stiPkg,
+      stampsConstructors: true,
+      objects: {
+        [`${stiPkg}:StiBase`]: {
+          name: 'stibase',
+          className: 'StiBase',
+          qualifiedName: `${stiPkg}:StiBase`,
+          packageName: stiPkg,
+          collection: 'stibases',
+          filePath: 'src/base.ts',
+          fields: {},
+          methods: {},
+          decoratorConfig: {
+            tableStrategy: 'sti',
+            tableName: 'sti_shared_5216',
+          },
+          schema: {
+            tableName: 'sti_shared_5216',
+            ddl: '',
+            columns: {},
+            indexes: [],
+            version: '1',
+          },
+        },
+        [`${stiPkg}:StiFoo`]: {
+          name: 'stifoo',
+          className: 'StiFoo',
+          qualifiedName: `${stiPkg}:StiFoo`,
+          packageName: stiPkg,
+          collection: 'stifoos',
+          filePath: 'src/foo.ts',
+          extends: 'StiBase',
+          extendsQualified: `${stiPkg}:StiBase`,
+          fields: { sharedField: { type: 'text' } },
+          methods: {},
+          decoratorConfig: {},
+          schema: {
+            tableName: 'sti_shared_5216',
+            ddl: '',
+            columns: { shared_field: { type: 'TEXT' } },
+            indexes: [],
+            version: '1',
+          },
+        },
+        [`${stiPkg}:StiBar`]: {
+          name: 'stibar',
+          className: 'StiBar',
+          qualifiedName: `${stiPkg}:StiBar`,
+          packageName: stiPkg,
+          collection: 'stibars',
+          filePath: 'src/bar.ts',
+          extends: 'StiBase',
+          extendsQualified: `${stiPkg}:StiBase`,
+          fields: { sharedField: { type: 'text' } },
+          methods: {},
+          decoratorConfig: {},
+          schema: {
+            tableName: 'sti_shared_5216',
+            ddl: '',
+            columns: { shared_field: { type: 'TEXT' } },
+            indexes: [],
+            version: '1',
+          },
+        },
+      },
+    });
+
+    class LiveStiBase extends SmrtObject {
+      static __smrtPackage__ = stiPkg;
+    }
+    mangleName(LiveStiBase, 'a');
+    smrt({
+      name: 'StiBase',
+      tableStrategy: 'sti',
+      tableName: 'sti_shared_5216',
+    })(LiveStiBase);
+
+    class LiveStiFoo extends LiveStiBase {
+      static __smrtPackage__ = stiPkg;
+      sharedField = '';
+    }
+    field({ type: 'text' })(LiveStiFoo.prototype, 'sharedField');
+    mangleName(LiveStiFoo, 'b');
+    smrt({ name: 'StiFoo' })(LiveStiFoo);
+
+    class AmbiguousReloadedStiChild extends LiveStiBase {
+      static __smrtPackage__ = stiPkg;
+      sharedField = '';
+    }
+    field({ type: 'text' })(AmbiguousReloadedStiChild.prototype, 'sharedField');
+    mangleName(AmbiguousReloadedStiChild, 'c');
+    smrt()(AmbiguousReloadedStiChild);
+
+    // Must NOT hijack unclaimed StiBar via claim-status tie-breaking
+    expect(
+      ObjectRegistry.getClassByConstructor(AmbiguousReloadedStiChild)
+        ?.qualifiedName,
+    ).not.toBe(`${stiPkg}:StiBar`);
+    expect(
+      (
+        ObjectRegistry.getClass(`${stiPkg}:StiBar`)?.constructor as {
+          _isManifestStub?: boolean;
+        }
+      )?._isManifestStub,
+    ).toBe(true);
+
+    // 2. Package whose only manifest model declares an explicit decoratorConfig.tableName:
+    // a minified constructor omitting runtime tableName must NOT bind to it.
+    const explicitOnlyPkg = '@test/explicitonly5216';
+    ObjectRegistry.registerPackageManifest({
+      version: '1.0.0',
+      timestamp: 0,
+      packageName: explicitOnlyPkg,
+      stampsConstructors: true,
+      objects: {
+        [`${explicitOnlyPkg}:ExplicitOnlyModel`]: {
+          name: 'explicitonlymodel',
+          className: 'ExplicitOnlyModel',
+          qualifiedName: `${explicitOnlyPkg}:ExplicitOnlyModel`,
+          packageName: explicitOnlyPkg,
+          collection: 'explicitonlymodels',
+          filePath: 'src/explicit.ts',
+          fields: { code: { type: 'text' } },
+          methods: {},
+          decoratorConfig: { tableName: 'custom_explicit_5216' },
+          schema: {
+            tableName: 'custom_explicit_5216',
+            ddl: '',
+            columns: { code: { type: 'TEXT' } },
+            indexes: [],
+            version: '1',
+          },
+        },
+      },
+    });
+
+    class OmittedTableCtor extends SmrtObject {
+      static __smrtPackage__ = explicitOnlyPkg;
+      code = '';
+    }
+    field({ type: 'text' })(OmittedTableCtor.prototype, 'code');
+    mangleName(OmittedTableCtor, 'a');
+    smrt()(OmittedTableCtor);
+
+    expect(
+      ObjectRegistry.getClassByConstructor(OmittedTableCtor)?.qualifiedName,
+    ).not.toBe(`${explicitOnlyPkg}:ExplicitOnlyModel`);
+    expect(
+      (
+        ObjectRegistry.getClass(`${explicitOnlyPkg}:ExplicitOnlyModel`)
+          ?.constructor as {
+          _isManifestStub?: boolean;
+        }
+      )?._isManifestStub,
+    ).toBe(true);
+  });
+
   it('preserves collection exposure caps and instantiation when a minified base model is replaced via replaceParent: true', async () => {
     class BaseCustomer extends SmrtObject {
       email = '';

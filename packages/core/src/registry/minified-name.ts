@@ -95,7 +95,6 @@ interface PackageCandidate {
   className: string;
   qualifiedKey: string;
   entry: SmartObjectDefinition;
-  claimed: boolean;
 }
 
 function collectPackageManifestCandidates(
@@ -221,14 +220,7 @@ function collectPackageManifestCandidates(
   for (const [className, entry] of rawEntries) {
     if (Boolean(entry.collectionOf) !== isCollection) continue;
     const qualifiedKey = createQualifiedName(explicitPackageName, className);
-    const existing = getClasses().get(qualifiedKey);
-    const claimed = Boolean(
-      existing &&
-        existing.constructor !== ctor &&
-        (existing.constructor as { _isManifestStub?: boolean })
-          ._isManifestStub !== true,
-    );
-    candidates.push({ className, qualifiedKey, entry, claimed });
+    candidates.push({ className, qualifiedKey, entry });
   }
 
   return { declaresRuntimeName: false, candidates };
@@ -424,12 +416,6 @@ export function resolveDeclaredConstructorName(
           if (narrowedTable.length === 1) {
             return { name: narrowedTable[0].className, disambiguated: true };
           }
-          const unclaimedTable = (
-            narrowedTable.length > 0 ? narrowedTable : tableMatches
-          ).filter((c) => !c.claimed);
-          if (unclaimedTable.length === 1) {
-            return { name: unclaimedTable[0].className, disambiguated: true };
-          }
         }
         return { name: ctor.name, disambiguated: !rawMinified };
       }
@@ -437,12 +423,12 @@ export function resolveDeclaredConstructorName(
       // 3. Heuristic-only `@field()` / `@method()` signature or single-model fallback
       // (restricted to minified runtime identifiers; checks ambiguity across ALL
       // candidates including live-claimed entries so HMR reloads never misbind to
-      // an unclaimed sibling).
+      // an unclaimed sibling, and never restores candidates excluded for declaring
+      // an explicit `decoratorConfig.tableName`).
       if (rawMinified) {
-        const compatiblePool = pool.filter(
+        const candidatePool = pool.filter(
           (c) => !c.entry.decoratorConfig?.tableName,
         );
-        const candidatePool = compatiblePool.length > 0 ? compatiblePool : pool;
         const narrowed = narrowByConstructorDecorators(ctor, candidatePool);
         if (narrowed.length === 1) {
           return { name: narrowed[0].className, disambiguated: true };
