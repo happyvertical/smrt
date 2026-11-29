@@ -718,9 +718,10 @@ any `404` including missing records, or thrown `onApp`) calls `release()` so uns
 never burn the cap, and TTL or calendar rollover during an in-flight request
 neither drops active reservations nor underflows the new window's counter (the
 reservation's admission timestamp rides into `RequestMeter`, which buckets per
-UTC day and coordinates snapshot reads with `flush()` so flushing or
-midnight-straddling requests are neither omitted, double-counted, nor charged
-to the next period).
+UTC day and coordinates per-tenant snapshot reads with `flush()` under a short
+bounded wait — failing open without caching on a stalled flush — so flushing or
+midnight-straddling requests are neither omitted, double-counted, stalled, nor
+charged to the next period).
 Persisted counts lag the meter's 60 s flush and are per process, so the cap is
 approximate (a tenant can pass it by about one replica's requests per read
 interval). A refusal is 429 `{code: 'app_limit', cap: 'maxRequests', limit,

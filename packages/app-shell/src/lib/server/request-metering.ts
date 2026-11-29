@@ -33,6 +33,8 @@ export const UNKNOWN_CALLER_KIND = 'unknown';
 const USAGE_TABLE = '_smrt_tenant_usage_metrics';
 /** How often a batch is written. */
 export const DEFAULT_FLUSH_MS = 60_000;
+/** Max time a cap snapshot waits on an in-flight flush of the SAME tenant before failing open. */
+export const DEFAULT_SNAPSHOT_WAIT_MS = 250;
 /** A batch holding this many distinct keys is written at once. */
 const MAX_KEYS = 1_000;
 const DAY_MS = 86_400_000;
@@ -66,6 +68,8 @@ interface Batch {
 
 export interface RequestMeterOptions {
   flushMs?: number;
+  /** Max wait (`ms`) for an in-flight flush of the same tenant during `withConsistentSnapshot`. */
+  snapshotWaitMs?: number;
   now?: () => number;
   /** Test seam: the shell db (default: the request-scoped shell db). */
   db?: () => Promise<import('@happyvertical/sql').DatabaseInterface>;
@@ -75,6 +79,7 @@ export interface RequestMeterOptions {
 
 export class RequestMeter {
   private readonly flushMs: number;
+  private readonly snapshotWaitMs: number;
   private readonly now: () => number;
   private readonly dbOf: NonNullable<RequestMeterOptions['db']>;
   private readonly profileOf: NonNullable<RequestMeterOptions['profile']>;
@@ -83,12 +88,13 @@ export class RequestMeter {
   private writing = new Set<Batch>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private flushing: Promise<void> | null = null;
-  private writingPromise: Promise<void> | null = null;
-  private activeReaders = 0;
-  private drainReaders: Array<() => void> = [];
+  private activeReadersByTenant = new Map<string, number>();
+  private writingWaiters = new Map<string, Set<() => void>>();
+  private readerWaiters = new Map<string, Set<() => void>>();
 
   constructor(options: RequestMeterOptions = {}) {
     this.flushMs = options.flushMs ?? DEFAULT_FLUSH_MS;
+    this.snapshotWaitMs = options.snapshotWaitMs ?? DEFAULT_SNAPSHOT_WAIT_MS;
     this.now = options.now ?? Date.now;
     this.dbOf = options.db ?? getShellDb;
     this.profileOf = options.profile ?? shellProfile;
@@ -157,19 +163,102 @@ export class RequestMeter {
     return n;
   }
 
+  private hasWritingFor(tenantId: string): boolean {
+    for (const b of this.writing) if (b.tenantId === tenantId) return true;
+    return false;
+  }
+
+  private notifyWritingDone(tenantId: string): void {
+    if (this.hasWritingFor(tenantId)) return;
+    const waiters = this.writingWaiters.get(tenantId);
+    if (!waiters) return;
+    this.writingWaiters.delete(tenantId);
+    for (const wake of waiters) wake();
+  }
+
+  private waitForTenantWrite(tenantId: string, waitMs: number): Promise<void> {
+    if (!this.hasWritingFor(tenantId)) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      let waiters = this.writingWaiters.get(tenantId);
+      if (!waiters) {
+        waiters = new Set();
+        this.writingWaiters.set(tenantId, waiters);
+      }
+      const onDone = () => {
+        clearTimeout(timer);
+        waiters?.delete(onDone);
+        if (waiters && waiters.size === 0) this.writingWaiters.delete(tenantId);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        waiters?.delete(onDone);
+        if (waiters && waiters.size === 0) this.writingWaiters.delete(tenantId);
+        reject(new Error('request meter flush wait timed out'));
+      }, waitMs);
+      timer.unref?.();
+      waiters.add(onDone);
+    });
+  }
+
+  private waitForTenantReaders(
+    tenantId: string,
+    waitMs: number,
+  ): Promise<boolean> {
+    if (!this.activeReadersByTenant.get(tenantId)) return Promise.resolve(true);
+    return new Promise<boolean>((resolve) => {
+      let waiters = this.readerWaiters.get(tenantId);
+      if (!waiters) {
+        waiters = new Set();
+        this.readerWaiters.set(tenantId, waiters);
+      }
+      const onDone = () => {
+        clearTimeout(timer);
+        waiters?.delete(onDone);
+        if (waiters && waiters.size === 0) this.readerWaiters.delete(tenantId);
+        resolve(true);
+      };
+      const timer = setTimeout(() => {
+        waiters?.delete(onDone);
+        if (waiters && waiters.size === 0) this.readerWaiters.delete(tenantId);
+        resolve(false);
+      }, waitMs);
+      timer.unref?.();
+      waiters.add(onDone);
+    });
+  }
+
   /**
-   * Run a persisted + pending usage snapshot without overlapping an in-flight
-   * database flush, so flushing batches are neither omitted nor double-counted.
+   * Run a persisted + pending usage snapshot for `tenantId` without overlapping
+   * an in-flight database flush of `tenantId`. Unrelated tenants never wait on
+   * each other; if `tenantId`'s own flush is stalled past `waitMs`, rejects
+   * before calling `read()` so no inconsistent snapshot is cached and the host
+   * fails open.
    */
-  async withConsistentSnapshot<T>(read: () => Promise<T>): Promise<T> {
-    while (this.writingPromise) await this.writingPromise;
-    this.activeReaders += 1;
+  async withConsistentSnapshot<T>(
+    tenantId: string,
+    read: () => Promise<T>,
+    waitMs = this.snapshotWaitMs,
+  ): Promise<T> {
+    while (this.hasWritingFor(tenantId)) {
+      await this.waitForTenantWrite(tenantId, waitMs);
+    }
+    this.activeReadersByTenant.set(
+      tenantId,
+      (this.activeReadersByTenant.get(tenantId) ?? 0) + 1,
+    );
     try {
       return await read();
     } finally {
-      this.activeReaders -= 1;
-      if (this.activeReaders === 0 && this.drainReaders.length > 0) {
-        for (const wake of this.drainReaders.splice(0)) wake();
+      const left = (this.activeReadersByTenant.get(tenantId) ?? 1) - 1;
+      if (left <= 0) {
+        this.activeReadersByTenant.delete(tenantId);
+        const waiters = this.readerWaiters.get(tenantId);
+        if (waiters) {
+          this.readerWaiters.delete(tenantId);
+          for (const wake of waiters) wake();
+        }
+      } else {
+        this.activeReadersByTenant.set(tenantId, left);
       }
     }
   }
@@ -183,22 +272,42 @@ export class RequestMeter {
     return this.flushing;
   }
 
-  private async runFlush(): Promise<void> {
-    while (this.activeReaders > 0) {
-      await new Promise<void>((resolve) => this.drainReaders.push(resolve));
+  private detachReadyBatches(): {
+    ready: Batch[];
+    blockedTenants: Set<string>;
+  } {
+    const ready: Batch[] = [];
+    const blockedTenants = new Set<string>();
+    for (const [key, batch] of this.batches) {
+      if ((this.activeReadersByTenant.get(batch.tenantId) ?? 0) > 0) {
+        blockedTenants.add(batch.tenantId);
+        continue;
+      }
+      this.batches.delete(key);
+      this.writing.add(batch);
+      ready.push(batch);
     }
-    const p = this.write().finally(() => {
-      if (this.writingPromise === p) this.writingPromise = null;
-    });
-    this.writingPromise = p;
-    await p;
+    return { ready, blockedTenants };
   }
 
-  private async write(): Promise<void> {
-    const batches = [...this.batches.values()];
-    this.batches = new Map();
-    if (batches.length === 0) return;
-    for (const batch of batches) this.writing.add(batch);
+  private async runFlush(): Promise<void> {
+    const first = this.detachReadyBatches();
+    if (first.ready.length > 0) await this.writeBatches(first.ready);
+    for (const tenantId of first.blockedTenants) {
+      const freed = await this.waitForTenantReaders(
+        tenantId,
+        this.snapshotWaitMs,
+      );
+      if (!freed) continue;
+      const next = this.detachReadyBatches();
+      if (next.ready.length > 0) await this.writeBatches(next.ready);
+    }
+  }
+
+  private async writeBatches(batches: Batch[]): Promise<void> {
+    const releaseBatch = (batch: Batch) => {
+      if (this.writing.delete(batch)) this.notifyWritingDone(batch.tenantId);
+    };
     try {
       if ((await this.profileOf()) !== 'cloud') return;
       const db = await this.dbOf();
@@ -233,13 +342,13 @@ export class RequestMeter {
         } catch {
           // Best effort per batch.
         } finally {
-          this.writing.delete(batch);
+          releaseBatch(batch);
         }
       }
     } catch {
       // The batch is dropped: best effort, never a retry storm.
     } finally {
-      for (const batch of batches) this.writing.delete(batch);
+      for (const batch of batches) releaseBatch(batch);
     }
   }
 
@@ -257,7 +366,10 @@ export class RequestMeter {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.batches = new Map();
+    const tenants = new Set<string>();
+    for (const b of this.writing) tenants.add(b.tenantId);
     this.writing.clear();
+    for (const tenantId of tenants) this.notifyWritingDone(tenantId);
   }
 }
 

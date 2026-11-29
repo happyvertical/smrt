@@ -534,6 +534,7 @@ describe('a cloud shell with a plan cap', () => {
       db: async () => gatedDb,
       profile: async () => 'cloud',
       flushMs: 3_600_000,
+      snapshotWaitMs: 50,
       now: () => clock,
     });
     resetRequestMeter(meter);
@@ -546,7 +547,8 @@ describe('a cloud shell with a plan cap', () => {
           end: window.end,
           inclusiveEnd: kind === 'rolling',
         }),
-      aroundSnapshot: (read) => meter.withConsistentSnapshot(read),
+      aroundSnapshot: (tenantId, read) =>
+        meter.withConsistentSnapshot(tenantId, read),
     });
     await installRequestCapGate({ db: async () => h.db, gate });
 
@@ -571,21 +573,69 @@ describe('a cloud shell with a plan cap', () => {
     // Detached batches remain visible to `pendingServed` while the flush is mid-flight.
     expect(meter.pendingServed(h.a.tenantId)).toBe(2);
 
-    // Expire TTL and start a cap check mid-flush: it waits for the flush snapshot cleanly.
+    // While tenant A's flush is paused indefinitely:
+    // (1) Unrelated tenant B never waits on tenant A's flush — its cold cap lookup succeeds immediately.
+    await plan(h, h.b.tenantId, [cap(1)]);
+    const hostB = await runAs(h.b, () => getHost());
+    await hostB.execute(
+      hostOwner(hostB),
+      { type: 'defineModel', name: 'Chore', fields: { t: { type: 'text' } } },
+      { author: 't', approved: true },
+    );
+    expect(
+      (
+        await hostB.rest(hostOwner(hostB), {
+          method: 'GET',
+          url: '/api/chores',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await hostB.rest(hostOwner(hostB), {
+          method: 'GET',
+          url: '/api/chores',
+        })
+      ).status,
+    ).toBe(429);
+
+    // (2) Tenant A itself has a bounded wait (`snapshotWaitMs: 50`): when the flush stays
+    // stalled past the bound, `gate.check` rejects without caching an inconsistent snapshot
+    // and `AppHost.rest` fails open (admits without stalling application traffic).
+    const hostA = await runAs(h.a, () => getHost());
+    await hostA.execute(
+      hostOwner(hostA),
+      { type: 'defineModel', name: 'Chore', fields: { t: { type: 'text' } } },
+      { author: 't', approved: true },
+    );
+    await expect(gate.check(h.a.tenantId)).rejects.toThrow(/timed out/);
+    expect(
+      (
+        await hostA.rest(hostOwner(hostA), {
+          method: 'GET',
+          url: '/api/chores',
+        })
+      ).status,
+    ).toBe(200);
+
+    // (3) When the flush completes within the bound, an interleaved TTL refresh waits
+    // briefly and reads the consistent post-flush snapshot with no omission.
     clock += 31_000;
     const refreshingCheck = gate.check(h.a.tenantId);
     releaseDb();
     await flushing;
 
     const result = await refreshingCheck;
-    expect(result.refusal).toMatchObject({ limit: 2, used: 2 });
+    expect(result.refusal).toMatchObject({ limit: 2 });
+    expect(result.refusal?.used).toBeGreaterThanOrEqual(2);
 
     // Reverse interleaving: a cap snapshot starts reading `usage` first while 1 new
     // batch sits in `pending`; `meter.flush()` called mid-read waits until the
     // snapshot completes so the batch is never counted in both `persisted` and `pending`.
-    await plan(h, h.b.tenantId, [cap(2)]);
+    const T_REV = h.b.tenantId;
+    gate.reset(T_REV);
     meter.note({
-      tenantId: h.b.tenantId,
+      tenantId: T_REV,
       callerKind: 'owner',
       limited: false,
       refused: null,
@@ -596,8 +646,8 @@ describe('a cloud shell with a plan cap', () => {
       releaseUsage = resolve;
     });
     let unblockUsage!: () => void;
-    const gateB = new RequestCapGate({
-      plan: async () => [cap(2)],
+    const gateRev = new RequestCapGate({
+      plan: async () => [cap(3)],
       usage: async (tenantId, window) => {
         releaseUsage();
         await new Promise<void>((resolve) => {
@@ -619,7 +669,13 @@ describe('a cloud shell with a plan cap', () => {
             },
             limit: 100,
           });
-          return rows.reduce((s, r) => s + r.quantity, 0);
+          let served = 0;
+          for (const r of rows) {
+            const dims = r.getDimensions();
+            if (dims.refused || dims.limited) continue;
+            served += r.quantity;
+          }
+          return served;
         });
       },
       pending: (tenantId, window, kind) =>
@@ -628,18 +684,19 @@ describe('a cloud shell with a plan cap', () => {
           end: window.end,
           inclusiveEnd: kind === 'rolling',
         }),
-      aroundSnapshot: (read) => meter.withConsistentSnapshot(read),
+      aroundSnapshot: (tenantId, read) =>
+        meter.withConsistentSnapshot(tenantId, read),
       windowOf: getWindowForThreshold,
       now: () => clock,
     });
 
-    const snapshotCheck = gateB.check(h.b.tenantId);
+    // Tenant B has 1 persisted served row (from hostB above) + 1 pending served row = 2 of 3.
+    // If double-counted (1 persisted + 1 newly-flushed persisted + 1 pending = 3), cap(3) would refuse!
+    const snapshotCheck = gateRev.check(T_REV);
     await usageStarted;
-    // Start a flush while `usage` is mid-flight: `flush` waits for `aroundSnapshot` to finish.
     const queuedFlush = meter.flush();
     unblockUsage();
     const resB = await snapshotCheck;
-    // Only 1 request exists (not double-counted to 2!), so the 2nd request is admitted.
     expect(resB.refusal).toBeNull();
     resB.commit();
     await queuedFlush;
@@ -667,7 +724,8 @@ describe('a cloud shell with a plan cap', () => {
           end: window.end,
           inclusiveEnd: kind === 'rolling',
         }),
-      aroundSnapshot: (read) => meter.withConsistentSnapshot(read),
+      aroundSnapshot: (tenantId, read) =>
+        meter.withConsistentSnapshot(tenantId, read),
     });
     await installRequestCapGate({ db: async () => h.db, gate });
 

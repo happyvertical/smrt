@@ -64,8 +64,8 @@ export interface RequestCapOptions {
     window: UsageWindow,
     kind: PlanThreshold['window'],
   ) => number;
-  /** Optional barrier aligning `usage` + `pending` against an in-flight meter flush. */
-  aroundSnapshot?: <T>(read: () => Promise<T>) => Promise<T>;
+  /** Optional per-tenant barrier aligning `usage` + `pending` against an in-flight meter flush. */
+  aroundSnapshot?: <T>(tenantId: string, read: () => Promise<T>) => Promise<T>;
   /** `getWindowForThreshold`. */
   windowOf: (window: PlanThreshold['window'], now: Date) => UsageWindow;
   now?: () => number;
@@ -202,8 +202,9 @@ export class RequestCapGate {
     const existing = this.inflight.get(tenantId);
     if (existing) return existing;
     const wrap =
-      this.options.aroundSnapshot ?? (<T>(fn: () => Promise<T>) => fn());
-    const loading = wrap(async () => {
+      this.options.aroundSnapshot ??
+      (<T>(_tenantId: string, fn: () => Promise<T>) => fn());
+    const loading = wrap(tenantId, async () => {
       const rows = await this.loadPersisted(tenantId, at);
       return {
         at,
@@ -370,7 +371,8 @@ export async function installRequestCapGate(options: {
           end: window.end,
           inclusiveEnd: kind === 'rolling',
         }),
-      aroundSnapshot: (read) => requestMeter().withConsistentSnapshot(read),
+      aroundSnapshot: (tenantId, read) =>
+        requestMeter().withConsistentSnapshot(tenantId, read),
     }));
 }
 
