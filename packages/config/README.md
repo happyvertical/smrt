@@ -121,7 +121,9 @@ its deployment declaration. The file carries `x-happyvertical` extension fields
 (contract version 1): a top-level block with `preset`, `domain` and `migrate`,
 `role: web|worker` with a `health` check on the services the application runs,
 and `binding: postgres|bucket|email|ai` on local stand-ins for platform
-services. See the
+services. Platform services with no local container (`analytics`, `errors`,
+`support`) go in a top-level `bindings:` list of `name`, `type` and optional
+`envPrefix`. See the
 [compose deployment contract](https://github.com/happyvertical/smrt/blob/main/docs/content/deployment-compose.md)
 for the fields and the supported platform subset.
 

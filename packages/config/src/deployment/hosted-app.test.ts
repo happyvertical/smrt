@@ -176,6 +176,46 @@ describe('composeHostedApp', () => {
     expect(result.manifest.spec.preset.parameters.volumes).toBeUndefined();
   });
 
+  it('emits application-level bindings and applies the entitlement check', () => {
+    const doc: Record<string, any> = document();
+    doc['x-happyvertical'].bindings = [
+      { name: 'analytics', type: 'analytics' },
+      { name: 'errors', type: 'errors', envPrefix: 'APP_' },
+      { name: 'support', type: 'support' },
+    ];
+    const result = composeHostedApp(
+      input({
+        document: doc,
+        entitlements: {
+          bindings: ['postgres', 'bucket', 'analytics', 'errors', 'support'],
+        },
+      }),
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.rejections));
+    expect(result.manifest.spec.bindings).toEqual([
+      { name: 'database', type: 'postgres' },
+      { name: 'files', type: 'bucket' },
+      { name: 'analytics', type: 'analytics' },
+      {
+        name: 'errors',
+        type: 'errors',
+        parameters: { envPrefix: 'APP_' },
+      },
+      { name: 'support', type: 'support' },
+    ]);
+
+    const refused = composeHostedApp(
+      input({
+        document: doc,
+        entitlements: { bindings: ['postgres', 'bucket', 'analytics'] },
+      }),
+    );
+    expect(rejected(refused).map((r) => r.code)).toEqual([
+      'binding-not-entitled',
+      'binding-not-entitled',
+    ]);
+  });
+
   it('rejects a binding the entitlements do not cover, without internals', () => {
     const result = composeHostedApp(
       input({ entitlements: { bindings: ['postgres'] } }),
