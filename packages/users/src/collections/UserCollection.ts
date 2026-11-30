@@ -503,6 +503,75 @@ export class UserCollection extends SmrtCollection<User> {
     });
   }
 
+  /**
+   * Disconnect one OIDC identity from a User (#5760), only while another
+   * working sign-in method remains. The check and the delete run in one
+   * transaction under the same per-email lock OIDC linking uses, so two
+   * concurrent removals cannot both pass it. Another OIDC identity of the same
+   * Profile counts as a remaining method; `hasOtherSignInMethod` is the app's
+   * answer for everything else (password, passkey, emailed link: the set is
+   * app-defined), must not count OIDC identities, and is required so a caller
+   * cannot forget the guard. A false answer refuses with
+   * `OidcProvisioningError('rejected')` and removes nothing. The identity must
+   * belong to the User's own Profile. Returns false when there was nothing to
+   * remove.
+   */
+  async unlinkOidcIdentity(
+    userId: string,
+    identity: { issuer: string; subject: string },
+    options: {
+      hasOtherSignInMethod: (context: {
+        db: DatabaseInterface;
+      }) => boolean | Promise<boolean>;
+    },
+  ): Promise<boolean> {
+    if (typeof options?.hasOtherSignInMethod !== 'function') {
+      throw new TypeError('unlinkOidcIdentity requires hasOtherSignInMethod.');
+    }
+    const user = await this.get({ id: userId }, { cache: false });
+    if (!user?.profileId || !user.email) return false;
+    const profileId = user.profileId;
+    const db = this.requireProvisioningDatabase();
+    return coordinateOidcProvisioning({
+      db,
+      lockKeys: [`email:${normalizeIdentityEmail(user.email)}`],
+      isRaceConflict: isUserOidcRaceConflict,
+      createTransactionError: (message, cause) =>
+        new OidcProvisioningError('transaction_required', message, { cause }),
+      createConcurrencyError: (cause) =>
+        new OidcProvisioningError(
+          'concurrency_conflict',
+          'Concurrent OIDC changes did not converge.',
+          { cause },
+        ),
+      provision: (tx) =>
+        withSystemContext(async () => {
+          const identities = await OidcIdentityCollection.create({ db: tx });
+          const held = await identities.findByProfile(profileId);
+          const target = held.find(
+            (item) =>
+              item.issuer === identity.issuer &&
+              item.subject === identity.subject,
+          );
+          if (!target) return false;
+          const otherOidc = held.some(
+            (item) => item !== target && item.id !== target.id,
+          );
+          if (!otherOidc && !(await options.hasOtherSignInMethod({ db: tx }))) {
+            throw new OidcProvisioningError(
+              'rejected',
+              'Another sign-in method is required before disconnecting.',
+            );
+          }
+          return identities.unlinkFromProfile(
+            profileId,
+            identity.issuer,
+            identity.subject,
+          );
+        }),
+    });
+  }
+
   private requireProvisioningDatabase(): DatabaseInterface {
     const db = this.options.db;
     if (!db || typeof db !== 'object' || !('query' in db)) {

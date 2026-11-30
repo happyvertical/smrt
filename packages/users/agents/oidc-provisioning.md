@@ -103,3 +103,13 @@ OIDC handlers, or identity migrations. The canonical scenario matrix is
   transactions never run `_smrt_backfills` DDL and require that table to
   already exist; use the root database when initialization or recovery is
   needed.
+- **Invite-only apps never provision (#5760).** `provisioning: 'existing-only'`
+  wraps `resolveProfile`: only an exact stored issuer/subject with one active
+  owning User and a still-verified, still-equal email signs in; `null` rejects
+  before any write. Explicit linking (`beginLink`/`completeLink`) mirrors
+  step-up: the intent lives on the session (`oidcLinkIntent`, single use,
+  10 minutes), the session must be `isStepUpEligible` and recent, the link
+  goes through `authorizeProfileOwner` for the session's own User (the app resolver may only agree; one identity per issuer is decided inside the locked transaction; a callback with another state does not spend the intent), and every
+  refusal is one `OidcLinkError`. `unlinkOidcIdentity` requires the app's
+  `hasOtherSignInMethod` and runs the check and delete in one locked transaction. The OIDC callback must take its purpose from server
+  state (the session's pending link intent), never from the request.

@@ -729,6 +729,33 @@ when initialization or recovery is needed. OIDC `iss` and `sub` are preserved as
 case-sensitive identifiers (trim is used only to reject blank claims), so
 whitespace-distinct subjects never reuse one another.
 
+#### Invite-only apps: existing-only sign-in, explicit link, unlink (#5760)
+
+An app that does not let a provider login create accounts opts out of
+provisioning and binds identities itself:
+
+- `provisioning: 'existing-only'` (on `OidcLoginService` and the SvelteKit OIDC
+  options) signs in only an exact stored issuer/subject whose Profile has one
+  active User, and only while the provider still asserts `email_verified: true`
+  for that User's own address. Everything else is rejected before any write.
+  A supplied `resolveProfile` can only narrow the result.
+- `beginOidcLink(event, options, { sessionId })` and
+  `completeOidcLink(event, options, { sessionId })` (or
+  `OidcLoginService.beginLink` / `completeLink`) connect a provider account to
+  the person signed in on that session. Like step-up, the transaction is kept on
+  the session, single use and expiring in 10 minutes; the session must be
+  first-class and recently authenticated (`StepUpRequiredError` otherwise).
+  Start it from a POST. The callback decides sign-in versus link from the
+  session's pending intent, never from a query parameter. Verified email equal
+  to the User's own, an identity nobody else holds, and at most one identity per
+  issuer; every refusal is one `OidcLinkError` and writes nothing. No session,
+  User or Profile is created.
+- `UserCollection.unlinkOidcIdentity(userId, { issuer, subject }, {
+  hasOtherSignInMethod })` removes the binding only while another working method
+  remains. The check and the delete run in one transaction under the per-email
+  lock linking uses; another OIDC identity of the same Profile counts, and the
+  app's callback answers for everything else (it must not count OIDC identities).
+
 With `postgresRls: true`, s-m-r-t opens a request-scoped Postgres transaction,
 loads the session, resolves permissions, and sets session variables used by the
 generated RLS helpers:

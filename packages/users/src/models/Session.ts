@@ -112,6 +112,16 @@ export const SESSION_DATA_KEYS = {
    */
   oidcStepUpIntent: 'oidcStepUpIntent',
   /**
+   * The pending OIDC account-link intent of this session (#5760): the
+   * authorization transaction of a "connect this provider" request the
+   * signed-in person started, with its expiry. Written only by
+   * `SessionCollection.recordLinkIntent`, consumed (removed) by
+   * `SessionCollection.takeLinkIntent` on the callback, so it is single use
+   * and dies with the session. Never from client input (`setSessionData`
+   * refuses it).
+   */
+  oidcLinkIntent: 'oidcLinkIntent',
+  /**
    * Row id of the passkey (`users_passkey_credentials`) a session was signed
    * in with. Set only by `PasskeyCredentialService` at mint; it decides which
    * session a passkey removal ends. Never from client input, and

@@ -440,12 +440,57 @@ export class SessionCollection extends SmrtCollection<Session> {
     intent: Record<string, unknown>,
     options: { userId?: string } = {},
   ): Promise<boolean> {
+    return this.recordIntent(
+      SESSION_DATA_KEYS.oidcStepUpIntent,
+      sessionId,
+      intent,
+      options,
+    );
+  }
+
+  /**
+   * Record the OIDC account-link intent of a live session (#5760), the
+   * transaction a "connect this provider" request the signed-in person started
+   * must come back with. One pending intent per session; a new one replaces
+   * the old. False when the session is unknown, not live, or not `userId`'s.
+   */
+  async recordLinkIntent(
+    sessionId: string,
+    intent: Record<string, unknown>,
+    options: { userId?: string } = {},
+  ): Promise<boolean> {
+    return this.recordIntent(
+      SESSION_DATA_KEYS.oidcLinkIntent,
+      sessionId,
+      intent,
+      options,
+    );
+  }
+
+  /** Take (read and remove) the pending link intent: single use, never retried. */
+  async takeLinkIntent(
+    sessionId: string,
+    options: { userId?: string; expectState?: string } = {},
+  ): Promise<Record<string, unknown> | null> {
+    return this.takeIntent(
+      SESSION_DATA_KEYS.oidcLinkIntent,
+      sessionId,
+      options,
+    );
+  }
+
+  private async recordIntent(
+    key: string,
+    sessionId: string,
+    intent: Record<string, unknown>,
+    options: { userId?: string },
+  ): Promise<boolean> {
     const session = await this.findValidSession(sessionId);
     if (!session) return false;
     if (options.userId !== undefined && session.userId !== options.userId) {
       return false;
     }
-    session.setData(SESSION_DATA_KEYS.oidcStepUpIntent, intent);
+    session.setData(key, intent);
     await session.save();
     return true;
   }
@@ -460,14 +505,33 @@ export class SessionCollection extends SmrtCollection<Session> {
     sessionId: string,
     options: { userId?: string } = {},
   ): Promise<Record<string, unknown> | null> {
+    return this.takeIntent(
+      SESSION_DATA_KEYS.oidcStepUpIntent,
+      sessionId,
+      options,
+    );
+  }
+
+  private async takeIntent(
+    key: string,
+    sessionId: string,
+    options: { userId?: string; expectState?: string },
+  ): Promise<Record<string, unknown> | null> {
     const session = await this.findValidSession(sessionId);
     if (!session) return null;
     if (options.userId !== undefined && session.userId !== options.userId) {
       return null;
     }
-    const raw = session.data?.[SESSION_DATA_KEYS.oidcStepUpIntent];
+    const raw = session.data?.[key];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    session.removeData(SESSION_DATA_KEYS.oidcStepUpIntent);
+    // A callback that cannot be this intent's own (another state) must not
+    // spend it: leave the intent for the real callback.
+    if (options.expectState !== undefined) {
+      const state = (raw as { transaction?: { state?: unknown } }).transaction
+        ?.state;
+      if (state !== options.expectState) return null;
+    }
+    session.removeData(key);
     try {
       await session.save();
     } catch (error) {
@@ -497,6 +561,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       key === SESSION_DATA_KEYS.authenticatedAt ||
       key === SESSION_DATA_KEYS.reauthenticatedAt ||
       key === SESSION_DATA_KEYS.oidcStepUpIntent ||
+      key === SESSION_DATA_KEYS.oidcLinkIntent ||
       key === SESSION_DATA_KEYS.passkeyCredentialId
     ) {
       return false;

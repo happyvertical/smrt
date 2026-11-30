@@ -39,6 +39,8 @@ import {
   decodeOidcTransaction,
   encodeOidcTransaction,
   getUsersOidcConfig,
+  type OidcLinkResult,
+  type OidcLinkStart,
   OidcLoginError,
   type OidcLoginResult,
   OidcLoginService,
@@ -271,6 +273,12 @@ export interface OidcSvelteKitOptions
    * in the provisioning transaction before identity or session creation.
    */
   authorizeProfileOwner?: OidcProfileOwnerAuthorizer;
+  /**
+   * `'existing-only'` signs in only an exact stored issuer/subject for an
+   * existing active User and rejects anything else before any write (#5760).
+   * Default `'open'` keeps the provisioning rules.
+   */
+  provisioning?: 'open' | 'existing-only';
   /** Redirect target after successful callback. */
   successRedirect?: OidcStringResolver<string>;
   /** Redirect target after failed callback. If omitted, failures return 401. */
@@ -1068,6 +1076,36 @@ export async function completeOidcLogin(
   } finally {
     event.cookies.delete(cookieName, { path: cookiePath });
   }
+}
+
+/**
+ * Start connecting the provider account to the signed-in person (#5760). The
+ * transaction is recorded on `sessionId` server-side (see
+ * `OidcLoginService.beginLink`); the host redirects to the returned URL and
+ * must call this from a POST so it cannot be started cross-site.
+ */
+export async function beginOidcLink(
+  event: SvelteKitRequestEvent,
+  options: OidcSvelteKitOptions,
+  input: { sessionId: string },
+): Promise<OidcLinkStart> {
+  return createOidcService(event, options).beginLink(input);
+}
+
+/**
+ * Finish an account link on the callback (#5760): the intent comes from the
+ * signed-in session, never from a cookie or a query parameter. Mints no
+ * session. Throws `OidcLinkError` for every refusal.
+ */
+export async function completeOidcLink(
+  event: SvelteKitRequestEvent,
+  options: OidcSvelteKitOptions,
+  input: { sessionId: string },
+): Promise<OidcLinkResult> {
+  return createOidcService(event, options).completeLink({
+    sessionId: input.sessionId,
+    callbackUrl: event.url,
+  });
 }
 
 /**
