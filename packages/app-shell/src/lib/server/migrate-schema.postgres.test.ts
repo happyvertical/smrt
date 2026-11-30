@@ -138,7 +138,8 @@ describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
     }
   });
   afterAll(async () => {
-    registerBuildSchema(undefined);
+    // The build stamp stays registered: the module that registers it runs once
+    // per file, and the next backend's suite reads it too.
     process.env.NODE_ENV = saved;
     await close();
   });
