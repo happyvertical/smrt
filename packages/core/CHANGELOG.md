@@ -1,5 +1,24 @@
 # @happyvertical/smrt-core
 
+## 0.74.1
+
+### Patch Changes
+
+- ### Features
+  
+  - open listed server-origin paths outside the WebView (#5703) (#5704) (capacitor-session)
+  - per-model guest access and cross-site allow-list (#5754) (app-shell)
+  - owner notice, plan period cap, outside-route metering (#5198, #5199) (#5749) (app-shell)
+  - guest callers with tenant-level grants (#5196) (#5747) (users)
+  
+  ### Other Changes
+  
+  - chore: regenerate generated pages (#5734) (knowledge)
+  - perf: lazy-load optional subsystems and survive minification (#5753) (core)
+- @happyvertical/smrt-config@0.74.1
+  - @happyvertical/smrt-scanner@0.74.1
+  - @happyvertical/smrt-types@0.74.1
+
 ## 0.74.0
 
 ### Minor Changes
