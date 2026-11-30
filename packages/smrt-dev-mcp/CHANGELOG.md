@@ -1,5 +1,12 @@
 # @happyvertical/smrt-dev-mcp
 
+## 0.74.2
+
+### Patch Changes
+
+- @happyvertical/smrt-scanner@0.74.2
+  - @happyvertical/smrt-types@0.74.2
+
 ## 0.74.1
 
 ### Patch Changes

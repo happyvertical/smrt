@@ -1,5 +1,14 @@
 # @happyvertical/smrt-tenancy
 
+## 0.74.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.2
+  - @happyvertical/smrt-ui@0.74.2
+  - @happyvertical/smrt-types@0.74.2
+
 ## 0.74.1
 
 ### Patch Changes

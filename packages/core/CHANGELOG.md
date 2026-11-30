@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.74.2
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - start a lazily activated local app in production (#5759) (core)
+- @happyvertical/smrt-config@0.74.2
+  - @happyvertical/smrt-scanner@0.74.2
+  - @happyvertical/smrt-types@0.74.2
+
 ## 0.74.1
 
 ### Patch Changes
