@@ -395,6 +395,21 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
       expect(await snapshot(db)).toEqual(before);
     });
 
+    it("applies the app's own resolver when the link is finished", async () => {
+      let eligible = true;
+      const gated = build({
+        resolveProfile: () => (eligible ? undefined : null),
+      });
+      const sessionId = await session();
+      const { callback } = await startLink(sessionId, gated);
+      eligible = false;
+      const before = await snapshot(db);
+      await expect(
+        gated.completeLink({ sessionId, callbackUrl: callback }),
+      ).rejects.toBeInstanceOf(OidcLinkError);
+      expect(await snapshot(db)).toEqual(before);
+    });
+
     it('refuses an expired intent', async () => {
       const sessionId = await session();
       const { callback } = await startLink(sessionId);

@@ -581,6 +581,8 @@ export class OidcLoginService {
   private readonly now: () => Date;
   private readonly authorizeProfileOwner?: OidcProfileOwnerAuthorizer;
   private readonly resolveProfile?: OidcProfileResolver;
+  /** The app's own resolver, kept raw: `completeLink` applies it too. */
+  private readonly appResolveProfile?: OidcProfileResolver;
   private metadataFetchedAt = 0;
   private metadataPromise?: Promise<OidcProviderMetadata>;
   private remoteJwks?: JWTVerifyGetKey;
@@ -622,6 +624,7 @@ export class OidcLoginService {
         ? stepUpWindowSeconds
         : DEFAULT_STEP_UP_MAX_AGE_SECONDS;
     this.authorizeProfileOwner = authorizeProfileOwner;
+    this.appResolveProfile = resolveProfile;
     this.resolveProfile =
       provisioning === 'existing-only'
         ? existingOnlyProfileResolver(resolveProfile)
@@ -1026,9 +1029,13 @@ export class OidcLoginService {
         this.providerName,
         {
           recordLogin: false,
-          authorizeProfileOwner: async ({ db, users: scoped }) => {
+          authorizeProfileOwner: async (context) => {
+            const { db, users: scoped } = context;
             const owner = await scoped.get({ id: userId }, { cache: false });
-            if (!owner) return null;
+            if (!owner?.isActive()) return null;
+            // The app's own eligibility rule holds at the moment of binding,
+            // not only when the link was started.
+            if ((await this.appResolveProfile?.(context)) === null) return null;
             const profile = await (await ProfileCollection.create({ db })).get(
               { id: owner.profileId },
               { cache: false },
