@@ -470,7 +470,7 @@ export class SessionCollection extends SmrtCollection<Session> {
   /** Take (read and remove) the pending link intent: single use, never retried. */
   async takeLinkIntent(
     sessionId: string,
-    options: { userId?: string } = {},
+    options: { userId?: string; expectState?: string } = {},
   ): Promise<Record<string, unknown> | null> {
     return this.takeIntent(
       SESSION_DATA_KEYS.oidcLinkIntent,
@@ -515,7 +515,7 @@ export class SessionCollection extends SmrtCollection<Session> {
   private async takeIntent(
     key: string,
     sessionId: string,
-    options: { userId?: string },
+    options: { userId?: string; expectState?: string },
   ): Promise<Record<string, unknown> | null> {
     const session = await this.findValidSession(sessionId);
     if (!session) return null;
@@ -524,6 +524,13 @@ export class SessionCollection extends SmrtCollection<Session> {
     }
     const raw = session.data?.[key];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    // A callback that cannot be this intent's own (another state) must not
+    // spend it: leave the intent for the real callback.
+    if (options.expectState !== undefined) {
+      const state = (raw as { transaction?: { state?: unknown } }).transaction
+        ?.state;
+      if (state !== options.expectState) return null;
+    }
     session.removeData(key);
     try {
       await session.save();

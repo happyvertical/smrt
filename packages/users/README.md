@@ -751,8 +751,10 @@ provisioning and binds identities itself:
   issuer; every refusal is one `OidcLinkError` and writes nothing. No session,
   User or Profile is created.
 - `UserCollection.unlinkOidcIdentity(userId, { issuer, subject }, {
-  hasOtherSignInMethod })` removes the binding only when the app's callback
-  reports another working method.
+  hasOtherSignInMethod })` removes the binding only while another working method
+  remains. The check and the delete run in one transaction under the per-email
+  lock linking uses; another OIDC identity of the same Profile counts, and the
+  app's callback answers for everything else (it must not count OIDC identities).
 
 With `postgresRls: true`, s-m-r-t opens a request-scoped Postgres transaction,
 loads the session, resolves permissions, and sets session variables used by the

@@ -968,8 +968,16 @@ export class OidcLoginService {
     const session = await sessions.findValidSession(sessionId);
     if (!session?.isStepUpEligible()) throw new OidcLinkError();
     const userId = session.userId;
+    const callbackState =
+      (input.callbackUrl instanceof URL
+        ? input.callbackUrl
+        : new URL(input.callbackUrl)
+      ).searchParams.get('state') ?? '';
     const intent = parseLinkIntent(
-      await sessions.takeLinkIntent(sessionId, { userId }),
+      await sessions.takeLinkIntent(sessionId, {
+        userId,
+        expectState: callbackState,
+      }),
     );
     const nowMs = this.now().getTime();
     if (
@@ -1033,14 +1041,32 @@ export class OidcLoginService {
             const { db, users: scoped } = context;
             const owner = await scoped.get({ id: userId }, { cache: false });
             if (!owner?.isActive()) return null;
-            // The app's own eligibility rule holds at the moment of binding,
-            // not only when the link was started.
-            if ((await this.appResolveProfile?.(context)) === null) return null;
             const profile = await (await ProfileCollection.create({ db })).get(
               { id: owner.profileId },
               { cache: false },
             );
-            return profile ? { profile, user: owner } : null;
+            if (!profile) return null;
+            // The app's own eligibility rule holds at the moment of binding,
+            // and may only agree with the session owner's Profile.
+            if (this.appResolveProfile) {
+              const chosen = await this.appResolveProfile(context);
+              if (chosen === null) return null;
+              if (chosen !== undefined && chosen.id !== profile.id) return null;
+            }
+            // One identity per issuer, decided under the coordinator's
+            // identity/email locks so two concurrent links cannot both win.
+            const held = await (
+              await OidcIdentityCollection.create({ db })
+            ).findByProfile(owner.profileId as string);
+            if (
+              held.some(
+                (identity) =>
+                  identity.issuer === claims.iss &&
+                  identity.subject !== claims.sub,
+              )
+            )
+              return null;
+            return { profile, user: owner };
           },
         },
       );

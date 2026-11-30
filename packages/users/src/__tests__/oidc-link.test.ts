@@ -271,7 +271,7 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
       expect(await snapshot(db)).toEqual(before);
     });
 
-    it('refuses a forged state, and spends the intent', async () => {
+    it('refuses a forged state without spending the real intent', async () => {
       const sessionId = await session();
       const { callback } = await startLink(sessionId);
       const forged = new URL(callback);
@@ -280,10 +280,12 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
       await expect(
         service.completeLink({ sessionId, callbackUrl: forged }),
       ).rejects.toBeInstanceOf(OidcLinkError);
-      await expect(
-        service.completeLink({ sessionId, callbackUrl: callback }),
-      ).rejects.toBeInstanceOf(OidcLinkError);
       expect(await snapshot(db)).toEqual(before);
+      const result = await service.completeLink({
+        sessionId,
+        callbackUrl: callback,
+      });
+      expect(result.created).toBe(true);
     });
 
     it('refuses a forged nonce', async () => {
@@ -410,6 +412,53 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
       expect(await snapshot(db)).toEqual(before);
     });
 
+    it('refuses an app resolver that picks a different Profile than the session owner', async () => {
+      const otherProfileId = await seedPerson(db, 'other@example.com');
+      const { ProfileCollection } = await import(
+        '@happyvertical/smrt-profiles'
+      );
+      const other = await (await ProfileCollection.create({ db })).get(
+        { id: otherProfileId },
+        { cache: false },
+      );
+      const gated = build({ resolveProfile: () => other });
+      const sessionId = await session();
+      const { callback } = await startLink(sessionId, gated);
+      const before = await snapshot(db);
+      await expect(
+        gated.completeLink({ sessionId, callbackUrl: callback }),
+      ).rejects.toBeInstanceOf(OidcLinkError);
+      expect(await snapshot(db)).toEqual(before);
+    });
+
+    it('lets only one of two concurrent links of different subjects from one issuer win', async () => {
+      const first = await session();
+      const second = await session();
+      const a = await service.beginLink({ sessionId: first });
+      const b = await service.beginLink({ sessionId: second });
+      const callbackFor = (start: { url: URL; state: string }, sub: string) => {
+        const url = new URL(`${server.issuer}/auth/dex/callback`);
+        url.searchParams.set(
+          'code',
+          `sub:${sub}|nonce:${start.url.searchParams.get('nonce')}`,
+        );
+        url.searchParams.set('state', start.state);
+        return url;
+      };
+      const outcomes = await Promise.allSettled([
+        service.completeLink({
+          sessionId: first,
+          callbackUrl: callbackFor(a, 'subject-a'),
+        }),
+        service.completeLink({
+          sessionId: second,
+          callbackUrl: callbackFor(b, 'subject-b'),
+        }),
+      ]);
+      expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+      expect(await identityRows()).toHaveLength(1);
+    });
+
     it('refuses an expired intent', async () => {
       const sessionId = await session();
       const { callback } = await startLink(sessionId);
@@ -533,6 +582,32 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
           hasOtherSignInMethod: async () => false,
         }),
       ).rejects.toThrow(/another sign-in method/i);
+      expect(await identityRows()).toHaveLength(1);
+    });
+
+    it('lets only one of two concurrent removals of different issuers through', async () => {
+      await link();
+      await db.query(
+        `INSERT INTO oidc_identities
+          (id, slug, context, profile_id, provider, issuer, subject, identity_key, email)
+         VALUES (?, ?, '', ?, 'other', 'https://other.example.com', 'o-sub', ?, ?)`,
+        randomUUID(),
+        `seed-${randomUUID()}`,
+        profileId,
+        OidcIdentity.buildIdentityKey('https://other.example.com', 'o-sub'),
+        EMAIL,
+      );
+      const users = await UserCollection.create({ db });
+      const none = { hasOtherSignInMethod: () => false };
+      const outcomes = await Promise.allSettled([
+        users.unlinkOidcIdentity(userId, identity(), none),
+        users.unlinkOidcIdentity(
+          userId,
+          { issuer: 'https://other.example.com', subject: 'o-sub' },
+          none,
+        ),
+      ]);
+      expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
       expect(await identityRows()).toHaveLength(1);
     });
 

@@ -285,8 +285,13 @@ export async function startOidcServer(
         params,
       });
 
+      // `code=sub:<sub>|nonce:<nonce>` selects both for one exchange, so
+      // concurrent exchanges do not share the server-wide setters.
+      const codeMatch = /^sub:([^|]+)\|nonce:(.+)$/u.exec(
+        params.get('code') ?? '',
+      );
       const idTokenClaims: Record<string, unknown> = {
-        nonce,
+        nonce: codeMatch ? codeMatch[2] : nonce,
       };
       if (options.includeEmailInIdToken !== false) {
         idTokenClaims.email = email;
@@ -316,7 +321,7 @@ export async function startOidcServer(
         .setExpirationTime('5m')
         .setIssuedAt()
         .setIssuer(issuer)
-        .setSubject(subject)
+        .setSubject(codeMatch ? codeMatch[1] : subject)
         .sign(privateKey);
 
       sendJson(response, 200, {
