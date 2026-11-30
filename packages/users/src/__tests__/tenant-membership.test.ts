@@ -270,6 +270,47 @@ describe('TenantMembershipService (#5765)', () => {
       ),
     ).rejects.toMatchObject({ status: 409 });
   });
+  it.each([
+    'service',
+    'unknown',
+  ])('refuses role, status and removal mutations of %s principal memberships', async (kind) => {
+    const bot = await db.transaction(async (tx) =>
+      (
+        await ServicePrincipalService.create({ db: tx, transaction: 'caller' })
+      ).createServicePrincipal({
+        tenantId,
+        key: 'managed-bot',
+        roleSlug: 'member',
+      }),
+    );
+    if (kind === 'unknown')
+      await db.query(
+        'UPDATE users SET principal_kind = ? WHERE id = ?',
+        kind,
+        bot.userId,
+      );
+    const input = {
+      tenantId,
+      membershipId: bot.membershipId,
+      allowOwnerChanges: true,
+    };
+    for (const action of ['role', 'status', 'remove'])
+      await expect(
+        run((service) =>
+          action === 'role'
+            ? service.setRole({ ...input, roleSlug: 'owner' })
+            : action === 'status'
+              ? service.setStatus({ ...input, status: 'inactive' })
+              : service.remove(input),
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+    expect(audit).not.toHaveBeenCalled();
+    expect(
+      (await run((service) => service.list({ tenantId }))).find(
+        (row) => row.membershipId === bot.membershipId,
+      ),
+    ).toMatchObject({ roleSlug: 'member', status: 'active' });
+  });
   it('serializes competing owner losses before reads and allows only one success', async () => {
     await run((service) =>
       service.setRole({

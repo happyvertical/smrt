@@ -269,6 +269,15 @@ export class TenantMembershipService {
     ).get({ id: input.membershipId }, { cache: false });
     if (!membership || membership.tenantId !== input.tenantId)
       throw new TenantMembershipError('Membership is unavailable', 403);
+    const user = await (await UserCollection.create(this.options)).get(
+      { id: membership.userId },
+      { cache: false },
+    );
+    if (!user?.canHoldSession())
+      throw new TenantMembershipError(
+        'Non-human membership requires its principal lifecycle service',
+        403,
+      );
     const before = (await this.snapshots(input.tenantId)).find(
       (row) => row.membershipId === input.membershipId,
     );

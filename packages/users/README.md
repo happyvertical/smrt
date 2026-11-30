@@ -2125,6 +2125,8 @@ explicit change. For pending invitations use `TenantInvitationService` instead.
 `tenantId` and `membershipId`; removing access preserves the global User/Profile
 and memberships elsewhere. Pending memberships cannot be activated through this
 service. Inactive expresses suspension; no new membership status is introduced.
+Role, status and removal changes refuse service principals and unknown principal
+kinds; use `ServicePrincipalService` for the service-principal lifecycle.
 
 All operations serialize the tenant before reads with a no-op tenant ID write.
 This reserves SQLite before reading and versions the PostgreSQL tenant tuple so
