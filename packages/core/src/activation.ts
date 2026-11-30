@@ -6,11 +6,16 @@ import {
   activationClosure,
 } from './activation/manifest.js';
 import { journalListTables } from './cookbook/app-model-claims.js';
+import { registeredBuildSchema } from './migrations/build-schema.js';
 import { resolveMigrationEngine } from './migrations/differ.js';
 import {
   assertMigrationAccepted,
   migrateSmrtSchemas,
 } from './migrations/orchestrate.js';
+import {
+  acceptActivatedDatabase,
+  revokeActivatedDatabase,
+} from './migrations/runtime-managed-database.js';
 import { isFrameworkBaseClass } from './registry/framework-base-classes.js';
 import { ObjectRegistry } from './registry.js';
 import {
@@ -36,6 +41,16 @@ export interface ActivationCoordinatorOptions {
   manifest: ActivationManifest;
   loaders: Record<string, () => Promise<unknown>>;
   alwaysOn?: readonly string[];
+  /**
+   * This process provisions `db` by activation alone (a local app no one can
+   * run `smrt db:migrate` for). After a successful `boot()` the startup check
+   * accepts this handle for the registered build without a migrate record
+   * (a build found only by file is not accepted, and the build must be
+   * registered before the coordinator is created);
+   * nothing is written. SQLite only: a deployed database is migrated by
+   * `smrt db:migrate`.
+   */
+  provisionsDatabase?: boolean;
   /** Read the persisted enabled-model union over ALL tenants. Failure aborts boot. */
   readEnabled(): Promise<Iterable<string>>;
 }
@@ -94,6 +109,11 @@ export function createActivationCoordinator(
       'SMRT lazy activation supports SQLite and PostgreSQL only; keep eager registration and operator migrations for DuckDB.',
     );
   }
+  if (options.provisionsDatabase && engine !== 'sqlite') {
+    throw new Error(
+      'SMRT activation provisions only a local SQLite database; migrate a deployed database with smrt db:migrate.',
+    );
+  }
   activationClosure(options.manifest, Object.keys(options.manifest.models));
   for (const id of Object.keys(options.manifest.modules)) {
     if (typeof options.loaders[id] !== 'function')
@@ -108,6 +128,7 @@ export function createActivationCoordinator(
     options.manifest,
     options.alwaysOn ?? [],
     options.packageName,
+    options.provisionsDatabase === true,
   ]);
   const previous = process.slots.get(options.scope);
   if (previous) {
@@ -118,14 +139,40 @@ export function createActivationCoordinator(
     }
     return previous.coordinator;
   }
+  // `ready` models were migrated under this build, so the coordinator vouches
+  // for no other one: a different registered build needs a new process.
+  const provisionedBuild = options.provisionsDatabase
+    ? registeredBuildSchema()?.fingerprint
+    : undefined;
   const ready = new Set<string>();
   const loaded = new Set<string>();
   const pending = new Map<string, Promise<void>>();
   let invalidGraph: Error | undefined;
+  let lastBoot: Promise<unknown> = Promise.resolve();
+  const bootOnce = async () => {
+    // A failed or refused boot leaves nothing accepted, also on a retry.
+    if (options.provisionsDatabase) revokeActivatedDatabase(options.db);
+    await coordinator.activate(await options.readEnabled());
+    // Only a boot that migrated every enabled table gets here. Only a
+    // registered, stamped build is accepted (what the app's bundle loads):
+    // the startup check compares it on each query without reading files.
+    if (
+      provisionedBuild &&
+      registeredBuildSchema()?.fingerprint === provisionedBuild
+    )
+      acceptActivatedDatabase(
+        options.db,
+        options.packageName,
+        provisionedBuild,
+      );
+  };
   const coordinator: ActivationCoordinator = {
     manifest: options.manifest,
-    async boot() {
-      await coordinator.activate(await options.readEnabled());
+    boot() {
+      // One boot at a time, so the newest one decides what stays accepted.
+      const attempt = lastBoot.then(bootOnce);
+      lastBoot = attempt.catch(() => {});
+      return attempt;
     },
     activate(requested) {
       // Validate before scheduling or importing anything. Capture iterators now.

@@ -335,7 +335,8 @@ export async function getPendingSchemaStatements(
     // Declared retirements (#5005), in a whole-schema run only. A run limited
     // to tables neither plans nor reports them: retiring waits for the next
     // whole-schema migrate, which the build stamp forces before production
-    // starts (a limited run writes no migrate record).
+    // starts (a limited run writes no migrate record). A lazily activated
+    // local database (`provisionsDatabase`) never gets one, so never retires.
     ...(options.tables
       ? {}
       : {
@@ -501,7 +502,9 @@ export async function migrateSmrtSchemas(
   // part of the schema, not the build: it does not compare the build's
   // packages and writes no last-migrate record, so it can neither stop on a
   // package it was never meant to load nor vouch for tables it did not touch
-  // (#4926, #4928, #4929). Its own changes are still all or nothing. Because
+  // (#4926, #4928, #4929). The startup check accepts a lazily activated local
+  // database without a record (`provisionsDatabase`, #5732); this run does not
+  // change for it. Its own changes are still all or nothing. Because
   // it skips the package comparison, it may only add to a table the build
   // owns (P22): relaxing or removing is a stop that names smrt db:migrate.
   const partial = options.tables !== undefined;

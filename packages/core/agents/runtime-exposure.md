@@ -202,6 +202,11 @@ identity map as the cookbook gate's `replacements` when using AOT definitions:
 Readiness and always-on membership grant no tenant access by themselves; the live
 cookbook gate and host predicate still decide access on every request.
 
+Activation records no migrate run, so a production start still needs
+`smrt db:migrate`. A local SQLite app whose user cannot run it passes
+`provisionsDatabase: true`; see
+[schema paths](schema-paths.md), "Migrate before runtime starts".
+
 Before persisting/publishing a cookbook enable, `await activation.activate(ids)`
 for the resulting enabled model set. Then commit and publish the new cookbook
 through the host's existing store/engine update, notifying exposure subscribers.

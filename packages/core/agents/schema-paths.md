@@ -898,7 +898,8 @@ tables from, whatever the `search_path`. smrt supports only `public`.
 activation, the run-time model editor, `requireComplete`) neither plans nor
 reports retirements: retiring waits for the next whole-schema migrate. A
 limited run writes no migrate record, so the build stamp still forces that
-migrate before production starts. It stops only when it would create or add to
+migrate before production starts, except for a lazily activated local database
+(below, "Migrate before runtime starts"). It stops only when it would create or add to
 a table on the retired list (reason `retired-table`). `planRuntimeModelDDL`
 throws `RetiredTableInUseError` for a run-time table under a retired name; its
 `stop` is that same named stop (`reason: 'retired-table'`, kind `table.add` or
@@ -2373,6 +2374,28 @@ exported from `@happyvertical/smrt-core/migrations` only (not the root or
 browser entry), and each handle's first declaration is logged once at `info`
 with the owner, reason and database (credentials and query string removed).
 
+A lazily activated local app has no whole-schema step at all: its user cannot
+run `smrt db:migrate`, and activation's runs are limited to tables (#5732).
+`createActivationCoordinator({ provisionsDatabase: true })` says so; the template
+host's `createCookbookApplication` sets it. After a `boot()` that migrated every
+enabled table, the check accepts that handle and its transactions for the build
+registered at that moment (the app's generated registration; a build found only
+by file is not accepted; it must be registered before the coordinator is
+created, and each `boot()` withdraws the previous acceptance first, also from
+transactions already open; concurrent `boot()` calls run one at a time), in this
+process only. Nothing is written, so each
+start boots again. It is refused, as before: before `boot()` or after a failed
+one (including a change a limited run may not make), for another handle on the
+same file or another process, for a different or unstamped build, and without
+the opt-in. SQLite only; the coordinator throws for PostgreSQL, so a deployed
+database still needs `smrt db:migrate`. Tables of models not yet enabled are not
+covered by the acceptance; activation migrates them before publishing them.
+
+What such a database gives up, because no whole-schema run ever happens on it:
+declared retirements are not applied, the removed-package comparison is not made,
+and a change on a build table that does more than add is never applied (boot
+fails with the stop, and this app has no other step that would apply it).
+
 Wait mode is opt-in (#5530) and the default stays fail-fast. For a workload
 that starts while another workload's init container migrates, pass
 `assertDatabaseMigratedForBuild(db, { wait: { timeoutMs, initialDelayMs?, maxDelayMs? } })`
@@ -2391,7 +2414,8 @@ the override and the expected/found values. Other values do not override.
 Whole-schema provisioning is `db:migrate` or `migrateSmrtSchemas`; both record
 success, including an in-sync run. A run limited to `tables` (lazy activation,
 run-time model edits) is not a whole-schema migrate: it skips the package
-comparison and records nothing, and on a build table it may only add (a
+comparison and records nothing (`provisionsDatabase` above accepts a handle
+without making it one), and on a build table it may only add (a
 change whose SQL does more than add is a `build-table` stop; see the CLI's
 `db-migrate-all-or-nothing.md`). `smrt app install/setup/migrate` use the CLI
 migrate path. The local app-runtime's first-run `createSchema` hook and its

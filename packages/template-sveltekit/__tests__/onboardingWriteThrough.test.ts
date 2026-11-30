@@ -25,6 +25,9 @@ import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
 import {
   ObjectRegistry,
   readAiRunCheckpoint,
+  registerBuildSchema,
+  resolveBuildSchema,
+  resolveDatabase,
   toSnakeCase,
 } from '@happyvertical/smrt-core';
 import { resolveManifestPath } from '@happyvertical/smrt-core/manifest/discover-smrt-packages';
@@ -35,6 +38,7 @@ import {
   modelReplacements,
   type SmartObjectManifest,
 } from '@happyvertical/smrt-core/manifest';
+import { ManifestGenerator } from '@happyvertical/smrt-core/scanner';
 import { generateSvelteKitRoutes } from '@happyvertical/smrt-core/vite-plugin';
 import { snapshotObjectRegistryState } from '@happyvertical/smrt-core/testing';
 import type { Profile } from '@happyvertical/smrt-profiles';
@@ -85,6 +89,8 @@ afterEach(async () => {
   release = undefined;
   restoreRegistry?.();
   restoreRegistry = undefined;
+  registerBuildSchema(undefined);
+  vi.unstubAllEnvs();
 });
 
 function event(path: string, method = 'GET', body?: unknown): RequestEvent {
@@ -330,9 +336,30 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
       onError: (error) => errors.push(error),
     },
   };
+  // A packaged app starts in production on an empty data directory, with a
+  // stamped build and no one to run `smrt db:migrate` (#5732). The startup
+  // check is exempt under NODE_ENV=test, so run the whole flow as production.
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('SMRT_ALLOW_UNMIGRATED_START', '');
+  const registerBuild = () => registerBuildSchema(buildManifest);
+  const buildManifest = new ManifestGenerator().generateManifest(
+    [{ filePath: 'src/probe.ts', errors: [], objects: [{
+      name: 'probe', className: 'Probe', collection: 'probes', filePath: 'src/probe.ts',
+      extends: 'SmrtObject', fields: { name: { type: 'text' } }, methods: {},
+      decoratorConfig: { tableName: 'probes' }, packageName: APP,
+    }] }],
+    { packageName: APP },
+  );
+  registerBuild();
   host = createCookbookApplication(hostOptions);
   await host.init();
   db = await host.runtime.database();
+  expect(resolveBuildSchema()?.fingerprint).toBeTruthy();
+  // The health route's own check passes, without a migrate record.
+  expect((await host.runtime.health()).status).toBe('ready');
+  expect(await db.tableExists('_smrt_migrate_runs') ? (await db.query('SELECT * FROM _smrt_migrate_runs')).rows : []).toEqual([]);
+  // Generated routes and collections share this handle, so the check covers them.
+  expect(await resolveDatabase(host.runtime.databaseConfig() as never)).toBe(db);
   const local = await host.runtime.localRuntime();
   const invitation = await local.rotateBootstrapInvitation();
   const owner = await local.claimOwner({
@@ -400,6 +427,9 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
     join(root, 'src/routes/api/customers/+server.ts'),
     join(root, 'customer-route.mjs'),
   );
+  // Importing a late-generated route registers its own build module; a real
+  // bundle registers its one build before the first query.
+  registerBuild();
   // Only Name is filled; the shared form serializes untouched contacts as ''.
   const made = await request('/api/customers', route.POST, {
     name: 'REST Ada',
@@ -409,6 +439,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
   expect(made.status, await made.clone().text()).toBe(201);
   const created = await made.json();
   const itemRoute = await compile(join(root, 'src/routes/api/customers/[id]/+server.ts'), join(root, 'customer-item-route.mjs'));
+  registerBuild();
   const itemRequest = async (method: 'GET' | 'PUT', values?: unknown) => {
     const e = event(`/api/customers/${created.id}`, method, values);
     e.params = { id: created.id };
@@ -630,6 +661,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
         const replayActivation = createActivationCoordinator({
           ...hostOptions.lazyActivation,
           packageName: APP,
+          provisionsDatabase: true,
           db: db!,
           readEnabled: async () => (await createCookbookHostState(
             db!, hostOptions.app!.catalog, hostOptions.app!.cookbook,
