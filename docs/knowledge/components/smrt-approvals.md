@@ -5,10 +5,10 @@ description: "Approval decision gate for the SMRT framework: revision-bound, sin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-10T22:32:35Z"
+  at: "2026-11-20T00:35:42Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:0bacde778f71bde01a3ac42abcfa0970ba95c54bd33368d05ed60dc4bef4054d"
+source_revision: "sha256:128b8b1842dcaa00cdc57006156c27929bd007328f29d50b1ab8e8bd7c599fec"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/approvals/package.json"
@@ -37,6 +37,7 @@ sources:
 
 ## Framework dependencies
 
+- [smrt-app-mcp](/components/smrt-app-mcp.md)
 - [smrt-core](/components/smrt-core.md)
 - [smrt-scanner](/components/smrt-scanner.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)

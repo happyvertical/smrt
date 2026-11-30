@@ -38,12 +38,79 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
   },
   {
     reason:
+      'Tenant read scope of server read routes (runtime REST and the emitted SvelteKit routes), resolved per request from the live registry and the tenancy hooks; a browser has no tenant context to scope by',
+    names: [
+      'isTenantScopedModel',
+      'resolveAnonymousTenantReadScope',
+      'scopeTenantReadOptions',
+    ],
+  },
+  {
+    reason:
+      'The principal a host resolved for the current REST request (#5195): read from the request execution scope of the server handler; a browser serves no request',
+    names: ['RequestPrincipalScopeError', 'getRequestPrincipal'],
+  },
+  {
+    reason:
+      'Request tenancy of server request paths (#5375): the actor rule, the resolver, its decisions and the execution-scope binding every server transport uses; a browser serves no request to resolve',
+    names: [
+      'RequestTenancyError',
+      'RequestTenantConflictError',
+      'TenantPolicyChangedError',
+      'boundTenancyCacheScoped',
+      'boundTenancyEtagDiscriminator',
+      'cachePolicy',
+      'customActionScope',
+      'ensureRequestTenancyInterceptor',
+      'enterRequestTenancy',
+      'enterResolvedTenancy',
+      'etagDiscriminator',
+      'getResolvedTenancy',
+      'listMixedTenancyFamilies',
+      'memberTenancyOf',
+      'principalFromLocals',
+      'readScope',
+      'resolveRequestActor',
+      'resolveRequestTenancy',
+      'resolveStrictModelKey',
+      'resolveTenancyForRequest',
+      'runInRequestTenancy',
+      'runToolInRequestTenancy',
+      'scopeActionOptions',
+      'scopedOptionProperties',
+      'servesTenantScopedRows',
+      'tenancyReadScope',
+      'throwIfRefused',
+      'withResolvedTenancy',
+      'writeGate',
+    ],
+  },
+  {
+    reason:
       'REST server bootstrap (node:http); belongs behind `@happyvertical/smrt-core/generators/rest`. Model packages that import startRestServer from the root are tracked by #3616',
     names: [
       'APIGenerator',
       'computeRuntimeWebManifestHash',
       'createRestServer',
       'startRestServer',
+    ],
+  },
+  {
+    reason:
+      'Guest creates (#5196) are a server-side write path (node:crypto id generation); a browser never inserts rows for a guest',
+    names: [
+      'GuestCreateBodyError',
+      'clientKeyFor',
+      'createGuestCreateLimiter',
+      'defineGuestCreate',
+      'createGuestRuntime',
+      'executeGuestCreate',
+      'guestCreateAdmission',
+      'guestReadThrottle',
+      'guestRowDefaults',
+      'handleGuestCreate',
+      'normalizeClientIdentity',
+      'projectGuestBody',
     ],
   },
   {
@@ -109,7 +176,12 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
   {
     reason:
       'Server half of the runtime (node:http, MCP server); belongs behind `@happyvertical/smrt-core/runtime`. createSmrtClient (fetch) is exported from the browser entry',
-    names: ['SmrtMCPServer', 'createMCPServer', 'createSmrtServer'],
+    names: [
+      'SmrtMCPServer',
+      'SmrtServerConfigError',
+      'createMCPServer',
+      'createSmrtServer',
+    ],
   },
   {
     reason:
@@ -196,6 +268,52 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
     reason:
       'Provider tool-schema preparation sits with the Node-side generators; browsers never send generated tools to a provider (#4872)',
     names: ['toProviderToolSchema'],
+  },
+  {
+    reason:
+      'Shared route authorization decision for the runtime REST handler and generated SvelteKit routes; server-side request policy, not browser code (#5195)',
+    names: [
+      'apiPrincipalFromLocals',
+      'authorize',
+      'foreignRowModel',
+      'isMutatingOperation',
+      'isOperationPublic',
+      'modelRoutePolicy',
+      'RequestPrincipalRefusal',
+      'stripTenantFilters',
+    ],
+  },
+  {
+    reason:
+      'Route-level 429 limits for the runtime REST handler and generated SvelteKit routes; server-side request policy, not browser code (#5198)',
+    names: [
+      'configureRouteLimits',
+      'createRouteLimiter',
+      'DEFAULT_CALLER_KIND_SCALE',
+      'enforceRouteLimits',
+      'getRequestMeterSink',
+      'meterRequest',
+      'refusalOfStatus',
+      'setRequestMeterSink',
+      'getRouteLimiter',
+      'rateLimitedResponse',
+    ],
+  },
+  {
+    reason:
+      'Shared CORS policy for the runtime REST handler and generated SvelteKit routes; server-side request policy, not browser code (#5195)',
+    names: [
+      'applyCorsHeaders',
+      'CORS_ALLOWED_HEADERS',
+      'CORS_ALLOWED_METHODS',
+      'CORS_MAX_AGE',
+      'corsPreflightHeaders',
+      'corsPreflightResponse',
+      'corsResponseHeaders',
+      'isCorsEnabled',
+      'normalizeCorsOrigins',
+      'resolveCorsOrigin',
+    ],
   },
   {
     reason:

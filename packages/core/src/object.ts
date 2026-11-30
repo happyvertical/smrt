@@ -13,6 +13,16 @@ import {
   CHANGE_FEED_WAS_PERSISTED_KEY,
   recordInstanceChange,
 } from './change-feed';
+import {
+  type ChangeFeedOwnerPlan,
+  changeFeedOwnerPlan,
+  changeFeedPlanStoredColumns,
+  changeFeedWriteOwner,
+  noteChangeFeedWriteOwner,
+  rebindChangeFeedWriteRowId,
+  resolveChangeFeedTenantIdFromStoredRow,
+  resolveChangeFeedTenantIdFromWrite,
+} from './change-feed-tenant';
 import type { SmrtClassOptions } from './class';
 import { SmrtClass } from './class';
 import {
@@ -54,7 +64,7 @@ import {
   ValidationError,
 } from './errors';
 import { GeneratedFieldError } from './generated-fields.js';
-import { buildWhere } from './host.js';
+import { buildWhere, NestedTransactionError } from './host.js';
 import type {
   InferenceCapabilityFallbackOption,
   InferenceLatency,
@@ -79,6 +89,10 @@ import {
 } from './native-duckdb';
 import { getBoxedPrimitiveKind, isRawJSON } from './plain-json';
 import { ObjectRegistry } from './registry';
+import {
+  rememberTableNameDerivation,
+  tableNameDerivationIsStale,
+} from './registry/partial-chain';
 import { assertRuntimeTableBindings } from './registry/table-mappings.js';
 import type { RegisteredField, SmrtObjectConstructor } from './registry/types';
 import { isBatchSafeValidator } from './registry/validator';
@@ -86,18 +100,26 @@ import {
   resolveOneToManyInverse,
   resolveRelationshipTargetName,
 } from './relationship-loader';
+import { assertAdoptableStoredRow } from './request-tenancy';
+import {
+  isReservedInstanceField,
+  warnReservedInstanceField,
+} from './reserved-field-names';
 import { postgresRevisionCondition } from './revision-guard';
 import { detectEngine } from './schema/ddl/index';
 import { verifyPersistenceTable } from './schema/table-verifier';
+import { getRowValues, isServiceOptionKey } from './service-options';
 import { getDatabaseSyncDeviceId } from './sync-device';
 import {
   bindSyncRevision,
   compareSyncRevisions,
   deleteSyncRows,
+  existingRowIds,
   lockSyncRowIdentity,
   putSyncTombstone,
   SYNC_TOMBSTONES_TABLE,
   syncRevisionConflict,
+  updateRowsReturning,
   validateSyncRevision,
 } from './sync-tombstones';
 import type { AiRunContext } from './system/ai-run-calls';
@@ -118,6 +140,7 @@ import {
   tableNameFromClass,
   toSnakeCase,
 } from './utils';
+import { WhereClauseError } from './where-keys';
 
 /**
  * Converts a hydration filter key to its column name, PRESERVING a leading
@@ -634,6 +657,19 @@ export interface AiOperationOptions extends AITextCompletionOptions {
 /** See {@link AiOperationOptions.toolUse}. */
 export type AiToolUse = 'required' | 'optional';
 
+/** Text-cast result columns a grouped junction upsert returns for correlation. */
+const STORED_ID_ALIAS = '_smrt_stored_id';
+const STORED_KEY_ALIAS = '_smrt_stored_key_';
+/** A UUID in any letter case (a native UUID column returns it lower-case). */
+const UUID_TEXT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The key field's value when each relationship was cached, per instance. Kept
+ * outside the instance so it adds no own member to every model.
+ */
+const relationshipCacheKeys = new WeakMap<SmrtObject, Map<string, unknown>>();
+
 /** Tag value recorded when `is()` / `evaluate()` ask for a text verdict. */
 const JSON_TEXT_FALLBACK = 'json→text';
 /** Tag value recorded when optional tools are dropped. */
@@ -660,6 +696,67 @@ const JSON_VERDICT_ASK =
   "Does the content meet all the given criteria? Reply with a json object with a single boolean 'result' property";
 const TEXT_VERDICT_ASK =
   'Does the content meet all the given criteria? Answer with the single word yes or no.';
+
+/**
+ * Record, for the change feed, the id and owner of the row a delete statement
+ * removed, captured together at the statement so no later hook can pair the
+ * owner with another id or change it.
+ *
+ * - The owner comes from the statement's returned ownership columns for the
+ *   row whose id matches the bound id (both sides in the engine's canonical
+ *   id form), resolved against the same ownership snapshot the statement used.
+ * - When the statement removed no row under the id and the row is proven
+ *   absent, the provisional owner the feed writer recorded before any model
+ *   hook ran stands (a delete of a row already gone).
+ * - Otherwise the owner is unresolved and nothing is recorded: a failed
+ *   lookup, a row that is still present (the delete was suppressed), or a
+ *   returned row that does not carry an ownership column. None of these may
+ *   become a global entry.
+ *
+ * A class that persists no ownership column keeps the provisional owner.
+ */
+function noteDeletedRowOwner(
+  instance: SmrtObject,
+  context: object,
+  plan: ChangeFeedOwnerPlan,
+  rowId: unknown,
+  removedRow: Record<string, unknown> | undefined,
+  absent: boolean,
+): void {
+  try {
+    const ownerColumns = changeFeedPlanStoredColumns(plan);
+    if (ownerColumns === undefined) {
+      noteChangeFeedWriteOwner(context, undefined, rowId);
+      return;
+    }
+    const provisional = changeFeedWriteOwner(context);
+    if (ownerColumns.length === 0) {
+      noteChangeFeedWriteOwner(
+        context,
+        provisional
+          ? provisional.tenantId
+          : resolveChangeFeedTenantIdFromStoredRow(plan, instance, {}),
+        rowId,
+      );
+      return;
+    }
+    if (removedRow) {
+      noteChangeFeedWriteOwner(
+        context,
+        resolveChangeFeedTenantIdFromStoredRow(plan, instance, removedRow),
+        rowId,
+      );
+      return;
+    }
+    noteChangeFeedWriteOwner(
+      context,
+      absent && provisional ? provisional.tenantId : undefined,
+      rowId,
+    );
+  } catch {
+    noteChangeFeedWriteOwner(context, undefined, rowId);
+  }
+}
 
 /**
  * Base class for all persistent SMRT domain objects.
@@ -693,6 +790,11 @@ const TEXT_VERDICT_ASK =
  * ```
  */
 export class SmrtObject extends SmrtClass {
+  static {
+    Object.defineProperty(SmrtObject, Symbol.for('smrt.frameworkBase'), {
+      value: true,
+    });
+  }
   private _writeThroughDraft: Record<string, unknown> = {};
   private _writeThroughRead: Record<string, unknown> = {};
   private _writingThrough = false;
@@ -743,6 +845,7 @@ export class SmrtObject extends SmrtClass {
       ...link.fields,
       ...Object.keys(link.virtualFields ?? {}),
     ]);
+    const rowValues = getRowValues(this.options);
     for (const name of names) {
       if (Object.getOwnPropertyDescriptor(this, name)) continue;
       Object.defineProperty(this, name, {
@@ -753,9 +856,24 @@ export class SmrtObject extends SmrtClass {
           this._writeThroughDraft[name] = value;
         },
       });
-      if (this.options[name] !== undefined)
-        this._writeThroughDraft[name] = this.options[name];
+      // Same split as `initializePropertiesFromOptions`: on options built by
+      // a collection a service-named option is never row data.
+      const draft =
+        rowValues && isServiceOptionKey(name)
+          ? rowValues[name]
+          : this.options[name];
+      if (draft !== undefined) this._writeThroughDraft[name] = draft;
     }
+  }
+
+  /**
+   * Names of write-through fields with an edit pending: set on this instance
+   * and not yet saved to the linked record. Empty when there are none. Lets an
+   * owning package tell whether a save would write a linked record without
+   * reading framework state.
+   */
+  public getPendingWriteThroughFields(): string[] {
+    return Object.keys(this._writeThroughDraft);
   }
 
   /** Populate inline edits only for an explicitly requested web/display read. */
@@ -1018,6 +1136,21 @@ export class SmrtObject extends SmrtClass {
         : null;
   }
 
+  /**
+   * Resolve this class's merged (inherited) field set before a write takes
+   * its change-feed ownership snapshot: a subtype's own declarations can omit
+   * the owner field its parent declares. One attempt; when it fails the
+   * ownership lookup reports the class as unresolved and the feed records
+   * nothing rather than a global entry.
+   */
+  private async warmChangeFeedOwnerFields(): Promise<void> {
+    try {
+      await ObjectRegistry.getAllFields(this.getResolvedQualifiedName());
+    } catch {
+      // Left unresolved; see above.
+    }
+  }
+
   private normalizeSyncRowId(id: string): string {
     if (
       ObjectRegistry.getConfig(this.getResolvedQualifiedName()).idType ===
@@ -1090,6 +1223,7 @@ export class SmrtObject extends SmrtClass {
     ) {
       ObjectRegistry.register(this.constructor as typeof SmrtObject, {});
     }
+    this._className = this.options._className || this.getResolvedClassName();
   }
 
   private getRegisteredClassInfo() {
@@ -1286,7 +1420,7 @@ export class SmrtObject extends SmrtClass {
     await verifyPersistenceTable(
       this.db,
       this.tableName,
-      this.constructor.name,
+      this.getResolvedClassName(),
       this.getDatabaseEngineHint(),
     );
   }
@@ -1420,11 +1554,23 @@ export class SmrtObject extends SmrtClass {
     // the static type, so there is no static member to key into.
     const writable = this as unknown as Record<string, unknown>;
 
+    // Options built by a collection keep row data and service configuration
+    // apart: an option named like a service (`metrics`, `usage`, ...) is that
+    // service's configuration and nothing else, and the value of a field with
+    // the same name arrives separately. Options passed to `new Model()`
+    // directly have no such split and are read as before.
+    const rowValues = getRowValues(options);
+
     // Apply option values to all fields
     for (const [key, field] of Object.entries(fields)) {
-      if (options[key] !== undefined) {
+      // `options` holds the instance's service options; a field of that name
+      // is never applied onto it.
+      if (isReservedInstanceField(key)) continue;
+      const optionValue =
+        rowValues && isServiceOptionKey(key) ? rowValues[key] : options[key];
+      if (optionValue !== undefined) {
         // Clone value to avoid aliasing (Issue #22)
-        const clonedValue = this.cloneValue(options[key]);
+        const clonedValue = this.cloneValue(optionValue);
 
         // Check if property is writable before setting (Issue #61)
         // Get descriptor from instance or entire prototype chain
@@ -1703,6 +1849,12 @@ export class SmrtObject extends SmrtClass {
 
     for (const field in fields) {
       if (Object.hasOwn(fields, field)) {
+        // `options` is the instance's service options, never row data: a
+        // stored column of that name must not replace them.
+        if (isReservedInstanceField(field)) {
+          skippedCount++;
+          continue;
+        }
         // Check if property is writable before setting (Issue #63)
         // Get descriptor from instance or entire prototype chain
         let descriptor = Object.getOwnPropertyDescriptor(this, field);
@@ -1820,12 +1972,31 @@ export class SmrtObject extends SmrtClass {
         unknown
       > | null;
     }
+    return (await this.readNativeDuckDbRows(filter, 1))[0] ?? null;
+  }
+
+  /** Every matching row, canonicalized exactly as {@link getCanonicalPersistedRow}. */
+  protected async getCanonicalPersistedRows(
+    filter: Record<string, unknown>,
+  ): Promise<Array<Record<string, unknown>>> {
+    if (!this.isNativeDuckDb()) {
+      return (await this.db.list(this.tableName, filter)) as Array<
+        Record<string, unknown>
+      >;
+    }
+    return await this.readNativeDuckDbRows(filter);
+  }
+
+  private async readNativeDuckDbRows(
+    filter: Record<string, unknown>,
+    limit?: number,
+  ): Promise<Array<Record<string, unknown>>> {
     const schema =
       ObjectRegistry.getSchema(this.getResolvedQualifiedName()) ??
       ObjectRegistry.getSchema(this.getResolvedClassName());
     const quote = (identifier: string) =>
       `"${identifier.replaceAll('"', '""')}"`;
-    if (Object.keys(filter).length === 0) return null;
+    if (Object.keys(filter).length === 0) return [];
     for (const fieldName of Object.keys(filter)) {
       const [, rawColumnName] =
         fieldName.match(/^(.*?)(?:\s+(?:not in|in|like|>=|<=|!=|>|<|=))?$/i) ??
@@ -1839,7 +2010,7 @@ export class SmrtObject extends SmrtClass {
       }
     }
     const { sql: whereSql, values } = buildWhere(filter, 1, 'duckdb');
-    const readSql = `SELECT * FROM ${quote(this.tableName)} ${whereSql} LIMIT 1`;
+    const readSql = `SELECT * FROM ${quote(this.tableName)} ${whereSql}${limit === undefined ? '' : ` LIMIT ${limit}`}`;
     const described = await this.db.query(`DESCRIBE ${readSql}`, ...values);
     const uuidColumns = described.rows
       .filter((column) => String(column.column_type).toUpperCase() === 'UUID')
@@ -1855,7 +2026,7 @@ export class SmrtObject extends SmrtClass {
             })
             .join(', ')}) FROM (${readSql}) AS ${alias}`;
     const { rows } = await this.db.query(sql, ...values);
-    return rows[0] ?? null;
+    return rows;
   }
 
   /**
@@ -1908,6 +2079,11 @@ export class SmrtObject extends SmrtClass {
    * Gets the database table name for this object
    */
   get tableName() {
+    // A name derived from a chain whose parent was not yet registered is
+    // derived again once the registry has changed.
+    if (this._tableName && tableNameDerivationIsStale(this)) {
+      this._tableName = undefined as unknown as string;
+    }
     assertRuntimeTableBindings({
       qualifiedName: this.getResolvedQualifiedName(),
       tableName: this._tableName,
@@ -1947,6 +2123,7 @@ export class SmrtObject extends SmrtClass {
         this._tableName =
           ownSchema?.tableName || tableNameFromClass(this.constructor);
       }
+      rememberTableNameDerivation(this, ObjectRegistry.getClass(qualifiedName));
     }
     return this._tableName;
   }
@@ -1989,8 +2166,16 @@ export class SmrtObject extends SmrtClass {
     }
 
     // Add current instance values to the fields
-    // Use getPropertyValue to unwrap Field instances
+    // Use getPropertyValue to unwrap Field instances. A field named `options`
+    // has no value here: that property is the instance's service options.
     for (const key in fields) {
+      if (isReservedInstanceField(key)) {
+        warnReservedInstanceField(
+          this.constructor,
+          this.getResolvedQualifiedName(),
+        );
+        continue;
+      }
       fields[key].value = this.getPropertyValue(key);
     }
 
@@ -2136,6 +2321,11 @@ export class SmrtObject extends SmrtClass {
     // All schema fields are in the manifest from AST scanning
     // Dynamic properties added at runtime are intentionally excluded (not part of schema)
     for (const key of registeredFields.keys()) {
+      if (isReservedInstanceField(key))
+        warnReservedInstanceField(
+          this.constructor,
+          this.getResolvedQualifiedName(),
+        );
       // Skip private properties, methods, and already-handled core fields
       if (
         key.startsWith('_') ||
@@ -2569,29 +2759,41 @@ export class SmrtObject extends SmrtClass {
       // These are subclass-declared fields, not members of the base type, so
       // read them through an indexable view of `this`.
       const self = this as unknown as Record<string, unknown>;
-      let sourceField: string | null = null;
-
-      if (self.name) {
-        sourceField = String(self.name);
-      } else if (self.title) {
-        sourceField = String(self.title);
-      } else if (self.label) {
-        sourceField = String(self.label);
-      } else if (this.id) {
-        // Final fallback: use ID
-        sourceField = String(this.id);
-      }
-
-      if (sourceField) {
-        // Generate slug from source field
-        this.slug = sourceField
+      const slugify = (value: string) =>
+        value
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/(^-|-$)/g, '');
+
+      // A candidate whose slug is empty (no ASCII letters or digits) is
+      // skipped so the next candidate, and finally the id, supplies the slug.
+      // Each property is read only when every earlier candidate failed, so a
+      // lower-priority getter is never evaluated while a higher one succeeds.
+      let derived: string | null = null;
+      let source: string | null = null;
+      for (const key of ['name', 'title', 'label'] as const) {
+        const candidate = self[key];
+        if (!candidate) continue;
+        const slug = slugify(String(candidate));
+        if (slug) {
+          derived = slug;
+          source = String(candidate);
+          break;
+        }
+      }
+
+      if (derived) {
+        this.slug = derived;
         // Only a human value can collide with a different record; an
-        // id-derived slug is as unique as the id.
-        this._derivedSlug = sourceField === String(this.id) ? null : this.slug;
+        // id-derived slug is as unique as the id (a source equal to the id
+        // counts as id-derived, as it always has).
+        this._derivedSlug = source === String(this.id) ? null : derived;
         this._derivedSlugBase = this._derivedSlug;
+      } else if (this.id) {
+        // Final fallback: use ID
+        this.slug = slugify(String(this.id)) || String(this.id);
+        this._derivedSlug = null;
+        this._derivedSlugBase = null;
       }
     }
 
@@ -2684,7 +2886,17 @@ export class SmrtObject extends SmrtClass {
     for (const [key, value] of Object.entries(
       resolved as Record<string, unknown>,
     )) {
-      columnFilter[toFilterColumnName(key)] = value;
+      const columnKey = toFilterColumnName(key);
+      // Same rule as collection reads: two keys for one column would leave
+      // whichever came last, so the filter is refused instead.
+      if (Object.hasOwn(columnFilter, columnKey)) {
+        throw new WhereClauseError(
+          `Invalid hydration filter: more than one key filters '${columnKey}'.`,
+          'INVALID_WHERE_CLAUSE',
+          { column: columnKey },
+        );
+      }
+      columnFilter[columnKey] = value;
     }
     return columnFilter;
   }
@@ -2813,14 +3025,33 @@ export class SmrtObject extends SmrtClass {
    * @internal
    */
   public supportsJunctionBatch(): boolean {
+    return this.supportsBatchLifecycle(false);
+  }
+
+  /**
+   * Whether this object's whole persistence lifecycle is the framework's own,
+   * so `SmrtCollection.createMany` may insert it in a batch. Unlike a junction
+   * replacement, a create batch may be single-table-inheritance, insert-only, or
+   * the target of other models' references: none of those change an INSERT.
+   * @internal
+   */
+  public supportsBatchCreate(): boolean {
+    return this.supportsBatchLifecycle(true);
+  }
+
+  private supportsBatchLifecycle(forCreate: boolean): boolean {
     if (!SmrtObject.hasBaseJunctionLifecycle(this)) return false;
     const name = this.getResolvedQualifiedName();
     if (
-      ObjectRegistry.getTableStrategy(name) === 'sti' ||
-      this._insertOnly ||
+      (!forCreate &&
+        (ObjectRegistry.getTableStrategy(name) === 'sti' ||
+          this._insertOnly ||
+          buildCascadePlan(ObjectRegistry, name).references.length > 0)) ||
       !GlobalInterceptors.supportsBulkMutation(this.getResolvedClassName()) ||
-      buildCascadePlan(ObjectRegistry, name).references.length > 0 ||
-      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedQualifiedName())
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedQualifiedName()) ||
+      (forCreate &&
+        Object.keys(ObjectRegistry.getConfig(name).writeThrough ?? {}).length >
+          0)
     )
       return false;
     const config = this.getRegisteredClassInfo()?.config;
@@ -2934,6 +3165,15 @@ export class SmrtObject extends SmrtClass {
     const ownershipUncovered = [...ownershipColumns].some(
       (column) => columns.includes(column) && !conflict.includes(column),
     );
+    // After the upsert each stored row is matched to its input by conflict
+    // key, compared as the database's own text form of the value. That is
+    // exact only for text and integer keys; any other key type (a date, a
+    // boolean, a decimal, JSON) takes the per-item path before anything is
+    // written, instead of risking a wrong or missed match.
+    const textCorrelatable = (value: unknown) =>
+      typeof value === 'string' ||
+      typeof value === 'bigint' ||
+      (typeof value === 'number' && Number.isSafeInteger(value));
     if (
       ownershipUncovered ||
       columns.length * added.length > 900 ||
@@ -2942,7 +3182,8 @@ export class SmrtObject extends SmrtClass {
           entry.writePlan.type !== 'upsert' ||
           JSON.stringify(Object.keys(entry.data)) !== JSON.stringify(columns) ||
           JSON.stringify(entry.conflictColumns) !== JSON.stringify(conflict) ||
-          conflict.some((key) => entry.data[key] == null)
+          conflict.some((key) => entry.data[key] == null) ||
+          conflict.some((key) => !textCorrelatable(entry.data[key]))
         )
           return true;
         const identity = JSON.stringify(conflict.map((key) => entry.data[key]));
@@ -3004,9 +3245,10 @@ export class SmrtObject extends SmrtClass {
         return false;
     }
     const deletions: BulkMutationEntry[] = [];
+    if (removed.length > 0) await first.warmChangeFeedOwnerFields();
     for (const instance of removed) {
       const context = createInterceptorContext(
-        instance.constructor.name,
+        instance.getResolvedClassName(),
         'delete',
         undefined,
         undefined,
@@ -3035,16 +3277,53 @@ export class SmrtObject extends SmrtClass {
             ids,
           });
           const model = first.getResolvedQualifiedName();
-          await deleteSyncRows(
+          // The change feed attributes each tombstone to the owner its row
+          // had when this statement removed it, not to the instance fields.
+          // One ownership snapshot serves the statement and the attribution.
+          const plan = changeFeedOwnerPlan(first);
+          const ownerColumns = changeFeedPlanStoredColumns(plan);
+          const { owners } = await deleteSyncRows(
             db,
             {
               tableName: first.tableName,
               model,
               tenantColumn: ObjectRegistry.getOwnershipTenantColumn(model),
+              ownerColumns: ownerColumns ?? [],
             },
             { 'id in': ids },
             (affected) => recordCascadeWrite(db, { affected }),
           );
+          const removedRows = new Map(
+            (owners ?? []).map(({ id, columns }) => [
+              first.normalizeSyncRowId(id),
+              columns,
+            ]),
+          );
+          // A bound id the statement did not remove counts as absent only
+          // when no row is stored under it.
+          const unmatched = ids.filter(
+            (id) => !removedRows.has(first.normalizeSyncRowId(id)),
+          );
+          const present =
+            ownerColumns && ownerColumns.length > 0 && unmatched.length > 0
+              ? new Set(
+                  (await existingRowIds(db, first.tableName, unmatched)).map(
+                    (id) => first.normalizeSyncRowId(id),
+                  ),
+                )
+              : new Set<string>();
+          deletions.forEach(({ instance, context }, index) => {
+            const rowId = ids[index];
+            const key = first.normalizeSyncRowId(rowId);
+            noteDeletedRowOwner(
+              instance,
+              context,
+              plan,
+              rowId,
+              removedRows.get(key),
+              !present.has(key),
+            );
+          });
           return result;
         },
         true,
@@ -3086,7 +3365,14 @@ export class SmrtObject extends SmrtClass {
         )
         .map((column) => `${quote(column)} = excluded.${quote(column)}`)
         .join(', ');
-      const sql = `INSERT INTO ${quote(first.tableName)} (${columns.map(quote).join(', ')}) VALUES ${tuples.join(', ')} ON CONFLICT (${conflict.map(quote).join(', ')}) DO UPDATE SET ${updates} RETURNING *`;
+      const sql = `INSERT INTO ${quote(first.tableName)} (${columns.map(quote).join(', ')}) VALUES ${tuples.join(', ')} ON CONFLICT (${conflict.map(quote).join(', ')}) DO UPDATE SET ${updates} RETURNING *, ${[
+        `CAST(${quote('id')} AS VARCHAR) AS ${quote(STORED_ID_ALIAS)}`,
+        ...conflict.map(
+          (column, index) =>
+            `CAST(${quote(column)} AS VARCHAR) AS ${quote(`${STORED_KEY_ALIAS}${index}`)}`,
+        ),
+      ].join(', ')}`;
+      let storedRows: Array<Record<string, unknown>> = [];
       await ErrorUtils.withRetry(
         async () => {
           try {
@@ -3095,6 +3381,7 @@ export class SmrtObject extends SmrtClass {
               isEmbeddedDatabase(first.db),
               async (db) => {
                 const { rows } = await db.query(sql, ...values);
+                storedRows = rows;
                 const tracked = rows.find(
                   (row) => row._sync_origin_device_id != null,
                 );
@@ -3105,8 +3392,9 @@ export class SmrtObject extends SmrtClass {
                     'smrt: tracked junction conflict aborted the caller transaction',
                   );
                 }
+                const trackedId = tracked[STORED_ID_ALIAS];
                 throw first.trackedIdentityWriteError(
-                  typeof tracked.id === 'string' ? tracked.id : undefined,
+                  typeof trackedId === 'string' ? trackedId : undefined,
                 );
               },
               duck,
@@ -3121,6 +3409,62 @@ export class SmrtObject extends SmrtClass {
         3,
         500,
       );
+      // A concurrent writer can commit an item's natural key between the probe
+      // and the upsert; the upsert then updated that stored row and the
+      // proposed id never existed. Correlate each returned row with its input
+      // by conflict key and adopt the stored id before completion, so hooks,
+      // interceptors and the change feed name the row that is in the table
+      // (and record an update, not a create, for a row that already existed).
+      // Keys compare exactly as the database stores them (case-sensitive text,
+      // integers in their text form); the only folding is a UUID's letter case
+      // on engines with a native UUID type, which returns it canonical. Ids
+      // and keys are read from text casts in the statement, so a native
+      // DuckDB UUID is a string here too. Nothing is adopted unless every
+      // input matches exactly one returned row and no two inputs share one.
+      const foldsUuidCase = engine === 'postgres' || engine === 'duckdb';
+      const keyText = (value: unknown) => {
+        const text = String(value);
+        return foldsUuidCase && UUID_TEXT.test(text)
+          ? text.toLowerCase()
+          : text;
+      };
+      const storedByKey = new Map<string, Record<string, unknown> | null>();
+      for (const row of storedRows) {
+        const key = JSON.stringify(
+          conflict.map((_, index) =>
+            keyText(row[`${STORED_KEY_ALIAS}${index}`]),
+          ),
+        );
+        // A key returned twice cannot name one row: mark it unusable.
+        storedByKey.set(key, storedByKey.has(key) ? null : row);
+      }
+      const matches = prepared.map(({ data }) =>
+        storedByKey.get(
+          JSON.stringify(conflict.map((column) => keyText(data[column]))),
+        ),
+      );
+      const oneToOne =
+        storedRows.length === added.length &&
+        matches.every(
+          (row) => row != null && typeof row[STORED_ID_ALIAS] === 'string',
+        ) &&
+        new Set(matches).size === matches.length;
+      for (let i = 0; oneToOne && i < added.length; i++) {
+        const storedId = matches[i]?.[STORED_ID_ALIAS] as string;
+        if (
+          first.normalizeSyncRowId(storedId) !==
+          first.normalizeSyncRowId(String(added[i].id))
+        ) {
+          added[i].id = storedId;
+          const context = prepared[i].interceptorContext;
+          // The upsert wrote the stored row, not the id prepareSave bound.
+          rebindChangeFeedWriteRowId(context, storedId);
+          context.metadata = {
+            ...context.metadata,
+            [CHANGE_FEED_WAS_PERSISTED_KEY]: true,
+          };
+        }
+      }
       const completions: BulkMutationEntry[] = [];
       for (let i = 0; i < added.length; i++) {
         await added[i].completeSave(prepared[i].interceptorContext, false);
@@ -3131,6 +3475,343 @@ export class SmrtObject extends SmrtClass {
       }
       await GlobalInterceptors.executeBulkAfter('afterSave', completions);
     }
+    return true;
+  }
+
+  /**
+   * Insert brand-new objects of one table as a batch (`createMany`). Returns
+   * false when nothing was persisted and the caller must create them one at a
+   * time: an ineligible lifecycle, a validation or preparation failure (the
+   * per-record path then raises the exact same error), or any collision with a
+   * stored row, a sync tombstone or another object in the batch (the per-record
+   * path owns adoption and derived-slug renumbering).
+   *
+   * Preparation, the multi-row `INSERT` and the probes run in one transaction
+   * joined to the caller's; completion (generated-value read-back, cache
+   * invalidation, `afterSave` interceptors and the change feed) then runs once
+   * for the batch, as `save()` runs it after its own write.
+   * @internal
+   */
+  public static async tryCreateBatch(
+    instances: SmrtObject[],
+  ): Promise<boolean> {
+    const first = instances[0];
+    if (!first) return true;
+    const lifecycle = new Map<unknown, boolean>();
+    for (const item of instances) {
+      let supported = lifecycle.get(item.constructor);
+      if (supported === undefined) {
+        supported = item.supportsBatchCreate();
+        lifecycle.set(item.constructor, supported);
+      }
+      if (
+        !supported ||
+        item.db !== first.db ||
+        item.tableName !== first.tableName ||
+        item._persisted ||
+        item._adoptNaturalKey ||
+        Object.keys(item._writeThroughDraft).length > 0
+      )
+        return false;
+    }
+    if (first.getDatabaseEngineHint() === 'json') return false;
+    if (isJsonAdapterHandle(first.db) || !first.db.transaction) return false;
+    const duck = first.isNativeDuckDb();
+    if (duck && !first.isPositivelyNativeDuckDb()) return false;
+    const engine = usesPostgresDialect(first.db)
+      ? 'postgres'
+      : duck
+        ? 'duckdb'
+        : detectEngine(first.db.url ?? '', first.getDatabaseEngineHint());
+    if (!['sqlite', 'duckdb', 'postgres'].includes(engine)) return false;
+    if (ObjectRegistry.getConflictPredicate(first.getResolvedQualifiedName()))
+      return false;
+
+    const prepared: Array<Awaited<ReturnType<SmrtObject['prepareSave']>>> = [];
+    try {
+      for (const item of instances)
+        prepared.push(await item.prepareSave(undefined));
+    } catch {
+      return false;
+    }
+    // Consent is mutable global state; a preparation hook cannot silently
+    // introduce an unapproved interceptor before the persistence boundary.
+    if (!GlobalInterceptors.supportsBulkMutation(first.getResolvedClassName()))
+      return false;
+
+    const conflict = prepared[0].conflictColumns;
+    const ids = new Set<string>();
+    const identities = new Set<string>();
+    for (const entry of prepared) {
+      if (
+        entry.writePlan.type !== 'upsert' ||
+        typeof entry.data.id !== 'string' ||
+        !entry.data.id ||
+        JSON.stringify(entry.conflictColumns) !== JSON.stringify(conflict) ||
+        conflict.some((column) => !Object.hasOwn(entry.data, column))
+      )
+        return false;
+      const id = entry.data.id.toLowerCase();
+      const identity = JSON.stringify(
+        conflict.map((column) => entry.data[column] ?? null),
+      );
+      if (ids.has(id) || (conflict.length > 0 && identities.has(identity)))
+        return false;
+      ids.add(id);
+      identities.add(identity);
+    }
+
+    const quote = (identifier: string) =>
+      `"${identifier.replaceAll('"', '""')}"`;
+    const bindValue = (value: unknown): unknown =>
+      value instanceof Date
+        ? value.toISOString()
+        : value === undefined
+          ? null
+          : value !== null && typeof value === 'object'
+            ? JSON.stringify(value)
+            : typeof value === 'boolean' && engine === 'sqlite'
+              ? Number(value)
+              : value;
+    const placeholder = (values: unknown[]) =>
+      engine === 'postgres' ? `$${values.length}` : '?';
+    const tracksIdentity = (item: SmrtObject) =>
+      item._explicitId === true && !item._persisted;
+    const syncIds = instances
+      .filter(tracksIdentity)
+      .map((item) => first.normalizeSyncRowId(item.id as string));
+
+    // Columns group rows: a statement inserts one column list.
+    const groups = new Map<string, Array<Record<string, unknown>>>();
+    for (const { data } of prepared) {
+      const columns = Object.keys(data).sort();
+      const key = JSON.stringify(columns);
+      const rows = groups.get(key) ?? [];
+      rows.push(Object.fromEntries(columns.map((c) => [c, data[c]])));
+      groups.set(key, rows);
+    }
+
+    type Outcome = 'inserted' | 'fallback';
+    const write = async (tx: DatabaseInterface): Promise<Outcome> => {
+      if (engine === 'postgres' && syncIds.length > 0) {
+        // The per-row path takes this lock before its write; take them all in
+        // one ordered statement so concurrent loaders cannot deadlock.
+        const keys = syncIds
+          .map((id) =>
+            JSON.stringify([SYNC_TOMBSTONES_TABLE, first.tableName, id]),
+          )
+          .sort();
+        for (let at = 0; at < keys.length; at += 500) {
+          const chunk = keys.slice(at, at + 500);
+          await tx.query(
+            `SELECT pg_advisory_xact_lock(hashtextextended(k, 0)) FROM (VALUES ${chunk
+              .map((_, i) => `($${i + 1}::text)`)
+              .join(', ')}) AS v(k) ORDER BY k`,
+            ...chunk,
+          );
+        }
+      }
+      for (let at = 0; at < syncIds.length; at += 500) {
+        const chunk = syncIds.slice(at, at + 500);
+        const values: unknown[] = [first.tableName];
+        const marks = chunk.map((id) => {
+          values.push(id);
+          return placeholder(values);
+        });
+        const found = await tx.query(
+          `SELECT row_id FROM ${quote(SYNC_TOMBSTONES_TABLE)} WHERE table_name = ${engine === 'postgres' ? '$1' : '?'} AND row_id IN (${marks.join(', ')})`,
+          ...values,
+        );
+        if (found.rows.length > 0) return 'fallback';
+      }
+      // One probe per chunk finds every row the per-record path would adopt,
+      // collide with or renumber a derived slug around.
+      for (let at = 0; at < prepared.length; at += 200) {
+        const chunk = prepared.slice(at, at + 200);
+        const values: unknown[] = [];
+        const idMarks = chunk.map(({ data }) => {
+          values.push(bindValue(data.id));
+          return placeholder(values);
+        });
+        const clauses = [`${quote('id')} IN (${idMarks.join(', ')})`];
+        if (conflict.length > 0) {
+          for (const { data } of chunk) {
+            clauses.push(
+              `(${conflict
+                .map((column) => {
+                  const value = data[column];
+                  if (value === null || value === undefined)
+                    return `${quote(column)} IS NULL`;
+                  values.push(bindValue(value));
+                  return `${quote(column)} = ${placeholder(values)}`;
+                })
+                .join(' AND ')})`,
+            );
+          }
+        }
+        const existing = await tx.query(
+          `SELECT ${quote('id')} FROM ${quote(first.tableName)} WHERE ${clauses.join(' OR ')} LIMIT 1`,
+          ...values,
+        );
+        if (existing.rows.length > 0) return 'fallback';
+      }
+      const insertRows = async (target: DatabaseInterface) => {
+        for (const rows of groups.values()) {
+          const perRow = Object.keys(rows[0]).length || 1;
+          const size = Math.max(1, Math.floor(8000 / perRow));
+          for (let at = 0; at < rows.length; at += size) {
+            await ErrorUtils.withRetry(
+              async () => {
+                try {
+                  await target.insert(
+                    first.tableName,
+                    rows.slice(at, at + size),
+                  );
+                } catch (error) {
+                  throw first.toTypedWriteError(
+                    error,
+                    `INSERT INTO ${first.tableName}`,
+                  );
+                }
+              },
+              3,
+              500,
+            );
+          }
+        }
+      };
+      // A concurrent loader can commit the same natural key between the probe
+      // and this INSERT. PostgreSQL aborts the whole transaction on the
+      // violation, so the writes run in a savepoint: on a unique violation the
+      // savepoint rolls back and the per-record path adopts the winner's row
+      // exactly as create() does. Handles without savepoints keep the
+      // fail-closed error (their writers are serialized, so there is no race).
+      let entered = false;
+      try {
+        if (tx.transaction) {
+          await tx.transaction(async (savepoint) => {
+            entered = true;
+            await insertRows(savepoint);
+          });
+        } else {
+          await insertRows(tx);
+        }
+      } catch (error) {
+        if (!entered && error instanceof NestedTransactionError)
+          await insertRows(tx);
+        else if (
+          error instanceof ValidationError &&
+          error.code === 'VALIDATION_UNIQUE_CONSTRAINT' &&
+          entered
+        )
+          return 'fallback';
+        else throw error;
+      }
+      if (isPostgresDatabase(tx)) {
+        // A concurrent ordinary delete may finish while an INSERT is blocked.
+        for (let at = 0; at < syncIds.length; at += 500) {
+          const chunk = syncIds.slice(at, at + 500);
+          const values: unknown[] = [first.tableName];
+          const marks = chunk.map((id) => {
+            values.push(id);
+            return placeholder(values);
+          });
+          const found = await tx.query(
+            `SELECT row_id FROM ${quote(SYNC_TOMBSTONES_TABLE)} WHERE table_name = $1 AND row_id IN (${marks.join(', ')})`,
+            ...values,
+          );
+          if (found.rows.length > 0)
+            throw syncRevisionConflict(String(found.rows[0].row_id));
+        }
+      }
+      return 'inserted';
+    };
+    // Read-back, completion and the change feed run in the insert's
+    // transaction, so a failure there rolls the whole batch back. Instances are
+    // bound to that transaction's handle for the duration, as withDatabase()
+    // binds one.
+    const complete = async () => {
+      // One read-back per batch supplies database-generated and calculated
+      // values, for the instances whose class declares any.
+      const reloaded = new Set<SmrtObject>();
+      // Databases canonicalize UUID text (lower case), so match case-blind.
+      const byId = new Map<string, SmrtObject>();
+      for (const item of instances) {
+        if (item.getRegisteredClassInfo()?.generatedFields)
+          byId.set(String(item.id).toLowerCase(), item);
+      }
+      const all = [...byId.values()].map((item) => String(item.id));
+      for (let at = 0; at < all.length; at += 500) {
+        const filter = await first.interceptGetFilter({
+          'id in': all.slice(at, at + 500),
+        });
+        for (const row of await first.getCanonicalPersistedRows(filter)) {
+          const item = byId.get(String(row.id).toLowerCase());
+          if (!item) continue;
+          await item.loadDataFromDb(row);
+          reloaded.add(item);
+        }
+      }
+      const completions: BulkMutationEntry[] = [];
+      for (let i = 0; i < instances.length; i++) {
+        await instances[i].completeSave(
+          prepared[i].interceptorContext,
+          false,
+          reloaded.has(instances[i]),
+        );
+        completions.push({
+          instance: instances[i],
+          context: prepared[i].interceptorContext,
+        });
+      }
+      await GlobalInterceptors.executeBulkAfter('afterSave', completions);
+    };
+    const insertAndComplete = async (
+      tx: DatabaseInterface,
+    ): Promise<Outcome> => {
+      if ((await write(tx)) === 'fallback') return 'fallback';
+      if (tx === first.db) {
+        await complete();
+        return 'inserted';
+      }
+      const previous = instances.map((item) => [item._db, item.options.db]);
+      try {
+        await first.withDatabase(tx, async () => {
+          for (const item of instances) {
+            item._db = tx;
+            item.options.db = tx;
+          }
+          await complete();
+        });
+      } catch (error) {
+        for (const item of instances) item._persisted = false;
+        throw error;
+      } finally {
+        instances.forEach((item, i) => {
+          item._db = previous[i][0] as DatabaseInterface;
+          item.options.db = previous[i][1] as DatabaseInterface;
+        });
+      }
+      return 'inserted';
+    };
+    const embedded = usesEmbeddedRevisionFallback(first.db);
+    let outcome: Outcome;
+    if (embedded && isKnownDatabaseTransaction(first.db)) {
+      outcome = await withEmbeddedWriteQueue(first.db, true, () =>
+        insertAndComplete(first.db),
+      );
+    } else {
+      outcome = await withEmbeddedWriteTransaction(
+        first.db,
+        isEmbeddedDatabase(first.db),
+        insertAndComplete,
+        embedded,
+      );
+    }
+    if (outcome === 'fallback') return false;
+    // Completion invalidated through the transaction handle; the root handle's
+    // cached reads must go too.
+    first.invalidateCollectionReadCache();
     return true;
   }
 
@@ -3427,12 +4108,30 @@ export class SmrtObject extends SmrtClass {
       conflictColumns,
     );
 
+    // The change feed records this write under the owner the persisted row
+    // carries, which a `transformJSON()` hook may set without the field.
+    await this.warmChangeFeedOwnerFields();
+    try {
+      noteChangeFeedWriteOwner(
+        interceptorContext,
+        resolveChangeFeedTenantIdFromWrite(
+          changeFeedOwnerPlan(this),
+          this,
+          data,
+        ),
+        data.id,
+      );
+    } catch {
+      noteChangeFeedWriteOwner(interceptorContext, undefined, data.id);
+    }
+
     return { interceptorContext, data, writePlan, conflictColumns };
   }
 
   private async completeSave(
     interceptorContext: BulkMutationEntry['context'],
     runInterceptors = true,
+    alreadyReloaded = false,
   ): Promise<void> {
     const className = this.getResolvedClassName();
     // The row now exists, so any further save() must update it by primary
@@ -3440,7 +4139,8 @@ export class SmrtObject extends SmrtClass {
     this._persisted = true;
 
     if (this.getRegisteredClassInfo()?.generatedFields) {
-      await this.loadFromId();
+      // A create batch reads every generated row back in one statement.
+      if (!alreadyReloaded) await this.loadFromId();
       this.captureGeneratedValues();
     }
 
@@ -3839,6 +4539,8 @@ export class SmrtObject extends SmrtClass {
       this._syncMetadata = syncMetadata;
       if (adopted.id) {
         this.id = adopted.id;
+        // The statement wrote the adopted row, not the id prepareSave bound.
+        rebindChangeFeedWriteRowId(interceptorContext, adopted.id);
         if (adopted.createdAt != null) {
           const createdAt = new Date(adopted.createdAt as string | Date);
           if (!Number.isNaN(createdAt.getTime())) this.created_at = createdAt;
@@ -3933,8 +4635,19 @@ export class SmrtObject extends SmrtClass {
         ),
       }),
     };
-    let result: Awaited<ReturnType<typeof this.db.update>> | undefined;
+    let result: { affected: number } | undefined;
     let revisionMatched = true;
+    // The claim changes only revision columns, so its feed entry belongs to
+    // the owner the stored row has, never to an owner field changed in memory.
+    let storedOwner:
+      | { tenantId: string | null | undefined; rowId: string | null }
+      | undefined;
+    await this.warmChangeFeedOwnerFields();
+    // One ownership snapshot serves the statement and the attribution.
+    const ownerPlan = changeFeedOwnerPlan(this);
+    const ownerColumns = changeFeedPlanStoredColumns(ownerPlan);
+    const claimedRowId =
+      typeof this.id === 'string' && this.id ? this.id : null;
     const useEmbeddedRevisionFallback = usesEmbeddedRevisionFallback(this.db);
     await withEmbeddedWriteQueue(
       this.db,
@@ -3962,16 +4675,43 @@ export class SmrtObject extends SmrtClass {
             revisionMatched = false;
             return;
           }
-        }
-        if (!useEmbeddedRevisionFallback) {
-          result = await this.db.update(
-            this.tableName,
-            this.guardedWriteFilter(
-              { id: this.id, ...this.revisionPredicate(expectedUpdatedAt) },
-              writeGuard,
+          storedOwner = {
+            tenantId: resolveChangeFeedTenantIdFromStoredRow(
+              ownerPlan,
+              this,
+              current,
             ),
+            rowId: claimedRowId,
+          };
+        }
+        const filter = this.guardedWriteFilter(
+          { id: this.id, ...this.revisionPredicate(expectedUpdatedAt) },
+          writeGuard,
+        );
+        if (!useEmbeddedRevisionFallback && isJsonAdapterHandle(this.db)) {
+          result = await this.db.update(this.tableName, filter, updates);
+        } else if (!useEmbeddedRevisionFallback) {
+          // One statement returns the claimed row's owner columns: no
+          // separate read can see another row version or abort a
+          // caller-managed transaction.
+          const claimed = await updateRowsReturning(
+            this.db,
+            this.tableName,
+            filter,
             updates,
+            ownerColumns ?? [],
           );
+          result = claimed;
+          storedOwner = {
+            tenantId: claimed.rows[0]
+              ? resolveChangeFeedTenantIdFromStoredRow(
+                  ownerPlan,
+                  this,
+                  claimed.rows[0],
+                )
+              : undefined,
+            rowId: claimedRowId,
+          };
         } else if (this.isPositivelyNativeDuckDb()) {
           // Native DuckDB rewrites a row whose indexed column is assigned, even
           // unchanged, and a referenced parent then refuses it (#3737). The
@@ -3999,7 +4739,7 @@ export class SmrtObject extends SmrtClass {
     // claimRevision intentionally skips domain afterSave hooks, but the public
     // row revision still changed and must remain visible to ETags, delta pull,
     // and SSE. When transaction-bound this feed row shares the transaction.
-    await recordInstanceChange(this, 'update');
+    await recordInstanceChange(this, 'update', storedOwner);
     return this;
   }
 
@@ -4014,6 +4754,7 @@ export class SmrtObject extends SmrtClass {
   ): Promise<void> {
     await this.loadDataFromDb(durableRow);
     this.invalidateCollectionReadCache();
+    await this.warmChangeFeedOwnerFields();
     const context = createInterceptorContext(
       this.getResolvedClassName(),
       'save',
@@ -4203,8 +4944,19 @@ export class SmrtObject extends SmrtClass {
 
     const idConflict =
       conflictColumns.length === 1 && conflictColumns[0] === 'id';
+    // A new object whose id collides with a stored row updates that row only
+    // when both have the same owner on every ownership column (an owner the
+    // save leaves unset counts as NULL), exactly as a natural-key adoption.
+    // A different owner is refused with TenantIsolationError, never
+    // rewritten.
     if (!this._persisted && idConflict && postgres) {
       if (!(await this.insertIfAbsent(data, conflictColumns, true))) {
+        const current = await this.readNaturalKeyRow({ id: data.id });
+        if (current) {
+          this.assertSameNaturalKeyOwner(data, current, conflictColumns, {
+            id: data.id,
+          });
+        }
         throw this.trackedIdentityWriteError(data.id);
       }
       return;
@@ -4215,6 +4967,11 @@ export class SmrtObject extends SmrtClass {
         !conflictColumns.every((column) => data[column] !== undefined))
     ) {
       const current = await this.readNaturalKeyRow({ id: data.id });
+      if (current && idConflict) {
+        this.assertSameNaturalKeyOwner(data, current, conflictColumns, {
+          id: data.id,
+        });
+      }
       if (current?._sync_origin_device_id != null) {
         throw this.trackedIdentityWriteError(data.id);
       }
@@ -4456,6 +5213,8 @@ export class SmrtObject extends SmrtClass {
     // The writer's own invalid-state refusal is not a database failure.
     if (error instanceof RuntimeError && error.code === 'RUNTIME_INVALID_STATE')
       return error;
+    // An owner refusal is a tenant boundary, not a database failure.
+    if (error instanceof TenantIsolationError) return error;
     const classification = classifyDatabaseError(error);
     if (classification.kind === 'unique_violation') {
       const field = this.extractConstraintFieldFromChain(error, classification);
@@ -4595,6 +5354,9 @@ export class SmrtObject extends SmrtClass {
     conflictFilter: Record<string, unknown>,
     adopted: AdoptedNaturalKeyRow,
   ): void {
+    // A key shared across an STI family's types can match a stored row of a
+    // type the bound request does not admit: never adopt it (#5375).
+    assertAdoptableStoredRow(this.getResolvedQualifiedName(), existing);
     this.assertSameNaturalKeyOwner(
       data,
       existing,
@@ -4642,8 +5404,9 @@ export class SmrtObject extends SmrtClass {
       this.getResolvedQualifiedName(),
     );
     const normalizeOwner = (value: unknown): string | null => {
-      if (value === null || value === undefined || value === '') return null;
-      return String(value).trim().toLowerCase();
+      if (value === null || value === undefined) return null;
+      const owner = String(value).trim().toLowerCase();
+      return owner === '' ? null : owner;
     };
     const differing = [...ownershipColumns].filter(
       (column) =>
@@ -4667,6 +5430,33 @@ export class SmrtObject extends SmrtClass {
       'A tracked row must be loaded by identity before saving',
       { className: this.getResolvedClassName(), id },
     );
+  }
+
+  /**
+   * This model's ownership columns that exist on its stored table, resolved
+   * through the same search_path lookup the INSERT uses. An unresolvable table
+   * refuses the save rather than dropping the owner check.
+   */
+  private async storedOwnershipColumns(): Promise<string[]> {
+    const result = await this.db.query(
+      `SELECT attname AS column_name FROM pg_attribute WHERE attrelid = to_regclass($1) AND attnum > 0 AND NOT attisdropped`,
+      `"${this.tableName.replaceAll('"', '""')}"`,
+    );
+    const present = new Set<string>(
+      (result?.rows ?? []).map((row: Record<string, unknown>) =>
+        String(row.column_name),
+      ),
+    );
+    if (present.size === 0) {
+      throw new RuntimeError(
+        `Cannot verify the owner of "${this.tableName}": its stored columns could not be read`,
+        'RUNTIME_INVALID_STATE',
+        { tableName: this.tableName },
+      );
+    }
+    return [
+      ...SmrtObject.ownershipColumnsFor(this.getResolvedQualifiedName()),
+    ].filter((column) => present.has(column));
   }
 
   /**
@@ -4706,6 +5496,26 @@ export class SmrtObject extends SmrtClass {
       ? undefined
       : ObjectRegistry.getConflictPredicate(this.getResolvedQualifiedName());
     const conflictWhere = predicate ? ` WHERE ${predicate}` : '';
+    // The id-conflict update also requires the stored row's owner to equal
+    // the save's on every ownership column the row carries (normalized as in
+    // assertSameNaturalKeyOwner); otherwise nothing is written.
+    const normalizedOwner = (reference: string) =>
+      `NULLIF(lower(regexp_replace(CAST(${reference} AS TEXT), '^\\s+|\\s+$', '', 'g')), '')`;
+    // Only ownership columns the table actually has take part: the registry
+    // always lists `tenant_id`, which an unscoped table does not carry.
+    const ownerColumns = updateUntrackedId
+      ? await this.storedOwnershipColumns()
+      : [];
+    const ownerPredicate = updateUntrackedId
+      ? ownerColumns
+          .map((column) =>
+            // A column the save leaves out is an unset owner, i.e. NULL.
+            Object.hasOwn(data, column)
+              ? ` AND ${normalizedOwner(`${table}.${quote(column)}`)} IS NOT DISTINCT FROM ${normalizedOwner(`excluded.${quote(column)}`)}`
+              : ` AND ${normalizedOwner(`${table}.${quote(column)}`)} IS NULL`,
+          )
+          .join('')
+      : '';
     const action = updateUntrackedId
       ? `DO UPDATE SET ${columns
           .filter(
@@ -4713,7 +5523,9 @@ export class SmrtObject extends SmrtClass {
               column !== quote('id') && column !== quote('created_at'),
           )
           .map((column) => `${column} = excluded.${column}`)
-          .join(', ')} WHERE ${table}."_sync_origin_device_id" IS NULL`
+          .join(
+            ', ',
+          )} WHERE ${table}."_sync_origin_device_id" IS NULL${ownerPredicate}`
       : 'DO NOTHING';
     const result = await this.db.query(
       `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders}) ON CONFLICT (${conflictColumns.map(quote).join(', ')})${conflictWhere} ${action} RETURNING ${quote('id')}`,
@@ -5914,7 +6726,7 @@ export class SmrtObject extends SmrtClass {
     // reachable after that promotion.
     const config =
       this.getRegisteredClassInfo()?.config ??
-      ObjectRegistry.getConfig(this.constructor.name);
+      ObjectRegistry.getConfig(this.getResolvedQualifiedName());
     const hook = config.hooks?.[hookName as keyof typeof config.hooks];
 
     if (!hook) {
@@ -5929,7 +6741,7 @@ export class SmrtObject extends SmrtClass {
         await (method as (this: SmrtObject) => unknown).call(this);
       } else {
         logger.warn(
-          `Hook method '${hook}' not found on ${this.constructor.name}`,
+          `Hook method '${hook}' not found on ${this.getResolvedClassName()}`,
         );
       }
     } else if (typeof hook === 'function') {
@@ -6024,9 +6836,12 @@ export class SmrtObject extends SmrtClass {
         { className },
       );
     }
+    // The change feed's ownership lookups need the merged (inherited) field
+    // set; resolve it once before the feed writer's provisional read.
+    await this.warmChangeFeedOwnerFields();
     // Execute beforeDelete interceptors (e.g., tenant validation)
     const interceptorContext = createInterceptorContext(
-      this.constructor.name,
+      className,
       'delete',
       undefined,
       undefined,
@@ -6109,12 +6924,44 @@ export class SmrtObject extends SmrtClass {
                 },
                 writeGuard,
               );
-              const { affected } = await deleteSyncRows(
+              // The change feed attributes the tombstone to the owner the row
+              // had when this statement removed it, not to the instance fields.
+              // The bound id and one ownership snapshot are captured here, so
+              // a later hook or registration change cannot alter either.
+              const rowId = this.id;
+              const plan = changeFeedOwnerPlan(this);
+              const ownerColumns = changeFeedPlanStoredColumns(plan);
+              const { affected, owners } = await deleteSyncRows(
                 db,
-                identity,
+                { ...identity, ownerColumns: ownerColumns ?? [] },
                 filter,
                 (count) => recordCascadeWrite(db, { affected: count }),
                 incomingDeletion,
+              );
+              const key = this.normalizeSyncRowId(String(rowId));
+              const removedRow = owners?.find(
+                ({ id }) => this.normalizeSyncRowId(id) === key,
+              )?.columns;
+              // Zero affected rows proves nothing by itself (a trigger can
+              // suppress the delete); the provisional owner applies only to
+              // an id with no stored row.
+              // A guarded delete that removed nothing throws below instead.
+              const absent =
+                !removedRow &&
+                affected === 0 &&
+                expectedUpdatedAt === undefined &&
+                writeGuard === undefined &&
+                ownerColumns !== undefined &&
+                ownerColumns.length > 0 &&
+                (await existingRowIds(db, this.tableName, [rowId])).length ===
+                  0;
+              noteDeletedRowOwner(
+                this,
+                interceptorContext,
+                plan,
+                rowId,
+                removedRow,
+                absent,
               );
               if (
                 (expectedUpdatedAt !== undefined || writeGuard !== undefined) &&
@@ -6292,7 +7139,52 @@ export class SmrtObject extends SmrtClass {
    * ```
    */
   public isRelatedLoaded(fieldName: string): boolean {
-    return this._loadedRelationships.has(fieldName);
+    return this.hasCurrentRelationship(fieldName);
+  }
+
+  /**
+   * Whether a cached relationship still matches this object. A cached target
+   * belongs to the key value the field held when it was cached: once the field
+   * names a different row, the entry is dropped so the next load resolves the
+   * current one.
+   */
+  private hasCurrentRelationship(fieldName: string): boolean {
+    if (!this._loadedRelationships.has(fieldName)) return false;
+    const keys = relationshipCacheKeys.get(this);
+    if (
+      keys?.has(fieldName) &&
+      keys.get(fieldName) !== this[fieldName as keyof this]
+    ) {
+      this._loadedRelationships.delete(fieldName);
+      keys.delete(fieldName);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Cache a relationship value. A single-target value is tied to `key`, the
+   * key field's value it was loaded for (the caller passes the value it read
+   * before any await). A collection value (one-to-many / many-to-many) is not
+   * derived from a key field on this object, so it carries no key, exactly as
+   * the lazy many-side loads cache it.
+   */
+  private cacheRelationship(
+    fieldName: string,
+    value: unknown,
+    key: unknown = this[fieldName as keyof this],
+  ): void {
+    this._loadedRelationships.set(fieldName, value);
+    let keys = relationshipCacheKeys.get(this);
+    if (Array.isArray(value)) {
+      keys?.delete(fieldName);
+      return;
+    }
+    if (!keys) {
+      keys = new Map();
+      relationshipCacheKeys.set(this, keys);
+    }
+    keys.set(fieldName, key);
   }
 
   /**
@@ -6313,7 +7205,7 @@ export class SmrtObject extends SmrtClass {
    *   `null`), stored verbatim
    */
   public _setLoadedRelationship(fieldName: string, value: unknown): void {
-    this._loadedRelationships.set(fieldName, value);
+    this.cacheRelationship(fieldName, value);
   }
 
   /**
@@ -6363,7 +7255,7 @@ export class SmrtObject extends SmrtClass {
     // biome-ignore lint/suspicious/noExplicitAny: returns a polymorphic related object whose concrete subclass only the CALLER knows (e.g. `metafield.validateValue(...)`); `any` lets callers use the concrete API without a cast. S4 #1579.
   ): Promise<any> {
     // Check if already loaded
-    if (this._loadedRelationships.has(fieldName)) {
+    if (this.hasCurrentRelationship(fieldName)) {
       const cached = this._loadedRelationships.get(fieldName);
       // Re-validate cached targets: a cache populated by an eager `include`
       // load (or a prior allowCrossTenant load) must not leak cross-tenant data
@@ -6399,7 +7291,7 @@ export class SmrtObject extends SmrtClass {
     const foreignKeyValue = this[fieldName as keyof this];
     if (!foreignKeyValue) {
       // No related object (foreign key is null)
-      this._loadedRelationships.set(fieldName, null);
+      this.cacheRelationship(fieldName, null, foreignKeyValue);
       return null;
     }
 
@@ -6426,6 +7318,13 @@ export class SmrtObject extends SmrtClass {
       const row = await tempInstance.db.get(tempInstance.tableName, {
         id: foreignKeyValue as string,
       });
+
+      // The key field can change while the stored subtype is read. That row
+      // belongs to the old key, so it decides nothing (not even a subtype
+      // refusal): it is discarded and the current key loaded instead.
+      if (this[fieldName as keyof this] !== foreignKeyValue) {
+        return this.loadRelated(fieldName, opts);
+      }
 
       if (row?._meta_type) {
         // Get the actual class from the registry based on _meta_type
@@ -6467,12 +7366,19 @@ export class SmrtObject extends SmrtClass {
     });
     await relatedInstance.initialize();
 
+    // The key field can change while the target loads. A result belongs to
+    // the key it was loaded for, so a load whose key is no longer current is
+    // discarded and the current key is loaded instead.
+    if (this[fieldName as keyof this] !== foreignKeyValue) {
+      return this.loadRelated(fieldName, opts);
+    }
+
     // `loadFromId()` deliberately treats a missing row as a no-op. A
     // relationship loader must not return that unpersisted constructor shell:
     // its defaults/options can look like authoritative related data. Cache the
     // miss just as we do for an empty foreign key so repeat reads remain null.
     if (!relatedInstance.isPersisted) {
-      this._loadedRelationships.set(fieldName, null);
+      this.cacheRelationship(fieldName, null, foreignKeyValue);
       return null;
     }
 
@@ -6484,8 +7390,8 @@ export class SmrtObject extends SmrtClass {
       opts?.allowCrossTenant,
     );
 
-    // Cache the loaded object
-    this._loadedRelationships.set(fieldName, relatedInstance);
+    // Cache the loaded object under the key it was loaded for
+    this.cacheRelationship(fieldName, relatedInstance, foreignKeyValue);
     return relatedInstance;
   }
 
@@ -6578,7 +7484,7 @@ export class SmrtObject extends SmrtClass {
     // biome-ignore lint/suspicious/noExplicitAny: polymorphic related objects whose concrete type is caller-known (see loadRelated). S4 #1579.
   ): Promise<any[]> {
     // Check if already loaded
-    if (this._loadedRelationships.has(fieldName)) {
+    if (this.hasCurrentRelationship(fieldName)) {
       const cached = this._loadedRelationships.get(fieldName);
       // Re-validate cached targets: a cache populated by an eager `include`
       // load (or a prior allowCrossTenant load) must not leak cross-tenant data
@@ -6782,7 +7688,7 @@ export class SmrtObject extends SmrtClass {
     opts?: LoadRelatedOptions,
     // biome-ignore lint/suspicious/noExplicitAny: polymorphic related object(s) whose concrete type is caller-known (see loadRelated). S4 #1579.
   ): Promise<any> {
-    if (this._loadedRelationships.has(fieldName)) {
+    if (this.hasCurrentRelationship(fieldName)) {
       const cached = this._loadedRelationships.get(fieldName);
       // Re-validate cached targets so an eager `include` load cannot leak
       // cross-tenant data through this convenience accessor (Issue #1321).
@@ -6834,7 +7740,9 @@ export class SmrtObject extends SmrtClass {
    * ```
    */
   public getAvailableTools(): AITool[] {
-    const classInfo = ObjectRegistry.getClass(this.constructor.name);
+    const classInfo =
+      this.getRegisteredClassInfo() ??
+      ObjectRegistry.getClass(this.getResolvedQualifiedName());
     return classInfo?.tools || [];
   }
 
@@ -7268,10 +8176,13 @@ export class SmrtObject extends SmrtClass {
     // names carrying *different* embeddings config is rare, and switching to
     // qualified names would need consistent instance→qualified-name resolution
     // across STI and non-STI, a coordinated change beyond this config lookup.
-    const config = ObjectRegistry.resolveEmbeddingConfig(this.constructor.name);
+    const objectClassName = this.getResolvedClassName();
+    const config =
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedQualifiedName()) ??
+      ObjectRegistry.resolveEmbeddingConfig(objectClassName);
     if (!config) {
       throw new Error(
-        `No embedding configuration found for ${this.constructor.name}. ` +
+        `No embedding configuration found for ${objectClassName}. ` +
           `Add embeddings config to the @smrt() decorator.`,
       );
     }
@@ -7311,7 +8222,7 @@ export class SmrtObject extends SmrtClass {
       if (!options.force) {
         const existing = await EmbeddingStorage.get(
           this.systemDb,
-          this.constructor.name,
+          objectClassName,
           this.id,
           fieldName,
           embeddingProvider.getModelName(),
@@ -7330,7 +8241,7 @@ export class SmrtObject extends SmrtClass {
       await EmbeddingStorage.upsert(
         this.systemDb,
         {
-          objectClass: this.constructor.name,
+          objectClass: objectClassName,
           objectId: this.id,
           fieldName,
           contentHash,
@@ -7363,7 +8274,7 @@ export class SmrtObject extends SmrtClass {
         if (!options.force) {
           const existing = await EmbeddingStorage.get(
             this.systemDb,
-            this.constructor.name,
+            objectClassName,
             this.id,
             name,
             embeddingProvider.getModelName(),
@@ -7380,7 +8291,7 @@ export class SmrtObject extends SmrtClass {
         await EmbeddingStorage.upsert(
           this.systemDb,
           {
-            objectClass: this.constructor.name,
+            objectClass: objectClassName,
             objectId: this.id,
             fieldName: name,
             contentHash,
@@ -7425,12 +8336,14 @@ export class SmrtObject extends SmrtClass {
       return null;
     }
 
+    const objectClassName = this.getResolvedClassName();
     // Determine model name using EmbeddingProvider for consistency with generateEmbeddings()
     let modelName = model;
     if (!modelName) {
-      const config = ObjectRegistry.resolveEmbeddingConfig(
-        this.constructor.name,
-      );
+      const config =
+        ObjectRegistry.resolveEmbeddingConfig(
+          this.getResolvedQualifiedName(),
+        ) ?? ObjectRegistry.resolveEmbeddingConfig(objectClassName);
       if (config) {
         const aiClient = await this.getOptionalAiClient();
         // Create EmbeddingProvider to get consistent model name
@@ -7453,7 +8366,7 @@ export class SmrtObject extends SmrtClass {
 
     const stored = await EmbeddingStorage.get(
       this.systemDb,
-      this.constructor.name,
+      objectClassName,
       this.id,
       fieldName,
       modelName,
@@ -7482,7 +8395,10 @@ export class SmrtObject extends SmrtClass {
       return false;
     }
 
-    const config = ObjectRegistry.resolveEmbeddingConfig(this.constructor.name);
+    const objectClassName = this.getResolvedClassName();
+    const config =
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedQualifiedName()) ??
+      ObjectRegistry.resolveEmbeddingConfig(objectClassName);
     if (!config) {
       return false;
     }
@@ -7503,7 +8419,7 @@ export class SmrtObject extends SmrtClass {
     // Get stored embeddings for this object
     const storedEmbeddings = await EmbeddingStorage.getForObject(
       this.systemDb,
-      this.constructor.name,
+      objectClassName,
       this.id,
     );
 
@@ -7573,7 +8489,7 @@ export class SmrtObject extends SmrtClass {
 
     await EmbeddingStorage.deleteForObject(
       this.systemDb,
-      this.constructor.name,
+      this.getResolvedClassName(),
       this.id,
     );
   }

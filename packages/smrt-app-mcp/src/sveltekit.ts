@@ -30,6 +30,7 @@
 
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import type {
+  McpAuthRuntime,
   McpDeploymentProfile,
   McpLocalTokenPrincipal,
   McpPrincipalMapping,
@@ -167,6 +168,11 @@ export interface McpRouteAuthRuntime {
   resolveMcpPrincipal(
     identity: McpVerifiedIdentity,
   ): Promise<McpPrincipalMapping | null>;
+  /**
+   * Present when the app is its own MCP issuer (smrt#5080): hosted bearer
+   * auth then verifies in process with per-call grant liveness.
+   */
+  readonly mcpSelfIssuer?: McpAuthRuntime['mcpSelfIssuer'];
 }
 
 /**
@@ -369,10 +375,21 @@ function originDeniedResponse(): Response {
  * (`locals.selectedTenantId`), request bodies and route arguments are never
  * identity inputs. Any missing or malformed field yields `null`
  * (unauthenticated), which fails closed for every non-public tool.
+ *
+ * The principal kind comes from `locals.principalKind`, published by the SMRT
+ * app runtime. A session hook that does not classify the user (for example
+ * `createSessionHandler` from `@happyvertical/smrt-users` without the app
+ * runtime) leaves it absent, and an absent kind is unauthenticated: a bot
+ * profile with a session cookie must not pass as a person. A host that
+ * knowingly asserts one kind for every session user opts in with
+ * `options.defaultPrincipalKind`; it is unset by default.
  */
-export function principalFromSessionLocals(event: {
-  locals?: Record<string, unknown>;
-}): McpAppPrincipal | null {
+export function principalFromSessionLocals(
+  event: {
+    locals?: Record<string, unknown>;
+  },
+  options: { defaultPrincipalKind?: string } = {},
+): McpAppPrincipal | null {
   const locals = event.locals;
   if (!locals || typeof locals !== 'object') return null;
   const user = locals.user as { id?: unknown } | null | undefined;
@@ -386,10 +403,17 @@ export function principalFromSessionLocals(event: {
     !permissions.every((value) => typeof value === 'string')
   )
     return null;
+  // The SMRT runtime classifies the session user (`locals.principalKind`):
+  // an agent user with a session cookie must not pass as a human. A runtime
+  // that could not classify it publishes `null`, which denies. An absent
+  // field denies too unless the host opted into `defaultPrincipalKind`.
+  if (locals.principalKind === null) return null;
+  const classified = locals.principalKind ?? options.defaultPrincipalKind;
+  if (typeof classified !== 'string' || classified.length === 0) return null;
   return {
     id: user.id,
     tenantId,
-    kind: 'human',
+    kind: classified,
     scopes: [...permissions].sort(),
   };
 }
@@ -457,6 +481,17 @@ function effectiveBoundPrincipal(
   );
 }
 
+/** How a mounted MCP route serves 2025-era JSON-RPC traffic. */
+export type McpLegacyProtocolPosture = 'reject' | 'stateless';
+
+function assertLegacyPosture(
+  legacy: unknown,
+): asserts legacy is McpLegacyProtocolPosture | undefined {
+  if (legacy !== undefined && legacy !== 'reject' && legacy !== 'stateless') {
+    throw new TypeError("MCP legacy must be 'reject' or 'stateless'.");
+  }
+}
+
 /** Options shared by both route mounts. */
 export interface MountMcpRouteOptions {
   /**
@@ -500,7 +535,9 @@ export interface MountMcpRouteOptions {
    * `sessionFallback` adapter (the local owner-token adapter) challenges only
    * requests that carry an `Authorization` header; others keep the session
    * principal. Set `allowAnonymous` to permit a headerless request with a
-   * non-fallback adapter. Ignored by the deprecated REST-shaped mounts.
+   * non-fallback adapter. The deprecated REST-shaped mounts
+   * (`mountMcpToolsRoute`, `mountMcpCallRoute`) honor `auth` and
+   * `bindPrincipal` the same way, so list and call authorize identically.
    */
   auth?: McpRouteResourceAuthSource;
   /**
@@ -512,6 +549,24 @@ export interface MountMcpRouteOptions {
   allowAnonymous?: boolean;
   /** Optional extension discovery projected from the request-authorized tool catalog. */
   extensions?: McpProtocolRequestOptions['extensions'];
+  /**
+   * How 2025-era JSON-RPC traffic (an `initialize` handshake, or a request
+   * naming no protocol version) is served, with the SDK's own vocabulary:
+   *
+   * - `'reject'` (default): modern-only. Legacy requests answer the SDK's
+   *   `-32022` unsupported-protocol-version error.
+   * - `'stateless'`: explicit opt-in for clients that still speak the 2025
+   *   protocol (for example Paperclip, #5109). Each legacy request is served
+   *   by a fresh protocol server built by the same per-request factory, with
+   *   the same authenticated, bound principal, so authentication, grant
+   *   liveness, `bindPrincipal`, tool policy, scopes, confirm/approvals,
+   *   audit and 404-for-unknown all apply unchanged. Legacy clients get
+   *   stateless semantics: no sessions, no `list_changed`, no subscriptions.
+   *
+   * Mount-time only: it is never read from request data. A modern request is
+   * served identically under either value.
+   */
+  legacy?: McpLegacyProtocolPosture;
   /**
    * Resolve the request principal once for both discovery and direct calls.
    * Defaults to `event.locals.user`.
@@ -545,6 +600,68 @@ function protocolServerForRequest(
 }
 
 /**
+ * Resolve the request principal for one request and run `dispatch` with it:
+ * the bearer adapter (when the source yields one) authenticates and, with
+ * `bindPrincipal`, dispatch runs inside the principal's binding with the
+ * binder's live scopes as the effective authority. Shared by the modern
+ * endpoint and the deprecated REST-shaped mounts, so every route lists and
+ * calls against the same principal.
+ */
+async function authenticateAndDispatch(
+  event: SvelteKitRequestEvent,
+  options: MountMcpRouteOptions,
+  resolveAuth: () =>
+    | McpRouteResourceAuth
+    | null
+    | Promise<McpRouteResourceAuth | null>,
+  dispatch: (
+    event: SvelteKitRequestEvent,
+    resolved: ResolvedRequestPrincipal,
+  ) => Promise<Response>,
+): Promise<Response> {
+  const auth = await resolveAuth();
+  if (!auth) return dispatch(event, resolveRequestPrincipal(event, options));
+  if (!event.request.headers.has('authorization')) {
+    // A session-fallback adapter (local owner tokens) keeps its established
+    // session path. Explicit anonymous access is separate: it deliberately
+    // ignores session locals and custom resolvers, so bearer auth cannot be
+    // bypassed through ambient authority.
+    if (auth.sessionFallback === true) {
+      return dispatch(event, resolveRequestPrincipal(event, options));
+    }
+    if (options.allowAnonymous === true) {
+      return dispatch(event, { principal: null });
+    }
+  }
+  const checked = await auth.authenticate(event.request);
+  if (!checked.ok) return checked.response;
+  if (!options.bindPrincipal) {
+    return dispatch(event, { principal: checked.principal });
+  }
+  let entered = false;
+  let response: Response;
+  try {
+    response = await options.bindPrincipal(checked.principal, async (bound) => {
+      entered = true;
+      const principal = effectiveBoundPrincipal(checked.principal, bound);
+      if (!principal) return principalUnboundResponse();
+      // Materialize the body inside the binding so no dispatch work can
+      // outlive the principal's context (or its RLS transaction).
+      const dispatched = await dispatch(event, { principal });
+      return new Response(await dispatched.arrayBuffer(), {
+        status: dispatched.status,
+        statusText: dispatched.statusText,
+        headers: dispatched.headers,
+      });
+    });
+  } catch (error) {
+    if (entered) throw error;
+    return principalUnboundResponse();
+  }
+  return entered ? response : principalUnboundResponse();
+}
+
+/**
  * Mount a modern, stateless Streamable HTTP MCP endpoint as a SvelteKit
  * `POST` handler. The scoped SDK validates the 2026-07-28 envelope plus the
  * required `Mcp-Method` and `Mcp-Name` headers, returning `-32020` on a
@@ -574,6 +691,8 @@ function mountMcpRouteWith(
     | null
     | Promise<McpRouteResourceAuth | null>,
 ): McpSvelteKitHandler {
+  assertLegacyPosture(options.legacy);
+  const legacy = options.legacy ?? 'reject';
   const trustedOrigins = options.checkOrigin
     ? normalizeTrustedOrigins(options.trustedOrigins ?? [])
     : undefined;
@@ -583,49 +702,7 @@ function mountMcpRouteWith(
     if (trustedOrigins && !originPermitted(event, trustedOrigins)) {
       return originDeniedResponse();
     }
-    const auth = await resolveAuth();
-    if (!auth) return dispatch(event, resolveRequestPrincipal(event, options));
-    if (!event.request.headers.has('authorization')) {
-      // A session-fallback adapter (local owner tokens) keeps its established
-      // session path. Explicit anonymous access is separate: it deliberately
-      // ignores session locals and custom resolvers, so bearer auth cannot be
-      // bypassed through ambient authority.
-      if (auth.sessionFallback === true) {
-        return dispatch(event, resolveRequestPrincipal(event, options));
-      }
-      if (options.allowAnonymous === true) {
-        return dispatch(event, { principal: null });
-      }
-    }
-    const checked = await auth.authenticate(event.request);
-    if (!checked.ok) return checked.response;
-    if (!options.bindPrincipal) {
-      return dispatch(event, { principal: checked.principal });
-    }
-    let entered = false;
-    let response: Response;
-    try {
-      response = await options.bindPrincipal(
-        checked.principal,
-        async (bound) => {
-          entered = true;
-          const principal = effectiveBoundPrincipal(checked.principal, bound);
-          if (!principal) return principalUnboundResponse();
-          // Materialize the body inside the binding so no dispatch work can
-          // outlive the principal's context (or its RLS transaction).
-          const dispatched = await dispatch(event, { principal });
-          return new Response(await dispatched.arrayBuffer(), {
-            status: dispatched.status,
-            statusText: dispatched.statusText,
-            headers: dispatched.headers,
-          });
-        },
-      );
-    } catch (error) {
-      if (entered) throw error;
-      return principalUnboundResponse();
-    }
-    return entered ? response : principalUnboundResponse();
+    return authenticateAndDispatch(event, options, resolveAuth, dispatch);
   };
 
   async function dispatch(
@@ -653,9 +730,10 @@ function mountMcpRouteWith(
           },
         ),
       {
-        // The legacy REST-shaped mounts below remain a deprecated migration
-        // path. This endpoint accepts only the modern MCP protocol.
-        legacy: 'reject',
+        // Default modern-only. 'stateless' is the mount-time opt-in (#5109);
+        // the SDK serves it from the same factory above, so every gate on
+        // the bound principal applies to legacy requests too.
+        legacy,
         // The SDK validates every request before consulting its listen router.
         // Zero capacity keeps this mount stateless by refusing a
         // listen request before it can open an SSE response.
@@ -698,12 +776,20 @@ export interface MountMcpAppRouteOptions
       | 'checkOrigin'
       | 'trustedOrigins'
       | 'allowAnonymous'
+      | 'legacy'
     > {
   /**
    * Resolve the request principal when no bearer adapter is active. Defaults
    * to {@link principalFromSessionLocals}.
    */
   resolvePrincipal?: McpPrincipalResolver;
+  /**
+   * Kind assumed for session users whose `locals.principalKind` is absent.
+   * Unset by default: an unclassified session is unauthenticated. Set it only
+   * when the host knowingly asserts one kind for every session user. Ignored
+   * when `resolvePrincipal` is given.
+   */
+  defaultPrincipalKind?: string;
   /**
    * The application runtime (`runtime` from
    * `@happyvertical/smrt-app-runtime/sveltekit`). It supplies the three
@@ -776,8 +862,10 @@ export function mountMcpAppRoute(
     bindPrincipal,
     extensions,
     resolvePrincipal,
+    defaultPrincipalKind,
     checkOrigin,
     trustedOrigins,
+    legacy,
     runtime,
     ...serverOptions
   } = options;
@@ -802,7 +890,10 @@ export function mountMcpAppRoute(
     // Default on: the default principal is an ambient session cookie.
     checkOrigin: checkOrigin ?? true,
     trustedOrigins,
-    resolvePrincipal: resolvePrincipal ?? principalFromSessionLocals,
+    legacy,
+    resolvePrincipal:
+      resolvePrincipal ??
+      ((event) => principalFromSessionLocals(event, { defaultPrincipalKind })),
   };
   const handler = mountMcpRouteWith(
     server,
@@ -1152,19 +1243,23 @@ export function mountMcpToolsRoute(
   server: McpAppServer,
   options: MountMcpRouteOptions = {},
 ): McpSvelteKitHandler {
-  return async (event) => {
-    try {
-      const tools = await server.listTools(
-        listToolsInput(resolveRequestPrincipal(event, options)),
-      );
-      return jsonResponse({ tools });
-    } catch (error) {
-      if (error instanceof McpAccessError) {
-        return jsonResponse(mcpAccessErrorBody(error), error.status);
-      }
-      throw error;
-    }
-  };
+  return (event) =>
+    authenticateAndDispatch(
+      event,
+      options,
+      () => currentResourceAuth(options.auth),
+      async (_event, resolved) => {
+        try {
+          const tools = await server.listTools(listToolsInput(resolved));
+          return jsonResponse({ tools });
+        } catch (error) {
+          if (error instanceof McpAccessError) {
+            return jsonResponse(mcpAccessErrorBody(error), error.status);
+          }
+          throw error;
+        }
+      },
+    );
 }
 
 /**
@@ -1178,31 +1273,38 @@ export function mountMcpCallRoute(
   server: McpAppServer,
   options: MountMcpRouteOptions = {},
 ): McpSvelteKitHandler {
-  return async (event) => {
-    const body = (await event.request.json().catch(() => null)) as {
-      arguments?: Record<string, unknown>;
-      name?: string;
-    } | null;
+  return (event) =>
+    authenticateAndDispatch(
+      event,
+      options,
+      () => currentResourceAuth(options.auth),
+      async (_event, resolved) => {
+        // Parsed after authentication, inside the principal's binding.
+        const body = (await event.request.json().catch(() => null)) as {
+          arguments?: Record<string, unknown>;
+          name?: string;
+        } | null;
 
-    if (!body?.name) {
-      return jsonResponse({ error: 'name is required.' }, 400);
-    }
+        if (!body?.name) {
+          return jsonResponse({ error: 'name is required.' }, 400);
+        }
 
-    const input: CallToolInput = {
-      arguments: body.arguments ?? {},
-      name: body.name,
-      principal: resolveRequestPrincipal(event, options).principal,
-    };
+        const input: CallToolInput = {
+          arguments: body.arguments ?? {},
+          name: body.name,
+          principal: resolved.principal,
+        };
 
-    try {
-      return jsonResponse(await server.callTool(input));
-    } catch (error) {
-      if (error instanceof McpAccessError) {
-        return jsonResponse(mcpAccessErrorBody(error), error.status);
-      }
-      throw error;
-    }
-  };
+        try {
+          return jsonResponse(await server.callTool(input));
+        } catch (error) {
+          if (error instanceof McpAccessError) {
+            return jsonResponse(mcpAccessErrorBody(error), error.status);
+          }
+          throw error;
+        }
+      },
+    );
 }
 
 function mcpAccessErrorBody(error: McpAccessError): unknown {

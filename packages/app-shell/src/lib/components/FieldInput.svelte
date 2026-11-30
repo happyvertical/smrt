@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { FieldSpec, FormValue } from '$lib/ui/fields';
-import { recordLabel } from '$lib/ui/fields';
+import { recordLabel, sortByLabel } from '$lib/ui/fields';
+import { minorToInput } from '$lib/ui/money';
 import type { ModelInfo, RecordRow } from '$lib/ui/types';
 
 interface Props {
@@ -25,6 +26,7 @@ let {
   disabled = false,
 }: Props = $props();
 
+const ordered = $derived(sortByLabel(refModel, options));
 const hintId = $derived(`${id}-hint`);
 const errorId = $derived(`${id}-error`);
 const describedBy = $derived(
@@ -34,7 +36,8 @@ const describedBy = $derived(
 );
 
 function hintFor(s: FieldSpec): string {
-  if (s.kind === 'money') return 'Amount, for example 12.50';
+  if (s.kind === 'money')
+    return `Amount${s.money ? ` in ${s.money.currency}` : ''}, for example ${minorToInput(125 * 10 ** Math.max(0, (s.money?.scale ?? 2) - 1), s.money?.scale)}`;
   if (s.kind === 'json') return 'JSON, for example {"a": 1}';
   return '';
 }
@@ -84,7 +87,7 @@ function hintFor(s: FieldSpec): string {
         aria-describedby={describedBy} data-smrt-part="input"
       >
         <option value="">{spec.required ? 'Choose…' : 'None'}</option>
-        {#each options as option (option.id)}
+        {#each ordered as option (option.id)}
           <option value={option.id}>{recordLabel(refModel, option)}</option>
         {/each}
         {#if typeof value === 'string' && value && !options.some((o) => o.id === value)}

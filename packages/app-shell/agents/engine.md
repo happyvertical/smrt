@@ -18,9 +18,10 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   (which awaits the queue): the old `clean_up` deadlock.
 - **Migrations** (`app-runtime.ts`) run in one transaction in the new worker,
   reading through the transaction handle. Destructive ones retire the old worker
-  first and restart the old definition if the new one fails. They are
-  SQLite-shaped (`RENAME/DROP COLUMN`, `VACUUM INTO`, `pragma_table_xinfo`);
-  Postgres is future work.
+  first and restart the old definition if the new one fails. They hold no SQL
+  that names a database: column types, storage families and the few differing
+  statements come from the dialect (see "Database" below). Copies, snapshots and
+  publish differ per database (see "PostgreSQL copies, snapshots and publish").
 - **app.db is runtime-managed.** The engine builds app.db's schema itself
   (`_app_meta.version` is its record); core's migrate never runs on it. So
   `AppRuntime.boot` declares the handle with core's
@@ -48,11 +49,414 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   stack (128 KB), 1000 writes, 1 MB output, 8 MB input. The body is checked as a
   function body by V8 first (QuickJS's own `Function` accepts a body that closes
   the wrapper). Writes are validated and a `VACUUM INTO` snapshot is taken before
-  they are applied.
+  they are applied (#5185; a dump file on PostgreSQL, #5187). Method runs are atomic and serialized per app
+  (`AppRuntime.runMethod`): one method at a time; the sandbox reads each
+  model (at most 1000 rows; more fails the call naming the model, never
+  truncates); the data is then re-read and all writes applied in one
+  transaction that rolls back on any failure, so a failed method leaves
+  nothing behind and the owner has nothing to recover. If the data changed
+  between the read and the write (an edit outside methods) the method re-runs
+  (3 retries). The snapshot stays as a pre-write undo point (a `.db` file on SQLite, a
+  `.pgdump` file on PostgreSQL; `AppHost.restoreSnapshot` puts a dump back). On a PostgreSQL SERVER the
+  write transaction first takes `SHARE ROW EXCLUSIVE` on every model table
+  (`dialect.writeLock`, sorted, so other connections' writes wait until it
+  ends) and only then re-reads and compares; embedded databases have the one
+  connection already. A write that holds another table's row lock while
+  waiting on ours can deadlock: the server aborts one, the method reports
+  "none applied" and can be run again.
   `setMemoryLimit` does not bound large single allocations in this build, and the
   interrupt handler is polled only every ~10,000 operations, so the WebAssembly
   heap itself is capped (`SANDBOX_HEAP_PAGES`, 128 MB): a memory bomb stops in
   ~0.2 s instead of allocating 2 GB.
+
+## Database (#5186)
+
+The host chooses the database; the engine assumes none. `HostOptions.database`
+is a `DatabaseConfig` (`engine/db/types.ts`): `{ kind: 'sqlite' }` (the default:
+`app.db` in the data directory, as the desktop always did), `{ kind: 'postgres',
+schema, connection, admin?, roles? }` (a server; plain data that stays on the host
+thread: connections are the broker's, see "The broker" and "The shared pool") or
+`{ kind: 'pglite', schema, client }` (an in-process PGlite owned
+by the host thread). Everything that differs sits behind `EngineDialect`, one
+pure implementation per database (`db/sqlite-dialect.ts`,
+`db/postgres-dialect.ts`): column types (the PostgreSQL ones equal what core's
+own DDL creates; `db-dialect.test.ts` checks every field type on both),
+storage families, the `_archive` DDL, the non-empty test, text/cast forms,
+NULL-safe inequality, the safe-integer read, `ddlEngine` for core's
+`planRuntimeModelDDL`. Introspection is `tableColumns` (`getTableSchema`) and
+`tableExists` from `@happyvertical/sql`; a PostgreSQL transaction that
+introspects is opened with `{ introspection: true }` (`AppRuntime.tx`; SQLite's
+`transaction` takes an internal lock as its second argument, so it gets none).
+No SQL naming SQLite or PostgreSQL exists outside `engine/db/`
+(`sqlite.ts` also holds the portable export's reads); `db-boundary.test.ts`
+scans for it.
+
+- **PostgreSQL layout.** One schema per app, UNQUALIFIED table names, addressed
+  by a transaction-local `search_path`: `scopeDatabase` (`db/postgres.ts`)
+  wraps the handle the engine and core receive, so every statement runs after
+  `set_config('search_path', "<schema>", true)` in its transaction, with or
+  without one of its own. Fail closed: `table()` throws, sessions and schema
+  sync are absent. A config with no schema, `public`, a system schema or a
+  schema the host did not create refuses to open (`EngineError` `refused`); the
+  engine never creates a schema and never falls back to `public`. Core is
+  untouched. The role of a hosted deployment is #5188, its policies #5189
+  ("Row-level security of run-time models").
+- **Statement timeout (#5192).** `HostOptions.workerLimits.statementTimeoutMs`
+  (shell: `ShellContext.workerLimits`, set in `smrt.ts` from
+  `SMRT_APP_SHELL_STATEMENT_TIMEOUT_MS`, unset means none; #5503) makes `scopeDatabase` also run
+  `set_config('statement_timeout', '<n>ms', true)` as the first statement of
+  every transaction it opens (`SET LOCAL`'s effect): the server cancels any one
+  statement that runs longer (57014), the transaction rolls back, the call
+  rejects (its lease and worker are free again) and the pooled connection goes
+  back with no setting left, so it never reaches another app. Default: none.
+  SQLite has no per-statement cancel the engine could use and ignores it, so
+  the desktop is unchanged. PGlite cannot cancel a statement either; only the
+  real-server lane (`postgres-server.test.ts`) proves the cancel, and
+  `postgres.test.ts` proves where and how it is set (a recording connection).
+- **Dump lock timeout (#5415).** The host passes its lock timeout
+  (`swapLockTimeoutMs`) to every worker it spawns on a server database as
+  `WorkerDatabaseConfig.lockTimeoutMs` (set in `AppWorker`, next to
+  `statementTimeoutMs`); `copyAppDatabase` hands it to `dumpSchema`, so a
+  snapshot, undo point or `copyTo` waits at most that long per table lock and
+  then fails with a lock-timeout error instead of using the default.
+- **How the config reaches the worker.** The worker holds no database
+  connection and no credentials, for either database: `AppWorker` transfers one
+  end of a `MessagePort` and the host thread's broker serves the other
+  (`db/broker.ts`, worker side `db/broker-client.ts`; see "The broker").
+  `WorkerDatabaseConfig` is `{ kind, schema, port, lockTimeoutMs? }`. The PGlite
+  pass is the same worker code path as a server.
+- **Still SQLite only** (a clear `not supported on this database yet`
+  `EngineError`, `requireSqlite`): the portable export and import
+  (`openAppDatabase(dataDir)` opens SQLite; they refuse a host that reports
+  another database).
+
+## PostgreSQL copies, snapshots and publish (#5187)
+
+Three operations on one schema, each its own thing; the SQL is in
+`db/postgres-copy.ts` and takes explicit schema names, so it runs on a worker's
+scoped handle and on a host-side admin connection (`withSchemaAdmin`, opened
+for the one operation on the host thread; a PGlite uses the host's client).
+
+- **One description, three uses.** `describeSchema` reads the catalog once
+  into statements (schema, sequences, tables, keys, indexes under the source's
+  names, checks, foreign keys, policies and row-level-security flags,
+  comments, plain functions, owners, grants, default privileges, sequence
+  positions) naming `TARGET` for the new schema. A fork runs them and copies
+  rows with `INSERT ... SELECT` (identity values with `OVERRIDING SYSTEM
+  VALUE`, generated columns left to the database); a dump writes them and the
+  rows (every value as text, cast back to the column's type) to a file; a
+  restore replays that file. The shortcut (`CREATE TABLE ... LIKE` plus
+  `INSERT ... SELECT`) loses foreign keys, policies, ownership and grants,
+  leaves serial defaults on the source's sequences, does not advance
+  identity sequences and fails on generated columns (#5184); each of those is
+  an explicit statement. Privileges are exact: an object whose source has an
+  explicit ACL is reset (`REVOKE ALL ... FROM PUBLIC`) before the captured
+  grants, because a recreated function is PUBLIC-executable by default; tables,
+  columns, sequences, functions, the schema and default privileges are
+  compared by effective ACL. Values travel as text under a fixed `DateStyle`,
+  `IntervalStyle` and `bytea_output`; dumps are mode 0600. Tested by catalog comparison in
+  `postgres-drafts.test.ts`. A schema holding what a copy does not carry
+  (views, procedures, types, triggers, inheritance, rules) is refused, never
+  copied partly. Copies read with `row_security` off: a role a policy would
+  filter fails loudly instead of losing rows, so run them as the owner or a
+  role that bypasses the policies.
+- **Names and ownership.** A copy is `<first 44 of the app's schema>__<d|r|o|n>
+  <8 hex of sha256(full schema)><8 random>` (`sideName`, at most 63 bytes); an
+  app's own schema may not look like one (`assertAppSchema`). The name is only
+  a filter: each copy carries `COMMENT ON SCHEMA 'smrt-side:<FULL app schema>'`
+  (set in the creating transaction, moved to the aside by the swap), and
+  `dropSchema` / `swapSchemas` / the sweep verify it before touching anything,
+  so two apps sharing a prefix never drop each other's copies.
+- **One point in time.** The scoped handle cannot set REPEATABLE READ, so a
+  fork (`forkSchema`) and a dump (`dumpSchema`) first `lockForCopy`: every table
+  `LOCK TABLE ... IN SHARE MODE`, sorted by name (C collation), BEFORE the first
+  read (readers continue, writers wait), so no parent/child skew can reach a
+  draft or an undo point. The wait is `swapLockTimeoutMs` for a fork (default 5
+  s for a dump); a writer that holds on surfaces as a lock-timeout error, the
+  transaction rolls back and the connection is released. The role needs UPDATE,
+  DELETE or TRUNCATE on each table. Tested by statement recording (PGlite is
+  one connection) plus a held-open writer on a real server.
+- **One live host per app (PostgreSQL server).** Start-up recovery
+  (`reconcilePgPublish`, which runs FIRST while the journal still says what was
+  going on) and then the sweep drop the app's `r`/`o`/`n` schemas, which a second host's
+  publish or restore would be using. So a live `AppHost.open` first claims the
+  app (`claimApp`): `pg_try_advisory_lock(hashtext('smrt-app-shell'),
+  hashtext(<app schema>))` on a connection of its own (`max: 1`, never
+  idle-closed, never shared), held until `close()` or process end (a dropped
+  connection frees it server-side), and refuses with "another host already runs
+  the app" when it is taken, before touching anything. A draft host is claimed by
+  its live host; PGlite and SQLite claim nothing. Tested by `app-lock.test.ts`
+  (modelled lock semantics and statement recording) and, on a real server, by
+  `postgres-server.test.ts`.
+- **Ownership fencing (#5190).** Each PostgreSQL/PGlite app has an ownership
+  generation stored in its own schema: `_app_meta` key `fence` (created at 1 by
+  the first host; copied by forks and dumps, so it swaps with the data). A host
+  takes ownership at start by advancing it (`acquireOwnership`, first thing in
+  `boot`, before recovery and the sweep) and holds the number
+  (`AppHost.fence`); every worker it starts (`WorkerDatabaseConfig.fence`)
+  carries it. `scopeDatabase` reads the row `FOR SHARE` as the first statement
+  of EVERY transaction (reads and writes, boot DDL included) and throws
+  `StaleFenceError` (`EngineError` code `stale_fence`, HTTP 409, details
+  `{ schema, expected, actual }` when raised by the host or a swap or drop; the
+  copy that crosses the worker boundary carries the message only) unless it
+  matches. The share lock lasts to
+  commit and `swapSchemas` locks every table exclusively first, so a
+  transaction either finishes before a swap or fails after it: no commit
+  straddles one. The new number is written only into the new live schema, so a
+  session still pointed at the renamed old schema is covered by retiring the
+  workers at the swap and by the aside's revoke before its drop, not by the
+  fence (residual: a session with a cached plan on an old table could write
+  into the aside until the revoke). `swapSchemas` (publish, restore, start-up recovery) checks
+  `expectFence` under those locks (a host that lost ownership changes nothing)
+  and, in the same transaction as the rename, writes the new live data's
+  generation (old + 1); the host adopts it for the workers it starts next. A
+  swap that undoes this host's own swap (abort, failed restore) checks too: it
+  expects the generation its own swap produced (the held one, or held + 1 when
+  the swap committed but its reply was lost: the abort and the restore ask the
+  catalog for the aside, not their flag), so it cannot swap over a newer owner.
+  Dropping a draft's schema (`discard`, `discardIfEmpty`) passes the draft
+  host's generation to `dropSchema`, which compares it under an exclusive lock
+  on `_app_meta` in the drop's own transaction (`discardOrphanDraft`, for a
+  directory no host holds, has none to pass). After the swap commits, the aside's table, sequence and schema
+  privileges are revoked from PUBLIC and the connected role in a transaction of
+  its own (`revokeSchema`) before it is dropped, so a stale plan fails with
+  permission denied; the revoke runs only on a schema that will never be
+  swapped back. The error crosses the worker boundary as a `stale` flag on the
+  reply (`AppCallError.stale`, the boot message), and the host rethrows it as
+  `StaleFenceError`; a caller must reopen the app, never retry the call.
+  Two hosts on one app: on a server the advisory claim refuses the second; where
+  nothing claims (PGlite) the later opener owns and the earlier one's every
+  call fails stale. The desktop has one process per data directory and keeps
+  its writer lease, with no generation: `fence` is `undefined`. Tested in
+  `postgres-drafts.test.ts` ("ownership fencing").
+- **The store in the swap, on the claim (#5470 part 1; hosted PostgreSQL
+  server only).** `claimApp` returns an `AppClaim` (`db/claim.ts`): the
+  connection that holds the app's session lock (`max: 1`, never idle-closed,
+  `connectionTimeoutMillis: 0`). EVERY `claim.transaction` first sets
+  `lock_timeout`/`statement_timeout`/`idle_in_transaction_session_timeout`
+  (5 s / 10 s / 10 s, `HostOptions.claimOptions`) and PROVES, inside itself,
+  that its own session holds the lock (`pg_locks` row with
+  `pid = pg_backend_pid()`); a missing row is a `ClaimLostError`
+  (`stale_fence`, `resource: 'claim'`), the claim is lost for good (`onLost`,
+  the host retires its worker and every call refuses, the shell must reopen)
+  and nothing is written. A lock ends only by unlock or the session ending, and
+  a transaction cannot commit after its session ended, so whatever committed
+  there ran wholly under the claim and no takeover can have committed in
+  between. The pool reconnects silently WITHOUT the lock after a terminated
+  session, which is why the proof is per transaction. A heartbeat (every 5 s) is
+  one proof-only claim transaction. A nested `claim.transaction` throws.
+  Publish and snapshot restore run `swapSchemas` on the claim with a `within`
+  callback: `VersionStore.commitIn(tx, records, current, expected)` (the shell's
+  `ShellVersionStore`) inserts the versions and moves the `App` row only
+  `WHERE current_version = expected`, so a stale store (`StaleStoreError`,
+  `resource: 'store'`) rolls the swap back too; a publish's draft `published`
+  mark rides in it. A live host with a claim refuses to open if its store has no
+  `commitIn`, or if the claim cannot see the store's own `App` row (another
+  database); `HostOptions.allowUnfencedStore` is the test opt-out.
+  Publish order (G = generation, S = store): journal (`atomic`, `id`, `draftId`,
+  `numbers`) -> T (proof, swap, `commitIn(final, expected old)`; G+1, S final)
+  -> spawn the new worker -> readiness record (`_app_meta` `published` = journal
+  id, an upsert) -> mark the journal, drop the aside. A failed spawn, or a
+  refused readiness record with the claim proven, runs T': swap back,
+  `commitIn([], old, expected final)` and the draft reopened
+  (`UPDATE ... WHERE status='published' AND published_versions = <journal
+  numbers>`), in one transaction. The records T wrote stay as never-current
+  history so version numbers stay unique. Boot, all on the claim and in this
+  order: claim, store guard, ownership bump, reconcile, re-read
+  `store.current()` (a boot T' moves it), sweep, spawn. An `atomic` journal is
+  recovered from the catalog, never from `committed` or the store's current
+  version: aside absent -> drop staging; aside present and readiness record =
+  journal id -> forward (drop the aside; this also fixes a published-then-undone
+  restart that used to swap the old data back); aside present and no record ->
+  the new worker was never served: start the store's current version, and if it
+  starts write the record and drop the aside, otherwise run T' (draft reopened
+  from the journal) and open the old version. A journal without `atomic`
+  (older, or a host without a claim) keeps `publishHappened`. Snapshot restore:
+  T_r is the swap plus `commitIn([], v, v)` (a compare-only pointer write); a
+  failed spawn swaps back with the same compare. Tested in
+  `store-in-swap.test.ts` (registered; PGlite with a stand-in claim, and on a
+  server the tests marked [S]: a terminated claim, a delayed commit after a
+  takeover, the heartbeat, a claim lost right after it was taken) and
+  `claim.test.ts`.
+  **Change and undo store writes on the claim (#5486 slice 1; same host
+  profile).** A change or an undo step of a claimed host (S = the store's
+  current version, D = the data's `_app_meta.version`, g = the host's
+  generation) runs in three steps: **P0**, a claim transaction (proof, the
+  fence `FOR SHARE` = g, `commitIn(tx, [], p, p)` as a compare, and the
+  `change` key `{id, from, to, record, request}` in the live `_app_meta`);
+  **M**, the worker's migration, whose boot operation also writes `applied` =
+  the change id (`Migration.intent`, steps or not; it is one transaction with
+  the steps and D, committed before `ready`); **T_c**, a claim
+  transaction (proof, fence, `commitIn(tx, records, v, expected p)`, and
+  `change.committed = true`). `applied` stays (the last change's id) until the
+  next open removes it.
+  Outcome of T_c: *refused* (callback did not finish) or *answered* (the
+  server returned a SQLSTATE that is not class 08/57P) with the claim still
+  proven, so the migration is reversed under the same claim (a flagged boot of
+  the down steps, or a step-less boot of the old definition; it deletes
+  `applied` and records `reversed` = the id, so a reverse whose COMMIT reply
+  is lost still reopens as "never landed") and the error is
+  returned as today; *unknown* (the claim lost, or an error with no SQLSTATE
+  after the callback finished, such as the SDK's "rolled back the transaction
+  at commit") never reverses and never respawns an old worker: the host stops
+  its worker, ends its claim session (so nothing of it can still commit) and
+  throws a `ClaimLostError` with `details.outcome = 'unknown'`
+  (`isUnknownOutcome`). When the forward `ready` rejects with the claim
+  proven and the swap migrates, `notApplied` takes ownership (the bump waits
+  for any open migration transaction) and reads `applied` in that same
+  transaction: only "no" respawns the old worker, on the new generation. A
+  step-less swap never stopped the old worker, so it does not bump: it waits
+  for the failed boot's transaction (`awaitFenceHolders`) and reads `applied`;
+  anything but a definite "no" is unknown. A
+  claim lost while the new worker boots stops it instead of installing it.
+  **Boot** then settles what an earlier host left, in one claim transaction
+  after the publish reconcile (`reconcileChange`): `committed` -> applied;
+  `reversed` = the id -> never landed; `applied` = the id with S = from and D
+  = to -> roll the store forward (`commitIn`), emitting `changed` once the host
+  is open; no `applied` with D = S = from -> never landed; anything else -> a
+  notice. The keys are removed
+  either way (a fork or a snapshot copies them), except that a decided change
+  that names an approval keeps `change` (marked `decided`) until the shell
+  settles the approval and calls `acknowledgeRecovery`, so a failed open or a
+  stopped process in between cannot lose the outcome. The shell fails the open
+  when settling fails, and a change refuses to start while such a key stands. The first version (seed) is
+  also a claim transaction. `host.recoveredChange` names the approval
+  (`ExecuteOptions.request`) of a decided change; the shell settles it only
+  if it is still `executing` (`settleRecoveredChange`). The claim session sets
+  `idle_session_timeout` = max(30 s, 6 x heartbeat) (0 with no heartbeat), so
+  a frozen host's session cannot hold a half-answered COMMIT forever.
+  Each step of an `undoTo` journals `part` {index, of}; a recovered step
+  settles its approval as approved only when it is the last step that landed,
+  and otherwise as failed ("part of this undo took effect"). The shell shows
+  an `executing` approval as `unknown` ("Outcome unknown", a view status only;
+  nothing stores it) unless this process is applying it right now, which still
+  reads `approved` as before; `decideApproval` leaves it `executing` on an
+  unknown outcome and returns `{status: 'unknown', error}`.
+  Residual: a change interrupted before P0 leaves nothing; a part-1 host that
+  opens after an interrupted change boots the old version on the new tables
+  (drain part-1 hosts before this ships); the `ready`-rejects-after-commit
+  arm of `notApplied` is covered by reasoning (the boot operation commits
+  before `ready`), not by a test that can force a lost COMMIT reply.
+  **Drafts (#5486 slice 2).** A live host with a fenced store lends its claim
+  to its drafts (`lendableClaim`; `forkDraft` and the shell's `openDraftHost`
+  pass it as `HostOptions.claim`). A draft host never owns or releases it: it
+  is only where the draft's change and undo store writes run, through the same
+  P0 / M / T_c path with the draft schema's own generation and
+  `DraftVersionStore.commitIn` (a compare on `app_drafts.current_version`, and
+  the draft must still be `starting` or `open`). The draft stops when the lent
+  claim is lost. `forkDraft` clears the journal keys the copy inherited. The
+  shell's draft row UPDATES (`adoptDraft`'s discards, a draft's
+  starting -> open, a failed start, `discardNow`) run through `withDraftRows`,
+  one `claimTransaction` on a host with a fenced claim, so a host that lost
+  its claim changes no draft row. The `starting` row's INSERT and `forkDraft`'s
+  seeding of the new draft's own first version stay on the shell's connection
+  (they create rows nobody else holds).
+  **Draft boot and drops (#5486 slice 3).** A draft host's ownership bump
+  (`acquireOwnership`) and every schema drop or swap it makes (`admin()`) are
+  claim transactions on the lent claim, and `discardOrphanDraft` takes the live
+  host's claim too (`discardStaleDraft(dir, live)`), so a host that lost its
+  claim bumps and drops nothing.
+  **Remaining writes (#5630).** A failed `forkDraft` writes the draft marker
+  BEFORE the schema copy and drops the schema through the live claim; when that
+  drop is refused (the claim is lost) it keeps the directory and marker, so the
+  next start or discard finds the orphan (`discardStaleDraft`, through the new
+  host's claim) instead of stranding a `__d` schema nothing lists.
+  `cleanUp`'s `markPurged` is one claim transaction (`markPurgedIn`, with the
+  generation proof) on a fenced host. Portable import's rows (`populate`, with
+  the verify and completion fact) and `discardUnfilledImport`'s drop run on the
+  import's own claim (`inDatabase(..., claim)`); the import's claim lifts the
+  per-statement and idle-in-transaction bounds, since one import is one long
+  transaction.
+  **Still unfenced** (hosted PostgreSQL):
+  - Fork and restore schema creation on admin connections (at worst a leaked
+    side schema, removed by the sweep).
+  - The publish journal file (local data directory), snapshots and rehearsal
+    files: a claim transaction cannot fence a file; it needs a
+    journal-in-database design.
+- **Fork** (a draft, a publish rehearsal): a live schema beside the app's, in one transaction (a
+  failure leaves none). `forkDraft` writes the name in the draft marker
+  (`schema`, `liveSchema`); `AppHost.open` on that directory takes the live app's database
+  config and uses the marker's schema. `discard` drops it (a failure keeps
+  the marker, so it can be retried); `discardOrphanDraft(dir, database, claim?)` does
+  the same for a directory no host holds.
+- **Snapshot** (undo points, `.pgdump` in `snapshots/`, same retention as
+  `.db`): restore-only, adds no table. `AppHost.restoreSnapshot(principal, name)` builds
+  the dump as a side schema, retires the worker, swaps it in and starts a
+  new worker; the data it replaces is first kept as its own snapshot
+  (`migrate-before-restore`), so a restore can be undone by another. Only a
+  snapshot taken at the app's current version restores (the definition and the
+  tables must agree); undo to that version first. SQLite's snapshot is a file
+  the owner copies back by hand and `restoreSnapshot` refuses it.
+- **Publish.** Same stages as SQLite. The rehearsal is a forked schema the
+  replay workers run on (`CopyPlace.database`); the swap is ONE transaction
+  (`swapSchemas`): every table of both schemas is locked `ACCESS EXCLUSIVE`
+  (waiting at most `swapLockTimeoutMs`, default 5 s), live is renamed to an
+  aside, the rehearsal to live. The definition version lives in the schema's
+  `_app_meta`, so it swaps with the data. A session still using the old tables
+  makes the swap fail and change nothing; the worker is retired first, and
+  the aside is dropped only after the store has the versions, and only after
+  the journal is rewritten with `committed: true` (so a failed drop plus the
+  owner's next edit cannot make the next start read "store past the published
+  version" as "publish did not happen"). The journal
+  carries `pg: { schema, staging, aside }`: at start `reconcilePgPublish`
+  swaps the aside back (journal not committed and store behind) or drops it
+  (journal committed, or store at or past the published version:
+  `publishHappened`, shared with SQLite's `reconcilePublish`), before the app
+  opens. A version past `finalVersion` can only be numbered after the
+  publish's store commit, so it proves the publish even if the `committed`
+  rewrite failed (disk full); that failure is added to `host.notices`, the old
+  data stays, and the next start removes it. A failure after the swap (respawn, store)
+  swaps back. Leftover side schemas of a crash before the journal are named
+  `<schema>__<tag>...` and safe to drop. The unfinished part: the version
+  store (the shell's tables) is a different database from the app's, so a
+  crash between the swap and the store write is recovered by the journal, not
+  by one transaction.
+- **Tests.** `pnpm test:pglite` (`vitest.pglite.config.ts`) runs the engine
+  suite with `SMRT_APP_SHELL_DB=pglite`: each data directory gets its own
+  PGlite in schema `app` (`db/harness.ts`, injected by `pglite-setup.ts`; a
+  shipped host is always told its database, default SQLite). Files that read `app.db` with
+  `node:sqlite` or exercise snapshots, drafts or publish are excluded there
+  (the list is in the config, with the reason); they run on SQLite as before.
+  `postgres.test.ts` always runs on PGlite: two apps' schemas stay apart
+  through records, REST and tools, an app with no schema fails loudly, and no
+  member of the adapter handle reaches the database unscoped.
+  `postgres-engine.test.ts` walks migrations, loads (upsert over every field
+  type, undo, refused undo), merge, extract, methods and reports on PGlite.
+  **Coverage on PostgreSQL is partial**: 25 files, 202 tests, against 41
+  files and 383 tests on SQLite; the excluded files are listed with their
+  reason in `vitest.pglite.config.ts`.
+  `postgres-server.test.ts` and `postgres-drafts.test.ts` are the registered
+  `test:postgres` suites (`vitest.postgres.config.ts`; the "Registered
+  PostgreSQL Suites" lane, `scripts/run-with-ci-postgres.mjs`); the default and
+  PGlite configs exclude them, so each runs once on PGlite. `postgres-drafts`
+  covers the copy (keys, identity and serial sequences, generated columns,
+  policies, ownership, grants, index names), drafts, publish and a failure at
+  every stage, the journal's recovery, snapshot restore, two apps staying
+  apart, and (server only) a session holding the old tables stopping the swap.
+  `postgres-server.test.ts`:
+  open, write, migrate and restart a user app, two apps' isolation, integer,
+  money and boolean keys in a data load, and the archive round trip per field
+  type (removeField and removeModel, then undo).
+  It always runs on PGlite and
+  also on a real server when `SMRT_TEST_POSTGRES_URL` is set (a server returns
+  BIGINT as digits; PGlite returns numbers). It creates and drops its own
+  schemas; run it locally with `pnpm test:postgres` and
+  `CI_POSTGRES_BASE_URL` pointing at a server you started.
+  `postgres-claim-connection.test.ts` (registered too) checks what #5470 rests
+  on, on a connection opened like `claimApp`'s: it reaches the shell's tables
+  unqualified as the same role and writes them and an app schema in one
+  transaction; the session advisory lock survives a transaction, COMMIT,
+  ROLLBACK and a refused COMMIT on it (both on PGlite too); and (server only)
+  no other session can take it meanwhile, while a dropped session frees it and
+  the pool reconnects on a session without it.
+  Whole numbers (integer, money) outside +/-9007199254740991 cannot be read
+  back exactly, so they are refused at write time (`coerceValue`: create,
+  update, record loads, field conversion, method writes) and, for a value that
+  got in some other way, on read (`AppRuntime.unsafeRead`: the error names the
+  app, model, field and record ids). Never rounded.
+  Core keys state on `db.client` and detects the adapter by its
+  `query`/`exec`: the scoped handle shows a stand-in client with those two,
+  scoped, never the real one.
 
 ## Profile subclass (core gap fixed, #4871)
 
@@ -92,7 +496,10 @@ Covered by core's `runtime-model.test.ts` and engine `profile-subclass.test.ts`.
 
 A draft is a second `AppHost` over a COPY of the live data in its own
 directory; publishing replays its changes onto the live data. The engine side
-is documented here; the shell's tables, approvals and UI sit on top.
+is documented here; the shell's tables, approvals and UI sit on top. The text
+below describes the SQLite files; on PostgreSQL the same operations work on
+schemas (see "PostgreSQL copies, snapshots and publish"), with the same
+stages, refusals, digest and version numbering.
 
 - **Frozen host.** `HostOptions.frozen` / `host.setFrozen(bool)`: `plan` and
   `execute` of every command in `STRUCTURAL_COMMANDS` (all but
@@ -106,7 +513,7 @@ is documented here; the shell's tables, approvals and UI sit on top.
   refuses it unless the directory holds the engine's draft marker
   (`.smrt-draft.json`, written only by `forkDraft`) naming a different live
   directory. A live directory never has a marker.
-- **`live.forkDraft(draftDir, { store })`** (queue, calls drained): worker op
+- **`live.forkDraft(principal, draftDir, { store })`** (queue, calls drained): worker op
   `copyTo(path)` is `VACUUM INTO` (one consistent state, no -wal/-shm needed).
   The call creates `draftDir` (must not exist, must not be/contain/lie inside
   live), copies `app.db`, writes the marker, seeds the EMPTY draft store with
@@ -125,12 +532,15 @@ is documented here; the shell's tables, approvals and UI sit on top.
   live data (live only waits while the copy is taken); `digest` pins the draft's
   chain and every replayed load/extract/merge count; each version exposes
   `dataSteps` from that sequential rehearsal. A changed count at apply requires
-  a fresh preview before any live swap. `live.publishDraft(draft, { author, approved: true, expect: digest, draftName? })`
+  a fresh preview before any live swap. `live.publishDraft(principal, draft, { author, approved: true, expect: digest, draftName? })`
   refuses without `approved`, without the digest, if the chain or the app it
   started from changed, or if a `.prepublish` file is lying around. Inside the
   queue, calls drained: copy live, replay each draft version in order (one short
   worker per version, its stored definition and steps, the number it will get in
-  live; so add-then-rename works), write the result as ONE file (`VACUUM INTO`),
+  live; so add-then-rename works; a migration runs only at worker boot, so one
+  boot per version is inherent, but the previews of a data step (`previewLoad`,
+  `previewExtract`, `previewMerge`) run on the PREVIOUS version's worker, which
+  already holds that definition and data, not on a second worker, #5222), write the result as ONE file (`VACUUM INTO`),
   copy the old data to `snapshots/<ts>-0-migrate-prepublish.db`, write
   `publish-journal.json`, retire the live worker, rename `app.db` (+ `-wal`,
   `-shm`, `-journal`; main file last) to `<name>.prepublish`, rename the new file
@@ -145,8 +555,10 @@ is documented here; the shell's tables, approvals and UI sit on top.
   it a failure mid-append leaves unreachable orphan versions. The queue is held
   until then, so nothing writes to the new file before the commit.
 - **Boot reconcile** (`reconcilePublish`, every `AppHost.open`, before the app
-  starts; result in `host.recovery`): a journal whose `finalVersion` is the
-  store's current only needs its leftovers removed; any other journal is ROLLED
+  starts; result in `host.recovery`): a journal marked `committed` (rewritten
+  once the store has the versions, before the aside goes) or whose
+  `finalVersion` the store has reached or passed only needs its leftovers removed; any
+  other journal is ROLLED
   BACK (asides restored, the new file removed), not forward: nothing could have
   written to the new file, and the draft stays open to publish again. An
   unreadable journal refuses to start rather than guess. Stray
@@ -169,6 +581,453 @@ is documented here; the shell's tables, approvals and UI sit on top.
   is idle and stable, then runs in the same synchronous step; it counts
   in-flight calls so a change can wait for them (needed for consistent copies).
 
+## Portable export (#5193)
+
+`portable-export.ts`: `exportUserApp({ dataDir, versions, database? })`,
+`importUserApp`, `verifyUserApp`, `inspectUserApp`, `checkUserAppBundle`,
+`digestVersionHistory`. Not `exportTemplate`: every table of the app's database
+(including `_archive`, the `_smrt_*` tables and tables archived for undo) travels
+with every stored column and row (hidden fields, timestamps), the current
+definition and the caller's version history (the shell passes its
+`app_versions`), with SHA-256 digests. SQLite (`<dataDir>/app.db`, opened only
+through `openAppDatabase`) and PostgreSQL (`database`: the host's own
+`DatabaseConfig`, so the schema comes from the host, never from a bundle) share
+one bundle (`format: 2`), so a desktop app moves to a hosted one and back.
+
+- **Values, never SQL.** A bundle holds typed column descriptors
+  (`family`: integer, real, boolean, date, json, bytes, text) and values; table
+  and column names must be plain identifiers; nothing of a bundle is executed.
+  The target's tables come from the definition (the engine starts on the empty
+  target at the bundle's version, as on any start); a column the engine does not
+  build (a hidden field keeps its column and data) and a table the definition no
+  longer names (archived for undo) are added from the descriptors with the
+  database's own types. Values are read as the database's text and cast back to
+  the target column's own type. SQL per database lives in `db/sqlite-portable.ts`
+  and `db/postgres-portable.ts` behind `PortableDb` (`db/portable.ts`).
+- **Digests do not depend on the database.** A boolean is 0/1, a date is its UTC
+  instant, JSON is key-sorted, bytes are base64; an integer past 2^53 is REFUSED
+  at export (a server pool returns BIGINT as digits and a digest over a rounded
+  value would call different rows equal). The SQLite export and the PostgreSQL
+  export of the same app have the same `digest`. Indexes and constraints of an
+  archived table are not carried (only its columns and rows), nor are PostgreSQL
+  draft side schemas.
+- **Import is idempotent and resumable.** SQLite: builds `<dataDir>.import-<digest>`,
+  starts the engine on it, fills it, verifies counts and digests, then renames
+  `app.db` into place. PostgreSQL: the engine builds the empty tables in the
+  host's schema (which the host provisioned, empty or holding only the empty
+  tables of an interrupted import), then ONE transaction (holding the app claim)
+  inserts every row, advances the `_archive` identity and verifies counts and
+  digests BEFORE it commits; a crash leaves nothing to clean up and a rerun fills
+  it. A target that matches is `already-imported`; any other data is refused,
+  never overwritten.
+- **SQLite to PostgreSQL in place** (`sqlite-to-postgres.ts`,
+  `migrateUserAppToPostgres`): exports `app.db`, provisions the host's schema and
+  `importUserApp`s with a `completion` record: the fact `sqlite-migration` (JSON:
+  schema, bundle digest, version, counts) is written ONCE into the schema's own
+  `_app_meta` inside the import's transaction, so it exists exactly when every
+  row does. `isMigratedToPostgres` = that row exists (immutable: an undo, a
+  removed model or a cleanup never changes it; a dropped/recreated/emptied schema
+  has none). The cloud host lifts its "still lives in a SQLite file" refusal on
+  it alone. `postgres-migration.json` beside `app.db` is written after the
+  commit and is only a hint. Rerun: a crash before commit leaves nothing and
+  converges; after commit it returns `already-migrated` (the kept file must still
+  digest to the fact, else refused). A marker without the fact, a schema that
+  matches but was not completed by this migration, other data, or another schema
+  are all REFUSED, never re-imported. `app.db` is kept, a snapshot as of the
+  migration and not a live fallback, until an operator removes it (never
+  automatic); opening it lets the engine add its bookkeeping rows
+  (`_smrt_changes`/`_smrt_migrations`), user rows are untouched.
+- **Downgrade** (`downgradeUserAppToSqlite`): drops the schema and the marker, only
+  when the schema's export and the kept `app.db` both digest to the completion
+  fact's digest, checked and dropped under the app's claim (`dropAppSchemaChecked`);
+  otherwise `HostedWritesError`, nothing changed.
+- **Approvals and drafts in a move.** Not carried: the caller (the CLI) refuses an
+  export while changes wait (a working copy open, or a batch with an active card)
+  and drops approvals still waiting (`pending`/`accepted`/`executing`), reporting
+  the count; decided approvals stay as history. The version history is not
+  written by import: it rides in the caller's own tables, and the engine reads it
+  from the store when the app starts.
+- **Hosted placement.** `importUserApp({ database })` installs into the schema the
+  host chose for ONE tenant's app (the engine's own untouched first start counts
+  as empty). The shell's receiver (`receive-user-app.ts`, cloud-profile.md
+  "Receiving a desktop app") maps a bundle to the verified owner's tenant; the operator command `smrt-app-shell migrate-to-postgres` (cloud-profile.md)
+  triggers the in-place SQLite-to-PostgreSQL move. The CLI's use is in
+  `packages/cli/agents/app-commands.md`.
+- Tests: `portable-export.test.ts` (SQLite) and
+  `portable-export-postgres.test.ts` (registered `test:postgres` suite: SQLite to
+  PostgreSQL and back with undo, idempotence, interrupted import, tenant
+  schema, 2^53 refusal; PGlite always, a server when `SMRT_TEST_POSTGRES_URL`).
+
+## Per-app caps (#5198)
+
+`HostOptions.appLimits` (`src/engine/app-limits.ts`, `AppLimits`) bounds one
+app. None injected means no check and no query (desktop unchanged). The host
+passes it to every worker it spawns (`workerData.appLimits`). The shell fills it
+for the cloud profile only (#5503): `ShellContext.appLimits(tenantId)` is asked
+each time a live host opens (and for a draft host reopened after a restart; a
+draft forked from live inherits it from the engine), the desktop never asks.
+There is no numeric plan entitlement yet (smrt-features flags are on/off), so
+`smrt.ts` sets one operator default for every tenant from the environment
+(`app-limits-env.ts`): `SMRT_APP_SHELL_MAX_MODELS`, `_MAX_ROWS`,
+`_MAX_ROWS_PER_MODEL`, `_MAX_METHOD_RUNS` (needs `_METHOD_RUN_PERIOD_MS`);
+none set means uncapped. Values are strict digits (`^\d+$`) and parsed lazily, only once the profile is cloud (`cloudLimitsFromEnv`), so a bad variable never stops the desktop; in cloud it refuses the first host open. A plan that grants
+numbers replaces that function. A refusal reaches the owner as a message
+naming the cap (`ApiError.code === 'app_limit'`, `isLimitRefusal`): record
+forms and the changes/import Apply show it as is, never the stale-digest line.
+
+| Limit | Refuses | Counted by |
+|---|---|---|
+| `maxModels` | a boot whose definition has more models than the stored one and than the cap (an app already over can still reopen). A downward (undo) migration is exempt: undoing a removal restores models the app already held, even under a lowered cap | `_app_meta` definition vs new definition |
+| `maxRows`, `maxRowsPerModel` | create (engine, generated REST POST, `<model>_create` tool), `importRecords`, a method's creates, `loadRecords`/`extractModel`/`mergeRecords` that GROW the app past the cap | `COUNT(*)` per table, cached per worker |
+| `maxMethodRuns` + `methodRunPeriodMs` | a method run (engine, REST/tool method) after N runs in the period | in memory, window starts at the first run |
+
+**Route limits (#5198).** `AppLimits.routeLimits` (`{client, tenant?}`, plain
+`{maxEvents, windowMs}`) is applied in the worker with core's
+`configureRouteLimits` (process-wide; one app per worker), so a caller over its
+limit gets core's 429 before any model is reached. From the environment:
+`SMRT_APP_SHELL_ROUTE_LIMIT_MAX` per `_WINDOW_MS` per caller (guests get a
+quarter, core's default), optional `_TENANT_MAX` for the app's callers together.
+
+**Owner notice (#5198).** `AppHost` emits `'limit'` (`LimitNotice`: `kind`
+`cap | route | period`, `cap`, an owner-safe `message`) when a cap refuses a
+worker call or a REST create, a route limit answers 429, or the period cap
+refuses. The shell (`limit-notices.ts`, wired in `wireHostEvents`, live copy
+only) keeps the latest notice per kind per tenant in memory (count, last time,
+24 h life, never persisted or shared between replicas: a heads-up, the counts
+live in the usage metrics), publishes a `limit` event (reloads `smrt:shell`) and
+the layout load returns `limitNotices` for the owner, shown by
+`LimitNotices.svelte` with a Dismiss (`DELETE /api/shell/limit-notices`). It
+reaches the owner even when the refused caller was someone else.
+
+**Plan request cap per period (#5198, cloud only).** `request-cap.ts`:
+`installRequestCapGate` (from `init`, after the method-code gate) builds a gate
+over the plan's thresholds; `HostOptions.requestCap` (passed with `onRequest`,
+so only for a holder with a tenant) reserves one slot synchronously before
+`onApp` and returns an idempotent lease (`commit()` / `release()`).
+The cap is a plan threshold on `api.requests` with `enforcement: 'block'`;
+its `window` (`day|week|month|year` calendar UTC, `rolling` = 30 days) is the
+period, the strictest threshold wins, `observe`/`warn` thresholds and other
+metrics are not caps. Counts SERVED requests only (rows with no refusal
+reason; a row belongs to the window its batch began in). One plan read and one
+usage sum per tenant per 30 s, with concurrent cold or expired callers
+coalesced onto one in-flight load per tenant (`inflight` cleared on settle and
+invalidated on `reset()`), plus an in-memory count of served and in-flight
+reservations: `commit()` keeps the slot once the request is served, while every
+downstream refusal or failure (`401`/`403`, route `429`, `AppCaps` `403`,
+any `404` including missing records, or thrown `onApp`) calls `release()` so unserved requests
+never burn the cap, and TTL or calendar rollover during an in-flight request
+neither drops active reservations nor underflows the new window's counter (the
+reservation's admission timestamp rides into `RequestMeter`, which buckets per
+UTC day and coordinates per-tenant snapshot reads with `flush()` under a short
+bounded wait — failing open without caching on a stalled flush — so flushing or
+midnight-straddling requests are neither omitted, double-counted, stalled, nor
+charged to the next period).
+Persisted counts lag the meter's 60 s flush and are per process, so the cap is
+approximate (a tenant can pass it by about one replica's requests per read
+interval). A refusal is 429 `{code: 'app_limit', cap: 'maxRequests', limit,
+current, requested, resetsAt}`, counted as `refused: 'period_cap'`. A failed
+lookup admits. The desktop builds no gate and passes no option.
+
+Refusals are `AppLimitError` (an `AppError`): `app limit reached (maxRows):
+this app holds 3 records of the 3 allowed; adding 1 would pass the limit`.
+A cap refusal crosses the worker boundary typed: `WorkerReply.limit` becomes
+`AppCallError.details` and then `EngineError.details`
+`{code: 'app_limit', cap, limit, current, requested}` (a boot refusal carries
+the same on its `EngineError`); callers read that, not the message.
+`appLimitCap(message)` is only the fallback parser of the message prefix. A REST POST answers
+403 `{error, code: 'app_limit', cap, limit, current, requested}`; a boot or
+migration refusal is an `EngineError` `refused`. A method that would add rows
+over the cap is refused with the limit message, not "failed, none applied".
+
+Concurrency: with a row cap set, every capped write (engine create, REST POST
+under a model route, `<model>_create` tool, `importRecords`, a method's
+transaction) runs inside `AppCaps.withWriteLock`, a promise chain per worker,
+so a check and its write are one unit and two creates with one slot left
+cannot both pass. Holders never take the lock again (their inner creates are
+`capChecked`), so it cannot deadlock; without a row cap it is a no-op.
+Every POST under `/api/<route>` or `/api/<route>/<segment>` is treated as a
+create (core's handler may route the second form to `handleCreate`). A
+method's total check is on the SIGNED net change (creates minus deletes);
+each model's own cap is on that model's growth.
+
+Counting is the same `COUNT(*)` on SQLite and PostgreSQL, one per model table,
+cached. The engine's own single create and remove (a remove is also under the
+lock) move the cache; a REST/tool write, import, method or migration drops it,
+so the NEXT capped create after one of those recounts every model table once,
+under the lock. That is one `COUNT(*)` per table per such write, not a scan per
+engine write; an app that writes mostly over REST pays it each time. Migration
+steps are counted before and after inside their transaction, so a refusal
+rolls the step back. Undo (`undoTo`, restoring archived rows or a deleted
+model) is exempt from the caps: it restores what the app already held. The
+model-count check skips a `direction: 'down'` boot; the row caps already gate
+only `up` migrations, and method runs and the statement timeout never involve
+a migration.
+Not enforced: storage
+bytes (the cloud profile meters storage separately), requests per period and
+the 429 rate limit (core hooks, #5195). The method-run
+window lives in the host (`AppLimits.methodRunState`, shared memory each host makes
+for itself, a draft's own), so a swap, publish or structural change does not
+renew the period; a process restart does.
+
+## The caller: principals (#5188, slice 1)
+
+Every call into an app worker names who is asking. This is the SQLite half;
+the PostgreSQL half is "The broker" below.
+
+- `engine/principal.ts`: `EnginePrincipal` is frozen plain JSON (`kind`
+  `user|guest|system`, `tenantId`, `userId`, `authenticated`, `permissions`,
+  no cross-tenant flags), with core's bounds. `enginePrincipal()` builds a
+  user or guest from a VERIFIED session; `lib/server/owner.ts` `principalFor(owner,
+  def)` is the one shell call to it (the owner holds every slug of the app,
+  `appPermissionSlugs(def)`: `<table>.<list|get|create|update|delete|method>`,
+  the collection core's `operationPermissionOf` reads for a runtime model).
+  `kind: 'system'` is minted only by `mintSystemPrincipal`, which `index.ts`
+  does not export (`invariants.test.ts` fails if `src/lib` or `src/routes`
+  names it). A copy or look-alike is not a principal: `isEnginePrincipal` is a
+  WeakSet of minted, frozen objects.
+- Host and handle: `HostOptions.tenantId` is the app's tenant (cloud: the
+  holder's; desktop: the installation's one tenant, the store pin, else the
+  opening request's; default `DESKTOP_TENANT` for tests). The record API
+  takes the caller first (`list/get/create/update/remove/runMethod/appTools/
+  callAppTool/rest/listByIds/readStoredRows/countRows/runReport`).
+  `onApp` and `AppWorker.call(op, principal, ...args)` throw `NoPrincipalError`
+  (401) without a valid one and `PermissionDeniedError` (403) for another
+  tenant, before anything is queued or posted. Engine work in the change queue
+  (`callApp`) runs as the host's own system principal.
+- Change-queue entry points (#5609): `execute`, `forkDraft`, `publishDraft` and
+  `restoreSnapshot` take the caller first and check it before anything is cloned,
+  queued, created or read (`requireOwnerPrincipal`): minted, same tenant, not a
+  guest, and holding `OWNER_SLUG` (`_engine.owner`, granted only by
+  `principalFor`, held by the system). The slug does not depend on the definition,
+  which grows while a change batch replays. `ChangeEngine` (`asCaller`) checks the
+  same. What runs inside is unchanged: engine work as the system principal on the
+  owner lane, so the caller is gated at the entry, not re-checked per worker op.
+  `authorCaller(owner, host)` builds the principal from the verified shell
+  `Principal`, so a host of another tenant refuses it. `opts.author` stays a
+  History label, not an identity. Tests: `change-principal.test.ts`,
+  `author-caller.test.ts`.
+- Boot gets the system principal in `workerData.bootPrincipal`; the worker
+  refuses to start without it.
+- Worker: `app-worker.ts` re-reads the principal off the wire
+  (`readPrincipal`: shape, bounds, the app's tenant, a fresh frozen copy),
+  then `authorizeOp` (`authorize.ts`) gates the op, then runs it inside an
+  `AsyncLocalStorage` scope (`runAsPrincipal`) that `AppRuntime` reads
+  (`currentOpPrincipal`). Guests are still refused (the policies below
+  gate by slug, not by guest rules; opening them is a later slice). Change-engine ops (previews, value counts, dumps, purges, imports)
+  are system only. Reads that core's REST gates only on sign-in
+  (`list/get/listByIds/readStoredRows/countRows/columnInfo/tools/callTool`,
+  REST `GET`, `runReport`/`compileReport` on the source model and the models
+  its reference fields name) need the model's `list`/`get` slug; writes need
+  `create/update/delete`/the method's slug.
+- Generated surfaces: `AppRuntime.rest` no longer uses a pass-through
+  `authMiddleware`; it gives the APIGenerator `resolvePrincipal` (core #5588:
+  frozen snapshot, sign-in, `<collection>.<action>` on every write, tenant of
+  body and filters). `mcp()` gets the caller's tenant, user and permissions.
+- Tests: `principal.test.ts` iterates `WORKER_OPS` and shows every op throws
+  with no principal and with a foreign one at the host, the handle and the
+  raw worker thread, then two principals on one SQLite app. Other engine
+  tests get the owner from `src/test/engine-principal.ts` (`hostOwner(host)`).
+
+## The broker: one transaction per operation (#5188, slice 2)
+
+Trust model: the worker and host are trusted engine code; author code runs only
+in QuickJS. The broker is not a SQL sandbox and inspects no statements. Its job
+is that trusted main-thread code alone writes who is asking into the database.
+
+- **Host thread, `db/broker.ts`.** One `Broker` per worker (`forWorker`),
+  over a `BrokerBackend` (`pgliteBackend`: PGlite's own held `transaction()`;
+  `postgresBackend`: the SDK's pinned session connection, destroyed on release).
+  `AppWorker.call` registers `opId -> { principal, lane }` before posting; boot
+  is `BOOT_OP` (0), registered before the thread starts, ended by the `ready`
+  message. `OP_LANES` (worker-protocol.ts; `broker-host.test.ts` checks it covers
+  `WORKER_OPS`): `data` (user ops), `owner` (`snapshot`, `copyTo`,
+  `purgeArchives`, boot), `none` (`pruneSnapshots`).
+- **Transaction per op.** The worker opens the op eagerly (before any in-process
+  lock, so a connection is always taken first). The broker then: refuses a
+  principal of another tenant before `BEGIN`; opens the transaction; writes
+  `search_path`, `statement_timeout` and the six `smrt.*` settings
+  (`postgresPrincipalSettings` from `@happyvertical/smrt-users/postgres-settings`,
+  all `set_config(..., true)`); `SET LOCAL ROLE <schema>_r` (`_o` on the owner
+  lane) when the config carries `roles`; then the ownership fence. Nothing is
+  re-applied per statement (`scopeDatabase({ brokered: true })`). A reply ends the
+  op: `AppWorker.settle` calls `broker.end(opId, ok)`, the call resolves only
+  after COMMIT, a failed commit fails the call. Then `DISCARD ALL` as its own
+  statement; a failed commit/rollback/discard destroys the connection (PGlite:
+  poisons the backend, never closes the host's client).
+- **Handles.** `AppRuntime.db` is a getter: the running op's handle
+  (`BrokeredDatabase`, AsyncLocalStorage), `OperationEndedError` outside an op or
+  after it ended, and a different object per op (collections bound to it are
+  per op too). Statements of a nested `transaction` are savepoints. Ops of one
+  worker run one at a time (`app-worker.ts` queue), which also gives SQLite its
+  one-op-at-a-time. The handle's `url` is a per-worker `postgres:` marker so core
+  treats it as a server (not embedded) and creates system tables once, which boot
+  does as the owner (`warmCollections`).
+- **Death and deadline.** The worker thread exiting or its port closing rolls back
+  every open op; `workerLimits.opDeadlineMs` rolls an op back and revokes it
+  (`broker.end` then rejects).
+- **Roles (`db/roles.ts`).** `provisionAppRoles(db, schema, login, roles?, {
+  ownerLogin? })` creates NOLOGIN `<schema>_o`/`_r`, makes the login a member WITH
+  INHERIT FALSE (16+; `NOINHERIT` before), grants DML to `_r` (default privileges
+  too) and revokes TEMP from PUBLIC. With `ownerLogin` (split credentials, below)
+  the owner role goes to the admin login WITH INHERIT TRUE instead and is revoked
+  from the runtime login. `DatabaseConfig.roles` is set in production only on the
+  hosted split profile (`lib/server/app-database.ts`). Side schemas (draft,
+  rehearsal, restore copies, made by the admin connection) need no extra grant
+  step: a copy carries the source's schema, table, sequence and column ACLs and
+  ownership (`describeSchema`/`aclSql`), which name `<schema>_r`/`_o`.
+- **Restore replay.** `restoreDump` checks each dumped column type
+  (`assertColumnType`) against the `format_type` shape before it is interpolated
+  into `CAST(? AS <type>)`.
+- **Tests (in-process).** `broker.test.ts` (roles and settings in the op, threat 3
+  kept handle and late message, threat 4 no settings/temp/advisory-lock leak,
+  rollback on death and deadline, savepoints, tenant before BEGIN),
+  `broker-host.test.ts` (no principal means zero statements, role/settings
+  through a real worker, two interleaved principals, formula literal),
+  `roles.test.ts`, `broker-invariants.test.ts` (transaction-local only),
+  `restore-type-guard.test.ts`. `broker-roles.postgres.test.ts` is the gated
+  real-server lane (bare login 42501, role A on B's tables).
+- **Caveats.** Ops are serialised per worker on every database (not parallel
+  within one app), so the interleaved-principals test proves identity per op, not
+  concurrency; concurrency across apps (and an app's live, draft and report
+  workers) is what the shared pool bounds. Portable bundles no longer carry
+  core's `_smrt_*` tables (see "System tables in portable bundles" below).
+
+## The shared pool, split credentials, the runtime login (#5188, slice 3)
+
+- **One `BrokerPool` per process (`db/pool.ts`).** Replaces the per-worker pool
+  (`3 * pool` per app). Every `Broker` of a hosted PostgreSQL app takes its
+  connection through `pooledBackend(pool, tenantId)`. Bounds: `max` slots (hard
+  cap on connections in use; the owner lane's admin connections count the same),
+  `perApp` transactions per tenant, a bounded `maxQueued` wait (the next request is
+  refused at once), an `acquireTimeoutMs`, and a `releaseTimeoutMs` after which a
+  slot whose connection will not release is freed anyway. Refusals are
+  `DatabaseBusyError` (a `CapacityError`, code `unavailable`, HTTP 503); the broker
+  keeps it (`OpState.busy`) so `AppWorker.settle` fails the call with it instead of
+  the worker's own error. The pool only counts slots; a `PoolDriver` opens
+  connections (`postgresPoolDriver`: the SDK's `acquireSession`, which destroys the
+  connection on release, so no session state survives; a reusable-connection API in
+  the SDK would save the reconnect per op and is a follow-up).
+- **Budget (`lib/server/host-lifecycle.ts`).** `HostLifecycle.brokerPool(config)`
+  creates the pool on first use per server (`poolKey`) and reserves `slots + 1`
+  (the +1 is the cancel connection, `POOL_CANCEL_RESERVE`) with `takeConnections`
+  once; `ConnectionBudget.pool()` hands it to `AppWorker`, which then reserves
+  nothing per worker (a swap, report or rehearsal worker is free; `take` remains
+  only for a budget with no `pool`, the self-hosted per-worker path).
+  `appAllowance()` is now `HOST_OVERHEAD.live + .draft`; the derived budget is
+  `maxOpenApps * appAllowance() + slots + 1`. Slots: `brokerPoolSize`, else what
+  `maxAppConnections` leaves (at least 2), else 10. Env:
+  `SMRT_APP_SHELL_BROKER_POOL_SIZE`, `_PER_APP_TRANSACTIONS` (4),
+  `_MAX_QUEUED_OPERATIONS` (64), `_POOL_ACQUIRE_TIMEOUT_MS` (5000).
+  `hostMetrics().brokerPool` reports `{ inUse, queued, max }`.
+- **Operation deadline, with cancel.** `WorkerLimits.opDeadlineMs` (shell:
+  `SMRT_APP_SHELL_OP_TIMEOUT_MS`, every lane) now has a caller; hosted PostgreSQL
+  also defaults `dataOpDeadlineMs` to 60 s (`DEFAULT_OP_DEADLINE_MS`, data lane
+  only: boot, migration, snapshots and copies run long; none on the desktop). On expiry the
+  broker first cancels the running statement from outside its connection
+  (`BrokerTx.cancel`: `pg_cancel_backend(pid)` on the cancel connection, the pid
+  read right after `BEGIN`), then rolls back; a rollback that stalls past 2 s
+  destroys the connection instead. The call rejects with the deadline error; a
+  late reply is dropped. PGlite cannot cancel (rollback and revoke only).
+- **Concurrency per worker is unchanged: one op at a time.** The pool would make
+  parallel ops safe from the database's side, but a runtime's caps cache, method
+  queue and op handle are per worker, and the shell's busiest app has few
+  workers; the pool's per-app cap (4) is above what live + draft + report
+  workers can hold. Raising it later is an `app-worker.ts` change, not a pool one.
+- **Split credentials.** `DatabaseConfig.admin` (type `PostgresConnection`) are the
+  deployment's admin credentials, the role that owns the app schemas and the
+  shell's own tables: the ownership claim (`claimApp`), `openAdmin` (copies,
+  swaps, drops, `acquireOwnership`) and the owner lane (boot, migration,
+  `snapshot`, `copyTo`, `purgeArchives`, run under `SET LOCAL ROLE <schema>_o`) use
+  it. `connection` is the lesser runtime login, data lane only (member of
+  `<schema>_r` INHERIT FALSE; no access to `_o`). Absent `admin`, one login does
+  everything and no roles are set (self-hosted single-owner, unchanged).
+  `lib/server/app-database.ts` builds the provider: `DATABASE_URL` is the admin,
+  `SMRT_APP_SHELL_RUNTIME_DATABASE_URL` the runtime login. `provision(schema)`
+  creates the schema, runs `provisionAppRoles` (owner role to the admin login) and
+  `assertRuntimeLogin` as the runtime login before the app serves. Without
+  `SMRT_APP_SHELL_RUNTIME_DATABASE_URL` the provider logs one structured
+  `app-shell.database.no-role-isolation` warning at construction (behaviour
+  unchanged). Call queue: a worker runs calls one at a time (`call-queue.ts`) and
+  refuses the 65th waiting call with `DatabaseBusyError` (the pool's `maxQueued`).
+  Provisioning over an existing schema moves its tables, views and sequences to
+  `<schema>_o` (split credentials only).
+- **`assertRuntimeLogin` (`db/runtime-login.ts`).** Refuses (naming every
+  problem) a login that is superuser, BYPASSRLS, CREATEROLE or CREATEDB, owns an
+  app table, has CREATE on an app schema or on the database, holds TEMP on the
+  database, inherits an app role (`pg_has_role(.., 'USAGE')`) or holds any table
+  privilege as itself; and app roles that are superuser/BYPASSRLS/CREATEROLE/
+  CREATEDB or hold TEMP or database CREATE (the owner role may own tables and
+  create in its schema). `runtimeLoginProblems` is the pure rule over catalog facts.
+- **Caps advisory lock.** `AppCaps.withWriteLock(fn, h)` on PostgreSQL/PGlite takes
+  `pg_advisory_xact_lock(hashtext('smrt-app-caps'), hashtext(<schema>))`
+  (`takeCapsLock`) on the op's own handle, after its connection, and keeps it to
+  COMMIT/ROLLBACK (the old in-process chain released before the commit). It
+  invalidates the count cache after the lock (another connection may have
+  written). SQLite keeps the chain.
+- **System tables in portable bundles.** `_smrt_*` tables are core's framework
+  bookkeeping (migration records, change log, tombstones, AI usage), made by the
+  target's own boot (the owner role on PostgreSQL). They are not app data, so
+  `db.tables()` skips them on both databases and `compare`/`populate` skip a
+  legacy bundle's: carrying a source's rows made an import refuse ("Table
+  _smrt_migrations already holds rows"). Intended; `portable-export.test.ts` covers
+  the export and an older bundle.
+- **Tests.** In-process: `pool.test.ts` (caps, queue, timeout, fairness, release),
+  `broker-pool.test.ts` (the broker on a scripted server: 503, cancel before
+  rollback, stalled rollback, owner lane), `runtime-login.test.ts` (rules, PGlite
+  catalog), `roles.test.ts` (split grants), `app-limits.test.ts` (caps lock),
+  `lib/server/app-database.test.ts`, `connection-budget.test.ts`. Real server
+  (`*.postgres.test.ts`, registered in `vitest.postgres.config.ts`, so
+  `pnpm test:postgres` and CI's "Registered PostgreSQL Suites" lane run them):
+  `broker-pool.postgres.test.ts` (42501 for the bare login and its `SET ROLE`,
+  data vs owner session users, interleaved principals, the server's connection
+  count under load, 503, a real cancel, no leak on a pool of one, the caps lock
+  across two connections, an `AppHost` on split credentials),
+  `runtime-login.postgres.test.ts` (real logins refused one by one),
+  `broker-roles.postgres.test.ts`.
+
+## Row-level security of run-time models (#5189)
+
+- **Tenant-scoped on PostgreSQL only.** `toRuntimeModel(model, md, { tenantScoped })`
+  registers `tenantScoped: { mode: 'required' }` when the database is not SQLite
+  (`AppRuntime.register`); SQLite and the desktop are unchanged (no column, no
+  policy). The tenant column is `tenant_id UUID NOT NULL`, so a PostgreSQL app's
+  tenant must be a lower-case UUID: `tenantFor(given, kind)` (`principal.ts`) gives
+  the default `LOCAL_TENANT` and refuses anything else, at the host and the handle.
+- **Who stamps it.** The worker enables core's tenancy on PostgreSQL and runs every
+  operation (and boot) in `withTenant({ tenantId })` (`AppRuntime.tenantScope`), so
+  collections, the generated REST and MCP stamp and filter by it. The engine also
+  stamps explicitly where it writes through a collection (`create`, extract, record
+  loads: `tenantStamp()`) and scopes reports to it (`compileReport(..., tenantId)`).
+- **Policies.** `db/policies.ts` `applyRuntimeModelPolicies` calls
+  `@happyvertical/smrt-users/postgres-policies` with a `PostgresPolicyScope`
+  (`schemaName` = the app's schema, never `public`; only `@local/app` classes; the
+  slugs the engine uses: SELECT = `<table>.list|get`, INSERT/UPDATE/DELETE =
+  `create|update|delete`). It enables AND forces row-level security (policies hold
+  for the table owner too: the single-login profile owns its tables) and creates
+  the `smrt_*` helper functions in the app's schema. Policies call them through the
+  transaction's `search_path`, so a copied or swapped schema keeps its own.
+  Run in the boot transaction right after the DDL (`bootOn`), and at any boot whose
+  catalog check finds a table without flags and four policies (restore, import,
+  copy, an app that predates this). A model the generator skipped refuses the boot.
+- **Bypass.** `smrt.system_context` (the system principal: boot, owner lane) passes
+  every policy. Copies, dumps and portable reads/writes (`readAllRows`,
+  `scopeForPortable`) set it themselves instead of `row_security = off` (which
+  errors on forced tables) and refuse first when a table's policies would hide
+  rows from the role (`row_security_active`). A superuser or BYPASSRLS role
+  bypasses row-level security whatever FORCE says: the split-credentials startup
+  check (`assertRuntimeLogin`) refuses such a runtime login; the single-login
+  profile has no database-level isolation (its startup warning says so).
+- **Existing tables.** A table that predates the column gets it before the planner
+  would add it NOT NULL (`backfillTenantColumn`: nullable, every row the app's
+  tenant, NOT NULL). Portable bundles never carry the column on the app's own
+  tables: export leaves it out, import stamps it (`postgresPortable(tx, tenantId)`;
+  `ImportUserAppOptions.tenantId`, `MigrateToPostgresOptions.tenantId`).
+- **Apps sharing a tenant.** Policies decide by tenant and slug, not by schema.
+  Separation between two apps of one tenant is the per-app role (#5188).
+- Tests: `runtime-rls.postgres.test.ts` (PGlite and, with `SMRT_TEST_POSTGRES_URL`,
+  a real server): another tenant reads, changes and adds nothing; removing the
+  policies fails it.
+
 ## Lessons
 
 - A worker must not be terminated while `@happyvertical/sql`'s startup HMAC key
@@ -178,13 +1037,67 @@ is documented here; the shell's tables, approvals and UI sit on top.
   small QuickJS stack limit keeps its error first, and a host-level failure
   discards the WASM module instance.
 
+## Worker footprint (#5183)
+
+Resident size added per app worker (RSS from `ps`, macOS, Node 26.8.1, SQLite;
+ratios, not Linux targets; at 1 worker the host's own share is included), at
+1 / 4 / 8 workers: origin/main 153 / 98 / 90 MiB; with items below, unbundled
+114 / 68 / 59 (-34% at 8); bundled 81 / 50 / 45 (-50%).
+
+- **Young generation cap (#5212).** `AppWorker` passes `resourceLimits` from
+  `HostOptions.workerLimits` (`{ youngMb, oldMb }`; shell:
+  `ShellContext.workerLimits`), default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
+  512 MiB old; `youngMb: null` restores V8's own (about 48 MiB committed).
+  Cost (150 sequential creates, then 30 lists of 400 rows, best of 3 runs,
+  median of 7 processes): 16 MiB writes +14%, reads +1%; 8 MiB writes about 2x;
+  4 MiB writes about 2x, reads +20% (and 85 vs 153 MiB at 1 worker). Hence 16
+  for the desktop; a hosted profile that values memory over write latency may
+  pass 4-8. A bundled worker's heap is smaller, so the cap barely moves it.
+- **Split worker bundle (#5213).** `tools/bundle-worker.mjs` (esbuild, part of
+  `pnpm build`, after `tsc`) writes `worker-bundle/app-worker.js` + chunks (package root, gitignored).
+  Opt-in: a host passes `workerUrl` (`bundledWorkerUrl()` finds it) or sets
+  `SMRT_APP_SHELL_WORKER=bundle` (engine default and shell; a configured
+  `workerUrl` wins; refused if the bundle is not built). Unbundled stays the
+  default. The 22 MiB output sits outside `dist/` so it is not in the published
+  tarball (a local registry refused it with 413); a host builds it from the
+  repo with the package build (`pnpm --filter @happyvertical/smrt-app-shell build`,
+  or `node tools/bundle-worker.mjs` after `tsc -p tsconfig.lib.json`).
+  `worker-bundle.test.ts` rebuilds it, opens a host in bundle mode, writes and
+  reads, and checks the worker thread loaded only bundle files. Rules: NO identifier minification (smrt claims tables by class name;
+  `keepNames` also stops the bundler renaming a colliding class); `libsql`
+  (native, so a direct dependency here), DuckDB, and `quickjs-emscripten` (its
+  `.wasm` sits beside its glue code) stay external and resolve from the
+  package, so the bundle must stay inside the package. The whole engine suite runs
+  on it: `pnpm test:bundled-worker`. First wake (open, define, create, list):
+  about 390 ms unbundled, 237 ms bundled. `NODE_COMPILE_CACHE`: bundled warm
+  wake 237 -> 195 ms for +2-5 MiB per worker. Decision: set it for HOSTED
+  (replicas wake often; point it at a writable directory kept across restarts,
+  shared by the replicas of one build), NEVER for the desktop (one long-lived
+  process, the saving is one wake, the memory is paid per worker). The engine
+  does not set it; it is the process environment's.
+- **Reports load on report paths only (#5214).** The app worker imports
+  `@happyvertical/smrt-reports` only to compile a definition's reports at boot
+  (an app with none never does), run one, or classify a `runReport` error
+  (`reports.ts`, `app-worker.ts`, `worker-handle.ts` import it on demand).
+  `definition.ts` loads it for `validate` everywhere except the app worker
+  (`workerData.appWorker`), which never validates. `worker-loads.test.ts` runs a
+  worker under a module-load recorder (`test-support/load-recorder.mjs`) and
+  fails if reads and writes load it. Measured about -10 MiB per worker at 8
+  (more than the 3 MiB of source it holds, via what it pulls in); a worker
+  serving a first report takes about the same (195 vs 200 ms: the report read
+  worker pays the import it used to pay at start). Other rare paths (bulk
+  load, extract, merge, sandbox, publish) were measured and left alone: the
+  worker loads 13 engine modules of 143 KiB in all, of which those four are
+  about 50 KiB of source; publish, import and portable export are not in the
+  worker's graph. The remaining weight is core's 290 modules (3.9 MB).
+
 ## Calculated fields (#4916)
 
 `FieldDef.calculated` uses core's `GeneratedExpression` (SQL SDK operand data).
 `addField` and `setCalculation` validate through `runtimeModelEntry` at plan
 time; hidden inputs and generated-to-generated references are rejected by core.
 SQLite owns the VIRTUAL column. Writes use the common coercer and generated core
-record commands explicitly refuse calculated inputs with typed EngineError (invalid); generated REST/MCP surfaces instead drop them like readonly inputs, allowing whole-record round trips. `setCalculation` requires approval for conversion, replacement and clearing and replaces the column transactionally;
+record commands explicitly refuse calculated inputs with typed EngineError (invalid); generated REST/MCP surfaces instead accept an unchanged value and refuse a changed one like readonly inputs, allowing whole-record round trips. `setCalculation` requires approval for conversion, replacement and clearing and replaces the column transactionally;
 clearing materializes current calculated values into a writable column. Undoing the clear refuses if writable values differ from that materialized snapshot (including populated rows created later), so it never discards later edits. Converting a writable field archives
 its originals and is risky. Undo restores those originals or the old expression. Calculation archives encode JavaScript numbers directly, preserving finite double precision.
 Renames rewrite expressions; hide/remove/type change refuse named dependents.
@@ -221,6 +1134,13 @@ Reference dimension columns add
 resolved in one query per target model, using titleField or first visible text.
 The server catalog's engine-tools adapter calls the same owner check and builder
 path; app_runreport names the records target, builder commands the structure target.
+
+Assistant `app_runreport` spells filter comparisons the grammar's way before
+parsing (`!=`, `<>`, `neq`, `not_equal` become `ne`; the advertised op list comes
+from `RUNTIME_REPORT_FILTER_OPS`). A rejected spec keeps its parser reason across
+the worker boundary (`reportError.reason`, `invalid_spec` only) so the model can
+correct it; the catalog's `report_failure.summary` is the owner's fixed plain
+sentence (`reportFailureForOwner`), `error` the model-facing detail (#5172).
 
 ## Atomic bulk loads (#4916)
 
@@ -284,3 +1204,42 @@ to a removed id is repointed to keep; chosen writable values survive on keep.
 Raw originals and changed-column postimages are archived before updates/removals. Undo
 restores only changed columns and merged-away records; later deletions of merge source rows or conflicting edits refuse the whole undo. Referring records deleted later stay deleted and are skipped; undo returns `skipped` and includes that count in its summary (also aggregated by `undoTo`). A removed id reused since the merge also refuses. Draft publish
 recomputes affected references on current live data. No arbitrary SQL is accepted.
+
+## Workbook target (#5034)
+
+`createEngineImportTarget(draft)` uses replayable data commands and the shared
+spreadsheet contract. Names reverse through the retained plan. Temporary source
+row/lookup fields are hidden by `seal()` before the workflow releases its draft
+hold; source-row read-back remains bounded through `readStoredRows` (engine-only,
+no tool surface). Preflight refuses unsupported calculations before loading.
+The 10,000-row fixture rehearses publishing all 500-row command versions under
+unchanged journal caps. See [imports](imports.md). `defineModel.titleField`
+preserves the workbook's explicit display field.
+
+## ChangeEngine (changes waiting, #5178)
+
+`change-engine.ts`: the interface the shell's batch service talks to, and
+`SqliteChangeEngine` (`createSqliteChangeEngine()`) over `forkDraft` /
+`previewPublish` / `publishDraft` / `undoTo`. Every method takes a `principal`
+(an `EnginePrincipal`, #5188: refused unless it was built by `enginePrincipal()`
+for the live host's tenant, never a guest, and holding `OWNER_SLUG`: `asCaller` is
+`requireOwnerPrincipal`, so `previewPublish`/`checkBatch` refuse a member too) and an optional `fence` (#5190),
+unused on SQLite. Hosts are passed in.
+
+- `rebuild(principal, live, { draftDir, store, commands: {key, command}[], author, signal? })`:
+  fresh fork, commands replayed in order. A command that no longer applies gets
+  a `depends_on_removed` blocker and the rest still replay. Live is only read;
+  an abort or fatal error discards the new copy. The caller discards the old copy.
+- `checkBatch(principal, live, draft)`: blockers `base_moved`, `replay_failed`,
+  `report_uses_removed_field`, `same_field_twice` (`findChainBlockers`, from
+  versions and steps); overwrite counts (`recordsUpdated`, `recordsMerged`,
+  archived values) are shown only, never blocking; `engineDigest` is the
+  rehearsal's `replayDigest` (what `publishDraft` takes as `expect`);
+  `reviewDigest` is what the owner's review pins: the chain plus ONLY the
+  overwrite figures (load `update`, merge `removed`), so live rows that
+  overwrite nothing do not move it; `batchDigest(reviewDigest, cards)` adds the
+  cards. Blockers carry plain-words messages and `versions` (the working copy's
+  version numbers) so the caller can name the owning cards.
+- `undoBatch(principal, live, { versions, author })`: `undoTo` the parent of the
+  first applied version. Never restores the pre-apply snapshot, so records added
+  after Apply stay and archived values come back. Live must not be frozen.

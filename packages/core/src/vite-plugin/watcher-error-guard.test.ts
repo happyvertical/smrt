@@ -13,7 +13,13 @@
  */
 
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +36,7 @@ describe('smrtPlugin watcher error guard (#1378)', () => {
     // targets it. A MALFORMED .ts file makes the OXC scanner report a parse
     // error, which scanWithOxc turns into a thrown Error — the deterministic
     // failure the watcher handler must catch.
-    testDir = mkdtempSync(join(tmpdir(), 'smrt-watcher-guard-'));
+    testDir = realpathSync(mkdtempSync(join(tmpdir(), 'smrt-watcher-guard-')));
     mkdirSync(join(testDir, 'src'), { recursive: true });
     // Matches the default include glob (src/**/*.ts) so shouldRescan() is true.
     writeFileSync(
@@ -80,7 +86,9 @@ describe('smrtPlugin watcher error guard (#1378)', () => {
 
     // The handler returns a promise; the guard means it must RESOLVE even
     // though the underlying scan rejects.
-    await expect(changeHandler('src/thing.ts')).resolves.toBeUndefined();
+    await expect(
+      changeHandler(join(testDir as string, 'src', 'thing.ts')),
+    ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Failed to rescan after change in'),
       expect.anything(),
@@ -97,7 +105,9 @@ describe('smrtPlugin watcher error guard (#1378)', () => {
     ) => Promise<void>;
     expect(addHandler).toBeDefined();
 
-    await expect(addHandler('src/thing.ts')).resolves.toBeUndefined();
+    await expect(
+      addHandler(join(testDir as string, 'src', 'thing.ts')),
+    ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Failed to rescan after adding'),
       expect.anything(),
@@ -114,7 +124,9 @@ describe('smrtPlugin watcher error guard (#1378)', () => {
     ) => Promise<void>;
     expect(unlinkHandler).toBeDefined();
 
-    await expect(unlinkHandler('src/thing.ts')).resolves.toBeUndefined();
+    await expect(
+      unlinkHandler(join(testDir as string, 'src', 'thing.ts')),
+    ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Failed to rescan after removing'),
       expect.anything(),

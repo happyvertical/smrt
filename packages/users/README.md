@@ -254,6 +254,10 @@ export default defineConfig({
 });
 ```
 
+Guest callers (#5196) are configured beside them under `permissions.guest`
+(`collections`, and the subset `createCollections`); a malformed block means no
+guests. See [agents/permissions.md](agents/permissions.md#guest-callers-5196).
+
 Custom permissions merge with manifest-derived permissions by slug. If the same
 slug is registered with conflicting metadata, s-m-r-t throws so the mismatch is
 visible early.
@@ -731,7 +735,7 @@ generated RLS helpers:
 
 - `smrt.tenant_id`
 - `smrt.user_id`
-- `smrt.session_id`
+- `smrt.session_id` (only for a loaded session; stays empty for principal runs, whose `sessionId` is an unverified label)
 - `smrt.permissions`
 - `smrt.super_admin_bypass`
 - `smrt.system_context`
@@ -1818,7 +1822,8 @@ authority and effective dates, and no posting or balance is copied here.
 | `createSessionHandler` | SvelteKit handle hook that populates `event.locals`, and can also enter tenancy context and Postgres RLS request transactions |
 | `createSessionCookie` | Set session cookie after login |
 | `destroySessionCookie` | Clear session cookie on logout |
-| `switchSessionTenant` | Change tenant context for current session |
+| `switchSessionTenant` | Change tenant context for current session; also records it as the user's last tenant |
+| `lastActiveTenantFor` | Tenant the user last switched into, or `null` unless they still hold an active membership in an active tenant (usable while tenantless) |
 | `beginOidcLogin`, `completeOidcLogin` | Low-level SvelteKit helpers for custom OIDC login routes |
 | `createOidcLoginHandler`, `createOidcCallbackHandler` | Ready-to-use SvelteKit route handlers for OIDC login and callback |
 | `getOidcClientRegistration` | Redirect URL and landing (login start) URL to register with the IdP for an OIDC client |
@@ -1994,6 +1999,13 @@ const context = await authorization.validateAccessTokenClaims(payload);
 if (!context) throw new Error('Authorization is no longer active.');
 ```
 
+Consent grants the requested scopes the user holds (requested ∩ held), refuses
+with `access_denied` when none remain, and the stored grant, tokens and token
+response `scope` carry only that subset; refresh never widens it. Pass
+`refuseUnheldScopes: true` to `SmrtOAuthAuthorizationService.create` for
+all-or-nothing consent. An authorization request with no `scope` is now refused
+with `access_denied`. `consentScopes(request, sessionId)` previews the set.
+
 The SvelteKit export `createOAuthHandlers` supplies optional session-aware
 consent and account-grant routes. `listGrants(sessionId)` and
 `revokeGrant(sessionId, grantId)` confine account management to the signed-in
@@ -2007,6 +2019,29 @@ settings. Instance-only storage fails closed on an invalidated connection; it
 never silently drops PRAGMAs or temporary state. PostgreSQL does not require
 this option. The [transaction notes](agents/oauth-authorization.md#recoverable-local-sqlite-connections)
 show the factory contract.
+
+### Client ID Metadata Documents
+
+To let hosts such as MCP clients connect with an HTTPS-URL `client_id` and no
+prior registration, create the server with `createCimdAuthorizationServer`
+(opt-in; omit `clientIdMetadataDocuments` and it is the plain SDK server):
+
+```typescript
+import { createCimdAuthorizationServer } from '@happyvertical/smrt-users';
+
+const server = createCimdAuthorizationServer({
+  /* ...the same options as createAuthorizationServer... */
+  clientIdMetadataDocuments: {
+    // Required. Deny by default: there is no implicit allow-all.
+    allowClientOrigin: (origin) => ['https://chatgpt.com'].includes(origin),
+  },
+});
+```
+
+Metadata is fetched through an SSRF-guarded, DNS-pinned, size- and time-bounded
+fetch, validated (public client, exact `redirect_uris`, no secrets), cached per
+its HTTP cache headers, and advertised as `client_id_metadata_document_supported`.
+See [OAuth authorization](agents/oauth-authorization.md#client-id-metadata-documents-5081).
 
 ### HTTP CLI collection action discovery
 
@@ -2034,3 +2069,29 @@ rows. Generated collection action writes still require the **item model's**
 collection permission (for example `items.submit`, even if the route is
 `/api/operations/submit`), and domain actions retain their tenant checks. See
 [collection action resources](../core/agents/generators.md#explicit-collection-action-resources).
+
+
+## Resuming the last tenant (#5358)
+
+A successful switch into a tenant (`switchSessionTenant()` or
+`SessionService.switchTenant()`) stamps `Membership.lastSelectedAt`, so the
+choice holds across devices and sign-ins. At sign-in, a person who belongs to
+several tenants can skip the workspace picker:
+
+```typescript
+import {
+  lastActiveTenantFor,
+  switchSessionTenant,
+} from '@happyvertical/smrt-users/sveltekit';
+
+const last = await lastActiveTenantFor(userId, { db });
+if (last) await switchSessionTenant(event, last, { db }); // normal checks still run
+```
+
+`SessionService.lastActiveTenantFor(userId)` is the service form. It returns the
+most recently selected tenant id only while that membership is ACTIVE and the
+tenant is ACTIVE; otherwise `null` (an older tenant is never substituted).
+It grants nothing, works while the session is tenantless, and is per user.
+Clearing the session's tenant (`switchTenant(id, null)`) does not forget it.
+Opt-in: apps that never call it see no behaviour change. The new nullable
+`lastSelectedAt` column on `memberships` needs the usual `smrt db:migrate`.

@@ -339,15 +339,15 @@ export function buildCascadePlan(
   // `deleteSystemRows()` narrowed further to registry-unambiguous simple
   // names; tracked under #2419 alongside the other same-simple-name
   // collision gaps rather than reworked here.
-  // A class's deprecated qualified names (#3338) still identify it in rows
-  // written before it moved package, so deleting it removes those too.
+  // A class's deprecated qualified names (#3338) and the upstream names a
+  // same-name app subclass replaced still identify it in rows written before,
+  // so deleting it removes those too.
   const metaTypes: string[] = [];
   const registered = registry.getClass(className);
   const qualified = registered?.qualifiedName;
-  if (qualified) metaTypes.push(qualified);
-  for (const alias of registered?.config?.previousQualifiedNames ?? []) {
-    if (typeof alias === 'string' && !metaTypes.includes(alias)) {
-      metaTypes.push(alias);
+  if (qualified) {
+    for (const name of equivalentQualifiedNames(registry, registered)) {
+      if (!metaTypes.includes(name)) metaTypes.push(name);
     }
   }
   const simple = registered?.name ?? className;
@@ -359,6 +359,41 @@ export function buildCascadePlan(
     metaTypes,
     isEmpty: references.length === 0 && polymorphic.length === 0,
   };
+}
+
+/**
+ * Every stored qualified name of `registered`: the registry's one equivalence
+ * set (`ObjectRegistry.getEquivalentQualifiedNames`: current, previous and
+ * replaced names). A hand-built registry view without that method gets the
+ * current and declared previous names.
+ */
+function equivalentQualifiedNames(
+  registry: CascadeRegistryView,
+  registered: {
+    qualifiedName?: string;
+    config?: { previousQualifiedNames?: unknown };
+  },
+): string[] {
+  const qualified = registered.qualifiedName;
+  if (!qualified) return [];
+  const resolve = (
+    registry as Partial<
+      Pick<typeof ObjectRegistry, 'getEquivalentQualifiedNames'>
+    >
+  ).getEquivalentQualifiedNames;
+  if (typeof resolve === 'function') {
+    return resolve.call(registry, qualified);
+  }
+  const previous = registered.config?.previousQualifiedNames;
+  return [
+    qualified,
+    ...(Array.isArray(previous)
+      ? previous.filter(
+          (alias): alias is string =>
+            typeof alias === 'string' && alias !== qualified,
+        )
+      : []),
+  ];
 }
 
 /** Per-delete state shared by every level of the cascade. */
@@ -417,7 +452,11 @@ function ownerClassCandidates(
   for (const member of members) {
     names.add(member);
     const registered = registry.getClass(member);
-    if (registered?.qualifiedName) names.add(registered.qualifiedName);
+    if (registered) {
+      for (const name of equivalentQualifiedNames(registry, registered)) {
+        names.add(name);
+      }
+    }
     if (registered?.name) names.add(registered.name);
   }
   return [...names];
@@ -455,8 +494,8 @@ export function recordCascadeWrite<T>(db: DatabaseInterface, result: T): T {
 }
 
 /**
- * Run a cascade statement against a *referencing* table, tolerating the
- * table (or an expected column) not existing in this database.
+ * Run a cascade statement against a *referencing* table, tolerating that
+ * table not existing in this database.
  *
  * The cascade plan is built from the in-process registry, which can carry a
  * class from any imported package — including one whose table this specific
@@ -465,21 +504,39 @@ export function recordCascadeWrite<T>(db: DatabaseInterface, result: T): T {
  * other test file registered). A missing referencing table trivially has no
  * rows to act on, so the correct behaviour is identical to the table
  * existing and being empty — this must never abort an otherwise valid
- * delete. Any other failure (a real constraint violation, a lock timeout, a
- * genuine SQL error unrelated to the table's existence) still propagates.
+ * delete.
+ *
+ * Only a missing table named `context.table` is tolerated. A missing column
+ * in a table that exists is schema drift the cascade cannot act around, so it
+ * propagates, as does any other failure (a constraint violation, a lock
+ * timeout). On PostgreSQL a failed statement aborts the enclosing
+ * transaction, so the statement runs under a savepoint (a nested
+ * transaction, opened through the framework helper so the handle keeps the
+ * sync device id) and a tolerated failure rolls back to it, leaving the
+ * delete's transaction usable.
+ *
+ * @param operation - The statement(s), issued on the handle it receives
  */
 async function tolerateMissingTable<T>(
-  operation: () => Promise<T>,
+  db: DatabaseInterface,
+  operation: (bound: DatabaseInterface) => Promise<T>,
   fallback: T,
   context: { table: string; action: string },
 ): Promise<T> {
   try {
-    return await operation();
+    return usesPostgresDialect(db) &&
+      typeof (db as TransactionCapable).transaction === 'function'
+      ? await withEmbeddedWriteTransaction(
+          db,
+          isEmbeddedDatabase(db),
+          operation,
+        )
+      : await operation(db);
   } catch (error) {
-    if (classifyDatabaseError(error).kind === 'undefined_object') {
+    if (isMissingTableError(error, context.table)) {
       logger.warn(
         `Cascade delete skipped ${context.action} on '${context.table}': ` +
-          'table or column not found in this database.',
+          'table not found in this database.',
         { error: error instanceof Error ? error.message : String(error) },
       );
       return fallback;
@@ -489,10 +546,10 @@ async function tolerateMissingTable<T>(
 }
 
 /**
- * System-table cleanup may ignore an absent table for databases created before
- * that subsystem existed, but never a missing column in a table that does
- * exist. The shared `undefined_object` classification intentionally combines
- * both cases, so this security boundary must retain the narrower driver signal.
+ * Cascade statements (referencing tables and system-table cleanup) may ignore
+ * an absent table, but never a missing column in a table that does exist. The
+ * shared `undefined_object` classification intentionally combines both cases,
+ * so this boundary must retain the narrower driver signal.
  */
 function normalizeMissingTableName(value: string): string {
   const unquoted = value.replace(/["'`[\]]/g, '');
@@ -536,66 +593,149 @@ function isMissingTableError(error: unknown, expectedTable: string): boolean {
   );
 }
 
-async function tolerateMissingSystemTable<T>(
-  operation: () => Promise<T>,
-  fallback: T,
-  context: { table: string; action: string },
-): Promise<T> {
-  try {
-    return await operation();
-  } catch (error) {
-    if (!isMissingTableError(error, context.table)) throw error;
-    logger.warn(
-      `Cascade delete skipped ${context.action} on '${context.table}': ` +
-        'table not found in this database.',
-      { error: error instanceof Error ? error.message : String(error) },
-    );
-    return fallback;
-  }
+/** A row selected for a CASCADE delete and the parent it referenced then. */
+interface ChildRow {
+  id: string;
+  parentId: string | null;
 }
 
-async function selectIds(
+function quoteIdent(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
+}
+
+/**
+ * Rows of `tableName` whose `column` references one of `parentIds`, with the
+ * parent each one referenced when selected. Reads need only SELECT.
+ */
+async function selectChildren(
   db: DatabaseInterface,
   tableName: string,
   column: string,
-  ids: string[],
-): Promise<string[]> {
-  const found: string[] = [];
-  for (const batch of chunkArray(ids, IN_LIST_CHUNK_SIZE)) {
+  parentIds: string[],
+): Promise<ChildRow[]> {
+  const found: ChildRow[] = [];
+  for (const batch of chunkArray(parentIds, IN_LIST_CHUNK_SIZE)) {
     const dialect = usesPostgresDialect(db) ? 'postgres' : 'sqlite';
     const where = buildWhere(idPredicate(column, batch), 1, dialect);
-    const table = `"${tableName.replaceAll('"', '""')}"`;
-    const sql = `SELECT CAST("id" AS VARCHAR) AS "id" FROM ${table} ${where.sql}`;
+    const sql =
+      `SELECT CAST("id" AS VARCHAR) AS "id", ` +
+      `CAST(${quoteIdent(column)} AS VARCHAR) AS "parent_id" ` +
+      `FROM ${quoteIdent(tableName)} ${where.sql}`;
     const rows = await tolerateMissingTable(
-      () => db.query(sql, ...where.values).then((result) => result.rows),
+      db,
+      (bound) =>
+        bound.query(sql, ...where.values).then((result) => result.rows),
       [] as Record<string, unknown>[],
       { table: tableName, action: 'CASCADE select' },
     );
     for (const row of rows) {
       const id = row?.id;
-      if (typeof id === 'string' && id.length > 0) found.push(id);
+      if (typeof id !== 'string' || id.length === 0) continue;
+      const parentId = row.parent_id;
+      found.push({
+        id,
+        parentId: typeof parentId === 'string' ? parentId : null,
+      });
     }
   }
   return found;
 }
 
-async function deleteByIds(
+/**
+ * Child rows per guarded statement. Each statement binds the child ids plus the
+ * parent ids those children referenced, at most two lists of this size, so it
+ * stays under {@link IN_LIST_CHUNK_SIZE} binds (SQLite's legacy 999 limit).
+ */
+const CHILD_DELETE_CHUNK_SIZE = Math.floor(IN_LIST_CHUNK_SIZE / 2);
+
+/**
+ * Delete the selected children that still reference the parent they were
+ * selected under. The parent predicate makes the statement itself the
+ * authority: a child that moved to another parent and committed since the
+ * select no longer matches and is left alone. It needs only DELETE (plus the
+ * SELECT every predicate reads) and takes no row lock.
+ */
+async function deleteChildren(
   db: DatabaseInterface,
   identity: SyncRowIdentity,
-  ids: string[],
+  column: string,
+  children: ChildRow[],
 ): Promise<void> {
   const { tableName } = identity;
-  for (const batch of chunkArray(ids, IN_LIST_CHUNK_SIZE)) {
+  for (const batch of chunkArray(children, CHILD_DELETE_CHUNK_SIZE)) {
+    const parents = [
+      ...new Set(
+        batch.flatMap((child) =>
+          child.parentId === null ? [] : [child.parentId],
+        ),
+      ),
+    ];
+    if (parents.length === 0) continue;
     await tolerateMissingTable(
-      () =>
-        deleteSyncRows(db, identity, idPredicate('id', batch), (affected) =>
-          recordCascadeWrite(db, { affected }),
+      db,
+      (bound) =>
+        deleteSyncRows(
+          bound,
+          identity,
+          {
+            ...idPredicate(
+              'id',
+              batch.map((child) => child.id),
+            ),
+            ...idPredicate(column, parents),
+          },
+          (affected) => recordCascadeWrite(bound, { affected }),
         ),
       undefined,
       { table: tableName, action: 'CASCADE delete' },
     );
   }
 }
+
+/**
+ * Ids of selected children that now reference a different parent (or none).
+ * A child still present under the parent it was selected under (a delete
+ * policy or trigger suppressed its removal) is not "moved" and is left as it
+ * is today. A row the caller cannot SELECT reads as gone.
+ */
+async function findMovedChildren(
+  db: DatabaseInterface,
+  tableName: string,
+  column: string,
+  children: ChildRow[],
+): Promise<string[]> {
+  const moved: string[] = [];
+  const selected = new Map(children.map((child) => [child.id, child.parentId]));
+  for (const batch of chunkArray(children, IN_LIST_CHUNK_SIZE)) {
+    const dialect = usesPostgresDialect(db) ? 'postgres' : 'sqlite';
+    const where = buildWhere(
+      idPredicate(
+        'id',
+        batch.map((child) => child.id),
+      ),
+      1,
+      dialect,
+    );
+    const result = await db.query(
+      `SELECT CAST("id" AS VARCHAR) AS "id", ` +
+        `CAST(${quoteIdent(column)} AS VARCHAR) AS "parent_id" ` +
+        `FROM ${quoteIdent(tableName)} ${where.sql}`,
+      ...where.values,
+    );
+    for (const row of result.rows) {
+      const id = String(row.id);
+      const now = typeof row.parent_id === 'string' ? row.parent_id : null;
+      if (selected.has(id) && now !== selected.get(id)) moved.push(id);
+    }
+  }
+  return moved;
+}
+
+/** Thrown inside a savepoint to roll back an attempt that saw a child move. */
+class ChildMovedSignal extends Error {}
+
+/** Rolled-back attempts per reference before the last one runs without undo. */
+const MAX_CASCADE_REDRIVES = 3;
 
 /**
  * Remove the framework-managed side rows owned by the given object ids.
@@ -633,18 +773,137 @@ async function deleteSystemRows(
     [EMBEDDINGS_TABLE, 'object_id', 'object_class'],
   ] as const) {
     for (const batch of chunkArray(ownerIds, IN_LIST_CHUNK_SIZE)) {
-      await tolerateMissingSystemTable(
-        () =>
-          db
+      await tolerateMissingTable(
+        db,
+        (bound) =>
+          bound
             .delete(table, {
               ...idPredicate(idColumn, batch),
               ...idPredicate(classColumn, classNames),
             })
-            .then((result) => recordCascadeWrite(db, result)),
+            .then((result) => recordCascadeWrite(bound, result)),
         undefined,
         { table, action: 'framework-owned row cleanup' },
       );
     }
+  }
+}
+
+/**
+ * CASCADE one reference: select the children of `pending`, resolve their own
+ * references and framework rows, then delete them under the parent predicate.
+ *
+ * Descendants go before their child (a foreign key or the child's own delete
+ * would otherwise be blocked), so a child that moved to another parent between
+ * the select and the guarded delete has already lost its subtree when the
+ * delete skips it. On PostgreSQL the attempt therefore runs under a savepoint:
+ * when a selected child is found to reference another
+ * parent afterwards, the attempt rolls back and runs again from a fresh select,
+ * which no longer returns it. The re-drive is bounded; the last attempt runs
+ * without the undo (the guarded delete still spares the moved row) and never
+ * throws. Engines without a savepoint serialize writers, so a move between
+ * the statements is reachable only through the cascade's own triggers.
+ */
+async function cascadeChildren(
+  ctx: CascadeContext,
+  reference: CascadePlan['references'][number],
+  pending: string[],
+  depth: number,
+): Promise<void> {
+  const savepoints =
+    usesPostgresDialect(ctx.db) &&
+    typeof (ctx.db as TransactionCapable).transaction === 'function';
+  for (let attempt = 0; ; attempt++) {
+    const children = await selectChildren(
+      ctx.db,
+      reference.tableName,
+      reference.column,
+      pending,
+    );
+    if (children.length === 0) return;
+
+    const drive = async (bound: DatabaseInterface, verify: boolean) => {
+      const scoped: CascadeContext = { ...ctx, db: bound };
+      const childIds = children.map((child) => child.id);
+      await resolveReferences(
+        scoped,
+        reference.className,
+        reference.tableName,
+        childIds,
+        depth + 1,
+      );
+      await deleteSystemRows(
+        bound,
+        childIds,
+        ownerClassCandidates(ctx.registry, reference.className),
+      );
+      await deleteChildren(
+        bound,
+        {
+          tableName: reference.tableName,
+          model: toQualifiedClassName(ctx.registry, reference.className),
+          tenantColumn: ctx.registry.getOwnershipTenantColumn(
+            reference.className,
+          ),
+          sti: ctx.registry.getTableStrategy(reference.className) === 'sti',
+        },
+        reference.column,
+        children,
+      );
+      if (
+        verify &&
+        (
+          await findMovedChildren(
+            bound,
+            reference.tableName,
+            reference.column,
+            children,
+          )
+        ).length > 0
+      ) {
+        throw new ChildMovedSignal();
+      }
+    };
+
+    const undoable = savepoints && attempt < MAX_CASCADE_REDRIVES;
+    if (!undoable) {
+      if (savepoints) {
+        logger.warn(
+          `Cascade delete of '${reference.tableName}' kept moving children; ` +
+            'the last attempt keeps the moved rows but cannot restore their ' +
+            'descendants.',
+        );
+      }
+      await drive(ctx.db, false);
+    } else {
+      const visited = new Set(ctx.visited);
+      const tables = new Set(ctx.affectedTables);
+      const classes = new Map(ctx.affectedTableClasses);
+      try {
+        await withEmbeddedWriteTransaction(
+          ctx.db,
+          isEmbeddedDatabase(ctx.db),
+          (savepoint) => drive(savepoint, true),
+        );
+      } catch (error) {
+        if (!(error instanceof ChildMovedSignal)) throw error;
+        ctx.visited.clear();
+        for (const key of visited) ctx.visited.add(key);
+        ctx.affectedTables.clear();
+        for (const table of tables) ctx.affectedTables.add(table);
+        ctx.affectedTableClasses.clear();
+        for (const [table, name] of classes) {
+          ctx.affectedTableClasses.set(table, name);
+        }
+        continue;
+      }
+    }
+    ctx.affectedTables.add(reference.tableName);
+    ctx.affectedTableClasses.set(
+      reference.tableName,
+      toQualifiedClassName(ctx.registry, reference.className),
+    );
+    return;
   }
 }
 
@@ -690,8 +949,9 @@ async function resolveReferences(
     let remaining = 0;
     for (const batch of chunkArray(pending, IN_LIST_CHUNK_SIZE)) {
       remaining += await tolerateMissingTable(
-        () =>
-          ctx.db.count(
+        ctx.db,
+        (bound) =>
+          bound.count(
             reference.tableName,
             idPredicate(reference.column, batch),
           ),
@@ -715,13 +975,14 @@ async function resolveReferences(
     if (reference.action === 'SET NULL') {
       for (const batch of chunkArray(pending, IN_LIST_CHUNK_SIZE)) {
         await tolerateMissingTable(
-          () =>
+          ctx.db,
+          (bound) =>
             nullSyncReference(
-              ctx.db,
+              bound,
               reference.tableName,
               reference.column,
               idPredicate(reference.column, batch),
-              (affected) => recordCascadeWrite(ctx.db, { affected }),
+              (affected) => recordCascadeWrite(bound, { affected }),
             ),
           undefined,
           { table: reference.tableName, action: 'SET NULL' },
@@ -737,43 +998,7 @@ async function resolveReferences(
 
     if (reference.action !== 'CASCADE') continue;
 
-    const childIds = await selectIds(
-      ctx.db,
-      reference.tableName,
-      reference.column,
-      pending,
-    );
-    if (childIds.length === 0) continue;
-
-    await resolveReferences(
-      ctx,
-      reference.className,
-      reference.tableName,
-      childIds,
-      depth + 1,
-    );
-    await deleteSystemRows(
-      ctx.db,
-      childIds,
-      ownerClassCandidates(ctx.registry, reference.className),
-    );
-    await deleteByIds(
-      ctx.db,
-      {
-        tableName: reference.tableName,
-        model: toQualifiedClassName(ctx.registry, reference.className),
-        tenantColumn: ctx.registry.getOwnershipTenantColumn(
-          reference.className,
-        ),
-        sti: ctx.registry.getTableStrategy(reference.className) === 'sti',
-      },
-      childIds,
-    );
-    ctx.affectedTables.add(reference.tableName);
-    ctx.affectedTableClasses.set(
-      reference.tableName,
-      toQualifiedClassName(ctx.registry, reference.className),
-    );
+    await cascadeChildren(ctx, reference, pending, depth);
   }
 
   for (const association of plan.polymorphic) {
@@ -790,9 +1015,10 @@ async function resolveReferences(
         where['meta_type in'] = plan.metaTypes;
       }
       const result = await tolerateMissingTable(
-        () =>
+        ctx.db,
+        (bound) =>
           deleteSyncRows(
-            ctx.db,
+            bound,
             {
               tableName: association.tableName,
               model: toQualifiedClassName(ctx.registry, association.className),
@@ -803,7 +1029,7 @@ async function resolveReferences(
                 ctx.registry.getTableStrategy(association.className) === 'sti',
             },
             where,
-            (affected) => recordCascadeWrite(ctx.db, { affected }),
+            (affected) => recordCascadeWrite(bound, { affected }),
           ),
         undefined,
         {
@@ -1044,16 +1270,43 @@ export async function runInOwningCascadeTransaction<T>(
  *
  * A failing statement is the engine's own mechanism: after it, DuckDB rejects
  * every statement with "Current transaction is aborted" until the transaction
- * ends, and ending it discards its writes. The statement is expected to throw;
- * its error is not the one the caller needs, so it is dropped.
+ * ends, and ending it discards its writes. The statement is expected to throw,
+ * and its error is not the one the caller needs, so it is dropped when the
+ * engine reported it. A rejection that did not come from the engine (an
+ * adapter that stopped forwarding queries) proves nothing about the
+ * transaction, so the statement is repeated on the handle's own connection;
+ * when neither attempt is confirmed by the engine this throws, so the caller
+ * never believes a transaction that may still commit has been poisoned.
  */
 export async function abortJoinedDuckDbTransaction(
   db: DatabaseInterface,
   message = CASCADE_ABORTED_CALLER_TRANSACTION,
 ): Promise<void> {
+  const statement = `SELECT error('${message.replaceAll("'", "''")}')`;
+  const confirmed = (error: unknown): boolean => {
+    const text = error instanceof Error ? error.message : String(error);
+    return text.includes(message) || /transaction is aborted/i.test(text);
+  };
+  let unconfirmed: unknown;
   try {
-    await db.query(`SELECT error('${message.replaceAll("'", "''")}')`);
-  } catch {
-    // Expected: this statement exists to fail.
+    await db.query(statement);
+    unconfirmed = new Error('the abort statement did not fail');
+  } catch (error) {
+    if (confirmed(error)) return;
+    unconfirmed = error;
   }
+  const client = (
+    db as { client?: { run?: (sql: string) => Promise<unknown> } }
+  ).client;
+  if (typeof client?.run === 'function') {
+    try {
+      await client.run(statement);
+    } catch (error) {
+      if (confirmed(error)) return;
+    }
+  }
+  throw new Error(
+    'Could not confirm that the joined DuckDB transaction was aborted; it must not be committed',
+    { cause: unconfirmed },
+  );
 }

@@ -1,4 +1,22 @@
 // The shared app engine: runs a person's own smrt app from a definition.
+export { authorizeOp } from './authorize.ts';
+export {
+  type BatchBlocker,
+  type BatchCheck,
+  type BatchCommand,
+  type BatchOverwrites,
+  type BlockerCode,
+  batchDigest,
+  type ChangeEngine,
+  type ChangeFence,
+  type ChangePrincipal,
+  createSqliteChangeEngine,
+  findChainBlockers,
+  type RebuildInput,
+  type RebuildResult,
+  SqliteChangeEngine,
+  type UndoBatchInput,
+} from './change-engine.ts';
 export {
   type Command,
   type CommandType,
@@ -38,45 +56,112 @@ export {
   RECIPES,
   type Recipe,
   type RecipeModel,
+  recipeModelFor,
   refuseChanges,
+  routeFor,
   type Step,
   snake,
   suggestFieldName,
   tableFor,
   USER_PKG,
   validate,
+  visible,
 } from './definition.ts';
+export type { DraftMarker } from './draft.ts';
+
+import { removeDraftDirectory as removeDraftDirectoryOf } from './draft.ts';
+
+/**
+ * Delete a draft directory no host holds (SQLite). A PostgreSQL draft is
+ * refused: its schema would be stranded; use `discardOrphanDraft`.
+ */
+export const discardDraftDirectory = (dir: string): void =>
+  removeDraftDirectoryOf(dir);
 export {
-  type DraftMarker,
-  removeDraftDirectory as discardDraftDirectory,
-} from './draft.ts';
+  AppLimitError,
+  type AppLimitName,
+  type AppLimits,
+} from './app-limits.ts';
 export {
   AppError,
   ApprovalRequiredError,
+  ClaimLostError,
   EngineError,
   type EngineErrorCode,
+  HostedWritesError,
+  isUnknownOutcome,
+  NoPrincipalError,
+  PermissionDeniedError,
+  StaleFenceError,
+  StaleStoreError,
   WorkerCrashedError,
 } from './errors.ts';
 export type { ExtractModelCommand, ExtractPreview } from './extract-model.ts';
 export { formulaWords } from './formula.ts';
 export {
   AppHost,
+  bundledWorkerUrl,
   type ChangeResult,
   type CleanUpResult,
+  discardOrphanDraft,
   type ExecuteResult,
   type ForkDraftOptions,
   type HostOptions,
+  type LimitNotice,
   type MethodResult,
   type PublishOptions,
   type PublishPreview,
   type PublishResult,
   type PublishStage,
   type PublishVersionPreview,
+  type RequestCapRefusal,
+  type RequestCapReservation,
   type RestResult,
   type ToolResult,
   type VersionSummary,
+  wantsBundledWorker,
 } from './host.ts';
+export type { ImportNames, RetainedImportPlan } from './import-names.ts';
+export {
+  createEngineImportTarget,
+  EngineImportError,
+  type EngineImportTarget,
+  type ImportCommandHook,
+  importFieldName,
+  importModelName,
+} from './import-target.ts';
 export type { MergePreview, MergeRecordsCommand } from './merge-records.ts';
+export { METHOD_CODE_DENIED, type MethodCodeGate } from './method-code.ts';
+// Only engine code can act as the system: that mint is deliberately not exported.
+export { appPermissionSlugs } from './permissions.ts';
+export {
+  assertAppUnclaimed,
+  checkUserAppBundle,
+  digestVersionHistory,
+  discardUnfilledImport,
+  type ExportUserAppOptions,
+  exportUserApp,
+  hasUserAppDatabase,
+  type ImportUserAppOptions,
+  type ImportUserAppResult,
+  importUserApp,
+  inspectUserApp,
+  PORTABLE_USER_APP_FORMAT,
+  type PortableUserApp,
+  type PortableUserAppTable,
+  readAppMetaValue,
+  type UserAppInspection,
+  type UserAppVerification,
+  verifyUserApp,
+} from './portable-export.ts';
+export {
+  DESKTOP_TENANT,
+  type EnginePrincipal,
+  enginePrincipal,
+  isEnginePrincipal,
+  OWNER_SLUG,
+  type PrincipalKind,
+} from './principal.ts';
 export type {
   DefinitionDiff,
   DraftChain,
@@ -98,6 +183,19 @@ export {
   type Write,
 } from './sandbox.ts';
 export {
+  type DowngradeToSqliteOptions,
+  type DowngradeToSqliteResult,
+  downgradeUserAppToSqlite,
+  isMigratedToPostgres,
+  MIGRATION_COMPLETION_KEY,
+  type MigrateToPostgresOptions,
+  type MigrateToPostgresResult,
+  migrateUserAppToPostgres,
+  POSTGRES_MIGRATION_MARKER,
+  type PostgresMigrationMarker,
+  readPostgresMigrationMarker,
+} from './sqlite-to-postgres.ts';
+export {
   MemoryVersionStore,
   type VersionMigration,
   type VersionRecord,
@@ -108,3 +206,7 @@ export {
   ENGINE_TOOLS,
   isEngineTool,
 } from './tool-definitions.ts';
+export {
+  DEFAULT_WORKER_LIMITS,
+  type WorkerLimits,
+} from './worker-handle.ts';

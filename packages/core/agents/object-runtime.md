@@ -8,6 +8,11 @@ registered mutable fields; audited creates refuse natural-key overwrites.
 Direct object writes and custom overrides need explicit service recording.
 Cascade reuse of a no-savepoint transaction requires an active framework-owned
 transaction handle; raw caller transactions retain the ordinary delete limitation.
+Guest actor: `{ callerKind: 'guest' }` (`AuditContext`) resolves to the reserved
+`GUEST_AUDIT_ACTOR` with no user row or per-tenant identity. `requireAuditOptions`
+accepts it only through that typed variant; a string `actorId` equal to the constant
+is rejected and blank actors still throw. Entries carry `callerKind`; absent means user.
+
 See [audit contract](../../../docs/content/audit-trail.md).
 
 - `initialize()`: loads field initializers, applies option values (options override initializers), loads from DB if id/slug provided
@@ -42,15 +47,57 @@ See [audit contract](../../../docs/content/audit-trail.md).
   a junction ineligible for batching, preserving its virtual per-row save path.
   Junction batches write new rows in one statement. Known collisions take
   the per-row path. A late untracked collision updates the existing row in
-  place, while a tracked collision rolls back all additions. Callers still
+  place: the instance adopts the stored id before completion, so hooks,
+  interceptors and the change feed see that row and an `update`, never a
+  phantom id. The stored row is matched by conflict key exactly as the database
+  stores it (case-sensitive text, integers; only a native UUID's letter case is
+  folded), and only when every input matches one returned row; a group whose
+  conflict key holds another type (a date, a boolean, a decimal) takes the
+  per-row path before anything is written. A tracked collision rolls back all additions. Callers still
   own the transaction for an atomic remove-and-add replacement.
+- `SmrtCollection.createMany(inputs)` is the bulk create: all-or-nothing, in
+  input order, joined to the caller's transaction. An eligible batch (the
+  framework's own create/save lifecycle, so no overridden create or model
+  lifecycle, no audit trail, embeddings, write-through or `hooks` config, only
+  `bulkMutation`-compatible interceptors, one table) shares `prepareSave()`
+  with `save()` (validation, `beforeSave`, id, slug, timestamps, STI
+  discriminator, derived columns), then probes once for stored ids and natural
+  keys, sync tombstones and in-batch duplicates, writes multi-row INSERTs, reads
+  generated/calculated values back once, and completes through
+  `executeBulkAfter('afterSave')` (one change-feed append). Any ineligibility,
+  preparation failure or collision returns the whole batch to `create()` per
+  input inside one transaction, so adoption, derived-slug renumbering and the
+  exact per-record errors are unchanged; the interceptors that ran during
+  preparation run again there. A database error from a batch statement names the
+  table, not the input. Read-back, `afterSave` interceptors and the change feed
+  run inside the insert's transaction, so a failure there rolls the batch back.
+  Two concurrent PostgreSQL loaders inserting the same caller-supplied natural
+  key can both pass the probe. The multi-row INSERTs therefore run in a
+  savepoint: a unique violation rolls the savepoint back and the batch takes the
+  per-record path, which adopts the winner's row as `create()` does (the
+  transaction stays one unit, all-or-nothing). Handles without savepoints (DuckDB
+  native) keep the typed unique-violation error; their writers are serialized.
+  Insert-only, STI and referenced models are batchable (unlike junction batches).
 - PostgreSQL nullable natural-key upserts recheck an initial miss on the
   bound transaction under a per-key advisory lock. A late same-owner match
   keeps its original ID and creation time. An unloaded write to a tracked
   match fails without committing.
 - `save()` error contract (#2366): unique/PK violation → `ValidationError` `VALIDATION_UNIQUE_CONSTRAINT`, NOT NULL → `VALIDATION_REQUIRED_FIELD`, both on the first attempt on every adapter; any other database failure → `DatabaseError` with the driver error on `cause`
-- `getSlug()`: auto-generates from name → title → label → id
-- `loadRelated(fieldName)`: lazy-loads relationships (cached in `_loadedRelationships` Map)
+- `getSlug()`: auto-generates from name → title → label → id; a candidate that
+  slugifies to nothing (no ASCII letters or digits) is skipped, so the next
+  candidate or finally the id supplies the slug
+- A registered field named `options` collides with the instance's service
+  options (`src/reserved-field-names.ts`): it is skipped on save, never applied
+  onto `this.options` by the constructor or row hydration, has no value in
+  `getFields()`, and is never assigned by `collection.update()` or
+  `getOrUpsert()`. `collection.update()` validates the submitted keys first, so
+  an `options` key on a model that does not declare it as an assignable field
+  (undeclared or `readonly`) is refused with `VALIDATION_UNKNOWN_FIELD` before
+  any write, like any other such key; only a declared assignable one is
+  dropped. Each model class that declares it is warned once (keyed by
+  constructor, naming the qualified model); an undeclared `options` key never
+  warns. Registration still accepts the name; rename such a field.
+- `loadRelated(fieldName)`: lazy-loads relationships (cached in `_loadedRelationships` Map). A cached single-target entry is tied to the key field's value it was loaded for: once the field names another row (or is cleared) the entry is dropped and the next `loadRelated`/`getRelated` resolves the current target, and a load whose key changes while it is in flight is discarded and the current key loaded instead (the key is rechecked after the single-table subtype read too, so a stale row never decides a `validateSubtype` refusal, and the reload goes through the same subtype and tenant checks); `isRelatedLoaded` agrees. Collection (one-to-many / many-to-many) entries carry no key.
 
 Relationship I/O resolves canonical source and target identities, not the public
 display names. `relationship-loader.ts` owns target manifest hydration and inverse
@@ -81,6 +128,64 @@ than part of the default core suite: it requires the repository's
 executable; otherwise Playwright's managed Chromium is used. The normal test
 suite covers the same helper through `toPlainObject()` on Node.
 
+## Services never come from data
+
+A model is constructed from one options bag that holds service configuration
+beside field values. `SMRT_SERVICE_OPTION_KEYS` (`src/service-options.ts`:
+`db`, `persistence`, `fs`, `ai`, `decisions`, `inference`, `usage`, `logging`,
+`metrics`, `pubsub`, `sanitization`, `signals`) names the service keys once. It
+is derived from `SmrtClassOptions`: a new option without a `service`/`internal`
+decision in `SMRT_CLASS_OPTION_KINDS` is a type error.
+
+- Every path where a collection builds a model goes through one builder
+  (`SmrtCollection.buildItemOptions()` over `buildItemOptions()`): `create()`,
+  `createMany()`, STI creation by `_meta_type`/`createType`, and row hydration
+  (`hydrateResultRow()`, `createPolymorphic()`), including keys merged from a
+  stored `_meta_data` blob. Data goes in first, the service keys are taken out
+  of it, and every service the collection binds is applied last: always its
+  `db`, `ai` and `decisions`, and any other service key it was created with
+  (`Collection.create({ db, fs })` gives its objects that `fs`, on create and
+  on every load). A service the collection does not bind resolves from
+  configuration.
+- Control keys in create data keep their meaning: `id`, `_meta_type`,
+  `_skipLoad`, `_insertOnly`, `_adoptNaturalKey`, `_skipAutoEmbeddings` and
+  symbol-keyed options a model defines. Only the service keys are taken out.
+- To create through another database handle or AI client, bind a collection
+  to it (`await Collection.create({ db: transaction })`). A service key in
+  create data that is not a declared field is ignored and logged once per
+  model and key.
+- A model may declare a real field named like a service option (a `metrics`
+  column). Its value travels beside the options under a symbol key no JSON can
+  carry, and `initializePropertiesFromOptions()` reads service-named fields
+  from there, so the field keeps its row value and `options.metrics` stays
+  service configuration. `new Model({ ... })` called directly has no such
+  split and reads its options bag as before.
+- Request-facing write paths drop a body key when
+  `ObjectRegistry.isServiceOptionInput(model, key)` is true: a service key the
+  model (or an ancestor) does not declare as a field, and always `options`,
+  the instance property that holds the service options. See
+  [generators.md](generators.md) ("Write bodies set fields only").
+
+Tests: `src/service-options.test.ts`,
+`src/__tests__/create-data-service-options.test.ts`,
+`src/__tests__/create-control-flags.cases.ts` (SQLite and PostgreSQL).
+
+**A `get()` / `delete()` filter names a row.** `collection.get(filter)` and
+`collection.delete(id)` take an id or slug string, or a plain object with at
+least one condition. A number, a boolean, an array, `null`, `{}` or a class
+instance carries no condition and would select whichever row the engine
+returns first, so `assertGetFilter()` (`src/where-keys.ts`) refuses it before
+`beforeGet` runs: `WhereClauseError`, code `INVALID_GET_FILTER`, a typed 400.
+`update()`, `findById()` and `findOne()` reach the same guard through `get()`.
+
+**`collection.update(id, values)` assigns declared fields only.** A key must
+be an own entry of the model's field map or write-through map; `constructor`,
+`toString` and other names a plain object inherits are refused like any
+undeclared key (`WriteInputError`, `VALIDATION_UNKNOWN_FIELD`, a typed 400).
+Request-facing update paths use the wider `applyUpdateInput()` rule, which also
+accepts settable accessors; see [generators.md](generators.md) ("An update
+sets declared fields and settable accessors").
+
 ## SmrtCollection Query
 
 Projection, latest-related, facets, counts, and bounded read plans are
@@ -108,6 +213,36 @@ renders `IS NULL` and `{ 'deletedAt !=': null }` renders `IS NOT NULL`.
 `contains` and dot-notation JSON paths reject at the boundary; use `like` with
 explicit wildcards. Adding operators requires SQL support first.
 `src/__tests__/issue-2276-where-contract.test.ts` executes the accepted set.
+
+**WHERE keys are caller spelling, not column names.** `ownerId`, `owner_id`,
+`OwnerId` and `ownerId =` all resolve to the column `owner_id`
+(`resolveWhereKey()` in `src/where-keys.ts`, the one definition of that
+mapping). `convertWhereKeys` runs last, after interceptors and the collection's
+own predicates are merged, and refuses a record in which two keys resolve to
+the same column and operator (`WhereClauseError`, code `INVALID_WHERE_CLAUSE`,
+a typed 400). A predicate an interceptor or the collection added is therefore
+in the query or the query does not run; no other spelling replaces it. Two
+operators on one column are a range and stay legal. An array under the default
+operator is an `in`, so `{ ownerId: [a], 'owner_id in': [b] }` is refused too.
+In the DNF form each condition record is checked alone; records of one branch
+are ANDed by the SQL layer. Hydration filters (`loadFromId`, `loadFromSlug`,
+`getId`) apply the same rule after `beforeGet`.
+
+Anything that inspects a filter before the collection resolves it compares
+`resolveWhereKey(key).column`, never a literal key: a `beforeList`/`beforeGet`
+interceptor deciding whether a column is already filtered, or a route forcing a
+scope. Collection-owned predicates (`mergeOwnedWhere`, used for the STI
+discriminator) win over a caller key for the same column and operator under any
+spelling; a caller key with another operator stays as its own condition even
+when written exactly like the owned key (`_meta_type: [a, b]` beside an owned
+`_meta_type: x` becomes `'_meta_type in'`; equality moves between `field =` and
+the bare `field`), so both spellings filter alike. A forced scope
+(`applyWhereScope`) drops every caller filter on its columns, any operator.
+Reads that can return before `list()` (semantic search with an empty ranking)
+check the caller filter first, so a refused filter is refused whatever the
+stored data; their ranked ids are ANDed with the caller filter as a separate
+condition, so a caller filter on `id` narrows the ranking under any spelling. Tests: `src/__tests__/where-key-collisions.test.ts`,
+`packages/tenancy/src/__tests__/tenant-filter-key-spellings.test.ts`.
 
 STI child collections auto-filter by `_meta_type`. Query bounds — `LIMIT 1` on `get()`, the `limit`/`offset` parser, the `orderBy` whitelist and sensitive/permission refusals, and the deterministic generated-list ordering (#2367) — are in [query-bounds.md](query-bounds.md).
 
@@ -201,13 +336,31 @@ instances and never use this path to overwrite a loaded revision.
 - `@smrt({ abstract: true })` makes a registered STI type readable but prevents saving an instance with its own discriminator. A base collection can still create a concrete descendant by passing that descendant's `_meta_type`. Generated surfaces expose only `list` and `get` for abstract models, including when custom actions were explicitly included.
 - Set `validateSubtype: true` on a foreign key or cross-package reference targeting an STI child when it must reject sibling rows. Save checks through the child's collection, and `loadRelated()` rejects a stored sibling row. The physical FK targets the shared root table, so the collection's discriminator and tenant read scope provide the subtype check. Saves fail when the subtype target cannot be loaded, even if ordinary cross-package validation is disabled.
 
+## Late parents
+
+An inheritance chain read while a parent is unregistered (or whose `extends`
+resolved to the class itself) is partial. `registry/partial-chain.ts` marks it
+on the registration under a registered symbol, so every loaded copy of core
+sees the mark and none caches it as complete. A partial chain holds for one
+registry generation. Every `register()` / `registerFromManifest()` ends by
+re-deriving partial chains, and re-merging `inheritedFields` already derived
+from them, so synchronous readers (`restFieldReadPermissions()`, query access,
+request input, generators) see a parent as soon as it registers. A table name
+an object or collection derived from a partial chain is derived again after the
+registry changes. A parent that never registers costs one chain walk per
+partial class per registration. Complete chains rely on the targeted
+invalidation in `class-registration.ts`.
+
 ## Same-named subclass replaces its parent (#4921)
 
 This is rule 3 of the [data shape rules](data-shape-rules.md): an app hardens a
 smrt class by overriding fields on a subclass, and the name decides the reach.
 
-An app class that extends a smrt class and declares the SAME simple name takes
-over the registry entry (`sti-child-wins`, `registry/collision-policy.ts`) and
+An app class that extends a smrt class, declares the SAME simple name and
+declares `replaceParent: true` takes over the registry entry
+(`same-name-subclass-replaces-parent`, `registry/collision-policy.ts`;
+`replaceParent: false` and an undeclared same-named subclass are refused, see
+[app-subclasses.md](app-subclasses.md)) and
 records the old key in `replacedQualifiedNames`. smrt's own collections follow
 it: `create()` and non-STI hydration build the app's class (`get()`/`list()` on
 a shared table already resolved by `_meta_type`), and the STI discriminator is
@@ -288,3 +441,25 @@ rescanned the environment twice. It now verifies no second scan, separate buses,
 old/new levels across an environment change and independent custom configurations.
 The cleanup/bus/sanitizer suites remain unchanged. This is runtime-neutral and
 has no database executor, persistence or transaction changes.
+
+### Identifier minification and lazy root
+
+- Runtime registration, STI `_meta_type`, hooks, tools, embeddings, and
+  collection query interceptors resolve class identity through
+  `resolveDeclaredConstructorName()` (`src/registry/minified-name.ts`) and
+  `getConstructorIndex()` rather than raw `ctor.name` / `this.constructor.name`.
+  Classes with `@smrt({ name })`, `_manifestKey`, constructor-indexed manifest
+  entries, or stamped package manifests (`__smrtPackage__` + `tableName` or
+  decorator field/method signature) survive identifier minification (`esbuild
+  --minify`, Vite/Rollup mangling) without colliding on identity or table
+  claims. Two distinct unannotated classes that mangle to the same runtime
+  identifier fail fast with `ConfigurationError`
+  (`CONFIG_MINIFIED_CLASS_NAME_COLLISION`) naming `keepNames: true` and
+  `@smrt({ name: '...' })`.
+- Optional heavy subsystems re-exported from `src/index.ts` and `src/browser.ts`
+  (`migrations/differ`, `generators/mcp`, `generators/rest`, `manifest/generator`,
+  `schema/live-parity`, `schema/foreign-key-orphan-report`,
+  `postgres-permissions`, `system/{diagnostics,retention,ai-prompt-compare,ai-usage-observability}`)
+  keep synchronous public shells in the shared module and load `*-impl.ts` via
+  dynamic `import()` so `nodeEntry[k] === browserEntry[k]` holds while boot and
+  CRUD avoid loading unused subsystems (`issue-5216-import-footprint.test.ts`).

@@ -17,7 +17,22 @@ const hello = $derived(greeting(data.session.user));
     <header class="smrt-app-shell__head" data-smrt-part="header"><h1>My app</h1></header>
     <div class="smrt-app-shell__card" data-smrt-part="panel">
       <p><strong>You are signed out.</strong></p>
-      {#if data.desktop}
+      {#if data.hosted}
+        {#if data.signInFailed}
+          <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">
+            That sign-in did not work. Try again.
+          </p>
+        {/if}
+        {#if data.signIn}
+          <p>
+            <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={data.signIn} data-smrt-part="trigger">Sign in</a>
+          </p>
+        {:else}
+          <p class="smrt-app-shell__muted">
+            Sign-in is not set up for this app yet.
+          </p>
+        {/if}
+      {:else if data.desktop}
         <p class="smrt-app-shell__muted">
           Quit and reopen the app to sign back in.
         </p>
@@ -47,9 +62,16 @@ const hello = $derived(greeting(data.session.user));
       {/if}
     </header>
 
-    {#if models.length === 0}
+    {#if models.length === 0 && description.staff}
+      <div class="smrt-app-shell__empty" data-smrt-part="empty">
+        <p class="smrt-app-shell__muted" data-smrt-part="description">
+          Nothing has been shared with you yet.
+        </p>
+      </div>
+    {:else if models.length === 0}
       <div class="smrt-app-shell__empty" data-smrt-part="empty">
         <p><strong>Your app is empty</strong></p>
+        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-smrt-part="trigger">Import a workbook</a>
         <p class="smrt-app-shell__muted" data-smrt-part="description">
           Ask the assistant to build something, for example “track my chores
           with a due date and who does them”. Your menu and forms appear here as

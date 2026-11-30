@@ -4,6 +4,7 @@
 
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -17,6 +18,10 @@ import type { SmartObjectManifest } from '../scanner/types';
 // Mock node:fs module
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),
+  // Route ownership inspects planned paths with lstat; nothing exists here.
+  lstatSync: vi.fn(() => {
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+  }),
   mkdirSync: vi.fn(),
   writeFileSync: vi.fn(),
   readFileSync: vi.fn(),
@@ -190,11 +195,37 @@ function expectCollectionAccessImports(
   expect(content).not.toMatch(/import \{ getCollection \} from/);
 }
 
+const ABSENT = () => {
+  throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+};
+
+/**
+ * Route ownership `lstat`s planned paths. Make `files` (and every directory
+ * above them) exist as regular files and directories; everything else is
+ * absent.
+ */
+function mockRouteTree(files: string[]): void {
+  vi.mocked(lstatSync).mockImplementation(((path: string) => {
+    const target = path.toString();
+    const stats = (file: boolean) => ({
+      isFile: () => file,
+      isDirectory: () => !file,
+      isSymbolicLink: () => false,
+    });
+    if (files.includes(target)) return stats(true);
+    if (files.some((file) => file.startsWith(`${target}/`))) {
+      return stats(false);
+    }
+    return ABSENT();
+  }) as never);
+}
+
 describe('SvelteKit Route Generator', () => {
   const projectRoot = '/test/project';
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(lstatSync).mockImplementation(ABSENT as never);
     // Default mock implementations
     vi.mocked(existsSync).mockReturnValue(false);
     vi.mocked(readFileSync).mockReturnValue('');
@@ -277,10 +308,143 @@ describe('SvelteKit Route Generator', () => {
           String(path).includes(`reports/[id]/${action}/+server.ts`),
         );
       expect(write?.[1]).toContain(
-        `requireRoutePermission(locals, "${permission}");`,
+        `requireRouteAccess(locals, "${action}", true, "${permission}");`,
       );
       expect(write?.[1]).toContain(`action: '${action}',`);
     }
+  });
+
+  describe('cors option (#5195)', () => {
+    const reportManifest: SmartObjectManifest = {
+      version: '1',
+      timestamp: 0,
+      objects: {
+        Report: {
+          className: 'Report',
+          name: 'Report',
+          filePath: '',
+          collection: 'reports',
+          fields: {},
+          methods: {
+            archive: {
+              name: 'archive',
+              async: true,
+              parameters: [],
+              returnType: 'Promise<void>',
+              isStatic: false,
+              isPublic: true,
+            },
+          },
+          decoratorConfig: {
+            api: { routes: { archive: { method: 'POST' } } },
+          },
+        },
+      },
+    };
+    const baseOptions = {
+      enabled: true,
+      routesDir: 'src/routes/api',
+      objectsDir: 'src/lib/objects',
+    };
+    const written = (needle: string) =>
+      String(
+        vi
+          .mocked(writeFileSync)
+          .mock.calls.find(([path]) => String(path).includes(needle))?.[1],
+      );
+
+    it('emits no CORS surface by default', async () => {
+      await generateSvelteKitRoutes(projectRoot, reportManifest, baseOptions);
+      for (const needle of [
+        'reports/+server.ts',
+        'reports/[id]/+server.ts',
+        'reports/[id]/archive/+server.ts',
+        'sync/apply/+server.ts',
+      ]) {
+        const source = written(needle);
+        expect(source, needle).toContain('export const');
+        expect(source, needle).not.toContain('ROUTE_CORS');
+        expect(source, needle).not.toContain('OPTIONS');
+      }
+    });
+
+    it('emits no CORS surface for an empty or wildcard allow-list', async () => {
+      await generateSvelteKitRoutes(projectRoot, reportManifest, {
+        ...baseOptions,
+        cors: { allowedOrigins: ['*', ' '], allowCredentials: true },
+      });
+      expect(written('reports/+server.ts')).not.toContain('ROUTE_CORS');
+    });
+
+    it('wraps CRUD, action and sync/apply routes and adds OPTIONS', async () => {
+      await generateSvelteKitRoutes(projectRoot, reportManifest, {
+        ...baseOptions,
+        cors: {
+          allowedOrigins: ['https://app.example.com'],
+          allowCredentials: true,
+        },
+      });
+      for (const [needle, methods] of [
+        ['reports/+server.ts', ['GET', 'POST']],
+        ['reports/[id]/+server.ts', ['GET', 'PUT', 'DELETE']],
+        ['reports/[id]/archive/+server.ts', ['POST']],
+        ['sync/apply/+server.ts', ['POST']],
+        ['_changes/+server.ts', ['GET']],
+      ] as const) {
+        const source = written(needle);
+        expect(source, needle).toContain(
+          '{"allowedOrigins":["https://app.example.com"],"allowCredentials":true}',
+        );
+        expect(source, needle).toContain('export const OPTIONS');
+        expect(source, needle).toContain('corsPreflightResponse');
+        for (const method of methods) {
+          expect(source, `${needle} ${method}`).toContain(
+            `export const ${method}: RequestHandler = withRouteCors(${method}Handler);`,
+          );
+          expect(source, `${needle} ${method}`).not.toContain(
+            `export const ${method}: RequestHandler = async`,
+          );
+        }
+        expect(source, needle).not.toContain("'*'");
+      }
+    });
+
+    it('inherits the allow-list for _events unless eventsRoute sets its own', async () => {
+      await generateSvelteKitRoutes(projectRoot, reportManifest, {
+        ...baseOptions,
+        cors: { allowedOrigins: ['https://app.example.com'] },
+      });
+      const inherited = written('_events/+server.ts');
+      expect(inherited).toContain(
+        'const ROUTE_CORS = {"allowedOrigins":["https://app.example.com"],"allowCredentials":false}',
+      );
+
+      vi.mocked(writeFileSync).mockClear();
+      await generateSvelteKitRoutes(projectRoot, reportManifest, {
+        ...baseOptions,
+        cors: { allowedOrigins: ['https://app.example.com'] },
+        eventsRoute: {
+          allowedOrigins: ['https://events.example.com'],
+          allowCredentials: true,
+        },
+      });
+      const own = written('_events/+server.ts');
+      expect(own).toContain(
+        'const ROUTE_CORS = {"allowedOrigins":["https://events.example.com"],"allowCredentials":true}',
+      );
+      expect(own).not.toContain('https://app.example.com');
+    });
+
+    it('lets eventsRoute.allowedOrigins: [] keep _events same-origin whatever cors allows', async () => {
+      await generateSvelteKitRoutes(projectRoot, reportManifest, {
+        ...baseOptions,
+        cors: { allowedOrigins: ['https://app.example.com'] },
+        eventsRoute: { allowedOrigins: [] },
+      });
+      expect(written('_events/+server.ts')).not.toContain('ROUTE_CORS');
+      // The other routes keep the shared allow-list.
+      expect(written('_changes/+server.ts')).toContain('ROUTE_CORS');
+    });
   });
 
   describe('Configuration File Generation', () => {
@@ -617,7 +781,7 @@ describe('SvelteKit Route Generator', () => {
       // item's collection, matching the permission catalog (#2977).
       expect(content).toContain('const PERMISSION_COLLECTION = "widgets";');
       expect(content).toContain(
-        'requireRoutePermission(locals, "restoreSpecial");',
+        'requireRouteAccess(locals, "restoreSpecial", true, "restoreSpecial");',
       );
     });
 
@@ -684,8 +848,73 @@ describe('SvelteKit Route Generator', () => {
       const content = route?.[1] as string;
       expect(content).toContain('const PERMISSION_COLLECTION = "gadgets";');
       expect(content).toContain(
-        'requireRoutePermission(locals, "importBatch");',
+        'requireRouteAccess(locals, "importBatch", true, "importBatch");',
       );
+    });
+
+    it.each([
+      [true, 'const ALLOW_SUPER_ADMIN_BYPASS = true;'],
+      [false, 'const ALLOW_SUPER_ADMIN_BYPASS = false;'],
+    ])('derives the bypass opt-in of a collection-hosted action from the item model (opt-in %s)', async (optIn, expected) => {
+      const manifest = {
+        version: '1',
+        timestamp: 0,
+        objects: {
+          Widget: {
+            className: 'Widget',
+            name: 'Widget',
+            filePath: '',
+            collection: 'widgets',
+            extends: 'SmrtObject',
+            fields: {},
+            methods: {},
+            decoratorConfig: {
+              api: false,
+              ...(optIn
+                ? { tenantScoped: { allowSuperAdminBypass: true } }
+                : {}),
+            },
+          },
+          WidgetCollection: {
+            className: 'WidgetCollection',
+            name: 'WidgetCollection',
+            filePath: '',
+            collection: 'widget_collections',
+            extends: 'SmrtCollection',
+            extendsTypeArg: 'Widget',
+            fields: {},
+            methods: {
+              importBatch: {
+                async: false,
+                name: 'importBatch',
+                parameters: [],
+                returnType: 'Promise<any>',
+                isPublic: true,
+                isStatic: false,
+              },
+            },
+            decoratorConfig: {
+              api: {
+                include: ['importBatch'],
+                routes: { importBatch: { method: 'POST' } },
+              },
+            },
+          },
+        },
+      } as unknown as SmartObjectManifest;
+
+      await generateSvelteKitRoutes(projectRoot, manifest, {
+        enabled: true,
+        routesDir: 'src/routes/api',
+        objectsDir: 'src/lib/objects',
+        configPath: 'src/lib/server',
+      });
+      const route = vi
+        .mocked(writeFileSync)
+        .mock.calls.find(([filePath]) =>
+          String(filePath).includes('/importBatch/+server.ts'),
+        );
+      expect(route?.[1] as string).toContain(expected);
     });
 
     it('keeps an inherited item type name when a partial manifest omits the item', async () => {
@@ -1283,11 +1512,37 @@ describe('SvelteKit Route Generator', () => {
       expect(content).toContain('await collection.create');
       expect(content).not.toContain('await item.save()');
       expect(content).toContain(
-        "import { ObjectRegistry, normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';",
+        "import { assertCreateInput, assertCreateTargetSurface, ObjectRegistry, normalizeTypedHttpError, prepareWriteInput, reportUnexpectedHttpError } from '@happyvertical/smrt-core';",
       );
       expect(content).toContain('function smrtRouteErrorResponse');
       expect(content).toContain(
         'return smrtRouteErrorResponse(cause, request);',
+      );
+
+      // Guest creates (#5196): the guest branch runs BEFORE the ordinary
+      // guard, always returns from the guest pipeline (it never reaches
+      // `collection.create`), and answers a failure without a typed message.
+      const post = content.slice(content.indexOf('const POSTMetered'));
+      const guestBranch = post.indexOf('guestCreateAdmission(locals');
+      expect(guestBranch).toBeGreaterThan(-1);
+      expect(guestBranch).toBeLessThan(post.indexOf('requireRouteAccess('));
+      const branchEnd = post.indexOf('requireRouteAccess(');
+      expect(post.slice(guestBranch, branchEnd)).toContain(
+        'return await handleGuestCreate(',
+      );
+      expect(post.slice(guestBranch, branchEnd)).not.toContain(
+        'collection.create',
+      );
+      expect(post.slice(guestBranch, branchEnd)).toContain(
+        'reportUnexpectedHttpError(cause, request)',
+      );
+      // Reads charge a guest against the per-client and per-tenant limits.
+      const get = content.slice(
+        content.indexOf('const GETMetered'),
+        content.indexOf('const POSTMetered'),
+      );
+      expect(get).toContain(
+        'guestReadThrottle(locals, request, getClientAddress)',
       );
       expect(content).toContain(
         'return json(reportUnexpectedHttpError(cause, request), { status: 500 });',
@@ -1351,7 +1606,12 @@ describe('SvelteKit Route Generator', () => {
       // Should include PUT handler
       expect(content).toContain('export const PUT: RequestHandler');
       expect(content).toContain("collection.withAuditMutation(item, 'updated'");
-      expect(content).toContain('Object.assign(bound, data)');
+      // The body is assigned through the shared update-input rule, for the
+      // route's own model.
+      expect(content).toMatch(
+        /applyUpdateInput\(bound, data, "[^"]*Product"\);/,
+      );
+      expect(content).not.toContain('Object.assign(bound');
       expect(content).toContain('await bound.save()');
       expect(content).toContain(
         'return smrtRouteErrorResponse(cause, request);',
@@ -1545,7 +1805,13 @@ describe('SvelteKit Route Generator', () => {
         /Object\.fromEntries\([\s\S]*\),\n\s*\) as ActionArgs\[0\];/,
       );
       expect(content).toContain("ObjectRegistry.getClass('Document')");
-      expect(content).toContain('await ClassRef.browseFacts(options)');
+      // A GET action taking options receives the scope of the request's
+      // tenancy, resolved at request time (nothing for a model that is not
+      // tenant-scoped).
+      expect(content).toContain(
+        'const scopedOptions = scopeActionOptions(tenancy, options);',
+      );
+      expect(content).toContain('await ClassRef.browseFacts(scopedOptions)');
       expect(content).not.toContain('params.id');
 
       const searchFactsRoute = vi
@@ -1562,14 +1828,16 @@ describe('SvelteKit Route Generator', () => {
       // the string '2', so the generated call decodes it. `query: string`
       // needs no decoding and is passed straight through (#2686).
       expect(searchContent).toContain('ClassRef.searchFacts(');
-      expect(searchContent).toContain('toCustomActionNumber(options.limit)');
+      expect(searchContent).toContain(
+        'toCustomActionNumber(scopedOptions.limit)',
+      );
       // `query: string` needs no decoding and is passed straight through.
-      expect(searchContent).toContain('options.query');
+      expect(searchContent).toContain('scopedOptions.query');
       expect(searchContent).not.toContain(
-        'toCustomActionNumber(options.query)',
+        'toCustomActionNumber(scopedOptions.query)',
       );
       expect(searchContent).toContain(
-        "import { normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, toCustomActionNumber } from '@happyvertical/smrt-core';",
+        "import { normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, scopeActionOptions, toCustomActionNumber } from '@happyvertical/smrt-core';",
       );
 
       const reservedRoute = vi
@@ -1583,7 +1851,7 @@ describe('SvelteKit Route Generator', () => {
         'new URL(request.url).searchParams.entries(),',
       );
       expect(reservedContent).toContain(
-        'await ClassRef.searchReserved(options.__smrt_options, options.query)',
+        'await ClassRef.searchReserved(scopedOptions.__smrt_options, scopedOptions.query)',
       );
     });
 
@@ -1712,10 +1980,10 @@ describe('SvelteKit Route Generator', () => {
       const content = reviewProfileRoute?.[1] as string;
 
       expect(content).toContain(
-        'export const GET: RequestHandler = async ({ locals, params, request }) => {',
+        'const GETMetered: RequestHandler = async ({ locals, getClientAddress, params, request }) => {',
       );
       // Fail-closed auth guard (#1540): reads do not require auth as a mutation.
-      expect(content).toContain('requireRouteAuth(locals, false);');
+      expect(content).toMatch(/requireRouteAccess\(locals, "\w+", false\);/);
       expect(content).toContain(
         "type ActionArgs = Parameters<Document['evaluateReviewProfileAction']>;",
       );
@@ -1726,7 +1994,7 @@ describe('SvelteKit Route Generator', () => {
       );
       expect(content).toContain('...pathParams,');
       expect(content).toContain(
-        'await item.evaluateReviewProfileAction(options)',
+        'await item.evaluateReviewProfileAction(scopedOptions)',
       );
     });
 
@@ -1791,8 +2059,8 @@ describe('SvelteKit Route Generator', () => {
       const content = restoreRoute?.[1] as string;
 
       expect(content).toContain('type ActionArgs = Parameters<');
-      expect(content).toContain("from '@happyvertical/smrt-tenancy'");
-      expect(content).toContain('establishTenantContext(locals);');
+      expect(content).not.toContain('@happyvertical/smrt-tenancy');
+      expect(content).toContain("enterTenancy(locals, 'action', {");
       expect(content).toContain('const rawBody = await request.text();');
       expect(content).toContain(
         "const body: unknown = rawBody.trim() === '' ? undefined : JSON.parse(rawBody);",
@@ -1872,7 +2140,8 @@ describe('SvelteKit Route Generator', () => {
 
       expect(content).toContain('export const GET: RequestHandler');
       expect(content).toContain('export const PUT: RequestHandler');
-      expect(content).toContain('await item.getFactsState(options)');
+      // GET item actions receive the request's tenant read scope.
+      expect(content).toContain('await item.getFactsState(scopedOptions)');
       expect(content).toContain('await item.syncFacts(options)');
     });
 
@@ -1930,7 +2199,7 @@ describe('SvelteKit Route Generator', () => {
         );
       expect(browseFactsRoute).toBeDefined();
       const content = browseFactsRoute?.[1] as string;
-      expect(content).toContain('await item.browseFacts(options)');
+      expect(content).toContain('await item.browseFacts(scopedOptions)');
 
       // The route stays exactly where the receiver puts it — under `[id]`, on
       // the instance. What changed in #2686 is that the contradiction is no
@@ -2135,10 +2404,12 @@ describe('SvelteKit Route Generator', () => {
         'Invitation',
       );
       expect(content).toContain(
-        'export const POST: RequestHandler = async ({ locals, params, request }) => {',
+        'const POSTMetered: RequestHandler = async ({ locals, getClientAddress, params, request }) => {',
       );
       // Fail-closed auth guard (#1540): POST is a mutating verb.
-      expect(content).toContain('requireRouteAuth(locals, true);');
+      expect(content).toMatch(
+        /requireRouteAccess\(locals, "\w+", true, "\w+"\);/,
+      );
       expect(content).not.toContain('{ params, request }');
     });
 
@@ -2437,6 +2708,7 @@ describe('SvelteKit Route Generator', () => {
 
         return '';
       });
+      mockRouteTree([join(projectRoot, 'src/routes/api', '+server.ts')]);
 
       const manifest: SmartObjectManifest = {
         version: '1',
@@ -3321,15 +3593,22 @@ describe('SvelteKit Route Generator', () => {
       expect(collectionContent).toContain(
         'const LIST_ORDER_BY = ["created_at DESC","id ASC"];',
       );
-      expect(collectionContent).toContain('function listBounds(url: URL)');
       expect(collectionContent).toContain(
-        'const { limit, offset } = listBounds(url);',
+        'function listBounds(url: URL, locals: unknown)',
       );
       expect(collectionContent).toContain(
-        "const orderBy = url.searchParams.get('orderBy') || LIST_ORDER_BY;",
+        'const { limit, offset } = listBounds(url, locals);',
+      );
+      // The caller's filter and ordering are read once, through the checked
+      // `listQuery`, before the bounds reach the collection.
+      expect(collectionContent).toContain(
+        'const query = listQuery(url, publicJsonOptions);',
       );
       expect(collectionContent).toContain(
-        'const count = await collection.count({ where });',
+        'const orderBy = query.orderBy || LIST_ORDER_BY;',
+      );
+      expect(collectionContent).toContain(
+        'const count = await collection.count({ where }).catch(rejectListQuery);',
       );
       expect(collectionContent).not.toContain(
         "Number(url.searchParams.get('limit')) || 50",
@@ -4634,6 +4913,14 @@ describe('SvelteKit Route Generator', () => {
       vi.mocked(existsSync).mockImplementation(
         (path) => path.toString() === resourcesServerPath,
       );
+      mockRouteTree([resourcesServerPath]);
+      // A hand-written handler has content; an empty file would read as an
+      // interrupted generated write, which a yield route refuses.
+      vi.mocked(readFileSync).mockImplementation((path) =>
+        path.toString() === resourcesServerPath
+          ? 'export const GET = () => new Response();\n'
+          : '',
+      );
 
       await generateSvelteKitRoutes(projectRoot, resourcesManifest, {
         enabled: true,
@@ -4670,6 +4957,7 @@ describe('consumer external import and reserved resource routes (#2852)', () => 
   const projectRoot = '/test/project-review';
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(lstatSync).mockImplementation(ABSENT as never);
     vi.mocked(readdirSync).mockReturnValue([] as never);
   });
 
@@ -4731,6 +5019,7 @@ describe('consumer external import and reserved resource routes (#2852)', () => 
         ? 'export const GET = () => new Response();'
         : '',
     );
+    mockRouteTree([manualRoute]);
     mockSmrtUsersResolve.mockImplementation(() => 'file:///fake/sveltekit.js');
     const manifest: SmartObjectManifest = {
       version: '1',

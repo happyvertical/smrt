@@ -239,12 +239,20 @@ describe('REST generator route map (#1500)', () => {
   describe('full CRUD lifecycle', () => {
     let createdId: string;
 
-    it('POST creates and returns 201 with the public payload', async () => {
+    it('POST refuses a read-only field sent with a value', async () => {
       const res = await post({ name: 'Alpha', price: 10, internalCode: 'X' });
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as any;
+      expect(json.error.code).toBe('VALIDATION_FIELD_NOT_WRITABLE');
+      expect(json.error.details).toEqual({ field: 'internalCode' });
+    });
+
+    it('POST creates and returns 201 with the public payload', async () => {
+      const res = await post({ name: 'Alpha', price: 10, internalCode: null });
       expect(res.status).toBe(201);
       const json = (await res.json()) as any;
       expect(json.name).toBe('Alpha');
-      // readonly field stripped by the writable policy.
+      // A null read-only field is left out; the default stands.
       expect(json.internalCode).toBe('');
       createdId = json.id;
       expect(createdId).toBeTruthy();
@@ -536,6 +544,28 @@ describe('REST generator route map (#1500)', () => {
       expect(res.status).toBe(404);
     });
 
+    it('serves no path longer than /<collection>/<id|action>, and runs none as the shorter one', async () => {
+      const before = await collection.count({});
+      for (const [method, path] of [
+        ['POST', 'restroutewidgets/some-id/touch'],
+        ['DELETE', 'restroutewidgets/some-id/touch'],
+        ['GET', 'restroutewidgets/some-id/touch'],
+      ]) {
+        const res = await handler(
+          new Request(`http://local/api/v1/${path}`, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            ...(method === 'POST'
+              ? { body: JSON.stringify({ name: 'x' }) }
+              : {}),
+          }),
+        );
+        expect(res.status, `${method} ${path}`).toBe(404);
+      }
+      // `POST /<collection>/<id>/touch` used to create a row.
+      expect(await collection.count({})).toBe(before);
+    });
+
     it('returns 405 for an unsupported HTTP method', async () => {
       const res = await handler(
         new Request('http://local/api/v1/restroutewidgets', {
@@ -824,6 +854,23 @@ describe('REST generator auth middleware + CORS (#1500/#1540)', () => {
       }),
     );
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    // The answer depends on Origin, so it varies on it even when disallowed.
+    expect(preflight.headers.get('vary')).toBe('Origin');
+    expect(res.headers.get('vary')).toBe('Origin');
+
+    const noOrigin = await handler(
+      new Request('http://local/api/v1/restauthwidgets'),
+    );
+    expect(noOrigin.headers.get('access-control-allow-origin')).toBeNull();
+    expect(noOrigin.headers.get('vary')).toBe('Origin');
+
+    const missing = await handler(
+      new Request('http://local/api/v1/nosuchcollection', {
+        headers: { origin: 'https://evil.example' },
+      }),
+    );
+    expect(missing.status).toBeGreaterThanOrEqual(400);
+    expect(missing.headers.get('vary')).toBe('Origin');
   });
 
   it('returns 405 for an api:false object that passes auth middleware', async () => {

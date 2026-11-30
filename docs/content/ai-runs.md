@@ -105,7 +105,9 @@ Reading the picture:
   (see [section 6](#6-budgets-and-how-they-are-accounted)).
 - `parent_run_id` points **up**, from a child run to the run that started it.
   `retry_of_run_id` points **back**, from a retry to the failed run it picks
-  up from.
+  up from. Both stay inside one tenant: opening a run whose parent or retry
+  source belongs to another tenant (or to the global scope, when the new run
+  is a tenant's, and the reverse) fails as if that run did not exist.
 - **Events** are the ordered record of what happened. `seq` is append order,
   not causal order; `parent_event_id` carries cause.
 - A **checkpoint** exists only for a durable run and holds what resuming needs.
@@ -716,9 +718,11 @@ allowance is its own output limit, else its prompt's `expectedOutputTokens`,
 else `D`; its `E` is its prompt plus the panel seats' reserved output
 allowances, because the panel's answers are its input. The judge is later
 sent under that reservation and does not reserve again; just before it is
-sent the fusion checks, in a short transaction, that it and its chain are
+sent the fusion checks, in a short transaction, that its worker still holds
+its claim (section 6.4) and that it and its chain are
 still `running`, and if not it releases the judge's reservation and stops with
-the reason it found. If the judge is never sent (every panelist failed), its
+the reason it found (a worker that lost its claim changes nothing and sends
+nothing). If the judge is never sent (every panelist failed), its
 reservation is released. A judge whose real input turns out larger than its
 `E` is charged in full when it settles, like any overshoot (below).
 
@@ -827,6 +831,16 @@ is charged exactly once, and `reserved_*` never goes below zero. A call that
 reconciliation abandoned while its process was in fact still alive is likewise
 charged once when that process settles it: it finds `abandoned` and takes the
 late-usage path.
+
+**Usage that arrives after the call.** A provider can report a call's usage
+after the call returned. The process that made the call still routes that
+usage to it for an hour (or until 10 000 newer calls): a released call is
+charged on the late-usage path, and a call settled from its response or
+fallback row is corrected to the measured counts, once. On another process,
+or later than that, a released call is still charged from its stored
+reservation, but a call settled from its response keeps those provisional
+counts: an estimate that a later reconciliation can find, never another
+call's usage. A durable cross-worker correction is tracked in #5516.
 
 **Actual amounts.** The tokens charged are the usage row's `total_tokens`, else
 `prompt_tokens + completion_tokens`. The cost charged is `estimated_cost`, or
@@ -992,7 +1006,9 @@ returned, and no handler ever saw the call. That is the same documented limit
 as a lost provider response.
 
 A call outside any run has no reservation; its usage row is written by the
-persistence handler, deduplicated on `id = call_id`.
+persistence handler under its own id. Only a tracked call's events keep the
+`aiCallId` tag as their row id; a call that carries the tag otherwise
+(copied from another call's options) still gets a row of its own.
 
 ### 6.5 Transactions and lock order
 
@@ -1048,7 +1064,9 @@ rebuilt automatically, and resuming never recomputes them.
 `checkAiRunTotals(runId)` compares a run's own totals with its usage
 rows. It can do so only while every `settled`, `settled_late` and `unreserved`
 call event of the run still has its usage row; otherwise it reports the run as
-unverifiable, never as wrong.
+unverifiable, never as wrong. It reads the run's stored totals and those
+usage rows in one statement, so a settlement or a prune that commits while it
+runs is seen whole or not at all; a run that is gone is not found.
 
 `repairAiRunTotals(runId)` is an explicit operator action. It
 refuses an unverifiable run. Otherwise it recomputes the run's own totals from
@@ -1310,7 +1328,10 @@ in one transaction.
   from its last accepted step. The retry is a **new run**, never the failed
   run resumed in place: a durable `workflow` run of the same
   `definition_key`, with `retry_of_run_id` naming the failed run, opened like
-  any other run (its own owner, parent and budget). It inherits only the
+  any other run (its own parent and budget) for the failed run's owner: a
+  retry for another owner is refused with reason `not_retryable` before the
+  failed run's checkpoint is read (no owner on both sides matches). It
+  inherits only the
   **accepted outputs of the completed steps** in the failed run's checkpoint:
   its first checkpoint starts with them, and it starts at the step the failed
   run did not complete. The definition version must match under the same rule
@@ -1424,11 +1445,59 @@ retries, and its `reason` is one typed code:
   kept after its trajectory is pruned, for as long as the failed run's row is
   kept, so the run can still be retried (section 7); it is deleted with the
   row.
-- **Payload size.** Each event payload is capped (head and tail kept, `truncated`
-  set). Full request and response text of a call is stored only when
-  transcripts are enabled.
-- **Privacy.** Trajectories hold user data. The tracking supports redaction
-  before an event is stored, with the same redactor transcripts use.
+- **Payload size.** Each event payload is capped (default 16 KiB; a cap must
+  be a whole number of at least 256 bytes). A larger payload keeps its head
+  and tail, and the event is marked `truncated`. Full request and response
+  text of a call is stored only when transcripts are enabled.
+- **Privacy.** Trajectories hold user data. An event payload is redacted
+  before it is stored, on the same path transcripts use, and the host
+  redactor sees the run's tenant. The payload is turned into plain JSON once
+  before the built-in redactor runs, so what is redacted is exactly what is
+  stored. A cut payload records which version of the built-in rules
+  redacted it. When a trajectory is read, the built-in redactor runs again
+  on whole payloads (never the host's). A cut payload's head and tail are
+  returned as written only when they were stored under the current rules;
+  otherwise both come back empty and the payload says `withheld: ['head',
+  'tail']`.
+
+### Run identity
+
+A run id names at most one run for the lifetime of the database. Once a run
+with id X has been opened, no later open of X succeeds, in any tenant, after
+any prune. A run can disappear, but its id never comes back as a different
+run, so whatever still holds the id (a bound tracked client, a held
+reservation, a queued job, a late usage callback, a surviving child's
+`parent_run_id`, another run's `retry_of_run_id`) finds that run or nothing.
+
+- **The registry.** `_smrt_ai_run_ids` (schema 1.20.0) keeps the hex SHA-256
+  of each run id's UTF-8 bytes, never the id itself, with no tenant column.
+  Every run row is written through one helper that reserves the digest in
+  the same transaction, before the row; a rollback frees it again. Retention
+  never deletes from it. The row prune reserves the id of a row before it
+  deletes it, which also covers a run an older core opened without
+  reserving it.
+- **Refusal.** Opening (or the deprecated `recordAiRun`) with an id that is
+  reserved, or that still names a run row, throws the final
+  `AiRunIdUsedError` (`AI_RUN_ID_USED`) before anything is written. Of two
+  concurrent openers of one id, exactly one succeeds. A caller-chosen id
+  must be a non-empty, well-formed string without NUL (`TypeError`
+  otherwise); case, whitespace and Unicode forms are distinct ids.
+- **Disclosure.** A refusal tells the caller that the id was used, by
+  someone, at some time, even after every row of that run has expired. Live
+  ids already disclosed that through the primary key. A caller that chooses
+  ids should use unguessable ones (`crypto.randomUUID()`), never ids derived
+  from user data.
+- **Upgrade.** Upgrading to 1.20.0 reserves every id that still exists or is
+  still referenced by a run, event, checkpoint, usage row, evaluation or
+  transcript. An id pruned earlier with no trace left cannot be recovered.
+  The guarantee starts at the upgrade: reuse that happened before it is not
+  repaired. `smrt doctor --db` reports referenced ids with neither a run row
+  nor a registry row, and runs created before their own parent (a parent id
+  reused before the upgrade).
+- **Cutover.** Before upgrading, drain the processes on an older core that
+  open runs or sweep retention, and do not run an older core against an
+  upgraded database: an older core opens and prunes without the registry.
+  The registry is never compacted, and a restore must keep it.
 
 ## 9. Existing data
 
@@ -1478,6 +1547,10 @@ table, and a migrate of a JSON database that still holds
 - **New columns** on existing tables are added by the system compatibility
   step, with a schema version bump, so a legacy database ends in the same shape
   as a fresh install.
+- **Cut event payloads stored before the rules stamp.** They are not
+  rewritten. They carry no stamp, so a read returns them with an empty head
+  and tail and `withheld: ['head', 'tail']`; their `originalBytes` is kept.
+  Whole payloads are unaffected.
 
 ## 10. What is deliberately not here
 

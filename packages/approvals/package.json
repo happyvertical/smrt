@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-approvals",
-  "version": "0.62.0",
+  "version": "0.74.1",
   "description": "Approval decision gate for the SMRT framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger",
   "type": "module",
   "main": "./dist/index.js",
@@ -38,6 +38,7 @@
     "@happyvertical/sql": "catalog:"
   },
   "devDependencies": {
+    "@happyvertical/smrt-app-mcp": "workspace:*",
     "@happyvertical/smrt-scanner": "workspace:*",
     "@happyvertical/smrt-types": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",

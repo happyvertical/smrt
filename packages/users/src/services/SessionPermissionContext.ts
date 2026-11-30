@@ -8,6 +8,10 @@ import { getPackageConfig } from '@happyvertical/smrt-config';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Membership } from '../models/Membership.js';
+import {
+  postgresPrincipalSettings,
+  resolvePostgresSessionIdValue,
+} from '../postgres-settings.js';
 import { PermissionResolver } from './PermissionResolver.js';
 import {
   type SessionContext,
@@ -30,6 +34,13 @@ export interface SessionPermissionRuntimeContext {
   database?: QueryableDatabase;
   permissions: string[];
   permissionSet: Set<string>;
+  /**
+   * Who the context acts for. Absent means a user (a session or a bound user
+   * principal); `'guest'` is the unauthenticated guest of a tenant (#5196):
+   * `userId` is `null`, nothing resolves per user, and no bypass or system
+   * context exists.
+   */
+  callerKind?: 'user' | 'guest';
   membership: SessionContext['membership'];
   postgresRls: boolean;
   session: SessionContext | null;
@@ -79,10 +90,45 @@ export interface PrincipalPermissionRuntimeOptions extends SmrtClassOptions {
   postgresRls?: boolean;
   /** Reuse an initialized resolver instead of creating one per call. */
   resolver?: PermissionResolver;
+  /**
+   * Id of the session this principal run was bound from, when the host has
+   * one. **Server-set only** — never derive it from browser or user input.
+   * Surfaced verbatim as `context.sessionId` (default `null`); it is an
+   * UNVERIFIED label, not an authenticated session: it is never published to
+   * the `smrt.session_id` RLS GUC (which stays empty for principal runs) and
+   * never feeds permission resolution. No `session` object is
+   * loaded or fabricated: `context.session` stays `null`.
+   */
+  sessionId?: string | null;
   /** Tenant the principal acts within. `null` resolves to no permissions. */
   tenantId: string | null;
   /** The user whose live permissions bound this execution. */
   userId: string;
+}
+
+/**
+ * Options for the guest variant of {@link withPrincipalPermissionContext}
+ * (#5196): an unauthenticated caller acting in one tenant with a guest
+ * permission set the host already resolved (`GuestPermissionResolver`).
+ *
+ * A guest has no user: `userId` is `null`, `permissions` is required (it is
+ * never resolved per user), and no session, bypass or system context exists.
+ * It runs only under active PostgreSQL row-level security; otherwise the
+ * context carries no tenant and no permissions.
+ */
+export interface GuestPrincipalPermissionRuntimeOptions
+  extends SmrtClassOptions {
+  callerKind: 'guest';
+  /** Enter tenant context so tenant auto-filtering applies on every adapter. */
+  enterTenantContext?: boolean;
+  /** The guest permission set; the ceiling is already applied. */
+  permissions: string[];
+  /** Opt into Postgres RLS transaction wrapping (defaults to package config). */
+  postgresRls?: boolean;
+  /** The tenant the guest acts in. Required. */
+  tenantId: string;
+  /** A guest has no user. */
+  userId: null;
 }
 
 /**
@@ -91,6 +137,8 @@ export interface PrincipalPermissionRuntimeOptions extends SmrtClassOptions {
  */
 interface PermissionRuntimeControls {
   enterTenantContext?: boolean;
+  /** Guest entry (#5196): refuse to carry any permission without active RLS. */
+  guest?: boolean;
   postgresRls?: boolean;
   systemContext?: boolean;
 }
@@ -168,34 +216,15 @@ function isProbablyPostgres(
   return (database.constructor?.name || '').toLowerCase().includes('postgres');
 }
 
+export { resolvePostgresSessionIdValue };
+
 async function setPostgresSessionVariables(
   database: QueryableDatabase,
   context: SessionPermissionRuntimeContext,
 ): Promise<void> {
-  await database.query(
-    "SELECT set_config('smrt.tenant_id', $1, true)",
-    context.tenantId ?? '',
-  );
-  await database.query(
-    "SELECT set_config('smrt.user_id', $1, true)",
-    context.userId ?? '',
-  );
-  await database.query(
-    "SELECT set_config('smrt.session_id', $1, true)",
-    context.sessionId ?? '',
-  );
-  await database.query(
-    "SELECT set_config('smrt.permissions', $1, true)",
-    JSON.stringify(context.permissions),
-  );
-  await database.query(
-    "SELECT set_config('smrt.super_admin_bypass', $1, true)",
-    context.superAdminBypass ? 'true' : 'false',
-  );
-  await database.query(
-    "SELECT set_config('smrt.system_context', $1, true)",
-    context.systemContext ? 'true' : 'false',
-  );
+  // `name` is one of the six fixed constants of `postgresPrincipalSettings`.
+  for (const [name, value] of postgresPrincipalSettings(context))
+    await database.query(`SELECT set_config('${name}', $1, true)`, value);
 }
 
 function isModuleNotFoundError(error: unknown): boolean {
@@ -206,46 +235,49 @@ function isModuleNotFoundError(error: unknown): boolean {
   );
 }
 
+/**
+ * The tenancy package, or `undefined` when it is not installed. Only the
+ * import is guarded: an error the caller's callback throws is never read as
+ * a missing package, so the callback runs at most once.
+ */
+async function loadTenancy(): Promise<
+  typeof import('@happyvertical/smrt-tenancy') | undefined
+> {
+  try {
+    return await import('@happyvertical/smrt-tenancy');
+  } catch (error) {
+    if (isModuleNotFoundError(error)) return undefined;
+    throw error;
+  }
+}
+
 async function runWithOptionalTenantContext<T>(
   controls: PermissionRuntimeControls,
   context: SessionPermissionRuntimeContext,
   fn: () => Promise<T>,
 ): Promise<T> {
   if (controls.systemContext) {
-    try {
-      const tenancy = await import('@happyvertical/smrt-tenancy');
-      return await tenancy.withSystemContext(fn);
-    } catch (error) {
-      if (isModuleNotFoundError(error)) {
-        return await fn();
-      }
-      throw error;
-    }
+    const tenancy = await loadTenancy();
+    return tenancy ? await tenancy.withSystemContext(fn) : await fn();
   }
 
   if (!controls.enterTenantContext || !context.tenantId) {
     return await fn();
   }
 
-  try {
-    const tenancy = await import('@happyvertical/smrt-tenancy');
-    return await tenancy.withTenant(
-      {
-        database: context.database,
-        permissions: context.permissionSet,
-        superAdminBypass: context.superAdminBypass,
-        tenantId: context.tenantId,
-        user: context.user ?? undefined,
-        userId: context.userId ?? undefined,
-      },
-      fn,
-    );
-  } catch (error) {
-    if (isModuleNotFoundError(error)) {
-      return await fn();
-    }
-    throw error;
-  }
+  const tenancy = await loadTenancy();
+  if (!tenancy) return await fn();
+  return await tenancy.withTenant(
+    {
+      database: context.database,
+      permissions: context.permissionSet,
+      superAdminBypass: context.superAdminBypass,
+      tenantId: context.tenantId,
+      user: context.user ?? undefined,
+      userId: context.userId ?? undefined,
+    },
+    fn,
+  );
 }
 
 /**
@@ -295,17 +327,23 @@ async function runWithinPermissionRuntime<T>(
     transaction = await baseDatabase.beginTransaction();
   }
 
+  // A guest is only ever admitted by row-level security. If the connection
+  // is not (or cannot be) in the RLS transaction, the guest context carries
+  // no tenant and no permission: nothing the database would not enforce.
+  const guestWithoutRls = controls.guest === true && !usePostgresRls;
+  const permissions = guestWithoutRls ? [] : spec.permissions;
   const runtimeContext: SessionPermissionRuntimeContext = {
     database: transaction ?? baseDatabase,
-    permissions: spec.permissions,
-    permissionSet: new Set(spec.permissions),
+    ...(controls.guest ? { callerKind: 'guest' as const } : {}),
+    permissions,
+    permissionSet: new Set(permissions),
     membership: spec.membership,
     postgresRls: usePostgresRls,
     session: spec.session,
     sessionId: spec.sessionId,
     superAdminBypass: spec.superAdminBypass,
     systemContext: spec.systemContext,
-    tenantId: spec.tenantId,
+    tenantId: guestWithoutRls ? null : spec.tenantId,
     user: spec.user,
     userId: spec.userId,
   };
@@ -420,19 +458,32 @@ export async function withSessionPermissionContext<T>(
  * `assertOperationPermission`).
  */
 export async function withPrincipalPermissionContext<T>(
-  options: PrincipalPermissionRuntimeOptions,
+  options:
+    | PrincipalPermissionRuntimeOptions
+    | GuestPrincipalPermissionRuntimeOptions,
   fn: (context: SessionPermissionRuntimeContext) => Promise<T>,
 ): Promise<T> {
+  if ((options as { callerKind?: unknown }).callerKind !== undefined) {
+    if ((options as { callerKind?: unknown }).callerKind !== 'guest') {
+      throw new Error('Unknown principal caller kind.');
+    }
+    return withGuestPrincipalPermissionContext(
+      options as GuestPrincipalPermissionRuntimeOptions,
+      fn,
+    );
+  }
+  const userOptions = options as PrincipalPermissionRuntimeOptions;
   const {
     enterTenantContext: _enterTenantContext,
     membership,
     permissions: providedPermissions,
     postgresRls: _postgresRls,
     resolver: providedResolver,
+    sessionId: boundSessionId,
     tenantId,
     userId,
     ...serviceOptions
-  } = options;
+  } = userOptions;
 
   // Reuse SessionService purely as the blessed database accessor — no session
   // is loaded on this path; the principal comes straight from (userId,
@@ -471,8 +522,8 @@ export async function withPrincipalPermissionContext<T>(
 
   return runWithinPermissionRuntime(
     {
-      enterTenantContext: options.enterTenantContext,
-      postgresRls: options.postgresRls,
+      enterTenantContext: userOptions.enterTenantContext,
+      postgresRls: userOptions.postgresRls,
       systemContext: false,
     },
     configuredDb,
@@ -481,12 +532,79 @@ export async function withPrincipalPermissionContext<T>(
       permissions,
       membership: null,
       session: null,
-      sessionId: null,
+      sessionId:
+        typeof boundSessionId === 'string' && boundSessionId.length > 0
+          ? boundSessionId
+          : null,
       superAdminBypass: false,
       systemContext: false,
       tenantId: tenantId ?? null,
       user: null,
       userId,
+    },
+    fn,
+  );
+}
+
+/**
+ * The guest variant of {@link withPrincipalPermissionContext} (#5196). The
+ * same transaction lifecycle and transaction-local `set_config(..., true)`
+ * publication as every other principal; no per-user resolution, session,
+ * bypass or system context. Fails closed on anything malformed: a guest needs
+ * a tenant, a `null` user and an explicit permission list.
+ */
+async function withGuestPrincipalPermissionContext<T>(
+  options: GuestPrincipalPermissionRuntimeOptions,
+  fn: (context: SessionPermissionRuntimeContext) => Promise<T>,
+): Promise<T> {
+  const {
+    callerKind: _callerKind,
+    enterTenantContext,
+    permissions,
+    postgresRls,
+    tenantId,
+    userId,
+    ...serviceOptions
+  } = options;
+  if (userId !== null) {
+    throw new Error('A guest principal has no user.');
+  }
+  if (typeof tenantId !== 'string' || tenantId.length === 0) {
+    throw new Error('A guest principal requires a tenant.');
+  }
+  if (
+    !Array.isArray(permissions) ||
+    !permissions.every((slug) => typeof slug === 'string')
+  ) {
+    throw new Error('A guest principal requires an explicit permission list.');
+  }
+  const sessionService = await SessionService.create({
+    ...serviceOptions,
+  } as SessionServiceOptions);
+  const configuredDb =
+    (serviceOptions as SessionServiceOptions).db ??
+    (serviceOptions as SessionServiceOptions).persistence;
+  const baseDatabase = sessionService.getDatabase() as QueryableDatabase;
+
+  return runWithinPermissionRuntime(
+    {
+      enterTenantContext,
+      guest: true,
+      postgresRls,
+      systemContext: false,
+    },
+    configuredDb,
+    baseDatabase,
+    {
+      permissions: [...permissions],
+      membership: null,
+      session: null,
+      sessionId: null,
+      superAdminBypass: false,
+      systemContext: false,
+      tenantId,
+      user: null,
+      userId: null,
     },
     fn,
   );

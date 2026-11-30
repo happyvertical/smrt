@@ -232,6 +232,12 @@ function buildLayoutStyle(shell: ModuleShellState): string {
     panelResize?: boolean | ShellPanelResize;
     /** The panel's width in px until the user resizes it (default 400). */
     panelSize?: number;
+    /**
+     * Which side of the content the docked panel sits on: `start` (default,
+     * between the left sidebar and the content) or `end` (after the content,
+     * at the inline end). Its resize handle, arrow keys and border follow.
+     */
+    panelSide?: 'start' | 'end';
     children: Snippet;
   }
 
@@ -287,6 +293,7 @@ function buildLayoutStyle(shell: ModuleShellState): string {
     panelLabel,
     panelResize = true,
     panelSize = 400,
+    panelSide = 'start',
     children,
   }: Props = $props();
 
@@ -840,9 +847,11 @@ function buildLayoutStyle(shell: ModuleShellState): string {
     const limits = shell.resizeLimits(edge);
     if (!limits) return;
     const step = limits.step * (event.shiftKey ? 4 : 1);
-    // The left sidebar and the docked panel grow toward the inline end.
-    const grow = edge !== 'right' ? 'ArrowRight' : 'ArrowLeft';
-    const shrink = edge !== 'right' ? 'ArrowLeft' : 'ArrowRight';
+    // The left sidebar and a start-side docked panel grow toward the inline
+    // end; the right sidebar and an end-side panel grow toward the start.
+    const growsStart = edge === 'right' || (edge === 'panel' && panelSide === 'end');
+    const grow = growsStart ? 'ArrowLeft' : 'ArrowRight';
+    const shrink = growsStart ? 'ArrowRight' : 'ArrowLeft';
     let next: number | null;
     if (event.key === grow) next = currentSize(edge) + step;
     else if (event.key === shrink) next = currentSize(edge) - step;
@@ -878,7 +887,8 @@ function buildLayoutStyle(shell: ModuleShellState): string {
 
     function onMove(move: PointerEvent): void {
       const dx = move.clientX - startX;
-      latest = startSize + (edge !== 'right' ? dx : -dx);
+      const growsStart = edge === 'right' || (edge === 'panel' && panelSide === 'end');
+      latest = startSize + (growsStart ? -dx : dx);
       shell.setPanelSize(edge, latest, { persist: false });
     }
 
@@ -1358,6 +1368,25 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   </main>
 {/snippet}
 
+{#snippet dockPanel()}
+  {#if panel}
+    <aside
+      id="smrt-admin-shell-panel-panel"
+      class="smrt-admin-shell__dock-panel"
+      aria-label={panelName}
+      data-testid="admin-shell-panel"
+      hidden={!panelShown}
+      inert={!panelShown || overlayEdge !== null}
+      style={`--smrt-admin-shell-panel-width: ${currentSize('panel')}px`}
+    >
+      <div class="smrt-admin-shell__dock-panel-body" data-smrt-part="body">
+        {@render panel({ viewport, open: panelShown })}
+      </div>
+      {@render resizer('panel')}
+    </aside>
+  {/if}
+{/snippet}
+
 {#snippet resizer(edge: SideEdge | 'panel')}
   {#if canResize(edge)}
     {@const limits = shell.resizeLimits(edge)}
@@ -1620,22 +1649,10 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   {/if}
 
   {#if panel}
-    <div class="smrt-admin-shell__body" data-panel-open={panelShown ? '' : undefined}>
-      <aside
-        id="smrt-admin-shell-panel-panel"
-        class="smrt-admin-shell__dock-panel"
-        aria-label={panelName}
-        data-testid="admin-shell-panel"
-        hidden={!panelShown}
-        inert={!panelShown || overlayEdge !== null}
-        style={`--smrt-admin-shell-panel-width: ${currentSize('panel')}px`}
-      >
-        <div class="smrt-admin-shell__dock-panel-body" data-smrt-part="body">
-          {@render panel({ viewport, open: panelShown })}
-        </div>
-        {@render resizer('panel')}
-      </aside>
+    <div class="smrt-admin-shell__body" data-panel-open={panelShown ? '' : undefined} data-panel-side={panelSide}>
+      {#if panelSide === 'start'}{@render dockPanel()}{/if}
       {@render mainRegion()}
+      {#if panelSide === 'end'}{@render dockPanel()}{/if}
     </div>
   {:else}
     {@render mainRegion()}
@@ -1970,8 +1987,12 @@ function buildLayoutStyle(shell: ModuleShellState): string {
       var(--smrt-admin-shell-top-track) minmax(0, 1fr)
       var(--smrt-admin-shell-bottom-track)
       var(--smrt-admin-shell-phone-bar-track);
-    min-block-size: 100svh;
-    block-size: 100svh;
+    /* Host-sizable: a host that places the shell in a container of its own
+    height sets the public `--smrt-admin-shell-block-size` on the container
+    or the shell (inherited, so it crosses the planner's theme provider).
+    Unset, the shell is the viewport. */
+    min-block-size: var(--smrt-admin-shell-block-size, 100svh);
+    block-size: var(--smrt-admin-shell-block-size, 100svh);
     /* `clip`, not `hidden`: a hidden box is still programmatically scrollable
     (focus / scrollIntoView on a grid-track child shifts the whole shell
     and its sidebars); a clipped box can never scroll. Only main and the
@@ -2335,6 +2356,12 @@ function buildLayoutStyle(shell: ModuleShellState): string {
     min-width: 0;
     padding-block-start: var(--smrt-spacing-2);
     overflow: visible;
+    /* One column on one centre line: mic, chat and account icons (inline
+    wrappers of different widths) must not sit on their own baselines. */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--smrt-spacing-1);
   }
   .smrt-admin-shell__edge--right[data-state='expanded']
   .smrt-admin-shell__rail {
@@ -2657,8 +2684,8 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   browser's collapsing toolbar never hides it. */
   .smrt-admin-shell[data-bottom-bar='nav'],
   .smrt-admin-shell[data-bottom-bar='form'] {
-    min-block-size: 100dvh;
-    block-size: 100dvh;
+    min-block-size: var(--smrt-admin-shell-block-size, 100dvh);
+    block-size: var(--smrt-admin-shell-block-size, 100dvh);
   }
   @media (max-width: 48rem) {
     .smrt-admin-shell__band--top :global(.smrt-admin-shell__brand.smrt-shell-brand__compact) {
@@ -3219,11 +3246,19 @@ function buildLayoutStyle(shell: ModuleShellState): string {
         border-color var(--smrt-duration-medium1) var(--smrt-easing-standard),
         color var(--smrt-duration-medium1) var(--smrt-easing-standard);
     }
-    /* Newly revealed sidebar / dock content fades in. */
+    /* Newly revealed sidebar / dock content fades in. The animation is
+    declared from first paint with a zero duration and only gains its
+    duration under `data-motion`: matching the rule only once `data-motion`
+    lands would start a fade-from-transparent on content that is already
+    on screen, dimming the sidebar (and its first click) at hydration. */
+    .smrt-admin-shell:not([data-viewport='phone']) .smrt-admin-shell__edge[data-presentation='push'] .smrt-admin-shell__tenant-stack:not([hidden]),
+    .smrt-admin-shell:not([data-viewport='phone']) .smrt-admin-shell__edge[data-presentation='push'] .smrt-admin-shell__panel--right:not([hidden]) {
+      animation: smrt-admin-shell-content-in 0s var(--smrt-easing-standard)
+        backwards;
+    }
     .smrt-admin-shell[data-motion]:not([data-viewport='phone']) .smrt-admin-shell__edge[data-presentation='push'] .smrt-admin-shell__tenant-stack:not([hidden]),
     .smrt-admin-shell[data-motion]:not([data-viewport='phone']) .smrt-admin-shell__edge[data-presentation='push'] .smrt-admin-shell__panel--right:not([hidden]) {
-      animation: smrt-admin-shell-content-in var(--smrt-duration-short2)
-        var(--smrt-easing-standard) backwards;
+      animation-duration: var(--smrt-duration-short2);
     }
     /* Layout edit mode: zones, strips and region controls fade / scale in. */
     .smrt-admin-shell__slot--editing,
@@ -3333,6 +3368,10 @@ function buildLayoutStyle(shell: ModuleShellState): string {
   .smrt-admin-shell__resizer--panel {
     inset-inline-end: -0.375rem;
   }
+  .smrt-admin-shell__body[data-panel-side='end'] .smrt-admin-shell__resizer--panel {
+    inset-inline-end: auto;
+    inset-inline-start: -0.375rem;
+  }
   @media (max-width: 48rem) {
     .smrt-admin-shell__dock-panel {
       position: absolute;
@@ -3355,6 +3394,10 @@ function buildLayoutStyle(shell: ModuleShellState): string {
     border-inline-end: var(--smrt-hairline);
     background: var(--smrt-surface-raised);
     color: var(--smrt-color-on-surface);
+  }
+  .smrt-admin-shell__body[data-panel-side='end'] .smrt-admin-shell__dock-panel {
+    border-inline-end: 0;
+    border-inline-start: var(--smrt-hairline);
   }
   @media (max-width: 48rem) {
     .smrt-admin-shell__dock-panel {

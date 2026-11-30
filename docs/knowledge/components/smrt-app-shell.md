@@ -5,10 +5,10 @@ description: "A smrt app that builds and runs a person's own smrt app from defin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-16T19:29:11Z"
+  at: "2026-11-29T11:50:19Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:7972bf2c1efb222dd124bb38285faa4d768975ae58fed26be84a9f8a5e4e8498"
+source_revision: "sha256:db8b9fb4334b0207d512adae4d2d3d1b81ad1b07d48a339965b170370b821b9d"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/package.json"
@@ -17,14 +17,32 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/AGENTS.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/AGENTS.md"
   - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/cloud-profile.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/cloud-profile.md"
+  - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/deploy.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/deploy.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/draft-ui.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/agents/draft-ui.md"
-  - id: "agents-3"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/engine.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/agents/engine.md"
-  - id: "agents-4"
+  - id: "agents-6"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/hosted-inference.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/hosted-inference.md"
+  - id: "agents-7"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/imports.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/imports.md"
+  - id: "agents-8"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/method-code.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/method-code.md"
+  - id: "agents-9"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/shared-pieces.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/agents/shared-pieces.md"
+  - id: "agents-10"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/storage-metering.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/storage-metering.md"
 ---
 
 # @happyvertical/smrt-app-shell
@@ -39,9 +57,15 @@ sources:
 ## Documentation
 
 - `packages/app-shell/AGENTS.md`
+- `packages/app-shell/agents/cloud-profile.md`
+- `packages/app-shell/agents/deploy.md`
 - `packages/app-shell/agents/draft-ui.md`
 - `packages/app-shell/agents/engine.md`
+- `packages/app-shell/agents/hosted-inference.md`
+- `packages/app-shell/agents/imports.md`
+- `packages/app-shell/agents/method-code.md`
 - `packages/app-shell/agents/shared-pieces.md`
+- `packages/app-shell/agents/storage-metering.md`
 
 ## Framework dependencies
 
@@ -50,18 +74,23 @@ sources:
 - [smrt-chat](/components/smrt-chat.md)
 - [smrt-config](/components/smrt-config.md)
 - [smrt-core](/components/smrt-core.md)
+- [smrt-features](/components/smrt-features.md)
 - [smrt-inference](/components/smrt-inference.md)
+- [smrt-jobs](/components/smrt-jobs.md)
 - [smrt-preferences](/components/smrt-preferences.md)
 - [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-reports](/components/smrt-reports.md)
 - [smrt-secrets](/components/smrt-secrets.md)
+- [smrt-spreadsheets](/components/smrt-spreadsheets.md)
+- [smrt-subscriptions](/components/smrt-subscriptions.md)
 - [smrt-svelte](/components/smrt-svelte.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
 - [smrt-ui](/components/smrt-ui.md)
 - [smrt-users](/components/smrt-users.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 - [smrt-web](/components/smrt-web.md)
+- [smrt-workflows](/components/smrt-workflows.md)
 
 ## SDK dependencies
 
@@ -71,9 +100,12 @@ sources:
 ## Exports
 
 - `.`
+- `./embed`
 - `./engine`
 - `./engine/worker`
 - `./manifest`
+- `./shutdown`
+- `./start`
 
 ## Models
 
@@ -83,6 +115,8 @@ sources:
 - `AppDraftCollection` (collection `appdrafts`, extends `SmrtCollection`)
 - `AppDraftVersion` (collection `appdraftversions`, extends `SmrtObject`)
 - `AppDraftVersionCollection` (collection `appdraftversions`, extends `SmrtCollection`)
+- `AppImport` (collection `appimports`, extends `SmrtObject`)
+- `AppImportCollection` (collection `appimports`, extends `SmrtCollection`)
 - `AppVersion` (collection `appversions`, extends `SmrtObject`)
 - `AppVersionCollection` (collection `appversions`, extends `SmrtCollection`)
 - `Approval` (collection `approvals`, extends `SmrtObject`)
@@ -91,6 +125,14 @@ sources:
 - `AssistantMessageCollection` (collection `assistantmessages`, extends `SmrtCollection`)
 - `AssistantThread` (collection `assistantthreads`, extends `SmrtObject`)
 - `AssistantThreadCollection` (collection `assistantthreads`, extends `SmrtCollection`)
+- `ChangeBatch` (collection `changebatches`, extends `SmrtObject`)
+- `ChangeBatchCollection` (collection `changebatches`, extends `SmrtCollection`)
+- `ChangeCard` (collection `changecards`, extends `SmrtObject`)
+- `ChangeCardCollection` (collection `changecards`, extends `SmrtCollection`)
+- `ModelAccessGrant` (collection `modelaccessgrants`, extends `SmrtObject`)
+- `ModelAccessGrantCollection` (collection `modelaccessgrants`, extends `SmrtCollection`)
+- `ReceiveLink` (collection `receivelinks`, extends `SmrtObject`)
+- `ReceiveLinkCollection` (collection `receivelinks`, extends `SmrtCollection`)
 
 ## MCP tools
 
@@ -101,18 +143,14 @@ sources:
 - `decide_approvals`: decide on `@happyvertical/smrt-app-shell:Approval`
 - `defineModel_apps`: defineModel on `@happyvertical/smrt-app-shell:App`
 - `describe_apps`: describe on `@happyvertical/smrt-app-shell:App`
-- `discardDraft_apps`: discardDraft on `@happyvertical/smrt-app-shell:App`
 - `enableRecipe_apps`: enableRecipe on `@happyvertical/smrt-app-shell:App`
 - `exportTemplate_apps`: exportTemplate on `@happyvertical/smrt-app-shell:App`
 - `hideField_apps`: hideField on `@happyvertical/smrt-app-shell:App`
 - `history_apps`: history on `@happyvertical/smrt-app-shell:App`
 - `importTemplate_apps`: importTemplate on `@happyvertical/smrt-app-shell:App`
 - `pending_approvals`: pending on `@happyvertical/smrt-app-shell:Approval`
-- `previewPublish_apps`: previewPublish on `@happyvertical/smrt-app-shell:App`
-- `publishDraft_apps`: publishDraft on `@happyvertical/smrt-app-shell:App`
 - `removeField_apps`: removeField on `@happyvertical/smrt-app-shell:App`
 - `removeModel_apps`: removeModel on `@happyvertical/smrt-app-shell:App`
 - `renameField_apps`: renameField on `@happyvertical/smrt-app-shell:App`
-- `startDraft_apps`: startDraft on `@happyvertical/smrt-app-shell:App`
 - `undoTo_apps`: undoTo on `@happyvertical/smrt-app-shell:App`
 - `undo_apps`: undo on `@happyvertical/smrt-app-shell:App`

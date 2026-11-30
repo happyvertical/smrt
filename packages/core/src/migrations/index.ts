@@ -11,6 +11,12 @@
 
 // Installs the tenant-type-agnostic change-feed helpers before a conversion.
 export { ensurePostgresChangeFeedAppendFunction } from '../change-feed.js';
+// An existing table the comparison could not read
+export {
+  TableSchemaUnreadableError,
+  TableSpellingMismatchError,
+  TemporaryTableShadowError,
+} from '../schema/inspection.js';
 export type {
   RetireConfirmation,
   RetireConfirmationSource,
@@ -129,9 +135,19 @@ export {
   packagesSeenInput,
   readConfirmedRetirements,
   readLastMigrateRecord,
+  readRecordedSystemSchema,
   recordSuccessfulMigrate,
   type UnloadedBuildPackage,
 } from './migrate-record.js';
+// Closed migration failure reasons (#5425): what `MigrationTracker` returns
+// and throws for a failed statement, commit or rollback.
+export {
+  type FailurePhase,
+  type GeneratedStatement,
+  isMigrationStatementFailure,
+  MigrationStatementFailure,
+  type StatementKind,
+} from './migration-failure.js';
 // Cross-process serialization of db:migrate runs (#3634)
 export {
   type AcquireMigrationLockOptions,
@@ -172,8 +188,10 @@ export {
 } from './null-equal-indexes.js';
 export {
   checkOldestSupportedRelease,
+  checkUnrecordedDatabaseAge,
   compareReleases,
   OLDEST_SUPPORTED_RELEASE,
+  OLDEST_SUPPORTED_SYSTEM_SCHEMA,
 } from './oldest-supported.js';
 // High-level schema orchestration over ObjectRegistry
 export {
@@ -253,7 +271,12 @@ export {
   type SqliteTableRebuildPlan,
   sqliteRebuildPlaceholderSql,
 } from './sqlite-rebuild.js';
-export { assertDatabaseMigratedForBuild } from './startup-guard.js';
+export {
+  assertDatabaseMigratedForBuild,
+  MIGRATION_WAIT_TIMEOUT_ENV,
+  type MigrationWaitOptions,
+  type StartupGuardOptions,
+} from './startup-guard.js';
 // Core classes
 export {
   buildConcurrentIndexPlan,

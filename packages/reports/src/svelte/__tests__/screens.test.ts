@@ -193,6 +193,17 @@ describe('saved report screens', () => {
       true,
     );
   });
+  it('fit renders the table only, with no chart switch', () => {
+    const { container } = render(ReportResult, { result, fit: true });
+    expect(container.querySelector('table')).toBeTruthy();
+    expect(
+      container
+        .querySelector('[data-smrt-component="ReportResult"]')
+        ?.hasAttribute('data-fit'),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Chart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Table' })).toBeNull();
+  });
   it('describes the proposal and rejects synthetic approval; decline saves nothing', async () => {
     const confirm = vi.fn(async () => saved);
     render(ReportConfirmation, { proposal, confirm });
@@ -307,4 +318,27 @@ describe('host report display', () => {
     ).toBe('/m/Customer/acme');
     expect(document.querySelector('[href^="javascript:"]')).toBeNull();
   });
+});
+
+it('uses the host cell formatter for money chart figures and values', () => {
+  const custom = structuredClone(result);
+  custom.columns = [
+    {
+      id: 'amount',
+      label: 'Amount',
+      role: 'measure',
+      type: 'integer',
+      format: 'money',
+    },
+  ];
+  custom.rows = [{ amount: 1234 }];
+  custom.rowCount = 1;
+  custom.chart = { type: 'stat', y: ['amount'] };
+  render(ReportResult, {
+    result: custom,
+    variant: 'full',
+    formatCell: (value: unknown) => `${(Number(value) / 1000).toFixed(3)} CAD`,
+  });
+  expect(screen.getAllByText('1.234 CAD').length).toBeGreaterThan(1);
+  expect(document.body.textContent).not.toContain('$');
 });

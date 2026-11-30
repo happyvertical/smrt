@@ -1,5 +1,629 @@
 # @happyvertical/smrt-core
 
+## 0.74.1
+
+### Patch Changes
+
+- ### Features
+  
+  - open listed server-origin paths outside the WebView (#5703) (#5704) (capacitor-session)
+  - per-model guest access and cross-site allow-list (#5754) (app-shell)
+  - owner notice, plan period cap, outside-route metering (#5198, #5199) (#5749) (app-shell)
+  - guest callers with tenant-level grants (#5196) (#5747) (users)
+  
+  ### Other Changes
+  
+  - chore: regenerate generated pages (#5734) (knowledge)
+  - perf: lazy-load optional subsystems and survive minification (#5753) (core)
+- @happyvertical/smrt-config@0.74.1
+  - @happyvertical/smrt-scanner@0.74.1
+  - @happyvertical/smrt-types@0.74.1
+
+## 0.74.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - stop migrations when table schemas cannot be inspected (#5675) (core)
+  
+  ### Features
+  
+  - per-model staff access in place of owner-only (#5197) (#5742) (app-shell)
+  - meter requests per tenant and caller kind (#5199) (#5740) (core,app-shell)
+  - route-level 429 limits for REST and generated routes (#5198) (#5733) (core)
+  
+  ### Bug Fixes
+  
+  - describe what kitchen apply accepts (#5737) (cli)
+  
+  ### Other Changes
+  
+  - docs: point the docs site references at smrt.happyvertical.com (#5727)
+  - chore: regenerate generated pages (#5720) (knowledge)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.74.0
+  - @happyvertical/smrt-scanner@0.74.0
+  - @happyvertical/smrt-types@0.74.0
+
+## 0.73.1
+
+### Patch Changes
+
+- ### Features
+  
+  - ship activity overview widget and enriched triage list (#5725) (smrt-svelte)
+- @happyvertical/smrt-config@0.73.1
+  - @happyvertical/smrt-scanner@0.73.1
+  - @happyvertical/smrt-types@0.73.1
+
+## 0.73.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - one authorization contract for REST and generated routes (#5195) (#5700) (core)
+  
+  ### Features
+  
+  - ship the MCP bridge and fix consumer desktop build gaps (#5708) (smrt-desktop)
+  - sample storage and worker activity at app wake and idle close (#5698) (app-shell)
+  - provision hosted keys for joining members and repair on a timer (#5701) (app-shell)
+  - downgrade a migrated app to its desktop file until it takes writes (#5193) (#5692) (app-shell)
+  
+  ### Bug Fixes
+  
+  - tighten the remaining mail write checks (#5695) (messages)
+  
+  ### Other Changes
+  
+  - test: build the draft-scope fixture once per file from a template db (#5724) (messages)
+  - ci: regenerate generated pages after merge, not in PRs (#5711) (knowledge)
+  - perf: rebalance test-packages shards from measured unit durations (#5709) (ci)
+  - perf: run the M5 gate as parallel part jobs behind one verdict (#5702) (ci)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.73.0
+  - @happyvertical/smrt-scanner@0.73.0
+  - @happyvertical/smrt-types@0.73.0
+
+## 0.72.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - rows stored under a replaced qualified name stay reachable (#5670) (core)
+  - an explicit-id create updates a stored row only for the same owner (#5666) (core)
+  - a cascade tolerates only a missing table, under a savepoint (#5594) (#5671) (core)
+  - SET NULL cascade advances updated_at on untracked rows (#5593) (#5665) (core)
+  - close SQL-bearing failure diagnostics (#5612) (migrations)
+  
+  ### Features
+  
+  - add bounded HTTP request, client-IP, and sliding-window rate-limit helpers (#5677) (core)
+  - CLI receive transport with an owner-minted scoped link token (#5638) (#5662) (app-shell)
+  - authenticated PDF windows and native save (#5606) (desktop)
+  - ordered version stamp for shell RLS policies (#5635) (#5661) (app-shell)
+  
+  ### Bug Fixes
+  
+  - agent-credential auth status and quieter schema hint (#5688) (app-cli)
+  - check the draft scope on writes to unsent outgoing mail (#5672) (messages)
+  - fence markPurged, portable import rows and a failed draft start (#5630) (#5663) (app-shell)
+  - propagate declareRuntimeManagedDatabase across child tx handles (#5676) (core)
+  - a cascade never deletes a child that moved to another parent (#5592) (#5668) (core)
+  - fail closed on registry errors, verify packument integrity (#5660) (release)
+  - verify Node 26.12.1 and honor optional peer metadata (#5599) (desktop)
+  
+  ### Other Changes
+  
+  - test: stop two heavy tests timing out in CI (#5682) (#5683)
+  - test: drop floor test databases without FORCE (#5625) (#5678) (core)
+  - perf: split app-shell's PostgreSQL suite into lane units (#5667) (ci)
+  - perf: cut CI wall-clock poles (shards, coverage gate, PostgreSQL lane) (#5658) (ci)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.72.0
+  - @happyvertical/smrt-scanner@0.72.0
+  - @happyvertical/smrt-types@0.72.0
+
+## 0.71.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - restrict attachment file paths to a configured storage root (#5654) (messages)
+  
+  ### Bug Fixes
+  
+  - name source-compiled workspace classes by owner package (#5655) (#5656) (core)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.71.0
+  - @happyvertical/smrt-scanner@0.71.0
+  - @happyvertical/smrt-types@0.71.0
+
+## 0.70.3
+
+### Patch Changes
+
+- ### Features
+  
+  - indexed requesterKey on SupportCase (#5644) (support)
+  - required tenancy and forced RLS for the cloud shell tables (#5191) (#5634) (app-shell)
+  - hosted receiver and per-tenant placement of a desktop user app (#5193) (#5637) (app-shell)
+  - cloud welcome offers only the API key; hide operator inference rows (#5191) (#5636) (app-shell)
+  - operator command to move a tenant's SQLite app to PostgreSQL (#5193) (#5632) (app-shell)
+  - per-user attribution and fail-closed hosted gate (#5194) (#5633) (app-shell)
+  
+  ### Bug Fixes
+  
+  - preserve qualified STI foreign-key build schemas (#5627) (core)
+  - check the draft scope on message writes (#5617) (messages)
+- @happyvertical/smrt-config@0.70.3
+  - @happyvertical/smrt-scanner@0.70.3
+  - @happyvertical/smrt-types@0.70.3
+
+## 0.70.2
+
+### Patch Changes
+
+- ### Features
+  
+  - fence a draft's boot, ownership bump and schema drops on the claim (#5486) (#5631) (app-shell)
+  - fence draft store writes and draft row updates on the claim (#5486) (#5629) (app-shell)
+  - fence change and undo store writes on the claim (#5486) (#5624) (app-shell)
+  - gate app method code on the app.methods entitlement (#5194) (#5623) (app-shell)
+  - flag setters that read a hidden field (#5603) (#5621) (scanner)
+  - carry the owner principal into change-queue entry points (#5609) (#5618) (app-shell)
+  
+  ### Bug Fixes
+  
+  - refuse reserved method names on add or rename (#5194) (#5628) (app-shell)
+  - allow self-review on the desktop-release environment guard (#5619) (#5620) (smrt-desktop)
+- @happyvertical/smrt-config@0.70.2
+  - @happyvertical/smrt-scanner@0.70.2
+  - @happyvertical/smrt-types@0.70.2
+
+## 0.70.1
+
+### Patch Changes
+
+- ### Features
+  
+  - tenant-scoped run-time models with row-level-security policies (#5610) (app-shell)
+  
+  ### Bug Fixes
+  
+  - header at phone width, truthful Auto wording; docs and comment fixes (#5613) (planner)
+  - assistant chat follow-ups from #5601 QA (#5614) (app-shell)
+- @happyvertical/smrt-config@0.70.1
+  - @happyvertical/smrt-scanner@0.70.1
+  - @happyvertical/smrt-types@0.70.1
+
+## 0.70.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - refuse writes that change a field the caller may not write (#5604) (core)
+  - route late AI usage to its call; take row id, run and user from trusted sources (#5600) (core)
+  - return a cut run event payload only under the rules that redacted it (#5595) (core)
+  - runtime REST acts for a principal its host resolves once per request (#5588) (core)
+  - resolve tenancy for the effective row model on every request path (#5568) (core)
+  
+  ### Features
+  
+  - carry the caller into the engine, one transaction per operation (#5607) (app-shell)
+  - assistant chat pass — one scroll, action said once, quieter steps (#5601) (app-shell)
+  - narrow OAuth consent to held scopes and check scopes per tool (#5587) (users,app-mcp)
+  - opt-in legacy MCP protocol support for 2025-era clients (#5586) (app-mcp)
+  - warn when a database without a migrate record has old system tables (#5582) (core)
+  
+  ### Bug Fixes
+  
+  - junction adopt exact id and late-parent chain derivation (#5598) (core)
+  - load smrt-features manifest from source in device-entitlements tests (#5602) (app-runtime)
+  - registry and object-runtime fixes for same-named classes and more (#5589) (core)
+  - make two slow test setups fast (#5573)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.70.0
+  - @happyvertical/smrt-scanner@0.70.0
+  - @happyvertical/smrt-types@0.70.0
+
+## 0.69.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - async generated client fetchers; list() sends its params (#5565) (core)
+  
+  ### Features
+  
+  - embed entry with handler and drain; build ./start on them (#5550) (app-shell)
+  - hosted engine follow-ups: caps wiring, hosted keys, migration (#5183) (#5540) (app-shell)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.69.0
+  - @happyvertical/smrt-scanner@0.69.0
+  - @happyvertical/smrt-types@0.69.0
+
+## 0.68.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - route generation never overwrites application routes (#5523) (core)
+  
+  ### Features
+  
+  - opt-in wait mode for the startup migration guard (#5531) (core)
+  - hosted engine wave 4 and milestone 2 slices (#5183) (#5527) (app-shell)
+  
+  ### Bug Fixes
+  
+  - audit patch train: test cleanup, build order, flakes, ledger (#5509)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.68.0
+  - @happyvertical/smrt-scanner@0.68.0
+  - @happyvertical/smrt-types@0.68.0
+
+## 0.67.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - require verify for SmrtServer auth and cap request bodies (#5482) (core)
+  
+  ### Features
+  
+  - post issued invoices to the settlement chart and sweep unposted ones (#5501) (commerce)
+  - user apps on PostgreSQL and a sign-in landing on the cloud profile (#5191) (#5418) (app-shell)
+  - user app export and import across SQLite and PostgreSQL (#5193) (#5419) (portability)
+  
+  ### Bug Fixes
+  
+  - stop change-feed append retries once the time budget is spent (#5478) (core)
+  - match a reference to the notification table as SQLite does (#5461) (messages)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.67.0
+  - @happyvertical/smrt-scanner@0.67.0
+  - @happyvertical/smrt-types@0.67.0
+
+## 0.66.1
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - make payment pushes reach QuickBooks and recoverable (#5420) (#5421) (commerce)
+- @happyvertical/smrt-config@0.66.1
+  - @happyvertical/smrt-scanner@0.66.1
+  - @happyvertical/smrt-types@0.66.1
+
+## 0.66.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - record change-feed entries under the row's real tenant field (#5359) (core)
+  - request paths enforce per-field write, filter and tenant checks (#5414) (core)
+  - serialize PostgreSQL change-feed sequence allocation (#5411) (core)
+  
+  ### Features
+  
+  - worker lifecycle for many apps in one process (#5192) (#5398) (app-shell)
+  - draft fork, undo snapshot and publish on PostgreSQL (#5187) (#5397) (app-shell)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.66.0
+  - @happyvertical/smrt-scanner@0.66.0
+  - @happyvertical/smrt-types@0.66.0
+
+## 0.65.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - order generated activation by parent; same-name replacement needs replaceParent (#5410) (core)
+  - read and check PostgreSQL index DDL as the server reads it (#5356) (core)
+  - AI run tenancy and usage accounting, with a lifetime run id registry (#5399) (core)
+  - guard the app model editor (identity, ownership, storage, admission) (#5317) (core)
+  
+  ### Features
+  
+  - ensureTenantSettlementAccounts and ledger-scoped recordPayment (#5412) (#5413) (commerce)
+  - engine takes an injected database and stops assuming SQLite (#5374) (app-shell)
+  
+  ### Bug Fixes
+  
+  - safer SQLite table rebuilds and an atomic money-column rescale (#5396) (core)
+  - ordered, committed-only change-feed delivery (#5324) (core)
+  - allow batched merge queues in release admission (#5380) (release)
+  
+  ### Other Changes
+  
+  - test: real-PostgreSQL CI coverage and SDK bump (#5386) (#5387) (app-shell)
+  - ci: retry transient install and apt failures, rebalance app-shell shard (#5385) (workflows)
+  - chore: bump @happyvertical SDK catalog to 0.116.4 (#5294) (deps)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.65.0
+  - @happyvertical/smrt-scanner@0.65.0
+  - @happyvertical/smrt-types@0.65.0
+
+## 0.64.0
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.64.0
+  - @happyvertical/smrt-scanner@0.64.0
+  - @happyvertical/smrt-types@0.64.0
+
+## 0.63.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - one meaning per where key and per create input key (#5307) (core)
+  
+  ### Features
+  
+  - cloud tier wave 1: atomic methods, cloud accounts, app portability (#5218) (app-shell)
+  
+  ### Bug Fixes
+  
+  - reset inbound content and identity on reply and forward drafts (#5329) (messages)
+  - restore subtype lineage and runtime overrides in registry test snapshots (#5335) (core)
+  - make the DATETIME to TIMESTAMP script run, all or nothing (#5289) (core)
+  
+  ### Other Changes
+  
+  - perf: worker memory: nursery cap, bundle, lazy reports (#5212) (#5318) (app-shell)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.63.0
+  - @happyvertical/smrt-scanner@0.63.0
+  - @happyvertical/smrt-types@0.63.0
+
+## 0.62.14
+
+### Patch Changes
+
+- ### Features
+  
+  - agent send policy, held sends and handled-by (#5250) (messages)
+  - non-login service principals for agent accounts (#5254) (users)
+  - edit-then-approve and a mail-send approval gate (#5249) (approvals)
+  - changes waiting replaces the owner-facing draft (#5178 slices 1-6) (#5228) (app-shell)
+  
+  ### Bug Fixes
+  
+  - make customer methods atomic, serialized and limit-checked (#5235) (app-shell)
+  
+  ### Other Changes
+  
+  - docs: sync the shared development kernel with have-config main (#5237) (agents)
+- @happyvertical/smrt-config@0.62.14
+  - @happyvertical/smrt-scanner@0.62.14
+  - @happyvertical/smrt-types@0.62.14
+
+## 0.62.13
+
+### Patch Changes
+
+- ### Features
+  
+  - readable-account mail search and private correspondents (#5232) (messages)
+  
+  ### Bug Fixes
+  
+  - createMany adopts concurrent natural keys; publish replay reuses the previous worker (#5226)
+- @happyvertical/smrt-config@0.62.13
+  - @happyvertical/smrt-scanner@0.62.13
+  - @happyvertical/smrt-types@0.62.13
+
+## 0.62.12
+
+### Patch Changes
+
+- ### Other Changes
+  
+  - perf: load jiti only when a TypeScript config file is loaded (#5217) (config)
+- @happyvertical/smrt-config@0.62.12
+  - @happyvertical/smrt-scanner@0.62.12
+  - @happyvertical/smrt-types@0.62.12
+
+## 0.62.11
+
+### Patch Changes
+
+- ### Features
+  
+  - mail backfill horizon and persisted sync health (#5201) (messages)
+- @happyvertical/smrt-config@0.62.11
+  - @happyvertical/smrt-scanner@0.62.11
+  - @happyvertical/smrt-types@0.62.11
+
+## 0.62.10
+
+### Patch Changes
+
+- ### Features
+  
+  - owner-scoped account listing, role seed, JMAP URL check (#5162, #5180) (#5182) (messages)
+  - triage write-back for synced mail (#5131) (#5177) (messages)
+  
+  ### Bug Fixes
+  
+  - patch train for token vocabulary CI, empty release skip, draft discard race (#5181)
+- @happyvertical/smrt-config@0.62.10
+  - @happyvertical/smrt-scanner@0.62.10
+  - @happyvertical/smrt-types@0.62.10
+
+## 0.62.9
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - flush a fetch-set session cookie as soon as its response completes (#5161) (capacitor-session)
+- @happyvertical/smrt-config@0.62.9
+  - @happyvertical/smrt-scanner@0.62.9
+  - @happyvertical/smrt-types@0.62.9
+
+## 0.62.8
+
+### Patch Changes
+
+- ### Features
+  
+  - cursor-based JMAP mail sync, one lane per account (#5130) (#5159) (messages)
+- @happyvertical/smrt-config@0.62.8
+  - @happyvertical/smrt-scanner@0.62.8
+  - @happyvertical/smrt-types@0.62.8
+
+## 0.62.7
+
+### Patch Changes
+
+- ### Features
+  
+  - export QuickBooks provider adapters for the accounting ports (#5155) (commerce)
+  - mail account owner, per-account grants and mailbox connect (#5128, #5129) (#5149)
+  
+  ### Other Changes
+  
+  - chore: sync sdk packages to v0.114.0 (#5148) (deps)
+- @happyvertical/smrt-config@0.62.7
+  - @happyvertical/smrt-scanner@0.62.7
+  - @happyvertical/smrt-types@0.62.7
+
+## 0.62.6
+
+### Patch Changes
+
+- ### Features
+  
+  - tenant QuickBooks connection, mappings, live gate, payment sync (#5147) (commerce)
+  - SmrtCollection.createMany bulk create; import loads use it (#5146) (core)
+- @happyvertical/smrt-config@0.62.6
+  - @happyvertical/smrt-scanner@0.62.6
+  - @happyvertical/smrt-types@0.62.6
+
+## 0.62.5
+
+### Patch Changes
+
+- ### Features
+  
+  - flush the WebView cookie jar so a cookie session survives a kill (#5142) (capacitor-session)
+  - agent-ready smrt apps (epic #5079) (#5115)
+  
+  ### Other Changes
+  
+  - ci: send release and merged-PR events to Work (#5124)
+- @happyvertical/smrt-config@0.62.5
+  - @happyvertical/smrt-scanner@0.62.5
+  - @happyvertical/smrt-types@0.62.5
+
+## 0.62.4
+
+### Patch Changes
+
+- ### Features
+  
+  - Tricia QA train — review, publish, related records and polish (#5121) (app-shell)
+  - observe the legacy adoption snapshot with adopt-snapshot (#5067) (deployment)
+  - import a workbook into a draft as a workflow run (#5054) (app-shell)
+  
+  ### Bug Fixes
+  
+  - retired legacy Kustomization, exercise sampler faults (#5069) (deployment)
+- @happyvertical/smrt-config@0.62.4
+  - @happyvertical/smrt-scanner@0.62.4
+  - @happyvertical/smrt-types@0.62.4
+
+## 0.62.3
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - emit publish-policy.js so the packaged account card resolves its import (#5118) (social)
+- @happyvertical/smrt-config@0.62.3
+  - @happyvertical/smrt-scanner@0.62.3
+  - @happyvertical/smrt-types@0.62.3
+
+## 0.62.2
+
+### Patch Changes
+
+- ### Features
+  
+  - publish-mode and public-latch policy control on the account card (#5078) (social)
+  - let a host size the admin shell and planner to a container (#5056) (smrt-svelte)
+  - add new-surface ledger and check:new-surface gate (#5085) (tooling)
+  
+  ### Bug Fixes
+  
+  - accept GHSA-fc5q-39xc-vjpf until picomatch ships a fix (#5113) (#5114) (deps)
+  
+  ### Other Changes
+  
+  - ci: refresh the test shard duration table from complete job logs (#5075)
+- @happyvertical/smrt-config@0.62.2
+  - @happyvertical/smrt-scanner@0.62.2
+  - @happyvertical/smrt-types@0.62.2
+
+## 0.62.1
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - stop() during start() no longer leaks the runner (#5071) (jobs)
+  - bump SvelteKit to 3.1.1 in smrt-workbench (#5036) (deps)
+  - emit shared registration manifest fields once (#5028) (#5029) (core)
+  - one SQLite connection per file per process (#5037) (app-runtime)
+  - resolve workspace packages to current source (#5043) (typecheck)
+  - Windows custody inspector timeout; consumer desktop release legs (#5041) (app-runtime)
+  - resolve transitive smrt packages in discovery (#5027) (#5032) (core)
+  - accept GHSA-3r8g-jcqq-3p5j until SvelteKit 3 migration (#5038) (#5039) (deps)
+  - nested ThemeProvider follows its parent's colour scheme (#5030) (smrt-ui)
+  
+  ### Other Changes
+  
+  - ci: cut PR and merge-queue wall-clock without dropping checks (#5073)
+- @happyvertical/smrt-config@0.62.1
+  - @happyvertical/smrt-scanner@0.62.1
+  - @happyvertical/smrt-types@0.62.1
+
 ## 0.62.0
 
 ### Minor Changes

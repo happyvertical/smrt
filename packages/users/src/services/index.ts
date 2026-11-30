@@ -60,6 +60,24 @@ export {
   type SetPinInput,
 } from './DeviceCredentialService.js';
 export {
+  applyGuestCeiling,
+  assertGuestRuntimeActive,
+  collectionPassesGuestCeiling,
+  type GuestAuditTablePosture,
+  type GuestCeilingTable,
+  type GuestPermissionConfig,
+  type GuestPermissionKind,
+  GuestPermissionResolver,
+  type GuestRlsTablePosture,
+  type GuestRuntimeDenyReason,
+  type GuestRuntimeResult,
+  type GuestRuntimeState,
+  guestCeilingTables,
+  guestOperationKind,
+  guestSlugTargets,
+  isGuestOperationAllowed,
+} from './GuestPermissionResolver.js';
+export {
   DEFAULT_LOGIN_ATTEMPT_WINDOW_SECONDS,
   DEFAULT_LOGIN_LOCKOUT_BASE_SECONDS,
   DEFAULT_LOGIN_LOCKOUT_FACTOR,
@@ -116,6 +134,7 @@ export {
 export {
   SmrtOAuthAuthorizationService,
   type SmrtOAuthAuthorizationServiceOptions,
+  type SmrtOAuthConsentScopes,
   type SmrtOAuthGrantSummary,
 } from './OAuthAuthorizationService.js';
 export {
@@ -157,6 +176,18 @@ export {
   OperationPermissionError,
   type OperationPermissionOptions,
 } from './OperationPermissionService.js';
+export {
+  type CimdAuthorizationServerOptions,
+  type CimdFetcher,
+  type CimdFetchResult,
+  type CimdRejectionReason,
+  type ClientIdMetadataDocumentOptions,
+  createCimdAuthorizationServer,
+  createSafeCimdFetcher,
+  isBlockedAddress as isBlockedCimdAddress,
+  isClientIdMetadataDocumentUrl,
+  withClientIdMetadataDocuments,
+} from './oauth-cimd.js';
 export {
   type BeginPasskeyRegistrationInput,
   DEFAULT_MAX_PASSKEYS_PER_USER,
@@ -248,10 +279,18 @@ export {
 } from './PermissionResolver.js';
 export {
   applyPostgresPermissionPolicies,
+  applyScopedPostgresPermissionPolicies,
   type GeneratePostgresPermissionSqlResult,
+  GUEST_AUDIT_TABLE_DEFAULTS,
+  type GuestAuditPolicyOptions,
+  generateAuditNonGuestPolicySql,
+  generateGuestAuditInsertPolicySql,
   generatePostgresPermissionSql,
+  guestAuditPolicyName,
   type PostgresPermissionPolicyReportItem,
   type PostgresPermissionPolicyTarget,
+  type PostgresPolicyExtras,
+  type PostgresPolicyScope,
 } from './PostgresPermissionPolicies.js';
 export {
   type CreateResourceGrantOptions,
@@ -265,6 +304,14 @@ export {
   type RevokeResourceGrantOptions,
 } from './ResourceGrantService.js';
 export {
+  type CreatedServicePrincipal,
+  type CreateServicePrincipalInput,
+  type ServicePrincipalRecord,
+  ServicePrincipalService,
+  type ServicePrincipalServiceOptions,
+} from './ServicePrincipalService.js';
+export {
+  type GuestPrincipalPermissionRuntimeOptions,
   getCurrentSessionPermissionContext,
   getRequestScopedDatabase,
   type PrincipalPermissionRuntimeOptions,
@@ -280,6 +327,11 @@ export {
   type SessionServiceOptions,
   type SwitchTenantResult,
 } from './SessionService.js';
+export {
+  isStorableGuestPermissionSlug,
+  type TenantGuestGrantActor,
+  TenantGuestGrantService,
+} from './TenantGuestGrantService.js';
 export {
   type AcceptedTenantInvitation,
   type IssuedTenantInvitation,

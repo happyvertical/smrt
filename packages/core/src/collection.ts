@@ -29,6 +29,11 @@ import {
   isTenantScopedClassResolved,
   resolveDispatchTenantScope,
 } from './dispatch/tenant-resolver.js';
+import {
+  isEmbeddedDatabase,
+  usesEmbeddedRevisionFallback,
+  withEmbeddedWriteTransaction,
+} from './embedded-write-queue';
 import { EmbeddingProvider } from './embeddings/provider';
 import { EmbeddingStorage } from './embeddings/storage';
 import type { ClassEmbeddingConfig } from './embeddings/types';
@@ -40,23 +45,37 @@ import {
   type ListOptions as InterceptorListOptions,
   resolveGetStringFilter,
 } from './interceptors';
-import type { SmrtObject } from './object';
+import type { SmrtObject, SmrtObjectOptions } from './object';
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
   QueryBoundsError,
   QueryOrderByError,
+  UNBOUNDED_LIMIT_SQL,
 } from './query-bounds';
 import { ObjectRegistry } from './registry';
 import { getRegistryGeneration } from './registry/generation.js';
+import {
+  rememberTableNameDerivation,
+  tableNameDerivationIsStale,
+} from './registry/partial-chain';
 import { assertRuntimeTableBindings } from './registry/table-mappings.js';
 import type { SmrtObjectConstructor } from './registry/types';
 import {
   resolveOneToManyInverse,
   resolveRelationshipTargetName,
 } from './relationship-loader';
+import {
+  isReservedInstanceField,
+  warnReservedInstanceField,
+} from './reserved-field-names';
 import { detectEngine } from './schema/ddl/index';
 import { verifyPersistenceTable } from './schema/table-verifier';
+import {
+  buildItemOptions,
+  SMRT_SERVICE_OPTION_KEYS,
+  type SmrtServiceOptionKey,
+} from './service-options';
 import { prependSmrtSystemFields } from './system-fields';
 import { resolveDisplayLabelProjection } from './ui-metadata';
 import {
@@ -70,8 +89,19 @@ import {
 } from './utils';
 import { chunkArray, IN_LIST_CHUNK_SIZE } from './utils/chunk';
 import { jsonValuesEqual, parseJsonContainerText } from './utils/json-equal';
+import {
+  assertGetFilter,
+  effectiveWhereOperator,
+  mergeOwnedWhere,
+  resolveWhereKey,
+  WhereClauseError,
+} from './where-keys';
+import { WriteInputError } from './write-input';
 
 const logger = createLogger({ level: 'info' });
+
+/** Model and key pairs already reported by `noteIgnoredServiceKeys`. */
+const ignoredServiceKeyNotes = new Set<string>();
 
 /** SQL words outside comments and quoted literals/identifiers. */
 function executableSqlWords(sql: string): string[] {
@@ -271,7 +301,14 @@ function resolveMetaTypeInWhere<T extends Record<string, unknown>>(
   return where;
 }
 
-/** Add an AND predicate without collapsing a caller's DNF OR branches. */
+/**
+ * Add an AND predicate without collapsing a caller's DNF OR branches.
+ *
+ * The collection-owned predicate is an enforcement boundary (for example, an
+ * STI child collection's discriminator), so it wins over a caller key for the
+ * same column and operator under any spelling of that key. In the DNF form it
+ * is a condition of its own in every branch, which no caller key can replace.
+ */
 function andWhereCondition<T extends Record<string, unknown>>(
   where: T | T[][] | undefined,
   condition: T,
@@ -279,10 +316,7 @@ function andWhereCondition<T extends Record<string, unknown>>(
   if (Array.isArray(where)) {
     return where.map((group) => [condition, ...group]);
   }
-  // The collection-owned predicate is an enforcement boundary (for example,
-  // an STI child collection's discriminator), so it must win when a caller
-  // supplies the same key.
-  return { ...(where ?? {}), ...condition } as T;
+  return mergeOwnedWhere(where, condition);
 }
 
 /**
@@ -736,14 +770,36 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     );
   }
 
-  /** Discriminators visible through this STI class, including its descendants. */
+  private resolveItemEmbeddingConfig() {
+    return (
+      ObjectRegistry.resolveEmbeddingConfig(
+        this.getResolvedItemQualifiedName(),
+      ) ??
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedItemClassName())
+    );
+  }
+
+  /**
+   * Discriminators visible through this STI class, including its descendants,
+   * each with every stored name equivalent to it (previous and replaced
+   * qualified names), so rows written under an older identity stay visible.
+   */
   private getStiReadTypes(itemQualifiedName: string): string[] {
-    return [
+    const types = new Set<string>();
+    for (const name of [
       itemQualifiedName,
       ...ObjectRegistry.getDescendants(itemQualifiedName)
         .filter((name) => ObjectRegistry.getTableStrategy(name) === 'sti')
         .sort(),
-    ];
+    ]) {
+      types.add(name);
+      for (const equivalent of ObjectRegistry.getEquivalentQualifiedNames(
+        name,
+      )) {
+        types.add(equivalent);
+      }
+    }
+    return [...types];
   }
 
   /** Apply and validate this collection's owned STI discriminator predicate. */
@@ -824,7 +880,13 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
 
     return andWhereCondition(where, {
-      '_meta_type in': [...stiScope.types],
+      '_meta_type in': [
+        ...new Set(
+          stiScope.types.flatMap((type) =>
+            ObjectRegistry.getEquivalentQualifiedNames(type),
+          ),
+        ),
+      ],
     });
   }
 
@@ -1215,8 +1277,18 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
    *
    * Uses cached fields for sync access (issue #663) to avoid async overhead on every query.
    *
+   * This is the last step before SQL, after interceptors and the collection's
+   * own predicates have been merged in, and it is where a record is refused
+   * (`WhereClauseError`, a typed 400) when two of its keys resolve to the same
+   * column and operator. So no predicate an interceptor or the collection
+   * added can be replaced by another spelling of its key: it is either in the
+   * query or the query does not run. Two operators on one column are a range
+   * and stay legal. In the DNF form each condition record is checked on its
+   * own; the records of one branch are ANDed by the SQL layer, never merged.
+   *
    * @param where - WHERE clause object with camelCase field names
    * @returns WHERE clause object with snake_case field names
+   * @throws {WhereClauseError} If two keys resolve to the same column and operator
    * @private
    *
    * @example
@@ -1225,6 +1297,37 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
    * // Output: { 'type_id': 'foo', 'category_id >': 100 }
    * ```
    */
+  /**
+   * Run a caller `where` through the same steps `list()` takes before its
+   * query — `beforeList` interceptors, the STI read scope and key checking —
+   * and throw what `list()` would throw for it. For reads that can return
+   * early without reaching `list()` (an empty semantic ranking), so a refused
+   * filter is refused whatever the stored data.
+   */
+  private async assertWhereAccepted(
+    where: SmrtListWhereClause<ModelType> | undefined,
+  ): Promise<void> {
+    if (where === undefined) return;
+    await this.ensureStorageReady();
+    const itemClassName = this.getResolvedItemClassName();
+    const intercepted = await GlobalInterceptors.executeBeforeList(
+      itemClassName,
+      { where } as InterceptorListOptions,
+      createInterceptorContext(
+        itemClassName,
+        'list',
+        this.constructor.name,
+        undefined,
+        this.getResolvedItemQualifiedName(),
+      ),
+    );
+    this.convertWhereKeys(
+      resolveMetaTypeInWhere(
+        this.applyStiReadScope(intercepted?.where ?? where, undefined),
+      ) || {},
+    );
+  }
+
   private convertWhereKeys(
     where: SmrtListWhereClause<ModelType>,
   ): SmrtListWhereClause<ModelType> {
@@ -1301,6 +1404,8 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.collectQueryableFieldNames(fields);
 
     const converted: Record<string, unknown> = {};
+    // Caller key each resolved predicate came from, for the duplicate check.
+    const resolvedFrom = new Map<string, string>();
 
     // Check for prototype pollution attempts using own properties only
     // __proto__ is a special property that doesn't show up in Object.entries()
@@ -1317,10 +1422,12 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
 
     for (const [key, value] of Object.entries(where)) {
-      // Split field name and operator (e.g., "typeId >" → ["typeId", ">"])
-      const parts = key.trim().split(/\s+/);
-      const fieldName = parts[0];
-      const operator = parts.slice(1).join(' ') || '=';
+      // Split field name and operator (e.g., "typeId >" → ["typeId", ">"]).
+      // `resolveWhereKey` is the one definition of how a key names a column;
+      // interceptors and routes that inspect a filter use it too.
+      const resolvedKey = resolveWhereKey(key);
+      const fieldName = resolvedKey.field;
+      const operator = resolvedKey.operator;
 
       // Check for dangerous prototype pollution field names
       if (
@@ -1343,15 +1450,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       // — the #1379 identifier check, the #1540 sensitive-`@meta`-path check,
       // and the schema field whitelist — still see the whole key rather than a
       // truncated column name.
-      const dotIndex = fieldName.indexOf('.');
-      const baseFieldName =
-        dotIndex >= 0 ? fieldName.substring(0, dotIndex) : fieldName;
-      const jsonPath = dotIndex >= 0 ? fieldName.substring(dotIndex) : null;
+      const baseFieldName = resolvedKey.baseField;
+      const jsonPath = resolvedKey.path;
 
-      // Convert base field name to snake_case, preserving leading underscores
-      const snakeBaseFieldName = baseFieldName.startsWith('_')
-        ? `_${toSnakeCase(baseFieldName.slice(1))}`
-        : toSnakeCase(baseFieldName);
+      // Base field name in snake_case, preserving leading underscores
+      const snakeBaseFieldName = resolvedKey.column;
 
       // Full snake_case field name with JSON path preserved
       const snakeFieldName = jsonPath
@@ -1417,8 +1520,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       }
 
       // Auto-detect IN operator when value is an array without explicit operator
-      const effectiveOperator =
-        operator === '=' && Array.isArray(value) ? 'in' : operator;
+      const effectiveOperator = effectiveWhereOperator(operator, value);
 
       // Validate operator
       if (!VALID_OPERATORS.includes(effectiveOperator)) {
@@ -1514,6 +1616,24 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         effectiveOperator === '='
           ? snakeFieldName
           : `${snakeFieldName} ${effectiveOperator}`;
+
+      // Two keys that resolve to the same column and operator would leave one
+      // predicate, chosen by key order: `{ ownerId: a, owner_id: b }` filtered
+      // on `b` alone. Whatever inspected the filter before this point (an
+      // interceptor, a route) may have read the other key, so the record is
+      // refused instead. Different operators on one column stay legal and are
+      // ANDed: `{ 'price >=': 1, 'price <': 9 }` is a range.
+      const earlierKey = resolvedFrom.get(newKey);
+      if (earlierKey !== undefined) {
+        throw new WhereClauseError(
+          `Invalid WHERE clause: '${earlierKey}' and '${key}' both filter ` +
+            `'${snakeFieldName}' with operator '${effectiveOperator}'. ` +
+            `Give each column one condition per operator.`,
+          'INVALID_WHERE_CLAUSE',
+          { column: snakeFieldName, operator: effectiveOperator },
+        );
+      }
+      resolvedFrom.set(newKey, key);
 
       converted[newKey] = value;
     }
@@ -1808,6 +1928,14 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       target.constructor.name,
       undefined,
       targetIdentity,
+    );
+    // The target's collection is not opened on this path before its read
+    // scope is asked for, so tell policies which database it uses first (a
+    // fresh process would otherwise scope the join without knowing it).
+    await GlobalInterceptors.executeCollectionReady(
+      target.getResolvedItemClassName(),
+      { db: target.db, options: target.options },
+      context,
     );
     const scoped = (await GlobalInterceptors.executeBeforeList(
       target.getResolvedItemClassName(),
@@ -2555,10 +2683,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
     if (boundedOffset !== undefined) {
       if (boundedLimit === undefined) {
-        // SQLite requires LIMIT before OFFSET. SQLite uses -1 for an
-        // unlimited limit; DuckDB and PostgreSQL use the standard LIMIT ALL.
-        limitOffsetSql +=
-          this.getDatabaseEngine() === 'sqlite' ? ' LIMIT -1' : ' LIMIT ALL';
+        limitOffsetSql += UNBOUNDED_LIMIT_SQL;
       }
       limitOffsetSql += ` OFFSET $${nextParameter++}`;
       limitOffsetValues.push(boundedOffset);
@@ -2803,7 +2928,8 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     ) => SmrtCollection<SmrtObject>);
     if (this.constructor !== SmrtCollection && collectionCtor._itemClass) {
       const itemClass = collectionCtor._itemClass;
-      const registeredItem = ObjectRegistry.getClassByConstructor(itemClass);
+      const registeredItem =
+        ObjectRegistry.getEffectiveClassByConstructor(itemClass);
       const itemClassName =
         registeredItem?.qualifiedName ?? registeredItem?.name ?? itemClass.name;
       ObjectRegistry.registerCollection(itemClassName, collectionCtor);
@@ -2976,6 +3102,17 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
    * This is a fail-fast check only. It does not create or alter schema.
    */
   public async ensureStorageReady(): Promise<void> {
+    await GlobalInterceptors.executeCollectionReady(
+      this.getResolvedItemClassName(),
+      { db: this.db, options: this.options },
+      createInterceptorContext(
+        this.getResolvedItemClassName(),
+        'list',
+        this.constructor.name,
+        undefined,
+        this.getResolvedItemQualifiedName(),
+      ),
+    );
     await verifyPersistenceTable(
       this.db,
       this.tableName,
@@ -3244,6 +3381,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
    *
    * Runs `beforeGet` / `afterGet` interceptors (used by multi-tenancy, etc.).
    *
+   * A filter names one row. Anything that is not a string or a plain object
+   * with at least one condition — a number, a boolean, an array, `{}`,
+   * `null` — would match whichever row the engine returns first, so it is
+   * refused (`WhereClauseError`, code `INVALID_GET_FILTER`, a typed 400).
+   *
    * @param filter - UUID string, slug string, or a WHERE conditions object
    * @param options.cache - Opt-in read-through cache for this call
    *   (`{ ttl }` in milliseconds), or `false` to force a fresh read when the
@@ -3275,6 +3417,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       displayLabel?: boolean;
     } = {},
   ): Promise<ModelType | null> {
+    assertGetFilter(filter);
     await this.ensureStorageReady();
     const itemClassName = this.getResolvedItemClassName();
     const itemQualifiedName = this.getResolvedItemQualifiedName();
@@ -3553,6 +3696,9 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
 
     if (boundedOffset !== undefined) {
+      if (boundedLimit === undefined) {
+        limitOffsetSql += UNBOUNDED_LIMIT_SQL;
+      }
       limitOffsetSql += ` OFFSET $${paramIndex++}`;
       limitOffsetValues.push(boundedOffset);
     }
@@ -4002,6 +4148,94 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     return instance;
   }
 
+  /**
+   * Creates and persists many instances in one all-or-nothing operation: the
+   * same rows, ids, STI discriminators, defaults, timestamps, interceptors and
+   * change-feed entries as calling {@link create} for each input in order,
+   * returned in input order.
+   *
+   * Eligible batches (the framework's own create and save lifecycle, no
+   * audit trail, no model hooks, embeddings or write-through, only
+   * bulk-compatible interceptors, and no collision with a stored row, a sync
+   * tombstone or another input) are inserted with a handful of multi-row
+   * statements, one generated-value read-back, and one change-feed append, so
+   * a 10,000-row load costs statements per batch instead of per row.
+   * Anything else — and any batch whose preparation fails — takes the
+   * per-record path: `create()` runs for each input inside one transaction, so
+   * adoption of a natural key, derived-slug renumbering, hooks, auditing and
+   * the exact per-record errors are unchanged. Interceptors and validation
+   * that already ran while the batch was prepared run again on that path.
+   *
+   * Joins the caller's transaction when there is one. A batch failure raised by
+   * the database names the table, not the offending input.
+   *
+   * @param inputs - Field values for each new object, as for {@link create}
+   * @returns The created instances, in input order
+   *
+   * @example
+   * ```typescript
+   * const rows = await products.createMany([
+   *   { name: 'Widget', price: 9.99 },
+   *   { name: 'Gadget', price: 19.99 },
+   * ]);
+   * ```
+   */
+  public async createMany(
+    inputs: ReadonlyArray<SmrtCreateInput<ModelType>>,
+    context?: Partial<AuditContext>,
+  ): Promise<ModelType[]> {
+    if (inputs.length === 0) return [];
+    const createEach = async () => {
+      const created: ModelType[] = [];
+      for (const input of inputs)
+        created.push(await this.create(input, context));
+      return created;
+    };
+    // Decide from the classes alone: a model that overrides initialize() or
+    // any other lifecycle method must not be constructed speculatively.
+    const itemClass =
+      this.resolveItemConstructor() as unknown as typeof SmrtObject;
+    const classes = new Set<typeof SmrtObject>([itemClass]);
+    let resolvable = true;
+    for (const input of inputs) {
+      const type = (input as { _meta_type?: unknown })._meta_type;
+      if (typeof type !== 'string') continue;
+      const registered =
+        ObjectRegistry.getClassByQualifiedName(type) ??
+        ObjectRegistry.getClass(type);
+      if (registered) classes.add(registered.constructor as typeof SmrtObject);
+      else resolvable = false;
+    }
+    if (
+      resolvable &&
+      SmrtCollection.hasBaseCreateLifecycle(this) &&
+      [...classes].every((item) =>
+        itemClass.hasBaseJunctionLifecycle(item.prototype),
+      )
+    ) {
+      const instances: ModelType[] = [];
+      for (const input of inputs)
+        instances.push(await this.createUnsaved(input));
+      if (
+        !instances.some((instance) => isAudited(instance)) &&
+        (await (instances[0].constructor as typeof SmrtObject).tryCreateBatch(
+          instances,
+        ))
+      ) {
+        return instances;
+      }
+    }
+    const db = this.db;
+    if (!db.transaction) return await createEach();
+    // Every record in one transaction (joined when the caller has one).
+    return await withEmbeddedWriteTransaction(
+      db,
+      isEmbeddedDatabase(db),
+      (transaction) => this.withDatabase(transaction, createEach),
+      usesEmbeddedRevisionFallback(db),
+    );
+  }
+
   /** Owning seam for generated CRUD that already validates fields and permissions. */
   public async withAuditMutation<T>(
     instance: ModelType,
@@ -4053,9 +4287,19 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const fields = await ObjectRegistry.getAllFields(name);
     if (registered?.generatedFields)
       ObjectRegistry.assertWritableInput(name, values);
+    let writeThrough:
+      | ReturnType<typeof ObjectRegistry.getWriteThroughFields>
+      | undefined;
     for (const key of Object.keys(values)) {
-      const definition =
-        fields.get(key) ?? ObjectRegistry.getWriteThroughFields(name)[key];
+      // Own entries only: a key must name a field this model declares, never
+      // something a plain object inherits (`constructor`, `toString`, ...).
+      let definition = fields.get(key) as
+        | ReturnType<typeof ObjectRegistry.getWriteThroughFields>[string]
+        | undefined;
+      if (!definition) {
+        writeThrough ??= ObjectRegistry.getWriteThroughFields(name);
+        if (Object.hasOwn(writeThrough, key)) definition = writeThrough[key];
+      }
       if (
         !definition ||
         definition.readonly ||
@@ -4070,14 +4314,29 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         ].includes(key) ||
         key.startsWith('_')
       ) {
-        throw new Error(`Collection update cannot assign field '${key}'`);
+        throw new WriteInputError(
+          `Collection update cannot assign field '${key}'`,
+          'VALIDATION_UNKNOWN_FIELD',
+          { field: key },
+        );
       }
+    }
+    // Every key passed the check above, so an `options` key here names a field
+    // the model declares as assignable. It is still never assigned: on the
+    // instance that property is its service options. An undeclared or
+    // read-only `options` key was refused above, exactly like any other.
+    let assignable = values;
+    if (Object.keys(values).some(isReservedInstanceField)) {
+      assignable = Object.fromEntries(
+        Object.entries(values).filter(([key]) => !isReservedInstanceField(key)),
+      ) as typeof values;
+      warnReservedInstanceField(instance.constructor, name);
     }
     await this.withAuditMutation(
       instance,
       'updated',
       async (bound) => {
-        Object.assign(bound, values);
+        Object.assign(bound, assignable);
         await bound.save();
       },
       context,
@@ -4133,17 +4392,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
 
     // For non-STI or STI base class without _meta_type, proceed with direct instantiation
     // Schema already initialized in Collection.create() static factory
-    const params = {
-      ai: this.options.ai,
-      decisions: this.options.decisions,
-      // Pass the actual database instance, not options
-      // This ensures objects share the same connection as the collection
-      // Critical for in-memory databases like DuckDB :memory: where each
-      // connection gets a separate database
-      db: this.db,
-      _skipLoad: true, // Don't try to load from DB - this is a new object
-      ...options,
-    };
+    const params = this.buildItemOptions(
+      options,
+      { _skipLoad: true }, // Don't try to load from DB - this is a new object
+      'create',
+    );
 
     // Direct instantiation - all SmrtObject classes support this pattern
     const instance = new (this.resolveItemConstructor())(params);
@@ -4174,6 +4427,71 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
   }
 
   /**
+   * Constructor options for a model this collection creates or hydrates.
+   *
+   * `data` is a create input or a stored row. It supplies field values and
+   * the control keys it always could (`id`, `_meta_type`, `_skipLoad`,
+   * `_insertOnly`, ...), but never a service: every service option key
+   * (`SMRT_SERVICE_OPTION_KEYS`) is taken out of the data, and the services
+   * this collection binds — its database, AI client and decision provider,
+   * plus any other service it was created with (`fs`, `signals`, ...) — are
+   * applied last. A service the collection does not bind is resolved by the
+   * model from configuration.
+   * A model that declares a field with one of those names still receives the
+   * value as row data (see `buildItemOptions`).
+   *
+   * To create through another database handle or AI client, bind a
+   * collection to it: `await Collection.create({ db: transaction })`.
+   */
+  private buildItemOptions(
+    data: Record<string, unknown>,
+    flags: Record<string, unknown>,
+    path: 'create' | 'hydrate',
+  ): SmrtObjectOptions {
+    // Every service this collection was bound to, so a collection created
+    // with `{ fs }`, `{ signals }`, ... gives its models that service.
+    const bound: Partial<Record<SmrtServiceOptionKey, unknown>> = {};
+    for (const key of SMRT_SERVICE_OPTION_KEYS) {
+      if (Object.hasOwn(this.options, key)) {
+        bound[key] = (this.options as Record<string, unknown>)[key];
+      }
+    }
+    const { options, dataServiceKeys } = buildItemOptions(data, flags, {
+      ...(bound as Partial<SmrtClassOptions>),
+      ai: this.options.ai,
+      decisions: this.options.decisions,
+      // The actual database instance, not the configured value, so objects
+      // share the collection's connection. Critical for in-memory databases
+      // such as DuckDB :memory:, where each connection is a separate database.
+      db: this.db,
+    });
+    if (path === 'create' && dataServiceKeys.length > 0) {
+      this.noteIgnoredServiceKeys(dataServiceKeys);
+    }
+    return options as SmrtObjectOptions;
+  }
+
+  /**
+   * Tell a programmatic caller, once per model and key, that a service option
+   * key in create data did not configure anything. Keys the model declares as
+   * fields are row data and are not reported.
+   */
+  private noteIgnoredServiceKeys(keys: readonly string[]): void {
+    const fields = this.getFieldsSync();
+    const className = this.getResolvedItemClassName();
+    for (const key of keys) {
+      if (Object.hasOwn(fields, key)) continue;
+      const noteKey = `${this.getResolvedItemQualifiedName()}\u0000${key}`;
+      if (ignoredServiceKeyNotes.has(noteKey)) continue;
+      ignoredServiceKeyNotes.add(noteKey);
+      logger.warn(
+        `[smrt] ${className}: '${key}' in create data is not a field and does not configure the new object; ` +
+          `service options come from the collection. Bind the collection instead, e.g. Collection.create({ ${key} }).`,
+      );
+    }
+  }
+
+  /**
    * Creates an instance of the correct subclass for STI polymorphic queries
    *
    * @param className - Name of the class to instantiate (from _meta_type)
@@ -4192,7 +4510,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     if (!className || className === null || className === undefined) {
       const { DatabaseError } = await import('./errors.js');
       throw DatabaseError.missingDiscriminator(
-        this._itemClass.name,
+        this.getResolvedItemClassName(),
         typeof options?.id === 'string' ? options.id : undefined,
       );
     }
@@ -4231,19 +4549,17 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       }
     }
 
-    const params = {
-      ai: this.options.ai,
-      decisions: this.options.decisions,
-      db: this.db,
-      _skipLoad: true,
-      ...(hydrationRow
+    const params = this.buildItemOptions(
+      options,
+      hydrationRow
         ? {
+            _skipLoad: true,
             _reuseInitializedDb: true,
             _deferRuntimeInitialization: true,
           }
-        : {}),
-      ...options,
-    };
+        : { _skipLoad: true },
+      hydrationRow ? 'hydrate' : 'create',
+    );
 
     // Instantiate the correct subclass
     const instance = new registeredClass.constructor(params);
@@ -4391,10 +4707,25 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     // `existing` may be a SmrtObject instance (no index signature); read its
     // dynamic fields through a record view.
     const existingRecord = existing as unknown as Record<string, unknown>;
+    // A field named `options` never takes part: on an instance that property
+    // is its service options, so it is neither compared nor assigned. Only a
+    // model that declares the field is told so; an undeclared `options` key is
+    // ignored like any other key the model does not declare.
+    if (
+      Object.keys(data).some(
+        (key) => isReservedInstanceField(key) && Object.hasOwn(fields, key),
+      )
+    ) {
+      warnReservedInstanceField(
+        this._itemClass,
+        this.getResolvedItemQualifiedName(),
+      );
+    }
     const diff = Object.keys(data).reduce(
       (acc, key) => {
         if (
           validKeys.has(key) &&
+          !isReservedInstanceField(key) &&
           !this.areEquivalentValues(
             existingRecord[key],
             data[key],
@@ -4592,6 +4923,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
    * Gets the database table name for this collection
    */
   get tableName() {
+    // A name derived from a chain whose parent was not yet registered is
+    // derived again once the registry has changed.
+    if (this._tableName && tableNameDerivationIsStale(this)) {
+      this._tableName = undefined as unknown as string;
+    }
     assertRuntimeTableBindings({
       qualifiedName: this.getResolvedItemQualifiedName(),
       tableName: this._tableName,
@@ -4632,6 +4968,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         const ownSchema = ObjectRegistry.getSchema(qualifiedName);
         this._tableName = ownSchema?.tableName || fallbackTableName;
       }
+      rememberTableNameDerivation(this, ObjectRegistry.getClass(qualifiedName));
     }
     return this._tableName;
   }
@@ -4662,7 +4999,8 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
    * Loads the object and calls its delete() method, ensuring all interceptors
    * and lifecycle hooks (beforeDelete/afterDelete) are executed correctly.
    *
-   * @param id - The ID of the record to delete
+   * @param id - The ID of the record to delete. Held to the same rule as a
+   *   `get()` filter: a string, or a plain object with at least one condition
    * @returns Promise resolving to true if deleted, false if not found
    *
    * @example
@@ -4678,6 +5016,10 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     context?: Partial<AuditContext>,
   ): Promise<boolean> {
     // Schema already initialized in Collection.create() static factory
+
+    // The row to remove is named the way `get()` names one: never by a
+    // value that selects whichever row comes first.
+    assertGetFilter(id);
 
     // Ensure manifest is loaded for external packages
     await ObjectRegistry.ensureManifestLoaded(this.getResolvedItemClassName());
@@ -5056,15 +5398,16 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     await this.ensureStorageReady();
 
     // Execute beforeQuery interceptors (e.g., tenant raw SQL policy)
+    const itemClassName = this.getResolvedItemClassName();
     const interceptorContext = createInterceptorContext(
-      this._itemClass.name,
+      itemClassName,
       'query',
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
     );
     const interceptedQuery = await GlobalInterceptors.executeBeforeQuery(
-      this._itemClass.name,
+      itemClassName,
       { sql, params, allowRawOnTenantScoped: options.allowRawOnTenantScoped },
       interceptorContext,
     );
@@ -5103,7 +5446,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
 
     // Execute afterQuery interceptors
     return await GlobalInterceptors.executeAfterQuery(
-      this._itemClass.name,
+      itemClassName,
       instances,
       interceptorContext,
     );
@@ -5191,15 +5534,15 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       return polymorphicInstance;
     }
 
-    const instanceParams = {
-      ai: this.options.ai,
-      decisions: this.options.decisions,
-      db: this.db,
-      _skipLoad: true,
-      _reuseInitializedDb: true,
-      _deferRuntimeInitialization: true,
-      ...formattedData,
-    };
+    const instanceParams = this.buildItemOptions(
+      formattedData,
+      {
+        _skipLoad: true,
+        _reuseInitializedDb: true,
+        _deferRuntimeInitialization: true,
+      },
+      'hydrate',
+    );
 
     const instance = new (this.resolveItemConstructor())(instanceParams);
     instance.hydrateSyncMetadata(row);
@@ -5387,7 +5730,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       ['owner_class', 'owner_id', 'scope', 'key', 'version'],
       {
         id,
-        owner_class: this._itemClass.name,
+        owner_class: this.getResolvedItemClassName(),
         owner_id: this.resolveCollectionMemoryOwnerId(),
         scope: options.scope,
         key: options.key,
@@ -5432,6 +5775,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       throw new Error('Database not initialized. Call initialize() first.');
     }
 
+    const ownerClass = this.getResolvedItemClassName();
     const ownerId = this.resolveCollectionMemoryOwnerId();
 
     // Use single() with template literals for custom SQL query.
@@ -5441,7 +5785,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       result = await this.systemDb.single`
         SELECT value, confidence
         FROM _smrt_contexts
-        WHERE owner_class = ${this._itemClass.name}
+        WHERE owner_class = ${ownerClass}
           AND owner_id = ${ownerId}
           AND scope = ${options.scope}
           AND key = ${options.key}
@@ -5453,7 +5797,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       result = await this.systemDb.single`
         SELECT value, confidence
         FROM _smrt_contexts
-        WHERE owner_class = ${this._itemClass.name}
+        WHERE owner_class = ${ownerClass}
           AND owner_id = ${ownerId}
           AND scope = ${options.scope}
           AND key = ${options.key}
@@ -5471,7 +5815,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         return JSON.parse(result.value as string);
       } catch (error) {
         logger.warn('Skipping corrupted _smrt_contexts value in recall()', {
-          ownerClass: this._itemClass.name,
+          ownerClass,
           scope: options.scope,
           key: options.key,
           error: error instanceof Error ? error.message : String(error),
@@ -5526,6 +5870,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       throw new Error('Database not initialized. Call initialize() first.');
     }
 
+    const ownerClass = this.getResolvedItemClassName();
     const results = new Map<string, unknown>();
 
     let query = `
@@ -5534,7 +5879,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       WHERE owner_class = ? AND owner_id = ?
     `;
     const params: unknown[] = [
-      this._itemClass.name,
+      ownerClass,
       this.resolveCollectionMemoryOwnerId(),
     ];
 
@@ -5563,7 +5908,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         results.set(row.key, JSON.parse(row.value));
       } catch (error) {
         logger.warn('Skipping corrupted _smrt_contexts value in recallAll()', {
-          ownerClass: this._itemClass.name,
+          ownerClass,
           scope: options.scope,
           key: row.key,
           error: error instanceof Error ? error.message : String(error),
@@ -5598,7 +5943,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     await this.systemDb.query(
       `DELETE FROM _smrt_contexts
        WHERE owner_class = ? AND owner_id = ? AND scope = ? AND key = ?`,
-      this._itemClass.name,
+      this.getResolvedItemClassName(),
       this.resolveCollectionMemoryOwnerId(),
       options.scope,
       options.key,
@@ -5634,7 +5979,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       WHERE owner_class = ? AND owner_id = ?
     `;
     const params: unknown[] = [
-      this._itemClass.name,
+      this.getResolvedItemClassName(),
       this.resolveCollectionMemoryOwnerId(),
     ];
 
@@ -5704,16 +6049,19 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { field, limit = 10, minSimilarity = 0, where } = options;
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
       throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}. ` +
+        `No embedding configuration found for ${itemClassName}. ` +
           `Add embeddings config to @smrt() decorator.`,
       );
     }
+
+    // A filter the collection refuses is refused before the query is embedded
+    // or ranked, so the outcome never depends on stored vectors.
+    await this.assertWhereAccepted(where);
 
     // Determine which field to search.
     // `generateEmbeddings()` also stores a vector under the configured
@@ -5723,7 +6071,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const searchableFields = getSearchableEmbeddingFields(embeddingConfig);
     if (!searchableFields.includes(searchField)) {
       throw new Error(
-        `Field '${searchField}' is not configured for embeddings on ${this._itemClass.name}. ` +
+        `Field '${searchField}' is not configured for embeddings on ${itemClassName}. ` +
           `Available fields: ${searchableFields.join(', ')}`,
       );
     }
@@ -5832,19 +6180,20 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     | { available: true; matches: Array<{ id: string; similarity: number }> }
     | { available: false; error: EmbeddingUnavailableError }
   > {
-    const config = ObjectRegistry.resolveEmbeddingConfig(this._itemClass.name);
+    const itemClassName = this.getResolvedItemClassName();
+    const config = this.resolveItemEmbeddingConfig();
     if (!config) {
       return {
         available: false,
         error: new EmbeddingUnavailableError(
-          `No embedding configuration found for ${this._itemClass.name}.`,
+          `No embedding configuration found for ${itemClassName}.`,
         ),
       };
     }
     const field = options.field || config.fields[0];
     if (!getSearchableEmbeddingFields(config).includes(field)) {
       throw new Error(
-        `Field '${field}' is not configured for embeddings on ${this._itemClass.name}.`,
+        `Field '${field}' is not configured for embeddings on ${itemClassName}.`,
       );
     }
     const provider = new EmbeddingProvider(
@@ -5925,16 +6274,14 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { sql: whereSql, values: whereValues } = buildWhere(
       this.convertWhereKeys(scopedWhere || {}),
     );
-    const config = ObjectRegistry.resolveEmbeddingConfig(this._itemClass.name);
+    const config = this.resolveItemEmbeddingConfig();
     if (!config) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
     const field = options.field || config.fields[0];
     if (!getSearchableEmbeddingFields(config).includes(field)) {
       throw new Error(
-        `Field '${field}' is not configured for embeddings on ${this._itemClass.name}.`,
+        `Field '${field}' is not configured for embeddings on ${itemClassName}.`,
       );
     }
     const provider = new EmbeddingProvider(
@@ -5950,7 +6297,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     if (limit === 0) return [];
     const scored = await EmbeddingStorage.searchSimilarBatched(
       this.systemDb,
-      this._itemClass.name,
+      itemClassName,
       embedding,
       {
         field,
@@ -6043,14 +6390,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
 
     // Determine which field to use
@@ -6071,7 +6415,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
 
     const storedEmbedding = await EmbeddingStorage.get(
       this.systemDb,
-      this._itemClass.name,
+      itemClassName,
       sourceObject.id as string,
       searchField,
       model,
@@ -6129,15 +6473,16 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { field, limit = 10, minSimilarity = 0, where } = options;
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
+
+    // Refuse a filter before ranking: the early returns below (no candidates,
+    // no scored vectors) must not let a filter `list()` would refuse succeed.
+    await this.assertWhereAccepted(where);
 
     // Determine which field to search
     const searchField = field || embeddingConfig.fields[0];
@@ -6169,7 +6514,6 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     // scoped, bypass/system context — or with exactly the injected tenant
     // predicate, or beforeList throws for `mode: 'required'` without
     // context), then restrict the candidate id set BEFORE ranking.
-    const itemClassName = this.getResolvedItemClassName();
     const tenantPrefilterContext = createInterceptorContext(
       itemClassName,
       'list',
@@ -6213,7 +6557,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     // Use unified search method (delegates to native or in-memory)
     const scored = await EmbeddingStorage.searchSimilar(
       this.systemDb,
-      this._itemClass.name,
+      itemClassName,
       embedding,
       {
         field: searchField,
@@ -6235,14 +6579,21 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       scored.map((s) => [s.objectId, s.similarity]),
     );
 
-    // Build where clause with additional filters
-    const whereClause = where
-      ? { 'id in': objectIds, ...where }
-      : { 'id in': objectIds };
+    // The ranked ids are a condition of their own, ANDed with the caller's
+    // filter (a separate record of each DNF branch), so a caller filter on
+    // `id` in any spelling narrows the ranking and never replaces it or
+    // collides with it.
+    const ranked = { 'id in': objectIds } as Record<string, unknown>;
+    const whereClause: SmrtListWhereClause<ModelType> = !where
+      ? (ranked as SmrtListWhereClause<ModelType>)
+      : Array.isArray(where)
+        ? ((where as Record<string, unknown>[][]).map((group) => [
+            ranked,
+            ...group,
+          ]) as SmrtListWhereClause<ModelType>)
+        : ([[ranked, where]] as unknown as SmrtListWhereClause<ModelType>);
 
-    const objects = await this.list({
-      where: whereClause as SmrtWhereClause<ModelType>,
-    });
+    const objects = await this.list({ where: whereClause });
 
     // Add similarity scores to objects and sort by similarity.
     // We directly assign _similarity to avoid losing class properties when
@@ -6290,14 +6641,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { batchSize = 50, onProgress } = options;
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
 
     // Count total objects

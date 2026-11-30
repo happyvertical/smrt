@@ -35,6 +35,7 @@ export {
   type WorkflowRunJobs,
   type WorkflowRunJobsOptions,
   WorkflowRunKeyConflictError,
+  WorkflowRunKeyExpiredError,
   type WorkflowRunOwner,
 } from './jobs.js';
 export {
@@ -49,4 +50,5 @@ export {
   type WorkflowStepCheck,
   type WorkflowStepContext,
   type WorkflowStepExecute,
+  type WorkflowValidationIssue,
 } from './types.js';

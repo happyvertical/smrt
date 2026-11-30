@@ -1,0 +1,113 @@
+# @happyvertical/smrt-capacitor-session
+
+## 0.74.1
+
+No changes in this release.
+
+## 0.74.0
+
+No changes in this release.
+
+## 0.73.1
+
+No changes in this release.
+
+## 0.73.0
+
+No changes in this release.
+
+## 0.72.0
+
+No changes in this release.
+
+## 0.71.0
+
+No changes in this release.
+
+## 0.70.3
+
+No changes in this release.
+
+## 0.70.2
+
+No changes in this release.
+
+## 0.70.1
+
+No changes in this release.
+
+## 0.70.0
+
+No changes in this release.
+
+## 0.69.0
+
+No changes in this release.
+
+## 0.68.0
+
+No changes in this release.
+
+## 0.67.0
+
+No changes in this release.
+
+## 0.66.1
+
+No changes in this release.
+
+## 0.66.0
+
+No changes in this release.
+
+## 0.65.0
+
+No changes in this release.
+
+## 0.64.0
+
+No changes in this release.
+
+## 0.63.0
+
+No changes in this release.
+
+## 0.62.14
+
+No changes in this release.
+
+## 0.62.13
+
+No changes in this release.
+
+## 0.62.12
+
+No changes in this release.
+
+## 0.62.11
+
+No changes in this release.
+
+## 0.62.10
+
+No changes in this release.
+
+## 0.62.9
+
+No changes in this release.
+
+## 0.62.8
+
+No changes in this release.
+
+## 0.62.7
+
+No changes in this release.
+
+## 0.62.6
+
+No changes in this release.
+
+## 0.62.5
+
+No changes in this release.

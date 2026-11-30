@@ -8,11 +8,20 @@ connection; public catalog roles must not read them.
 
 `SmrtOAuthAuthorizationService.create({ db, scopePermissions })` supplies the
 session boundary. `approve(server, parsedRequest, sessionId)` loads the existing
-session again, checks its active user and tenant membership, verifies every
-scope's configured permissions, and records consent. Existing magic-link,
+session again, checks its active user and tenant membership, and records
+consent for the requested scopes whose configured permissions the session holds
+(requested ∩ held, #5110). The stored grant, the SDK code, the token response
+`scope` (RFC 6749 section 3.3) and both tokens carry only that subset, passed by
+approving `{ ...request, scopes: granted }`; the SDK refresh path refuses any
+scope beyond the grant (`invalid_scope`); a role that lost a mapped permission
+gets the whole refresh refused (no partial clamp), so refresh never widens. A
+request with no `scope` parameter now yields `access_denied` (it used to store
+an empty grant). No held scope: `access_denied`. `refuseUnheldScopes: true`
+restores all-or-nothing consent. `consentScopes()` and the `authorize` handler
+report the narrowed `scopes` (and `requestedScopes` when different). Existing magic-link,
 password and OIDC sessions work without a separate identity mapping. Parent
 session validity and session permission ceilings are enforced by SessionService.
-Unknown scopes fail closed. An empty permission mapping explicitly permits a
+Unmapped scopes are never granted. An empty permission mapping explicitly permits a
 scope for any valid session. OAuth does not grant super-admin bypass.
 
 Pass `service.identity` to the SDK server. It revalidates the stored consent on
@@ -43,6 +52,45 @@ requested OAuth parameters remain on the authorization URL and are revalidated
 by the SDK. Grant revocation POST has the same origin check and takes `grantId`.
 All account/consent responses use private, no-store. No handler authenticates a
 session from OAuth client identity or accepts a browser-submitted user/tenant.
+
+## Client ID Metadata Documents (#5081)
+
+Opt-in, off by default, like `dynamicClientRegistration`. The SDK server
+resolves clients only through `storage.getClient`, so
+`createCimdAuthorizationServer({ ...sdkOptions, clientIdMetadataDocuments })`
+(`src/services/oauth-cimd.ts`) wraps the storage and subclasses the server to
+add `client_id_metadata_document_supported: true` to RFC 8414 metadata. Without
+the option it returns the plain SDK server: https client_ids stay unknown,
+nothing is fetched, nothing is advertised. `withClientIdMetadataDocuments`
+composes the same decorator onto a storage directly.
+
+- `allowClientOrigin(origin, clientId)` is REQUIRED; construction throws
+  without it (there is no implicit allow-all; pass `() => true` explicitly).
+  It runs on every request before the cache, so a policy change is immediate;
+  a throw or non-`true` result denies.
+- client_id must be the canonical `https://` URL with a path, default port, no
+  credentials/fragment/query/dot segments, and a public DNS-style host (literal IPs,
+  single-label and `.local/.internal/.localhost`-style names are refused before
+  any network I/O).
+- Fetch (`oauth-cimd-fetch.ts`): DNS resolved once, every address must be
+  public (non-global-unicast IPv6, private/loopback/link-local/CGNAT/metadata
+  IPv4 refused), connection pinned to the vetted address, redirects never
+  followed, 5 s deadline covering DNS and the request (also enforced around any injected fetcher), 16 KiB cap, at most 8 concurrent cache-miss fetches (`maxConcurrentFetches`; excess is refused as unknown client, not failure-cached), `application/json` or `+json` only,
+  identity encoding. content's `safe-remote-url` is not reused: users cannot
+  depend on content (heavy graph, content dev-depends on users).
+- Document: `client_id` equals the URL; `redirect_uris` 1-10 https (loopback
+  http only with `allowLoopbackRedirects`); the authorization request's
+  `redirect_uri` must equal one entry exactly; `token_endpoint_auth_method`
+  absent or `none`; any `client_secret*` rejects; grant/response types limited
+  to `authorization_code`/`refresh_token`/`code`. Allowed scopes are the
+  document's `scope` intersected with the server's (all server scopes if
+  absent).
+- Cache: in-memory, honours `s-maxage`/`max-age`/`Age`, clamped to 60 s..24 h
+  (so `no-store` still gets the floor, bounding outbound fetches), 1 h default,
+  30 s negative cache, 1000 entries, concurrent lookups share one fetch. It is
+  per-process; replicas fetch independently.
+- Every failure is "unknown client" to the requester; `onRejected(clientId,
+  reason)` is for operator logs only. Tests: `src/__tests__/oauth-cimd.test.ts`.
 
 ## Transaction invariants
 
@@ -83,6 +131,7 @@ pnpm --filter @happyvertical/smrt-users typecheck
 | Consent/grant ownership | Own grant can list/revoke | Other subject, tenant, scope deny; no session bearer in projection | Owner A/B × grant A/B | Live session + consent reads; atomic cascade | Integration |
 | Live identity and ceiling | Current permission allows | Inactive user/membership, changed session ceiling, destroyed session | Active vs revoked context | SessionService and current RBAC | Integration |
 | Code/live revoke cascade | Valid code exchanges | Membership loss before exchange; refresh revoke kills access | Original subject/tenant | SDK revalidateConsent callback | Integration |
+| Scope narrowing (#5110) | Held subset in grant, token `scope`, consent data; full holder gets all; strict option refuses | Nothing held `access_denied`; refresh expansion `invalid_scope`; revoked grant | Role holding fewer permissions than requested | SDK `approve` with narrowed request | Integration |
 | Consent snapshot / tenant | Original mapped scope | Later permission mapping expansion; inactive tenant | Owner × current tenant | Stored upper bound plus live permission checks | Integration |
 | Layered session / expiry | Parent and child valid | Parent destroyed or child expired | Person session on device parent | Existing session controls | Integration |
 | Consent route | Same-origin explicit approval | Missing/foreign Origin, denial, revoked session | Browser session / untrusted POST | Fetch request and SDK parsing | Route + DB |

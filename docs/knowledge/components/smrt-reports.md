@@ -5,10 +5,10 @@ description: "Materialized aggregate report models for SMRT"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-14T02:10:08Z"
+  at: "2026-11-22T18:02:46Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:e4d08c521c6b8653e0def1443695385c6ec95f73dbf4a7e942627712013a51e4"
+source_revision: "sha256:29b3f4e758ebec1b63528c8c6cff4408d434e095e562007abd46a32ea679c2b1"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/reports/package.json"

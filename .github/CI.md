@@ -26,12 +26,14 @@ never prevent the tests from running.
 - Every Linux `runs-on` declaration is the literal `ubuntu-latest`. Do not use
   ARC labels, `self-hosted`, or a conditional fallback selector. The inventory
   test in `scripts/ci-runner-inventory.test.mjs` protects this invariant.
-- `postgres-tests.yml` and `test-suite.yml`'s `m5-reference-gate` retain their
-  PostgreSQL `services:` containers and their preflight and unprivileged-role
+- `postgres-tests.yml` and `test-suite.yml`'s `m5-postgres` (one of the M5
+  gate's parts, see below) retain their PostgreSQL `services:` containers and their preflight and unprivileged-role
   behavior; GitHub-hosted Ubuntu supports those service containers.
 - `mobile.yml`'s `gradle-macos` and `xcode-ios` remain on `macos-latest`
   because Kotlin/Native iOS compilation and Xcode require macOS.
-- The four three-shard test matrices use literal `max-parallel: 3`.
+- Every test matrix sets `max-parallel` to its shard count, so no shard waits
+  for a slot: three for the core matrices, five for the package matrices and
+  the PostgreSQL lane.
 
 `CI_HOSTED_FALLBACK_ENABLED` no longer controls a workflow runner or matrix
 cap. It is safe to remove if it has no external use.
@@ -309,10 +311,11 @@ reason recorded next to the setting or here:
   track observed runtime. The last two came down from the 90-minute heavy-suite
   ceiling when they were pinned to hosted (#2236); at 6 s and 18 s measured, ten
   minutes is a hang guard rather than a capacity budget.
-- `test-suite.yml`'s `m5-reference-gate` at 60. Its work is bounded — one
-  application build plus one browser pass — and the gate sets its own
-  30-minute Playwright `globalTimeout`, so a run still going at 60 is stuck
-  rather than slow. The value keeps a wedged docker-lane job from holding a
+- `test-suite.yml`'s M5 part jobs (`m5-template`, `m5-postgres`, `m5-browser`)
+  at 60 and its `m5-reference-gate` aggregator at 15. Each part's work is
+  bounded — one application build plus one vitest shard or one browser pass —
+  and the gate sets its own 30-minute Playwright `globalTimeout`, so a run
+  still going at 60 is stuck rather than slow. The value keeps a wedged docker-lane job from holding a
   merge-group entry for the full 90.
 - The planner lanes (#4056): `planner-scope` at 10 (a checkout and a paths
   filter), `planner-browser` at 45 (one filtered build plus two short browser
@@ -360,23 +363,135 @@ reversal lever.
 
 - Unset/false: PRs run the historical full suite.
 - `true`: PRs run lint and typecheck across the changed packages and everything
-  that depends on them. Their selected test-task closure is split into three
+  that depends on them. Their selected test-task closure is split into five
   deterministic non-core shards; when Turbo's selected test-task closure also
   contains core, the existing three Vitest core shards run. The selectors read
   Turbo's dry-run task list, log selected/total package counts, and emit each
   selected non-core test task exactly once, so wide core closures use the full
   suite's parallel shape without silently changing coverage. The core and
-  package matrices run concurrently. Only when knowledge-sensitive paths change
-  do PRs also run affected knowledge freshness. The complete suite runs for
-  `merge_group`.
+  package matrices run concurrently. Generated knowledge pages are not committed in PRs: a push to main runs
+  `knowledge-regenerate.yml`, which maintains one rolling
+  `chore/knowledge-regenerate` PR, and `check-standards` fails a PR that edits
+  them (#5705). Every PR also runs affected knowledge
+  freshness (hand-written pages and generation inputs only): it has no paths filter, because the merge group always runs the
+  check and a PR that skipped it was ejected there (#5045).
+- Merge groups (#5364): `validation-scope` runs `scripts/merge-group-scope.mjs`,
+  which wraps `scripts/ci-impact.mjs` against `merge_group.base_sha`. The
+  suite runs `affected` (Turbo `...[base_sha]`, the PR shape) only when that
+  plan is not full; any global or unowned input (root config, lockfile,
+  `scripts/`, workflows, `docs/content`, `docs/knowledge`), any change to `core`, `scanner` or
+  `vitest`, an unreadable base, or any failure to decide selects `full`.
+  Turbo task-level edges (`pkg#task` dependsOn in `turbo.json`) count as
+  dependencies. Coverage Gate, Test Integration, the seed build, Publish
+  Dry Run, knowledge freshness and the control-plane regression run in every
+  merge group in both shapes. PostgreSQL suites follow the same plan: the scope
+  job passes the affected list to `postgres-test-shard.mjs`
+  (`POSTGRES_AFFECTED`), `all` when full, and an empty list skips the shards
+  while `postgres-required` still reports. The base is sound only because the
+  queue uses `ALLGREEN` grouping: an entry merges only when every earlier
+  entry did, so the diff against the base is exactly what the group adds. Do
+  not switch the queue to `HEADGREEN` without reverting this.
 
 All four test matrices — `affected-core-tests`, `affected-package-tests`,
-`test-core`, and `test-packages` — use literal `max-parallel: 3`, matching their
-three deterministic shards.
+`test-core`, and `test-packages` — set `max-parallel` to their shard count;
+`scripts/ci-runner-inventory.test.mjs` fails a matrix that has more shards than
+runners, which is how the fourth `test-packages` shard waited ten minutes for a
+slot in every merge group (#5045).
 
-`affected-package-tests` depends on `affected-test-scope` alone and runs with
-`affected-core-tests`; the matrices shard disjoint package sets, while a
-failing core shard already fails `Required CI`.
+Both package matrices share `scripts/test-shard-balance.mjs`. It gives
+`smrt-template-sveltekit` the last shard to itself (#4990) and assigns every
+other package to the shard with the least measured time so far, longest first;
+assigning by name had put 39.7 minutes of tests in one shard and 10.6 in the
+next. Its duration tables only steer balance: a stale or missing entry makes
+shards uneven and never drops a package.
+
+A package in `SPLIT_TEST_UNITS` (today `smrt-app-shell`) is scheduled as
+separate unit tasks instead of one `test` task (#5647). Its `test` script
+chained four Vitest configs for 1049 to 1462 s, longer than any shard's
+balanced share, so it fixed the critical path of `affected-package-tests` and
+`test-packages`. The units are hard-coded scripts, because Turbo hands `--`
+args only to the last command of an `&&` chain and to every package in one
+run: `test:unit:1of2` and `test:unit:2of2` (the default config, `vitest run
+--shard=1/2` and `2/2`) and `test:configs` (the pglite, dom and packed
+configs). Each is registered in `turbo.json` exactly like `test`. The selectors
+print `<package>#<task>` ids (for example `@happyvertical/smrt-app-shell#test:configs`)
+and both workflow steps run `xargs -r pnpm turbo run --concurrency=2`, so a
+split package never runs its plain `test` beside its units. `pnpm test` in the
+package stays the local aggregate. Splitting the default config with `--shard`
+was safe because a shuffled-file run (`--sequence.shuffle.files`) of that
+config passed; if files turn order-dependent, split by config only.
+`scripts/app-shell-test-units.test.mjs` fails when a config in the `test`
+script is run by no unit, when the `--shard` units do not cover `1..n`, or when
+a unit is missing from `turbo.json` or the weight table. A unit with no test
+files fails (`passWithNoTests` stays off).
+
+`balanceShards` keeps units of one package on different shards while a shard
+without a sibling exists. With fewer shards than units (a narrow affected
+closure), siblings share a shard and `turbo run --concurrency=2` runs them at
+once in the package directory. That is safe: running `test:unit:2of2` and
+`test:configs` concurrently through Turbo passed locally with unchanged counts
+(83 files and 760 tests, then 64 files and 617 tests), because each
+unit uses its own temp directories and in-process databases, and
+`svelte-kit sync` only rewrites the same generated files.
+
+`Merge Group Fail Fast` runs for merge groups only. `Required CI` reports when
+every job has finished, so a group that failed in its first minute used to hold
+the one-entry queue for the rest of the run. The job polls its own run and
+cancels it on the first job that did not succeed; `Required CI` then runs under
+`always()` and fails, which removes the entry. It is not one of `Required CI`'s
+needs and never fails the run itself. Jobs still running at that moment do not
+report, so a group with several defects shows one per attempt; the PR run is
+never cancelled this way.
+
+`affected-package-tests` and `affected-test-scope` declare no `needs`: each
+package shard recomputes its own Turbo dry run and reads nothing from the scope
+job, so waiting on it (and on `affected-scope` behind it) only delayed the
+shards by about 80 seconds (#5646). Only `affected-core-tests` keeps
+`needs: affected-test-scope`, because it reads its `core` output. A failed
+scope job or shard still fails the reusable workflow, and therefore `Required
+CI`; `scripts/ci-control-plane-workflow.test.mjs` pins the graph and that
+aggregate.
+
+Coverage Gate is two jobs (#5648). `Coverage Gate` measures every touched
+tiered package except core (`check-coverage.mjs --exclude core`) and starts as
+soon as `build` finishes. `Coverage Gate (core)` does not re-run the core suite
+(that repeat was 1063 s and 1205 s in two sampled merge groups, nearly the
+whole critical path). The core shards run `vitest run --shard=i/3 --coverage
+--reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-i-3.json`
+and upload the blob (`core-coverage-blob-full-N` from `test-core`,
+`core-coverage-blob-affected-N` from `affected-core-tests`, the latter only in a
+merge group, because pull requests never reach the gate). The gate job downloads
+every blob into its own folder, and `scripts/core-coverage-merge.mjs` fails
+unless there are exactly `CORE_SHARDS` blobs `blob-1-n` .. `blob-n-n`, each
+once (missing, duplicate and mixed-count blobs fail). It then runs `vitest
+--merge-reports --coverage --coverage.reporter=json-summary` in `packages/core`
+after the same build and `generate:test` as the shards, on the same checkout
+root so the absolute `include` paths match, and requires the merged run's test
+files to equal an independent `vitest list --filesOnly` exactly, each once (a
+blob missing a file fails). `check-coverage.mjs --only core --summary
+core=packages/core/coverage/coverage-summary.json` then applies the floors,
+interim floors, exemptions and the touched-source debt rule through the same
+code path as every other package. `test-core` and `affected-core-tests` are
+mutually exclusive, so one is always skipped; the gate's `if` is therefore
+`!cancelled() && (inputs.mode == 'full' || github.event_name == 'merge_group')
+&& needs.build.result == 'success'` (never the implicit `success()`, which a
+skipped needed job would turn into a skipped gate, i.e. a pass), and it checks
+the shard results itself: exactly one of them must be `success`. When core is
+not touched the job ends after the scope probe, before install. Both gate jobs
+are in the reusable workflow, so either failing fails `Required CI`;
+`scripts/ci-control-plane-workflow.test.mjs` pins the graph, the `if`, the
+shard count and the commands. `fork-pr-validation.yml` calls the same workflow
+with `mode: full`, so it gets both jobs and the blobs unchanged. The `merge_group`
+paths cannot run on a pull request; the first queue transit is their first
+real execution. In a merge group the gate judges "core touched" against
+merge-base with main, which can include an earlier queue entry's core change
+that Turbo's `...[merge_group.base_sha]` selection does not; so
+`affected-test-scope` also reports `core=true` when the gate's own probe
+(`check-coverage.mjs --only core --list-checked`, same `BASE_REF`) says core is
+gated, keeping the shard producers a superset of the gate. Artifact names do
+not carry `run_attempt`: the gate's `core-coverage-blob-*` pattern would then
+match attempt 1's blobs too and fail as duplicates, so a re-run of only the
+failed shards is rejected and the whole workflow must be re-run.
 
 The affected workbench browser lane also starts after its scope decision,
 without waiting for package tests: it builds its own consumer fixture and
@@ -416,11 +531,28 @@ PRs again. Publish Dry Run tests the lever explicitly — without it, a rollback
 would leave packaging unvalidated all the way into `publish.yml`, since
 `on-merge-main.yml` runs test and build but never a pack validation.
 
-`test-suite.yml`'s `m5-reference-gate` runs PostgreSQL in both modes. It
+`test-suite.yml`'s M5 gate (#5694) is five parallel part jobs — `m5-template`
+(a three-shard matrix), `m5-postgres` and `m5-browser` — and an aggregator,
+`m5-reference-gate` (`M5 Reference Fixture Gate`, the one result the rest of
+the workflow knows). Each part builds the reference application closure itself
+and uploads one sanitized `m5-part-*` result; the aggregator downloads them
+without `merge-multiple`, needs only a checkout and node, and passes each job
+group's `needs.<job>.result` to `gate.mjs verdict`, so a skipped, cancelled,
+missing, duplicated or empty part fails it. Its `if` is `!cancelled()` alone
+so it is never skipped with a part. `m5-postgres` is the only M5 job with a
+`services:` block and runs PostgreSQL in both modes; the vitest shards and the
+browser part run without it. Splitting the gate adds five hosted jobs to every
+run that reaches it (affected PRs, merge groups and `fork-pr-validation.yml`,
+which calls `mode: full`). The gate
 carries no paths filter: the gate serves a real generated application, so its
 blast radius is template-sveltekit's whole workspace closure, and a
 hand-maintained list of that closure is a silent-skip generator. It therefore
 runs in `affected` mode as well as in `full`, which is every merge group.
+The gate runs template-sveltekit's whole Vitest suite across the parts: files
+named `*.postgres.optional.test.ts` share one disposable database and run one
+at a time in `m5-postgres`; every other file opens its own SQLite database and
+runs two at a time inside its shard, the shape its dedicated `test` shard
+already uses (#5045).
 Every other lane in `on-pull-request.yml` and `test-suite.yml` is
 PostgreSQL-free; the registered PostgreSQL suites live in
 `postgres-tests.yml`, described under PostgreSQL isolation below.
@@ -467,9 +599,14 @@ Rollout status:
 4. Done. The required status list is `Required CI` and `postgres-required`
    (the latter added to the `Repository CI / required` ruleset on 2026-09-23,
    after the lane was proven green on `main`: run 35875902114).
-5. Done. The repository merge queue uses squash merges, up to five entries
-   building concurrently, one entry merged at a time, zero wait, all-green
-   behavior, and a 60-minute timeout.
+5. Done. The repository merge queue uses squash merges and a 180-minute check
+   timeout. Width is a throughput setting, not a release invariant: the
+   [release window](release-window.md) drains every granted group head and
+   revokes any untracked live grant before freezing, so `verifyFence()` in
+   `scripts/release-admission.mjs` only requires that a `merge_queue` rule
+   exists on main. Batching (several groups building, several PRs per group) is
+   supported; a stacked group is admitted once the group beneath it has merged
+   (reconciliation runs every 10 minutes).
 
 When merge queue mode is enabled, the main workflow skips duplicate tests and
 the standalone build. The versioned release build, exact-artifact publication,
@@ -498,15 +635,36 @@ read-only token. There is no enabling variable.
   them unless every changed file is Markdown or under `docs/`; merge groups and
   every other event always run them. External fork PRs never execute trusted
   PR-head code; Fork PR Validation calls this workflow in the sandbox instead.
-- **Registered PostgreSQL Suites** uses two `ubuntu-latest` jobs, each with
-  its own PostgreSQL 18 service: ingestion and every remaining registered
-  suite. The selector discovers workspaces through pnpm and partitions the
-  complete registry; it does not skip unaffected packages. The #4306 sample
-  measured ingestion at 20m17s within a 33m23s execution step, with only
-  seconds of runner queueing. Isolating it removes contention without
-  dropping coverage. Both jobs retain `--concurrency=2 --continue --summarize`,
+- **Registered PostgreSQL Suites** uses five `ubuntu-latest` jobs, each with
+  its own PostgreSQL 18 service: ingestion as two Vitest file slices
+  (`ingestion:1/2`, `ingestion:2/2`) and every other registered suite in three
+  duration-balanced groups (`remaining:1/3` to `remaining:3/3`). The selector
+  discovers workspaces through pnpm and partitions the complete registry; it
+  does not skip unaffected packages. A package's PostgreSQL files share one
+  database and run one at a time, so ingestion's 22 minutes only shorten
+  across jobs: the selector appends `-- --shard=<i>/<n>` and Turbo hands it to
+  the package's Vitest run. Its 303-case proposal suite is four files per
+  backend for the same reason. The selector prints `<package>#<task>` units
+  for `turbo run`: `core` is two (#5649), `test:postgres:real` (its 100
+  real-PostgreSQL files, one process, one database) and `test:postgres:pglite`
+  (42 files, in-process PGlite, no shared database), balanced separately
+  from `POSTGRES_TEST_SECONDS` in `scripts/test-shard-balance.mjs` and kept
+  off one shard when more than one exists; `core`'s `test:postgres` stays the
+  local aggregate (real PostgreSQL, then PGlite) and is never scheduled in CI.
+  An affected list from a merge group matches units on their owning package,
+  so an affected `core` runs both halves. `app-shell` is three units (#5664),
+  `test:postgres:1of3` to `3of3`: its 12 files as three hard-coded file lists
+  (`postgres-drafts` alone, 393 s of a 822 s run; `store-in-swap` and six
+  small files; the other four), each through `run-with-ci-postgres.mjs` on its
+  own database. Each file builds and drops its own schemas and roles, so none
+  needs another's tables. `scripts/app-shell-postgres-units.test.mjs` pins that
+  the lists are exactly `POSTGRES_SUITES` in `vitest.postgres.config.ts`, each
+  file once: a new suite file must join a unit. Its `test:postgres` stays the
+  local aggregate. Every job retains
+  `--concurrency=2 --continue --summarize`,
   run every selected package even after one fails, and
-  `scripts/postgres-lane-summary.mjs` writes a per-package table to the job
+  `scripts/postgres-lane-summary.mjs` writes a per-unit table (every Turbo run
+  file in the step, the `test:postgres` and core's two half tasks) to the job
   summary.
 - **`postgres-required`** (hosted) is the lane's single aggregate status and
   the context the ruleset requires. It always reports: it passes when `scope` skipped the suites for a
@@ -676,7 +834,7 @@ mode, so only the publication step differs between the two.
 
 Verify the first merge-group transit after a runner change: required contexts
 must remain present, the PostgreSQL lane must retain its isolation behavior,
-and the sharded matrices (three shards, four for `test-packages`) must schedule every shard. Merge-queue rollout
+and the sharded matrices (three core shards, five package shards, five PostgreSQL jobs) must schedule every shard. Merge-queue rollout
 can be reversed independently by clearing `CI_MERGE_QUEUE_ENABLED`, restoring
 the previous required status list, and removing the merge-queue rule.
 PostgreSQL is not part of the `Required CI` aggregator: its lane reports its
@@ -784,3 +942,22 @@ If the fleet lane is ever selected again, re-check the other direction: the cap
 should resolve to 2, and the two affected matrices can now overlap for up to
 four slots. If that pushes fleet queue wait back up, reinstate the chain rather
 than lowering the hosted cap.
+
+## Work release events
+
+Releases and merged pull requests are announced to HappyVertical Work
+(`POST https://work.happyvertical.com/api/public/release-events`, HMAC-SHA256
+signed) so Garrula can draft social posts. Both senders use
+`scripts/send-work-release-event.mjs`.
+
+- **Release:** the `notify-work` job in `publish.yml` runs after either publish
+  job succeeds. The whole family releases under one version, so it sends **one**
+  `package-publish` event (package `smrt`, `smrt@<version>`) whose changelog is
+  the release's squash-merge subjects (`v<previous>..v<version>`), not one event
+  per package. Reruns are safe: Work dedupes on `package@version`.
+- **Merge:** `work-release-events.yml` sends a `merged-pr` event
+  (`repo#number`) for each PR merged to `main`, from the event payload.
+- **Configuration:** Actions secret `WORK_RELEASE_EVENT_SECRET` (required) and
+  optional variable `WORK_RELEASE_EVENT_URL` (defaults to the URL above). Without
+  the secret both senders skip with a notice. A failed POST warns; neither sender
+  ever fails a release or a merge, and neither prints the secret or signature.

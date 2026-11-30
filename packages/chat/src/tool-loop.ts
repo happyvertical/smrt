@@ -55,11 +55,18 @@ import {
 } from '@happyvertical/smrt-agents';
 import {
   applySyncWritablePolicy,
+  applyUpdateInput,
+  assertCreateInput,
+  assertCreateTargetSurface,
+  assertQueryAccess,
   fieldTypeToJsonSchema,
+  isCreateOpenOnSurface,
   ObjectRegistry,
   type PublicJsonOptions,
+  prepareWriteInput,
   type SmrtClassOptions,
   type SmrtObject,
+  toPublicResultValue,
   ValidationError,
 } from '@happyvertical/smrt-core';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
@@ -649,6 +656,13 @@ function actionFromDefinition(def: PermissionDefinition): string | null {
 }
 
 /** Prefer the catalog's collision-safe registry key whenever it supplies one. */
+/**
+ * The surface whose `create` an STI subtype must open to be created through
+ * its base by the assistant: the generated CRUD (`api`) surface, whose write
+ * policy and permission catalog the assistant's manifest tools follow.
+ */
+const ASSISTANT_CREATE_SURFACE = 'api';
+
 function registryKeyFor(tool: ManifestTool): string {
   return tool.qualifiedName ?? tool.className;
 }
@@ -680,14 +694,6 @@ function writablePolicyFor(tool: ManifestTool): {
     readonlyFields,
     writableAllowlist: Array.isArray(writable) ? writable : null,
   };
-}
-
-/** Apply the generated CRUD surface's public write policy to manifest input. */
-function writableToolInput(
-  tool: ManifestTool,
-  input: Record<string, unknown>,
-): Record<string, unknown> {
-  return applySyncWritablePolicy(input, writablePolicyFor(tool));
 }
 
 /**
@@ -834,7 +840,14 @@ function toolParameters(
         tenantId,
       });
       if (catalog.polymorphic) {
-        const choices = [catalog.base, ...catalog.subtypes];
+        // The assistant writes through the generated CRUD surface's policy,
+        // so it offers only the subtypes whose own `api` surface opens create.
+        const choices = [
+          catalog.base,
+          ...catalog.subtypes.filter((choice) =>
+            isCreateOpenOnSurface(choice.name, ASSISTANT_CREATE_SURFACE),
+          ),
+        ];
         for (const choice of choices)
           Object.assign(
             properties,
@@ -975,17 +988,15 @@ async function itemToObservation(
       serializerReference,
       serializerOwnerRegistryKey,
     );
-    return serializer(item as SmrtObject, publicOptions);
+    // A model the serialiser placed in its output is projected too.
+    return toPublicResultValue(
+      await serializer(item as SmrtObject, publicOptions),
+      publicOptions,
+    );
   }
-  const candidate = item as {
-    toPublicJSON?: (options?: PublicJsonOptions) => unknown;
-    toJSON?: () => unknown;
-  } | null;
-  return typeof candidate?.toPublicJSON === 'function'
-    ? candidate.toPublicJSON(publicOptions)
-    : typeof candidate?.toJSON === 'function'
-      ? candidate.toJSON()
-      : item;
+  // Every model in the result, nested ones included, is serialised by the
+  // public serialiser its class provides, never by its ordinary `toJSON()`.
+  return toPublicResultValue(item, publicOptions);
 }
 
 /** Check the effective model identity using the authenticated assistant tenant. */
@@ -1040,6 +1051,15 @@ export async function invokeManifestTool(
           tenantId: run.context.tenantId,
         })
       : undefined;
+  // A subtype whose own surface closes create is not a target, whoever may
+  // create the base.
+  if (target) {
+    assertCreateTargetSurface(
+      registryKeyFor(tool),
+      target,
+      ASSISTANT_CREATE_SURFACE,
+    );
+  }
   const collection = await ObjectRegistry.getCollection(
     target?.collectionName ?? registryKeyFor(tool),
     db ? { db } : {},
@@ -1060,6 +1080,13 @@ export async function invokeManifestTool(
             )
           : { found: false };
       }
+      // A filter may name only fields this principal may read: the same
+      // permissions each row is projected with below.
+      assertQueryAccess(
+        registryKeyFor(tool),
+        { where: args.where },
+        { permissions: run.permissions },
+      );
       const items = await collection.list({
         displayLabel: true,
         where: asRecord(args.where),
@@ -1069,14 +1096,14 @@ export async function invokeManifestTool(
       return Promise.all(items.map((item) => itemToObservation(item, run)));
     }
     case 'create': {
+      const createModel = target?.collectionName ?? registryKeyFor(tool);
+      // Arguments set fields the principal may write and nothing else: a
+      // protected field with a value is refused, as on the REST routes.
+      const createData = prepareWriteInput(createModel, target?.data ?? args);
+      // Create input names declared fields and settable accessors only.
+      assertCreateInput(createModel, createData, collection);
       const item = (await collection.create(
-        writableToolInput(
-          {
-            ...tool,
-            qualifiedName: target?.collectionName ?? tool.qualifiedName,
-          },
-          target?.data ?? args,
-        ),
+        createData,
       )) as unknown as OperableItem;
       await item.save();
       return itemToObservation(item, run);
@@ -1090,7 +1117,16 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
-      Object.assign(item, writableToolInput(tool, rest));
+      // A protected field is compared with the loaded row (unchanged is
+      // accepted, changed refused), then arguments set declared fields and
+      // settable accessors, nothing else: the rule REST and MCP apply.
+      applyUpdateInput(
+        item,
+        prepareWriteInput(registryKeyFor(tool), rest, item, {
+          permissions: run.permissions,
+        }),
+        registryKeyFor(tool),
+      );
       await item.save();
       return itemToObservation(item, run);
     }

@@ -1,5 +1,6 @@
 /**
- * One record (owner session required). The copy is named by
+ * One record (GET and PUT: the owner, or staff within the models the owner
+ * granted them, #5197; DELETE: the owner only). The copy is named by
  * `?target=live|draft` (default `live`).
  *
  * `GET    /api/shell/records/<Model>/<id>` -> the record
@@ -13,34 +14,43 @@
  */
 
 import { isPending, requestRecordDelete } from '$lib/server/builder';
+import { guestPreflight, runGuestRead } from '$lib/server/guest-access';
 import { hostFor } from '$lib/server/host';
 import {
+  callerOf,
   guarded,
   ident,
   json,
   ownerOf,
+  principalOfCaller,
   readJson,
-  targetOf,
 } from '$lib/server/http';
 import type { RequestHandler } from './$types';
 
+export const OPTIONS: RequestHandler = (event) => guestPreflight(event);
+
 export const GET: RequestHandler = guarded(async (event) => {
-  await ownerOf(event);
-  const host = await hostFor(targetOf(event));
+  const who = await callerOf(event, { allowGuest: true });
+  const model = ident(event.params.model, 'model');
+  const id = ident(event.params.id, 'id');
+  if (who.kind === 'guest') {
+    return runGuestRead(event, who.guest, async ({ host, caller }) =>
+      json(await host.get(caller, model, id)),
+    );
+  }
+  const host = await hostFor('live');
   return json(
-    await host.get(
-      ident(event.params.model, 'model'),
-      ident(event.params.id, 'id'),
-    ),
+    await host.get(await principalOfCaller(who, host.def), model, id),
   );
 });
 
 export const PUT: RequestHandler = guarded(async (event) => {
-  await ownerOf(event);
+  const who = await callerOf(event);
   const data = await readJson(event.request);
-  const host = await hostFor(targetOf(event));
+  const host = await hostFor('live');
   return json(
     await host.update(
+      await principalOfCaller(who, host.def),
       ident(event.params.model, 'model'),
       ident(event.params.id, 'id'),
       data,
@@ -53,8 +63,8 @@ export const DELETE: RequestHandler = guarded(async (event) => {
   const out = await requestRecordDelete(
     ident(event.params.model, 'model'),
     ident(event.params.id, 'id'),
-    owner.id,
-    targetOf(event),
+    owner,
+    'live',
   );
   return isPending(out) ? json(out, 202) : json(out);
 });

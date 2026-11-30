@@ -4,7 +4,13 @@
 import { error } from '@sveltejs/kit';
 import { ApiError, api } from './api.ts';
 import { referencedModels } from './columns.ts';
-import type { Description, FieldDef, RecordRow, Target } from './types.ts';
+import type {
+  ChangesState,
+  Description,
+  FieldDef,
+  RecordRow,
+  Target,
+} from './types.ts';
 
 type Fetch = typeof fetch;
 
@@ -52,13 +58,36 @@ export async function loadRecords(
   model: string,
   limit = 500,
   target: Target = 'live',
+  link?: { field: string; id: string },
 ): Promise<RecordRow[]> {
-  const out = await load<{ records: RecordRow[] }>(
+  return (await loadRelated(fetchImpl, model, limit, target, link)).records;
+}
+
+/** Records whose link field equals an id, with their full count. */
+export async function loadRelated(
+  fetchImpl: Fetch,
+  model: string,
+  limit: number,
+  target: Target,
+  link?: { field: string; id: string },
+): Promise<{ records: RecordRow[]; total: number; truncated: boolean }> {
+  const filter = link
+    ? `&field=${encodeURIComponent(link.field)}&equals=${encodeURIComponent(link.id)}`
+    : '';
+  const out = await load<{
+    records: RecordRow[];
+    total?: number;
+    truncated?: boolean;
+  }>(
     fetchImpl,
-    `/api/shell/records/${encodeURIComponent(model)}?limit=${limit}`,
+    `/api/shell/records/${encodeURIComponent(model)}?limit=${limit}${filter}`,
     target,
   );
-  return out.records;
+  return {
+    records: out.records,
+    total: out.total ?? out.records.length,
+    truncated: out.truncated ?? false,
+  };
 }
 
 /** Records of every model the given fields point at. */
@@ -86,4 +115,20 @@ export function needModel(description: Description, name: string) {
   if (!Object.hasOwn(description.models, name))
     error(404, `This app has no "${name}" model.`);
   return description.models[name];
+}
+
+/** The changes waiting, or null (the page still renders when they cannot be read). */
+export async function loadChanges(
+  fetchImpl: Fetch,
+): Promise<ChangesState | null> {
+  try {
+    return (
+      await api<ChangesState>('/api/shell/changes', {
+        fetch: fetchImpl,
+        target: null,
+      })
+    ).data;
+  } catch {
+    return null;
+  }
 }

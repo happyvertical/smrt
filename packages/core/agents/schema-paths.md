@@ -57,6 +57,32 @@ registry paths, and through `getAllSchemasAsDefinitions()`, asserting identical
 column and index sets. Extend that fixture with every generator change; a
 divergence is a bug in the generator, not an exception to add to the test.
 
+### Physical FK targets through STI (#5622)
+
+Build-time FK reconciliation resolves the declared model identity in the local
+and dependency manifests before choosing a physical table. An STI descendant,
+including a multilevel or external descendant with no schema of its own, targets
+the oldest STI ancestor's schema. Qualified references select only the named
+package; simple names prefer the declaring package and reject ambiguous peers.
+Qualified ancestors outside that view load through their owning manifests,
+including transitive packages hidden by pnpm. The public manifest loader's
+`fromManifest` option uses recorded load provenance; it does not substitute the
+app's cached installation. Qualified ancestors prefer that owning installation
+even when the app directly aggregates another installation of the same package; a
+missing contextual ancestor never borrows the app's aggregate. Current caller-supplied local definitions outrank prior own-package manifests
+before any owning-manifest lookup. Initial app target references retain app
+resolution. Unknown load provenance refuses. Ancestry is bounded
+by qualified identity and owning
+manifests are memoized during traversal. Missing manifests do not authorize a
+guessed table or constraint. Optional `Model.column` suffixes are parsed after the package qualifier, so dotted package
+names retain their identity. Target id types, explicit SQL type overrides,
+constraint engine restrictions and delete/update actions retain their meaning.
+
+The static manifest, runtime generator and registry aggregation must yield the
+same FK metadata and schema fingerprint. The built-core regression migrates and
+queries in separate production processes using the same immutable artifact;
+repair belongs in schema generation, never in stamp rewriting or startup bypasses.
+
 ### Field inheritance: one rule, one module (#4922, #4940, #4942)
 
 "What fields does a class have, counting what it inherits" is decided in ONE
@@ -579,6 +605,19 @@ How each engine gets there:
   lost the change while the migrate succeeded (rv4,
   `issue-4937-overlapping-rebuilds.test.ts`). Rebuilds that cannot be combined
   stop the whole migration before anything runs.
+- **Combined DuckDB rebuilds read every table once.** When two rebuilds of
+  one migration read the same table and it changed between the readings (a
+  column added and filled by another connection), combining them would build
+  the earlier definition and check it against the later catalog; planning
+  stops with `TableChangedSincePlanError` instead, and a rerun plans from one
+  reading.
+- **The DuckDB rebuild checks its tables before it starts.** Its first
+  statements (`planGuardStatements`) compare the live `duckdb_tables()` and
+  `duckdb_indexes()` text of every table of the group with the text read when
+  the rebuild was planned, and raise on a difference, for the reason given
+  under "A SQLite type change is a table rebuild": a column or index added
+  after planning is not in the plan and would be dropped with the table. The
+  tracker reports it as `TableChangedSincePlanError`.
 - **The DuckDB rebuild checks itself** before its staging tables are dropped:
   for every table of the group it compares the columns, indexes, foreign keys
   and row count with what the plan meant to build, and fails the transaction
@@ -720,7 +759,14 @@ carrying its `packageName`. A malformed declaration fails the build naming the
 table. Every way in checks each entry again (`parseCarriedRetiredTable`,
 `readManifestRetiredTables`) and keeps the entry's own `packageName`:
 
-- `ObjectRegistry.registerPackageManifest()` registers a manifest's entries:
+- `ObjectRegistry.registerPackageManifest()` validates every entry (declared
+  same-name choices, coexistence, replacement tables) and the package's
+  retirements against the registry before it registers the first or caches the
+  manifest, so a refused package changes nothing. A refusal only registering can
+  show (a sibling an earlier entry discovers, a relation between two entries of
+  the package) throws part-way and leaves the manifest uncached; there is no
+  rollback of the entries already registered.
+  It registers a manifest's entries:
   its own package's, and, for a package built as an app (app-shell, whose
   `dist/manifest.json` merges its dependencies'), those of the packages in its
   `smrtDependencies`. An entry of any other package is refused, never
@@ -932,7 +978,48 @@ statement list SQLite's own docs prescribe: stage a new table under
 "requires table recreation" placeholder, so `db:migrate` applies it inside the
 normal atomic batch instead of exiting 1 forever.
 
-Four properties of that module are load-bearing; keep them if you touch it:
+These properties of that module are load-bearing; keep them if you touch it:
+
+- **The plan starts by checking that the table is still the one it was planned
+  from.** The staging DDL, the copy list and the replayed indexes and triggers
+  are all read at diff time, and SQLite holds nothing between planning and
+  applying. A column, index or trigger another connection adds in that window
+  is in none of them: it was not copied and went with the dropped table, with
+  everything written to it, while the migrate reported success. So the first
+  statements of every plan (`sqliteUnchangedTableGuardStatements`) compare the
+  live `sqlite_master` text of the table and of each of its indexes and
+  triggers with what was planned, inside the rebuild's transaction, and fail
+  it on any difference. The failure is a CHECK on a temporary table whose
+  constraint name is the reason
+  (`smrt table rebuild refused: the table changed after the migration was
+  planned`), so it holds for the tracker, the CLI and a caller that runs the
+  statements itself. `MigrationTracker` reports it as
+  `TableChangedSincePlanError` (`rebuild-plan-guard.ts`; internal, not
+  exported); nothing was changed, and a rerun plans from the table as it now
+  is. The plan's foreign-key guard asks the live catalog too
+  (`sqliteReferencedTableGuardStatements`): it fails where foreign keys are on
+  and any table references the target when the rebuild runs, so a child with
+  `ON DELETE CASCADE` created after planning (or given its key by an earlier
+  statement of the batch) cannot lose rows to a caller that runs the plan with
+  foreign keys on. The tracker turns them off, so the guard passes there; a
+  stale referencing set is no stop, since nothing cascades. Every rebuild plan
+  runs the same live check again right before its `DROP TABLE`, after the
+  staging table exists: a plan that adds a self-reference makes the staging
+  table a child of the table it is about to drop. That pre-drop check is in
+  every plan, the public `buildSqliteRebuildStatements` included (the messages
+  maintenance uses it). The guard at the start, and the plan guard above, come
+  from the differ's planner only, so a caller building its own plan holds the
+  database for the whole of its read-plan-apply. Both checks read each table's
+  keys in `main`, where the table was listed (`pragma_foreign_key_list(name,
+  'main')`), so a temporary table of the same name cannot answer for a real
+  child, and read the setting from `main.pragma_foreign_keys`; a missing
+  answer counts as "on" (`CHECK ("safe" = 1)` would accept NULL).
+  `rebuild-plan-guard.test.ts` covers both engines. Catalog reads skip
+  SQLite's reserved `sqlite_` names by a literal prefix
+  (`sqliteUserObjectName`, `schema/sqlite-internal-names.ts`): in `LIKE`, `_`
+  matches any character, so `NOT LIKE 'sqlite_%'` also hid user objects such
+  as `sqliteX_unique` from the rebuild's capture and its guard, and the
+  rebuild dropped them.
 
 - **The target shape comes from the live `sqlite_master` DDL**, retyping only
   the drifted columns. It is not regenerated from the manifest, so the rebuild
@@ -1086,6 +1173,71 @@ and always reports what it will not touch:
   round-trip test (create from each DDL strategy → compare → zero changes) in
   `src/migrations/__tests__/issue-2369-*.test.ts` guards this.
 
+### An existing table is compared or the run stops
+
+Table names come from a catalog query that works on any handle. A table's
+shape comes from the adapter's `getTableSchema()`, which a handle may lack.
+`inspectTableSchema()` (`src/schema/inspection.ts`) therefore reads
+PostgreSQL and SQLite from their catalogs through the handle itself when the
+adapter has no inspector, so such a handle is compared like the database and
+sees its own uncommitted DDL. On any other engine the adapter must provide
+`getTableSchema()`. The SQLite reader reads the catalog the SQL adapter's
+inspector reads and confirms the engine first (`SELECT sqlite_version()`; an
+in-memory DuckDB handle can read as SQLite by its URL). For ordinary columns
+the two return the same description except that the adapter's inspector hides indexes named like
+`sqliteX_…` (it treats `_` as a wildcard) and marks only the first column of
+a composite primary key, while the reader describes both. The reader names the
+`main` schema in every pragma, so a temporary table of the same name never
+answers for the permanent one, and matches names exactly;
+`unreadable-table.test.ts` holds them side by side, so change them together.
+Column names, including `__proto__`, are defined as own properties rather than
+invoking object prototype setters. The query-only reader uses `table_xinfo`:
+generated columns (hidden 2/3) remain visible, module implementation columns
+(hidden 1) stay excluded. A generated column whose expression the owning
+reader cannot describe is unreadable by name, never an ordinary or missing
+column. All reads stay on the supplied handle, including caller-owned DDL.
+
+A table the catalog lists that still cannot be described throws
+`TableSchemaUnreadableError` from `compare()` and `compareTable()`, before
+anything is planned, applied or recorded: a handle without an inspector on an
+engine core does not read itself (DuckDB, say), an inspector that returns
+nothing for the table, an inspector that throws (retained as the error cause),
+an empty column description on SQLite or DuckDB, or a PostgreSQL view standing where the table should be
+when read through a handle without an inspector. Such a table used to compare
+as "no changes", so the rest of the plan applied and the run was recorded as a
+migrate of a schema it never read. `getLiveSchema()` returning `undefined`
+means "not there" only for a table the catalog does not list.
+
+Table names are matched exactly everywhere in the plan, but two cases make the
+engine and the plan disagree about which table a declared name means, so
+`compare()` and `compareTable()` stop before planning with a named error and
+change nothing:
+
+- `TableSpellingMismatchError` (SQLite, DuckDB): a declared `items` and a
+  catalog table spelled `Items`. The engine resolves identifiers without regard
+  to ASCII case, so the two are one table to it and two to the plan (an orphan
+  drop, an index predicate lookup or a rebuild would each address the wrong
+  one). Only ASCII letters fold; `é` and `É` are different tables.
+- `TemporaryTableShadowError` (SQLite): a `temp` table with the name of a
+  declared table. Unqualified DDL resolves to the temporary table first, so a
+  migrate would change it and record success while the permanent table stayed as
+  it was. The reader's `main`-qualified pragmas keep inspection on the
+  permanent table; the refusal keeps the DDL there too.
+
+Name resolution is checked afresh on every comparison, including direct
+`compareTable()` calls; an unreadable SQLite temporary catalog fails closed.
+An exact-name match is unaffected. Rename the table (or the declaration) or drop
+the temporary table.
+
+The one exemption is the JSON adapter: its tables take their shape from the
+data they hold, it exposes no inspector, and `smrt db:migrate` does not run
+there, so its existing tables are still not compared. It is exempt only when
+positively identified (`isJsonAdapterHandle`) or named by an explicit
+`engineHint: 'json'`; `json` inferred from `exportTable` alone is not enough,
+so a legacy wrapper that only forwards `exportTable` must pass the hint. Tests:
+`unreadable-table.test.ts` (SQLite, DuckDB) and
+`unreadable-table-postgres.optional.test.ts`.
+
 ### `schema.ddl` is a preview, not the table
 
 `SchemaDefinition.ddl` / `manifest.json` `schema.ddl` is the engine-neutral
@@ -1215,7 +1367,13 @@ never retried, never naming the other owner), also under `withSystemContext()`;
 NULL — or an ownership column the save leaves unset — counts as an owner. A
 same-owner row is adopted by id (keeping its `created_at`, applied to the
 instance only after the write succeeds), so `DO UPDATE SET` never rewrites a
-primary key (no `ON UPDATE CASCADE` churn). Adoption needs an explicit natural
+primary key (no `ON UPDATE CASCADE` churn). The same owner rule covers a new
+object saved with an explicit id on an `['id']` conflict target: it updates the
+stored row with that id only when the owners match (the embedded path reads the
+row first; PostgreSQL's `ON CONFLICT (id) DO UPDATE` carries the owner
+comparison in its `WHERE`), and otherwise raises the same
+`TENANT_ISOLATION_VIOLATION` with the row unchanged
+(`id-conflict-owner*.test.ts`). Adoption needs an explicit natural
 key: when the match is only through a slug `getSlug()` derived from
 `name`/`title`/`label` (a human value, not an identity), the new object keeps
 its id, moves to the first free `<base>-2` … `<base>-9` (one `slug IN (…)`
@@ -1662,10 +1820,26 @@ the component is uniformly UUID and the planner emits nothing.
   not run. Only the explicitly deleted object runs its lifecycle. RESTRICT
   checks precede mutations; the parent DELETE and cascades share one transaction
   where supported, so deeper refusals roll back.
+- A CASCADE child DELETE keeps the parent predicate (`id IN (...) AND <fk> IN
+  (<parents the rows were selected under>)`, at most two lists of 450, so a
+  statement stays under 900 binds) and takes no row lock: a child moved to
+  another parent is never deleted by the old parent's cascade. Descendants go
+  before their child, so on PostgreSQL each reference runs under a savepoint
+  and, when a selected child is found under another parent afterwards (a plain
+  SELECT, so no UPDATE privilege or policy is needed), rolls back and re-runs
+  from a fresh select, at most three times; the last run keeps the moved row
+  and never throws. Engines without a savepoint serialize writers: a move there
+  needs a trigger, and the moved row survives but its descendants do not.
+  Tests: `cascade-child-moved*.test.ts`.
 - Derived `_smrt_embeddings` / `_smrt_contexts` cleanup matches IDs AND
   `ownerClassCandidates()` (qualified and simple STI member names), never IDs
-  alone: unrelated text-ID classes can collide. Cleanup failures are logged,
-  not raised, because these tables may not exist in older databases.
+  alone: unrelated text-ID classes can collide.
+- `tolerateMissingTable()` treats a referencing or system table this database
+  never created as empty (logged, not raised) and nothing else: a missing
+  column in an existing table, or any other failure, fails the delete. On
+  PostgreSQL each tolerated statement runs under a savepoint (a nested
+  transaction through `withEmbeddedWriteTransaction()`), so a missing table
+  never aborts the delete's transaction (`cascade-missing-table.test.ts`).
 - Never cascade append-only `_smrt_changes`, `_smrt_ai_usage`, `_smrt_signals`,
   or dispatch logs; deleting change tombstones would break sync.
 
@@ -1734,7 +1908,8 @@ definition mismatch always appends, with `confirmed_retirements` (system schema
 1.18.0; JSON, one entry per table: table, package, last owner, release, `by`
 flag or code, the differences confirmed); other rows leave it NULL. This permanent ledger has no retention/prune task.
 `readLastMigrateRecord` is SELECT-only and returns `state: 'none'` for an absent
-or empty table: the first run under this scheme, not a schema mismatch. The latest
+or empty table: no record, not a schema mismatch (the release floor then warns
+from the database's system tables, see "Release upgrade gate"). The latest
 row orders by `created_at`, then `id`. Call the writer on the caller's database
 handle while its migration lock is held; it also works without a tracker.
 
@@ -1877,14 +2052,245 @@ contributors disagree on a shared index has no stamp (generation warns).
 
 ## PostgreSQL migration execution
 
+A migration failure (any statement phase, the index check probes and catalog
+reads, the transaction's `COMMIT` such as a deferred constraint, a rollback's
+`down`, `MigrationTracker.initialize()`, the tracker's own bookkeeping, session
+and connection setup and cleanup, and the migrate-run ledger write
+`recordSuccessfulMigrate`) is returned, thrown, logged and persisted to `error_message` as a
+closed `MigrationStatementFailure` from `migrations/migration-failure.ts`:
+migration id, statement ordinal (1-based position in the authored `up` list,
+or in `down` for a rollback, also for statements planned into another phase;
+a synthesised unique-index swap statement says `generated swap close` at the
+drop it replaced; an INVALID-index repair reports the CREATE that needed it),
+fixed kind, phase (`regular`, `concurrent-index`, `index-check`,
+`catalog-read`, `commit`, `ledger-record`, `unknown`), SQLSTATE (`unavailable`
+on SQLite/DuckDB) and an optional fixed `explanation` (index checks, catalog
+reads; a failed ledger write says the run's schema changes are committed and
+its unrecorded confirmations must be recorded or audited by the operator). `.code` is the SQLSTATE or `null`. Closing is the
+default at every public executor entry (`apply`, `applyAll`, `rollback`,
+`initialize`): every error the executor did not raise itself is closed,
+including non-database errors thrown inside them (a caller's `onProgress`,
+a range check), which then read `failed in the unknown phase`; a closed
+failure keeps no reference to the original error (no `cause`). When cleanup
+(session release, SQLite PRAGMA restore) also fails, the first failure is
+kept and the cleanup failure, closed, is attached as `cleanupFailure` with a
+`(cleanup also failed: …)` suffix. If a failed SQLite rebuild cannot restore
+`PRAGMA foreign_keys`, that tracker refuses further migration work until the
+setting reads back as restored (restore it or reopen the connection). The
+`db:migrate` CLI prints no driver context for a closed failure. Authored SQL and database message text are
+withheld (they can echo a literal). Identifiers (index, table, migration
+names) may appear in messages; they are not secrets. Index refusals name the
+statement as `Statement N kind: K`, not its text. The persist-failure and
+INVALID-index repair log lines carry `(SQLSTATE …; database message
+withheld)`. A retry refusal of a `failed` migration does not repeat the
+stored `error_message`.
+
+A guard keeps a fixed message only when the framework generated it in this
+process (`frameworkGuardStatement`, provenance by exact text, never by shape)
+and it failed for its own reason: PostgreSQL guards raise with SQLSTATE
+`P0S01` (a `P0001` from an authored function inside a guard is closed),
+SQLite's CHECK named exactly by the reason, DuckDB's `error()` findings. The
+report is always a fresh plain `Error` built only from the registered
+reasons it matched (`.code` `P0S01` on PostgreSQL; DuckDB findings without
+their values); the driver's error is dropped. A guard loaded from a migration
+file written by another process, or evicted from the bounded registry, is
+closed like authored SQL. The `USING ERRCODE` clause changes the text, and
+so the checksum, of generated PostgreSQL guard statements; `db:migrate` names
+guard-bearing repairs with a fingerprint of their SQL (`type_upgrade_…`,
+`alter_column_…`) and `orchestrate` with a timestamp, so a regenerated guard
+gets a new migration id and never collides with a completed one. A caller
+that re-applies its own completed migration under the same id with
+regenerated SQL sees the usual checksum refusal. Rows written before this
+change may still hold driver text. `db:history` and `db:status` withhold all
+nonempty stored failure details, including text that resembles a current closed
+reason, because stored messages have no trusted provenance. Reporting leaves
+the historical rows intact.
+
 `MigrationTracker.applyAll({ atomic: true })` sets local lock/statement timeouts
 before any DDL. `postgresSafe: true` commits non-index DDL atomically, then runs
 indexes CONCURRENTLY on `db.acquireSession()` so settings and DDL share a
 connection. This mode is not atomic. Unfinished indexes are `failed`, not
 `running`; `[smrt: concurrent-index phase 1 committed]` in `error_message`
-allows reruns to resume index work without replaying committed DDL. Inspect
+allows reruns to resume index work without replaying committed DDL. Known
+limit: the statements deferred to the concurrent phase (a foreign-key
+`VALIDATE CONSTRAINT` and every statement after it) commit as they run, and a
+retry runs all of them again. One that committed before the failure and
+cannot run twice (`ADD COLUMN` without `IF NOT EXISTS`, a plain `DROP INDEX`
+or rename) makes every retry fail loudly (the closed reason's SQLSTATE: 42701
+or 42P07 for "already exists", 42704 or 42703 for "does not exist"; match on
+`.code`, not message text) and the row stays `failed`. To recover, check which deferred
+statements committed, revert them by hand (for example drop the column the
+failed attempt added, while it holds no data), then rerun. Inspect
 `pg_index.indisvalid` and drop INVALID indexes before rebuild (`pg_indexes`
 alone cannot detect them). Operational commands: `packages/cli/AGENTS.md`.
+
+**The repair drops one exact index.** Before a pending `CREATE INDEX`, the
+tracker drops the INVALID index an interrupted `CREATE INDEX CONCURRENTLY`
+left under that name, and only that one: the index in the schema of the table
+the pending statement indexes. It resolves the statement's table on the pinned
+session (`to_regclass`, so exactly as the create will), and the drop is
+schema-qualified. An index of the same name in another schema is never
+touched, healthy or not, whatever the search path makes an unqualified name
+mean. The index must also be on that table (`pg_index.indrelid` is the
+statement's resolved target).
+
+**Index statements are read by a lexer, never guessed or matched by
+regular expressions** (`migrations/postgres-create-index.ts`, internal). Its
+whitespace is PostgreSQL's (space, tab, LF, CR, VT, FF): any other character,
+U+00A0 included, belongs to a bare identifier, as it does for the server. `--`
+comments end at LF or CR; `/* */` comments nest; single-quoted, `E''`,
+`B''`/`X''` and dollar-quoted strings and double-quoted identifiers are read
+whole. Names are stored as PostgreSQL stores them: unquoted names folded to
+lower case (ASCII), every name truncated to 63 bytes. `CREATE INDEX ON t (…)`
+is an unnamed index. `U&"…"`, a three-part name, or any token it does not
+expect makes a statement unreadable; a statement whose leading `CREATE
+[UNIQUE] INDEX` or `DROP INDEX` was read before the unreadable token (say a
+`U&"…"` index name) is still index DDL, never routed as anything else. A
+partial index's predicate runs from its first token to the end of its last
+(no string trimming). The statement planner routes index DDL by
+these tokens (so `CREATE /* … */ UNIQUE INDEX` is index DDL), inserts
+`CONCURRENTLY` after the `INDEX` token, and the unique-index swap pairs a drop
+and a create by their stored names and writes the swap under those names.
+
+**Under `--postgres-safe`, index DDL that cannot be checked is refused before
+anything runs.** The planner (`planPostgresStatements`, and so
+`buildConcurrentIndexPlan` for an atomic batch) throws, with nothing run, for
+index DDL it cannot read that would leave the transaction, and for any
+`CREATE INDEX` bound for the concurrent phase that is unreadable or unnamed (a
+retry could not find an unnamed index an interrupted run built, and would
+build another). Only definitions that will run are planned and checked: an
+atomic `applyAll` skips a definition already recorded `completed` with its
+checksum, so its statements neither are refused nor refuse the batch. Then,
+before the concurrent phase runs any statement, every
+pending create's expressions and predicate are explained against its table,
+in order across the batch's migrations; a failure refuses the phase (the
+migration fails retryable, the others are not attempted), so a refusal never
+follows a drop that already committed. The one exception is a create preceded
+in the phase by statements that may make what it names (a column added after
+a deferred foreign-key validation) and by no drop of its own index name: it is
+checked again where it runs. A drop of another index does not remove the
+exception. A non-atomic `postgresSafe` `applyAll`, whose definitions commit
+one by one, plans and checks the whole batch the same way before any
+definition runs (in run order: each definition's transactional statements,
+then its concurrent ones); a refusal rejects `applyAll` with nothing run and
+nothing recorded.
+
+**Each pending `CREATE INDEX` is checked before and after it runs.** Before:
+the statement must be readable, and its key expressions and predicate must be
+explainable against its table (`EXPLAIN (VERBOSE, COSTS OFF)`); otherwise
+nothing runs and the migration fails retryable. A valid index of the name
+already on the table is the resumed case: when it is the index the statement
+describes the create is not replayed (a plain `CREATE INDEX` would fail with
+"already exists"), otherwise the run stops. After: the index of the name must
+be on the statement's table, valid, and the index the statement describes.
+"Describes" is read from the catalog without creating anything (no `TEMP`
+privilege needed, as `postgres-permissions.md` asks): the index's own
+`pg_get_indexdef` is read with the same reader and compared on uniqueness,
+access method, `NULLS NOT DISTINCT`, included columns, and each key's column
+or expression (both normalized by `EXPLAIN` against the table), ordering, and
+collation and operator class; the predicate is compared through `EXPLAIN`
+too. A key written as an expression that PostgreSQL stores as a plain column
+(`((status))`, `((status COLLATE "C"))`, a cast that changes nothing) is
+compared as that column, and must carry the expression's own collation
+(`pg_collation_for` over a row of typed NULLs; no table row is read), or none
+(OID 0) for a type without collations such as integer, boolean, timestamp or
+uuid (its type is read first: `pg_collation_for` raises on such a value). A
+collation or operator class the statement names is resolved on the session as
+the create resolves it (`to_regcollation`; `pg_opclass` for the access method,
+by schema or `pg_opclass_is_visible`) and compared by OID with `indcollation`
+/ `indclass`: a same-named object in another schema is not it. One the
+statement does not name must be the default (`pg_get_indexdef` prints none).
+Predicates are explained as an output column (`SELECT (<predicate>) FROM ONLY
+<table>`), not as a `WHERE`: row-level security adds its policies to the
+scan's filter, and a policy that hides every row from the migrating role turns
+every `WHERE` plan into the same constant-false plan, while the output column
+still shows the predicate. So the check works for a role subject to forced
+row-level security (as `PostgresPermissionPolicies` tables are), without
+`row_security = off` (which would make every such check fail). An unreadable
+catalog, an index of the name on another table, an INVALID index, or a
+different index (say, not unique, or another collation) fails the run, which
+stays retryable. Known limit: `EXPLAIN` shows that a larger key expression
+holds a `COLLATE` (`lower(status COLLATE "x")`) but not which collation;
+only a key's top-level collation is compared by OID.
+
+**A unique-index swap closes in its table's schema.** The planner marks the
+drop and rename it generates for a swap with a leading
+`/* smrt:unique-index-swap */` comment, and only marked statements right after
+their temporary build are closed this way; an authored create, drop and rename
+of the same shape run as written, where PostgreSQL resolves them. The drop and
+rename that end a build-then-swap (`swapUniqueIndexRecreates`) run as
+`DROP INDEX CONCURRENTLY IF EXISTS "<schema>"."<name>"` and
+`ALTER INDEX IF EXISTS "<schema>"."<temporary>" RENAME TO …`, with the schema
+of the table the temporary index was built on, resolved on the session. The
+old name is dropped only when it is on that table; held by another table it
+stops the run.
+Tests: `postgres-create-index.test.ts`,
+`issue-2362-migrate-timeouts-concurrent.test.ts` and, on a real server with
+two schemas on the search path,
+`concurrent-index-recovery-postgres.optional.test.ts`; on PGlite
+(`pnpm test:pglite`), `concurrent-index-check-pglite.test.ts`.
+
+### The money rescale runs once (`migrations/minor-units.ts`)
+
+`rescaleMoneyColumnsToMinorUnits` (and the `migrate*MoneyToMinorUnits`
+wrappers of commerce, subscriptions, projects and support) is not safe to
+repeat: it multiplies. Reading which columns still need converting, every
+statement and its `_smrt_backfills` marker are one transaction on every
+engine (`runBackfillOnceInTransaction`, `migrations/backfill-once.ts`,
+internal to core). The transaction first claims the marker name
+(PostgreSQL: `pg_advisory_xact_lock` on it; SQLite: the write lock, taken by
+a statement that changes no row), then looks for the marker again, so a
+runner that waited returns `ran: false`. DuckDB has neither lock; run-once
+holds there through DuckDB's transaction conflict (two transactions that both
+change the same table cannot both commit, so the second runner's transaction
+fails and rolls back; the marker insert itself is `ON CONFLICT DO NOTHING`),
+and a DuckDB file is open in one process at a time. On PostgreSQL each table is locked
+(`ACCESS EXCLUSIVE`) before its column types are read, because
+`ALTER ... TYPE BIGINT USING round(col * scale)` scales whatever the column
+holds when it runs, and column types are read for the table the statements
+resolve to (`to_regclass`), never for a same-named table in another schema.
+
+On a caller's transaction handle, that transaction is the unit, and the
+conversion and the marker also run in a nested scope of it, opened with the
+handle's own `transaction()` (a savepoint on SQLite and PostgreSQL; raw
+`SAVEPOINT` SQL is refused on remote LibSQL and secure-file SQLite
+transaction handles): a failure rolls the scope back before the error is
+returned, so a caller that catches the error and commits commits nothing of
+the conversion. The work's own error is the one returned, even when SQLite
+already rolled back the whole transaction and the scope's rollback fails.
+A SQLite or PostgreSQL transaction handle without `transaction()` is refused
+before anything is written. DuckDB has no nested scope: a failure after the
+conversion has written puts the caller's transaction in DuckDB's aborted state
+(`abortJoinedDuckDbTransaction`), so it can only end by discarding the
+conversion, even when the failure never reached the engine. The abort counts
+only when the engine reports it: a rejection that did not come from DuckDB is
+retried on the handle's own connection, and an abort no path confirms is thrown
+(it must not be committed) rather than assumed. A refusal before
+any write (the preflight) leaves the caller's transaction as it was. A column
+catalog read that fails fails the whole rescale (nothing written, no marker);
+only a table the catalog reports as absent is `missing`. A handle backed by JSON export is refused before any read or write, by the
+public rescale and by the preflight: engine `json`, the JSON adapter's
+capabilities, or a DuckDB handle whose `exportTable` is not proven inert. A
+native DuckDB handle exposes `exportTable` for every write strategy; the
+rescale calls it on a table name that does not exist, and only the answer
+"write strategy is set to none" (nothing exported, nothing written) lets the
+handle through, so `manual` and `immediate` handles are refused and the
+handle of a DuckDB transaction (which has none) works. Its conversion and
+marker would otherwise live in memory while a later ordinary write exports the
+converted table to disk alone. A `json` engine hint, in any case, is refused
+the same way, including `preflight.engine` fed back as the hint. The engine is the caller's `engineHint`, then a DuckDB handle's
+own `engine` (an in-memory DuckDB transaction's URL reads as SQLite), then the
+URL.
+
+A run that fails or is killed part-way changes nothing. This matters most on
+SQLite, where a rescaled column still declares a floating-point type and only
+the marker says it was converted. `BackfillTracker.runIfPending` is unchanged:
+its callback runs before the marker with no transaction around the two, so it
+must be safe to repeat. Known limit, unchanged: the bundled DuckDB handle is
+rescaled in place like SQLite (values move, the declared type stays), because
+the helper reads it as the JSON adapter. Tests: `minor-units.test.ts` (SQLite,
+DuckDB), `minor-units-postgres.optional.test.ts`, `backfill-once.test.ts`,
+`backfill-once-postgres.optional.test.ts`.
 
 ### Subclass conflict identities (#3456)
 
@@ -1966,6 +2372,17 @@ it, the declaration is the app author's explicit choice: the function is
 exported from `@happyvertical/smrt-core/migrations` only (not the root or
 browser entry), and each handle's first declaration is logged once at `info`
 with the owner, reason and database (credentials and query string removed).
+
+Wait mode is opt-in (#5530) and the default stays fail-fast. For a workload
+that starts while another workload's init container migrates, pass
+`assertDatabaseMigratedForBuild(db, { wait: { timeoutMs, initialDelayMs?, maxDelayMs? } })`
+or set `SMRT_MIGRATION_WAIT_TIMEOUT_MS` (a positive integer; unset, invalid or
+`0` means fail fast; an explicit `wait` option wins). Only `DB_MIGRATION_REQUIRED`
+is retried, with doubling backoff (default 2s start, 15s cap). Each retry logs a
+`warn` (attempt, retryInMs, waitedMs, timeoutMs, reason); landing logs an `info`.
+When the next delay would pass the timeout, the guard's original error is
+rethrown unchanged, so a real mismatch is still a hard failure. Other errors fail
+at once. Every retry re-reads the record: failed starts are not cached.
 
 For an emergency, `SMRT_ALLOW_UNMIGRATED_START=1` starts anyway. It logs once
 per database per process, including when fingerprints match. The warning names
@@ -2050,8 +2467,81 @@ declaring package. A table the code simply stopped declaring, with no
 declaration, still fails as an old column that holds data.
 
 Migrate refuses a database whose last migrate record is older than the floor.
-It names the supported release and the first upgrade to run. A database without
-a record is a first run under this scheme and proceeds. To move the floor, run
+It names the supported release and the first upgrade to run.
+
+**A database without a record is checked against its system tables, with a
+warning only.** Migrate records start at 0.61.4, later than the floor, so the
+databases the floor exists for never have one. Releases stamp their
+`SMRT_SCHEMA_VERSION` in `_smrt_migrations` when they prepare system tables
+(`smrt db:migrate`, the first model use), but not when an app migrates through
+`migrateSmrtSchemas`. `oldest-supported.json` names the floor release's value
+(`systemSchema`; 1.15.0 for 0.60.17, first shipped in 0.60.16), and
+`readRecordedSystemSchema()` reads the highest stamp, SELECT-only and before
+the run prepares anything. With no record and a highest stamp below the
+floor's, `checkUnrecordedDatabaseAge()` returns a warning, and
+`migrateSmrtSchemas` (logger), `smrt db:migrate` (stderr) and
+`smrt doctor --db` ("Database release") print it; the run proceeds. No record
+and no stamp, or a stamp at or above the floor's, is silent.
+
+**What the warning can decide, and what it cannot.** A stamp is evidence that
+some release at that system schema prepared the system tables. It is never
+evidence about the application tables, and never proof that an older release
+did not run later. The warning fires only when every stamp is below the
+floor's, so:
+
+| History | Highest stamp | Warns? | Supported? |
+|---|---|---|---|
+| Last prepared and migrated by 0.60.15 or earlier | below 1.15.0 | Yes | No |
+| Prepared by 0.60.15 or earlier, application tables last migrated by 0.60.16 through `migrateSmrtSchemas` only | below 1.15.0 | Yes | No (still below the floor) |
+| Prepared by 0.60.15 or earlier, application tables migrated by 0.60.17 to 0.61.3 through `migrateSmrtSchemas` only | below 1.15.0 | Yes (a false alarm) | Yes |
+| Last migrated by 0.60.16 | 1.15.0 | No (a miss) | No |
+| Older database that model code of a newer build started before its migrate | that build's | No (a miss) | Not proven |
+| Older database that this build's `smrt db:migrate` prepared, with no record written (the run ended with manual interventions or table errors) | this build's | No from then on (a miss) | Not proven |
+| No `_smrt_migrations` table, or no complete stamp | none | No | Not proven |
+
+The cutoff for the first upgrade hop is the last application migration, not
+the stamp: if the application tables were last migrated by a release below
+0.60.17, upgrade with smrt 0.60.17 first.
+
+Nothing in the database tells these apart, so the check is a warning and the
+run proceeds; it can raise a false alarm on the third row and misses the
+fourth to seventh. `smrt doctor --db` says "age not proven" when there is no
+record and the stamp does not warn, never a pass. The tracker table `_smrt_schema_migrations` has the
+same shape from 0.60.0 to 0.61.3, its rows carry the app's version rather than
+smrt's, and the core system schema did not change between 0.60.16 and 0.60.17,
+so neither tells these apart. Refusing on the stamp refused a supported
+database (the third row); admitting with a warning is the chosen trade. The
+warning's closing sentence ("an app on smrt 0.60.17 to 0.61.3 ... is safe to
+continue") is derived from the floor: it names the supported releases up to
+0.61.3, the last release without migrate records, and is left out once the
+floor is past it. Only
+a migrate record, which exists from 0.61.4, can refuse a run:
+`checkOldestSupportedRelease()` is unchanged and decides only from one. Once a
+run has written its record the stamp is never read again.
+
+`readRecordedSystemSchema` reads a stamp only when the whole stored value is
+`major.minor.patch` or that with `+deferred-compat`; any other value
+(`9.0.0garbage`, `9.1.0-beta`) is not a stamp and never outranks one.
+
+Tests (`oldest-supported.test.ts`, SQLite and DuckDB; the PostgreSQL file
+also asserts the logged warning): the seeded-stamp cases
+stand in for the releases that cannot run here (0.60.15 and earlier, 0.60.16,
+0.60.17 to 0.61.3). The entry points of this build are exercised directly:
+`ensureSystemTables` stamps this build's schema before migrate and leaves the
+run silent (fifth row); `migrateSmrtSchemas` reads the stamp before its own
+run stamps, warns once, and writes the record that ends the check.
+
+Each snapshot records its release's `systemSchema` (`capture` reads
+`SMRT_SCHEMA_VERSION` of the built checkout); `move-oldest` copies the new
+floor's into `oldest-supported.json`, and the gate fails when the two differ
+or the value is missing or not `major.minor.patch`. The same check runs when a
+release is captured (`capture` refuses a build with no `SMRT_SCHEMA_VERSION`),
+on every snapshot in `check` (with the table-count rule), and in `save` on the
+`systemSchema` of every snapshot already saved, before it writes the new one or
+prunes (the release being saved again is skipped, so saving that release again
+repairs a non-floor snapshot; an undated floor snapshot must be corrected by
+hand, follow-up #5544), and
+before `move-oldest` writes the floor. To move the floor, run
 `node scripts/release-upgrade-gate.mjs move-oldest --to <release>
 --upgrade-first-to <release> --reason "<why old upgrade code can be removed>"`
 on one shell line. Both releases must have saved snapshots. The command appends

@@ -481,7 +481,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
             id: 'fresh',
             name: 'Fresh',
             document: {
-              $schema: 'https://s-m-r-t.dev/schemas/cookbook/v1.json',
+              $schema:
+                'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
               version: 1,
               recipes: [],
               features: [],
@@ -2336,6 +2337,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
               {
                 basePath: '/api',
                 authMiddleware: () => async (request) => request,
+                // The session hook verified this principal. Its tenant is the
+                // one every operation of this request runs in.
+                resolveTenant: () => ({
+                  tenantId: locals.tenantId,
+                  authenticated: true,
+                }),
               },
               {
                 tenantId: locals.tenantId,

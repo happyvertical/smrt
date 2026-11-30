@@ -9,7 +9,19 @@
 import '../__smrt-register__.js';
 import type { FetchOptions, GetEmailClientOptions } from '@happyvertical/email';
 import { field, ObjectRegistry, smrt } from '@happyvertical/smrt-core';
+import { runWithMailSystemAccess } from '../access.js';
+import {
+  applyServerMessage,
+  type MailSyncOptions,
+  type MailSyncResult,
+} from '../mail-sync.js';
+import {
+  type MailTriageAction,
+  type MailTriageResult,
+  triageMailMessages,
+} from '../mail-triage.js';
 import type {
+  AgentSendPolicy,
   EmailAccountOptions,
   MessageSenderInterface,
   ProviderType,
@@ -17,6 +29,16 @@ import type {
   SyncResult,
 } from '../types';
 import { Account } from './Account';
+
+/** Whether an error means the server refused the account's sign-in. */
+export function isMailAuthFailure(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'EAUTH' || code === 'AUTHENTICATIONFAILED') return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b(auth(entication|orization)?\s*(failed|failure|error)|invalid credentials|login failed|unauthori[sz]ed|401|invalid_grant)\b/i.test(
+    message,
+  );
+}
 
 @smrt({
   tableStrategy: 'sti',
@@ -31,15 +53,86 @@ export class EmailAccount extends Account {
     description: 'The time in minutes between scheduled mailbox checks.',
   })
   syncIntervalMinutes = 60;
+  /**
+   * Opaque resume point of the mail server's change feed. Written only after
+   * the batch it came from has been applied; null means the next sync starts
+   * with a full pass. Internal state: never exposed over generated surfaces.
+   */
+  @field({
+    sensitive: true,
+    readonly: true,
+    description: 'Where the next mailbox check resumes.',
+  })
+  syncCursor: string | null = null;
+  /**
+   * Backfill horizon. When set, sync stores no message dated before this
+   * moment unless it is already stored (mail with no date is always kept).
+   * Null (the default) means the whole mailbox. Applied while syncing: the
+   * change feed itself cannot filter by date, so the server still sends the
+   * older mail and it is dropped before storage.
+   */
+  @field({
+    description:
+      'Mail older than this date is not stored. Empty means the whole mailbox.',
+  })
+  backfillSince: Date | null = null;
+  /**
+   * The backfill horizon `syncCursor` was built under (null: unbounded, also
+   * every cursor saved before horizons existed). A run whose horizon reaches
+   * further back, or is cleared, discards the cursor and runs a full pass so
+   * the older mail is fetched. Internal state.
+   */
+  @field({
+    readonly: true,
+    description:
+      'The backfill date the saved mailbox position was built under.',
+  })
+  cursorHorizon: Date | null = null;
+  /**
+   * Why the last sync run failed, in plain words. Written on any failed run
+   * (including sign-in refusals, which also set `needs_reconnect`) and cleared
+   * by the next successful run. A transient failure never changes
+   * `connectionStatus`.
+   */
+  @field({ description: 'Why the last mailbox check failed, if it did.' })
+  lastSyncError: string | null = null;
+  /** True when the last successful run stopped with more changes waiting. */
+  @field({
+    description: 'Whether more mail was still waiting after the last check.',
+  })
+  backlog = false;
+  /**
+   * What happens when an agent sends from this mailbox. Null (the default)
+   * and `require_approval` hold the draft for a person's approval;
+   * `auto_send` is the owner's explicit opt-in. Person sends are unaffected.
+   * Change it through `MailAccessService.setAgentSendPolicy()` (owner only).
+   */
+  @field({
+    readonly: true,
+    description:
+      'Whether an assistant may send from this mailbox on its own, or needs a person to approve each message first.',
+  })
+  agentSendPolicy: AgentSendPolicy | null = null;
 
   constructor(options: EmailAccountOptions = {}) {
     super(options);
+    if (options.agentSendPolicy !== undefined)
+      this.agentSendPolicy = options.agentSendPolicy;
 
     if (options.email !== undefined) this.email = options.email;
     if (options.providerType !== undefined)
       this.providerType = options.providerType;
     if (options.syncIntervalMinutes !== undefined)
       this.syncIntervalMinutes = options.syncIntervalMinutes;
+    if (options.syncCursor !== undefined)
+      this.syncCursor = options.syncCursor || null;
+    if (options.backfillSince !== undefined)
+      this.backfillSince = options.backfillSince || null;
+    if (options.cursorHorizon !== undefined)
+      this.cursorHorizon = options.cursorHorizon || null;
+    if (options.lastSyncError !== undefined)
+      this.lastSyncError = options.lastSyncError || null;
+    if (options.backlog !== undefined) this.backlog = options.backlog;
     this.channelType = 'email';
   }
 
@@ -49,9 +142,9 @@ export class EmailAccount extends Account {
    * identity fields. When this account was hydrated from the DB, `this.options`
    * holds the account row's `id`/`slug`/`_skipLoad`; spreading those into a new
    * child would make every synced row inherit the account's primary key and
-   * upsert over each other.
+   * upsert over each other. Internal: the mail sync engine reuses it.
    */
-  private childOptions(): Record<string, unknown> {
+  childOptions(): Record<string, unknown> {
     const rest = { ...(this.options as Record<string, unknown>) };
     delete rest.id;
     delete rest.slug;
@@ -97,6 +190,22 @@ export class EmailAccount extends Account {
       ...((await this.getCredentials()) ?? {}),
     };
     delete settings.email;
+    if (this.providerType === 'jmap') {
+      // The stored sign-in is flat (token, or username + password); the JMAP
+      // client wants one `auth` value.
+      const { token, username, password } = settings;
+      for (const key of ['token', 'username', 'password']) delete settings[key];
+      if (settings.auth === undefined) {
+        if (typeof token === 'string' && token) {
+          settings.auth = { type: 'bearer', token };
+        } else if (
+          typeof username === 'string' &&
+          typeof password === 'string'
+        ) {
+          settings.auth = { user: username, pass: password };
+        }
+      }
+    }
 
     return await createEmailClient({
       type: this.providerType as ProviderType,
@@ -150,6 +259,12 @@ export class EmailAccount extends Account {
    * Sync emails from the email server to the database
    */
   async syncFrom(options: SyncOptions = {}): Promise<SyncResult> {
+    // Sync is trusted server work: it must read the rows it dedupes against
+    // whatever account policy the host enforces for people and agents.
+    return runWithMailSystemAccess(() => this.syncFromScoped(options));
+  }
+
+  private async syncFromScoped(options: SyncOptions): Promise<SyncResult> {
     const startTime = Date.now();
     const result: SyncResult = {
       folders: [],
@@ -253,31 +368,10 @@ export class EmailAccount extends Account {
                 await email.initialize();
               }
 
-              // Update fields
-              email.messageId = msg.messageId || '';
-              email.threadId = msg.threadId || '';
-              email.inReplyTo = msg.inReplyTo || '';
-              email.fromAddress = msg.from?.address || '';
-              email.fromName = msg.from?.name || '';
-              email.toAddresses = JSON.stringify(msg.to || []);
-              email.ccAddresses = JSON.stringify(msg.cc || []);
-              email.bccAddresses = JSON.stringify(msg.bcc || []);
-              email.replyToAddress = msg.replyTo?.address || '';
-              email.replyToName = msg.replyTo?.name || '';
-              email.subject = msg.subject || '';
-              email.date = msg.date || null;
-              email.textBody = msg.text || '';
-              email.htmlBody = msg.html || '';
-              email.body = msg.text || '';
-              email.folderId = folder.id ?? '';
-              email.folderPath = folderName;
-              email.labels = JSON.stringify(msg.labels || []);
-              email.flags = JSON.stringify(msg.flags || []);
-              email.hasAttachments =
-                (msg.attachments && msg.attachments.length > 0) || false;
-              email.size = msg.size || 0;
-              email.headers = JSON.stringify(msg.headers || {});
-              email.updatedAt = new Date();
+              applyServerMessage(email, msg, {
+                folderId: folder.id ?? '',
+                folderPath: folderName,
+              });
 
               await email.save();
               result.messagesDownloaded++;
@@ -320,6 +414,10 @@ export class EmailAccount extends Account {
 
       // Update last sync time
       this.lastSyncAt = new Date();
+      if (!result.errors.length) {
+        this.connectionStatus = 'connected';
+        this.statusMessage = null;
+      }
       this.updatedAt = new Date();
       await this.save();
 
@@ -327,6 +425,15 @@ export class EmailAccount extends Account {
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       result.errors.push(err);
+      if (isMailAuthFailure(err)) {
+        // The server refused the saved sign-in: surface it for reconnection
+        // rather than failing every later sync the same silent way.
+        try {
+          await this.markNeedsReconnect(err.message);
+        } catch {
+          // The sync error is already recorded; do not mask it.
+        }
+      }
       if (options.onError) {
         options.onError(err);
       }
@@ -334,6 +441,71 @@ export class EmailAccount extends Account {
 
     result.duration = Date.now() - startTime;
     return result;
+  }
+
+  /**
+   * Sync new, changed and deleted mail since the last run, from the server's
+   * change feed (JMAP). The feed cursor is saved on `syncCursor` only after
+   * each batch has been applied; replaying a batch is harmless; a rejected
+   * cursor restarts with a full pass. One run per account at a time.
+   *
+   * Closed accounts (inactive, or needing reconnection) are skipped. A server
+   * that refuses the sign-in marks the account `needs_reconnect` and throws an
+   * error flagged `retryable: false`. Every other failure throws and leaves the
+   * cursor where it was, so the job can simply retry.
+   *
+   * This is the method the sync job runs (`enqueueMailSync`).
+   */
+  async syncChanges(options: MailSyncOptions = {}): Promise<MailSyncResult> {
+    return runWithMailSystemAccess(async () => {
+      const { syncMailChanges } = await import('../mail-sync.js');
+      return syncMailChanges(this, options, {
+        createClient: (account) => account.createClient(),
+        childOptions: this.childOptions(),
+        isAuthFailure: isMailAuthFailure,
+      });
+    });
+  }
+
+  /**
+   * Triage synced messages: mark read or unread, star, archive, spam, label or
+   * move. `emailIds` are local `Email` row ids of this account.
+   *
+   * Needs the `read` and `triage` scopes on this account (`MailAccessError`
+   * otherwise, nothing sent or changed). The change is written to the mail
+   * server first; only messages the server accepted are updated locally, and
+   * the rest come back in `failed` with the server's reason. A provider
+   * without the matching write-back capability throws
+   * `MailWriteBackUnsupportedError`. Repeating a call changes nothing.
+   *
+   * Local rows are stored as the server reports them after the change, so the
+   * next sync agrees with them. See `mail-triage.ts`.
+   */
+  async triage(
+    action: MailTriageAction,
+    emailIds: readonly string[],
+  ): Promise<MailTriageResult> {
+    return triageMailMessages(this, action, emailIds, {
+      createClient: (account) => account.createClient(),
+      childOptions: this.childOptions(),
+      isAuthFailure: isMailAuthFailure,
+    });
+  }
+
+  /**
+   * Every message in one server-side conversation, oldest first, read straight
+   * from the mail server (providers with native threads, such as JMAP).
+   * Returns null when the provider has no thread lookup.
+   */
+  async fetchThread(threadId: string) {
+    const client = await this.createClient();
+    try {
+      await client.connect();
+      if (typeof client.getThread !== 'function') return null;
+      return await client.getThread(threadId);
+    } finally {
+      await client.disconnect().catch(() => undefined);
+    }
   }
 
   /**

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { getDatabase } from '@happyvertical/sql';
 import { createServer, type Plugin } from 'vite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveCookbookHostedObjects } from './cookbook-exposure.js';
 import { smrt } from './index.js';
 
@@ -57,7 +57,7 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
     writeFileSync(
       join(root, 'smrt.cookbook.json'),
       JSON.stringify({
-        $schema: 'https://s-m-r-t.dev/schemas/cookbook/v1.json',
+        $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
         version: 1,
         recipes: ['commerce.sales'],
         features: [],
@@ -165,6 +165,39 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
       ]);
     });
 
+    it('finds a consumed package installed in an ancestor node_modules', () => {
+      // A workspace app: the package is hoisted to the workspace root.
+      writeCookbook();
+      const app = join(root, 'apps', 'web');
+      mkdirSync(app, { recursive: true });
+      writeFileSync(
+        join(app, 'smrt.cookbook.json'),
+        readFileSync(join(root, 'smrt.cookbook.json'), 'utf-8'),
+      );
+      expect(resolveCookbookHostedObjects(app, [PKG])).toEqual([
+        ref('Invoice'),
+        ref('Ledger'),
+        ref('Order'),
+      ]);
+    });
+
+    it('warns naming a consumed package with no readable manifest', () => {
+      writeCookbook();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        expect(
+          resolveCookbookHostedObjects(root, [PKG, '@test/not-installed']),
+        ).toEqual([ref('Invoice'), ref('Ledger'), ref('Order')]);
+        expect(
+          warn.mock.calls.some((call) =>
+            call.some((arg) => String(arg).includes('@test/not-installed')),
+          ),
+        ).toBe(true);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
     it('fails loudly on an invalid cookbook', () => {
       writeFileSync(join(root, 'smrt.cookbook.json'), '{"version": 1}');
       expect(() => resolveCookbookHostedObjects(root, [PKG])).toThrow(
@@ -198,9 +231,11 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
       // The Orders list and view RecipeScreens drive: GET /api/orders and /api/orders/:id.
       expect(existsSync(join(api, 'orders/+server.ts'))).toBe(true);
       expect(existsSync(join(api, 'orders/[id]/+server.ts'))).toBe(true);
-      // Tenant isolation comes with the generated route for a tenant-scoped model.
+      // Tenant isolation comes with the generated route for a tenant-scoped
+      // model: the route enters the request's tenancy through core (#5375), not
+      // through an emitted `smrt-tenancy` import.
       expect(readFileSync(join(api, 'invoices/+server.ts'), 'utf8')).toContain(
-        'smrt-tenancy',
+        'enterTenancy(locals, "list")',
       );
       // api:false stays closed even though a recipe lists it.
       expect(existsSync(join(api, 'ledgers'))).toBe(false);

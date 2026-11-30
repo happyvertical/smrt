@@ -22,6 +22,7 @@ export interface FieldDef {
   label?: string;
   required?: boolean;
   choices?: string[];
+  money?: { currency: string; scale: number };
   ref?: string;
   hidden?: boolean;
   calculated?: GeneratedExpression;
@@ -131,6 +132,7 @@ export interface ReportDef {
 export type AppReportResult = Omit<RuntimeReportResult, 'columns'> & {
   columns: (RuntimeReportResult['columns'][number] & {
     choices?: string[];
+    money?: { currency: string; scale: number };
     reference?: string;
     labelColumn?: string;
   })[];
@@ -146,6 +148,10 @@ export interface Description {
   models: Record<string, ModelInfo>;
   reports?: Record<string, ReportDef>;
   pendingApprovals: number;
+  /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
+  staff?: boolean;
+  /** Staff only: what this member may do with each listed model. Absent for the owner (everything). */
+  access?: Record<string, { read: boolean; create: boolean; update: boolean }>;
 }
 
 export type RecordRow = Record<string, unknown> & {
@@ -165,7 +171,17 @@ export interface VersionInfo {
   current: boolean;
 }
 
-export type ApprovalStatus = 'pending' | 'approved' | 'denied' | 'failed';
+/**
+ * `unknown` is the shell's view of an approval left `executing`: a change
+ * whose outcome the engine could not tell (#5486). It is never stored; a
+ * reopen settles the row, and the view then reads approved or failed.
+ */
+export type ApprovalStatus =
+  | 'pending'
+  | 'approved'
+  | 'denied'
+  | 'failed'
+  | 'unknown';
 
 export type ApprovalAction =
   | {
@@ -202,7 +218,101 @@ export interface PendingApproval {
   preview: unknown;
 }
 
+/** One waiting change as `GET /api/shell/changes` sends it (README "Changes waiting"). */
+export interface ChangeCardView {
+  id: string;
+  position: number;
+  group: string;
+  source: 'assistant' | 'import' | 'api' | 'quick';
+  /** Plain words for the card's heading. */
+  summary: string;
+  status: 'active' | 'removed';
+  revision: number;
+  /** An adopted older draft's change: no commands, no Remove, no Quick edit. */
+  opaque: boolean;
+  commands: Record<string, unknown>[];
+  checks: { code: string; message: string; cause?: string }[];
+  /** The assistant's review questions; they never block Apply. */
+  questions: ChangeQuestion[];
+  /** The owner's comments on this change and the assistant's answers. */
+  comments: ChangeComment[];
+  /** The assistant is changing this card for a comment right now. */
+  revising: boolean;
+  threadId: string;
+  messageId: string;
+  editable: boolean;
+}
+
+export interface ChangeQuestion {
+  id: string;
+  text: string;
+  /** `adds`: clicking it makes a new change; otherwise it just closes the question. */
+  choices: { label: string; adds: boolean; summary?: string }[];
+  state: 'open' | 'answered';
+  /** Index of the choice taken, once answered. */
+  answered?: number;
+}
+
+export interface ChangeComment {
+  kind: 'comment';
+  role: 'owner' | 'assistant';
+  text: string;
+  at: string;
+  state?: 'revising' | 'done';
+}
+
+export interface ChangeBlocker {
+  code: string;
+  message: string;
+  cardId?: string;
+  key?: string;
+  field?: string;
+}
+
+/** `GET /api/shell/changes`: the ONE source of the waiting count. */
+export interface ChangesState {
+  batchId: string | null;
+  status: 'none' | 'open' | 'held';
+  /** Active cards: the one number the owner sees. */
+  count: number;
+  generation: number;
+  /** Apply's `expect`. */
+  digest: string;
+  /** `stale`: waiting for its check; `checking`: the check is running. */
+  checkState: 'none' | 'ok' | 'blocked' | 'stale' | 'checking';
+  canApply: boolean;
+  /** The server's own `applyNowEligible`: the chat reply may offer "Apply now". */
+  applyNow: boolean;
+  blockers: ChangeBlocker[];
+  overwrites: {
+    recordsUpdated: number;
+    recordsMerged: number;
+    archivedValues: number;
+    archivedTables: number;
+  } | null;
+  held: string | null;
+  liveVersion: number;
+  baseVersion: number;
+  cards: ChangeCardView[];
+  discarded: { batchId: string; count: number; generation: number } | null;
+  lastApplied: {
+    batchId: string;
+    appliedAt: string;
+    versions: number[];
+    undone: boolean;
+    undoDigest: string;
+    count: number;
+  } | null;
+}
+
 export type ShellEvent =
+  | {
+      type: 'changes';
+      status: 'changed' | 'applied' | 'discarded' | 'undone';
+      batchId: string;
+      count: number;
+      generation: number;
+    }
   | {
       type: 'changed';
       target?: 'live' | 'draft';
@@ -211,6 +321,7 @@ export type ShellEvent =
       humanSummary?: string;
     }
   | { type: 'records'; target?: 'live' | 'draft'; model: string | null }
+  | { type: 'limit'; kind: 'cap' | 'route' | 'period'; message: string }
   | {
       type: 'draft';
       status: 'started' | 'published' | 'discarded' | 'unpublishable';

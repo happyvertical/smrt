@@ -16,15 +16,24 @@
  * Contract documentation: docs/content/architecture/sync-apply-contract.md
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resolvePermissionCollection } from '../permission-collection.js';
 import { isFrameworkBaseClass } from '../registry/framework-base-classes.js';
-import type { ApiConfig } from '../registry/types.js';
 import type {
   SmartObjectDefinition,
   SmartObjectManifest,
 } from '../scanner/types';
+import type { RouteFilePlan } from './generated-route-files.js';
+import { applyRouteCors } from './route-cors.js';
 import { AUTO_GENERATED_ROUTE_HEADER } from './route-header.js';
+import { applyRouteMetering } from './route-metering.js';
+import {
+  allowsSuperAdminBypass,
+  generateRoutePrincipalHelper,
+  getApiPublicAccess,
+  manifestTenantColumns,
+  usesPrincipalContext,
+} from './route-policy.js';
 import { generateCollectionAccessImports } from './sveltekit-config-import.js';
 import type { SvelteKitOptions } from './sveltekit-generator.js';
 import {
@@ -59,17 +68,11 @@ interface SyncTargetSpec {
    */
   permissionCollection: string;
   ops: MutatingAction[];
-  readonlyFields: string[];
-  writableAllowlist: string[] | null;
   publicAccess: boolean | 'read';
-  tenantScoped: boolean;
-}
-
-function getApiConfigObject(apiConfig: unknown): ApiConfig | null {
-  if (!apiConfig || typeof apiConfig !== 'object') {
-    return null;
-  }
-  return apiConfig as ApiConfig;
+  /** `api.principalContext`: writes need a complete principal. */
+  principalContext: boolean;
+  allowSuperAdminBypass: boolean;
+  tenantColumns: string[];
 }
 
 /**
@@ -96,49 +99,6 @@ function resolveMutatingActions(apiConfig: unknown): MutatingAction[] {
     actions = actions.filter((action) => !excluded.includes(action));
   }
   return actions;
-}
-
-/** Mirror of sveltekit-generator.ts `getApiPublicAccess` (fail-closed). */
-function getApiPublicAccess(apiConfig: unknown): boolean | 'read' {
-  const config = getApiConfigObject(apiConfig);
-  const value = config?.public;
-  if (value === true || value === 'read') {
-    return value;
-  }
-  return false;
-}
-
-/** Mirror of sveltekit-generator.ts `collectReadonlyFieldNames` (#1540, 2b). */
-function collectReadonlyFieldNames(objectDef: SmartObjectDefinition): string[] {
-  const fields = objectDef.fields || {};
-  const names: string[] = [];
-  for (const [name, def] of Object.entries(fields)) {
-    const meta = (def as { _meta?: Record<string, unknown> })._meta;
-    if (
-      (def as { readonly?: boolean }).readonly === true ||
-      meta?.readonly === true
-    ) {
-      names.push(name);
-    }
-  }
-  return names;
-}
-
-/** Mirror of sveltekit-generator.ts `getApiWritableAllowlist`. */
-function getApiWritableAllowlist(apiConfig: unknown): string[] | null {
-  const config = getApiConfigObject(apiConfig);
-  return Array.isArray(config?.writable) ? config.writable : null;
-}
-
-/** Mirror of sveltekit-generator.ts `resolvePermissionCollection` (#2977). */
-function resolvePermissionCollection(objectDef: SmartObjectDefinition): string {
-  if (objectDef.permissionCollection) return objectDef.permissionCollection;
-  const configured = (
-    objectDef.decoratorConfig as { collection?: unknown } | undefined
-  )?.collection;
-  return typeof configured === 'string' && configured.length > 0
-    ? configured
-    : objectDef.collection;
 }
 
 /**
@@ -226,10 +186,14 @@ export function collectSyncApplyTargets(
         .map(([key]) => key),
       permissionCollection: resolvePermissionCollection(objectDef),
       ops,
-      readonlyFields: collectReadonlyFieldNames(objectDef),
-      writableAllowlist: getApiWritableAllowlist(apiConfig),
+      // The same policy functions the model's CRUD routes are generated
+      // from (`route-policy.ts`), so the two routes cannot disagree. The
+      // write policy (read-only fields, `api.writable`) is read at run time
+      // by `prepareWriteInput`, as the CRUD routes read it.
       publicAccess: getApiPublicAccess(apiConfig),
-      tenantScoped: !!objectDef.decoratorConfig?.tenantScoped,
+      principalContext: usesPrincipalContext(objectDef),
+      allowSuperAdminBypass: allowsSuperAdminBypass(objectDef),
+      tenantColumns: manifestTenantColumns(objectDef),
     };
     bySegment.set(objectDef.collection, { target, isStiChild });
   }
@@ -246,9 +210,10 @@ function serializeTargets(targets: SyncTargetSpec[]): string {
       `replacedQualifiedNames: ${JSON.stringify(target.replacedQualifiedNames ?? [])}`,
       `permissionCollection: ${JSON.stringify(target.permissionCollection)}`,
       `ops: ${JSON.stringify(target.ops)}`,
-      `readonlyFields: ${JSON.stringify(target.readonlyFields)}`,
-      `writableAllowlist: ${JSON.stringify(target.writableAllowlist)}`,
       `publicAccess: ${JSON.stringify(target.publicAccess)}`,
+      `principalContext: ${JSON.stringify(target.principalContext)}`,
+      `allowSuperAdminBypass: ${JSON.stringify(target.allowSuperAdminBypass)}`,
+      `tenantColumns: ${JSON.stringify(target.tenantColumns)}`,
     ];
     return `  ${JSON.stringify(target.segment)}: {\n    ${fields.join(',\n    ')},\n  },`;
   });
@@ -256,33 +221,62 @@ function serializeTargets(targets: SyncTargetSpec[]): string {
 }
 
 /**
+ * The registry keys of the models a manifest generates, when it declares an
+ * STI family with members: a sync item through a family base serves only
+ * those members (#5375), never one registered elsewhere. `undefined` when no
+ * family has members, so the route then carries no model list.
+ */
+export function syncModelScope(
+  manifest: SmartObjectManifest,
+): string[] | undefined {
+  const models = orderedManifestObjectEntries(manifest).filter(
+    ([, objectDef]) => !isCollectionManifestClass(manifest, objectDef),
+  );
+  const hasStiAncestor = (objectDef: SmartObjectDefinition): boolean => {
+    // A singleton STI base is a family too: it must exclude later subtypes.
+    if (objectDef.decoratorConfig?.tableStrategy === 'sti') return true;
+    const seen = new Set<string>();
+    let child = objectDef;
+    let parentName = child.extendsQualified || child.extends;
+    while (parentName && !seen.has(parentName)) {
+      seen.add(parentName);
+      const parent = findManifestObjectByName(manifest, parentName, child);
+      if (!parent) return false;
+      if (parent.decoratorConfig?.tableStrategy === 'sti') return true;
+      child = parent;
+      parentName = parent.extendsQualified || parent.extends;
+    }
+    return false;
+  };
+  if (!models.some(([, objectDef]) => hasStiAncestor(objectDef))) {
+    return undefined;
+  }
+  return models
+    .map(
+      ([key, objectDef]) =>
+        objectDef.qualifiedName ??
+        (objectDef.packageName
+          ? `${objectDef.packageName}:${objectDef.className}`
+          : objectDef.className || key),
+    )
+    .sort(compareText);
+}
+
+/**
  * Render the generated `+server.ts` content for the sync-apply route.
  * Exported for tests.
+ *
+ * @param modelScope - Registry keys of the models the manifest generates
+ *   ({@link syncModelScope}), when it declares an STI family with members
  */
 export function generateSyncApplyRouteTemplate(
   targets: SyncTargetSpec[],
   collectionAccessImports: string,
+  modelScope?: readonly string[],
 ): string {
-  const anyTenantScoped = targets.some((target) => target.tenantScoped);
-
-  const tenantHelper = anyTenantScoped
-    ? `
-import { enterTenantContext, hasTenantContext } from '@happyvertical/smrt-tenancy';
-
-function establishTenantContext(locals: unknown): void {
-  if (hasTenantContext()) return;
-  if (!locals || typeof locals !== 'object') return;
-  const l = locals as Record<string, unknown>;
-  const user = l.user as Record<string, unknown> | undefined;
-  const session = l.session as Record<string, unknown> | undefined;
-  const tenantId = l.tenantId ?? user?.tenantId ?? session?.tenantId;
-  if (typeof tenantId === 'string' && tenantId) {
-    enterTenantContext({ tenantId });
-  }
-}
-`
+  const scopeConstant = modelScope
+    ? `\n// The models this manifest generates: a sync item through an STI base\n// serves only these members of its family.\nconst SYNC_MODEL_SCOPE: ReadonlySet<string> = new Set(${JSON.stringify(modelScope)});\n`
     : '';
-
   return `${AUTO_GENERATED_ROUTE_HEADER}
 // DO NOT EDIT - changes will be overwritten
 //
@@ -291,16 +285,17 @@ function establishTenantContext(locals: unknown): void {
 // Contract: docs/content/architecture/sync-apply-contract.md
 
 import {
-  applySyncWritablePolicy,
+  prepareWriteInput,
   processSyncApplyBatch,
   type SyncApplyOp,
+  SyncApplyRejection,
   type SyncApplyTarget,
 } from '@happyvertical/smrt-core';
-import { isRuntimeModelEnabled } from '@happyvertical/smrt-core';
-import { json } from '@sveltejs/kit';
+import { apiPrincipalFromLocals, authorize, enforceRouteLimits, applyUpdateInput, assertCreateInput, assertUpdateInput, getRequestTenantContext as getCurrentTenant, isRuntimeModelEnabled, ObjectRegistry, runInRequestTenancy } from '@happyvertical/smrt-core';
+import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 ${collectionAccessImports}
-${tenantHelper}
+
 interface SyncTargetConfig {
   /** Manifest registry key (may be package-qualified), as CRUD routes use. */
   registryKey: string;
@@ -308,65 +303,52 @@ interface SyncTargetConfig {
   /** \`<collection>\` prefix of the required \`<collection>.<op>\` permission. */
   permissionCollection: string;
   ops: SyncApplyOp[];
-  readonlyFields: string[];
-  writableAllowlist: string[] | null;
   publicAccess: boolean | 'read';
+  /** \`api.principalContext\`: a write needs a complete principal. */
+  principalContext: boolean;
+  /** \`tenantScoped.allowSuperAdminBypass\`: a verified bypass stands in for the permission. */
+  allowSuperAdminBypass: boolean;
+  /** snake_case columns recording a row's tenant (the write-body check). */
+  tenantColumns: string[];
 }
 
 // One entry per syncable model, keyed by the collection route segment its
 // generated CRUD routes use.
 const SYNC_TARGETS: Record<string, SyncTargetConfig> = ${serializeTargets(targets)};
-
-// Fail-closed authorization (#1540): sync mutations require an authenticated
-// principal on \`locals\` unless the target model is \`api: { public: true }\`.
-function hasAuthenticatedPrincipal(locals: unknown): boolean {
-  if (!locals || typeof locals !== 'object') return false;
-  const l = locals as Record<string, unknown>;
-  const isResolvedPrincipal = (v: unknown) =>
-    typeof v === 'object' && v !== null;
-  return (
-    isResolvedPrincipal(l.user) ||
-    isResolvedPrincipal(l.session) ||
-    l.smrtAuth === true
-  );
+${scopeConstant}
+${generateRoutePrincipalHelper()}
+// One shared decision per item (#5195): sign-in, the \`<collection>.<op>\`
+// permission and the tenant the payload names, as REST decides them.
+function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp, body?: unknown) {
+  return authorize({
+    principal: routePrincipal(locals),
+    op,
+    permissionCollection: target.permissionCollection,
+    publicAccess: target.publicAccess,
+    allowSuperAdminBypass: target.allowSuperAdminBypass,
+    tenantColumns: new Set(target.tenantColumns),
+    ...(body === undefined ? {} : { body }),
+  });
 }
 
-function readRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object'
-    ? (value as Record<string, unknown>)
-    : {};
+// Route limits (#5198), as REST applies them before \`onRequest\`.
+function routeRateLimit(locals: unknown, request: Request, clientAddress: () => string): Response | undefined {
+  const principal = routePrincipal(locals);
+  let address: string | null = null;
+  try { address = clientAddress(); } catch { /* no peer address: the limiter falls back */ }
+  return enforceRouteLimits({
+    request,
+    clientAddress: address,
+    tenantId: principal.tenantId,
+    userId: principal.userId ?? null,
+    callerKind: principal.callerKind ?? null,
+  });
 }
 
-function hasGrantedPermission(value: unknown, permission: string): boolean {
-  if (Array.isArray(value)) return value.includes(permission);
-  if (value instanceof Set) return value.has(permission);
-  return false;
-}
+export const POST: RequestHandler = async ({ locals, request, getClientAddress }) => {
+  const limited = routeRateLimit(locals, request, getClientAddress);
+  if (limited) return limited;
 
-// Fail-closed operation permission (#2977, #3011): each applied op requires
-// the same \`<collection>.<op>\` permission the mirrored generated write route
-// enforces, read from the principal's session permission snapshot. A missing
-// snapshot denies; only an explicit tenancy super-admin bypass skips it.
-function hasOperationPermission(
-  locals: unknown,
-  permissionCollection: string,
-  op: SyncApplyOp,
-): boolean {
-  const l = readRecord(locals);
-  const tenantContext = readRecord(l.tenantContext);
-  if (tenantContext.superAdminBypass === true) return true;
-  const permission = \`\${permissionCollection}.\${op}\`;
-  return (
-    hasGrantedPermission(l.permissions, permission) ||
-    hasGrantedPermission(l.permissionSet, permission) ||
-    hasGrantedPermission(l.smrtPermissions, permission) ||
-    hasGrantedPermission(tenantContext.permissions, permission)
-  );
-}
-
-export const POST: RequestHandler = async ({ locals, request }) => {
-  const authenticated = hasAuthenticatedPrincipal(locals);
-${anyTenantScoped ? '  establishTenantContext(locals);\n' : ''}
   let body: unknown;
   try {
     body = await request.json();
@@ -381,10 +363,6 @@ ${anyTenantScoped ? '  establishTenantContext(locals);\n' : ''}
     resolveTarget: async (segment: string): Promise<SyncApplyTarget | null> => {
       const target = SYNC_TARGETS[segment];
       if (!target) return null;
-      const context = locals as { tenantId?: unknown; tenantContext?: unknown };
-      const nested = context.tenantContext && typeof context.tenantContext === 'object' ? context.tenantContext as Record<string, unknown> : {};
-      const tenant = context.tenantId ?? nested.tenantId;
-      if (!isRuntimeModelEnabled({ qualifiedName: target.registryKey, replacedQualifiedNames: target.replacedQualifiedNames }, { surface: 'rest', locals, tenantId: typeof tenant === 'string' ? tenant : undefined })) return null;
       // The verbatim manifest key, exactly as the generated CRUD routes pass
       // it — package-qualified keys stay qualified so same-simple-name
       // classes across packages resolve unambiguously.
@@ -392,10 +370,34 @@ ${anyTenantScoped ? '  establishTenantContext(locals);\n' : ''}
       return {
         objectName: target.registryKey,
         collection,
+        // After the item was authorized, as on the CRUD routes: a model the
+        // runtime exposure gate closes for the request's tenant is unknown.
+        // Each item then runs inside the tenancy its model has now (#5375),
+        // whatever the manifest declared: the actor from \`locals\` (or the
+        // tenant the host entered), a write gate, and the decision bound for
+        // the item's lookup and write. A refusal rejects the item.
+        run: async (op, apply) => {
+          if (!isRuntimeModelEnabled({ qualifiedName: target.registryKey, replacedQualifiedNames: target.replacedQualifiedNames }, { surface: 'rest', locals, tenantId: requestTenantOf(locals) })) {
+            throw new SyncApplyRejection('unknown_object');
+          }
+          return runInRequestTenancy(
+            { model: target.registryKey, operation: op, locals, requirePrincipal: target.principalContext${modelScope ? ', modelScope: SYNC_MODEL_SCOPE' : ''} },
+            () => apply(),
+          );
+        },
+        // A payload is checked against the row before replay or staleness.
+        assertUpdate: (row, data) => assertUpdateInput(row, data, target.registryKey),
+        assertCreate: (data) => assertCreateInput(target.registryKey, data, collection),
+        // A sync create writes the target's own type: on an STI target a
+        // payload selecting another type is rejected, never written as this one.
+        acceptsCreateType: (payload: Record<string, unknown>) =>
+          ObjectRegistry.getTableStrategy(target.registryKey) !== 'sti' ||
+          ['createType', '_meta_type'].every((selector) => payload[selector] === undefined || payload[selector] === target.registryKey),
         mutate: async (row, op, data) => {
           await collection.withAuditMutation(row as import('@happyvertical/smrt-core').SmrtObject, op === 'update' ? 'updated' : 'deleted', async (bound) => {
             if (op === 'update') {
-              Object.assign(bound, data);
+              // A payload sets declared fields and settable accessors only.
+              applyUpdateInput(bound, data, target.registryKey);
               await bound.save();
             } else {
               await bound.delete({ expectedUpdatedAt: bound.updated_at ?? undefined });
@@ -404,19 +406,19 @@ ${anyTenantScoped ? '  establishTenantContext(locals);\n' : ''}
         },
         isOpAllowed: (op: SyncApplyOp) => target.ops.includes(op),
         authorize: (op: SyncApplyOp) => {
-          // \`public: true\` keeps its unauthenticated write semantics, as on
-          // the generated CRUD routes.
-          if (target.publicAccess === true) return 'ok' as const;
-          if (!authenticated) return 'auth_required' as const;
-          return hasOperationPermission(locals, target.permissionCollection, op)
-            ? ('ok' as const)
-            : ('forbidden' as const);
+          const decision = decideItem(locals, target, op);
+          if (decision.allow) return 'ok' as const;
+          return decision.status === 401 ? ('auth_required' as const) : ('forbidden' as const);
         },
-        prepare: (payload: Record<string, unknown>) =>
-          applySyncWritablePolicy(payload, {
-            readonlyFields: target.readonlyFields,
-            writableAllowlist: target.writableAllowlist,
-          }),
+        // The write-input rule of the CRUD routes: server-managed keys and
+        // service options are skipped, and a field the caller may not write
+        // is refused when the payload would change the stored value.
+        // A payload naming another tenant is refused for that item.
+        prepare: (payload: Record<string, unknown>, stored) => {
+          const decision = decideItem(locals, target, stored ? 'update' : 'create', payload);
+          if (!decision.allow) throw new SyncApplyRejection('forbidden');
+          return prepareWriteInput(target.registryKey, payload, stored, getPublicJsonOptions(locals));
+        },
       };
     },
   });
@@ -427,15 +429,18 @@ ${anyTenantScoped ? '  establishTenantContext(locals);\n' : ''}
 }
 
 /**
- * Generate `{routesDir}/sync/apply/+server.ts` for the manifest's syncable
- * models. Returns true when a route was written. Skips generation (with a
- * warning) if a non-generated file already occupies the path, and writes
- * nothing when the manifest has no syncable models.
+ * Plan `{routesDir}/sync/apply/+server.ts` for the manifest's syncable
+ * models. Returns true when a route was emitted into `plan`, and emits
+ * nothing when the manifest has no syncable models. The route yields: when it
+ * is the only claimant of its path and an application `+server.ts` or
+ * `+server.js` occupies it, the preflight leaves that handler in place (with
+ * a warning) and nothing is written.
  */
 export function generateSyncApplyRoute(
   projectRoot: string,
   manifest: SmartObjectManifest,
   options: SvelteKitOptions,
+  plan: RouteFilePlan,
 ): boolean {
   const targets = collectSyncApplyTargets(manifest);
   if (targets.length === 0) {
@@ -443,32 +448,27 @@ export function generateSyncApplyRoute(
   }
 
   const routeDir = join(projectRoot, options.routesDir, 'sync', 'apply');
-  const routePath = join(routeDir, '+server.ts');
-
-  if (existsSync(routePath)) {
-    const existing = readFileSync(routePath, 'utf-8');
-    if (!existing.startsWith(AUTO_GENERATED_ROUTE_HEADER)) {
+  plan.emit({
+    root: join(projectRoot, options.routesDir),
+    routeDir,
+    content: applyRouteCors(
+      applyRouteMetering(
+        generateSyncApplyRouteTemplate(
+          targets,
+          generateCollectionAccessImports(projectRoot, routeDir, options, [
+            'getCollection',
+          ]),
+          syncModelScope(manifest),
+        ),
+      ),
+      options.cors,
+    ),
+    label: 'sync/apply',
+    policy: 'yield',
+    onYield: (routePath) =>
       console.warn(
         `[smrt] Skipping sync-apply route - ${routePath} exists and is not generated`,
-      );
-      return false;
-    }
-  }
-
-  if (!existsSync(routeDir)) {
-    mkdirSync(routeDir, { recursive: true });
-  }
-
-  writeFileSync(
-    routePath,
-    generateSyncApplyRouteTemplate(
-      targets,
-      generateCollectionAccessImports(projectRoot, routeDir, options, [
-        'getCollection',
-      ]),
-    ),
-    'utf-8',
-  );
-  console.log(`[smrt] Generated: ${routePath}`);
+      ),
+  });
   return true;
 }

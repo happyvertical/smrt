@@ -141,7 +141,30 @@ export interface CollectionInterceptor {
   priority?: number;
 
   /**
+   * Called whenever a collection is about to read or write (every collection
+   * operation starts by checking its storage). Lets a policy learn which
+   * database a class is stored in, for example to filter reads on a process
+   * that has not been told about it yet.
+   * @param className - Name of the collection's item class
+   * @param collection - The database and options the collection uses
+   * @param context - Operation context
+   */
+  onCollectionReady?(
+    className: string,
+    collection: { db: unknown; options: unknown },
+    context: InterceptorContext,
+  ): void | Promise<void>;
+
+  /**
    * Called before list() operations
+   *
+   * `options.where` holds the caller's keys as written, before the collection
+   * resolves them to columns: `ownerId`, `owner_id` and `ownerId =` are three
+   * keys for one column. To decide whether a column is already filtered,
+   * compare `resolveWhereKey(key).column`, never the literal key. A predicate
+   * added here cannot be replaced by another spelling: the collection refuses
+   * a record whose keys resolve to the same column and operator.
+   *
    * @param className - Name of the class being listed
    * @param options - List options (where, orderBy, limit, select, etc.)
    * @param context - Operation context
@@ -168,6 +191,10 @@ export interface CollectionInterceptor {
 
   /**
    * Called before get() operations
+   *
+   * An object filter holds caller keys as written; see {@link beforeList} for
+   * how to compare them.
+   *
    * @param className - Name of the class
    * @param filter - ID, slug, or filter object
    * @param context - Operation context
@@ -467,6 +494,22 @@ export class GlobalInterceptors {
     }
 
     return result;
+  }
+
+  /**
+   * Execute onCollectionReady interceptors
+   * @internal Called by SmrtCollection.ensureStorageReady()
+   */
+  static async executeCollectionReady(
+    className: string,
+    collection: { db: unknown; options: unknown },
+    context: InterceptorContext,
+  ): Promise<void> {
+    for (const interceptor of this.interceptors) {
+      if (interceptor.onCollectionReady) {
+        await interceptor.onCollectionReady(className, collection, context);
+      }
+    }
   }
 
   /**

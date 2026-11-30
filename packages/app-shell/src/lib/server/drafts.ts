@@ -1,18 +1,19 @@
-// The draft lifecycle: start, describe, preview, publish, discard.
+// The working-copy lifecycle: start, describe, preview, publish, discard.
 //
-// One draft at a time. The draft is a second app host over a COPY of the live
-// data (engine: `forkDraft`); live keeps serving records but its structure is
-// FROZEN while the draft is open (frozen again after every restart, in
-// host.ts). Publishing replays the draft's changes onto live and is ALWAYS an
-// Approval pinned to the preview's digest; discarding is a direct owner action
-// from the UI and an Approval when a tool asks. All lifecycle changes run one
-// at a time (`exclusive`), so a start cannot race a publish or a discard.
+// Owners never see this as "a draft" (#5178): `changes.ts` owns the batch of
+// changes waiting and uses this module as the private copy beneath it. One
+// copy at a time. It is a second app host over a COPY of the live data
+// (engine: `forkDraft`); live keeps serving records but its structure is
+// FROZEN while it is open (frozen again after every restart, in host.ts).
+// Publishing replays the copy's changes onto live and happens only through the
+// owner's Apply (an `apply-batch` Approval pinned to the preview's digest,
+// approvals.ts). All lifecycle changes run one at a time (`exclusive`), so a
+// start cannot race a publish or a discard.
 
 import { existsSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import {
   type AppHost,
-  discardDraftDirectory,
   EngineError,
   type PublishPreview as EnginePublishPreview,
   type PublishResult,
@@ -22,25 +23,27 @@ import { versionSummary } from '../ui/command-summary.ts';
 import type { ReportChange } from '../ui/reports.ts';
 import { reportChanges } from '../ui/reports.ts';
 import type { FieldDef } from '../ui/types.ts';
-import {
-  type ApprovalAction,
-  type PendingApproval,
-  requestApproval,
-} from './approvals.ts';
 import { publish } from './events.ts';
 import {
-  DRAFT_DIRNAME,
   type DraftSlot,
-  dataRoot,
+  discardStaleDraft,
+  getAppTenantId,
+  getDraftDir,
   getDraftSlot,
   getHost,
   getLiveStore,
   getShellDb,
+  getStorePin,
   hostFor,
   setDraftSlot,
   wireHostEvents,
+  withAppLease,
+  withDraftConnections,
+  withDraftRows,
 } from './host.ts';
+import { type Principal, principalFor } from './owner.ts';
 import type { Target } from './target.ts';
+import { createTenantQueue } from './tenant-queue.ts';
 import { DraftVersionStore } from './version-store.ts';
 
 /** What the UI and tools see of the open draft. */
@@ -77,14 +80,11 @@ export type DraftPublishResult = Omit<PublishResult, 'snapshot'> & {
   draft: string;
 };
 
-let tail: Promise<unknown> = Promise.resolve();
-
-/** Run lifecycle work one at a time. */
-function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const run = tail.then(fn, fn);
-  tail = run.catch(() => {});
-  return run;
-}
+/** Run lifecycle work one at a time per tenant. */
+const queue = createTenantQueue();
+// ...and the app stays open until the workflow is done (see `withAppLease`).
+const exclusive = <T>(fn: () => Promise<T>): Promise<T> =>
+  queue(() => withAppLease(fn));
 
 function clean(name: unknown): string {
   const text =
@@ -108,6 +108,7 @@ function realOf(path: string): string {
 
 /** Why the open draft cannot be published, or null. */
 function unpublishable(slot: DraftSlot, live: AppHost): string | null {
+  if (slot.hold) return slot.hold;
   if (!slot.host) return slot.problem ?? 'the draft copy is not open';
   const marker = slot.host.draft;
   if (!marker) return 'the draft copy is not marked as a draft';
@@ -152,8 +153,26 @@ export async function draftInfo(): Promise<DraftInfo | null> {
   };
 }
 
-/** Start a draft. Live structure is frozen from here until it is published or discarded. */
-export function startDraft(name: unknown, ownerId: string): Promise<DraftInfo> {
+/** What a fork step is given: the new copy's row id, directory and (empty) version store. */
+export interface DraftForkContext {
+  id: string;
+  dir: string;
+  store: DraftVersionStore;
+  live: AppHost;
+}
+
+/**
+ * Start a working copy with `fork` making the host (a plain `forkDraft`, or a
+ * rebuild that replays commands). Live structure is frozen from here until it
+ * is published or discarded.
+ */
+export function startDraftWith(
+  fork: (ctx: DraftForkContext) => Promise<AppHost>,
+  name: unknown,
+  ownerId: string,
+  beforeFork?: (id: string) => Promise<void>,
+  hold?: string,
+): Promise<DraftInfo> {
   return exclusive(async () => {
     const live = await getHost();
     const open = await getDraftSlot();
@@ -162,11 +181,15 @@ export function startDraft(name: unknown, ownerId: string): Promise<DraftInfo> {
         `a draft is already open ("${open.name}"); publish or discard it first`,
         'refused',
       );
+    // A draft forks live, so live is repaired first (it is not frozen yet).
+    await live.repairLegacyImport().catch(() => 0);
     const db = await getShellDb();
-    const dir = join(await dataRoot(), DRAFT_DIRNAME);
+    const dir = await getDraftDir();
+    const tenantId = await getAppTenantId();
+    const pin = await getStorePin();
     // A leftover copy no row refers to (host.ts removes these at start): the
     // engine only removes a directory that is one of its own drafts.
-    if (existsSync(dir)) discardDraftDirectory(dir);
+    if (existsSync(dir)) await discardStaleDraft(dir, live);
     const drafts = await AppDraftCollection.create({ db });
     const row = await drafts.create({
       name: clean(name),
@@ -181,31 +204,59 @@ export function startDraft(name: unknown, ownerId: string): Promise<DraftInfo> {
     live.setFrozen(true);
     let host: AppHost | null = null;
     try {
-      host = await live.forkDraft(dir, {
-        store: new DraftVersionStore(db, id),
-      });
+      await beforeFork?.(id);
+      host = await withDraftConnections(() =>
+        fork({
+          id,
+          dir,
+          live,
+          store: new DraftVersionStore(db, id, pin),
+        }),
+      );
       // The draft's store moved the row's pointer: re-read it before updating.
-      const fresh = (await drafts.get(id)) ?? row;
-      fresh.status = 'open';
-      fresh.baseVersion = host.draft?.baseVersion ?? live.version;
-      await fresh.save();
+      const base = host.draft?.baseVersion ?? live.version;
+      await withDraftRows(live, async (coll) => {
+        const fresh = (await coll.get(id)) ?? row;
+        fresh.status = 'open';
+        fresh.baseVersion = base;
+        await fresh.save();
+      });
     } catch (e) {
       live.setFrozen(false);
       if (host) await host.discard().catch(() => {});
-      const failed = await drafts.get(id).catch(() => null);
-      if (failed) {
-        failed.status = 'discarded';
-        failed.note = 'the start failed';
-        failed.endedAt = new Date().toISOString();
-        await failed.save().catch(() => {});
-      }
+      await withDraftRows(live, async (coll) => {
+        const failed = await coll.get(id).catch(() => null);
+        if (failed) {
+          failed.status = 'discarded';
+          failed.note = 'the start failed';
+          failed.endedAt = new Date().toISOString();
+          await failed.save();
+        }
+      }).catch(() => {});
       throw e;
     }
-    wireHostEvents(host, 'draft');
-    setDraftSlot({ id, name: row.name, dir, host, problem: null });
+    wireHostEvents(host, 'draft', tenantId);
+    setDraftSlot({ id, name: row.name, dir, host, problem: null, hold });
     publish({ type: 'draft', status: 'started', id, name: row.name });
     return (await draftInfo()) as DraftInfo;
   });
+}
+
+/** Start an empty working copy (a plain fork of live). */
+export function startDraft(
+  name: unknown,
+  owner: Principal,
+  beforeFork?: (id: string) => Promise<void>,
+  hold?: string,
+): Promise<DraftInfo> {
+  return startDraftWith(
+    ({ dir, store, live }) =>
+      live.forkDraft(principalFor(owner, live.def), dir, { store }),
+    name,
+    owner.id,
+    beforeFork,
+    hold,
+  );
 }
 
 async function usableSlot(): Promise<{
@@ -287,43 +338,9 @@ export async function previewDraft(): Promise<{
 }
 
 /**
- * Ask to publish: ALWAYS an Approval, pinned to the digest of a preview taken
- * now. `expect`, when given, is the digest the person reviewed: a draft that
- * changed since is refused (review it again), not published.
- */
-export async function requestPublish(
-  expect: unknown,
-  requestedBy: string,
-): Promise<PendingApproval> {
-  if (expect !== undefined && expect !== null && typeof expect !== 'string')
-    throw new EngineError('expect must be the digest of a preview', 'invalid');
-  const { draft, preview } = await previewDraft();
-  if (expect && expect !== preview.digest)
-    throw new EngineError(
-      'the draft changed since it was reviewed; review it again',
-      'refused',
-    );
-  const action: ApprovalAction = {
-    kind: 'publish-draft',
-    draftId: draft.id,
-    draftName: draft.name,
-    digest: preview.digest,
-  };
-  const n = preview.versions.length;
-  return requestApproval(
-    action,
-    {
-      summary: `Publish draft "${draft.name}": ${n} change${n === 1 ? '' : 's'} become live`,
-      risky: true,
-      preview: { draft: draft.name, ...preview } as Record<string, unknown>,
-    },
-    requestedBy,
-  );
-}
-
-/**
- * Apply an APPROVED publish. Called only from approvals.ts, which passes the
- * engine call (it owns the `approved` flag). Refuses if this is not the open
+ * Apply an APPROVED publish. Called only from changes.ts, whose Apply is
+ * reached through approvals.ts, which passes the engine call (it owns the
+ * `approved` flag). Refuses if this is not the open
  * draft any more, or if the draft is not exactly what the approval was pinned
  * to (the engine compares the digest against the chain as it is now).
  */
@@ -366,6 +383,7 @@ export function publishApproved(
       );
     }
     live.setFrozen(false);
+    await live.repairLegacyImport().catch(() => 0);
     publish({
       type: 'draft',
       status: 'published',
@@ -379,7 +397,14 @@ export function publishApproved(
 }
 
 /** Discard the open draft now: closes it, deletes its copy, thaws live. Owner's direct action. */
-export function discardNow(expectId?: string): Promise<{ discarded: string }> {
+export function discardNow(
+  expectId?: string,
+  options: {
+    expectEmpty?: boolean;
+    /** Rebuilding the same changes: no `discarded` event, and live stays frozen. */
+    rebuilding?: boolean;
+  } = {},
+): Promise<{ discarded: string }> {
   return exclusive(async () => {
     const live = await getHost();
     const slot = await getDraftSlot();
@@ -389,19 +414,27 @@ export function discardNow(expectId?: string): Promise<{ discarded: string }> {
         'this is not the draft that was asked about',
         'refused',
       );
-    if (slot.host) await slot.host.discard();
-    else if (existsSync(slot.dir)) discardDraftDirectory(slot.dir);
-    const row = await (
-      await AppDraftCollection.create({ db: await getShellDb() })
-    ).get(slot.id);
-    if (row) {
-      row.status = 'discarded';
-      row.note = 'discarded';
-      row.endedAt = new Date().toISOString();
-      await row.save();
-    }
+    // A change that landed after the caller's own check keeps the draft. The
+    // empty check and the close run together on the draft host's change queue,
+    // the same one edits use, so an edit cannot land between them (#5122).
+    if (options.expectEmpty) {
+      if (!slot.host || !(await slot.host.discardIfEmpty()))
+        throw new EngineError('this draft has changes', 'refused');
+    } else if (slot.host) await slot.host.discard();
+    else if (existsSync(slot.dir)) await discardStaleDraft(slot.dir, live);
+    await withDraftRows(live, async (coll) => {
+      const row = await coll.get(slot.id);
+      if (row) {
+        row.status = 'discarded';
+        row.note = options.rebuilding ? 'rebuilt' : 'discarded';
+        row.endedAt = new Date().toISOString();
+        await row.save();
+      }
+    });
     setDraftSlot(null);
+    if (options.rebuilding) return { discarded: slot.name };
     live.setFrozen(false);
+    await live.repairLegacyImport().catch(() => 0);
     publish({
       type: 'draft',
       status: 'discarded',
@@ -412,25 +445,30 @@ export function discardNow(expectId?: string): Promise<{ discarded: string }> {
   });
 }
 
-/** Ask to discard (a tool's way): an Approval. */
-export async function requestDiscard(
-  requestedBy: string,
-): Promise<PendingApproval> {
-  const draft = await draftInfo();
-  if (!draft) throw new EngineError('there is no draft open', 'not_found');
-  return requestApproval(
-    { kind: 'discard-draft', draftId: draft.id, draftName: draft.name },
-    {
-      summary: `Discard draft "${draft.name}" and everything built in it`,
-      risky: true,
-      preview: {
-        draft: draft.name,
-        changes: draft.changes,
-        note: 'The draft is thrown away. The live app is not changed.',
-      },
-    },
-    requestedBy,
-  );
+/**
+ * Close the open draft only when it is provably unused: no hold, an open copy
+ * and an empty change chain. A draft with changes, or one that cannot be read,
+ * stays. Lets an import take over a draft the owner never used.
+ */
+export async function discardIfUnused(): Promise<boolean> {
+  const slot = await getDraftSlot();
+  if (!slot || slot.hold || !slot.host) return false;
+  try {
+    if ((await slot.host.draftChain()).versions.length > 0) return false;
+  } catch {
+    return false;
+  }
+  try {
+    await discardNow(slot.id, { expectEmpty: true });
+  } catch (error) {
+    const current = await getDraftSlot();
+    if (current?.id === slot.id) {
+      if (error instanceof EngineError && error.code === 'refused')
+        return false;
+      throw error;
+    }
+  }
+  return true;
 }
 
 /**
@@ -439,8 +477,8 @@ export async function requestDiscard(
  * copy is described, so a view of live can show the draft strip); `frozen` is
  * whether THIS copy's structure is frozen.
  */
-export async function describeCopy(target: Target) {
-  const host = await hostFor(target);
+export async function describeCopy(target: Target, using?: AppHost) {
+  const host = using ?? (await hostFor(target));
   return {
     mode: target,
     draft: await draftInfo(),

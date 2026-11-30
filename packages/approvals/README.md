@@ -54,8 +54,13 @@ const opened = await approvals.requestApproval(author, {
 });
 
 // Only a human of the same tenant holding the
-// kind's permission, may decide, once.
-await approvals.decide(editor, opened.request.id, { decision: 'approve' });
+// kind's permission, may decide, once. Name the revision the editor reviewed
+// (required on kinds with `allowRevisedApproval`, which also accept
+// `revisedSubjectRevisionHash` for edit-then-approve).
+await approvals.decide(editor, opened.request.id, {
+  decision: 'approve',
+  expectedSubjectRevisionHash: revisionHash(post),
+});
 
 // The consumer presents the revision it is about to act on.
 const used = await approvals.consume(publisher, opened.request.id, revisionHash(post));
@@ -101,6 +106,14 @@ consumption after the deadline are refused even before the sweep runs.
   a hand-written `ApprovalEvent`) is refused at the model layer. `consume` also refuses an approval its event
   ledger does not back (`unbacked_approval`).
 
+## Gating MCP tool calls
+
+`createApprovalMcpGate({ service })` is the `approvals` adapter for
+`@happyvertical/smrt-app-mcp` `confirmTools`. The calling agent or token is only
+ever a requester and consumer (it is mapped to a principal with no permissions);
+a human other than the requester decides, and the retried call consumes the
+approval. See the app-mcp README, "Person-approved gated calls".
+
 ## Permissions
 
 | Slug | Grants |
@@ -108,6 +121,7 @@ consumption after the deadline are refused even before the sweep runs.
 | per-kind slug | Deciding requests of that kind. |
 | `approvals.cancel-any` | Cancelling someone else's pending request. |
 | `approvals.manage-policy` | Writing tenant policy (humans only). |
+| `approvals.approve-mcp-tool` | Deciding approvals of gated MCP tool calls (humans only). |
 
 ## Development
 

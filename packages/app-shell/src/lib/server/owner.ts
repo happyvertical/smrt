@@ -1,7 +1,8 @@
 // Who may do what, in one place. The shell has exactly one person: the owner.
 // Every builder operation, approval decision and route requires the owner's
 // session; the engine's `approved` flag is reachable only from
-// `Approval.decide` (see approvals.ts).
+// `Approval.decide` and the owner's own review-page Publish (`publishOwnDraft`;
+// see approvals.ts).
 //
 // Owner = an ACTIVE membership holding the built-in system `owner` role in the
 // principal's tenant, looked up in shell.db on every check (no claim in a
@@ -17,7 +18,24 @@ import {
   MembershipStatus,
   RoleCollection,
 } from '@happyvertical/smrt-users';
+import {
+  type AppDefinition,
+  appPermissionSlugs,
+  type EnginePrincipal,
+  enginePrincipal,
+  OWNER_SLUG,
+} from '../../engine/index.ts';
+import { ModelAccessGrantCollection } from '../objects/ModelAccessGrant.ts';
 import { getShellDb } from './host.ts';
+import {
+  type AccessAction,
+  finalGuestSlugs,
+  finalStaffSlugs,
+  isAccessAction,
+  sharedTableModels,
+  slugsFor,
+} from './model-access.ts';
+import { ShellVersionStore } from './version-store.ts';
 
 export interface Principal {
   id: string;
@@ -65,7 +83,11 @@ export async function isOwner(
 ): Promise<boolean> {
   if (!principal?.id || !principal.tenantId) return false;
   try {
-    return await (override ?? ownerFromDatabase)(principal);
+    // Inside the principal's own tenant: the hosted app hands out its
+    // database only within a tenant's context (see `getShellDb`).
+    return await (override ?? ((p) => runAs(p, () => ownerFromDatabase(p))))(
+      principal,
+    );
   } catch {
     return false; // fail closed
   }
@@ -129,4 +151,206 @@ export function runAs<T>(
     },
     fn,
   );
+}
+
+/**
+ * The engine principal of a VERIFIED owner (#5188): their tenant and user, and
+ * every permission of the app's definition (the owner holds all of them). Built
+ * only from a `Principal` that `requireOwner` or `ownerOf` returned; nothing in
+ * a request body or header reaches it. Guests are not built here (no RLS yet).
+ */
+export function principalFor(
+  owner: Principal,
+  def: AppDefinition,
+): EnginePrincipal {
+  return enginePrincipal({
+    kind: 'user',
+    tenantId: owner.tenantId,
+    userId: owner.id,
+    permissions: [OWNER_SLUG, ...appPermissionSlugs(def)],
+  });
+}
+
+/** `principalFor` for the owner of the running async scope, against `host`'s current definition. */
+export async function callerFor(host: {
+  def: AppDefinition;
+}): Promise<EnginePrincipal> {
+  return principalFor(await assertOwner(), host.def);
+}
+
+/**
+ * The engine principal of a verified owner, for a caller that holds the
+ * verified `Principal` but no async scope (a builder call). The tenant is the
+ * principal's own, never the host's: a host of another tenant refuses it.
+ */
+export function authorCaller(
+  owner: Principal,
+  host: { def: AppDefinition },
+): EnginePrincipal {
+  return principalFor(owner, host.def);
+}
+
+/**
+ * The role slug of a STAFF member (#5197): an ACTIVE member of the principal's
+ * tenant who is not the owner (`admin`, `member`, `viewer` or a custom role
+ * are all plain staff). Null for the owner, for any membership that is not
+ * ACTIVE, for a missing membership or role, and for any failure (fail closed).
+ * Looked up in shell.db on every call.
+ */
+export async function staffRoleOf(
+  principal: Principal | null | undefined,
+): Promise<string | null> {
+  if (!principal?.id || !principal.tenantId) return null;
+  try {
+    if (await isOwner(principal)) return null;
+    return await runAs(principal, async () => {
+      const db = await getShellDb();
+      const memberships = await MembershipCollection.create({ db });
+      const membership = await memberships.findByUserAndTenant(
+        principal.id,
+        principal.tenantId,
+      );
+      if (
+        !membership ||
+        membership.status !== MembershipStatus.ACTIVE ||
+        !membership.roleId
+      )
+        return null;
+      const roles = await RoleCollection.create({ db });
+      const role = await roles.get(membership.roleId);
+      const slug = role?.slug;
+      return slug && slug !== DEFAULT_ROLE_SLUGS.OWNER ? slug : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The engine principal of a verified STAFF member (#5197): kind `user`, with
+ * exactly the slugs the owner's per-model grants allow (`read` is list, get,
+ * count; `create`; `update`), for models that still exist with the identity
+ * the grant was stamped with, capped to `read` for the `viewer` role. Never
+ * `_engine.owner`, never `delete` or a method slug. Empty permissions when the
+ * user is the owner (who is not staff), is not an ACTIVE member of `tenant`,
+ * or anything fails. Built only from a `Principal` taken from the session.
+ */
+export async function staffPrincipalFor(
+  user: Principal,
+  tenant: string,
+  def: AppDefinition,
+): Promise<EnginePrincipal> {
+  const permissions: string[] = [];
+  const role = user.tenantId === tenant ? await staffRoleOf(user) : null;
+  if (role !== null) {
+    try {
+      const { rows, stamps } = await runAs(user, async () => {
+        const db = await getShellDb();
+        return {
+          rows: await (await ModelAccessGrantCollection.create({ db })).list({
+            limit: 10000,
+          }),
+          stamps: (await new ShellVersionStore(db, tenant).modelStamps())
+            .stamps,
+        };
+      });
+      const shared = sharedTableModels(def);
+      const byModel = new Map<string, Set<AccessAction>>();
+      for (const row of rows) {
+        const model = row.modelName;
+        const action = row.action;
+        if (
+          row.tenantId !== tenant ||
+          !isAccessAction(action) ||
+          !Object.hasOwn(def.models, model) ||
+          shared.has(model) ||
+          row.modelStamp !== stamps.get(model) ||
+          (role === 'viewer' && action !== 'read')
+        )
+          continue;
+        const set = byModel.get(model) ?? new Set<AccessAction>();
+        set.add(action);
+        byModel.set(model, set);
+      }
+      // create and update return the record: without read they mean nothing
+      for (const [model, actions] of byModel)
+        if (actions.has('read'))
+          permissions.push(...slugsFor(def, model, actions));
+    } catch {
+      permissions.length = 0; // fail closed
+    }
+  }
+  return enginePrincipal({
+    kind: 'user',
+    tenantId: tenant,
+    userId: user.id,
+    permissions: finalStaffSlugs(def, permissions),
+  });
+}
+
+/**
+ * A guest caller verified by `admitShellGuest` (#5197 G1). Minted only through
+ * {@link mintVerifiedGuest} and tracked in a `WeakSet` so no route can forge
+ * one or pass arbitrary slugs into {@link guestPrincipalFor}.
+ */
+export interface VerifiedGuest {
+  readonly tenantId: string;
+  readonly version: number;
+  readonly modelStamps: ReadonlyMap<string, string>;
+  readonly slugs: readonly string[];
+  readonly createFields: ReadonlyMap<string, readonly string[]>;
+  readonly corsOrigin: string | null;
+}
+
+const verifiedGuests = new WeakSet<VerifiedGuest>();
+
+export function mintVerifiedGuest(input: {
+  tenantId: string;
+  version: number;
+  modelStamps: ReadonlyMap<string, string>;
+  slugs: Iterable<string>;
+  createFields: ReadonlyMap<string, readonly string[]>;
+  corsOrigin: string | null;
+}): VerifiedGuest {
+  const guest: VerifiedGuest = Object.freeze({
+    tenantId: input.tenantId,
+    version: input.version,
+    modelStamps: new Map(input.modelStamps),
+    slugs: Object.freeze([...input.slugs]),
+    createFields: new Map(input.createFields),
+    corsOrigin: input.corsOrigin,
+  });
+  verifiedGuests.add(guest);
+  return guest;
+}
+
+export function isVerifiedGuest(value: unknown): value is VerifiedGuest {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    verifiedGuests.has(value as VerifiedGuest) &&
+    Object.isFrozen(value)
+  );
+}
+
+/**
+ * The engine principal of a verified GUEST caller (#5197 G1): `kind: 'guest'`,
+ * `userId: null`, `authenticated: false`, bound to `hostVersion === guest.version`
+ * and narrowed by `finalGuestSlugs` (read and create slugs of non-shared,
+ * non-recipe models only; never `_engine.owner`, `update`, `delete` or a method slug).
+ */
+export function guestPrincipalFor(
+  guest: VerifiedGuest,
+  def: AppDefinition,
+  hostVersion: number,
+): EnginePrincipal {
+  if (!isVerifiedGuest(guest) || hostVersion !== guest.version)
+    throw new PolicyError(401, 'sign in first');
+  return enginePrincipal({
+    kind: 'guest',
+    tenantId: guest.tenantId,
+    userId: null,
+    permissions: finalGuestSlugs(def, guest.slugs),
+    expectedVersion: guest.version,
+  });
 }

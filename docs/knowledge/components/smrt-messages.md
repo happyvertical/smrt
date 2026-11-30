@@ -5,10 +5,10 @@ description: "Unified multi-channel messaging with STI-based hierarchies"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-09T12:20:01Z"
+  at: "2026-11-26T20:46:29Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:daecc7b8b53b9fa44d951b5204d887468c9b08a84b61fe91e467dae67a1202ad"
+source_revision: "sha256:d963ae21594550973e2ab9c3251ff044d668dd55aeed3e5246c907b6df0c4cde"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/package.json"
@@ -17,11 +17,20 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/AGENTS.md"
     title: "@happyvertical/smrt-messages packages/messages/AGENTS.md"
   - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/attachment-storage.md"
+    title: "@happyvertical/smrt-messages packages/messages/agents/attachment-storage.md"
+  - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/mail-search.md"
+    title: "@happyvertical/smrt-messages packages/messages/agents/mail-search.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/notification-outbox.md"
     title: "@happyvertical/smrt-messages packages/messages/agents/notification-outbox.md"
-  - id: "agents-3"
+  - id: "agents-5"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/profile-recipients.md"
     title: "@happyvertical/smrt-messages packages/messages/agents/profile-recipients.md"
+  - id: "agents-6"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/send-approval.md"
+    title: "@happyvertical/smrt-messages packages/messages/agents/send-approval.md"
 ---
 
 # @happyvertical/smrt-messages
@@ -36,12 +45,17 @@ sources:
 ## Documentation
 
 - `packages/messages/AGENTS.md`
+- `packages/messages/agents/attachment-storage.md`
+- `packages/messages/agents/mail-search.md`
 - `packages/messages/agents/notification-outbox.md`
 - `packages/messages/agents/profile-recipients.md`
+- `packages/messages/agents/send-approval.md`
 
 ## Framework dependencies
 
+- [smrt-approvals](/components/smrt-approvals.md)
 - [smrt-core](/components/smrt-core.md)
+- [smrt-jobs](/components/smrt-jobs.md)
 - [smrt-ledgers](/components/smrt-ledgers.md)
 - [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-secrets](/components/smrt-secrets.md)
@@ -64,6 +78,7 @@ sources:
 ## Exports
 
 - `.`
+- `./connect`
 - `./manifest`
 - `./manifest.json`
 - `./playground`
@@ -82,6 +97,8 @@ sources:
 - `AttachmentCollection` (collection `attachments`, extends `SmrtCollection`)
 - `Blacklist` (collection `blacklists`, extends `SmrtObject`)
 - `BlacklistCollection` (collection `blacklists`, extends `SmrtCollection`)
+- `Correspondent` (collection `correspondents`, extends `SmrtObject`)
+- `CorrespondentCollection` (collection `correspondents`, extends `SmrtCollection`)
 - `Email` (collection `messages`, extends `Message`, STI table)
 - `EmailAccount` (collection `accounts`, extends `Account`, STI table)
 - `EmailAccountCollection` (collection `accounts`, extends `AccountCollection`)

@@ -137,6 +137,9 @@ import {
   applyPostgresRuntimeTimeouts,
   resolveRuntimePoolDbid,
 } from './postgres-timeouts.js';
+import { UNBOUNDED_LIMIT_SQL } from './query-bounds.js';
+import { getClasses, getConstructorIndex } from './registry/shared-state.js';
+import type { SmrtObjectConstructor } from './registry/types.js';
 import { detectEngine } from './schema/ddl/index.js';
 import { SignalBus } from './signals/bus.js';
 import {
@@ -484,6 +487,11 @@ export interface SmrtClassOptions {
  * SMRT framework.
  */
 export class SmrtClass {
+  static {
+    Object.defineProperty(SmrtClass, Symbol.for('smrt.frameworkBase'), {
+      value: true,
+    });
+  }
   /**
    * AI client instance for interacting with AI models
    */
@@ -608,7 +616,12 @@ export class SmrtClass {
    */
   constructor(options: SmrtClassOptions = {}) {
     this.options = options;
-    this._className = this.constructor.name;
+    const indexedKey = getConstructorIndex().get(
+      this.constructor as SmrtObjectConstructor,
+    );
+    const registered = indexedKey ? getClasses().get(indexedKey) : undefined;
+    this._className =
+      options._className || registered?.name || this.constructor.name;
   }
 
   /**
@@ -2813,6 +2826,9 @@ export class SmrtClass {
     }
 
     if (options.offset !== undefined) {
+      if (options.limit === undefined) {
+        sql += UNBOUNDED_LIMIT_SQL;
+      }
       sql += ` OFFSET $${paramIndex++}`;
       params.push(options.offset);
     }

@@ -12,6 +12,647 @@ invariants, and the traps that apply before editing anything live in
 | MCP Server | `src/generators/mcp.ts` | Model Context Protocol tools |
 | Web collections | `src/vite-plugin/web-collections.ts` (selectors) + `generateWebModule` | `@happyvertical/smrt-virt-web` — one typed collection definition per API-exposed REST collection (#1761), consumed by `@happyvertical/smrt-web` |
 
+### Write bodies set fields only
+
+Every generated or request-facing write path filters the body through its
+writable policy before `collection.create(data)` or `applyUpdateInput(item, data)`.
+
+Runtime REST, the emitted SvelteKit create and update handlers, sync apply
+(runtime and the emitted sync route), the MCP servers (in-process and both
+emitted), the generated CLI and the assistant tool loop share one rule, `prepareWriteInput(model,
+data, stored?)` (`src/request-input.ts`, over `resolveWriteBody` in
+`src/write-input.ts`, #5195):
+
+- Server-managed keys (`SERVER_MANAGED_WRITE_KEYS`: `id`, `tenantId`, the
+  creation/update timestamps in both spellings, `_meta_type`, `_meta_data`),
+  every key for which `ObjectRegistry.isServiceOptionInput(model, key)` is
+  true (a service option key the model does not declare as a field, and
+  `options`), and a projected `displayLabel` are skipped and never compared.
+  A concurrent `updatedAt` change never refuses a write.
+- A protected field (read-only, including database-generated fields; outside
+  the model's `api.writable` allowlist; any other `_`-prefixed key) is
+  compared with the stored value:
+  - update (`stored` is the row the route already loaded; no second read):
+    a value that would persist identically is accepted and left out, so a
+    fetched record can be sent back as is; a different value is refused;
+  - create (no stored value): a non-null value is refused, null is left out.
+- A protected field the caller cannot read is never compared (the answer
+  would confirm a guess of a value their responses omit): naming it on an
+  update is refused with the same `VALIDATION_FIELD_NOT_WRITABLE`, whatever
+  its value. Not readable means absent from the stored row's own public
+  projection for the caller (`toPublicJSON({ permissions })`): a `sensitive`
+  field, a `readPermission` field the caller does not hold, a field the row's
+  class withholds. Each path passes the permissions its own responses are
+  projected with as `prepareWriteInput`'s fourth argument (REST and sync: the
+  request principal; emitted routes: `locals`; MCP: the server's
+  permissions; the assistant: the run's); omitted, none is held, so the
+  CLI refuses such a field too. Only a protected field the caller reads in
+  their own GET keeps the unchanged round trip. Tests:
+  `__tests__/fixtures/protected-field-writes.ts` (every transport),
+  `__tests__/protected-field-read-visibility.test.ts`.
+- An accessor named in the model's `api.writable` allowlist is declared
+  writable: it may change the columns it writes through to (commerce
+  `TaxCode.components` over `componentsJson`, `TaxSettings.taxRegistrations`
+  over `taxRegistrationsJson`), hidden columns included since such a write
+  always applies and confirms nothing. A direct write of the backing column
+  stays refused. A model with no allowlist gets the effect guard below.
+- A protected field is judged by the write's effect as well as by the keys the
+  body names: when a settable accessor not named in `api.writable` in the body (`tags` over a read-only
+  `tagsJson`) changes one, `assignUpdateInput` puts every declared field back
+  and refuses with the same 400 naming the backing field. A setter whose
+  effect leaves protected fields alone, or sets the value they hold, applies.
+  A protected field the caller cannot read is not compared at all (the
+  comparison would be the oracle again): `assignUpdateInput` traps any
+  assignment to it while the accessor runs, even an equal value, and refuses
+  with the 400 naming the accessor key, never the hidden field, so the answer
+  is the same for every value. A write-only setter over such a field (a
+  `password` setter hashing into a sensitive column) is therefore refused too
+  unless the model's `api.writable` names the accessor; otherwise set it
+  server-side. Without `read` options for the request none is held, so
+  every `readPermission` field counts as hidden here.
+  **Known limit (#5603): a setter that reads a hidden field.** The engine does
+  not proxy reads inside accessors, so `set label(v) { if (this.secretHash !==
+  v) this.secretHash = v; }` still lets an updater confirm the hidden value by
+  the accepted-versus-refused answer. Rule for model authors: a setter must
+  not read a field some callers cannot read (`@field({ sensitive: true })` or
+  `readPermission`); assign it unconditionally, or branch in a method no
+  caller-writable key reaches. `pnpm knowledge:check` enforces it as the
+  `setter-reads-hidden-field` error (scanner `lintSetterHiddenReads`):
+  syntactic, direct `this.f` reads only; aliases, dynamic keys, helper calls,
+  and parents in other files are not followed.
+  Tests: `__tests__/protected-field-alias.test.ts`,
+  `commerce/src/__tests__/tax-accessor-writes.test.ts`.
+- The refusal is `FieldNotWritableError`: code
+  `VALIDATION_FIELD_NOT_WRITABLE`, a typed 400 whose `details.field` names the
+  field (`TypedHttpFailure.details.field` in the HTTP body). Sync apply rejects
+  only that item, `invalid_payload`, with `details: { code, field }`; the rest
+  of the batch proceeds.
+- Equality (`sameStoredValue`) follows the field's declared type: `datetime`
+  by instant (a `Date` or any ISO spelling), `integer`/`decimal` by number
+  (numeric strings, bigints: PostgreSQL `numeric`/`int8`), `boolean` across
+  `true`/`1`/`"1"`/`"true"`, `json` by `jsonValuesEqual` (key order ignored,
+  JSON text decoded), null and undefined alike.
+- The policy of the route's model and of the stored row's own class both hold,
+  so an STI row written through its base keeps both.
+
+Every one of these paths calls `prepareWriteInput`, so a protected field sent
+back unchanged is accepted (when the caller can read it) and a changed one is
+refused: MCP reports it as a
+tool error (code `VALIDATION_FIELD_NOT_WRITABLE`, the field in its message),
+the CLI exits with the same message, and the assistant loop returns a failed
+tool invocation. The emitted MCP servers import it from
+`@happyvertical/smrt-core`; none keeps its own copy of the policy. A new write
+path should call `prepareWriteInput`. `applySyncWritablePolicy` remains only
+for advertising the writable fields in a tool's argument schema. The
+collection also enforces the service-option rule on construction (see [object-runtime.md](object-runtime.md), "Services never come
+from data").
+
+### An update sets declared fields and settable accessors
+
+No update path assigns a body with `Object.assign`. After its writable policy,
+each one calls `applyUpdateInput(instance, data, model)` (`src/request-input.ts`
+over the rule in `src/write-input.ts`): runtime REST update and sync apply,
+in-process MCP, both emitted MCP servers, the emitted SvelteKit `PUT` and sync
+route, the CLI `update` command (`packages/cli`) and the assistant tool loop
+(`packages/chat`). The structural sync processor uses the same rule for a host
+that supplies no `mutate` seam.
+
+- A key is assigned when it names a field the object's own class (or an
+  ancestor) declares, a write-through field, or an accessor with a setter on
+  the prototype chain or the instance. Models take derived input through
+  getter/setter pairs (`Contract.sellerTaxRegistrations`, `Content.assetIds`);
+  those keep working. `slug` and `context` are accessors of every object.
+- A key that names a method, an accessor without a setter, a member of
+  `Object.prototype` (`constructor`, `toString`, `__proto__`), or nothing the
+  model declares is refused: `WriteInputError`, code
+  `VALIDATION_UNKNOWN_FIELD`, a typed 400 whose message names the key. Sync
+  apply reports the item `rejected` / `invalid_payload`. Every key is checked
+  before the first is assigned.
+- The model is read from the instance's prototype, so an STI row loaded through
+  its base collection may set its own subtype's fields, and obeys its own
+  subtype's write policy too (`updateInputRulesFor().isProtected`): a key the
+  subtype marks read-only or leaves out of its `api.writable` allowlist is
+  compared with the stored value as above, on top of the route's policy.
+- `displayLabel` is skipped without an error on a model that projects one, so a
+  body read from the API can be sent back.
+- A class with no registered field at all (an unscanned inline class) is judged
+  by its instance's own plain properties.
+- Create input follows the same rule before the object is constructed:
+  `assertCreateInput(model, data)` (`src/request-input.ts`) runs after each
+  create path's writable policy (runtime REST, the emitted SvelteKit POST,
+  in-process and both emitted MCP servers, runtime and emitted sync, the CLI
+  and the assistant) and refuses a key that is not a declared field, a
+  write-through field or a settable accessor of the class (`VALIDATION_UNKNOWN_FIELD`,
+  sync `invalid_payload`). A constructor that copies its options would
+  otherwise install any request key on the instance. A model with no field
+  metadata is not checked. The smrt-dev-mcp class generator emits per-field
+  constructor assignments, never `Object.assign(this, options)`.
+- Sync apply builds an item's write body after loading its row
+  (`SyncApplyTarget.prepare(payload, stored)`, `stored` absent on a create)
+  and checks an update payload against that row
+  (`SyncApplyTarget.assertUpdate`) before it answers a replay or a stale
+  write, so an unknown key or a changed protected field is always
+  `invalid_payload`.
+
+Output: every transport finds the serialiser with `publicSerializerOf()` /
+`toPublicJSONValue()` (`src/public-json.ts`), which read `toPublicJSON` from
+the prototype chain. An own property of that name on an instance is never
+called and never hides the class's serialiser. A result that may hold models
+anywhere inside it (a custom action's result, a custom serialiser's
+envelope) goes through `toPublicResultValue()`, which projects every nested
+model too; the assistant tool loop uses it for every observation.
+
+Tests: `src/__tests__/update-input-fields.test.ts` executes all seven
+transports; `packages/cli/src/__tests__/cli-writable-policy.test.ts`;
+`packages/chat/src/tool-loop.test.ts`.
+
+### Host-resolved principal on runtime REST (#5195)
+
+**One decision** (`generators/route-authz.ts`, #5195). `authorize()` is the pure
+sign-in / `<collection>.<action>` / write-body tenant decision; `stripTenantFilters()`
+the read-filter rule; `apiPrincipalFromLocals()` derives the principal of a SvelteKit
+request from `locals`. Callers pass model policy in (no registry); super-admin bypass
+counts only with `allowSuperAdminBypass`.
+
+**One CORS policy** (`generators/cors.ts`, #5195). Pure functions on an origin and
+`{ allowedOrigins, allowCredentials }`: an origin is echoed only when it is
+listed verbatim (never `*`; a `*` entry is dropped), with `Vary: Origin`;
+`Access-Control-Allow-Credentials: true` only for an echoed origin and only
+with `allowCredentials`, so an empty list never carries credentials; a
+preflight (`corsPreflightResponse`, 200) answers with the allowed methods,
+headers and max-age; an existing `Vary` is extended, not replaced. With a
+non-empty allow-list every response (no Origin, disallowed, allowed; 304, error,
+preflight) carries `Vary: Origin`, so a shared cache never serves one origin's
+answer to another; only an allowed origin gets `Access-Control-Allow-Origin`
+and credentials. REST
+(`enableCors` + `allowedOrigins` + `allowCredentials`) and generated SvelteKit
+routes (`sveltekit.cors: { allowedOrigins, allowCredentials }`) both decide
+through it, so one origin gets identical headers on both. SvelteKit default is
+off: no CORS headers, same-origin only. `vite-plugin/route-cors.ts`
+(`applyRouteCors`) wraps each emitted method handler of the CRUD, custom
+action, `sync/apply`, `_changes` and `_events` routes (a thrown `error()`
+included) and adds `OPTIONS`, so `_events` gets the same `Vary: Origin`,
+preflight status and headers (also on its 401) as REST's `_events`.
+`sveltekit.eventsRoute.allowedOrigins` / `allowCredentials` still configure
+`_events` alone and win over `cors` there; with none of its own, `_events`
+inherits the `cors` allow-list, and `eventsRoute.allowedOrigins: []` keeps it
+same-origin only. The feed routes' sign-in is `authorize` on the `_feed`
+collection (401 `AUTHENTICATION_REQUIRED`), as REST's.
+
+**Parity contract** (#5195). The runtime REST handler and the emitted SvelteKit
+routes must answer the same request from the same caller identically: status,
+error code and message, body, CORS headers. `src/generators/route-parity.test.ts`
+enforces it. It scans fixture models (private, `api.public: 'read'`, `true`,
+super-admin opt-in), emits their routes with the real generator, sends one set of
+requests (CRUD, protected-field writes, `sync/apply` with mixed items, custom
+actions, CORS) from one set of principals to both paths over in-process SQLite,
+and fails on any difference. Differences that cannot be removed today are named
+in its `DIVERGENCES` list, each with a reason, and the list is closed both ways:
+a divergence that stops differing fails the test, and a new one fails it.
+Today: the list envelope (REST bare array, routes `{ items, count, limit,
+offset }`), the delete success answer (REST 204, routes 200 `{ success: true }`),
+the not-found message, item-scope and multi-segment custom actions (routes
+only), and `allowCrossTenant` principals (REST only; `locals` has no marker).
+Change an answer on one path and the test names the case; change both on
+purpose and update the test with them. The harness is
+`src/__tests__/fixtures/route-parity-harness.ts`.
+
+`APIConfig.resolvePrincipal(req)` returns the request's
+`APIRequestPrincipal` (`{ tenantId, allowCrossTenant, authenticated, userId?,
+permissions?, callerKind?, superAdminBypass? }`) or `null` (anonymous). The
+host decides it; nothing in the request changes it. `handleRequest` calls it
+once per request, before custom routes and before `authMiddleware`, with the
+request as received, and passes the result (`ResolvedRequestPrincipal`,
+`generators/request-principal.ts`) explicitly to every check: CRUD, custom
+actions, each `sync/apply` item, subtype re-checks, `_changes`, `_events`,
+`_inference` and `_preflight`. Rebuilt requests (sync items, subtype checks)
+never resolve it again. Every check is the shared decision of
+`generators/route-authz.ts` (`authorize`, `stripTenantFilters`), called by
+`APIGenerator.decide` with the model's policy read from the registry; it
+applies only with `resolvePrincipal`, since the fixed `APIContext` principal
+carries no verified permissions and `authMiddleware` decides alone there.
+`_inference` and `_preflight` make no principal decision (anonymous callers
+may read them). A throw, or a value of the wrong shape, is a 500 that
+carries only a request id, before any hook. `normalizeRequestPrincipal` reads
+the answer into the request's one `RequestPrincipal` snapshot (frozen, null
+prototype; what `onRequest` receives): each own field exactly once in a fixed
+order through its property descriptor (an accessor or proxy trap runs once,
+its first value is used), inherited properties never, unknown fields ignored;
+ids are non-empty and at most 256 characters, flags are booleans, permissions
+are at most 4096 slugs without whitespace, an own `__proto__` key is refused.
+An anonymous caller is a snapshot with `authenticated: false`, never `null`.
+Permissions are copied once into a read-only view
+(`ReadonlySetView`, `src/readonly-collections.ts`: a private store, no `Set`
+slot, so neither its own nor `Set.prototype` mutators change it; `forEach`
+passes the view); an absent list is an empty view. The actor's permissions
+(`resolveRequestActor`) and the resolved tenancy's `members` / `admitted` /
+`creatable` are the same kind of view, copied from their source. The
+answer is kept per request object (`requestPrincipals`, carried to the
+request an `authMiddleware` returns); a request without one is a 500, never
+another caller. With `resolvePrincipal` configured, `resolveTenant` (kept
+for hosts that supply only a tenant) is not called. The principal's tenant,
+user, permissions, grant and sign-in are the settled principal of
+`resolveRequestActor` (`settledPrincipalOf`), resolved with `enforced: true`
+(#5195 D2): everything comes from the principal; an active tenant context
+must name the same tenant (and user, when both name one), a principal with
+no tenant inside any tenant context is refused (403, before any hook or
+write), nothing is adopted from it, and the ambient system context and
+bypass flag are not read (`bypass` is the principal's `superAdminBypass`; a
+read grant is still inherited from the bound tenancy). The exposure gate and
+create targets read the principal's own tenant, never the ambient one. The
+request then runs in the principal's context through the policy source's
+optional `runForPrincipal` (a frozen projection: tenant, user, read-only
+permissions, no bypass flag; `null` clears tenant and system), with
+`withRestOperationTenancy(..., { principal: true })` (internal, not exported
+from a package entry; the public `withResolvedTenancy` has no such option);
+a source without it enters a tenanted principal through `runInContext` and refuses a request that arrives
+inside a system context. `_changes`, `_events` and `_inference` run as that
+actor the same way (`withActorContext`; a cross-tenant grant in a system
+context; `_events` captures it at open).
+
+**The principal record** (`src/request-principal-scope.ts`). With
+`resolvePrincipal`, the rest of the request runs inside one
+`PrincipalRecord` (snapshot, state `open` / `closing` / `ended`) bound in an
+async context and ended in a `finally` when `handleRequest` returns. REST's
+own resolutions (the route, each sync item) open an operation frame
+(`withRestOperationTenancy(..., { principal: true })` →
+`runPrincipalOperationFrame`): its tenancy and, per family, a ceiling
+(admitted, creatable, member signatures) intersected with the enclosing
+frame's. The tenancy REST keeps and the frame binds is held to that ceiling
+(`narrowToEnclosingFrame`): a member the enclosing operation left out, or
+whose signature differs, is not admitted, and an operation narrowed to no
+type reads no row. Inside a principal request `getResolvedTenancy()` reads
+the current frame, never the released slot, and every other `withResolvedTenancy` /
+`enterResolvedTenancy` (request code, an in-process tool call) goes through
+`enterNonWidening`: it binds only for an actor equal to the frame's field by
+field and, for a family with a ceiling, admitted and creatable subsets with
+equal member signatures; anything else is 403 `TENANT_CONTEXT_CONFLICT`
+(`RequestPrincipalScopeError`). Work that kept the context of an ended
+record is refused by the request-tenancy interceptor (`REQUEST_ENDED`), and
+`APIGenerator.decide` refuses (403 `PERMISSION_DENIED`) unless the live
+record's snapshot is the principal checked. A handler invoked while a record is live (nested
+dispatch, `handleRequest` sees `currentPrincipalFrame()`) inherits it
+exactly: its own `resolvePrincipal`, `resolveTenant`, fixed context and
+enforcement are not consulted (the exposure gate and create targets read the
+outer principal's tenant), no new record is made, and its operations open
+frames of the outer record (so a read grant still refuses writes and a ceiling only
+narrows); under an ended record it answers 403 `REQUEST_ENDED`.
+`getRequestPrincipal()` (core root) returns the live
+record's snapshot, else `undefined` (outside a request, after it ended, in
+another thread). The first core copy defines
+`globalThis.__smrtRequestPrincipalScope` (frozen, non-writable,
+non-configurable `{ version, read, enterNonWidening, recordOf }`, no entry
+function); later copies adopt it to read. Only the creating copy binds
+records: a server built with `resolvePrincipal` in a later copy, an
+unsupported shared object, or a released `__smrtRequestTenancyScope` slot an
+older core created first throws at construction and refuses each request
+(500 `REQUEST_PRINCIPAL_SCOPE_UNSUPPORTED`). An older copy loading later is
+not detectable; one core version per process is a prerequisite. Tests:
+`src/__tests__/rest-request-principal-scope.optional.test.ts`,
+`src/__tests__/rest-request-principal-nested.optional.test.ts`.
+
+When it is configured, runtime REST enforces, from the principal:
+
+| Rule | Where | Refusal |
+|---|---|---|
+| Sign-in: `authenticated`, unless `api.public` opens the route (`'read'`: reads only), as `requireRouteAccess` decides on the emitted routes (both ask `authorize`, `src/generators/route-authz.ts`) | `admitObjectRequest`, `authorizeRowModel`, sync `authorize`; `_changes` / `_events` are never public (`authenticateFeedRequest`) | 401; sync `auth_required` |
+| `<collection>.<action>` through one `authorize` decision (`APIGenerator.decide`): create, update, delete; mutating custom actions as `<collection>.<method>` (or the `operationPermissions` alias); each sync item as `<collection>.<op>`; a subtype row's own model on create, update, delete and sync | `routeCrudOperation`, `dispatchCustomCollectionAction`, sync `authorize`, `authorizeRowModel` | 403 `PERMISSION_DENIED`; sync `forbidden` |
+| A write body naming a tenant other than `tenantId` (`tenantId`, `tenant_id`, or an ownership column of the model, any spelling of the column; `null` included) | `assertWriteBody` (`authorize` with the body) on create (base and selected subtype), update (and the subtype row's model), sync `prepare` | 403 `TENANT_MISMATCH`; sync `forbidden` |
+| Query filters on a tenant ownership column are removed unless `allowCrossTenant` | `stripTenantFilters` (`route-authz.ts`) in `applyTenantReadScope` (list, count) | none: the filter is ignored |
+| Read redaction, query field checks and `_preflight` use `principal.permissions` | `getPublicJsonOptions(principal)` | — |
+
+The permission collection is `resolvePermissionCollection()`
+(`src/permission-collection.ts`), the function the emitted CRUD, action and
+sync routes use: `@smrt({ collection })`, else the model's manifest
+collection. `api.public: true` models need no permission (as on the emitted
+routes). `superAdminBypass` stands in for a permission only on a model with
+`tenantScoped: { allowSuperAdminBypass: true }`, on the emitted routes too
+(read from the model the write lands in, a subtype's own opt-in on create).
+GET custom
+actions need no permission, as on the emitted routes. `authMiddleware`, when
+also set, runs after these checks as an extra check and can only refuse.
+`APIContext.user` / `permissions` are not read.
+
+`APIConfig.onRequest(principal, { route, model?, action? })` is the seam for
+rate limits and metering (#5198, #5199): called once right after resolution
+(`route` is `object`, `sync/apply`, `_changes`, `_events`, `_inference`,
+`_preflight`, `custom` or `unmatched`; an object route names its model and
+`list` / `get` / `count` / `create` / `update` / `delete` or the custom
+action), and once per sync item after the item was authorized. A returned
+`Response` answers the request. For a sync item it rejects that item only,
+before any of it is applied (`auth_required` for a 401, the retryable
+`rate_limited` for a 429, else `forbidden`),
+and the batch goes on. A throw is a 500 (a sync item: `write_failed`).
+
+**Route limits** (`generators/route-limits.ts`, #5198). `APIConfig.routeLimits`
+(or the process-wide `configureRouteLimits()`, which the generated routes read)
+turns on a 429 with `Retry-After` and `code: 'too_many_requests'` for a caller
+over its limit. It runs before `onRequest`, authorization and any database
+access, in REST's `handleResolvedRequest` and as the first line of every
+generated handler (`routeRateLimit`, `_changes`, `_events`, `sync/apply`
+included): one `enforceRouteLimits()` answers both. A request is counted in a
+bounded sliding window (`BoundedSlidingWindowRateLimiter`) per
+`(tenant, callerKind, client)` against `client`, and per tenant against the
+optional `tenant`; a refused request is not counted. Tenant, user and
+`callerKind` are the decided principal's (`resolvePrincipal`, or `locals` via
+`apiPrincipalFromLocals`, which now carries a string `locals.callerKind`);
+the client is the user id, else the IP (`extractClientIp`, `X-Forwarded-For`
+trusted only to `trustProxyHops`). `callerKind` is an opaque string:
+`callerKindScale` multiplies `client.maxEvents` per kind (`guest` defaults to
+0.25, any other kind is a table entry, never a branch). A limiter defect admits
+the request. The REST tenant is the one the request is served in
+(`resolvePrincipal`, else `resolveTenant`, else the fixed context), resolved
+before the limiter runs; a `tenant` limit with none of them is refused at
+construction. A tenant-wide bucket can be drained by anonymous traffic
+addressed to that tenant, so the per-client limits are the primary defence.
+Unconfigured, nothing is limited. Request metering (#5199,
+`generators/request-metering.ts`) runs AFTER the decision, with the response
+status: REST reports from `handleResolvedRequest` to `APIConfig.requestMeter`,
+and every emitted route's handlers sit behind `withRouteMetering`
+(`vite-plugin/route-metering.ts`, inside the CORS wrapper) which reports to
+`setRequestMeterSink`. A served request counts under the tenant it was served
+under (the decided principal's, or a `resolveTenant` host's answer); a refused
+one (401, 403, 429; `refused` names which) counts under `tenantId: null`, so a
+caller that merely names a tenant cannot inflate its count. A nested dispatch
+is part of its outer request. A throwing or rejecting sink is swallowed, and
+nothing the client sent chooses the tenant or kind. Parity is covered in
+`route-parity.test.ts`.
+
+Without `resolvePrincipal`, the tenant is `resolveTenant`'s answer or the
+fixed `APIContext` one, and the fixed principal applies to every request
+(`tenantId`, `allowCrossTenant`, `permissions`;
+`authenticated` = an `authMiddleware` is configured), `authMiddleware` alone
+decides authentication and authorization, and none of the rules above apply:
+behaviour is unchanged. `onRequest` then receives that fixed principal.
+Tests: `src/__tests__/rest-request-principal.optional.test.ts` (SQLite, and
+PostgreSQL in the `test:postgres` lane),
+`packages/tenancy/src/__tests__/rest-request-tenant.test.ts` (real tenancy).
+
+### Request tenancy: one resolver for every request path (#5375)
+
+Runtime REST, the emitted SvelteKit routes, both sync apply paths and both MCP
+surfaces decide tenancy in one place, `src/request-tenancy.ts`, with the actor
+rule of `src/request-actor.ts`. Per request (per sync item, per tool call):
+
+1. **Actor.** `resolveRequestActor()`: the principal the transport settled
+   (REST `APIConfig.resolveTenant(req)`, an MCP context or
+   `SMRT_MCP_TENANT_ID`), else trusted `locals` (`tenantId`, then `user`,
+   `session`, `tenantContext`). An active tenant context must agree, grant or
+   no grant (a different tenant or user is `RequestTenantConflictError`,
+   rendered as the plain `permission_denied` 403); without a principal
+   tenant, the active context is the actor, and a cross-tenant grant does not
+   widen it (the request stays in that tenant). A system actor comes from an
+   active system context, or from `allowCrossTenant` outside a host-entered
+   tenant context, and then for this operation only: on GET/HEAD (MCP
+   `list`/`get`) it is a read grant and never writes. The actor records the
+   read grant (`readGrant`) even where a host-entered tenant kept the request
+   in one tenant, and a nested resolution (`runInRequestTenancy` inside the
+   request) inherits it, so such a request writes no tenant-scoped row
+   whatever context its code enters. The bypass needs the
+   tenancy super-admin flag. A complete principal (`api.principalContext`)
+   runs with its own permission snapshot even inside an active context of the
+   same tenant. Runtime REST asks `resolveTenant` once per request object the
+   middleware returned; a sync item uses that answer and its own operation,
+   never a request copy. The settled principal of #5195 replaces the
+   transport answer when it lands.
+2. **Policy.** `resolveRequestTenancy({ model, served, actor })` resolves the
+   model by strict identity (`resolveStrictModelKey`: an exact qualified key,
+   or a simple name exactly one class owns; never the first match) and reads
+   each policy from the `TenantPolicySource` smrt-tenancy installs
+   (`policyOf(key)`: absent, resolved or failed). A member records its
+   `state` (`unscoped`, `scoped`, `failed`); a failed lookup (with or without
+   a reason, or a throwing source), a policy with no usable mode or field, a
+   source that omits tenancy the registry declares, a resolved policy looser
+   than the declaration or on another field (a stricter one, such as a
+   runtime override to `required`, resolves), an unknown or ambiguous model,
+   or enabled tenancy with no source makes every decision refuse (403
+   `TENANT_POLICY_UNRESOLVED`). `served` is the STI members the route reads
+   for the operation (`servedFamilyTypes`: surface, server model list,
+   per-request admission); on the emitted routes and both MCP surfaces a
+   member is admitted only when it is on the server's model list (an MCP
+   server's models; an emitted CRUD or action route's family members the
+   manifest generates, `TENANCY_MODEL_SCOPE`; the emitted sync route's
+   models, `SYNC_MODEL_SCOPE`, when the manifest declares a family), switched
+   on for the actor's tenant, its own complete-principal requirement met
+   (`api.principalContext`: tenant, user and permissions in `locals`, on the
+   API surface), and readable by the
+   caller (`api.public`, or a caller the transport signed in: a signed-in
+   principal in `locals`, an MCP context with a user; a tenant context the
+   host entered does not count). An MCP point read uses the
+   members open for `get`, a list those open for `list`. `creatable` is the
+   members a create may select (`familyCreateTargets`: `create` open; on
+   runtime REST also its model list, while an MCP server's model list limits
+   only what is read through a base), a separate set that is never read.
+3. **STI membership.** A served member is admitted only when its policy
+   *equals* the route model's (scoped, mode, ownership columns,
+   `allowSuperAdminBypass`, bounded-hierarchy allowance). Every read, count,
+   point read, write and sync item on the family table is restricted to
+   `_meta_type in admitted` (positive: a stored type that is not registered,
+   or not admitted, never matches; a list or point read whose filter is one
+   condition record also names the registered members left out, since a child
+   collection replaces any type list with its own subtree, keeps the caller's
+   own `_meta_type in` / `not in` as a conjunction (an empty intersection
+   selects nothing; two caller keys for one operator are a 400), and keeps
+   every other caller key in that record, so a child still replaces a caller's
+   `_meta_type` equality under any spelling with its own type). A new row is held to
+   the create targets, a stored row to the admitted types, and a natural-key
+   save never adopts a stored row of a type the request does not admit (403
+   `TENANT_MEMBER_EXCLUDED`). A member left out is simply absent from lists and counts, a
+   point read answers 404, a base-route create that selects it is refused
+   (403 `TENANT_MEMBER_EXCLUDED`), and a sync item naming its row is
+   `not_found` (update) / an opaque `id_conflict` (create). Runtime REST
+   finds the row of an update or delete among the members the route reads;
+   the row's own model then decides the write (405 when it does not enable
+   it, else its authorization), as the sync path does.
+   The runtime warns once per family (`SMRT_MIXED_TENANCY_FAMILY`); `smrt
+   doctor` lists the families the manifest declares.
+4. **Decisions** (pure, on the frozen result): `readScope` (`open`,
+   `context`, `all`, `global-only` = `{ <ownership field>: null }`, or a
+   refusal: required mode with no tenant is 401/403), `writeGate` (a tenant,
+   a system actor with a write grant, or a bypass the member opts into; a
+   caller with no tenant never writes a tenant-scoped row, rows without an
+   owner included), `customActionScope` (a mutating action needs the write
+   gate; on the emitted routes a read by a caller with no tenant runs only
+   when its scanned parameters carry the scope: one `options` parameter, or
+   parameters named after every ownership property, and a method's source is
+   never parsed; runtime REST hands no custom collection action the scope, so
+   it refuses a caller with no tenant every custom collection action of a
+   tenant-scoped model, GET actions included, whatever the method's
+   parameters, and serves it rows without an owner through the CRUD list, get
+   and count only),
+   `cachePolicy` (shared caching only when no admitted member is scoped, or,
+   with tenancy off, declares tenancy, and every admitted family member's
+   reads are public: a member admitted for this caller only makes the rows
+   depend on who calls) and `etagDiscriminator` (actor scope, admitted types
+   and a fingerprint of every member policy; with tenancy off, a family
+   read with members still keys on its admitted types).
+5. **Binding.** The operation runs inside `withResolvedTenancy()` (REST, sync
+   items, MCP tools) or after `enterResolvedTenancy()` (an emitted handler's
+   `enterTenancy(locals, operation)`), in the actor's tenant or system
+   context. The actor's tenant context is entered whether or not tenancy is
+   enabled: smrt-tenancy lends core its context store when the package is
+   loaded, so a complete principal (`api.principalContext`) on a model with
+   no tenancy is what the request's code reads (`getCurrentTenant()`), and an
+   active context of another tenant refuses the request; enforcement decides
+   only which rows it touches. The `smrt-request-tenancy` collection interceptor (priority 110,
+   installed on first bind) holds every collection call of the request,
+   custom action bodies included, to the bound decision: membership, the
+   rows-without-an-owner scope for a caller with no tenant, the write gate,
+   and a policy-changed check: a member whose live policy no longer matches
+   the bound one refuses with `TenantPolicyChangedError` (403
+   `TENANT_POLICY_CHANGED`, never adopted). A family operation rechecks every
+   admitted type it reads, and tenancy turned on or off since admission
+   refuses too. A model the request did not resolve (a custom action reading
+   or writing another model) is held to the same actor rules under its live
+   policy: a caller with no tenant reads only its rows without an owner
+   (required mode refuses) and writes none; a read grant writes no
+   tenant-scoped row of any model. A read of another STI family
+   that has members is restricted to that family's types of equal tenancy
+   to the model queried (resolved for the same actor; a system actor reads
+   every type), so an unrelated unscoped base never serves rows of a
+   tenant-scoped member. Every save and delete of an STI model (any family)
+   is also decided under the policy of the row's stored type (read by id
+   where the family has members) and of the instance's `_meta_type`: that
+   type's write gate applies, a type whose policy differs from the class
+   written through is refused, and so is a stored owner other than the
+   acting tenant under the class's policy (`TENANT_MEMBER_EXCLUDED`; a new row taking the
+   id of such a row gets the insert's unique-constraint error, so a hidden
+   row reads as a taken id), because the owner is stamped and checked under
+   the class's policy only. A system actor writes every type. Code that
+   enters a system context inside
+   the request acts as the system, and code that enters a tenant context in
+   a request with no tenant acts in that tenant (each call is held to the
+   context active when it runs), except under a read grant, which no context
+   lifts. Raw `query()` stays under the raw-query
+   policy, not this decision. The resolved members and admitted types are
+   read-only, and owner stamping (`autoPopulate`) is bound with the policy.
+   smrt-tenancy's interceptor reads the bound policy for every member
+   (`boundMemberTenancy`). An emitted MCP server turns the installed tenancy
+   layer on when a tool's model (or an STI member) is tenant-scoped at call
+   time, a registration after generation included.
+
+The manifest's `tenantScoped` flag selects nothing on a request path: emitted
+routes are generated with the same core calls for every model, so tenancy
+registered at run time (or after an MCP server was generated) is enforced
+like declared tenancy. A refusal is a typed error with `status`
+(`RequestTenancyError`), rendered by `normalizeTypedHttpError` on REST and the
+emitted routes, as a tool error on MCP, and as `auth_required` / `forbidden`
+on a sync item. A validator issued before a registration changed any member's
+policy never revalidates, the body-hash validators included (they hash the
+discriminator with the body), and the discriminator covers an active bounded
+hierarchy read scope (`TenantPolicySource.hierarchyReadScopeKey`). Not
+covered: a registration landing during the asynchronous table-version lookup
+of the zero-query path can still revalidate once. A shared-cache copy issued
+before a run-time registration lives until its own `s-maxage`.
+
+| Caller | Read | Write (create, update, delete, mutating action, sync item) |
+|---|---|---|
+| Has a tenant | That tenant (interceptor filter) | That tenant |
+| `allowCrossTenant` on a read | Every tenant | Refused (403 `TENANT_WRITE_REFUSED`), for every tenant-scoped model the request touches |
+| `allowCrossTenant` inside a host-entered tenant context | That tenant | That tenant |
+| `allowCrossTenant` on a write / system context | Every tenant | Every tenant |
+| Neither, optional mode | Rows without an owner | Refused (401/403) |
+| Neither, required mode | Refused (401/403) | Refused |
+| A tenant other than the active context | Refused (403) | Refused (403) |
+
+The CLI is outside this contract (it runs with the operator's credentials;
+tracker issue per #5375 D2).
+
+Tests: `packages/tenancy/src/__tests__/effective-tenancy-*.test.ts` (real
+tenancy, every transport), `src/__tests__/request-tenancy.test.ts`,
+`src/__tests__/sti-family-tenancy.pglite.test.ts`,
+`packages/cli/src/__tests__/doctor-sti-tenancy.test.ts`.
+
+### Tool identifiers are non-empty strings
+
+MCP arguments are untyped JSON. The `get`, `update`, `delete` and item-action
+tools of the in-process generator and of both emitted servers read `id` /
+`slug` through `requireIdentifierArgument()` / `identifierArgument()`
+(`src/tool-arguments.ts`): `undefined`, `null` and `''` are absent (the
+existing "ID is required" answers), a non-empty string is the identifier, and
+any other value (a number, a boolean, an array, an object of conditions) is
+`ToolArgumentError`, code `VALIDATION_INVALID_ARGUMENT`, a typed 400. A
+present, unusable `id` never falls back to `slug`. Tests:
+`src/__tests__/tool-identifier-arguments.test.ts`.
+
+### A request reaches one model, under that model's policy
+
+Runtime REST resolves a URL or sync `object` segment to one registered model
+and then looks up every policy by that model's qualified registry key
+(`qualifiedName || name`): the `authMiddleware(objectName, action)` argument,
+`api.public`, enabled actions, the writable policy, read permissions, tenant
+scope and the collection factory. Two packages may declare models with the
+same simple name; a simple-name lookup resolves to whichever registered first,
+so no REST policy lookup uses one. The `registerCollection()` branch already
+passed the qualified name; auto-discovery and sync now do too.
+
+Auto-discovery (`findClassByCollectionSegment` over `collectionSegmentIndex()`,
+rebuilt when the registry generation moves) maps each segment to the model it
+serves: a collection class to its row model, an STI subtype that keeps its
+base's collection to the ancestor that owns it. Models with `api: false` are
+not candidates. A segment that two distinct models serve is ambiguous: a
+request naming it fails with `ConfigurationError`
+(`REST_COLLECTION_SEGMENT_AMBIGUOUS`, an opaque 500) before any middleware or
+policy runs, instead of being served by registration order.
+`createRestServer(objects)` / `startRestServer(objects)` serve the models in
+`objects` and no other registered model (an unregistered class is warned about
+and not served); two of them on one segment make the server refuse to start
+with the same error. Such a server also creates only its models: an STI
+create selecting a subtype that was not among `objects` is refused with
+`CreateTargetError` (a subtype of a served base is a model of its own, served
+when it was given too), and reads through the base (list, count, get, and the
+lookup before update, delete and a sync item) reach only rows of the base and
+of the subtypes it was given that open the read on `api`
+(`servedFamilyTypes()`, a `_meta_type in [...]` filter). A row the route does
+not read is `404` / `not_found`. An update or delete through the base of a
+row whose own model is a subtype needs that subtype's action (`405` /
+`op_not_allowed`) and authorization: with `resolvePrincipal`, its sign-in and
+`<collection>.<action>`, then its `authMiddleware` decision under its own
+name; without, that decision, or its `api.public` without middleware. Every REST server also
+admits each subtype per request (`settleFamilyAdmission`): its rows are read
+through the base only when it is switched on for the request's tenant and, for
+a read, the caller may read the subtype itself (its `authMiddleware` decision
+under its own name, or its `api.public` without middleware). Only subtypes the
+server could serve are put to the exposure gate and middleware
+(`familyMembersInScope`: on its model list, with a read or row operation open
+on `api`), so a host needs no policy for a model it does not serve; a write to a
+subtype row checks the subtype's exposure too (`404` / `not_found`). Reads of
+an STI base under an `authMiddleware` vary by caller, so they are cached and
+validated like reads with permission-gated fields. Membership is enforced by the bound request tenancy (above): a caller's own
+`_meta_type` filter is intersected with the admitted types (none left serves
+nothing), and a restricted point read resolves the segment as
+`collection.get()` does, so a slug still finds its row. A plain `new APIGenerator()` spans the whole registry,
+which may hold models the host never serves, so it does not refuse at
+construction. Tests: `src/__tests__/rest-model-identity.test.ts`.
+
+A create through an STI base selects a subtype with `createType` (or
+`_meta_type`). The base's surface decides whether the base accepts creates; the
+selected subtype's own surface decides too. Every transport calls
+`assertCreateTargetSurface(base, target, surface)` (`src/create-target.ts`)
+on what `ObjectRegistry.resolveCreateTarget()` returned: runtime REST and the
+emitted SvelteKit POST route with `'api'`, the in-process MCP generator and
+both emitted MCP servers with `'mcp'`, the CLI with `'cli'` (before it
+prompts). A selected subtype also authorizes the create itself: runtime REST
+runs its sign-in and `<collection>.create` when the host resolves principals,
+then its `authMiddleware` decision (or its `api.public`), the emitted route
+`requireCreateTargetAccess` (an authenticated principal and the family's
+`<collection>.create` unless the subtype is `public: true`), even when the
+base is public. A subtype that is abstract, has
+`api: false` / `mcp: false`, or an `include` list without `create` (or an
+`exclude` with it) on that surface is refused with `CreateTargetError`
+(`CREATE_TARGET_UNAVAILABLE`, a typed 400) before anything is written. The MCP
+create schema offers only subtypes `isCreateOpenOnSurface(name, 'mcp')`
+admits, so the offer and the execution agree. The assistant tool loop
+(`packages/chat`) checks the `api` surface, whose write policy and permission
+catalog its manifest tools follow, and offers only subtypes open on it; the
+CLI's `--createType` help and OpenAPI's `createType` enum list only subtypes
+open on their surface. `resolveCreateTarget()` and `getCreateTargets()`
+themselves do not read subtype surfaces (registry-owned). Tests:
+`src/__tests__/sti-create-target-surface.test.ts`,
+`src/__tests__/rest-sti-row-policy.test.ts`,
+`packages/cli/src/__tests__/cli-create-target-surface.test.ts`,
+`packages/chat/src/assistant-create-surface.test.ts`.
+
 The same web virtual module exports `webMcpToolDefinitions` (#2518), a
 canonical per-tool array selected independently of list materialization. Every
 non-empty canonical API action set contributes tools, so get-only and
@@ -146,7 +787,8 @@ binding name there, however convenient it reads.
 
 `GET {basePath}/_inference[?tier=<tier>]` (`src/generators/inference-status-route.ts`)
 on the runtime `APIGenerator` returns the ambient principal's `InferenceStatus`
-(`{ available, mode, reason?, tier? }`, never a key), runs
+(`{ available, mode, reason?, tier? }`, never a key), runs inside a
+host-resolved principal's tenant, runs
 `authMiddleware('_inference', 'status')` when one is configured, and refuses
 non-`GET` with 405. SvelteKit apps serve the same body from their own
 `+server.ts` with `createInferenceStatusHandler()`; no route file is
@@ -169,7 +811,9 @@ instead — so there is no handle in the module to invoke by mistake. A syntheti
 returns a `Response` rather than a boolean, and may consult session stores,
 rate-limit, or audit. The app-auth layer therefore reports `unknown`, which is the
 honest answer, and a future `authPredicate` seam can fill it in without changing
-the contract.
+the contract. `appAuthConfigured` is true when either `authMiddleware` or
+`resolvePrincipal` is configured; the caller's permission slugs are the
+request principal's.
 
 The static layers preflight predicts against are exported from the same module —
 `isApiActionEnabledForObject`, `isRestActionRoutable`, `isRestRoutePublic`,
@@ -441,7 +1085,7 @@ connection.
 Core never imports smrt-dev-mcp; only the generated file does, at consumer
 runtime. The route carries the auto-generated header so the sweep owns it.
 
-Generated SvelteKit write routes (#2977) call `requireRoutePermission(locals, action)` after `requireRouteAuth`: CRUD writes need `<collection>.create|update|delete` and mutating custom actions `<collection>.<method>` in the session permission snapshot on `locals`, else 403 (fail-closed; `api.public: true` stays open, `tenantContext.superAdminBypass` skips). See `packages/users/agents/permissions.md`.
+Generated SvelteKit write routes (#2977, #5195) call `requireRouteAccess(locals, op, mutating, permissionAction?)`, which asks the shared `authorize` (`src/generators/route-authz.ts`) for sign-in (401), the permission and, with `requireRouteBody` (and `requireModelAccess` for an STI subtype a create selects or a row belongs to), the tenant a write body names (403 `TENANT_MISMATCH`): CRUD writes need `<collection>.create|update|delete` and mutating custom actions `<collection>.<method>` in ONE permission source on `locals` (the first defined of `permissions`, `permissionSet`, `smrtPermissions`, `tenantContext.permissions`; an empty list is authoritative), else 403 `PERMISSION_DENIED` (fail-closed; `api.public: true` stays open). A super-admin bypass (`tenantContext.superAdminBypass`) stands in for the permission only on a model with `tenantScoped.allowSuperAdminBypass`. `_changes` and `_events` ask `authorize` for sign-in on the `_feed` collection (401 `AUTHENTICATION_REQUIRED`, never public) and answer CORS through `generators/cors.ts` (`applyRouteCors`), as REST does. See `packages/users/agents/permissions.md`. Runtime REST enforces the same slugs when the host resolves principals; see "Host-resolved principal on runtime REST" above.
 
 ## MCP protocol identifiers (#3219)
 
@@ -541,6 +1185,40 @@ tool schemas (`fieldTypeToJsonSchema`, so MCP and WebMCP descriptors), OpenAPI
 `null` to the list so `type: [.., 'null']` still validates. The client web
 collection `fields` map does not carry `enum` yet (it feeds the shape digest and
 three hand-mirrored d.ts files); tool inputs read it from the manifest field.
+
+## Guest callers on generated routes (#5196)
+
+A guest is the shared principal contract's unauthenticated caller with
+`callerKind: 'guest'` (`apiPrincipalFromLocals` sets it when
+`guestPrincipalOf(locals)` validates `locals.guestPrincipal`: `userId: null`,
+same tenant as `locals.tenantId`, no user/session/`smrtAuth`). The same
+`authorize` decides it. `requireRouteAccess` passes `guestReadAllowed` for a
+`list`/`get` the guest set grants (`isGuestOperationAllowed`: `<collection>.read`,
+generated operations only), which stands in for sign-in on a non-public read.
+Every other operation — including `public` routes of ungranted collections and
+all `public: true` mutations — answers a guest 401 (because a guest carries a
+bound `locals.tenantId`, unlike an anonymous caller). `listBounds(url, locals)`
+caps a guest page at `GUEST_MAX_LIST_LIMIT` (100). The emitted routes import
+`GUEST_MAX_LIST_LIMIT`, `guestPrincipalOf` and `isGuestOperationAllowed` from
+`@happyvertical/smrt-core`; hand-written core stubs in emitted-route tests must
+export them. No request-driven `include`/`expand` exists on generated routes.
+
+Guest creates and read limits are the guest runtime (`src/guest-runtime.ts`,
+built once per app by the app runtime's guest admission and carried on the
+frozen `locals.guestPrincipal.runtime`). The generated POST opens with a branch
+that runs only when `guestCreateAdmission(locals, ...)` admits the caller (a
+valid guest, an audit writer, a validated field list for the collection, the
+`<collection>.create` grant, the generated `create` operation, not an
+`api.public: true` model): it checks `authorize({ guestCreateAllowed })`,
+the runtime exposure gate and tenancy, then ALWAYS returns from
+`handleGuestCreate` (never `collection.create()`; a failure answers a generic
+500). Anything else, including a guest that is not admitted, continues to the
+ordinary guard and is refused as an anonymous caller (401). The list and get
+handlers charge `guestReadThrottle` (120/min per client, 1200/min per tenant by
+default). The emitted routes also import `guestCreateAdmission`,
+`guestReadThrottle` and `handleGuestCreate`; stubs must export them. The runtime
+REST handler (`rest.ts`) has no guest create. A run-time model reaches the guest pipeline only when the app names its qualified name in `permissions.guest.runtimeModels`; the ceiling still decides everything else per model. See
+[users guest creates](../../users/agents/permissions.md#guest-creates-a-contact-form).
 
 ## Custom-action permission aliases (#3878)
 

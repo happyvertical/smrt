@@ -107,6 +107,12 @@ export interface MessageSendResult {
    * opposed to a definite rejection. Callers must not blindly resend it.
    */
   outcomeUnknown?: boolean;
+  /**
+   * Set when an agent's send was held for a person's approval instead of
+   * leaving (see `send-approval.ts`). Nothing was sent; the draft is
+   * unchanged and waits under `approvalId`.
+   */
+  pendingApproval?: { approvalId: string; created: boolean };
   sentAt: Date;
 }
 
@@ -166,7 +172,7 @@ export type AccountType =
 /**
  * Email provider type
  */
-export type ProviderType = 'smtp' | 'imap' | 'pop3' | 'gmail';
+export type ProviderType = 'smtp' | 'imap' | 'pop3' | 'gmail' | 'jmap';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Base Options
@@ -205,6 +211,9 @@ export interface MessageOptions extends SmrtObjectOptions {
   maxRetries?: number;
   scheduledSendAt?: Date | null;
   inReplyToMessageId?: string;
+  handledById?: string | null;
+  handledByKind?: string | null;
+  handledAt?: Date | null;
 }
 
 /**
@@ -217,6 +226,10 @@ export interface AccountOptions extends SmrtObjectOptions {
   providerType?: string;
   channelType?: MessagingChannel;
   credentialSecretId?: string | null;
+  ownerUserId?: string | null;
+  label?: string | null;
+  connectionStatus?: string | null;
+  statusMessage?: string | null;
   isActive?: boolean;
   lastSyncAt?: Date | null;
   settings?: string;
@@ -270,6 +283,7 @@ export interface AttachmentOptions extends SmrtObjectOptions {
   id?: string;
   tenantId?: string | null;
   messageId?: string;
+  accountId?: string | null;
   filename?: string;
   contentType?: string;
   size?: number;
@@ -289,6 +303,8 @@ export interface AttachmentOptions extends SmrtObjectOptions {
  */
 export interface EmailOptions extends MessageOptions {
   messageId?: string; // RFC 822 Message-ID
+  /** The mail server's own id for this message (JMAP Email id). */
+  providerMessageId?: string;
   inReplyTo?: string;
   ccAddresses?: string;
   bccAddresses?: string;
@@ -313,7 +329,26 @@ export interface EmailAccountOptions extends AccountOptions {
   email?: string;
   providerType?: ProviderType;
   syncIntervalMinutes?: number;
+  /** Opaque change-feed resume point; see `EmailAccount.syncChanges()`. */
+  syncCursor?: string | null;
+  /** Oldest mail worth storing; see `EmailAccount.backfillSince`. */
+  backfillSince?: Date | null;
+  /** Horizon the saved cursor was built under. */
+  cursorHorizon?: Date | null;
+  /** Last transient sync failure; see `EmailAccount.lastSyncError`. */
+  lastSyncError?: string | null;
+  /** More changes were waiting when the last run stopped. */
+  backlog?: boolean;
+  /** Agent send policy; null means `require_approval`. */
+  agentSendPolicy?: AgentSendPolicy | null;
 }
+
+/**
+ * What happens when an agent sends from a mail account. `require_approval`
+ * (the default, also what null means) holds the draft until a person with
+ * `send` approves it; `auto_send` lets it leave. Person sends are unaffected.
+ */
+export type AgentSendPolicy = 'require_approval' | 'auto_send';
 
 /**
  * Options for creating EmailFolder

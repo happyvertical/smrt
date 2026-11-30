@@ -419,10 +419,10 @@ describe('the retire kinds (#5005)', () => {
 
 describe('schema change policy coverage (#4925)', () => {
   it('covers exactly the SchemaChange union and every differ type literal', () => {
-    const differ = readFileSync(
-      new URL('../differ.ts', import.meta.url),
-      'utf8',
-    );
+    const differ = [
+      readFileSync(new URL('../differ.ts', import.meta.url), 'utf8'),
+      readFileSync(new URL('../differ-impl.ts', import.meta.url), 'utf8'),
+    ].join('\n');
     const types = readFileSync(
       new URL('../../schema/types.ts', import.meta.url),
       'utf8',

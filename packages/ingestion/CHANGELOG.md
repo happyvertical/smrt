@@ -1,5 +1,452 @@
 # @happyvertical/smrt-ingestion
 
+## 0.74.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.1
+  - @happyvertical/smrt-agents@0.74.1
+  - @happyvertical/smrt-assets@0.74.1
+  - @happyvertical/smrt-jobs@0.74.1
+  - @happyvertical/smrt-playbooks@0.74.1
+  - @happyvertical/smrt-tenancy@0.74.1
+  - @happyvertical/smrt-ui@0.74.1
+  - @happyvertical/smrt-types@0.74.1
+
+## 0.74.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.0
+  - @happyvertical/smrt-agents@0.74.0
+  - @happyvertical/smrt-assets@0.74.0
+  - @happyvertical/smrt-jobs@0.74.0
+  - @happyvertical/smrt-playbooks@0.74.0
+  - @happyvertical/smrt-tenancy@0.74.0
+  - @happyvertical/smrt-ui@0.74.0
+  - @happyvertical/smrt-types@0.74.0
+
+## 0.73.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.73.1
+  - @happyvertical/smrt-agents@0.73.1
+  - @happyvertical/smrt-assets@0.73.1
+  - @happyvertical/smrt-jobs@0.73.1
+  - @happyvertical/smrt-playbooks@0.73.1
+  - @happyvertical/smrt-tenancy@0.73.1
+  - @happyvertical/smrt-ui@0.73.1
+  - @happyvertical/smrt-types@0.73.1
+
+## 0.73.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.73.0
+  - @happyvertical/smrt-agents@0.73.0
+  - @happyvertical/smrt-assets@0.73.0
+  - @happyvertical/smrt-jobs@0.73.0
+  - @happyvertical/smrt-playbooks@0.73.0
+  - @happyvertical/smrt-tenancy@0.73.0
+  - @happyvertical/smrt-ui@0.73.0
+  - @happyvertical/smrt-types@0.73.0
+
+## 0.72.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.72.0
+  - @happyvertical/smrt-agents@0.72.0
+  - @happyvertical/smrt-assets@0.72.0
+  - @happyvertical/smrt-jobs@0.72.0
+  - @happyvertical/smrt-playbooks@0.72.0
+  - @happyvertical/smrt-tenancy@0.72.0
+  - @happyvertical/smrt-ui@0.72.0
+  - @happyvertical/smrt-types@0.72.0
+
+## 0.71.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.71.0
+  - @happyvertical/smrt-agents@0.71.0
+  - @happyvertical/smrt-assets@0.71.0
+  - @happyvertical/smrt-jobs@0.71.0
+  - @happyvertical/smrt-playbooks@0.71.0
+  - @happyvertical/smrt-tenancy@0.71.0
+  - @happyvertical/smrt-ui@0.71.0
+  - @happyvertical/smrt-types@0.71.0
+
+## 0.70.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.70.3
+  - @happyvertical/smrt-agents@0.70.3
+  - @happyvertical/smrt-assets@0.70.3
+  - @happyvertical/smrt-jobs@0.70.3
+  - @happyvertical/smrt-playbooks@0.70.3
+  - @happyvertical/smrt-tenancy@0.70.3
+  - @happyvertical/smrt-ui@0.70.3
+  - @happyvertical/smrt-types@0.70.3
+
+## 0.70.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.70.2
+  - @happyvertical/smrt-agents@0.70.2
+  - @happyvertical/smrt-assets@0.70.2
+  - @happyvertical/smrt-jobs@0.70.2
+  - @happyvertical/smrt-playbooks@0.70.2
+  - @happyvertical/smrt-tenancy@0.70.2
+  - @happyvertical/smrt-ui@0.70.2
+  - @happyvertical/smrt-types@0.70.2
+
+## 0.70.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.70.1
+  - @happyvertical/smrt-agents@0.70.1
+  - @happyvertical/smrt-assets@0.70.1
+  - @happyvertical/smrt-jobs@0.70.1
+  - @happyvertical/smrt-playbooks@0.70.1
+  - @happyvertical/smrt-tenancy@0.70.1
+  - @happyvertical/smrt-ui@0.70.1
+  - @happyvertical/smrt-types@0.70.1
+
+## 0.70.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.70.0
+  - @happyvertical/smrt-agents@0.70.0
+  - @happyvertical/smrt-assets@0.70.0
+  - @happyvertical/smrt-jobs@0.70.0
+  - @happyvertical/smrt-playbooks@0.70.0
+  - @happyvertical/smrt-tenancy@0.70.0
+  - @happyvertical/smrt-ui@0.70.0
+  - @happyvertical/smrt-types@0.70.0
+
+## 0.69.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.69.0
+  - @happyvertical/smrt-agents@0.69.0
+  - @happyvertical/smrt-assets@0.69.0
+  - @happyvertical/smrt-jobs@0.69.0
+  - @happyvertical/smrt-playbooks@0.69.0
+  - @happyvertical/smrt-tenancy@0.69.0
+  - @happyvertical/smrt-ui@0.69.0
+  - @happyvertical/smrt-types@0.69.0
+
+## 0.68.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.68.0
+  - @happyvertical/smrt-agents@0.68.0
+  - @happyvertical/smrt-assets@0.68.0
+  - @happyvertical/smrt-jobs@0.68.0
+  - @happyvertical/smrt-playbooks@0.68.0
+  - @happyvertical/smrt-tenancy@0.68.0
+  - @happyvertical/smrt-ui@0.68.0
+  - @happyvertical/smrt-types@0.68.0
+
+## 0.67.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.67.0
+  - @happyvertical/smrt-agents@0.67.0
+  - @happyvertical/smrt-assets@0.67.0
+  - @happyvertical/smrt-jobs@0.67.0
+  - @happyvertical/smrt-playbooks@0.67.0
+  - @happyvertical/smrt-tenancy@0.67.0
+  - @happyvertical/smrt-ui@0.67.0
+  - @happyvertical/smrt-types@0.67.0
+
+## 0.66.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.66.1
+  - @happyvertical/smrt-agents@0.66.1
+  - @happyvertical/smrt-assets@0.66.1
+  - @happyvertical/smrt-jobs@0.66.1
+  - @happyvertical/smrt-playbooks@0.66.1
+  - @happyvertical/smrt-tenancy@0.66.1
+  - @happyvertical/smrt-ui@0.66.1
+  - @happyvertical/smrt-types@0.66.1
+
+## 0.66.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.66.0
+  - @happyvertical/smrt-agents@0.66.0
+  - @happyvertical/smrt-assets@0.66.0
+  - @happyvertical/smrt-jobs@0.66.0
+  - @happyvertical/smrt-playbooks@0.66.0
+  - @happyvertical/smrt-tenancy@0.66.0
+  - @happyvertical/smrt-ui@0.66.0
+  - @happyvertical/smrt-types@0.66.0
+
+## 0.65.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.65.0
+  - @happyvertical/smrt-agents@0.65.0
+  - @happyvertical/smrt-assets@0.65.0
+  - @happyvertical/smrt-jobs@0.65.0
+  - @happyvertical/smrt-playbooks@0.65.0
+  - @happyvertical/smrt-tenancy@0.65.0
+  - @happyvertical/smrt-ui@0.65.0
+  - @happyvertical/smrt-types@0.65.0
+
+## 0.64.0
+
+### Patch Changes
+
+- @happyvertical/smrt-agents@0.64.0
+  - @happyvertical/smrt-assets@0.64.0
+  - @happyvertical/smrt-core@0.64.0
+  - @happyvertical/smrt-jobs@0.64.0
+  - @happyvertical/smrt-playbooks@0.64.0
+  - @happyvertical/smrt-ui@0.64.0
+  - @happyvertical/smrt-tenancy@0.64.0
+  - @happyvertical/smrt-types@0.64.0
+
+## 0.63.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.63.0
+  - @happyvertical/smrt-agents@0.63.0
+  - @happyvertical/smrt-assets@0.63.0
+  - @happyvertical/smrt-jobs@0.63.0
+  - @happyvertical/smrt-playbooks@0.63.0
+  - @happyvertical/smrt-tenancy@0.63.0
+  - @happyvertical/smrt-ui@0.63.0
+  - @happyvertical/smrt-types@0.63.0
+
+## 0.62.14
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.14
+  - @happyvertical/smrt-agents@0.62.14
+  - @happyvertical/smrt-assets@0.62.14
+  - @happyvertical/smrt-jobs@0.62.14
+  - @happyvertical/smrt-playbooks@0.62.14
+  - @happyvertical/smrt-tenancy@0.62.14
+  - @happyvertical/smrt-ui@0.62.14
+  - @happyvertical/smrt-types@0.62.14
+
+## 0.62.13
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.13
+  - @happyvertical/smrt-agents@0.62.13
+  - @happyvertical/smrt-assets@0.62.13
+  - @happyvertical/smrt-jobs@0.62.13
+  - @happyvertical/smrt-playbooks@0.62.13
+  - @happyvertical/smrt-tenancy@0.62.13
+  - @happyvertical/smrt-ui@0.62.13
+  - @happyvertical/smrt-types@0.62.13
+
+## 0.62.12
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.12
+  - @happyvertical/smrt-agents@0.62.12
+  - @happyvertical/smrt-assets@0.62.12
+  - @happyvertical/smrt-jobs@0.62.12
+  - @happyvertical/smrt-playbooks@0.62.12
+  - @happyvertical/smrt-tenancy@0.62.12
+  - @happyvertical/smrt-ui@0.62.12
+  - @happyvertical/smrt-types@0.62.12
+
+## 0.62.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.11
+  - @happyvertical/smrt-agents@0.62.11
+  - @happyvertical/smrt-assets@0.62.11
+  - @happyvertical/smrt-jobs@0.62.11
+  - @happyvertical/smrt-playbooks@0.62.11
+  - @happyvertical/smrt-tenancy@0.62.11
+  - @happyvertical/smrt-ui@0.62.11
+  - @happyvertical/smrt-types@0.62.11
+
+## 0.62.10
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.10
+  - @happyvertical/smrt-agents@0.62.10
+  - @happyvertical/smrt-assets@0.62.10
+  - @happyvertical/smrt-jobs@0.62.10
+  - @happyvertical/smrt-playbooks@0.62.10
+  - @happyvertical/smrt-tenancy@0.62.10
+  - @happyvertical/smrt-ui@0.62.10
+  - @happyvertical/smrt-types@0.62.10
+
+## 0.62.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.9
+  - @happyvertical/smrt-agents@0.62.9
+  - @happyvertical/smrt-assets@0.62.9
+  - @happyvertical/smrt-jobs@0.62.9
+  - @happyvertical/smrt-playbooks@0.62.9
+  - @happyvertical/smrt-tenancy@0.62.9
+  - @happyvertical/smrt-ui@0.62.9
+  - @happyvertical/smrt-types@0.62.9
+
+## 0.62.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.8
+  - @happyvertical/smrt-agents@0.62.8
+  - @happyvertical/smrt-assets@0.62.8
+  - @happyvertical/smrt-jobs@0.62.8
+  - @happyvertical/smrt-playbooks@0.62.8
+  - @happyvertical/smrt-tenancy@0.62.8
+  - @happyvertical/smrt-ui@0.62.8
+  - @happyvertical/smrt-types@0.62.8
+
+## 0.62.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.7
+  - @happyvertical/smrt-agents@0.62.7
+  - @happyvertical/smrt-assets@0.62.7
+  - @happyvertical/smrt-jobs@0.62.7
+  - @happyvertical/smrt-playbooks@0.62.7
+  - @happyvertical/smrt-tenancy@0.62.7
+  - @happyvertical/smrt-ui@0.62.7
+  - @happyvertical/smrt-types@0.62.7
+
+## 0.62.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.6
+  - @happyvertical/smrt-agents@0.62.6
+  - @happyvertical/smrt-assets@0.62.6
+  - @happyvertical/smrt-jobs@0.62.6
+  - @happyvertical/smrt-playbooks@0.62.6
+  - @happyvertical/smrt-tenancy@0.62.6
+  - @happyvertical/smrt-ui@0.62.6
+  - @happyvertical/smrt-types@0.62.6
+
+## 0.62.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.5
+  - @happyvertical/smrt-agents@0.62.5
+  - @happyvertical/smrt-assets@0.62.5
+  - @happyvertical/smrt-jobs@0.62.5
+  - @happyvertical/smrt-playbooks@0.62.5
+  - @happyvertical/smrt-tenancy@0.62.5
+  - @happyvertical/smrt-ui@0.62.5
+  - @happyvertical/smrt-types@0.62.5
+
+## 0.62.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.4
+  - @happyvertical/smrt-agents@0.62.4
+  - @happyvertical/smrt-assets@0.62.4
+  - @happyvertical/smrt-jobs@0.62.4
+  - @happyvertical/smrt-playbooks@0.62.4
+  - @happyvertical/smrt-tenancy@0.62.4
+  - @happyvertical/smrt-ui@0.62.4
+  - @happyvertical/smrt-types@0.62.4
+
+## 0.62.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.3
+  - @happyvertical/smrt-agents@0.62.3
+  - @happyvertical/smrt-assets@0.62.3
+  - @happyvertical/smrt-jobs@0.62.3
+  - @happyvertical/smrt-playbooks@0.62.3
+  - @happyvertical/smrt-tenancy@0.62.3
+  - @happyvertical/smrt-ui@0.62.3
+  - @happyvertical/smrt-types@0.62.3
+
+## 0.62.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.2
+  - @happyvertical/smrt-agents@0.62.2
+  - @happyvertical/smrt-assets@0.62.2
+  - @happyvertical/smrt-jobs@0.62.2
+  - @happyvertical/smrt-playbooks@0.62.2
+  - @happyvertical/smrt-tenancy@0.62.2
+  - @happyvertical/smrt-ui@0.62.2
+  - @happyvertical/smrt-types@0.62.2
+
+## 0.62.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.62.1
+  - @happyvertical/smrt-agents@0.62.1
+  - @happyvertical/smrt-assets@0.62.1
+  - @happyvertical/smrt-jobs@0.62.1
+  - @happyvertical/smrt-playbooks@0.62.1
+  - @happyvertical/smrt-tenancy@0.62.1
+  - @happyvertical/smrt-ui@0.62.1
+  - @happyvertical/smrt-types@0.62.1
+
 ## 0.62.0
 
 ### Patch Changes

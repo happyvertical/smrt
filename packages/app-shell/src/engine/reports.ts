@@ -1,9 +1,6 @@
-import {
-  compileRuntimeReportSpec,
-  parseRuntimeReportSpec,
-  type RuntimeReportResult,
-  type RuntimeReportSpec,
-  runRuntimeReport,
+import type {
+  RuntimeReportResult,
+  RuntimeReportSpec,
 } from '@happyvertical/smrt-reports';
 import {
   type AppDefinition,
@@ -27,6 +24,7 @@ export interface ReportOptions {
 export type AppReportResult = Omit<RuntimeReportResult, 'columns'> & {
   columns: (RuntimeReportResult['columns'][number] & {
     choices?: string[];
+    money?: { currency: string; scale: number };
     reference?: string;
     labelColumn?: string;
   })[];
@@ -54,10 +52,20 @@ export function reportSources(def: AppDefinition) {
     label: md.label ?? model,
   }));
 }
-export function compileReport(def: AppDefinition, input: unknown) {
+// The reports package (about 3 MiB of a worker's heap) loads on first use: a
+// worker that never defines or runs a report never imports it (#5214).
+export async function compileReport(
+  def: AppDefinition,
+  input: unknown,
+  /** The app's tenant on PostgreSQL, where its tables are tenant-scoped; null on SQLite. */
+  tenantId: string | null = null,
+) {
+  const { compileRuntimeReportSpec, parseRuntimeReportSpec } = await import(
+    '@happyvertical/smrt-reports'
+  );
   return compileRuntimeReportSpec(parseRuntimeReportSpec(input), {
     sources: reportSources(def),
-    tenantId: null,
+    tenantId,
   });
 }
 
@@ -67,6 +75,9 @@ export async function runAppReport(
   db: any,
   input: string | RuntimeReportSpec,
   options: ReportOptions = {},
+  /** The database's SQL dialect for the report's aggregate (the handle has no file URL to infer it from). */
+  adapterType?: 'sqlite' | 'postgres',
+  tenantId: string | null = null,
 ): Promise<AppReportResult> {
   const raw =
     typeof input === 'string'
@@ -75,9 +86,11 @@ export async function runAppReport(
         : undefined
       : input;
   if (!raw) throw new Error('unknown report');
-  const compiled = await compileReport(def, raw);
+  const compiled = await compileReport(def, raw, tenantId);
+  const { runRuntimeReport } = await import('@happyvertical/smrt-reports');
   const result: AppReportResult = await runRuntimeReport(compiled, {
     db,
+    ...(adapterType ? { adapterType } : {}),
     maxRows: options.maxRows ?? 1000,
   });
   const fields = {
@@ -90,6 +103,7 @@ export async function runAppReport(
   for (const column of result.columns) {
     const fd = column.field ? fields[column.field] : undefined;
     if (!fd) continue;
+    if (column.format === 'money' && fd.money) column.money = { ...fd.money };
     if (fd.choices) column.choices = fd.choices;
     if (column.role !== 'dimension' || fd.type !== 'reference' || !fd.ref)
       continue;

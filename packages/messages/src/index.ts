@@ -11,7 +11,94 @@
 // module loads below. See __smrt-register__.ts for issue #1132 context.
 import './__smrt-register__.js';
 
+import { ensureMailAccessEnforcementRegistered } from './access-enforcement.js';
 import { ensureMessagingPermissionsRegistered } from './permissions.js';
+
+// ─────────────────────────────────────────────────────────────────────────
+// Per-account mail access (owner + grants; see access.ts)
+// ─────────────────────────────────────────────────────────────────────────
+export {
+  assertMailAccess,
+  canAccessMailAccount,
+  configureMailAccess,
+  decideMailAccess,
+  deniedMailAccountIds,
+  type GrantMailAccessInput,
+  isMailScope,
+  isPersonMailPrincipal,
+  MAIL_ACCOUNT_RESOURCE_TYPE,
+  MAIL_SCOPES,
+  type MailAccessAdmin,
+  type MailAccessConfig,
+  type MailAccessDecision,
+  MailAccessError,
+  type MailAccessReason,
+  type MailAccessResolver,
+  type MailAccessResolverContext,
+  MailAccessService,
+  type MailAccessSubject,
+  type MailPrincipal,
+  type MailScope,
+  mailScopePermission,
+  resetMailAccess,
+  resolveMailPrincipal,
+  runWithMailSystemAccess,
+} from './access.js';
+export {
+  type AttachmentStorageConfig,
+  AttachmentStorageError,
+  configureAttachmentStorage,
+  resetAttachmentStorage,
+} from './attachment-storage.js';
+export {
+  MailDraftError,
+  type MailDraftInput,
+  MailDraftService,
+} from './mail-drafts.js';
+export type {
+  MailSyncOptions,
+  MailSyncResult,
+  MailSyncSkipReason,
+} from './mail-sync.js';
+export {
+  CHANGE_FEED_PROVIDERS,
+  type EnqueueMailSyncOptions,
+  enqueueDueMailSyncs,
+  enqueueMailSync,
+  MAIL_SYNC_QUEUE,
+  mailSyncDedupeKey,
+} from './mail-sync-jobs.js';
+export {
+  type MailTriageAction,
+  type MailTriageActionKind,
+  type MailTriageFailure,
+  type MailTriageResult,
+  type MailWriteBackCapability,
+  MailWriteBackUnsupportedError,
+} from './mail-triage.js';
+
+export {
+  type AgentSendPolicyContext,
+  APPROVE_HELD_SEND_PERMISSION,
+  auditMailAction,
+  configureMailSendApprovals,
+  effectiveAgentSendPolicy,
+  type HeldSendDecisionResult,
+  type HeldSendEdits,
+  HeldSendError,
+  type MailSendApprovalActor,
+  type MailSendApprovalCheckResult,
+  type MailSendApprovalConfig,
+  type MailSendApprovalGate,
+  type MailSendApprovalOutcome,
+  MailSendApprovalService,
+  type MailSendApprovalView,
+  mailSendBindingHash,
+  resetMailSendApprovals,
+  stampHandledBy,
+  threadHandledBy,
+} from './send-approval.js';
+
 import { ensureBuiltinMessagingProvidersRegistered } from './providers.js';
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -20,6 +107,7 @@ import { ensureBuiltinMessagingProvidersRegistered } from './providers.js';
 
 export { AccountCollection } from './collections/AccountCollection';
 export { AttachmentCollection } from './collections/AttachmentCollection';
+export { CorrespondentCollection } from './collections/CorrespondentCollection.js';
 // Base collections
 export { MessageCollection } from './collections/MessageCollection';
 export { MessagingEndpointCollection } from './collections/MessagingEndpointCollection.js';
@@ -29,6 +117,10 @@ export { PersonaMessageRouteCollection } from './collections/PersonaMessageRoute
 export { UserNotificationCollection } from './collections/UserNotificationCollection.js';
 export { Account } from './models/Account';
 export { Attachment } from './models/Attachment';
+export {
+  Correspondent,
+  type CorrespondentOptions,
+} from './models/Correspondent.js';
 // Base models
 export { Message } from './models/Message';
 export { MessagingEndpoint } from './models/MessagingEndpoint.js';
@@ -101,10 +193,13 @@ export {
   ensureMessagingPermissionsRegistered,
   MANAGE_MESSAGE_CREDENTIALS_PERMISSION,
   MANAGE_MESSAGE_ROUTES_PERMISSION,
+  MESSAGES_ROLE_PERMISSION_MATRIX,
   MESSAGING_PERMISSION_DEFINITIONS,
   type MessagingPrincipal,
   messagingPrincipalFromPermissions,
   SEND_MESSAGES_PERMISSION,
+  type SeedMessagesRolePermissionsResult,
+  seedMessagesRolePermissions,
 } from './permissions.js';
 export {
   ensureBuiltinMessagingProvidersRegistered,
@@ -121,7 +216,27 @@ export { TelegramSender } from './senders/TelegramSender.js';
 export { TweetSender } from './senders/TweetSender';
 export { ZulipSender } from './senders/ZulipSender.js';
 export {
+  type CorrespondentRefreshResult,
+  CorrespondentService,
+  type CorrespondentServiceOptions,
+  type CorrespondentView,
+  type ListCorrespondentsOptions,
+  normalizeCorrespondentAddress,
+} from './services/CorrespondentService.js';
+export {
+  type MailProviderSearchResult,
+  type MailSearchHit,
+  type MailSearchPage,
+  type MailSearchQuery,
+  MailSearchService,
+  type MailSearchServiceOptions,
+  readableMailAccounts,
+} from './services/MailSearchService.js';
+export {
+  type ListAccountsOptions,
+  type ListAccountsResult,
   type MessagingAccountInput,
+  type MessagingAccountListing,
   type MessagingAccountView,
   type MessagingEndpointInput,
   type MessagingEndpointView,
@@ -183,6 +298,7 @@ export type {
   AccountOptions,
   AccountSearchFilters,
   AccountType,
+  AgentSendPolicy,
   AttachmentOptions,
   // Email options (backward compat)
   EmailAccountOptions,
@@ -226,6 +342,7 @@ export type {
 
 ensureBuiltinMessagingProvidersRegistered();
 ensureMessagingPermissionsRegistered();
+ensureMailAccessEnforcementRegistered();
 
 export {
   assertNotificationProfileRecipientSchema,

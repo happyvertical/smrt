@@ -11,14 +11,12 @@ import {
   readdirSync,
   readFileSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DomainKnowledgeConfig } from '@happyvertical/smrt-types';
 import { generateActivationRegistration } from '../activation/generate.js';
 import { publishArtifactFiles } from '../consumer-plugin/artifact-publication.js';
-import { generatedExpression } from '../generated-fields.js';
 import { generateConditionalGetRouteHelper } from '../generators/conditional-get.js';
 import {
   type ApiMethodExposure,
@@ -30,7 +28,6 @@ import {
   isFrameworkLifecycleMethod,
   queryStringDecoderFor,
   resolveApiMethodExposure,
-  resolveCustomActionMetadata,
   resolveCustomActionNames,
   resolveDeclaredScopeMismatch,
   resolveEffectiveActionMetadata,
@@ -41,6 +38,7 @@ import {
   BUILD_SCHEMA_MODULE,
   generateBuildSchemaModule,
 } from '../migrations/build-schema.js';
+import { resolvePermissionCollection } from '../permission-collection.js';
 import {
   buildDefaultListOrderBy,
   DEFAULT_LIST_LIMIT,
@@ -48,7 +46,6 @@ import {
 } from '../query-bounds.js';
 import { isFrameworkBaseClass } from '../registry/framework-base-classes.js';
 import type {
-  ApiConfig,
   ApiHttpMethod,
   ApiSerializerReference,
 } from '../registry/types.js';
@@ -65,10 +62,30 @@ import {
 } from './dev-plane-route.js';
 import { generateEventsRoute } from './events-route.js';
 import {
+  findUnlistableRouteDirectories,
+  isGeneratedRouteFile,
+  physicalRouteFileKey,
+  type RouteCaseBehaviour,
+  RouteFilePlan,
+  removeGeneratedRouteFile,
+} from './generated-route-files.js';
+import {
   generateResourcesRoute,
   reservesResourcesRoute,
 } from './resources-route.js';
+import { applyRouteCors, type SvelteKitCorsOptions } from './route-cors.js';
 import { AUTO_GENERATED_ROUTE_HEADER } from './route-header.js';
+import { applyRouteMetering } from './route-metering.js';
+import {
+  allowsSuperAdminBypass,
+  generateRoutePrincipalHelper,
+  generateTenantContextHelper,
+  getApiConfigObject,
+  getApiPublicAccess,
+  isTenantScoped,
+  manifestTenantColumns,
+  usesPrincipalContext,
+} from './route-policy.js';
 import {
   assertSvelteKitConfigModuleNotReserved,
   generateCollectionAccessImports,
@@ -83,7 +100,6 @@ import {
   computeWebManifestHash,
   findManifestObjectByName,
   isCollectionManifestClass,
-  methodNameToKebab,
   orderedManifestObjectEntries,
   type ResolvedApiActionRouteConfig,
   resolveApiActionRouteConfig,
@@ -124,6 +140,22 @@ export interface SvelteKitOptions {
    */
   devPlaneRoute?: { enabled?: boolean };
   /**
+   * Cross-origin access (#5195), the same explicit allow-list the runtime REST
+   * handler takes. Off by default: no CORS headers, same-origin only. With a
+   * non-empty `allowedOrigins`, the generated CRUD, custom action,
+   * `sync/apply` and `_changes` routes answer through the shared policy
+   * (`generators/cors.ts`): an `OPTIONS` preflight, and `Access-Control-Allow-
+   * Origin` (the request's origin, never `*`) with `Vary: Origin` on every
+   * response to an allow-listed origin. `allowCredentials: true` also adds
+   * `Access-Control-Allow-Credentials: true`. CORS never authorizes.
+   *
+   * `eventsRoute.allowedOrigins` / `allowCredentials` keep working and take
+   * precedence for `_events` alone; `_events` inherits this allow-list when it
+   * sets none of its own. `eventsRoute.allowedOrigins: []` sets an empty list
+   * of its own, which keeps `_events` same-origin only whatever `cors` allows.
+   */
+  cors?: SvelteKitCorsOptions;
+  /**
    * Live `_events` SSE route generation (#1763). Enabled by default (the route
    * is auth-guarded fail-closed, same-origin only); set `enabled: false` to
    * skip. `maxSubscribers` caps active streams per process (#1860); 0 means
@@ -135,8 +167,10 @@ export interface SvelteKitOptions {
    * with a credentialed `EventSource` (`withCredentials: true`). The generated
    * route echoes the specific request `Origin` only when it is allow-listed,
    * adds `Access-Control-Allow-Credentials: true`, and otherwise stays
-   * same-origin only. Auth (an authenticated principal on `locals`) is
-   * unchanged — CORS only lets the cookie reach the guard.
+   * same-origin only. Auth (an authenticated principal on `locals`, the
+   * shared sign-in decision) is unchanged — CORS only lets the cookie reach
+   * the guard. The headers and the preflight come from the shared CORS policy
+   * (`generators/cors.ts`), as on every other generated route.
    */
   eventsRoute?: {
     enabled?: boolean;
@@ -282,14 +316,6 @@ function toSingleQuotedStringLiteral(value: string): string {
   const jsonLiteral = JSON.stringify(value);
   const jsonContent = jsonLiteral.slice(1, -1).replaceAll("'", "\\'");
   return `'${jsonContent}'`;
-}
-
-function getApiConfigObject(apiConfig: unknown): ApiConfig | null {
-  if (!apiConfig || typeof apiConfig !== 'object') {
-    return null;
-  }
-
-  return apiConfig as ApiConfig;
 }
 
 function isSameSerializerReference(
@@ -440,107 +466,6 @@ function findObjectDefByRegistryKey(
   );
 }
 
-/**
- * Collect property names marked `@field({ readonly: true })` for an object, so
- * the generated write surfaces can strip them from request bodies (#1540, 2b).
- */
-function collectReadonlyFieldNames(objectDef: SmartObjectDefinition): string[] {
-  const fields = objectDef.fields || {};
-  const names: string[] = [];
-  for (const [name, def] of Object.entries(fields)) {
-    const meta = (def as { _meta?: Record<string, unknown> })._meta;
-    if (
-      (def as { readonly?: boolean }).readonly === true ||
-      meta?.readonly === true ||
-      generatedExpression(def) !== undefined
-    ) {
-      names.push(name);
-    }
-  }
-  return names;
-}
-
-/**
- * Resolve the optional `@smrt({ api: { writable: [...] } })` allowlist. When
- * present, only these fields may be set from a create/update request body.
- */
-function getApiWritableAllowlist(apiConfig: unknown): string[] | null {
-  const config = getApiConfigObject(apiConfig);
-  return Array.isArray(config?.writable) ? config.writable : null;
-}
-
-/**
- * Emit the mass-assignment guard helper injected into generated route files
- * (#1540, 2b). It strips framework/server-managed (`id`, `tenantId`,
- * timestamps, `_`-prefixed) and `@field({ readonly: true })` fields from
- * request bodies, and — when a `writable` allowlist is configured — intersects
- * with it. Applied to every generated `create`/`update` handler.
- */
-function generateWritablePolicyHelper(
-  objectDef: SmartObjectDefinition,
-  dynamicTarget = false,
-): string {
-  const readonly = [
-    ...collectReadonlyFieldNames(objectDef),
-    ...(objectDef.displayLabelProjection ? ['displayLabel'] : []),
-  ];
-  const writable = getApiWritableAllowlist(objectDef.decoratorConfig?.api);
-
-  return `
-// Mass-assignment guard (#1540): strip framework/server-managed + read-only
-// fields from create/update request bodies before they reach the model.
-const WRITABLE_ALLOWLIST: string[] | null = ${
-    writable ? JSON.stringify(writable) : 'null'
-  };
-const READONLY_FIELDS: string[] = ${JSON.stringify(readonly)};
-const SERVER_MANAGED_FIELDS = [
-  'id',
-  'tenantId',
-  'tenant_id',
-  'createdAt',
-  'created_at',
-  'updatedAt',
-  'updated_at',
-];
-
-function applyWritablePolicy(data: unknown${dynamicTarget ? ', targetName?: string' : ''}): Record<string, unknown> {
-  if (!data || typeof data !== 'object') return {};
-${
-  dynamicTarget
-    ? `  const readonlyFields = targetName ? [...ObjectRegistry.getFields(targetName)].filter(([, field]) => field.readonly === true || field._meta?.readonly === true).map(([name]) => name) : READONLY_FIELDS;
-  if (targetName && typeof ObjectRegistry.getConfig(targetName).display?.label === 'object') readonlyFields.push('displayLabel');
-  const api = targetName ? ObjectRegistry.getConfig(targetName).api : undefined;
-  const writable = targetName ? (api && typeof api === 'object' && Array.isArray(api.writable) ? api.writable : null) : WRITABLE_ALLOWLIST;
-`
-    : ''
-}  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-    if (key.startsWith('_')) continue;
-    if (SERVER_MANAGED_FIELDS.includes(key)) continue;
-    if (${dynamicTarget ? 'readonlyFields' : 'READONLY_FIELDS'}.includes(key)) continue;
-    if (${dynamicTarget ? 'writable' : 'WRITABLE_ALLOWLIST'} && !${dynamicTarget ? 'writable' : 'WRITABLE_ALLOWLIST'}.includes(key)) continue;
-    result[key] = value;
-  }
-  return result;
-}
-`;
-}
-
-/**
- * Resolve the `@smrt({ api: { public } })` posture (fail-closed default).
- * - `false`/unset → all routes require an authenticated principal.
- * - `true` → all routes are public.
- * - `'read'` → reads are public, mutations still require auth.
- */
-function getApiPublicAccess(apiConfig: unknown): boolean | 'read' {
-  const config = getApiConfigObject(apiConfig);
-  const value = config?.public;
-  if (value === true || value === 'read') {
-    return value;
-  }
-  return false;
-}
-
 function toFieldColumnAlias(fieldName: string): string {
   return fieldName
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
@@ -624,6 +549,27 @@ function collectStiHierarchyObjects(
   return [...members.values()];
 }
 
+/**
+ * The registry keys of the STI family members of `objectDef` this manifest
+ * generates, when it has a family: an emitted route serves a member through
+ * its base only when the member is one of them (#5375).
+ */
+function tenancyFamilyScope(
+  objectDef: SmartObjectDefinition | undefined,
+  manifest?: SmartObjectManifest,
+): string[] | undefined {
+  if (!objectDef) return undefined;
+  const members = collectStiHierarchyObjects(objectDef, manifest);
+  // A singleton STI base still carries the boundary: a subtype registered
+  // only at run time must not be admitted through it. A plain model stays
+  // unchanged.
+  const isStiBase =
+    manifest !== undefined &&
+    objectDef.decoratorConfig?.tableStrategy === 'sti';
+  if (members.length < 2 && !isStiBase) return undefined;
+  return members.map((member) => readScopeModelName(member, member.className));
+}
+
 function collectReadPermissionFields(
   objectDef: SmartObjectDefinition,
   manifest?: SmartObjectManifest,
@@ -651,28 +597,13 @@ function collectReadPermissionFields(
 }
 
 /**
- * The collection segment of generated operation permission slugs. Mirrors the
- * smrt-users `PermissionCatalogService` derivation: an explicit
- * `@smrt({ collection })` wins, then the manifest collection. A hosted STI
- * subclass moved to its own route collection keeps the STI base's slugs through
- * `permissionCollection` (#3770).
- */
-function resolvePermissionCollection(objectDef: SmartObjectDefinition): string {
-  if (objectDef.permissionCollection) return objectDef.permissionCollection;
-  const configured = (
-    objectDef.decoratorConfig as { collection?: unknown } | undefined
-  )?.collection;
-  return typeof configured === 'string' && configured.length > 0
-    ? configured
-    : objectDef.collection;
-}
-
-/**
  * Emit the fail-closed authorization guard injected into generated route files
- * (#1540, 2c). Every generated CRUD/action handler calls `requireRouteAuth`,
- * which throws 401 unless the route is `public` or `locals` carries an
- * authenticated principal. Mirrors the knowledge-route `isKnowledgeAdmin`
- * precedent. Mutating verbs require auth even when reads are public.
+ * (#1540, 2c). Every generated CRUD/action handler calls `requireRouteAccess`,
+ * which asks the shared decision (`authorize`, `generators/route-authz.ts`,
+ * #5195) for sign-in (401), the `<collection>.<action>` permission of a write
+ * (403) and, with `requireRouteBody`, the tenant a write body names. The
+ * emitted file keeps only the model's policy constants; the rule is the one
+ * runtime REST applies.
  */
 function generateAuthGuardHelper(
   objectDef: SmartObjectDefinition,
@@ -686,7 +617,16 @@ function generateAuthGuardHelper(
   return `
 // Fail-closed authorization (#1540): generated routes require an authenticated
 // principal on \`locals\` unless explicitly marked \`@smrt({ api: { public } })\`.
-import { isRuntimeModelEnabled } from '@happyvertical/smrt-core';
+import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, toPublicJSONValue } from '@happyvertical/smrt-core';
+// The registry key guest operation checks resolve the model's config by (#5196).
+const GUEST_MODEL = ${JSON.stringify(readScopeModelName(permissionObjectDef, permissionObjectDef.className))};
+// The qualified name the guest ceiling admits a slug for (#5196).
+const GUEST_QUALIFIED_MODEL: string | undefined = ${JSON.stringify(
+    permissionObjectDef.qualifiedName ??
+      (permissionObjectDef.packageName
+        ? `${permissionObjectDef.packageName}:${permissionObjectDef.className}`
+        : undefined),
+  )};
 const RUNTIME_MODEL = ${JSON.stringify({
     qualifiedName:
       permissionObjectDef.qualifiedName ??
@@ -707,79 +647,92 @@ const READ_PERMISSION_FIELDS: Array<[string, string]> = ${JSON.stringify(readPer
 // Operation permissions (#2977): mutating handlers require
 // \`<collection>.<action>\`, matching the smrt-users permission catalog slug.
 const PERMISSION_COLLECTION = ${JSON.stringify(permissionCollection)};
+// The decision itself is the shared one (#5195): these constants are the
+// model's policy it is given. A super-admin bypass counts only on a model that
+// opts in with \`tenantScoped: { allowSuperAdminBypass: true }\`.
+const ALLOW_SUPER_ADMIN_BYPASS = ${JSON.stringify(allowsSuperAdminBypass(permissionObjectDef))};
+const TENANT_COLUMNS: ReadonlySet<string> = new Set(${JSON.stringify(manifestTenantColumns(permissionObjectDef))});
 
 interface PublicJsonOptions {
   permissions?: Iterable<string>;
 }
 
-function hasAuthenticatedPrincipal(locals: unknown): boolean {
-  if (!locals || typeof locals !== 'object') return false;
-  const l = locals as Record<string, unknown>;
-  // Only a resolved, object-shaped principal counts. We intentionally do NOT
-  // treat \`locals.auth\` as a signal: Auth.js/SvelteKit put a callable
-  // \`auth()\` helper on every request (including anonymous ones), so honoring
-  // it would fail OPEN. Booleans don't count either (no convention sets
-  // \`locals.user = true\`); the only boolean accepted is the explicit
-  // \`smrtAuth\` opt-in marker.
-  const isResolvedPrincipal = (v: unknown) =>
-    typeof v === 'object' && v !== null;
-  return (
-    isResolvedPrincipal(l.user) ||
-    isResolvedPrincipal(l.session) ||
-    l.smrtAuth === true
-  );
+${generateRoutePrincipalHelper()}
+// One decision for the route (#5195), the one REST makes: sign-in (401), the
+// \`<collection>.<action>\` permission of a write (403), and, once a body is
+// given, the tenant it names (403 \`TENANT_MISMATCH\`).
+function routeDecision(locals: unknown, op: string, mutating: boolean, permissionAction?: string, body?: unknown, guestRead?: boolean, guestCreate?: boolean) {
+  return authorize({
+    principal: routePrincipal(locals),
+    op,
+    mutating,
+    ...(permissionAction ? { permissionAction } : {}),
+    permissionCollection: PERMISSION_COLLECTION,
+    publicAccess: PUBLIC_ACCESS,
+    allowSuperAdminBypass: ALLOW_SUPER_ADMIN_BYPASS,
+    tenantColumns: TENANT_COLUMNS,
+    ...(guestRead ? { guestReadAllowed: true } : {}),
+    ...(guestCreate ? { guestCreateAllowed: true } : {}),
+    ...(body === undefined ? {} : { body }),
+  });
 }
 
-function requireRouteAuth(locals: unknown, mutating: boolean): void {
-  const context = locals && typeof locals === 'object' ? locals as Record<string, unknown> : {};
-  const tenantContext = context.tenantContext && typeof context.tenantContext === 'object'
-    ? context.tenantContext as Record<string, unknown> : {};
-  const tenantId = context.tenantId ?? tenantContext.tenantId;
-  if (!isRuntimeModelEnabled(RUNTIME_MODEL, { surface: 'rest', locals, tenantId: typeof tenantId === 'string' ? tenantId : undefined })) {
+// Route limits (#5198), the ones REST applies before \`onRequest\`: a caller over
+// its limit is answered with the 429 and \`Retry-After\` before authorization
+// or a database read. Tenant, user and caller kind are the decided
+// principal's; nothing the client sent chooses them.
+function routeRateLimit(locals: unknown, request: Request, clientAddress: () => string): Response | undefined {
+  const principal = routePrincipal(locals);
+  let address: string | null = null;
+  try { address = clientAddress(); } catch { /* no peer address: the limiter falls back */ }
+  return enforceRouteLimits({
+    request,
+    clientAddress: address,
+    tenantId: principal.tenantId,
+    userId: principal.userId ?? null,
+    callerKind: principal.callerKind ?? null,
+  });
+}
+
+function routeDenial(decision: { status: number; code: string; message: string }): never {
+  const body: { message: string; code: string } = {
+    message: decision.message,
+    code: decision.code,
+  };
+  throw error(decision.status, body);
+}
+
+// Authentication first, then the runtime exposure gate for the request's
+// tenant (a switched-off model answers 404 only to an admitted caller), then
+// the rest of the decision.
+//
+// A guest (#5196) is the unauthenticated principal of main's contract
+// (\`callerKind: 'guest'\`, no user) and is decided by the same \`authorize\`:
+// \`public\` routes stay public for it exactly as for an anonymous caller (the
+// row policies bound what it can read to its guest permission set), and a
+// guest is admitted to a non-public route only for a generated read the guest
+// ceiling grants (\`guestRead\`: \`<collection>.read\` on \`list\`/\`get\`).
+// Anything else is denied as an anonymous caller is.
+function guestMayRead(locals: unknown, op: string, mutating: boolean): boolean {
+  if (mutating) return false;
+  const guest = guestPrincipalOf(locals);
+  // The ceiling admitted the slug for ONE model: this route must be it.
+  return guest !== null && isGuestAllowedOnRoute(guest, { model: GUEST_MODEL, qualifiedName: GUEST_QUALIFIED_MODEL, collection: PERMISSION_COLLECTION }, op);
+}
+
+function requireRouteAccess(locals: unknown, op: string, mutating: boolean, permissionAction?: string): void {
+  const decision = routeDecision(locals, op, mutating, permissionAction, undefined, guestMayRead(locals, op, mutating));
+  if (!decision.allow && decision.status === 401) routeDenial(decision);
+  if (!isRuntimeModelEnabled(RUNTIME_MODEL, { surface: 'rest', locals, tenantId: requestTenantOf(locals) })) {
     throw error(404, 'Not found');
   }
-  if (PUBLIC_ACCESS === true) return;
-  if (PUBLIC_ACCESS === 'read' && !mutating) return;
-  if (!hasAuthenticatedPrincipal(locals)) {
-    throw error(401, 'Authentication required');
-  }
+  if (!decision.allow) routeDenial(decision);
 }
 
-function hasGrantedPermission(value: unknown, permission: string): boolean {
-  if (Array.isArray(value)) return value.includes(permission);
-  if (value instanceof Set) return value.has(permission);
-  return false;
-}
-
-// Fail-closed write authorization (#2977): a mutating handler requires the
-// \`<collection>.<action>\` operation permission in the principal's session
-// permission snapshot (\`locals.permissions\` from smrt-users, or the
-// smrt-tenancy \`locals.tenantContext\`). A missing snapshot denies. Only an
-// explicit tenancy super-admin bypass skips the check; \`public: true\` routes
-// keep their unauthenticated semantics.
-function requireRoutePermission(locals: unknown, action: string): void {
-  if (PUBLIC_ACCESS === true) return;
-  const l = readJsonRecord(locals);
-  const tenantContext = readJsonRecord(l.tenantContext);
-  if (tenantContext.superAdminBypass === true) return;
-  const permission = \`\${PERMISSION_COLLECTION}.\${action}\`;
-  const granted =
-    hasGrantedPermission(l.permissions, permission) ||
-    hasGrantedPermission(l.permissionSet, permission) ||
-    hasGrantedPermission(l.smrtPermissions, permission) ||
-    hasGrantedPermission(tenantContext.permissions, permission);
-  if (!granted) {
-    throw error(403, 'Permission denied');
-  }
-}
-
-function getPublicJsonOptions(locals: unknown): PublicJsonOptions {
-  const l = readJsonRecord(locals);
-  const permissions = l.permissions ?? l.permissionSet ?? l.smrtPermissions;
-  if (Array.isArray(permissions) || permissions instanceof Set) {
-    return { permissions };
-  }
-  return {};
+// A write body may not name another tenant (#5195).
+function requireRouteBody(locals: unknown, op: string, body: unknown): void {
+  const decision = routeDecision(locals, op, true, undefined, body);
+  if (!decision.allow) routeDenial(decision);
 }
 
 function hasReadPermission(
@@ -800,13 +753,10 @@ function applyReadPermissionRedaction(
 ): unknown {
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return null;
-  if (hasPublicJson(value)) {
+  const serialize = publicSerializerOf(value);
+  if (serialize) {
     seen.add(value);
-    return applyReadPermissionRedaction(
-      value.toPublicJSON(options),
-      options,
-      seen,
-    );
+    return applyReadPermissionRedaction(serialize(options), options, seen);
   }
   if (Array.isArray(value)) {
     seen.add(value);
@@ -838,18 +788,8 @@ function applyReadPermissionRedaction(
 // custom method may return a SmrtObject (or one nested in an array/plain
 // object), so recurse and route each through toPublicJSON() rather than letting
 // JSON.stringify call toJSON(). Non-plain instances (Date, etc.) and primitives
-// pass through; a cycle guard prevents infinite loops.
-interface PublicJsonSource {
-  toPublicJSON(options?: PublicJsonOptions): unknown;
-}
-
-function hasPublicJson(value: object): value is PublicJsonSource {
-  return (
-    'toPublicJSON' in value &&
-    typeof (value as { toPublicJSON?: unknown }).toPublicJSON === 'function'
-  );
-}
-
+// pass through; a cycle guard prevents infinite loops. \`publicSerializerOf\`
+// returns the serialiser a value's class provides, never an instance property.
 function readJsonRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return value as Record<string, unknown>;
@@ -862,9 +802,10 @@ function toPublicResult(
 ): unknown {
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return null;
-  if (hasPublicJson(value)) {
+  const serialize = publicSerializerOf(value);
+  if (serialize) {
     seen.add(value);
-    return toPublicResult(value.toPublicJSON(options), options, seen);
+    return toPublicResult(serialize(options), options, seen);
   }
   if (Array.isArray(value)) {
     seen.add(value);
@@ -885,26 +826,25 @@ function toPublicResult(
 }
 
 /**
- * Whether an object is `@TenantScoped` (carries a `tenantScoped` config in its
- * `@smrt()`/`@TenantScoped()` decorator). Drives tenant-context establishment in
- * generated routes (#1540, facet 2).
+ * The registry name an emitted route resolves its request tenancy with at
+ * request time: the model's qualified name, or its class name.
+ *
+ * Emitted routes resolve tenancy from the live registry (`enterTenancy`,
+ * #5375) rather than from this manifest, so a model whose tenancy or
+ * ownership field is registered at runtime is served like one declared in
+ * its manifest.
  */
-function isTenantScoped(objectDef: SmartObjectDefinition): boolean {
-  return !!objectDef.decoratorConfig?.tenantScoped;
-}
-
-/**
- * Whether generated routes must publish the authenticated principal into the
- * tenancy ALS without making the model itself tenant-scoped. This is an
- * explicit model-level opt-in: body data is never an identity source.
- */
-function usesPrincipalContext(objectDef: SmartObjectDefinition): boolean {
-  const api = getApiConfigObject(objectDef.decoratorConfig?.api);
-  return api?.principalContext === true;
-}
-
-function needsRouteTenantContext(objectDef: SmartObjectDefinition): boolean {
-  return isTenantScoped(objectDef) || usesPrincipalContext(objectDef);
+function readScopeModelName(
+  objectDef: SmartObjectDefinition | undefined,
+  fallback: string,
+): string {
+  if (!objectDef) return fallback;
+  return (
+    objectDef.qualifiedName ??
+    (objectDef.packageName
+      ? `${objectDef.packageName}:${objectDef.className}`
+      : objectDef.className || fallback)
+  );
 }
 
 /**
@@ -933,7 +873,8 @@ const LIST_ORDER_BY = ${JSON.stringify(orderBy)};
  * Parse \`?limit\`/\`?offset\` (#2367): default when absent, 400 when malformed,
  * clamped to ${MAX_LIST_LIMIT} when oversized.
  */
-function listBounds(url: URL): { limit: number; offset: number } {
+function listBounds(url: URL, locals: unknown): { limit: number; offset: number } {
+  const maxLimit = guestPrincipalOf(locals) !== null ? Math.min(${MAX_LIST_LIMIT}, GUEST_MAX_LIST_LIMIT) : ${MAX_LIST_LIMIT};
   const parse = (name: 'limit' | 'offset', fallback: number, max?: number): number => {
     const raw = url.searchParams.get(name);
     if (raw === null || raw === '') {
@@ -950,7 +891,7 @@ function listBounds(url: URL): { limit: number; offset: number } {
   };
 
   return {
-    limit: parse('limit', ${DEFAULT_LIST_LIMIT}, ${MAX_LIST_LIMIT}),
+    limit: parse('limit', ${DEFAULT_LIST_LIMIT}, maxLimit),
     offset: parse('offset', 0),
   };
 }
@@ -992,137 +933,81 @@ function resolveDefaultListOrderBy(
 }
 
 /**
- * Emit the tenant-context establishment + fail-closed read-scope helpers for
- * `@TenantScoped` objects (#1540 facet 2; #1782). Generated handlers call
- * `establishTenantContext(locals)` after the auth guard so every query runs
- * inside the tenant context derived from the authenticated principal — engaging
- * the `@TenantScoped` interceptors that auto-filter by tenant.
- *
- * `establishTenantContext` reads the canonical `locals.tenantId` set by the
- * smrt-users auth hook (with `user`/`session` fallbacks). An upstream context
- * must identify the same tenant/user; conflicting authority fails closed.
- *
- * When no context could be established, an `optional`-mode read would otherwise
- * fall through the interceptor UNFILTERED and return rows from ALL tenants (the
- * interceptor only hard-fails `required` mode) — the #1782 leak. So read
- * handlers additionally call `tenantReadScope()`, which restricts reads to
- * NULL-tenant (global) rows only when tenancy is enabled but no context is
- * active. Both helpers are imported only for tenant-scoped routes, which already
- * depend on `@happyvertical/smrt-tenancy`.
- */
-function generateTenantContextHelper(
-  requirePrincipal: boolean,
-  includeReadScope: boolean,
-): string {
-  const principalGuard = requirePrincipal
-    ? `  if (
-    typeof tenantId !== 'string' || !tenantId ||
-    typeof userId !== 'string' || !userId ||
-    !permissions
-  ) {
-    throw error(403, 'Authenticated principal context is incomplete');
-  }
-`
-    : '';
-  const contextArgument = requirePrincipal
-    ? '{ tenantId, userId, permissions }'
-    : '{ tenantId }';
-  const activeUserMismatch = requirePrincipal
-    ? 'active.userId !== userId'
-    : "typeof userId === 'string' && userId && active.userId && active.userId !== userId";
-  const tenancyImport = includeReadScope
-    ? 'enterTenantContext, getCurrentTenant, hasTenantContext, isSuperAdminBypass, isTenancyEnabled'
-    : 'enterTenantContext, getCurrentTenant';
-  const readScopeHelpers = includeReadScope
-    ? `
-// Fail-closed read scope (#1782): a public/anonymous read on a @TenantScoped
-// model has no tenant context, so the tenancy interceptor (optional mode) would
-// pass the query through UNFILTERED and return every tenant's rows. When tenancy
-// is enabled but no context was established, restrict reads to NULL-tenant
-// (global) rows only — mirroring the dispatch resolver + _changes convention:
-// tenancy enforced with no context => global rows only. Returns undefined when a
-// context is active (the interceptor filters by it) or tenancy is disabled.
-function tenantReadScope(): { tenantId: null } | undefined {
-  return isTenancyEnabled() && !hasTenantContext()
-    ? { tenantId: null }
-    : undefined;
-}
-
-// Custom GET actions that accept a single options object may perform their
-// own reads instead of calling generated list/get handlers. Give those actions
-// an explicit tenant scope: active tenant when present, NULL-tenant global rows
-// when tenancy is enabled but no tenant context exists. Super-admin bypass
-// stays unscoped so admin callers keep deliberate cross-tenant access.
-function tenantReadOptionsScope(): { tenantId: string | null } | undefined {
-  if (!isTenancyEnabled() || isSuperAdminBypass()) {
-    return undefined;
-  }
-  return { tenantId: getCurrentTenant()?.tenantId ?? null };
-}
-`
-    : '';
-  return `
-import { ${tenancyImport} } from '@happyvertical/smrt-tenancy';
-
-function establishTenantContext(locals: unknown): void {
-  if (!locals || typeof locals !== 'object') return;
-  const l = locals as Record<string, unknown>;
-  const user = l.user as Record<string, unknown> | undefined;
-  const session = l.session as Record<string, unknown> | undefined;
-  const tenantContext = l.tenantContext as Record<string, unknown> | undefined;
-  const tenantId = l.tenantId ?? user?.tenantId ?? session?.tenantId ?? tenantContext?.tenantId;
-  const userId = l.userId ?? user?.id ?? user?.userId ?? session?.userId ?? tenantContext?.userId;
-  const rawPermissions =
-    l.permissions ?? l.permissionSet ?? l.smrtPermissions ?? tenantContext?.permissions;
-  const permissions =
-    rawPermissions instanceof Set && [...rawPermissions].every((value) => typeof value === 'string')
-      ? rawPermissions
-      : Array.isArray(rawPermissions) && rawPermissions.every((value) => typeof value === 'string')
-        ? new Set(rawPermissions)
-        : undefined;
-${principalGuard}
-  const active = getCurrentTenant();
-  if (active) {
-    if (
-      (typeof tenantId === 'string' && tenantId && active.tenantId !== tenantId) ||
-      (${activeUserMismatch})
-    ) {
-      throw error(403, 'Tenant context does not match authenticated principal');
-    }
-${requirePrincipal ? '    enterTenantContext({ ...active, tenantId, userId, permissions });\n' : ''}    return;
-  }
-  if (typeof tenantId === 'string' && tenantId) {
-    enterTenantContext(
-      ${contextArgument},
-    );
-  }
-}
-${readScopeHelpers}
-`;
-}
-
-/**
- * The per-handler guard preamble: the fail-closed auth check (#1540 2c) plus, for
- * tenant-scoped objects, tenant-context establishment (#1540 facet 2).
+ * The per-handler guard preamble: the fail-closed auth check (#1540 2c), the
+ * permission check of a write, and the request's tenancy for every model
+ * (#5375).
  */
 function routeGuardPreamble(
-  objectDef: SmartObjectDefinition,
+  _objectDef: SmartObjectDefinition,
   mutating: boolean,
   permissionAction?: 'create' | 'update' | 'delete',
+  readOperation: 'list' | 'get' = 'list',
+  afterLimit?: string,
 ): string {
-  const lines = [`  requireRouteAuth(locals, ${mutating});`];
+  const lines: string[] = [
+    // Before any decision, as REST's \`onRequest\` position (#5198).
+    '  const limited = routeRateLimit(locals, request, getClientAddress);',
+    '  if (limited) return limited;',
+    // The guest create branch (#5196) runs after the shared limit, so a guest
+    // is charged the caller-kind-scaled limit before anything else.
+    ...(afterLimit ? [afterLimit] : []),
+  ];
   if (mutating) {
     if (!permissionAction) {
       throw new Error('Mutating generated routes require a permission action');
     }
     lines.push(
-      `  requireRoutePermission(locals, ${JSON.stringify(permissionAction)});`,
+      `  requireRouteAccess(locals, ${JSON.stringify(permissionAction)}, true);`,
+    );
+    // The request's tenancy (#5375): a write needs a tenant, whatever the
+    // model's tenancy mode and whether it was declared or registered at run
+    // time.
+    lines.push(`  enterTenancy(locals, ${JSON.stringify(permissionAction)});`);
+  } else {
+    lines.push(
+      `  requireRouteAccess(locals, ${JSON.stringify(readOperation)}, false);`,
+      `  const tenancy = enterTenancy(locals, ${JSON.stringify(readOperation)});`,
     );
   }
-  if (needsRouteTenantContext(objectDef)) {
-    lines.push('  establishTenantContext(locals);');
-  }
   return lines.join('\n');
+}
+
+/**
+ * The guest create branch of a generated POST (#5196). A guest opted in to
+ * creating in this collection (`guestCreateAdmission`: a guest principal with
+ * a runtime, an audit writer, a validated field list, the generated `create`
+ * operation and the `<collection>.create` grant) runs the guest pipeline and
+ * ALWAYS returns from it: it never reaches `collection.create()`. Every other
+ * request, including a guest that is not admitted, continues to the ordinary
+ * guard and is decided exactly as before (an unadmitted guest is anonymous: 401).
+ */
+function generateGuestCreateBranch(
+  className: string,
+  typeName?: string,
+): string {
+  const genericSuffix = typeName ? `<${typeName}>` : '';
+  return `  const guestCreate = guestCreateAdmission(locals, GUEST_MODEL, PERMISSION_COLLECTION, PUBLIC_ACCESS, GUEST_QUALIFIED_MODEL);
+  if (guestCreate) {
+    const guestDecision = routeDecision(locals, 'create', true, undefined, undefined, false, true);
+    if (!guestDecision.allow) routeDenial(guestDecision);
+    if (!isRuntimeModelEnabled(RUNTIME_MODEL, { surface: 'rest', locals, tenantId: requestTenantOf(locals) })) {
+      throw error(404, 'Not found');
+    }
+    enterTenancy(locals, 'create');
+    try {
+      const guestCollection = await getCollection${genericSuffix}('${className}');
+      return await handleGuestCreate({
+        admission: guestCreate,
+        request,
+        getClientAddress,
+        db: guestCollection.db as never,
+        tableName: guestCollection.tableName,
+      });
+    } catch (cause) {
+      // Never a typed message: a guest learns nothing about the table or row.
+      return json(reportUnexpectedHttpError(cause, request), { status: 500 });
+    }
+  }`;
 }
 
 function buildRouteHandlerArgs(
@@ -1131,7 +1016,7 @@ function buildRouteHandlerArgs(
 ): string {
   // `locals` is always destructured so the fail-closed auth guard (#1540) can
   // inspect the authenticated principal.
-  const args: string[] = ['locals'];
+  const args: string[] = ['locals', 'getClientAddress'];
 
   if (includeParams) {
     args.push('params');
@@ -1185,7 +1070,13 @@ function buildActionInvocationArgs(
   }
 
   return parameters.map((parameter, index) => {
-    const access = buildOptionsPropertyAccess(parameter.name);
+    // Read from the same object the single-options form receives: on a GET
+    // action that is the tenant-scoped options, so a named ownership
+    // parameter never carries the caller's value.
+    const access = buildOptionsPropertyAccess(
+      parameter.name,
+      optionsIdentifier,
+    );
     // A JSON body and a query string can only carry a `Date` as its ISO
     // string, so hydrate it here. The wire-ability gate accepts a `Date`
     // parameter precisely BECAUSE this conversion exists; drop one and the
@@ -1360,16 +1251,19 @@ function buildActionOptionsLoad(
   return lines.join('\n');
 }
 
-function buildOptionsPropertyAccess(propertyName: string): string {
+function buildOptionsPropertyAccess(
+  propertyName: string,
+  optionsIdentifier = 'options',
+): string {
   if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(propertyName)) {
-    return `options.${propertyName}`;
+    return `${optionsIdentifier}.${propertyName}`;
   }
 
   const escapedPropertyName = propertyName
     .replaceAll('\\', '\\\\')
     .replaceAll("'", "\\'");
 
-  return `options['${escapedPropertyName}']`;
+  return `${optionsIdentifier}['${escapedPropertyName}']`;
 }
 
 function buildActionInvocationExpression(
@@ -1391,27 +1285,42 @@ function buildActionInvocationExpression(
   ].join('\n');
 }
 
+/**
+ * Whether a GET action's options are built through `scopeActionOptions`
+ * (every GET action that declares parameters). Whether the scope then reaches
+ * the method is `readActionReceivesTenantScope`'s question.
+ */
+function receivesTenantReadOptions(
+  actionDef: MethodDefinition,
+  routeConfig: ResolvedApiActionRouteConfig,
+): boolean {
+  return (
+    routeConfig.method === 'GET' &&
+    Array.isArray(actionDef.parameters) &&
+    actionDef.parameters.length > 0
+  );
+}
+
 function buildScopedOptionsForTenantRead(
   actionDef: MethodDefinition,
   routeConfig: ResolvedApiActionRouteConfig,
-  tenantScoped: boolean,
 ): { source: string; optionsIdentifier: string } {
-  // The generator can only pass tenant read scope to methods that expose an
-  // options object. Zero-argument methods that perform their own raw reads must
-  // infer tenant scope in their implementation or adopt the options contract.
-  if (
-    !tenantScoped ||
-    routeConfig.method !== 'GET' ||
-    !hasSingleOptionsParameter(actionDef)
-  ) {
+  // A read action never takes ownership from the caller. Core's
+  // `scopeActionOptions` (runtime REST uses it too) drops every ownership key
+  // from the request options — `tenantId` and each ownership field under its
+  // property or column name — and sets the request's tenant scope under the
+  // model's ownership property: the actor's tenant, or null (rows without an
+  // owner) for a caller with no tenant. It leaves the options alone for a
+  // model that is not tenant-scoped, with tenancy off, or for a system actor
+  // or an applicable super-admin bypass, as the request's tenancy decided.
+  // Zero-argument methods that perform their own raw reads must infer tenant
+  // scope in their implementation or adopt the options contract.
+  if (!receivesTenantReadOptions(actionDef, routeConfig)) {
     return { source: '', optionsIdentifier: 'options' };
   }
 
   return {
-    source: `  const readScope = tenantReadOptionsScope();
-  const scopedOptions = readScope
-    ? ({ ...options, ...readScope } as ActionArgs[0])
-    : options;
+    source: `  const scopedOptions = scopeActionOptions(tenancy, options);
 
 `,
     optionsIdentifier: 'scopedOptions',
@@ -1512,13 +1421,22 @@ export function assertNoCrossObjectRouteCollisions(
     | 'resources'
     | 'knowledge';
   const claims = new Map<string, { owner: string; writer: RouteWriter }>();
+  const caseBehaviours = new Map<string, RouteCaseBehaviour>();
   const claimPath = (
     routePath: string,
     routeDir: string,
     owner: string,
     writer: RouteWriter,
   ) => {
-    const canonicalRoutePath = canonicalSvelteKitPath(routePath);
+    // The same physical identity the route-file plan uses: case-only aliases
+    // are one handler unless the destination is known to be case-sensitive.
+    const physical = physicalRouteFileKey(
+      dirname(routePath),
+      undefined,
+      caseBehaviours,
+    );
+    const canonicalRoutePath =
+      physical.behaviour === 'sensitive' ? physical.exact : physical.folded;
     const prior = claims.get(canonicalRoutePath);
     if (prior && (prior.owner !== owner || prior.writer !== writer)) {
       throw new Error(
@@ -1699,21 +1617,24 @@ export async function generateSvelteKitRoutes(
     );
   }
 
-  await hooks.beforeCleanup?.();
-
-  clearGeneratedSvelteKitRouteFiles(
-    join(projectRoot, options.routesDir),
-    utilityManifests.protectedRoutePaths,
-    utilityManifests.protectedRouteRoots,
-  );
-  if (utilityManifests.clearKnowledgeRoute !== false) {
-    clearGeneratedKnowledgeRoute(projectRoot, options);
+  if (options.lazyActivation) {
+    // A manifest whose registration order is impossible must fail before the
+    // generated routes are cleared, so earlier output stays published and
+    // consistent with its registration.
+    generateActivationRegistration(registrationManifest, {
+      projectRoot,
+      outputDir: join(projectRoot, options.configPath || 'src/lib/server'),
+      splitDeclarations: true,
+    });
   }
 
-  // Generate centralized configuration file first (if it doesn't exist)
-  await generateSmrtConfigFile(projectRoot, registrationManifest, options);
-
-  const generatedRoutePaths: string[] = [];
+  // Render every route file into one in-memory plan. Rendering never touches
+  // the disk: the plan is checked against the route tree before anything of
+  // this invocation changes (#5437).
+  const routesRoot = join(projectRoot, options.routesDir);
+  const plan = new RouteFilePlan({
+    protectedPaths: utilityManifests.protectedRoutePaths,
+  });
   let generatedCount = 0;
   let skippedCollections = 0;
   for (const [className, objectDef] of orderedManifestObjectEntries(
@@ -1732,8 +1653,8 @@ export async function generateSvelteKitRoutes(
         objectDef,
         semanticManifest,
         options,
+        plan,
       );
-      generatedRoutePaths.push(...collectionRoutePaths);
       if (collectionRoutePaths.length > 0) {
         generatedCount++;
       } else {
@@ -1744,60 +1665,64 @@ export async function generateSvelteKitRoutes(
       }
       continue;
     }
-    generatedRoutePaths.push(
-      ...(await generateRoutesForObject(
-        projectRoot,
-        className,
-        objectDef,
-        semanticManifest,
-        options,
-      )),
+    await generateRoutesForObject(
+      projectRoot,
+      className,
+      objectDef,
+      semanticManifest,
+      options,
+      plan,
     );
     generatedCount++;
   }
 
   if (options.knowledge?.api?.enabled) {
-    generatedRoutePaths.push(generateKnowledgeRoute(projectRoot, options));
+    generateKnowledgeRoute(projectRoot, options, plan);
   }
 
   // Batch write contract route (#1759): {routesDir}/sync/apply/+server.ts.
-  if (generateSyncApplyRoute(projectRoot, utilityManifests.sync, options)) {
-    generatedRoutePaths.push(
-      join(projectRoot, options.routesDir, 'sync', 'apply', '+server.ts'),
-    );
-  }
-  // Change-feed route (#1758) — cleanup rides clearGeneratedRouteFiles above.
-  if (generateChangesRoute(projectRoot, utilityManifests.changes, options)) {
-    generatedRoutePaths.push(
-      join(projectRoot, options.routesDir, '_changes', '+server.ts'),
-    );
-  }
-  if (generateDevPlaneRoute(projectRoot, options)) {
-    generatedRoutePaths.push(
-      join(projectRoot, options.routesDir, '_dev', '[...tool]', '+server.ts'),
-    );
-  }
-  // Live change-signal SSE route (#1763) — cleanup rides the sweep above.
-  if (
-    generateEventsRoute(
-      projectRoot,
-      utilityManifests.events,
-      options,
-      computeWebManifestHash(utilityManifests.eventsSemantic),
-    )
-  ) {
-    generatedRoutePaths.push(
-      join(projectRoot, options.routesDir, '_events', '+server.ts'),
-    );
+  generateSyncApplyRoute(projectRoot, utilityManifests.sync, options, plan);
+  // Change-feed route (#1758) — cleanup rides the generated-route sweep.
+  generateChangesRoute(projectRoot, utilityManifests.changes, options, plan);
+  generateDevPlaneRoute(projectRoot, options, plan);
+  // Live change-signal SSE route (#1763) — cleanup rides the sweep.
+  generateEventsRoute(
+    projectRoot,
+    utilityManifests.events,
+    options,
+    plan,
+    computeWebManifestHash(utilityManifests.eventsSemantic),
+  );
+  // CLI discovery route (#2663): a fallback, emitted only when no other route
+  // claims its path, and yielding to a hand-written handler.
+  generateResourcesRoute(projectRoot, options, plan);
+
+  // Read-only: every planned path is checked before the hooks, the sweep,
+  // the config and registration writes, and any route file.
+  // Every directory the sweep will walk must be listable, or the sweep could
+  // stop part-way after removing earlier generated files.
+  plan.preflight(
+    findUnlistableRouteDirectories(
+      routesRoot,
+      utilityManifests.protectedRouteRoots,
+    ).map((finding) => ({ ...finding, route: 'generated-route sweep' })),
+  );
+
+  await hooks.beforeCleanup?.();
+
+  clearGeneratedSvelteKitRouteFiles(
+    routesRoot,
+    utilityManifests.protectedRoutePaths,
+    utilityManifests.protectedRouteRoots,
+  );
+  if (utilityManifests.clearKnowledgeRoute !== false) {
+    clearGeneratedKnowledgeRoute(projectRoot, options, plan);
   }
 
-  // CLI discovery route (#2663) — cleanup rides the sweep above; skipped
-  // when smrt-users isn't resolvable or a hand-written route already exists.
-  if (generateResourcesRoute(projectRoot, options)) {
-    generatedRoutePaths.push(
-      join(projectRoot, options.routesDir, '_resources', '+server.ts'),
-    );
-  }
+  // Generate centralized configuration file first (if it doesn't exist)
+  await generateSmrtConfigFile(projectRoot, registrationManifest, options);
+
+  const generatedRoutePaths = plan.commit();
 
   // Ignore only the concrete route files generated in this pass. This keeps
   // handwritten handlers below routesDir visible to Git.
@@ -1853,10 +1778,9 @@ export function clearGeneratedSvelteKitRouteFiles(
     }
     if (excludedPaths.has(canonicalSvelteKitPath(entryPath))) continue;
 
-    const fileContent = readFileSync(entryPath, 'utf-8');
-    if (fileContent.startsWith(AUTO_GENERATED_ROUTE_HEADER)) {
-      unlinkSync(entryPath);
-    }
+    // Re-checked immediately before the unlink: only a file that is generated
+    // at this moment is removed.
+    removeGeneratedRouteFile(entryPath);
   }
 }
 
@@ -1923,26 +1847,31 @@ function svelteKitRouteRoot(routesDir: string): string {
 function clearGeneratedKnowledgeRoute(
   projectRoot: string,
   options: SvelteKitOptions,
+  plan: RouteFilePlan,
 ): void {
-  const routePath = knowledgeRoutePath(projectRoot, options);
-  if (!existsSync(routePath)) return;
-
-  const content = readFileSync(routePath, 'utf-8');
-  if (content.startsWith(AUTO_GENERATED_ROUTE_HEADER)) {
-    unlinkSync(routePath);
-  }
+  // Another producer in this build owns the handler at this path; compared
+  // as emission compares it (a case-only alias counts on a volume that is
+  // not known to be case-sensitive).
+  if (plan.protects(knowledgeRouteDir(projectRoot, options))) return;
+  removeGeneratedRouteFile(knowledgeRoutePath(projectRoot, options));
 }
 
 function generateKnowledgeRoute(
   projectRoot: string,
   options: SvelteKitOptions,
+  plan: RouteFilePlan,
 ): string {
   const routeDir = knowledgeRouteDir(projectRoot, options);
   const route = generateKnowledgeRouteTemplate(
     options.knowledge ?? {},
     readKnowledgeRouteArtifact(projectRoot),
   );
-  return writeRoute(routeDir, '+server.ts', route);
+  return plan.emit({
+    root: join(projectRoot, svelteKitRouteRoot(options.routesDir)),
+    routeDir,
+    content: route,
+    label: 'knowledge',
+  });
 }
 
 function readKnowledgeRouteArtifact(
@@ -2707,9 +2636,11 @@ async function generateRoutesForObject(
   objectDef: SmartObjectDefinition,
   semanticManifest: SmartObjectManifest,
   options: SvelteKitOptions,
+  plan: RouteFilePlan,
 ): Promise<string[]> {
   const collectionName = objectDef.collection;
-  const routeDir = join(projectRoot, options.routesDir, collectionName);
+  const routesRoot = join(projectRoot, options.routesDir);
+  const routeDir = join(routesRoot, collectionName);
   const generatedRoutePaths: string[] = [];
 
   // Check if API is enabled for this object
@@ -2734,7 +2665,15 @@ async function generateRoutesForObject(
       routeDir,
     );
     generatedRoutePaths.push(
-      writeRoute(routeDir, '+server.ts', collectionRoute),
+      plan.emit({
+        root: routesRoot,
+        routeDir,
+        content: applyRouteCors(
+          applyRouteMetering(collectionRoute),
+          options.cors,
+        ),
+        label: `${className} collection`,
+      }),
     );
   }
 
@@ -2754,7 +2693,12 @@ async function generateRoutesForObject(
       join(routeDir, '[id]'),
     );
     generatedRoutePaths.push(
-      writeRoute(join(routeDir, '[id]'), '+server.ts', itemRoute),
+      plan.emit({
+        root: routesRoot,
+        routeDir: join(routeDir, '[id]'),
+        content: applyRouteCors(applyRouteMetering(itemRoute), options.cors),
+        label: `${className} item`,
+      }),
     );
   }
 
@@ -2818,7 +2762,12 @@ async function generateRoutesForObject(
       options,
     );
     generatedRoutePaths.push(
-      writeRoute(actionRouteDir, '+server.ts', actionRoute),
+      plan.emit({
+        root: join(projectRoot, options.routesDir),
+        routeDir: actionRouteDir,
+        content: applyRouteCors(applyRouteMetering(actionRoute), options.cors),
+        label: `${className} action ${routeSpecs.map(({ actionName }) => actionName).join(', ')}`,
+      }),
     );
   }
 
@@ -2831,6 +2780,7 @@ async function generateCollectionRoutesForObject(
   objectDef: SmartObjectDefinition,
   semanticManifest: SmartObjectManifest,
   options: SvelteKitOptions,
+  plan: RouteFilePlan,
 ): Promise<string[]> {
   const generatedRoutePaths: string[] = [];
   const apiConfig = objectDef.decoratorConfig?.api;
@@ -2906,7 +2856,12 @@ async function generateCollectionRoutesForObject(
       options,
     );
     generatedRoutePaths.push(
-      writeRoute(actionRouteDir, '+server.ts', actionRoute),
+      plan.emit({
+        root: join(projectRoot, options.routesDir),
+        routeDir: actionRouteDir,
+        content: applyRouteCors(applyRouteMetering(actionRoute), options.cors),
+        label: `${className} action ${routeSpecs.map(({ actionName }) => actionName).join(', ')}`,
+      }),
     );
   }
 
@@ -3304,30 +3259,6 @@ export function validateCliIncludeAgainstApi(
 }
 
 /**
- * Writes a route file, creating directories as needed
- */
-function writeRoute(dir: string, filename: string, content: string): string {
-  try {
-    // Create directory if needed
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-    }
-
-    // Write the file (writeFileSync is synchronous and will throw on failure)
-    const filePath = join(dir, filename);
-    writeFileSync(filePath, content, 'utf-8');
-    console.log(`[smrt] Generated: ${filePath}`);
-    return filePath;
-  } catch (error) {
-    console.error(`[smrt] [ERROR] Failed to write route file:`);
-    console.error(`[smrt] [ERROR]   Directory: ${dir}`);
-    console.error(`[smrt] [ERROR]   Filename: ${filename}`);
-    console.error(`[smrt] [ERROR]   Error:`, error);
-    throw error;
-  }
-}
-
-/**
  * Converts absolute file path to SvelteKit $lib alias import
  * For SvelteKit projects, uses $lib alias for better module resolution
  */
@@ -3399,6 +3330,162 @@ function smrtRouteErrorResponse(cause: unknown, request: Request) {
 `;
 }
 
+/**
+ * The policy of every member of a model's STI family, keyed by the member's
+ * registry key (and its simple name), read from the manifest: what the shared
+ * decision is told about a subtype that is selected through its base (a create
+ * target) or that a row loaded through the base belongs to. The manifest knows
+ * what the registry does not (a hosted subclass moved to its own route keeps
+ * the base's `<collection>` slugs, #3770). Empty for a model with no family.
+ */
+function familyPolicyOf(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
+): Record<
+  string,
+  {
+    publicAccess: boolean | 'read';
+    permissionCollection: string;
+    allowSuperAdminBypass: boolean;
+    tenantColumns: string[];
+  }
+> {
+  const policy: ReturnType<typeof familyPolicyOf> = {};
+  if (!tenancyFamilyScope(objectDef, manifest)) return policy;
+  for (const member of collectStiHierarchyObjects(objectDef, manifest)) {
+    const entry = {
+      publicAccess: getApiPublicAccess(member.decoratorConfig?.api),
+      permissionCollection: resolvePermissionCollection(member),
+      allowSuperAdminBypass: allowsSuperAdminBypass(member),
+      tenantColumns: manifestTenantColumns(member),
+    };
+    policy[readScopeModelName(member, member.className)] = entry;
+    policy[member.className] ??= entry;
+  }
+  return policy;
+}
+
+/**
+ * Emit the decision for the model a write lands in when that is not the
+ * route's own model (an STI subtype selected through its base on create, or
+ * the subtype a loaded row belongs to on update and delete, #5195). The
+ * subtype decides under its own `api.public`, `<collection>.<action>` slug,
+ * super-admin opt-in and tenant columns, as REST's `authorizeRowModel` and
+ * `assertWriteBody` do: from the manifest when it lists the member, else from
+ * the same registry read REST uses (`modelRoutePolicy`), so a subtype
+ * registered at run time is decided like any other.
+ */
+function generateFamilyAccessHelper(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
+  options: { rowAccess: boolean },
+): string {
+  return `${options.rowAccess ? "\nimport { foreignRowModel, modelRoutePolicy } from '@happyvertical/smrt-core';" : "\nimport { modelRoutePolicy, RequestPrincipalRefusal } from '@happyvertical/smrt-core';"}
+
+// Policy of each STI family member the manifest lists (#5195).
+const FAMILY_POLICY: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }> = ${JSON.stringify(familyPolicyOf(objectDef, manifest))};
+
+// A write that lands in an STI subtype is decided under the subtype's own
+// policy, as the runtime REST handler does.
+function modelDecision(locals: unknown, model: string, op: string, body?: unknown) {
+  const listed = FAMILY_POLICY[model];
+  return authorize({
+    principal: routePrincipal(locals),
+    op,
+    mutating: true,
+    ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
+    ...(body === undefined ? {} : { body }),
+  });
+}
+${
+  options.rowAccess
+    ? `
+// A row loaded through the base that belongs to a subtype is written under the
+// subtype's policy too.
+function requireRowAccess(locals: unknown, row: object, op: string, body?: unknown): void {
+  const model = foreignRowModel(row, TENANCY_MODEL);
+  // A row whose own model cannot be resolved is refused, never decided under
+  // the route's policy.
+  if (model === null) routeDenial({ status: 403, code: 'PERMISSION_DENIED', message: 'Permission denied.' });
+  if (!model) return;
+  const decision = modelDecision(locals, model, op, body);
+  if (!decision.allow) routeDenial(decision);
+}
+`
+    : `
+// The create target is decided inside the handler's try block, so a refusal is
+// thrown as the typed error the block answers, with REST's envelope and code.
+function requireCreateTargetAccess(locals: unknown, model: string, body: unknown): void {
+  const decision = modelDecision(locals, model, 'create', body);
+  if (!decision.allow) throw new RequestPrincipalRefusal(decision.status, decision.code, decision.message);
+}
+`
+}`;
+}
+
+/**
+ * Emit `rejectRouteRead(cause)`: a lookup the collection or the tenancy
+ * interceptor refuses (a typed 4xx, a tenant isolation or missing-tenant
+ * refusal) answers with its status; any other failure is rethrown.
+ */
+function generateRouteReadErrorHelper(): string {
+  return `
+function rejectRouteRead(cause: unknown): never {
+  const failure = normalizeTypedHttpError(cause);
+  if (failure) {
+    // A variable: the body of error() is typed App.Error, which has no code.
+    const body: { message: string; code: string } = { message: failure.message, code: failure.code };
+    throw error(failure.status, body);
+  }
+  throw cause;
+}
+`;
+}
+
+/**
+ * Emit the list route's query helpers.
+ *
+ * `listQuery` reads the caller's filter and ordering and refuses any that
+ * names a field the caller may not read, with the same `assertQueryAccess`
+ * rule and the same projection options the runtime REST route uses.
+ * `rejectListQuery` answers a query the route or the collection refuses (a
+ * typed 4xx) with that status. Every other failure is rethrown unchanged.
+ */
+function generateListQueryHelper(className: string): string {
+  return `
+// A query the route or the collection refuses is a client error, not a
+// server fault. The public body keeps the refusal's code.
+function rejectListQuery(cause: unknown): never {
+  const failure = normalizeTypedHttpError(cause);
+  if (failure) {
+    const body: { message: string; code: string } = {
+      message: failure.message,
+      code: failure.code,
+    };
+    throw error(failure.status, body);
+  }
+  throw cause;
+}
+
+// The caller's filter and ordering. Both may name only fields this caller
+// may read: the permissions the rows are projected with. A repeated query
+// parameter is refused (400) rather than read as one of its values.
+function listQuery(
+  url: URL,
+  options: PublicJsonOptions,
+): { where: Record<string, unknown>; orderBy: string | null } {
+  const orderBy = url.searchParams.get('orderBy');
+  try {
+    const where = parseRestListWhere(url.searchParams, ${JSON.stringify(className)});
+    assertQueryAccess(${JSON.stringify(className)}, { where, orderBy }, options);
+    return { where, orderBy };
+  } catch (cause) {
+    rejectListQuery(cause);
+  }
+}
+`;
+}
+
 function generateCollectionRouteTemplate(
   projectRoot: string,
   className: string,
@@ -3449,31 +3536,43 @@ function generateCollectionRouteTemplate(
 // DO NOT EDIT - changes will be overwritten
 
 import { error${hasPost ? ', json' : ''} } from '@sveltejs/kit';
-${hasGet ? "import { parseRestListWhere } from '@happyvertical/smrt-core';\n" : ''}
-${serializerImports ? `${serializerImports}\n` : ''}${hasPost ? "import { ObjectRegistry, normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}
+${hasGet ? "import { assertQueryAccess, parseRestListWhere } from '@happyvertical/smrt-core';\n" : ''}${hasGet ? "import { applyWhereScope, tenancyReadScope } from '@happyvertical/smrt-core';\n" : ''}${hasGet && !hasPost ? "import { normalizeTypedHttpError } from '@happyvertical/smrt-core';\n" : ''}
+${serializerImports ? `${serializerImports}\n` : ''}${hasPost ? "import { assertCreateInput, assertCreateTargetSurface, ObjectRegistry, normalizeTypedHttpError, prepareWriteInput, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
 // Note: ${className} is auto-registered by the Vite plugin scanner
-${generateAuthGuardHelper(objectDef, semanticManifest)}${needsRouteTenantContext(objectDef) ? generateTenantContextHelper(usesPrincipalContext(objectDef), isTenantScoped(objectDef)) : ''}${hasPost ? generateWritablePolicyHelper(objectDef, true) : ''}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: listUsesPermissionScopedBody, modelName: className, useBodyHash: listUsesBodyHash, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: tenant-scoped reads fail closed to global (NULL-tenant) rows when no
-  // tenant context is active (public/anonymous read). Non-tenant models keep the
-  // plain list/count.
+  // tenant context is active (public/anonymous read). The scope is resolved at
+  // request time from the live registry, as runtime REST resolves it, so
+  // tenancy registered after generation is honoured; it is `undefined` for a
+  // model that is not tenant-scoped. `applyWhereScope` drops every query filter
+  // on the ownership column, under any spelling of the key, before adding the
+  // scope, so the scope is the only ownership predicate in the query.
   // #2367: every generated page is ordered. `LIST_ORDER_BY` is emitted as a
   // module constant so the ordering is visible in the generated file rather
   // than implied by the database's row order.
-  const listAndCount = `  const where = { ...parseRestListWhere(url.searchParams)${isTenantScoped(objectDef) ? ', ...tenantReadScope()' : ''} };
-  const orderBy = url.searchParams.get('orderBy') || LIST_ORDER_BY;
-  const items = await collection.list({ limit, offset, orderBy, where${objectDef.displayLabelProjection ? ', displayLabel: true' : ''} });
-  const count = await collection.count({ where });`;
+  // `query` is the caller's filter and ordering, already checked against the
+  // fields this caller may read (`listQuery`), before any ETag or table work.
+  const listWhere =
+    'applyWhereScope(stripTenantFilters(routePrincipal(locals), TENANT_COLUMNS, query.where), tenancyReadScope(tenancy)) ?? {}';
+  const listAndCount = `  const where = ${listWhere};
+  const orderBy = query.orderBy || LIST_ORDER_BY;
+  const items = await collection.list({ limit, offset, orderBy, where${objectDef.displayLabelProjection ? ', displayLabel: true' : ''} }).catch(rejectListQuery);
+  const count = await collection.count({ where }).catch(rejectListQuery);`;
 
   const getHandler = hasGet
     ? `
 // List all ${className.toLowerCase()}s
-export const GET: RequestHandler = async ({ locals, url, request }) => {
-${routeGuardPreamble(objectDef, false)}
+export const GET: RequestHandler = async ({ locals, url, request, getClientAddress }) => {
+${routeGuardPreamble(objectDef, false, undefined, 'list')}
+  // A guest read is charged against the per-client and per-tenant read limits (#5196).
+  const guestThrottled = guestReadThrottle(locals, request, getClientAddress);
+  if (guestThrottled) return guestThrottled;
   const publicJsonOptions = getPublicJsonOptions(locals);
-  const { limit, offset } = listBounds(url);
+  const { limit, offset } = listBounds(url, locals);
+  const query = listQuery(url, publicJsonOptions);
 
 ${generateCollectionLoad(className, { typeName: modelType.typeName })}
 ${
@@ -3492,13 +3591,13 @@ ${
     : listUsesPermissionScopedBody
       ? `${listAndCount}
   // Field read permissions make the body vary by caller permissions → v1 body-hash ETag (#1565).
-  const items_public = items.map((item) => item.toPublicJSON(publicJsonOptions));
+  const items_public = items.map((item) => toPublicJSONValue(item, publicJsonOptions));
   return conditionalJson(request, { items: items_public, count, limit, offset });`
       : `  // ETag v2 (#1765): the table-version ETag is checked first; on a concrete
   // If-None-Match the list query below never runs (zero-query 304).
   return conditionalVersionedRead(request, collection.db, collection.tableName, async () => {
 ${listAndCount}
-    const items_public = items.map((item) => item.toPublicJSON(publicJsonOptions));
+    const items_public = items.map((item) => toPublicJSONValue(item, publicJsonOptions));
     return { items: items_public, count, limit, offset };
   });`
 }
@@ -3509,17 +3608,25 @@ ${listAndCount}
   const postHandler = hasPost
     ? `
 // Create new ${className.toLowerCase()}
-export const POST: RequestHandler = async ({ locals, request }) => {
-${routeGuardPreamble(objectDef, true, 'create')}
+export const POST: RequestHandler = async ({ locals, request, getClientAddress }) => {
+${routeGuardPreamble(objectDef, true, 'create', undefined, generateGuestCreateBranch(className, modelType.typeName))}
   const publicJsonOptions = getPublicJsonOptions(locals);
   const body: unknown = await request.json();
+  requireRouteBody(locals, 'create', body);
   try {
-    const scope = locals as { tenantId?: string; tenantContext?: { tenantId?: string } };
     const target = ObjectRegistry.resolveCreateTarget('${className}', body, {
-      surface: 'rest', tenantId: scope.tenantId ?? scope.tenantContext?.tenantId, locals, request,
+      surface: 'rest', tenantId: requestTenantOf(locals), locals, request,
     });
-    const data = applyWritablePolicy(target.data, target.collectionName === '${className}' ? undefined : target.name);
+    // A subtype whose own surface closes create is not a target here, and
+    // a subtype authorizes its own create as well as the base.
+    assertCreateTargetSurface('${className}', target, 'api');
+    if (target.collectionName !== '${className}') requireCreateTargetAccess(locals, target.name, body);
+    // A create sets no field the caller may not write: server-managed keys
+    // are skipped, a protected field sent with a value is refused.
+    const data = prepareWriteInput(target.collectionName, target.data);
     const collection = await getCollection${modelType.typeName ? `<${modelType.typeName}>` : ''}(target.collectionName);
+    // Create input names declared fields and settable accessors only.
+    assertCreateInput(target.collectionName, data, collection);
     const item = await collection.create(data);
 ${
   serializers.itemSerializerName
@@ -3531,7 +3638,7 @@ ${
       { status: 201 },
     );`
     : `
-    return json(item.toPublicJSON(publicJsonOptions), { status: 201 });`
+    return json(toPublicJSONValue(item, publicJsonOptions), { status: 201 });`
 }
   } catch (cause) {
     return smrtRouteErrorResponse(cause, request);
@@ -3645,27 +3752,30 @@ function generateItemRouteTemplate(
 // DO NOT EDIT - changes will be overwritten
 
 import { error${hasPut || hasDelete ? ', json' : ''} } from '@sveltejs/kit';
-${serializerImports ? `${serializerImports}\n` : ''}${hasPut || hasDelete ? "import { normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}
+${serializerImports ? `${serializerImports}\n` : ''}${hasGet || hasPut || hasDelete ? "import { normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}${hasPut ? "import { applyUpdateInput, prepareWriteInput, ObjectRegistry } from '@happyvertical/smrt-core';\n" : ''}${hasGet ? "import { tenancyReadScope } from '@happyvertical/smrt-core';\n" : ''}
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
-${generateAuthGuardHelper(objectDef, semanticManifest)}${needsRouteTenantContext(objectDef) ? generateTenantContextHelper(usesPrincipalContext(objectDef), isTenantScoped(objectDef)) : ''}${hasPut ? generateWritablePolicyHelper(objectDef) : ''}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: getUsesPermissionScopedBody, modelName: className, useBodyHash: getUsesBodyHash, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: a tenant-scoped single read fails closed to global (NULL-tenant)
   // rows when no tenant context is active, so a public/anonymous GET /:id can't
-  // fetch another tenant's row by id. Mutations (PUT/DELETE) require auth, so
-  // they keep the plain id lookup and rely on the interceptor.
-  const getForRead = isTenantScoped(objectDef)
-    ? `  const readScope = tenantReadScope();
+  // fetch another tenant's row by id. The scope is resolved at request time
+  // from the live registry (undefined for a model that is not tenant-scoped).
+  // Mutations (PUT/DELETE) require auth, so they keep the plain id lookup and
+  // rely on the interceptor.
+  const getForRead = `  const readScope = tenancyReadScope(tenancy);
   const item = await collection.get(
     readScope ? { id: params.id, ...readScope } : params.id,${objectDef.displayLabelProjection ? '\n    { displayLabel: true },' : ''}
-  );`
-    : `  const item = await collection.get(params.id${objectDef.displayLabelProjection ? ', { displayLabel: true }' : ''});`;
+  ).catch(rejectRouteRead);`;
 
   const getHandler = hasGet
     ? `
 // Get single ${simpleClassName.toLowerCase()}
-export const GET: RequestHandler = async ({ locals, params, request }) => {
-${routeGuardPreamble(objectDef, false)}
+export const GET: RequestHandler = async ({ locals, params, request, getClientAddress }) => {
+${routeGuardPreamble(objectDef, false, undefined, 'get')}
+  // A guest read is charged against the per-client and per-tenant read limits (#5196).
+  const guestThrottled = guestReadThrottle(locals, request, getClientAddress);
+  if (guestThrottled) return guestThrottled;
   const publicJsonOptions = getPublicJsonOptions(locals);
 ${generateCollectionLoad(className, { typeName: modelType.typeName })}
 ${
@@ -3682,14 +3792,14 @@ ${generateNotFoundError(className)}
       ? `${getForRead}
 ${generateNotFoundError(className)}
   // Field read permissions make the body vary by caller permissions → v1 body-hash ETag (#1565).
-  return conditionalJson(request, item.toPublicJSON(publicJsonOptions));`
+  return conditionalJson(request, toPublicJSONValue(item, publicJsonOptions));`
       : `  // ETag v2 (#1765): a concrete If-None-Match answers 304 without the row fetch
   // (a delete advances the version, so a since-deleted row can't false-match);
   // a wildcard \`*\` is deferred until the fetch confirms the row exists.
   return conditionalVersionedRead(request, collection.db, collection.tableName, async () => {
 ${getForRead}
 ${generateNotFoundError(className)}
-    return item.toPublicJSON(publicJsonOptions);
+    return toPublicJSONValue(item, publicJsonOptions);
   });`
 }
 };
@@ -3699,18 +3809,23 @@ ${generateNotFoundError(className)}
   const putHandler = hasPut
     ? `
 // Update ${simpleClassName.toLowerCase()}
-export const PUT: RequestHandler = async ({ locals, params, request }) => {
+export const PUT: RequestHandler = async ({ locals, params, request, getClientAddress }) => {
 ${routeGuardPreamble(objectDef, true, 'update')}
   const publicJsonOptions = getPublicJsonOptions(locals);
 ${generateCollectionLoad(className, { typeName: modelType.typeName })}
-  const item = await collection.get(params.id);
+  const item = await collection.get(params.id).catch(rejectRouteRead);
 ${generateNotFoundError(className)}
 
   const body: unknown = await request.json();
-  const data = applyWritablePolicy(body);
+  requireRouteBody(locals, 'update', body);
+  requireRowAccess(locals, item, 'update', body);
   try {
+    // A field the caller may not write is compared with the loaded row: an
+    // unchanged value is accepted, a changed one refused.
+    const data = prepareWriteInput(${JSON.stringify(className)}, body, item, publicJsonOptions);
     await collection.withAuditMutation(item, 'updated', async (bound) => {
-      Object.assign(bound, data);
+      // The body sets declared fields and settable accessors, nothing else.
+      applyUpdateInput(bound, data, ${JSON.stringify(className)});
       await bound.save();
     });
   } catch (cause) {
@@ -3723,7 +3838,7 @@ ${
 
   return json(applyReadPermissionRedaction(serializedItem, publicJsonOptions));`
     : `
-  return json(item.toPublicJSON(publicJsonOptions));`
+  return json(toPublicJSONValue(item, publicJsonOptions));`
 }
 };
 `
@@ -3732,11 +3847,12 @@ ${
   const deleteHandler = hasDelete
     ? `
 // Delete ${simpleClassName.toLowerCase()}
-export const DELETE: RequestHandler = async ({ request, locals, params }) => {
+export const DELETE: RequestHandler = async ({ request, locals, params, getClientAddress }) => {
 ${routeGuardPreamble(objectDef, true, 'delete')}
 ${generateCollectionLoad(className, { typeName: modelType.typeName })}
-  const item = await collection.get(params.id);
+  const item = await collection.get(params.id).catch(rejectRouteRead);
 ${generateNotFoundError(className)}
+  requireRowAccess(locals, item, 'delete');
 
   try {
     await collection.delete(params.id);
@@ -3805,10 +3921,21 @@ function generateActionRouteTemplate(
       if (decoder) decoderImports.add(decoder);
     }
   }
+  const readsItemScope = routeSpecs.some(
+    (spec) =>
+      spec.routeConfig.method === 'GET' &&
+      spec.hostType !== 'collection' &&
+      spec.routeConfig.scope !== 'collection',
+  );
+  const readsOptionsScope = routeSpecs.some((spec) =>
+    receivesTenantReadOptions(spec.actionDef, spec.routeConfig),
+  );
   const coreImports = [
     'normalizeCustomActionFailure',
     'normalizeTypedHttpError',
     'reportUnexpectedHttpError',
+    ...(readsItemScope ? ['tenancyReadScope'] : []),
+    ...(readsOptionsScope ? ['scopeActionOptions'] : []),
     ...[...decoderImports].sort(),
   ].join(', ');
   const usesCollection =
@@ -3843,18 +3970,12 @@ function generateActionRouteTemplate(
     .filter(Boolean)
     .join('\n');
 
-  const tenantScoped =
-    isTenantScoped(objectDef) ||
-    routeSpecs.some(
-      (spec) => !!spec.lookupObjectDef && isTenantScoped(spec.lookupObjectDef),
-    );
   const principalContext =
     usesPrincipalContext(objectDef) ||
     routeSpecs.some(
       (spec) =>
         !!spec.lookupObjectDef && usesPrincipalContext(spec.lookupObjectDef),
     );
-  const needsTenantContext = tenantScoped || principalContext;
   const handlers = routeSpecs
     .map((spec) =>
       generateActionRouteHandler(
@@ -3863,8 +3984,6 @@ function generateActionRouteTemplate(
         spec.actionDef,
         spec.routeConfig,
         spec.hostType,
-        tenantScoped,
-        needsTenantContext,
         lookupModelType.typeName,
         hostModelType.typeName,
         resolveOperationPermissionAlias(
@@ -3897,7 +4016,7 @@ ${generateAuthGuardHelper(
     isCollectionManifestClass(semanticManifest, objectDef)
     ? firstSpec.lookupObjectDef
     : objectDef,
-)}${needsTenantContext ? generateTenantContextHelper(principalContext, tenantScoped) : ''}
+)}${generateTenantContextHelper(principalContext, readScopeModelName(firstSpec.lookupObjectDef, firstSpec.lookupClassName), tenancyFamilyScope(firstSpec.lookupObjectDef, semanticManifest))}
 ${generateTypedRouteErrorHelper()}
 ${handlers}`;
 }
@@ -3908,8 +4027,6 @@ function generateActionRouteHandler(
   actionDef: MethodDefinition,
   routeConfig: ResolvedApiActionRouteConfig,
   hostType: 'item' | 'collection',
-  tenantScoped: boolean,
-  needsTenantContext: boolean,
   lookupTypeName: string,
   hostTypeName: string,
   permissionAction?: string,
@@ -3920,19 +4037,36 @@ function generateActionRouteHandler(
     result: toPublicResult(result, publicJsonOptions),
   });`;
   const handlerName = routeConfig.method;
-  // Mutating verbs require auth even when reads are public (#1540). Tenant-scoped
-  // objects also establish tenant context so the action runs filtered.
+  // Mutating verbs require auth even when reads are public (#1540).
   const mutating = routeConfig.method !== 'GET';
-  const guardLines = [`  requireRouteAuth(locals, ${mutating});`];
-  if (mutating) {
-    // Custom mutating actions require `<collection>.<method>` (#2977).
-    guardLines.push(
-      `  requireRoutePermission(locals, ${JSON.stringify(permissionAction ?? actionName)});`,
-    );
-  }
-  if (needsTenantContext) {
-    guardLines.push('  establishTenantContext(locals);');
-  }
+  // Sign-in and, on a mutating action, `<collection>.<method>` (#2977) are one
+  // shared decision (#5195).
+  const guardLines = [
+    '  const limited = routeRateLimit(locals, request, getClientAddress);',
+    '  if (limited) return limited;',
+    `  requireRouteAccess(locals, ${JSON.stringify(actionName)}, ${mutating}${mutating ? `, ${JSON.stringify(permissionAction ?? actionName)}` : ''});`,
+  ];
+  // The request's tenancy (#5375), decided for this action at request time:
+  // a mutating action needs a tenant; a collection-scoped read whose scanned
+  // parameters do not carry the scope (an options bag, or parameters named
+  // after every ownership property) is refused to a caller with no tenant;
+  // an item action reads its row under the read scope. Every collection call
+  // in the body is held to the bound decision, whatever it does with its
+  // options.
+  const collectionScoped = hostType === 'collection' || !!actionDef.isStatic;
+  const parameterNames = (
+    Array.isArray(actionDef.parameters) ? actionDef.parameters : []
+  ).map((parameter) => parameter.name);
+  const actionShape = [
+    `mutating: ${mutating}`,
+    ...(Array.isArray(actionDef.parameters)
+      ? [`parameters: ${JSON.stringify(parameterNames)}`]
+      : []),
+    ...(collectionScoped ? [] : ['itemScoped: true']),
+  ].join(', ');
+  guardLines.push(
+    `  const tenancy = enterTenancy(locals, 'action', { ${actionShape} });`,
+  );
   const authGuardLine = guardLines.join('\n');
   // Even input-free actions need request context for failure correlation.
   const needsRequest = true;
@@ -3959,7 +4093,6 @@ function generateActionRouteHandler(
     const scopedOptions = buildScopedOptionsForTenantRead(
       actionDef,
       routeConfig,
-      tenantScoped,
     );
     const invocationArgs = buildActionInvocationArgs(
       actionDef,
@@ -4008,7 +4141,6 @@ ${successResponse}
     const scopedOptions = buildScopedOptionsForTenantRead(
       actionDef,
       routeConfig,
-      tenantScoped,
     );
     const invocationArgs = buildActionInvocationArgs(
       actionDef,
@@ -4052,15 +4184,19 @@ ${successResponse}
     false,
   );
   const scopedItemLoad =
-    tenantScoped && routeConfig.method === 'GET'
-      ? `  const readScope = tenantReadScope();
+    routeConfig.method === 'GET'
+      ? `  const readScope = tenancyReadScope(tenancy);
   const item = await collection.get(
     readScope ? { id: params.id, ...readScope } : params.id,
   );`
       : '  const item = await collection.get(params.id);';
+  const itemScopedOptions = buildScopedOptionsForTenantRead(
+    actionDef,
+    routeConfig,
+  );
   const invocationArgs = buildActionInvocationArgs(
     actionDef,
-    'options',
+    itemScopedOptions.optionsIdentifier,
     routeConfig.method,
   );
   return `// Custom action: ${actionName}
@@ -4071,7 +4207,7 @@ ${generateCollectionLoad(lookupClassName, { typeName: lookupTypeName })}
 ${scopedItemLoad}
 ${generateNotFoundError(lookupClassName)}
 
-${optionsLoad}  let result: unknown;
+${optionsLoad}${itemScopedOptions.source}  let result: unknown;
   try {
     result = ${buildActionInvocationExpression(
       'item',
@@ -4255,7 +4391,7 @@ function findGeneratedRouteFiles(routeRoot: string): string[] {
     } else if (
       entry.isFile() &&
       entry.name === '+server.ts' &&
-      readFileSync(path, 'utf-8').startsWith(AUTO_GENERATED_ROUTE_HEADER)
+      isGeneratedRouteFile(path)
     ) {
       files.push(path);
     }

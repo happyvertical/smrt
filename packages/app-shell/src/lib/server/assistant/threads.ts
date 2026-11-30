@@ -2,7 +2,7 @@
 // user id, so a thread id from another user is a 404, never a leak.
 import type { AIMessage, AIToolCall } from '@happyvertical/ai';
 import type { ThreadMessage, ThreadSummary } from '../../assistant/events.ts';
-import { toolSummary } from '../../assistant/tool-summary.ts';
+import { shownSummary } from '../../assistant/tool-summary.ts';
 import {
   type AssistantMessage,
   AssistantMessageCollection,
@@ -74,7 +74,10 @@ export interface NewMessage {
   toolCalls?: AIToolCall[];
   toolCallId?: string;
   /** A tool chip, or (assistant messages) `{ cliSession: { tool, id } }`. */
-  meta?: ThreadMessage['tool'] | { cliSession: { tool: string; id: string } };
+  meta?:
+    | ThreadMessage['tool']
+    | { cliSession: { tool: string; id: string } }
+    | { block: 'changes' };
 }
 
 export async function appendMessage(
@@ -126,6 +129,20 @@ function parse<T>(text: string): T | undefined {
 export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
   const out: ThreadMessage[] = [];
   for (const m of await rows(threadId)) {
+    if (
+      m.role === 'assistant' &&
+      !m.content &&
+      parse<{ block?: string }>(m.meta)?.block === 'changes'
+    ) {
+      out.push({
+        id: m.id as string,
+        seq: m.seq,
+        role: 'assistant',
+        content: '',
+        block: 'changes',
+      });
+      continue;
+    }
     if (m.role === 'assistant' && !m.content) continue; // tool-call-only step
     const tool = parse<NonNullable<ThreadMessage['tool']>>(m.meta);
     out.push({
@@ -137,7 +154,7 @@ export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
         ? {
             tool: {
               ...tool,
-              summary: toolSummary(tool.name, tool.summary, tool.ok),
+              summary: shownSummary(tool.name, tool.summary, tool.ok),
             },
           }
         : {}),

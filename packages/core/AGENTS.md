@@ -29,7 +29,7 @@ and repository rules.
 | `src/system/registry-snapshot.ts` | Sanitized plain-JSON projection of the booted `ObjectRegistry` for the smrt-dev-mcp runtime dev-plane (#1831); never constructors, validators, values, or absolute paths | [agents/registry-snapshot.md](agents/registry-snapshot.md) |
 | `src/registry/qualified-name-aliases.ts`, `src/migrations/qualified-name-aliases.ts` | Model moves: `previousQualifiedNames` aliases, deprecation, doctor counts, opt-in backfill (#3338) | [agents/model-moves.md](agents/model-moves.md) |
 | `src/run-once.ts` | Shared idempotency seam: insert-only claim + caller work in one transaction, replay on retry, typed in-flight/unknown-outcome answers (#3080) | [agents/run-once.md](agents/run-once.md) |
-| `src/registry/subtype-lineage.ts`, `src/manifest/model-replacements.ts` | Same-name app model replacement; preserve declared ancestry while resolving I/O to the app | [agents/app-subclasses.md](agents/app-subclasses.md) |
+| `src/registry/subtype-lineage.ts`, `src/manifest/model-replacements.ts` | Same-name subclasses: `replaceParent: true` replaces the parent (coexistence is refused); ancestry is kept | [agents/app-subclasses.md](agents/app-subclasses.md) |
 | `src/generated-fields.ts`, `ObjectRegistry.validateGeneratedRegistration()` | Generated expression grammar, inherited ownership/natural-key guards, temporary datetime restriction, dialect migrations | [agents/generated-fields.md](agents/generated-fields.md) |
 | `src/runtime-model.ts` | Run-time models from data: `runtimeModelEntry()`, `registerRuntimeModel()`, `planRuntimeModelDDL()`, run-time subclasses of registered classes (#4871, #4869 checks) | [agents/runtime-model.md](agents/runtime-model.md) |
 | `src/recipe.ts`, `../scanner/src/recipes.ts` | `SmrtRecipe`: declared user-facing units (models, nav, `requires`, curation `options`) collected into manifest and knowledge `recipes` (#3590) | [agents/recipes.md](agents/recipes.md) |
@@ -38,8 +38,9 @@ and repository rules.
 | `src/cookbook/tools.ts` | Recipe and [app customization](agents/app-tools.md) MCP/assistant tools, owner approvals and host storage | [agents/cookbook-tools.md](agents/cookbook-tools.md) |
 | `src/app-models.ts`, `src/cookbook/model-{editor,history}.ts` | Versioned app fields/lists: runtime replacement, tracked migrations, SQLite/PostgreSQL history, host publication | [agents/app-models.md](agents/app-models.md) |
 | `src/cookbook/engine/` | Headless cookbook command engine: typed commands, idempotent retries, atomic batches, receipts, tool schemas (`./cookbook/engine`; #3753) | [agents/cookbook-engine.md](agents/cookbook-engine.md) |
-| `src/inference.ts`, `getAiClient(tier?)`, `src/inference-target.ts`, `src/inference-availability.ts`, `src/inference-capabilities.ts`, `src/inference-gate.ts` | Inference tiers (`cheap`…`best`, `auto`), `inference` config, `setInferenceResolver()` / `setInferenceExecutor()` seams, per-tier clients and usage tags, fusion kind and run seams (#4750, #4752, #4753); raw-client bindings `resolveInferenceTarget()` (#4756); mode and typed `AI_UNAVAILABLE`, status probe and `_inference` route (#4757); capability detection and recorded fallbacks (#4758); hosted gate seam `setInferenceGate()` (#4760) | [agents/inference.md](agents/inference.md) |
-| `src/browser.ts`, `src/host.ts`, `src/host.browser.ts` | Browser entry that builds and evaluates without Node-only modules: host seam, `package.json#browser` swaps, `pnpm test:browser` (#2838) | [agents/browser-entry.md](agents/browser-entry.md) |
+| `src/inference.ts`, `getAiClient(tier?)`, `src/inference-*.ts` | Inference tiers (`cheap`…`best`, `auto`), resolvers/executors, status probe (`_inference`), capability fallbacks, and hosted gate (#4750–#4760) | [agents/inference.md](agents/inference.md) |
+| `src/browser.ts`, `src/host.ts`, `src/host.browser.ts` | Browser entry without Node-only modules: host seam, `package.json#browser` swaps, `pnpm test:browser` (#2838) | [agents/browser-entry.md](agents/browser-entry.md) |
+| `src/http.ts` | Bounded Web/Node HTTP bodies, `X-Forwarded-For` IP hops, sliding-window rate limits (`./http`; #5674) | [agents/http.md](agents/http.md) |
 
 ## Cross-module invariants
 
@@ -57,7 +58,8 @@ and repository rules.
   new writer of registered classes, their field/method metadata, or loaded
   manifests must go through the tracked maps or call
   `bumpRegistryGeneration()`; `issue-3047-hydration-registry-work.test.ts`
-  guards that hydration does not repeat this work per row.
+  guards that hydration does not repeat this work per row. Late parents:
+  [object runtime](agents/object-runtime.md#late-parents).
 
 - Production DDL uses manifest generators; `getTestDatabase()` uses registry
   generators. Keep columns, indexes, FK actions, and runtime conflict targets in
@@ -89,23 +91,13 @@ and repository rules.
   `options.db`); `withTransaction(callback)` also restores identity/revision
   metadata after rollback. Do not use a bound instance concurrently.
 - `runOnce({ db, tenantId, actor, token, content }, work)` (`src/run-once.ts`,
-  #3080) claims a key derived from all four inputs — never the token alone,
-  which collapses distinct submissions — via `INSERT ... ON CONFLICT
-  (claim_key) DO NOTHING RETURNING claim_key` into the hand-DDL
-  `_smrt_run_once_claims` system table, and runs `work` in the SAME
-  transaction; a completed claim replays its stored result instead of
-  re-running, a failed `work` rolls the claim back with the transaction, and
-  an unresolved claim raises typed `RunOnceClaimError`
-  (`RUN_ONCE_IN_FLIGHT` / `RUN_ONCE_OUTCOME_UNKNOWN`) rather than guessing.
-  The claim insert must never raise on conflict: PostgreSQL aborts the whole
-  transaction on any raised error, which would take the recovery `SELECT`
-  down with it too — this is why it is `DO NOTHING`, not a plain `INSERT`
-  caught for `isUniqueViolationError`. Completed claims are bounded by
-  `runRetentionSweep()`'s `run-once-claims` task (`system/retention.ts`,
-  `DEFAULT_RETENTION_POLICY.runOnceClaims`, default 30 days on
-  `completed_at`; `in_progress` rows are never matched) — the window is a
-  replay deadline, not just disk hygiene: a token replayed after its claim
-  is swept runs `work()` again. See `agents/run-once.md`.
+  #3080) claims a key derived from all four inputs via `INSERT ... ON CONFLICT
+  (claim_key) DO NOTHING RETURNING claim_key` into `_smrt_run_once_claims` in
+  the SAME transaction (`DO NOTHING` avoids aborting PostgreSQL transactions);
+  completed claims replay, failed `work` rolls back, unresolved claims raise
+  `RunOnceClaimError` (`RUN_ONCE_IN_FLIGHT` / `RUN_ONCE_OUTCOME_UNKNOWN`), and
+  `runRetentionSweep()` bounds completed claims (`30d` replay window). See
+  [agents/run-once.md](agents/run-once.md).
 - `ensureSystemTables(db, typeHint?)` provisions framework tables idempotently;
   call it on a base PostgreSQL connection before caller-owned transactions.
   Bootstrap uses a transaction-scoped advisory lock, taken only when the
@@ -247,6 +239,11 @@ and repository rules.
 - The Vite plugin loads scanner/schema code from `dist/` when present. Rebuild
   core after editing those sources before testing consumer manifest generation.
   Vite 8 requires `oxc.decorator: { legacy: true, emitDecoratorMetadata: true }`.
+- Identifier minification & lazy root (#5216): derive identity/STI/table claims
+  from declared/manifest metadata (`src/registry/minified-name.ts`), never raw
+  `ctor.name`; keep heavy optional subsystems behind lazy `*-impl.ts` delegates
+  preserving `index.ts`/`browser.ts` `===` parity. Details:
+  [object runtime](agents/object-runtime.md#identifier-minification-and-lazy-root).
 
 ## Validation
 

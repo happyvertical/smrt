@@ -1,4 +1,7 @@
-import type { SmrtSaveOptions } from '@happyvertical/smrt-core';
+import type {
+  SmrtClassOptions,
+  SmrtSaveOptions,
+} from '@happyvertical/smrt-core';
 import {
   assertProtectedNotificationDelete,
   assertProtectedNotificationRetry,
@@ -21,12 +24,34 @@ import {
   crossPackageRef,
   field,
   foreignKey,
+  ObjectRegistry,
   SmrtObject,
   smrt,
+  toSnakeCase,
   usesEmbeddedRevisionFallback,
   withEmbeddedWriteQueue,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
+import {
+  assertHydratedMailAccess,
+  assertMailScopeOn,
+  decideMailAccess,
+  inMailSystemAccess,
+  isMailWriteGated,
+  isReceivedMail,
+  learnMailAccessOptions,
+  MailAccessError,
+  type MailPrincipal,
+  type MailScope,
+  mailFlag,
+  resolveMailPrincipal,
+} from '../access.js';
+import {
+  approvedDraftChanged,
+  auditMailAction,
+  holdAgentSend,
+  stampHandledBy,
+} from '../send-approval.js';
 import type {
   MessageOptions,
   MessageSendResult,
@@ -87,6 +112,157 @@ async function saveSendLifecycle(message: Message): Promise<void> {
     lifecycleSaves.delete(message);
   }
 }
+
+// Internal saves that already hold the `send` decision and may move a message
+// back to draft (a held send); they skip the draft-scope check.
+const heldSaves = new WeakSet<Message>();
+async function saveHeld(message: Message): Promise<void> {
+  heldSaves.add(message);
+  try {
+    await message.save();
+  } finally {
+    heldSaves.delete(message);
+  }
+}
+
+// Rows a service creates in the outgoing queue (the persona route). Only the
+// module-private helper below marks one, and only a fresh row is covered; it
+// then needs the `send` scope instead of `draft`, as the send that follows does.
+const queuedCreates = new WeakSet<Message>();
+/** Internal: not exported from the package index. */
+export async function saveQueuedForSend(message: Message): Promise<void> {
+  queuedCreates.add(message);
+  try {
+    await message.save();
+  } finally {
+    queuedCreates.delete(message);
+  }
+}
+
+/**
+ * The only fields a send-path save of a draft may change: the send lifecycle,
+ * the handled-by stamp and the revision. Everything else, including fields the
+ * package does not know (tenant, slug, context, subclass fields), must equal
+ * the stored row.
+ */
+const SEND_PATH_MAY_CHANGE = new Set([
+  'sendStatus',
+  'sentAt',
+  'sendError',
+  'retryCount',
+  'handledById',
+  'handledByKind',
+  'handledAt',
+  'updatedAt',
+  // A row created in this process holds its in-memory timestamp, which the
+  // stored one can differ from; the send path never reads it back.
+  'createdAt',
+  'created_at',
+]);
+
+/** Read and flagged state: not content a send transmits. */
+const TRIAGE_MAY_CHANGE = new Set([
+  'isRead',
+  'isFlagged',
+  'updatedAt',
+  'createdAt',
+  'created_at',
+]);
+
+interface DraftRequirements {
+  /** `scope:accountId` pairs the write needs. */
+  keys: Set<string>;
+  /** A stored `sent` row moved out of `sent`: sent mail is a record. */
+  refused: boolean;
+  /** The send path's own save: a fresh row, or a stored row otherwise unchanged. */
+  lifecycle: boolean;
+}
+
+const emptyRequirements = (): DraftRequirements => ({
+  keys: new Set(),
+  refused: false,
+  lifecycle: false,
+});
+
+const DATE_LIKE =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/** One comparable form of a field value, whether instance or stored row. */
+function canonValue(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  }
+  if (typeof value === 'object') return JSON.stringify(value);
+  if (typeof value === 'string') {
+    if (DATE_LIKE.test(value)) {
+      const time = Date.parse(value);
+      if (!Number.isNaN(time)) return new Date(time).toISOString();
+    }
+    if (value.startsWith('[') || value.startsWith('{')) {
+      try {
+        return JSON.stringify(JSON.parse(value));
+      } catch {
+        return value;
+      }
+    }
+  }
+  return String(value);
+}
+
+const DRAFT_CARRIED_FIELDS = new Set(['tenantId', 'metadata', 'correlationId']);
+
+/**
+ * Stored fields declared by Message and Email. A derived reply/forward draft
+ * starts without any of them; the registry adds subclass fields at runtime.
+ */
+const DRAFT_RESET_FIELDS = [
+  'accountId',
+  'personaId',
+  'endpointId',
+  'correlationId',
+  'threadId',
+  'subject',
+  'body',
+  'fromAddress',
+  'fromName',
+  'toAddresses',
+  'date',
+  'isRead',
+  'isFlagged',
+  'hasAttachments',
+  'size',
+  'metadata',
+  'sendStatus',
+  'sentAt',
+  'sendError',
+  'retryCount',
+  'maxRetries',
+  'scheduledSendAt',
+  'inReplyToMessageId',
+  'handledById',
+  'handledByKind',
+  'handledAt',
+  'createdAt',
+  'updatedAt',
+  'messageId',
+  'inReplyTo',
+  'providerMessageId',
+  'ccAddresses',
+  'bccAddresses',
+  'replyToAddress',
+  'replyToName',
+  'textBody',
+  'htmlBody',
+  'folderId',
+  'folderPath',
+  'labels',
+  'flags',
+  'isAnswered',
+  'isDraft',
+  'rawMessage',
+  'headers',
+];
 
 @TenantScoped({ mode: 'optional' })
 @smrt({
@@ -167,6 +343,24 @@ export class Message extends SmrtObject {
   @field({ description: 'The earlier message this one replies to.' })
   inReplyToMessageId = '';
 
+  // Who handled this message last (a person or an agent), recorded from the
+  // host-supplied acting principal by triage, drafting and sending.
+  @field({
+    readonly: true,
+    description: 'The person or assistant who last acted on this message.',
+  })
+  handledById: string | null = null;
+  @field({
+    readonly: true,
+    description: 'Whether a person or an assistant last acted on this message.',
+  })
+  handledByKind: string | null = null;
+  @field({
+    readonly: true,
+    description: 'When someone last acted on this message.',
+  })
+  handledAt: Date | null = null;
+
   // Timestamps
   @field({ description: 'When this message was recorded.' })
   createdAt = new Date();
@@ -206,6 +400,12 @@ export class Message extends SmrtObject {
       this.scheduledSendAt = options.scheduledSendAt || null;
     if (options.inReplyToMessageId !== undefined)
       this.inReplyToMessageId = options.inReplyToMessageId;
+    if (options.handledById !== undefined)
+      this.handledById = options.handledById;
+    if (options.handledByKind !== undefined)
+      this.handledByKind = options.handledByKind;
+    if (options.handledAt !== undefined)
+      this.handledAt = options.handledAt || null;
     if (options.createdAt) this.createdAt = options.createdAt;
     if (options.updatedAt) this.updatedAt = options.updatedAt;
     rememberNotificationOrigin(this);
@@ -215,9 +415,14 @@ export class Message extends SmrtObject {
   override async save(options?: SmrtSaveOptions): Promise<this> {
     const signature = lifecycleSaves.get(this);
     lifecycleSaves.delete(this);
+    const authorized =
+      signature !== undefined && signature === lifecycleSignature(this);
+    const lifecycle = authorized || heldSaves.has(this);
+    const required = await this.enforceDraftScope(lifecycle, true);
     return this.withTransaction(async () => {
-      const authorized =
-        signature !== undefined && signature === lifecycleSignature(this);
+      // The decision above used the stored row as it was then; inside the
+      // write, the row this save replaces must still need nothing more.
+      await this.assertDraftScopeStillHolds(lifecycle, true, required);
       await assertProtectedNotificationSave(this, options, authorized);
       if (signature !== undefined && signature !== lifecycleSignature(this))
         throw new Error('Message lifecycle changed during its guarded save.');
@@ -236,12 +441,340 @@ export class Message extends SmrtObject {
   override async delete(
     options: { expectedUpdatedAt?: Date | string } = {},
   ): Promise<void> {
-    await assertProtectedNotificationDelete(this);
-    return super.delete(options);
+    const required = await this.enforceDraftScope(false, false);
+    return this.withTransaction(async () => {
+      await this.assertDraftScopeStillHolds(false, false, required);
+      await assertProtectedNotificationDelete(this);
+      return super.delete(options);
+    });
+  }
+
+  /**
+   * Creating, changing or deleting mail that a later send would transmit
+   * needs the `draft` scope on an owned account, whichever route the write
+   * takes ({@link isMailWriteGated}): every row that is not `sent`, received
+   * mail included when it is saved, so content cannot be written without the
+   * scope and then flipped into a draft. A row counts by its stored state and
+   * by the state it is moved into, so it cannot be edited by first relabelling
+   * it, and both accounts count when it moves. A fresh row needs the scope
+   * too. Received mail (provider-tagged, unflagged, plain `draft`) is never
+   * sent ({@link Message.send} refuses it), may be deleted, and a stored
+   * `sent` row cannot leave `sent`. The stored row decides, whatever class
+   * this instance is. Trusted system work, unowned accounts and sent mail are
+   * unaffected.
+   *
+   * A save that changes only the triage fields (read and flagged state) of a
+   * stored row needs nothing here: they are not content a send transmits.
+   *
+   * `lifecycle` is the send path's own save (status changes, a held send moved
+   * back to draft): it needs the `send` scope instead, and passes only while
+   * every field outside {@link SEND_PATH_MAY_CHANGE} still equals the stored
+   * row, so it cannot carry an edit. A row the send path itself creates (an
+   * unsaved message being sent), or a service-queued row saved through
+   * {@link saveQueuedForSend}, needs `send` too.
+   *
+   * Returns the requirements it enforced (empty for system work).
+   */
+  private async enforceDraftScope(
+    lifecycle: boolean,
+    save: boolean,
+  ): Promise<DraftRequirements> {
+    if (inMailSystemAccess()) return emptyRequirements();
+    const rootOptions = { ...this.options } as SmrtClassOptions;
+    learnMailAccessOptions(rootOptions);
+    const required = await this.draftScopeRequirements(lifecycle, save);
+    if (required.refused) throw new MailAccessError('draft', 'denied');
+    for (const key of required.keys) {
+      const at = key.indexOf(':');
+      await assertMailScopeOn(
+        [key.slice(at + 1)],
+        key.slice(0, at) as MailScope,
+        rootOptions,
+        // A queued row whose account was deleted is marked failed by the send
+        // path; there is no owner left to protect and nothing it can send.
+        {
+          allowMissing:
+            required.lifecycle &&
+            this.sendStatus === 'failed' &&
+            key.startsWith('send:'),
+        },
+      );
+    }
+    return required;
+  }
+
+  /**
+   * The same decision re-read inside the write transaction. The policy lookups
+   * (grants, account owner) use the configured database handle, which a
+   * single-connection engine cannot serve while a transaction is open, so they
+   * stay outside; what the write re-checks is the stored row. A row that now
+   * needs more than was enforced is refused, and the caller retries.
+   */
+  private async assertDraftScopeStillHolds(
+    lifecycle: boolean,
+    save: boolean,
+    enforced: DraftRequirements,
+  ): Promise<void> {
+    if (inMailSystemAccess()) return;
+    const now = await this.draftScopeRequirements(lifecycle, save);
+    if (now.refused) throw new MailAccessError('draft', 'denied');
+    for (const key of now.keys) {
+      if (!enforced.keys.has(key)) {
+        throw new MailAccessError(
+          key.slice(0, key.indexOf(':')) as MailScope,
+          'denied',
+        );
+      }
+    }
+  }
+
+  /** The `scope:accountId` pairs this write needs, read through `this.db`. */
+  private async draftScopeRequirements(
+    lifecycle: boolean,
+    save: boolean,
+  ): Promise<DraftRequirements> {
+    const result = emptyRequirements();
+    const row = this as unknown as Record<string, unknown>;
+    const write = save ? 'save' : 'delete';
+    const priorAccountIds: string[] = [];
+    // Accounts of stored `sent` rows this write changes, moves or deletes.
+    const sentAccountIds: string[] = [];
+    let storedSent = false;
+    let stored: Record<string, unknown> | null = null;
+    let unchanged = false;
+    let triageOnly = false;
+    if (this.id) {
+      stored = await this.getCanonicalPersistedRow({ id: this.id });
+      if (stored) {
+        if (isMailWriteGated(stored, write)) {
+          priorAccountIds.push(String(stored.account_id ?? ''));
+        }
+        storedSent = stored.send_status === 'sent';
+        if (storedSent) sentAccountIds.push(String(stored.account_id ?? ''));
+        if (
+          save &&
+          stored.send_status === 'sent' &&
+          row.sendStatus !== 'sent'
+        ) {
+          result.refused = true;
+        }
+        unchanged = this.matchesStoredBeyond(
+          stored,
+          SEND_PATH_MAY_CHANGE,
+          true,
+        );
+        triageOnly =
+          save && this.matchesStoredBeyond(stored, TRIAGE_MAY_CHANGE, false);
+      }
+    }
+    // A new object is written over the stored row that carries its natural
+    // key (the slug it has, or the one the save derives from its id), whatever
+    // its own id: that row, not the id, is what the save changes.
+    let takesOver = false;
+    if (!this.isPersisted) {
+      const columns = ObjectRegistry.getConflictColumns(
+        this.getResolvedQualifiedName(),
+      );
+      if (columns.includes('slug')) {
+        const slug =
+          typeof row.slug === 'string' && row.slug
+            ? row.slug
+            : await this.getSlug();
+        if (typeof slug === 'string' && slug) {
+          // Match on the slug alone: the tenant is filled in during the save,
+          // after this check, so any narrower filter could miss the row the
+          // save takes over. It can only over-match, which means an extra
+          // check.
+          for (const keyed of await this.getCanonicalPersistedRows({ slug })) {
+            if (keyed.id === this.id) continue;
+            takesOver = true;
+            unchanged = false;
+            triageOnly = false;
+            if (keyed.send_status === 'sent' && row.sendStatus !== 'sent') {
+              result.refused = true;
+            }
+            if (isMailWriteGated(keyed, write)) {
+              priorAccountIds.push(String(keyed.account_id ?? ''));
+            }
+            if (keyed.send_status === 'sent') {
+              sentAccountIds.push(String(keyed.account_id ?? ''));
+            }
+          }
+        }
+      }
+    }
+    if (result.refused) return result;
+    if (triageOnly) {
+      // Read and flag marks are not content, but they are triage: the stored
+      // row's account decides, under the triage scope instead of draft.
+      for (const id of priorAccountIds) if (id) result.keys.add(`triage:${id}`);
+      if (storedSent) {
+        for (const id of sentAccountIds)
+          if (id) result.keys.add(`triage:${id}`);
+      }
+      return result;
+    }
+    // Sent mail is a record that replies and forwards quote. Outside the
+    // triage fields, changing, moving or deleting a stored `sent` row needs
+    // `send` on the account it is on and on the one it moves to.
+    for (const id of sentAccountIds) if (id) result.keys.add(`send:${id}`);
+    if (storedSent && save && this.accountId) {
+      result.keys.add(`send:${this.accountId}`);
+    }
+    const fresh = !stored && !takesOver;
+    const outgoingNow = isMailWriteGated(row, write);
+    // A sent record comes into being through the send path or trusted sync.
+    // Replies and forwards quote it, so writing a row into `sent` needs the
+    // `send` scope on its account, whatever it was before.
+    if (
+      save &&
+      row.sendStatus === 'sent' &&
+      (fresh ||
+        takesOver ||
+        stored?.send_status !== 'sent' ||
+        String(stored.account_id ?? '') !== this.accountId) &&
+      this.accountId
+    ) {
+      result.keys.add(`send:${this.accountId}`);
+    }
+    if (!outgoingNow && !priorAccountIds.length) return result;
+    const sanctioned =
+      (lifecycle && ((stored && unchanged) || fresh)) ||
+      (fresh && queuedCreates.has(this));
+    const scope: MailScope = sanctioned ? 'send' : 'draft';
+    result.lifecycle = Boolean(lifecycle && ((stored && unchanged) || fresh));
+    for (const id of [outgoingNow ? this.accountId : '', ...priorAccountIds]) {
+      if (id) result.keys.add(`${scope}:${id}`);
+    }
+    return result;
+  }
+
+  /**
+   * Whether every field outside `allowed` equals `stored`. `held` lets a held
+   * send raise the draft flag.
+   */
+  private matchesStoredBeyond(
+    stored: Record<string, unknown>,
+    allowed: ReadonlySet<string>,
+    held: boolean,
+  ): boolean {
+    const row = this as unknown as Record<string, unknown>;
+    const qualified = this.getResolvedQualifiedName();
+    const names = new Set([
+      ...this.draftFieldNames(),
+      'tenantId',
+      'slug',
+      'context',
+    ]);
+    let registered: ReadonlyMap<
+      string,
+      {
+        type?: string;
+        transient?: boolean;
+        _meta?: { transient?: boolean };
+      }
+    >;
+    try {
+      registered = ObjectRegistry.getFields(qualified);
+    } catch {
+      registered = new Map();
+    }
+    // Fields kept in the `_meta_data` bag of an STI row.
+    let storedMeta: Record<string, unknown> | null | undefined;
+    const metaOf = (): Record<string, unknown> | null => {
+      if (storedMeta !== undefined) return storedMeta;
+      const raw = stored._meta_data;
+      storedMeta = null;
+      if (raw === undefined || raw === null || raw === '') {
+        storedMeta = {};
+      } else if (typeof raw === 'object') {
+        storedMeta = raw as Record<string, unknown>;
+      } else if (typeof raw === 'string') {
+        try {
+          const parsed: unknown = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            storedMeta = parsed as Record<string, unknown>;
+          }
+        } catch {
+          // Unreadable: nothing can be compared, so the row counts as changed.
+        }
+      }
+      return storedMeta;
+    };
+    // Write-through fields live on a linked record: any pending edit is a
+    // change, and so is a draft the instance does not expose.
+    const writeThrough: string[] = [];
+    try {
+      // Names come from the declaration itself, as core persists them; the
+      // linked target is not resolved, so a lookup failure cannot refuse a
+      // save that carries no pending edit.
+      for (const link of Object.values(
+        ObjectRegistry.getConfig(qualified).writeThrough ?? {},
+      )) {
+        writeThrough.push(
+          ...link.fields,
+          ...Object.keys(link.virtualFields ?? {}),
+        );
+      }
+    } catch {
+      return false;
+    }
+    if (writeThrough.length) {
+      const pending = new Set(this.getPendingWriteThroughFields());
+      for (const name of writeThrough) {
+        if (allowed.has(name)) continue;
+        if (pending.has(name)) return false;
+      }
+    }
+    for (const name of names) {
+      if (allowed.has(name)) continue;
+      // A held send flags the message as a draft; it may raise the flag only.
+      if (
+        held &&
+        name === 'isDraft' &&
+        heldSaves.has(this) &&
+        mailFlag(row[name])
+      ) {
+        continue;
+      }
+      // A class without the property cannot carry a value for it.
+      if (!(name in this)) continue;
+      if (writeThrough.includes(name)) continue;
+      const definition = registered.get(name);
+      const column = toSnakeCase(name);
+      let storedValue: unknown;
+      if (definition?.type === 'meta') {
+        const bag = metaOf();
+        if (!bag) return false;
+        storedValue = bag[name];
+      } else if (column in stored) {
+        storedValue = stored[column];
+      } else if (
+        definition &&
+        !definition.transient &&
+        !definition._meta?.transient &&
+        definition.type !== 'oneToMany' &&
+        definition.type !== 'manyToMany'
+      ) {
+        // A registered field this comparison cannot read back counts as
+        // changed: it cannot be shown to equal the stored row.
+        return false;
+      } else {
+        continue;
+      }
+      const mine = row[name];
+      const same =
+        typeof mine === 'boolean'
+          ? mine === mailFlag(storedValue)
+          : canonValue(mine) === canonValue(storedValue);
+      if (!same) return false;
+    }
+    return true;
   }
 
   private async finalizeSendLifecycle(
     result: MessageSendResult,
+    actor: MailPrincipal | null = null,
   ): Promise<void> {
     if (!this.id) throw new Error('Cannot finalize an unsaved message send');
 
@@ -263,12 +796,20 @@ export class Message extends SmrtObject {
           current.metadata,
           !result.success && result.outcomeUnknown === true,
         );
+        if (actor) stampHandledBy(this, actor, nextRevision);
         const values = {
           send_status: sendStatus,
           sent_at: result.success ? result.sentAt : null,
           send_error: sendError,
           updated_at: nextRevision,
           ...(metadata === undefined ? {} : { metadata }),
+          ...(actor
+            ? {
+                handled_by_id: this.handledById,
+                handled_by_kind: this.handledByKind,
+                handled_at: this.handledAt,
+              }
+            : {}),
         };
         if (useEmbeddedFallback) {
           await this.db.upsert(this.tableName, ['id'], {
@@ -384,6 +925,27 @@ export class Message extends SmrtObject {
   }
 
   /**
+   * Direct hydration (`new X({ id }).initialize()`, `loadRelated()`) bypasses
+   * the collection read hooks, so the per-account mail policy is applied here
+   * too: a row of an account closed to the principal never hydrates.
+   */
+  override async loadFromId() {
+    await super.loadFromId();
+    await assertHydratedMailAccess({
+      accountId: this.accountId,
+      options: this.options,
+    });
+  }
+
+  override async loadFromSlug() {
+    await super.loadFromSlug();
+    await assertHydratedMailAccess({
+      accountId: this.accountId,
+      options: this.options,
+    });
+  }
+
+  /**
    * Get the account for this message
    */
   async getAccount() {
@@ -449,6 +1011,22 @@ export class Message extends SmrtObject {
         sentAt: new Date(),
       };
     }
+    // Received mail is a record of what arrived, never an outgoing message.
+    // The stored row counts too: a base `Message` handle carries no
+    // provider-id fields of its subclass.
+    const storedRow = this.id
+      ? await this.getCanonicalPersistedRow({ id: this.id })
+      : null;
+    if (
+      isReceivedMail(this as unknown as Record<string, unknown>) ||
+      (storedRow && isReceivedMail(storedRow))
+    ) {
+      return {
+        success: false,
+        error: 'Cannot send: this is received mail',
+        sentAt: new Date(),
+      };
+    }
     // Entry guard: a message that is already in flight or delivered must not be
     // sent again. Catches same-instance double-clicks before any work happens.
     if (this.sendStatus === 'sending' || this.sendStatus === 'sent') {
@@ -486,6 +1064,80 @@ export class Message extends SmrtObject {
       await saveSendLifecycle(this);
       return result;
     }
+
+    // Owned accounts need the `send` scope. A denial leaves the message as it
+    // was: a refused principal must not mark someone else's draft failed.
+    const access = await decideMailAccess(account, 'send');
+    if (!access.allowed) {
+      return {
+        success: false,
+        error: 'Mail access denied for scope send',
+        sentAt: new Date(),
+      };
+    }
+
+    // The acting principal (host-supplied). Trusted system work (sync, the
+    // notification outbox) has none and is never held or stamped.
+    const actor = inMailSystemAccess() ? null : await resolveMailPrincipal();
+
+    // Send-as: from any mail account, everything but trusted system work
+    // sends only from the account's own address. Sending as anyone else needs
+    // a delegation grant, which does not exist yet, so it is refused.
+    if (!inMailSystemAccess() && 'email' in account) {
+      const from = (this.fromAddress || '').trim().toLowerCase();
+      const own = String((account as { email?: unknown }).email ?? '')
+        .trim()
+        .toLowerCase();
+      if (from && from !== own) {
+        return {
+          success: false,
+          error: "Mail can only be sent from the account's own address.",
+          sentAt: new Date(),
+        };
+      }
+    }
+
+    // Agents follow the account's send policy: by default the draft is held
+    // for a person's approval and nothing leaves (smrt#5141).
+    // Trusted system work is not held, except a persona (agent) message: a
+    // system drain must never send an agent's message around its approval.
+    const held =
+      inMailSystemAccess() && !this.personaId
+        ? null
+        : await holdAgentSend(this, account, options, actor);
+    if (held) {
+      // A held message is a draft: out of any pending/scheduled outbox, and
+      // decidable by a person. Content is untouched, so the binding holds.
+      const toDraft =
+        held.pendingApproval !== undefined && this.sendStatus !== 'draft';
+      if (toDraft) this.sendStatus = 'draft';
+      // A held message is a flagged draft, not a plain `draft` status (which
+      // received mail carries), so it stays under the draft scope.
+      const flagDraft =
+        held.pendingApproval !== undefined &&
+        'isDraft' in this &&
+        !mailFlag((this as unknown as { isDraft?: unknown }).isDraft);
+      if (flagDraft) (this as unknown as { isDraft: boolean }).isDraft = true;
+      if (held.pendingApproval?.created) stampHandledBy(this, actor);
+      if (toDraft || flagDraft || held.pendingApproval?.created) {
+        await saveHeld(this);
+      }
+      // A refused send of a queued message fails definitely (nothing left),
+      // so it does not linger as `pending` for a later drain.
+      if (
+        held.pendingApproval === undefined &&
+        (this.sendStatus === 'pending' || this.sendStatus === 'scheduled') &&
+        this.isPersisted
+      ) {
+        this.sendStatus = 'failed';
+        this.sendError = held.error ?? 'Send refused';
+        this.updatedAt = new Date();
+        await saveSendLifecycle(this);
+      }
+      return held;
+    }
+    // Audited before anything is claimed: an audit failure sends nothing.
+    if (actor) await auditMailAction('messages.send', this);
 
     // Get sender from account
     let sender: Awaited<ReturnType<typeof account.createSender>>;
@@ -578,6 +1230,18 @@ export class Message extends SmrtObject {
       await saveSendLifecycle(this);
     }
 
+    // A send an approval released must still be the approved draft now that
+    // the row is claimed (attachment rows are not covered by the claim).
+    if (await approvedDraftChanged(this)) {
+      const changed: MessageSendResult = {
+        success: false,
+        error: 'The draft changed after it was approved; nothing was sent.',
+        sentAt: new Date(),
+      };
+      await this.finalizeSendLifecycle(changed, actor);
+      return changed;
+    }
+
     let result: MessageSendResult;
     try {
       await assertProtectedSenderHandoff(this, options);
@@ -595,8 +1259,18 @@ export class Message extends SmrtObject {
         sentAt: new Date(),
       };
     }
-    await this.finalizeSendLifecycle(result);
+    await this.finalizeSendLifecycle(result, actor);
     return result;
+  }
+
+  /** Who last acted on this message, or null. */
+  getHandledBy(): { id: string; kind: string; at: Date | null } | null {
+    if (!this.handledById) return null;
+    return {
+      id: this.handledById,
+      kind: this.handledByKind || 'agent',
+      at: this.handledAt,
+    };
   }
 
   /**
@@ -685,7 +1359,36 @@ export class Message extends SmrtObject {
     delete rest.slug;
     delete rest.context;
     delete rest._skipLoad;
+    // `this.options` of a hydrated row carries every stored column. A derived
+    // draft must not inherit any of them (htmlBody, bcc, messageId, headers,
+    // send state, handled-by, ...); createReply/createForward then set back
+    // only what reply/forward semantics define. Only connection and tenant
+    // context survive.
+    // `personaId` is dropped on purpose: a reply is authored by the replying
+    // principal, so it falls under that principal's hold rules, not the
+    // persona the inbound message happened to be addressed through.
+    // `metadata` and `correlationId` stay: the protected-notification
+    // handoff keys its provenance on them, so a derived draft of a protected
+    // notification must keep failing closed. Neither is sent as mail content.
+    for (const name of this.draftFieldNames()) {
+      if (!DRAFT_CARRIED_FIELDS.has(name)) delete rest[name];
+    }
     return rest;
+  }
+
+  /** Every stored field name of this message's class, including subclasses. */
+  private draftFieldNames(): string[] {
+    const names = new Set<string>(DRAFT_RESET_FIELDS);
+    try {
+      for (const key of ObjectRegistry.getFields(
+        this.getResolvedQualifiedName(),
+      ).keys()) {
+        names.add(key);
+      }
+    } catch {
+      // The static list above still covers every field this package declares.
+    }
+    return [...names];
   }
 
   /**
@@ -733,7 +1436,8 @@ export class Message extends SmrtObject {
       fromAddress: '',
       fromName: '',
       body: this.buildQuotedBody(),
-      hasAttachments: this.hasAttachments,
+      // Attachment rows are not copied, so the draft has none.
+      hasAttachments: false,
       inReplyToMessageId: '',
       sendStatus: 'draft',
       isRead: true,

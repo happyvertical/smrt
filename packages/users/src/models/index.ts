@@ -78,6 +78,10 @@ export {
 } from './Session.js';
 export { MAX_TENANT_HIERARCHY_DEPTH, Tenant } from './Tenant.js';
 export {
+  TenantGuestGrant,
+  type TenantGuestGrantOptions,
+} from './TenantGuestGrant.js';
+export {
   TenantIntegration,
   type TenantIntegrationCheckSummary,
   type TenantIntegrationOptions,
@@ -86,4 +90,12 @@ export {
 } from './TenantIntegration.js';
 export { TenantPermissionOverride } from './TenantPermissionOverride.js';
 // Core entities
-export { isValidEmail, normalizeEmail, User } from './User.js';
+export {
+  isServicePrincipalKind,
+  isValidEmail,
+  normalizeEmail,
+  SERVICE_PRINCIPAL_KIND,
+  ServicePrincipalError,
+  User,
+  type UserPrincipalKind,
+} from './User.js';

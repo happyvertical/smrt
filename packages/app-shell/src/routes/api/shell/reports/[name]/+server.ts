@@ -1,25 +1,31 @@
 import { runCommand } from '$lib/server/builder';
 import { hostFor } from '$lib/server/host';
 import {
+  callerOf,
   guarded,
   HttpError,
   ident,
   json,
   ownerOf,
+  principalOfCaller,
   readJson,
-  targetOf,
 } from '$lib/server/http';
+import { runAs } from '$lib/server/owner';
 import { reportFailure } from '$lib/server/report-display';
+import { assertStaffReport } from '$lib/server/staff-access';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {
-  await ownerOf(event);
-  const host = await hostFor(targetOf(event));
+  const who = await callerOf(event);
+  const host = await hostFor('live');
   const name = ident(event.params.name, 'report');
+  if (who.kind === 'staff') await assertStaffReport(who.principal, name);
   if (!Object.hasOwn(host.describe().reports ?? {}, name))
     throw new HttpError(404, 'This report is no longer available.');
   try {
-    return json(await host.runReport(name));
+    return json(
+      await host.runReport(await principalOfCaller(who, host.def), name),
+    );
   } catch (error) {
     throw reportFailure(error, host.def, host.def.reports?.[name]);
   }
@@ -27,7 +33,7 @@ export const GET: RequestHandler = guarded(async (event) => {
 
 export const POST: RequestHandler = guarded(async (event) => {
   const owner = await ownerOf(event);
-  const target = targetOf(event);
+  const target = 'live';
   const name = ident(event.params.name, 'report');
   const body = await readJson(event.request);
   if (body.action !== 'rename' && body.action !== 'remove')
@@ -42,10 +48,12 @@ export const POST: RequestHandler = guarded(async (event) => {
     if (!report)
       throw new HttpError(404, 'This report is no longer available.');
     return json(
-      await runCommand(
-        { type: 'defineReport', name, definition: { ...report, label } },
-        owner.id,
-        target,
+      await runAs(owner, () =>
+        runCommand(
+          { type: 'defineReport', name, definition: { ...report, label } },
+          owner,
+          target,
+        ),
       ),
     );
   }
@@ -60,5 +68,5 @@ export const POST: RequestHandler = guarded(async (event) => {
             'report name',
           ),
         };
-  return json(await runCommand(command, owner.id, target));
+  return json(await runAs(owner, () => runCommand(command, owner, target)));
 });

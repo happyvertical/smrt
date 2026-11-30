@@ -49,6 +49,9 @@
       "@happyvertical/smrt-app-cli": [
         "./packages/app-cli/src/index.ts"
       ],
+      "@happyvertical/smrt-app-cli/mcp-bridge": [
+        "./packages/app-cli/src/bin/smrt-mcp-bridge.ts"
+      ],
       "@happyvertical/smrt-app-mcp": [
         "./packages/smrt-app-mcp/src/index.ts"
       ],
@@ -97,11 +100,17 @@
       "@happyvertical/smrt-app-shell": [
         "./packages/app-shell/src/lib/objects/index.ts"
       ],
+      "@happyvertical/smrt-app-shell/embed": [
+        "./packages/app-shell/src/lib/server/embed.ts"
+      ],
       "@happyvertical/smrt-app-shell/engine": [
         "./packages/app-shell/src/engine/index.ts"
       ],
       "@happyvertical/smrt-app-shell/engine/worker": [
         "./packages/app-shell/src/engine/app-worker.ts"
+      ],
+      "@happyvertical/smrt-app-shell/shutdown": [
+        "./packages/app-shell/src/lib/server/shutdown.ts"
       ],
       "@happyvertical/smrt-approvals": [
         "./packages/approvals/src/index.ts"
@@ -288,6 +297,9 @@
       ],
       "@happyvertical/smrt-core/generators/swagger": [
         "./packages/core/src/generators/swagger.ts"
+      ],
+      "@happyvertical/smrt-core/http": [
+        "./packages/core/src/http.ts"
       ],
       "@happyvertical/smrt-core/inference-availability": [
         "./packages/core/src/inference-availability.ts"
@@ -610,6 +622,9 @@
       "@happyvertical/smrt-messages": [
         "./packages/messages/src/index.ts"
       ],
+      "@happyvertical/smrt-messages/connect": [
+        "./packages/messages/src/connect.ts"
+      ],
       "@happyvertical/smrt-messages/playground": [
         "./packages/messages/src/playground.ts"
       ],
@@ -801,6 +816,9 @@
       ],
       "@happyvertical/smrt-secrets": [
         "./packages/secrets/src/index.ts"
+      ],
+      "@happyvertical/smrt-secrets/connect": [
+        "./packages/secrets/src/connect/index.ts"
       ],
       "@happyvertical/smrt-secrets/models": [
         "./packages/secrets/src/models/index.ts"
@@ -1122,6 +1140,12 @@
       ],
       "@happyvertical/smrt-users/playground": [
         "./packages/users/src/playground.ts"
+      ],
+      "@happyvertical/smrt-users/postgres-policies": [
+        "./packages/users/src/postgres-policies.ts"
+      ],
+      "@happyvertical/smrt-users/postgres-settings": [
+        "./packages/users/src/postgres-settings.ts"
       ],
       "@happyvertical/smrt-users/step-up": [
         "./packages/users/src/step-up.ts"

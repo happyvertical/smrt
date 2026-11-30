@@ -9,15 +9,25 @@
 // runs, whichever chunk the library build places it in (#3098).
 import '../__smrt-register__.js';
 import { field, ObjectRegistry, smrt } from '@happyvertical/smrt-core';
+import { htmlToText } from '../html-to-text.js';
+import type { MailTriageAction, MailTriageResult } from '../mail-triage.js';
 import type {
   EmailOptions,
   MessageSendResult,
   SendEmailOptions,
 } from '../types';
+import type { EmailAccount } from './EmailAccount';
 import { Message } from './Message';
 
 @smrt({
   tableStrategy: 'sti',
+  // Opt-in semantic mail search (MailSearchService mode 'semantic'). No
+  // automatic generation: sync must not call an embedding model per message.
+  embeddings: {
+    fields: ['subject', 'textBody'],
+    provider: 'auto',
+    autoGenerate: false,
+  },
   api: { include: ['list', 'get', 'create', 'update', 'delete'] },
   mcp: { include: ['list', 'get'] },
   cli: { skipApiCheck: true },
@@ -35,6 +45,11 @@ export class Email extends Message {
     description: 'The sender-assigned reference of the email being replied to.',
   })
   inReplyTo = '';
+  @field({
+    description:
+      "The mail server's own id for this email, used to keep mailbox sync from storing it twice.",
+  })
+  providerMessageId = '';
 
   // Additional recipients
   @field({ description: 'Recipients receiving a visible copy of this email.' })
@@ -93,6 +108,8 @@ export class Email extends Message {
 
     if (options.messageId !== undefined) this.messageId = options.messageId;
     if (options.inReplyTo !== undefined) this.inReplyTo = options.inReplyTo;
+    if (options.providerMessageId !== undefined)
+      this.providerMessageId = options.providerMessageId;
     if (options.ccAddresses !== undefined)
       this.ccAddresses = options.ccAddresses;
     if (options.bccAddresses !== undefined)
@@ -116,6 +133,28 @@ export class Email extends Message {
     if (options.textBody && !options.body) {
       this.body = options.textBody;
     }
+  }
+
+  /**
+   * Triage this message on the mail server and locally (see
+   * `EmailAccount.triage`). The stored row is updated when the server accepts
+   * the change (re-read it to see the new state; this instance is not
+   * mutated). Throws when the server refuses it.
+   */
+  async triage(action: MailTriageAction): Promise<MailTriageResult> {
+    if (!this.id) throw new Error('Email.triage requires a persisted email');
+    const account = (await this.getAccount()) as EmailAccount | null;
+    if (!account || typeof account.triage !== 'function') {
+      throw new Error('Email.triage requires an email account');
+    }
+    const result = await account.triage(action, [this.id]);
+    const failure = result.failed.find((f) => f.id === this.id);
+    if (failure) {
+      throw new Error(
+        `Triage '${action.kind}' refused: ${failure.code}${failure.message ? ` (${failure.message})` : ''}`,
+      );
+    }
+    return result;
   }
 
   /**
@@ -284,6 +323,18 @@ export class Email extends Message {
       // RFC 822 threading
       inReplyTo: this.messageId,
 
+      // Nothing of the inbound message's own content or identity carries
+      // over: the reply is plain text, with no hidden recipients, no copied
+      // Message-ID, headers, attachments, or provider/server state.
+      messageId: '',
+      providerMessageId: '',
+      htmlBody: '',
+      bccAddresses: '[]',
+      ccAddresses: '[]',
+      headers: '',
+      rawMessage: '',
+      hasAttachments: false,
+
       // To: original sender
       toAddresses: JSON.stringify([
         { address: this.fromAddress, name: this.fromName },
@@ -341,7 +392,13 @@ export class Email extends Message {
       fromName: '',
       body: forwardBody,
       textBody: forwardBody,
-      hasAttachments: this.hasAttachments,
+      // Attachment rows are not copied, so the draft has none.
+      hasAttachments: false,
+      messageId: '',
+      providerMessageId: '',
+      htmlBody: '',
+      headers: '',
+      rawMessage: '',
       inReplyToMessageId: '',
       inReplyTo: '',
       sendStatus: 'draft',
@@ -364,13 +421,23 @@ export class Email extends Message {
       ? `${this.fromName} <${this.fromAddress}>`
       : this.fromAddress;
 
-    const bodyText = this.textBody || this.body || '';
+    const bodyText = this.plainBody();
     const quotedLines = bodyText
       .split('\n')
       .map((line) => `> ${line}`)
       .join('\n');
 
     return `\n\nOn ${dateStr}, ${from} wrote:\n${quotedLines}`;
+  }
+
+  /**
+   * Plain text of this email for quoting. HTML-only mail (no text alternative)
+   * is converted, because the HTML itself is never carried into a draft.
+   */
+  private plainBody(): string {
+    const text = this.textBody || this.body;
+    if (text) return text;
+    return htmlToText(this.htmlBody || '');
   }
 
   /**
@@ -386,7 +453,7 @@ export class Email extends Message {
       .map((r) => (r.name ? `${r.name} <${r.address}>` : r.address))
       .join(', ');
 
-    const bodyText = this.textBody || this.body || '';
+    const bodyText = this.plainBody();
 
     return [
       '',

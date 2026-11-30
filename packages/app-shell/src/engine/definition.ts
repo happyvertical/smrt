@@ -1,16 +1,33 @@
 // The user app's definition: plain, versioned JSON. The engine turns it into
 // run-time smrt models (core's `registerRuntimeModel`) and table changes.
+
+import { workerData } from 'node:worker_threads';
 import {
   type GeneratedExpression,
+  ObjectRegistry,
   type RuntimeFieldType,
   type RuntimeModelDefinition,
   runtimeModelEntry,
+  SmrtObject,
 } from '@happyvertical/smrt-core';
-import { parseRuntimeReportSpec } from '@happyvertical/smrt-reports';
 import type { LoadRecordsCommand } from './data-migrations.ts';
+import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
+
+/**
+ * Checks a report spec for `validate`. The app worker never validates a
+ * definition (the host does, before it starts one), so there it does NOT
+ * import the reports package, about 3 MiB of heap that only report paths
+ * need (#5214). Everywhere else it is loaded with this module, as before.
+ */
+const parseRuntimeReportSpec: typeof import('@happyvertical/smrt-reports').parseRuntimeReportSpec =
+  workerData?.appWorker
+    ? () => {
+        throw new Error('report specs are checked on the host');
+      }
+    : (await import('@happyvertical/smrt-reports')).parseRuntimeReportSpec;
 
 export const USER_PKG = '@local/app';
 export const FORMAT = 1;
@@ -31,6 +48,7 @@ export interface FieldDef {
   label?: string;
   required?: boolean;
   choices?: string[];
+  money?: { currency: string; scale: number };
   /** For `reference`: the name of another model of the app. */
   ref?: string;
   hidden?: boolean;
@@ -170,6 +188,41 @@ const RESERVED = new Set([
   'typeId',
   'metaType',
 ]);
+/** The actions every model's generated tools and routes already own (#5194). */
+export const CRUD_ACTIONS: readonly string[] = [
+  'list',
+  'get',
+  'create',
+  'update',
+  'delete',
+];
+
+/**
+ * Why a method of that name cannot be installed or get a tool or route, or
+ * null when it can (#5194). A name the framework itself calls (`initialize`,
+ * `validateBeforeSave`, any `SmrtObject` or recipe-parent member) would run
+ * app code on a record load or save; a CRUD action name would take over the
+ * ordinary `<model>_list` tool. One rule for the runtime and for `validate`.
+ */
+export function reservedMethodReason(
+  name: string,
+  parentClass?: string | null,
+): 'crud' | 'framework' | null {
+  if (CRUD_ACTIONS.includes(name)) return 'crud';
+  if (name in SmrtObject.prototype) return 'framework';
+  if (
+    parentClass &&
+    name in
+      ((
+        ObjectRegistry.getClass(parentClass)?.constructor as
+          | { prototype: object }
+          | undefined
+      )?.prototype ?? {})
+  )
+    return 'framework';
+  return null;
+}
+
 export const FIELD_TYPES: readonly FieldType[] = [
   'text',
   'number',
@@ -256,13 +309,35 @@ export function restRouteAllowed(def: AppDefinition, rawUrl: string): boolean {
   return parts.length === 1 || !parts[1].startsWith('_');
 }
 
+/**
+ * The one model a REST url writes to: the model whose route is the first path
+ * segment. Null when the url names none or several models (a table shared by
+ * more than one model), so a caller filtering by model never guesses.
+ */
+export function restModelFor(
+  def: AppDefinition,
+  rawUrl: string,
+): string | null {
+  let path: string;
+  try {
+    path = new URL(rawUrl, 'http://app.local').pathname;
+  } catch {
+    return null;
+  }
+  const first = path.slice('/api'.length).split('/').filter(Boolean)[0];
+  if (!path.startsWith('/api/') || first === undefined) return null;
+  const hits = Object.entries(def.models)
+    .filter(([m, md]) => routeFor(m, md) === first)
+    .map(([m]) => m);
+  return hits.length === 1 ? hits[0] : null;
+}
+
 /** Names of the generated tools: `<class>_list`, ... and one per method. */
 export function toolNamesFor(model: string, md: ModelDef): string[] {
   const cls = classNameFor(model, md).toLowerCase();
-  return [
-    ...['list', 'get', 'create', 'update', 'delete'],
-    ...Object.keys(md.methods ?? {}),
-  ].map((a) => `${cls}_${a}`);
+  return [...CRUD_ACTIONS, ...Object.keys(md.methods ?? {})].map(
+    (a) => `${cls}_${a}`,
+  );
 }
 
 /** Shipped (built-in) fields of an app model. */
@@ -279,35 +354,31 @@ export function visible(fields: Record<string, FieldDef>) {
   );
 }
 
-/** Core's run-time field type and the SQLite column type it gets. */
-const TYPE_MAP: Record<FieldType, [RuntimeFieldType, string]> = {
-  text: ['text', 'TEXT'],
-  number: ['decimal', 'REAL'],
-  integer: ['integer', 'INTEGER'],
-  boolean: ['boolean', 'INTEGER'],
-  date: ['datetime', 'DATETIME'],
-  money: ['integer', 'INTEGER'], // minor units (cents)
-  choice: ['text', 'TEXT'],
-  reference: ['text', 'TEXT'], // the referenced record's id
-  json: ['json', 'TEXT'],
+/** Core's run-time field type of each app field type. */
+const RUNTIME_TYPE: Record<FieldType, RuntimeFieldType> = {
+  text: 'text',
+  number: 'decimal',
+  integer: 'integer',
+  boolean: 'boolean',
+  date: 'datetime',
+  money: 'integer', // minor units (cents)
+  choice: 'text',
+  reference: 'text', // the referenced record's id
+  json: 'json',
 };
-export const sqlType = (t: FieldType) => TYPE_MAP[t][1];
-export const runtimeType = (t: FieldType) => TYPE_MAP[t][0];
-
-/** Storage family of a declared SQLite column type, to compare columns. */
-export function storageFamily(declared: string): string {
-  const t = declared.toUpperCase();
-  if (/DATE|TIME/.test(t)) return 'date';
-  if (/INT|BOOL/.test(t)) return 'integer';
-  if (/REAL|FLOA|DOUB|DEC|NUMERIC/.test(t)) return 'real';
-  return 'text';
-}
+export const runtimeType = (t: FieldType) => RUNTIME_TYPE[t];
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** Check a whole definition. Returns problems; empty means valid. */
-export function validate(def: unknown): string[] {
+/**
+ * Check a whole definition. Returns problems; empty means valid. `stored` is
+ * the definition already in place (what a change starts from, or the stored
+ * definition itself when it is only being loaded): a method it already has
+ * keeps loading even if its name is now reserved (it stays inert), while a
+ * method it lacks, added or renamed, is refused with a reserved name (#5194).
+ */
+export function validate(def: unknown, stored?: AppDefinition): string[] {
   const errs: string[] = [];
   if (!isObj(def)) return ['definition must be an object'];
   if (def.format !== FORMAT)
@@ -375,6 +446,22 @@ export function validate(def: unknown): string[] {
       if (!TYPES.includes(fd.type as FieldType))
         errs.push(
           `${at}: unknown type '${String(fd.type)}'; use one of ${TYPES.join(', ')}`,
+        );
+      if (fd.money !== undefined && fd.type !== 'money')
+        errs.push(
+          `${at}: only money fields can have currency and decimal places`,
+        );
+      else if (
+        fd.money !== undefined &&
+        (!isObj(fd.money) ||
+          typeof fd.money.currency !== 'string' ||
+          !/^[A-Z]{3}$/.test(fd.money.currency) ||
+          !Number.isInteger(fd.money.scale) ||
+          fd.money.scale < 0 ||
+          fd.money.scale > 6)
+      )
+        errs.push(
+          `${at}: money needs a three-letter currency and decimal places from 0 to 6`,
         );
       if (fd.type === 'choice') {
         const c = fd.choices;
@@ -451,6 +538,16 @@ export function validate(def: unknown): string[] {
       errs.push(`${m}: too many methods`);
     for (const [name, meth] of Object.entries(methods)) {
       const at = `${m}.${name}()`;
+      const reserved = reservedMethodReason(
+        name,
+        recipeModelFor(m, md)?.parent,
+      );
+      if (reserved && !Object.hasOwn(stored?.models[m]?.methods ?? {}, name))
+        errs.push(
+          reserved === 'crud'
+            ? `${at}: '${name}' is one of the model's own actions (${CRUD_ACTIONS.join(', ')}); pick another name`
+            : `${at}: '${name}' is a name the framework itself uses; pick another name`,
+        );
       if (!FIELD_NAME.test(name) || RESERVED.has(name))
         errs.push(
           RESERVED.has(name)
@@ -527,6 +624,8 @@ export function refuseChanges(
   prev: AppDefinition,
   next: AppDefinition,
   converting = new Set<string>(),
+  /** The database's column type of a field type (default: SQLite's). */
+  columnType: (t: FieldType) => string = sqliteDialect.columnType,
 ): string[] {
   const errs: string[] = [];
   for (const [m, md] of Object.entries(prev.models)) {
@@ -536,7 +635,7 @@ export function refuseChanges(
       const nf = nm.fields[f];
       if (
         nf &&
-        sqlType(nf.type) !== sqlType(fd.type) &&
+        columnType(nf.type) !== columnType(fd.type) &&
         !converting.has(`${m}.${f}`)
       )
         errs.push(
@@ -595,6 +694,7 @@ export interface DescribedModel {
 export function toRuntimeModel(
   model: string,
   md: ModelDef,
+  options: { tenantScoped?: boolean } = {},
 ): RuntimeModelDefinition {
   const fields: NonNullable<RuntimeModelDefinition['fields']> = {};
   for (const [f, fd] of Object.entries(visible(md.fields))) {
@@ -625,6 +725,9 @@ export function toRuntimeModel(
     packageName: USER_PKG,
     fields,
     methods,
+    ...(options.tenantScoped
+      ? { tenantScoped: { mode: 'required' as const } }
+      : {}),
     ...(md.extends
       ? { extends: md.extends }
       : { tableName: tableFor(model, md) }),
@@ -686,6 +789,14 @@ export interface Migration {
   direction: 'up' | 'down';
   /** The version whose steps these are (archives are keyed by it). */
   version: number;
+  /**
+   * #5486: the id of the claimed host's in-flight change. The migrating boot
+   * records it as `applied` in its own transaction, so a change whose store
+   * write never landed can be rolled forward at the next open.
+   */
+  intent?: string;
+  /** With `intent`: this is the change's own reverse; it records `reversed` and clears `applied` instead. */
+  reverse?: boolean;
 }
 
 /** Convert one stored value to a field type. */
@@ -784,7 +895,15 @@ export function coerceValue(fd: FieldDef, v: unknown): Coerced {
             ? Number(v)
             : Number.NaN;
       if (!Number.isFinite(n)) return bad('a number');
-      return { ok: true, value: fd.type === 'number' ? n : Math.round(n) };
+      if (fd.type === 'number') return { ok: true, value: n };
+      // Whole numbers are stored exactly but read back as JavaScript numbers,
+      // so one outside the safe range is refused now, not on the next read.
+      const whole = Math.round(n);
+      if (!Number.isSafeInteger(whole))
+        return bad(
+          `a whole number between -${Number.MAX_SAFE_INTEGER} and ${Number.MAX_SAFE_INTEGER} (received ${String(v)})`,
+        );
+      return { ok: true, value: whole };
     }
     case 'boolean':
       if (v === true || v === 'true' || v === 1)

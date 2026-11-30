@@ -316,6 +316,24 @@ jobs:
           test "$(pnpm --version)" = "11.13.1"
           node scripts/check-readmes.mjs
 
+      # Generated knowledge pages are regenerated after merge to main and land
+      # through the rolling chore/knowledge-regenerate PR (#5705); any other PR
+      # that edits them re-creates the queue-ejecting conflicts. The file list
+      # comes from the API (no history needed); merge groups skip it because
+      # the regeneration PR legitimately carries those pages.
+      - name: Check generated knowledge pages are not edited
+        if: >-
+          github.event_name == 'pull_request' &&
+          !(github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'chore/knowledge-regenerate')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_FILES_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files
+          PR_FILES_OUT: ${{ runner.temp }}/pr-files.txt
+        run: |
+          gh api --paginate "$PR_FILES_URL" --jq '.[] | .filename, (.previous_filename // empty)' > "$PR_FILES_OUT"
+          node scripts/check-generated-knowledge-untouched.mjs --files-from "$PR_FILES_OUT"
+
       # DAG guardrails (#1582). Node-only, no node_modules: inter-smrt
       # peerDependencies drive pnpm's per-peer-set physical fan-out, and a
       # cross-package cycle is what let the smrt-svelte keystone re-form.
@@ -324,6 +342,17 @@ jobs:
 
       - name: Check smrt package graph is acyclic
         run: node scripts/check-package-dag.mjs
+
+      # New-surface ledger (#5076): a new package, exports key, _smrt_ table or
+      # @smrt() model needs a surface-ledger.json entry. Node-only, no build.
+      - name: Check new surface is recorded
+        run: node scripts/check-new-surface.mjs
+
+      # Component style literals (#5117): `pnpm lint` ran this but CI did not,
+      # so a raw px value merged through Required CI and broke lint on main.
+      # Node-only, no node_modules.
+      - name: Check smrt token vocabulary
+        run: node scripts/check-smrt-token-vocabulary.mjs
 
       # Registered models are built through their collection, never `new Model()`
       # in package sources, so an app's same-named subclass applies (#4931).
@@ -504,14 +533,64 @@ jobs:
       - name: Run CI control-plane regressions
         run: pnpm test:ci-scripts
 
+      # #5352: a redaction rules change must append a ledger row with a higher
+      # version, never rewrite one the base already has. Needs the base
+      # history this job's full checkout provides.
+      - name: Check redaction rules ledgers are append-only
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+        run: node scripts/check-redaction-ledgers.mjs --base "$BASE_SHA"
+
       - name: Build core for built-core control-plane regressions
         run: pnpm turbo run build --filter='@happyvertical/smrt-core'
 
       - name: Run control-plane regressions that need built core
         run: pnpm test:ci-scripts:built-core
 
+  # Chooses the validation shape of the test suite (#5364). Pull requests keep
+  # their existing choice. A merge group is `affected` only when
+  # scripts/ci-impact.mjs finds nothing global, shared or unreadable in the
+  # diff against merge_group.base_sha; otherwise, and on any failure to decide,
+  # it is `full`. The `if` is the canonical trusted-base admission expression.
+  validation-scope:
+    name: Select Validation Scope
+    if: >-
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.decide.outputs.mode }}
+    steps:
+      - name: Checkout merge group
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+      - name: Decide validation mode
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          QUEUE_ENABLED: ${{ vars.CI_MERGE_QUEUE_ENABLED }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = merge_group ]; then
+            node scripts/merge-group-scope.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
+          elif [ "$QUEUE_ENABLED" = true ]; then
+            echo "mode=affected" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: Validate Changes
+    needs: validation-scope
     if: >-
       github.event_name == 'merge_group' ||
       (github.event_name == 'pull_request' &&
@@ -519,7 +598,7 @@ jobs:
       contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action))
     uses: ./.github/workflows/test-suite.yml
     with:
-      mode: ${{ github.event_name == 'merge_group' && 'full' || (vars.CI_MERGE_QUEUE_ENABLED == 'true' && 'affected' || 'full') }}
+      mode: ${{ needs.validation-scope.outputs.mode || 'full' }}
       checkout_ref: ${{ github.event.pull_request.head.sha || github.sha }}
     permissions:
       contents: read
@@ -754,6 +833,39 @@ jobs:
         run: pnpm --dir docs install --frozen-lockfile
       - name: Build documentation site
         run: pnpm docs:site:build
+
+  merge-group-fail-fast:
+    name: Merge Group Fail Fast
+    # Required CI reports only when every job has finished, so a merge group
+    # that failed in its first minute held the one-entry queue for the rest of
+    # the run (#5045). This cancels the run on the first job that did not
+    # succeed; Required CI then runs under always() and fails, which removes
+    # the entry. Deliberately not one of Required CI's needs, and not run for
+    # pull requests, where every job's own result is worth more than the time.
+    if: github.event_name == 'merge_group'
+    # A failed checkout, a crash, or the timeout below must not turn an
+    # otherwise green run red: this job only ever shortens a failing run.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    # Above the 90-minute heavy-suite ceiling; the script stops by itself when
+    # Required CI starts.
+    timeout-minutes: 180
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+          sparse-checkout: scripts/merge-group-fail-fast.mjs
+          sparse-checkout-cone-mode: false
+      - name: Cancel the run on the first failed job
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SELF_JOB: Merge Group Fail Fast
+          AGGREGATE_JOB: Required CI
+        run: node scripts/merge-group-fail-fast.mjs
 
   required-ci:
     name: Required CI

@@ -10,7 +10,10 @@ it:
   entry exists for another reason).
 - `pnpm test:browser` bundles the built `dist/browser.js`, loads it in
   Chromium, registers a decorated class, and fails on any evaluation error or
-  any module Vite externalized "for browser compatibility". Set
+  any module Vite externalized "for browser compatibility". Its
+  `--test-env` run bundles with `NODE_ENV` defined as `test`, where the page
+  reports a test environment: test-manifest discovery still returns nothing
+  without a Node host instead of reading `process`. Set
   `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use another Chromium. CI runs it in
   the workbench browser job.
 
@@ -21,7 +24,8 @@ the installed relative-import closure and real SHA-256 execution with normal and
 
 The browser test also runs a separate Chromium fixture against the SDK's real
 PGlite adapter, checking that a model delete clears both tracked and untracked
-`SET NULL` references, and advances only the tracked revision. It exercises
+`SET NULL` references, advances `updated_at` on both, and advances only the
+tracked sync revision. It exercises
 both the `memory://` and `idb://` data directories. Its pinned PGlite peer is
 installed from an isolated lockfile so the workspace's browser graph guards
 keep their original dependency graph. The fixture serves the peer's published

@@ -175,6 +175,17 @@ export type {
 } from './config';
 // Global configuration (callable function)
 export { config } from './config';
+export {
+  publishArtifactFiles,
+  publishAtomicArtifact,
+} from './consumer-plugin/artifact-publication.js';
+// Which STI subtypes a create through a base may select on a transport.
+export {
+  assertCreateTargetSurface,
+  type CreateSurface,
+  CreateTargetError,
+  isCreateOpenOnSurface,
+} from './create-target';
 // Canonical bounded query protocol — adapters supply their own authorization
 // and execution, while this runtime normalizes the shared envelope (#2444).
 export {
@@ -269,6 +280,10 @@ export {
 // Dispatch system (inter-agent communication)
 export * from './dispatch/index';
 export {
+  isEffectivelySensitiveClass,
+  isRuntimeModelClass,
+} from './effective-sensitivity';
+export {
   isEmbeddedDatabase,
   isPostgresDatabase,
   usesEmbeddedRevisionFallback,
@@ -296,6 +311,49 @@ export {
 // Code generators (tree-shakeable)
 export * from './generators/index';
 export { toProviderToolSchema } from './generators/provider-tool-schema.js';
+export {
+  clientKeyFor,
+  createGuestCreateLimiter,
+  defineGuestCreate,
+  type ExecuteGuestCreateInput,
+  executeGuestCreate,
+  type GuestCreateAudit,
+  GuestCreateBodyError,
+  type GuestCreateConfig,
+  type GuestCreateDb,
+  type GuestCreateLimiter,
+  type GuestCreateLimiterOptions,
+  type GuestCreateResult,
+  guestRowDefaults,
+  normalizeClientIdentity,
+  projectGuestBody,
+  type ResolvedGuestCreateConfig,
+} from './guest-create';
+export {
+  createGuestRequestPrincipal,
+  GUEST_CALLER_KIND,
+  GUEST_KIND_OPERATIONS,
+  GUEST_MAX_LIST_LIMIT,
+  type GuestPermissionKind,
+  type GuestRequestPrincipal,
+  type GuestRouteModel,
+  guestOperationKind,
+  guestPrincipalOf,
+  isGuestAllowedOnRoute,
+  isGuestLocals,
+  isGuestOperationAllowed,
+} from './guest-request';
+export {
+  createGuestRuntime,
+  type GuestCreateAdmission,
+  type GuestReadLimiterOptions,
+  type GuestRuntime,
+  type GuestRuntimeOptions,
+  guestCreateAdmission,
+  guestReadThrottle,
+  type HandleGuestCreateInput,
+  handleGuestCreate,
+} from './guest-runtime';
 export { type HierarchyView, SmrtHierarchical } from './hierarchical';
 // Inference tiers and the binding resolver seam (#4750). Browser-safe; keep
 // this list identical in index.ts and browser.ts.
@@ -421,6 +479,8 @@ export {
   inferenceBlockedUsageRecord,
   inferenceGateRequest,
   isHostedInferenceTarget,
+  isInferenceGateRequired,
+  requireInferenceGate,
   setInferenceGate,
 } from './inference-gate';
 export {
@@ -455,7 +515,49 @@ export {
   SmrtJunction,
   SmrtJunctionBase,
 } from './junction';
-export * from './knowledge';
+export type {
+  BuildDomainKnowledgeOptions,
+  KnowledgeGraphEdge,
+  KnowledgeGraphEdgeType,
+  KnowledgeGraphFreshnessIssue,
+  KnowledgeGraphInput,
+  KnowledgeGraphObjectNode,
+  KnowledgeGraphPackageNode,
+  PackageJsonLike,
+  ScopedPackageDirectory,
+  SmrtKnowledgeGraph,
+} from './knowledge';
+// Build-time knowledge helpers stay synchronous without pulling
+// `@happyvertical/smrt-scanner/knowledge` and `knowledge.js` into every
+// runtime `import '@happyvertical/smrt-core'` (#5216).
+export const MODULE_DOC_HASH_PREFIX = 'moduleDoc:';
+export const AGENT_SURFACE_HASH_PREFIX = 'agentSurface:';
+function loadKnowledgeModule(): typeof import('./knowledge') {
+  return createRequire(import.meta.url)(
+    '@happyvertical/smrt-core/knowledge',
+  ) as typeof import('./knowledge');
+}
+export const buildDomainKnowledgeManifest: typeof import('./knowledge').buildDomainKnowledgeManifest =
+  (...args) => loadKnowledgeModule().buildDomainKnowledgeManifest(...args);
+export const buildKnowledgeGraph: typeof import('./knowledge').buildKnowledgeGraph =
+  (...args) => loadKnowledgeModule().buildKnowledgeGraph(...args);
+export const checkKnowledgeGraphFreshness: typeof import('./knowledge').checkKnowledgeGraphFreshness =
+  (...args) => loadKnowledgeModule().checkKnowledgeGraphFreshness(...args);
+export const discoverKnowledgeArtifactPaths: typeof import('./knowledge').discoverKnowledgeArtifactPaths =
+  (...args) => loadKnowledgeModule().discoverKnowledgeArtifactPaths(...args);
+export const discoverScopedPackageDirectories: typeof import('./knowledge').discoverScopedPackageDirectories =
+  (...args) => loadKnowledgeModule().discoverScopedPackageDirectories(...args);
+export const readAgentModuleDocs: typeof import('./knowledge').readAgentModuleDocs =
+  (...args) => loadKnowledgeModule().readAgentModuleDocs(...args);
+export const readPackageAgentDoc: typeof import('./knowledge').readPackageAgentDoc =
+  (...args) => loadKnowledgeModule().readPackageAgentDoc(...args);
+export const resolveAgentModuleDocPaths: typeof import('./knowledge').resolveAgentModuleDocPaths =
+  (...args) => loadKnowledgeModule().resolveAgentModuleDocPaths(...args);
+export const resolveFileKnowledgeConfig: typeof import('./knowledge').resolveFileKnowledgeConfig =
+  (...args) => loadKnowledgeModule().resolveFileKnowledgeConfig(...args);
+export const stableStringify: typeof import('./knowledge').stableStringify = (
+  ...args
+) => loadKnowledgeModule().stableStringify(...args);
 // Lazy / execute-time config resolvers (for agent_config and similar
 // snapshot-prone payloads — see issue #1161)
 export type {
@@ -535,14 +637,17 @@ export {
   packagesSeenInput,
   readConfirmedRetirements,
   readLastMigrateRecord,
+  readRecordedSystemSchema,
   recordSuccessfulMigrate,
   type UnloadedBuildPackage,
 } from './migrations/migrate-record.js';
 export * from './migrations/migration-run-decision.js';
 export {
   checkOldestSupportedRelease,
+  checkUnrecordedDatabaseAge,
   compareReleases,
   OLDEST_SUPPORTED_RELEASE,
+  OLDEST_SUPPORTED_SYSTEM_SCHEMA,
 } from './migrations/oldest-supported.js';
 export {
   computeManifestSchemaFingerprint,
@@ -550,7 +655,12 @@ export {
   manifestTableEntries,
   tryComputeManifestSchemaFingerprint,
 } from './migrations/schema-fingerprint.js';
-export { assertDatabaseMigratedForBuild } from './migrations/startup-guard.js';
+export {
+  assertDatabaseMigratedForBuild,
+  MIGRATION_WAIT_TIMEOUT_ENV,
+  type MigrationWaitOptions,
+  type StartupGuardOptions,
+} from './migrations/startup-guard.js';
 export * from './object';
 export {
   type OperationPermissionAlias,
@@ -562,6 +672,7 @@ export {
 } from './polymorphic-association';
 export {
   applyPostgresPermissions,
+  isRlsBypassingRole,
   type PostgresPermissionContract,
   type PostgresPermissionDiagnostic,
   type PostgresPermissionPlan,
@@ -581,6 +692,20 @@ export {
   type ResolvedPostgresTimeouts,
   resolvePostgresTimeouts,
 } from './postgres-timeouts';
+// The public serialiser an object's class provides, for request-facing
+// output; never an own property of the instance.
+export {
+  publicSerializerOf,
+  toPublicJSONValue,
+  toPublicResultValue,
+} from './public-json';
+// Which fields a caller may filter and sort a list by: the ones it may read.
+export {
+  assertQueryAccess,
+  parseRestListWhere,
+  QueryFieldError,
+  type RequestQuery,
+} from './query-access';
 // Shared list query bounds for every generated read surface (#2367)
 export {
   buildDefaultListOrderBy,
@@ -588,7 +713,6 @@ export {
   DEFAULT_LIST_ORDER_BY,
   type ListBoundOptions,
   MAX_LIST_LIMIT,
-  parseRestListWhere,
   QueryBoundsError,
   QueryOrderByError,
   resolveListLimit,
@@ -654,6 +778,88 @@ export {
   type SubclassExposureEscalation,
   surfaceOpensOperation,
 } from './registry/subclass-exposure';
+// Request tenancy (#5375): the one resolver and decision set every request
+// path uses, the actor rule, and the policy source smrt-tenancy installs.
+export {
+  enterRequestTenancy,
+  type LocalsPrincipal,
+  principalFromLocals,
+  type RequestActorInput,
+  type RequestTenancyEntryInput,
+  type RequestTenancyOperation,
+  RequestTenantConflictError,
+  resolveRequestActor,
+  resolveTenancyForRequest,
+  runInRequestTenancy,
+  runToolInRequestTenancy,
+  type SettledRequestPrincipal,
+  tenancyReadScope,
+} from './request-actor';
+// What an update body may set on a loaded object: declared fields and
+// settable accessors. Every request-facing update path assigns through
+// `applyUpdateInput`.
+export {
+  applyUpdateInput,
+  assertCreateInput,
+  assertUpdateInput,
+  foreignRowModel,
+  prepareWriteInput,
+  updateInputRulesFor,
+} from './request-input';
+// The principal of the current REST request (#5195): read-only, and
+// `undefined` outside one.
+export {
+  getRequestPrincipal,
+  RequestPrincipalScopeError,
+} from './request-principal-scope';
+export {
+  boundMemberTenancy,
+  boundTenancyCacheScoped,
+  boundTenancyEtagDiscriminator,
+  type CustomActionShape,
+  cachePolicy,
+  customActionScope,
+  ensureRequestTenancyInterceptor,
+  enterResolvedTenancy,
+  etagDiscriminator,
+  getResolvedTenancy,
+  getTenantPolicySource,
+  listMixedTenancyFamilies,
+  type MemberTenancy,
+  type MixedTenancyFamily,
+  memberTenancyOf,
+  type ReadDecision,
+  type RequestActor,
+  type RequestTenancy,
+  type RequestTenancyContext,
+  RequestTenancyError,
+  type ResolveRequestTenancyInput,
+  readScope,
+  resolveRequestTenancy,
+  resolveStrictModelKey,
+  scopeActionOptions,
+  scopedOptionProperties,
+  servesTenantScopedRows,
+  setTenantPolicySource,
+  type TenancyRefusal,
+  TenantPolicyChangedError,
+  type TenantPolicyConfig,
+  type TenantPolicyLookup,
+  type TenantPolicySource,
+  throwIfRefused,
+  withResolvedTenancy,
+  writeGate,
+} from './request-tenancy';
+// The tenant scope request-facing reads add when no interceptor narrows them,
+// and the request tenant context hooks smrt-tenancy installs.
+export {
+  type EnterRequestTenantContext,
+  enterRequestTenantContext,
+  getRequestTenantContext,
+  type RequestTenantContext,
+  type RequestTenantContextHooks,
+  setRequestTenantContextHooks,
+} from './request-tenant-context';
 // Revision compare-and-swap predicate helpers (#2620)
 export {
   POSTGRES_REVISION_GUARD_EXPRESSION,
@@ -697,6 +903,14 @@ export {
 } from './schema/system-table-shapes';
 // Schema types (for generated code from SchemaCodeGenerator)
 export type { SchemaDefinition } from './schema/types';
+// Option keys that configure services rather than describe a row, and the
+// request-body rule built on them.
+export {
+  isServiceOptionInput,
+  isServiceOptionKey,
+  SMRT_SERVICE_OPTION_KEYS,
+  type SmrtServiceOptionKey,
+} from './service-options';
 // Universal signaling system
 export * from './signals/index';
 export {
@@ -722,11 +936,22 @@ export type {
 } from './system/types';
 // Table existence verification cache (for test setup reset)
 export { resetVerifiedTables } from './table-cache';
-// Testing utilities (for test setup only)
 export {
-  getTestDatabase,
-  type TestDatabaseOptions,
-} from './testing/database';
+  isTenantScopedModel,
+  resolveAnonymousTenantReadScope,
+  scopeTenantReadOptions,
+} from './tenant-read-scope';
+// Testing utilities (for test setup only; loaded lazily on call, #5216)
+export type { TestDatabaseOptions } from './testing/database';
+export const getTestDatabase: typeof import('./testing/database').getTestDatabase =
+  async (options) =>
+    (await import('./testing/database.js')).getTestDatabase(options);
+// Identifier arguments of generated tools are checked before use.
+export {
+  identifierArgument,
+  requireIdentifierArgument,
+  ToolArgumentError,
+} from './tool-arguments';
 // AI function calling tools
 export * from './tools/index';
 export {
@@ -784,6 +1009,37 @@ export {
   parseQualifiedName,
   qualifiedNamesEqual,
 } from './utils/qualified-names';
+// How `where` keys resolve to columns, shared by the collection and by anything
+// that inspects a filter before it runs (interceptors, generated routes).
+export {
+  applyWhereScope,
+  assertGetFilter,
+  effectiveWhereOperator,
+  mergeOwnedWhere,
+  normalizeWhereKey,
+  type ResolvedWhereKey,
+  resolveWhereKey,
+  WhereClauseError,
+  whereColumnName,
+} from './where-keys';
+export {
+  assignUpdateInput,
+  classifyUpdateKey,
+  FIELD_NOT_WRITABLE_CODE,
+  FieldNotWritableError,
+  isServerManagedWriteKey,
+  isWriteInputError,
+  notWritableFieldOf,
+  resolveUpdateInput,
+  resolveWriteBody,
+  SERVER_MANAGED_WRITE_KEYS,
+  STRUCTURAL_UPDATE_RULES,
+  sameStoredValue,
+  type UpdateInputRules,
+  type UpdateKeyKind,
+  type WriteBodyPolicy,
+  WriteInputError,
+} from './write-input';
 // Preserve the synchronous build API without importing the Vite/scanner graph
 // into every Node runtime. Node >=26 supports synchronous require(ESM).
 export const smrtPlugin: typeof import('./vite-plugin/index').smrtPlugin = (

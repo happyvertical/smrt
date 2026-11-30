@@ -677,7 +677,7 @@ test('a job header a line reader cannot place cannot hide a runs-on', () => {
   assert.ok(generic(`${text}\n---\nother: 1\n`).some((v) => /not plain YAML/.test(v)));
 });
 
-test('test matrices retain the hosted three-shard parallelism', () => {
+test('each test matrix runs every shard at once (#5045)', () => {
   const { declarations } = runnerDeclarations('test-suite.yml');
 
   for (const job of [
@@ -692,7 +692,17 @@ test('test matrices retain the hosted three-shard parallelism', () => {
     );
     const workflow = readFileSync(path.join(workflowsDir, 'test-suite.yml'), 'utf8').split('\n');
     const jobLines = jobBlock(workflow, job);
-    assert.ok(jobLines.includes('      max-parallel: 3'), `${job} must use all hosted shards`);
+    // A matrix with more shards than `max-parallel` leaves one waiting for a
+    // slot: #4990 added a fourth shard under a cap of three.
+    const shards = jobLines
+      .map((line) => /^ {8}shard: \[(.+)\]$/.exec(line)?.[1])
+      .find(Boolean)
+      ?.split(',').length;
+    assert.ok(shards > 0, `${job} must declare its shards inline`);
+    assert.ok(
+      jobLines.includes(`      max-parallel: ${shards}`),
+      `${job} must run all ${shards} shards at once`,
+    );
   }
 });
 
@@ -735,7 +745,7 @@ test('Windows custody installs every package scheduled by its build and manifest
   const options = { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 };
   const installed = new Set(JSON.parse(execFileSync('pnpm', ['ls', '--depth', '-1', '--json', ...filters], options)).map(({ name }) => name));
   const builds = steps.filter(({ run }) => run?.startsWith('pnpm turbo run '));
-  assert.equal(builds.length, 3, 'check both build steps and core test-manifest generation');
+  assert.equal(builds.length, 2, 'check the closure build and core test-manifest generation');
   for (const { name, run } of builds) {
     const args = run.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g).slice(2)
       .map((arg) => arg.replace(/['"]/g, ''));

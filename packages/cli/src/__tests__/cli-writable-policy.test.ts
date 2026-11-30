@@ -1,8 +1,8 @@
 /**
  * Generated CLI create/update honour the same write policy as the REST
- * routes and MCP tools (#3831 review): `api.writable`, `readonly` and
- * server-managed fields are dropped for every input mode, including
- * `--from-file`.
+ * routes and MCP tools (#3831 review, #5195): a change to a field outside
+ * `api.writable` or a `readonly` field is refused for every input mode,
+ * including `--from-file`; server-managed keys are skipped.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +34,20 @@ class CliWritablePolicyRow extends SmrtObject {
 
 class CliWritablePolicyRows extends SmrtCollection<CliWritablePolicyRow> {
   static readonly _itemClass = CliWritablePolicyRow;
+}
+
+@smrt({
+  tableName: 'cli_update_input_rows',
+  api: { include: ['list', 'get', 'create', 'update'] },
+  cli: true,
+})
+class CliUpdateInputRow extends SmrtObject {
+  @field()
+  title: string = '';
+}
+
+class CliUpdateInputRows extends SmrtCollection<CliUpdateInputRow> {
+  static readonly _itemClass = CliUpdateInputRow;
 }
 
 @smrt({ idType: 'text' })
@@ -116,7 +130,7 @@ describe('generated CLI write policy', () => {
     ).toBe('CLI Updated');
   });
 
-  it('drops non-writable fields from --from-file create and update', async () => {
+  it('refuses a changed non-writable field from --from-file and accepts an unchanged one', async () => {
     const rows = await CliWritablePolicyRows.create({ db });
     const handler = new CLIGenerator(
       { prompt: false, colors: false },
@@ -128,25 +142,95 @@ describe('generated CLI write policy', () => {
       return path;
     };
 
+    // A create naming a field outside `api.writable` with a value is refused.
+    await expect(
+      handler([
+        'cliwritablepolicyrow:create',
+        '--from-file',
+        file('refused-create.json', { title: 'Refused', status: 'forged' }),
+      ]),
+    ).rejects.toThrow("Field 'status' cannot be written.");
+    expect(await rows.list({})).toHaveLength(0);
+
     await handler([
       'cliwritablepolicyrow:create',
       '--from-file',
-      file('create.json', { title: 'Allowed', status: 'forged' }),
+      file('create.json', { title: 'Allowed', status: null }),
     ]);
     const [created] = await rows.list({});
     expect(created).toMatchObject({ title: 'Allowed', status: 'pending' });
 
+    await expect(
+      handler([
+        'cliwritablepolicyrow:update',
+        created!.id!,
+        '--from-file',
+        file('refused-update.json', { title: 'Renamed', status: 'forged' }),
+      ]),
+    ).rejects.toThrow("Field 'status' cannot be written.");
+    expect(await rows.get(created!.id!, { cache: false })).toMatchObject({
+      title: 'Allowed',
+      status: 'pending',
+    });
+
+    // Negative control: the stored value sent back, and a server-managed key,
+    // are accepted and the writable field changes.
     await handler([
       'cliwritablepolicyrow:update',
       created!.id!,
       '--from-file',
       file('update.json', {
         title: 'Renamed',
-        status: 'forged',
+        status: 'pending',
         id: 'not-this-id',
       }),
     ]);
-    const updated = await rows.get({ id: created!.id! });
+    const updated = await rows.get(created!.id!, { cache: false });
     expect(updated).toMatchObject({ title: 'Renamed', status: 'pending' });
+  });
+
+  it('refuses an update key that is not a field of the model', async () => {
+    await getTestDatabase({ db, classes: ['CliUpdateInputRow'] });
+    const rows = await CliUpdateInputRows.create({ db });
+    const handler = new CLIGenerator(
+      { prompt: false, colors: false },
+      { db },
+    ).generateHandler();
+    const file = (name: string, body: unknown) => {
+      const path = join(dir, name);
+      writeFileSync(path, JSON.stringify(body));
+      return path;
+    };
+    const created = await rows.create({ title: 'Original' });
+    const id = String(created.id);
+
+    for (const key of ['toJSON', 'save', 'constructor', 'notAField']) {
+      await expect(
+        handler([
+          'cliupdateinputrow:update',
+          id,
+          '--from-file',
+          file(`${key}.json`, { title: 'Changed', [key]: 0 }),
+        ]),
+      ).rejects.toThrow(`Field '${key}' cannot be set.`);
+      expect(await rows.get(id, { cache: false })).toMatchObject({
+        title: 'Original',
+      });
+    }
+
+    // A service option key and the options bag never reach the row either.
+    await handler([
+      'cliupdateinputrow:update',
+      id,
+      '--from-file',
+      file('fields.json', {
+        title: 'Renamed',
+        db: 'file:/elsewhere.db',
+        options: { db: 'file:/elsewhere.db' },
+      }),
+    ]);
+    const updated = await rows.get(id, { cache: false });
+    expect(updated).toMatchObject({ title: 'Renamed' });
+    expect(updated?.db).toBe(db);
   });
 });

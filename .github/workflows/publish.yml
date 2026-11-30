@@ -151,6 +151,25 @@ jobs:
           echo "previous_version=$BEFORE_VERSION" >> "$GITHUB_OUTPUT"
 
           pnpm run changeset:auto
+
+          # Nothing to release (#5152): `changeset version` exits 1 with "No
+          # unreleased changesets found", which failed the scheduled run and
+          # left validate-release-shards without a decision. Record an
+          # explicit skip decision instead so validate and publish skip.
+          # Exit 3 is the only "nothing pending" signal; any other failure of
+          # the check fails the step rather than skipping a real release.
+          pending_rc=0
+          node scripts/release-pending-changesets.mjs || pending_rc=$?
+          if [ "$pending_rc" -eq 3 ]; then
+            echo "ℹ️  No unreleased changesets - no release needed"
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$pending_rc" -ne 0 ]; then
+            echo "release-pending-changesets failed with exit $pending_rc"
+            exit "$pending_rc"
+          fi
+
           pnpm run changeset:version
 
           # Get version after changeset version ran
@@ -269,6 +288,10 @@ jobs:
             # the app from source, which reads the generated catalog and CLI
             # version. All three are build outputs outside dist/.
             find packages/planner/app -type f -print
+            # The app shell publishes its adapter-node server build at build/
+            # (a start entry for consumers); like app/ above it is a build
+            # output outside dist/, and a reused dist would otherwise ship without it.
+            find packages/app-shell/build -type f -print
             # The wrapper crate version moves with the package version; the
             # published smrt-desktop tarball ships both files (the rest of the
             # wrapper is tracked source from the checkout).
@@ -1264,6 +1287,55 @@ jobs:
           # Packages mirror in parallel; each package's versions stay in order.
           MIRROR_CONCURRENCY: '6'
         run: node scripts/mirror-release-to-npmjs.mjs
+
+  # Tell HappyVertical Work about the release so Garrula can draft a social
+  # post (#5123). The whole family publishes under one version, so this sends
+  # ONE `package-publish` event for the release (package `smrt`), not one per
+  # package; its changelog is the release's squash-merge subjects. It needs only
+  # a read-only token, runs outside the `release` environment, and never fails
+  # the workflow: a missing WORK_RELEASE_EVENT_SECRET skips with a notice and a
+  # failed POST warns.
+  notify-work:
+    name: Notify Work of Release
+    needs: [prepare-release, publish-release, publish-window]
+    if: |
+      github.ref == 'refs/heads/main' &&
+      always() && !cancelled() &&
+      needs.prepare-release.outputs.should-publish == 'true' &&
+      (needs.publish-release.result == 'success' || needs.publish-window.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Send release event to Work
+        env:
+          WORK_RELEASE_EVENT_SECRET: ${{ secrets.WORK_RELEASE_EVENT_SECRET }}
+          WORK_RELEASE_EVENT_URL: ${{ vars.WORK_RELEASE_EVENT_URL }}
+          RELEASE_VERSION: ${{ needs.prepare-release.outputs.version }}
+          PREVIOUS_VERSION: ${{ needs.prepare-release.outputs.previous-version }}
+        run: |
+          git fetch --tags --quiet || true
+          range=""
+          if git rev-parse -q --verify "refs/tags/v$RELEASE_VERSION" >/dev/null &&
+            git rev-parse -q --verify "refs/tags/v$PREVIOUS_VERSION" >/dev/null; then
+            range="v$PREVIOUS_VERSION..v$RELEASE_VERSION"
+          fi
+          node scripts/send-work-release-event.mjs package-publish \
+            --package smrt \
+            --version "$RELEASE_VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --release-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/v$RELEASE_VERSION" \
+            --summary "SMRT v$RELEASE_VERSION: every @happyvertical/smrt-* package released together." \
+            --git-range "$range"
 
   # Note: Downstream dependency updates are handled by Renovate CE.
   # When SMRT publishes, Renovate detects the new version and creates

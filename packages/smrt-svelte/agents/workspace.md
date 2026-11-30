@@ -62,6 +62,18 @@ with `WorkspaceAccountMenu compact` for an avatar-only trigger that retains the
 full account identity as its accessible name. Keep the ordinary
 `tenantFooter` for the expanded panel.
 
+### Sizing the shell to a host container
+
+`.smrt-admin-shell` is viewport-sized by default and reads one public
+property for its `min-block-size`/`block-size`: `--smrt-admin-shell-block-size`
+(fallback `100svh`, and `100dvh` in the phone `data-bottom-bar` branch). A host
+sets it on a container or the shell; it inherits through `AppShell`'s and
+`Planner`'s theme provider root (`display: block`, auto height, so `100%` on
+the shell cannot work). Values: a length, `calc()`, or `100cqb` with
+`container-type: size` on the host. Never size the shell by host CSS on its
+class names. Guards: `AdminShell.test.ts` (source) and
+`e2e/host-height.spec.ts` (600px container, desktop and phone).
+
 ### Responsive chrome, viewport defaults, resizable edges
 
 The root grid has five rows: `header` · top edge · body · bottom edge · phone
@@ -175,7 +187,9 @@ beside `<main>`, so `PANEL_EDGES`, `ShellLayout.panels` and the four regions do
 not change. It stays mounted while closed (`hidden`), so chat state survives a
 toggle. Props: `panelOpen` (host-owned; `AppShell` `bind:panelOpen`),
 `panelLabel`, `panelResize` (`true`, limits, or `false`), `panelSize` (px until
-resized, default 400), `panelEnabled` (`AppShell`; turn it off without
+resized, default 400), `panelSide` (`'start'` default; `'end'` docks it after the
+content at the inline end, with its separator, arrow keys, drag and border
+flipped), `panelEnabled` (`AppShell`; turn it off without
 removing the snippet, e.g. plugin mode). The content keeps
 `--smrt-admin-shell-panel-main-min` (20rem) via CSS.
 

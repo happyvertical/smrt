@@ -8,8 +8,10 @@ import {
  */
 
 import type { Attachment, EmailClient } from '@happyvertical/email';
+import { isAttachmentStorageError } from '../attachment-storage.js';
 import type { Email } from '../models/Email';
 import type { EmailAccount } from '../models/EmailAccount';
+import { assertApprovedAttachments } from '../send-approval.js';
 import type {
   MessageSenderInterface,
   MessageSendResult,
@@ -120,6 +122,7 @@ export class EmailSender implements MessageSenderInterface {
     options?: SendEmailOptions,
   ): Promise<Attachment[]> {
     const resolved: Attachment[] = [];
+    const handed: Parameters<typeof assertApprovedAttachments>[1] = [];
 
     // Only a message backed by a row can own attachment rows; an unsaved
     // draft sent directly through the sender has none to look up.
@@ -142,14 +145,24 @@ export class EmailSender implements MessageSenderInterface {
               : '.'),
         );
       }
-      const content = await attachment.readContent();
+      let content: Buffer | null;
+      try {
+        content = await attachment.readContent();
+      } catch (error) {
+        if (isAttachmentStorageError(error)) {
+          throw new Error(
+            `Attachment "${attachment.filename}" was not sent: ${error.message}`,
+          );
+        }
+        throw error;
+      }
       if (!content) {
         throw new Error(
-          `Attachment "${attachment.filename}" could not be read from "${attachment.filePath}": ` +
-            'the file is missing or unreadable, or the files SDK is not loaded ' +
-            '(see Attachment.readContent()).',
+          `Attachment "${attachment.filename}" could not be read: ` +
+            'the file is missing or unreadable (see Attachment.readContent()).',
         );
       }
+      handed.push({ row: attachment, content });
       resolved.push({
         filename: attachment.filename,
         contentType: attachment.contentType || 'application/octet-stream',
@@ -159,6 +172,9 @@ export class EmailSender implements MessageSenderInterface {
         contentDisposition: attachment.contentDisposition,
       });
     }
+
+    // A send an approval released carries exactly the approved files.
+    assertApprovedAttachments(message, handed);
 
     for (const attachment of options?.attachments ?? []) {
       if (!attachment.filename) {

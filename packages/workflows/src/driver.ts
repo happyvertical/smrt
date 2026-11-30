@@ -8,6 +8,7 @@ import {
   AiRunResumeRefusedError,
   AiRunStoppedError,
   type AiRunStopReason,
+  aiRunActiveTime,
   appendAiRunEvent,
   cancelAiRun,
   finishAiRun,
@@ -18,6 +19,7 @@ import {
   startAiRunStep,
   stopAiRun,
   type TrackedAiClient,
+  transitionAiRun,
   waitAiRunApproval,
   withAiRunTransaction,
 } from '@happyvertical/smrt-core';
@@ -45,7 +47,21 @@ import {
   type WorkflowStep,
   type WorkflowStepCheck,
   type WorkflowStepContext,
+  type WorkflowValidationIssue,
 } from './types.js';
+
+/** Persist only known diagnostic fields, with a fixed upper bound. */
+const boundedIssues = (issues: readonly WorkflowValidationIssue[]) => {
+  const bounded = issues.slice(0, 20).map((issue) => ({
+    code: issue.code.slice(0, 80),
+    path: issue.path.slice(0, 300),
+    message: issue.message.slice(0, 1000),
+  }));
+  // Leave room for the note and event envelope under core's 16 KiB payload cap.
+  while (new TextEncoder().encode(JSON.stringify(bounded)).byteLength > 8192)
+    bounded.pop();
+  return bounded;
+};
 
 /** A step's output could not be read as the step's JSON (a repairable attempt). */
 export class WorkflowOutputError extends Error {
@@ -65,7 +81,10 @@ export interface WorkflowRunDriverOptions {
   ai: TrackedAiClient;
   definition: WorkflowDefinition;
   /** The host's full JSON Schema validator (Ajv or equal); errors, or none. */
-  validate(schema: Record<string, unknown>, output: unknown): readonly string[];
+  validate(
+    schema: Record<string, unknown>,
+    output: unknown,
+  ): readonly (string | WorkflowValidationIssue)[];
   /** Resolve input passed by reference (`inputRef`). */
   readInput?(
     ref: string,
@@ -410,8 +429,13 @@ export function createWorkflowRunDriver(options: WorkflowRunDriverOptions) {
      */
     async start(input: StartWorkflowRun): Promise<WorkflowRunState> {
       if (!input.ownerId) throw new Error('Workflow runs require an owner');
+      // Read once: the id checked for presence is the id opened.
+      const id = input.id;
       const { run } = await ai.openRun({
-        ...(input.id ? { id: input.id } : {}),
+        // Any id the caller passed goes to core, which refuses a malformed
+        // one (an empty string included) before writing: an explicit id is
+        // never replaced by a generated one.
+        ...(id !== undefined ? { id } : {}),
         type: WORKFLOW_RUN_TYPE,
         definitionKey: definition.key,
         definitionVersion: definition.version,
@@ -629,11 +653,49 @@ export function createWorkflowRunDriver(options: WorkflowRunDriverOptions) {
               }
             }
             if (!errors.length) {
-              errors = [...options.validate(step.schema, output)];
+              const issues = options.validate(step.schema, output);
+              const diagnostics = boundedIssues(
+                issues.filter(
+                  (issue): issue is WorkflowValidationIssue =>
+                    typeof issue !== 'string',
+                ),
+              );
+              errors = issues.slice(0, 20).map((issue) =>
+                typeof issue === 'string'
+                  ? issue
+                  : JSON.stringify({
+                      ...boundedIssues([issue])[0],
+                      ...(issue.repair
+                        ? { repair: issue.repair.slice(0, 4000) }
+                        : {}),
+                    }),
+              );
+              if (diagnostics.length)
+                await appendAiRunEvent(
+                  db,
+                  runId,
+                  {
+                    type: 'check',
+                    status: 'failed',
+                    stepIndex: state.stepIndex,
+                    name: step.name,
+                    parentEventId: await judgedEvent(
+                      runId,
+                      before,
+                      state.stepIndex,
+                    ),
+                    payload: { diagnostics },
+                  },
+                  fenced,
+                );
             }
             if (errors.length) {
               const retries = loaded.run.budget.repairRetries ?? 0;
               if (state.repairs >= retries) {
+                await persist({
+                  ...state,
+                  invalid: { output: output ?? null, errors },
+                });
                 await fail('repairs_exhausted');
                 break;
               }
@@ -690,6 +752,65 @@ export function createWorkflowRunDriver(options: WorkflowRunDriverOptions) {
           const result: WorkflowStepCheck = step.check
             ? await step.check(pending.output, {
                 ...base,
+                assertActive: async () => {
+                  controller.signal.throwIfAborted();
+                  const checked = await queue(() =>
+                    withAiRunTransaction(
+                      db,
+                      async (tx) => {
+                        if (fence) {
+                          try {
+                            if ((await fence(tx.db, runId)) === false)
+                              throw new AiRunClaimLostError(runId);
+                          } catch (error) {
+                            if (
+                              error instanceof Error &&
+                              error.name === 'JobClaimLostError'
+                            )
+                              throw new AiRunClaimLostError(runId, error);
+                            throw error;
+                          }
+                        }
+                        const current = await getAiRun(tx.db, runId);
+                        if (
+                          current?.status === 'running' &&
+                          current.budget.maxDurationMs !== undefined
+                        ) {
+                          const used = aiRunActiveTime(current, tx.now);
+                          if (used >= current.budget.maxDurationMs)
+                            return transitionAiRun(
+                              tx.db,
+                              runId,
+                              {
+                                from: 'running',
+                                to: 'stopped',
+                                stopReason: 'max_duration',
+                                stoppedByRunId: runId,
+                                stopDetail: {
+                                  limit: 'maxDurationMs',
+                                  runId,
+                                  limitValue: current.budget.maxDurationMs,
+                                  used,
+                                  room: current.budget.maxDurationMs - used,
+                                },
+                              },
+                              fenced,
+                            );
+                        }
+                        return current;
+                      },
+                      { now },
+                    ),
+                  );
+                  // Throw after the accounting transaction commits a duration stop.
+                  if (!checked || checked.status !== 'running')
+                    throw new AiRunStoppedError({
+                      runId,
+                      status: checked?.status ?? 'stopped',
+                      stopReason: checked?.stopReason ?? 'interrupted',
+                      stoppedByRunId: checked?.stoppedByRunId ?? null,
+                    });
+                },
                 approval,
                 approvals: state.approvals ?? 0,
               })
@@ -712,10 +833,13 @@ export function createWorkflowRunDriver(options: WorkflowRunDriverOptions) {
                 parentEventId: pending.judgedEventId,
                 stepIndex: state.stepIndex,
                 name: step.name,
-                ...(result.note || result.failure
+                ...(result.note || result.failure || result.diagnostics?.length
                   ? {
                       payload: {
                         ...(result.note ? { note: result.note } : {}),
+                        ...(result.diagnostics?.length
+                          ? { diagnostics: boundedIssues(result.diagnostics) }
+                          : {}),
                         ...(result.failure ? { failure: result.failure } : {}),
                       },
                     }
@@ -977,63 +1101,84 @@ export function createWorkflowRunDriver(options: WorkflowRunDriverOptions) {
       ownerId: string,
       retryOptions: { id?: string; budget?: AiRunBudget } = {},
     ): Promise<WorkflowRunState> {
+      // Read once: the id checked for presence is the id opened.
+      const id = retryOptions.id;
       const store = storeFor(ownerId);
       const failed = await store.load(runId);
       if (failed && failed.run.definitionKey !== definition.key) {
         throw new WorkflowRunNotFoundError(runId);
       }
-      if (!failed) {
-        // Not visible, or pruned: core decides which and refuses.
-        const visible = await getAiRun(db, runId);
+      // Not visible, or pruned: core decides which and refuses. Only this
+      // owner's workflow runs in this tenant are ever read here (each a
+      // predicate of the one statement): another owner's run is never read
+      // into this process. Another definition's run of this owner is not
+      // this caller's.
+      const own =
+        failed?.run ??
+        (await getAiRun(db, runId, {
+          tenantId,
+          ownerId,
+          type: WORKFLOW_RUN_TYPE,
+        }));
+      if (own && own.definitionKey !== definition.key) {
+        throw new WorkflowRunNotFoundError(runId);
+      }
+      // Core compares the owner again under its lock and refuses another
+      // owner's source before its checkpoint is read. A row the scoped read
+      // could not see that core refuses as `not_retryable` is another
+      // owner's or another type's run in this tenant: not this caller's
+      // (core treats another tenant's run as absent, `retry_source_pruned`).
+      const notThisCallers = (error: unknown): never => {
         if (
-          visible &&
-          (visible.type !== WORKFLOW_RUN_TYPE ||
-            visible.definitionKey !== definition.key ||
-            visible.ownerId !== ownerId ||
-            (visible.tenantId ?? null) !== tenantId)
+          own === null &&
+          error instanceof AiRunResumeRefusedError &&
+          error.reason === 'not_retryable'
         ) {
           throw new WorkflowRunNotFoundError(runId);
         }
-      }
-      const { run } = await ai.openRun({
-        ...(retryOptions.id ? { id: retryOptions.id } : {}),
-        type: WORKFLOW_RUN_TYPE,
-        definitionKey: definition.key,
-        definitionVersion: definition.version,
-        ownerId,
-        retryOfRunId: runId,
-        ...(retryOptions.budget ? { budget: retryOptions.budget } : {}),
-        retry: {
-          acceptsVersion,
-          carry: (checkpoint) => {
-            let source = checkpoint.state;
-            if (
-              checkpoint.definitionVersion !== definition.version &&
-              definition.olderCheckpoints &&
-              isWorkflowCheckpointState(source)
-            ) {
-              source = definition.olderCheckpoints.migrate(
-                source,
-                checkpoint.definitionVersion,
-              );
-            }
-            if (!isWorkflowCheckpointState(source)) {
-              throw new TypeError(
-                `Workflow run ${runId} has a checkpoint this package cannot read`,
-              );
-            }
-            const stepIndex = source.stepIndex;
-            return {
-              state: {
-                ...initialWorkflowState(source.input, source.inputRef),
-                stepIndex,
-                outputs: source.outputs.slice(0, stepIndex),
-              },
-              highestStepIndex: stepIndex > 0 ? stepIndex - 1 : null,
-            };
+        throw error;
+      };
+      const { run } = await ai
+        .openRun({
+          ...(id !== undefined ? { id } : {}),
+          type: WORKFLOW_RUN_TYPE,
+          definitionKey: definition.key,
+          definitionVersion: definition.version,
+          ownerId,
+          retryOfRunId: runId,
+          ...(retryOptions.budget ? { budget: retryOptions.budget } : {}),
+          retry: {
+            acceptsVersion,
+            carry: (checkpoint) => {
+              let source = checkpoint.state;
+              if (
+                checkpoint.definitionVersion !== definition.version &&
+                definition.olderCheckpoints &&
+                isWorkflowCheckpointState(source)
+              ) {
+                source = definition.olderCheckpoints.migrate(
+                  source,
+                  checkpoint.definitionVersion,
+                );
+              }
+              if (!isWorkflowCheckpointState(source)) {
+                throw new TypeError(
+                  `Workflow run ${runId} has a checkpoint this package cannot read`,
+                );
+              }
+              const stepIndex = source.stepIndex;
+              return {
+                state: {
+                  ...initialWorkflowState(source.input, source.inputRef),
+                  stepIndex,
+                  outputs: source.outputs.slice(0, stepIndex),
+                },
+                highestStepIndex: stepIndex > 0 ? stepIndex - 1 : null,
+              };
+            },
           },
-        },
-      });
+        })
+        .catch(notThisCallers);
       return current(store, run.id);
     },
   };

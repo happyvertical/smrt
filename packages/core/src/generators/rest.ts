@@ -1,24 +1,14 @@
-import { getRegistryGeneration } from '../registry/generation.js';
 /**
  * High-performance REST API generator for smrt objects using Node.js HTTP server
  *
- * Designed for minimal bundle size and maximum performance
+ * Server/handler creation and manifest digest helpers stay synchronous; full
+ * CRUD/action/sync/SSE request dispatch loads on demand (#5216).
  */
 
 import http from 'node:http';
-import { getTableVersion } from '../change-feed';
-import type { SmrtCollection, SmrtCollectionOptions } from '../collection';
-import {
-  isTenantScopedClassResolved,
-  resolveDispatchTenantScope,
-} from '../dispatch';
-import type { PublicJsonOptions, SmrtObject } from '../object';
-import {
-  buildDefaultListOrderBy,
-  parseRestListWhere,
-  resolveListLimit,
-  resolveListOffset,
-} from '../query-bounds';
+import type { SmrtCollection } from '../collection';
+import { ConfigurationError } from '../errors';
+import type { SmrtObject } from '../object';
 import { ObjectRegistry } from '../registry';
 import { isFrameworkBaseClass } from '../registry/framework-base-classes.js';
 import type {
@@ -28,9 +18,9 @@ import type {
   SmrtObjectConstructor,
 } from '../registry/types';
 import {
-  hasRuntimeExposureGate,
-  isRuntimeModelEnabled,
-} from '../runtime-exposure.js';
+  assertPrincipalScopeUsable,
+  livePrincipalRecord,
+} from '../request-principal-scope';
 import type {
   FieldDefinition,
   MethodDefinition,
@@ -38,48 +28,30 @@ import type {
   SmartObjectManifest,
 } from '../scanner/types';
 import {
-  processSyncApplyBatch,
-  SYNC_APPLY_ROUTE_SEGMENTS,
-  type SyncApplyOp,
-  type SyncApplyTarget,
-} from '../sync/apply';
-import {
   DISPLAY_LABEL_FIELD,
   resolveDisplayLabelProjection,
 } from '../ui-metadata';
 import { computeWebManifestHash } from '../vite-plugin/web-collections';
-import { handleChangesRoute } from './changes-route';
+import type { PlaybookPreflightProvider } from './preflight-route';
+import type { RequestMeterSink } from './request-metering';
 import {
-  canonicalReadRepresentation,
-  computeTableVersionEtag,
-  conditionalJsonResponse,
-  ifNoneMatchHasConcreteMatch,
-  ifNoneMatchSatisfied,
-  resolveReadCacheControl,
-  resolveTenantEtagDiscriminator,
-  versionConditionalResponse,
-  warnIfSharedCacheNeutralized,
-  warnIfTenantScopedPublicRead,
-} from './conditional-get';
+  type APIRequestInfo,
+  type APIRequestPrincipal,
+  modelRoutePolicy,
+  type RequestPrincipal,
+  type ResolvedRequestPrincipal,
+} from './request-principal';
+import type {
+  APIGeneratorHost,
+  APIGeneratorImpl,
+  CollectionSegmentEntry,
+} from './rest-impl.js';
+import { type AuthorizeDecision, authorize } from './route-authz';
 import {
-  buildCustomActionInvocationArgs,
-  declaresRuntimeRestRouteShape,
-  normalizeCustomActionFailure,
-  readMethodDecoratorConfig,
-  resolveCustomActionMetadata,
-  resolveEffectiveActionMetadata,
-} from './custom-action';
-import { handleEventsRoute } from './events-route';
-import { handleInferenceStatusRoute } from './inference-status-route';
-import {
-  handlePlaybookPreflightRoute,
-  isApiActionEnabledForObject,
-  isRestRoutePublic,
-  PLAYBOOK_PREFLIGHT_ROUTE_SEGMENT,
-  type PlaybookPreflightProvider,
-} from './preflight-route';
-import { reportUnexpectedHttpError } from './route-error';
-import { normalizeTypedHttpError } from './typed-http-error';
+  createRouteLimiter,
+  type RouteLimiter,
+  type RouteLimitsConfig,
+} from './route-limits';
 
 export interface APIConfig {
   basePath?: string;
@@ -139,10 +111,193 @@ export interface APIConfig {
    * which preflight must never invoke.
    */
   playbookPreflight?: PlaybookPreflightProvider;
+  /**
+   * The tenant each request acts for.
+   *
+   * Every operation on a tenant-scoped model runs inside the tenant gate, the
+   * same one the in-process MCP generator uses. The gate needs to know, per
+   * request, which tenant the caller belongs to; the generator cannot derive
+   * that from a `Request`, so the host says. It is called once for every
+   * admitted request (and once per sync item), whatever the model, after
+   * `authMiddleware` admitted it, with the request that middleware returned:
+   * the runtime exposure gate and STI create targets read the same tenant.
+   * Return `{}` for a caller with no tenant; do not throw.
+   *
+   * - `{ tenantId }` runs the operation inside that tenant.
+   * - `{ allowCrossTenant: true }` runs it across tenants. Only for a
+   *   principal that is explicitly cross-tenant (an operator).
+   * - Neither: a read of an optional-mode model serves global rows only, and
+   *   every write is refused with 403 (401 for an anonymous caller).
+   *
+   * Take the tenant from the principal your authentication verified, never
+   * from request input. When omitted, the fixed {@link APIContext.tenantId} /
+   * {@link APIContext.allowCrossTenant} are used, which suits a server that
+   * serves one tenant. A host that already runs the handler inside a tenant
+   * context (`withTenant(...)`) needs neither: an active context is kept, and
+   * the exposure gate reads it too. Naming a different tenant than that
+   * context is refused with 403.
+   *
+   * When {@link APIConfig.resolvePrincipal} is also configured, the principal
+   * decides and `resolveTenant` is not called.
+   *
+   * @example
+   * ```typescript
+   * new APIGenerator({
+   *   authMiddleware: () => async (req) => (await verify(req)) ? req : deny(),
+   *   resolveTenant: async (req) => ({ tenantId: (await sessionOf(req)).tenantId }),
+   * });
+   * ```
+   */
+  resolveTenant?: (
+    req: Request,
+  ) =>
+    | APIRequestTenant
+    | null
+    | undefined
+    | Promise<APIRequestTenant | null | undefined>;
+  /**
+   * Who each request acts for, decided by the host (#5195).
+   *
+   * Called once per incoming request, before custom routes, with the request
+   * as received. The answer is carried to every check the request reaches:
+   * CRUD, custom actions, each `sync/apply` item, subtype re-checks, and the
+   * `_changes`, `_events`, `_inference` and `_preflight` routes. Return `null`
+   * for an anonymous caller. A throw is answered with a 500 that carries no
+   * detail.
+   *
+   * When configured, the server enforces from the principal, and from nothing
+   * in the request:
+   *
+   * - **Sign-in.** A route that is not `@smrt({ api: { public } })` needs
+   *   `authenticated` (401 otherwise); `public: 'read'` opens reads only.
+   *   `_changes` and `_events` are never public.
+   * - **Operation permissions.** Create, update and delete need
+   *   `<collection>.<action>`, a mutating custom action
+   *   `<collection>.<method>` (or its `operationPermissions` alias), each
+   *   `sync/apply` item `<collection>.<op>`, and a row that is a subtype of
+   *   the route's model its own model's slug too. A missing permission is 403
+   *   `PERMISSION_DENIED`. `api.public: true` models need none, as on the
+   *   generated SvelteKit routes. `superAdminBypass` stands in only on a
+   *   model whose `tenantScoped` opts in with `allowSuperAdminBypass`.
+   * - **Tenant.** Every operation runs in the request tenancy resolved for
+   *   `tenantId` (#5375), or across tenants for `allowCrossTenant`; with
+   *   neither, a read of an optional-mode model serves global rows only and
+   *   a write to a tenant-scoped model is refused (403, 401 anonymous). A
+   *   write body naming a tenant other than `tenantId` (`tenantId`,
+   *   `tenant_id`, or the model's ownership field) is 403 `TENANT_MISMATCH`;
+   *   query filters on the tenant are removed unless `allowCrossTenant`. A
+   *   tenant context the host already entered must name the same tenant
+   *   (403 otherwise).
+   * - **Field reads.** Read redaction, query field checks and `_preflight`
+   *   use `permissions`; {@link APIContext.permissions} and
+   *   {@link APIContext.user} are not read.
+   *
+   * `authMiddleware`, when also set, runs as an extra check after these and
+   * may still refuse. Takes precedence over {@link APIConfig.resolveTenant},
+   * which is then not called. Without `resolvePrincipal` the tenant comes from
+   * `resolveTenant` or the fixed {@link APIContext.tenantId} /
+   * {@link APIContext.allowCrossTenant}, {@link APIContext.permissions}
+   * apply to every request, and `authMiddleware` alone decides
+   * authentication and authorization.
+   *
+   * Take the principal from what your trusted authentication verified, never
+   * from request input the caller controls.
+   *
+   * @example
+   * ```typescript
+   * new APIGenerator({
+   *   resolvePrincipal: async (req) => {
+   *     const session = await verify(req);
+   *     return session
+   *       ? {
+   *           tenantId: session.tenantId,
+   *           allowCrossTenant: false,
+   *           authenticated: true,
+   *           userId: session.userId,
+   *           permissions: session.permissions,
+   *         }
+   *       : null;
+   *   },
+   * });
+   * ```
+   */
+  resolvePrincipal?: (
+    req: Request,
+  ) =>
+    | APIRequestPrincipal
+    | null
+    | undefined
+    | Promise<APIRequestPrincipal | null | undefined>;
+  /**
+   * Called with the request's principal once right after it is resolved, and
+   * once per `sync/apply` item after that item was authorized, with the
+   * route, model and action. Returning a `Response` answers the request with
+   * it. For a sync item it rejects that item only, before any of it is
+   * applied (`auth_required` for a 401, the retryable `rate_limited` for a
+   * 429, otherwise `forbidden`), and the batch goes on. A throw is a 500 with no detail (a sync item:
+   * `write_failed`). Without `resolvePrincipal` it receives the fixed
+   * {@link APIContext} principal.
+   */
+  onRequest?: (
+    principal: RequestPrincipal,
+    info: APIRequestInfo,
+  ) => undefined | Response | Promise<undefined | Response>;
+  /**
+   * Route-level rate limits (#5198): a caller over its limit gets a 429 with
+   * `Retry-After` before `onRequest`, authorization or any database access.
+   * Counted per tenant and caller, and per tenant when `tenant` is set; the
+   * tenant, user and `callerKind` are the resolved principal's, the client
+   * IP only stands in for a caller with no user id. Without it the
+   * process-wide limits (`configureRouteLimits`) apply, the ones the
+   * generated SvelteKit routes read; with neither nothing is limited.
+   * The tenant is the one the request is served in (`resolvePrincipal`, else
+   * `resolveTenant`, else the fixed context); `tenant` limits need one of
+   * them and are refused at construction without. `resolveTenant` is host code
+   * and runs once more for the limiter, before `authMiddleware`; prefer
+   * `resolvePrincipal`. A tenant-wide bucket can be
+   * drained by anonymous traffic addressed to that tenant, so the per-client
+   * limits are the primary defence and `tenant` a backstop.
+   */
+  routeLimits?: RouteLimitsConfig;
+  /**
+   * Request metering (#5199): called once per request with the decided
+   * principal's tenant and caller kind, after the route limits decide and
+   * before `onRequest`, authorization or any database access. It never blocks
+   * the request, and a throw is swallowed. Without it the process-wide sink
+   * (`setRequestMeterSink`, which the generated SvelteKit routes read) applies.
+   */
+  requestMeter?: RequestMeterSink;
+}
+
+export type {
+  APIRequestInfo,
+  APIRequestPrincipal,
+  APIRequestRoute,
+  RequestPrincipal,
+} from './request-principal';
+
+/** The tenant one request acts for; see {@link APIConfig.resolveTenant}. */
+export interface APIRequestTenant {
+  /** Tenant the caller belongs to. */
+  tenantId?: string | null;
+  /** The caller is explicitly cross-tenant (an operator). */
+  allowCrossTenant?: boolean;
+  /**
+   * Whether the caller is signed in. Decides between 403 and 401 when the
+   * gate refuses. Defaults to whether an `authMiddleware` admitted the
+   * request.
+   */
+  authenticated?: boolean;
 }
 
 export interface APIContext {
   tenantId?: string;
+  /**
+   * The server's fixed principal is explicitly cross-tenant. Used with
+   * `tenantId` when neither {@link APIConfig.resolvePrincipal} nor
+   * {@link APIConfig.resolveTenant} is configured.
+   */
+  allowCrossTenant?: boolean;
   db?: unknown;
   ai?: unknown;
   user?: {
@@ -150,7 +305,10 @@ export interface APIContext {
     username?: string;
     roles?: string[];
   };
-  /** Resolved permission slugs held by the caller. */
+  /**
+   * Resolved permission slugs held by the caller. Ignored when
+   * {@link APIConfig.resolvePrincipal} is configured.
+   */
   permissions?: Iterable<string>;
 }
 
@@ -270,8 +428,36 @@ export function computeRuntimeWebManifestHash(
   return computeWebManifestHash(getRuntimeManifest(classes));
 }
 
+const MODEL_SCOPE = Symbol('smrt.rest.modelScope');
+type ScopedAPIConfig = APIConfig & { [MODEL_SCOPE]?: ReadonlySet<string> };
+
+function ambiguousSegmentError(
+  ambiguous: Map<string, CollectionSegmentEntry>,
+): ConfigurationError {
+  const segments = Object.fromEntries(
+    [...ambiguous].map(([segment, entry]) => [
+      segment,
+      [...entry.models.keys()],
+    ]),
+  );
+  const listed = Object.entries(segments)
+    .map(([segment, models]) => `'${segment}' (${models.join(', ')})`)
+    .join('; ');
+  return new ConfigurationError(
+    `REST collection segment resolves to more than one model: ${listed}. ` +
+      'Give each model a distinct `collection`, or serve one of them with `api: false`.',
+    'REST_COLLECTION_SEGMENT_AMBIGUOUS',
+    { segments },
+  );
+}
+
+/** The registry key policy lookups use: the qualified name when there is one. */
+function registryKeyOf(info: RegisteredClass): string {
+  return info.qualifiedName || info.name;
+}
+
 /**
- * High-performance API generator using native Bun
+ * High-performance API generator
  */
 export class APIGenerator {
   private config: APIConfig;
@@ -279,6 +465,13 @@ export class APIGenerator {
   private context: APIContext;
   private runtimeManifestHash: string | undefined;
   private manifestGeneration = -1;
+  private readonly modelScope: ReadonlySet<string> | undefined;
+  private readonly routeLimiter: RouteLimiter | undefined;
+  private segmentIndex:
+    | { generation: number; entries: Map<string, CollectionSegmentEntry> }
+    | undefined;
+  private delegate?: APIGeneratorImpl;
+  private delegatePromise?: Promise<APIGeneratorImpl>;
 
   constructor(config: APIConfig = {}, context: APIContext = {}) {
     this.config = {
@@ -291,6 +484,38 @@ export class APIGenerator {
       ...config,
     };
     this.context = context;
+    // A tenant-wide limit needs a tenant to bucket by; refuse the
+    // configuration rather than silently skip the limit (#5198).
+    if (
+      this.config.routeLimits?.tenant &&
+      !this.config.resolvePrincipal &&
+      !this.config.resolveTenant &&
+      !this.context.tenantId
+    ) {
+      throw new Error(
+        'routeLimits.tenant needs a tenant to bucket by: configure resolvePrincipal, resolveTenant or a fixed context tenantId',
+      );
+    }
+    this.routeLimiter = this.config.routeLimits
+      ? createRouteLimiter(this.config.routeLimits)
+      : undefined;
+    // A server that resolves principals needs a usable principal scope.
+    if (this.config.resolvePrincipal) assertPrincipalScopeUsable();
+    this.modelScope = (config as ScopedAPIConfig)[MODEL_SCOPE];
+    // A server given its models (`createRestServer(objects)`) must be able to
+    // serve each of them: two of them on one collection segment is a
+    // configuration error now. Without a list, auto-discovery spans the whole
+    // registry, which may hold models the host never serves (a run-time
+    // subclass reached through `registerCollection`, a dependency's model), so
+    // an ambiguous segment is refused when a request names it.
+    if (this.modelScope) {
+      const ambiguous = new Map(
+        [...this.collectionSegmentIndex()].filter(
+          ([, entry]) => entry.models.size > 1,
+        ),
+      );
+      if (ambiguous.size > 0) throw ambiguousSegmentError(ambiguous);
+    }
   }
 
   /**
@@ -307,20 +532,17 @@ export class APIGenerator {
     this.runtimeManifestHash = undefined;
   }
 
-  /**
-   * Resolve the database for generator-level routes that are not object-scoped
-   * (currently the `_changes` feed, #1758).
-   *
-   * Prefers the explicit `APIContext.db`, but falls back to the first
-   * registered collection's live handle so the feed works under the documented
-   * `registerCollection()` wiring, where callers configure collections with a
-   * database but never populate `APIContext.db`. Without the fallback the feed
-   * would 503 even though the database is reachable.
-   */
-  private resolveContextDb(): unknown {
-    return (
-      this.context.db ?? this.collections.values().next().value?.db ?? undefined
-    );
+  private async ensureDelegate(): Promise<APIGeneratorImpl> {
+    if (this.delegate) return this.delegate;
+    if (!this.delegatePromise) {
+      this.delegatePromise = import('./rest-impl.js').then(
+        ({ APIGeneratorImpl: Impl }) => {
+          this.delegate = new Impl(this as unknown as APIGeneratorHost);
+          return this.delegate;
+        },
+      );
+    }
+    return this.delegatePromise;
   }
 
   /**
@@ -328,14 +550,8 @@ export class APIGenerator {
    */
   createServer(): { server: http.Server; url: string } {
     const server = http.createServer(async (req, res) => {
-      try {
-        const request = await this.nodeRequestToWebRequest(req);
-        const response = await this.handleRequest(request);
-        await this.webResponseToNodeResponse(response, res);
-      } catch (_error) {
-        res.statusCode = 500;
-        res.end('Internal Server Error');
-      }
+      const delegate = await this.ensureDelegate();
+      await delegate.handleNodeRequest(req, res);
     });
 
     server.listen(this.config.port, this.config.hostname);
@@ -347,1740 +563,125 @@ export class APIGenerator {
   }
 
   /**
-   * Convert stream to string
-   */
-  private async streamToString(stream: http.IncomingMessage): Promise<string> {
-    const chunks: Buffer[] = [];
-    for await (const chunk of stream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-    return Buffer.concat(chunks).toString('utf-8');
-  }
-
-  /**
-   * Convert Node.js IncomingMessage to Web Request
-   */
-  private async nodeRequestToWebRequest(
-    req: http.IncomingMessage,
-  ): Promise<Request> {
-    const url = `http://${this.config.hostname}:${this.config.port}${req.url}`;
-    const method = req.method || 'GET';
-    const headers = new Headers();
-
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (value) {
-        headers.set(key, Array.isArray(value) ? value[0] : value);
-      }
-    }
-
-    let body: string | undefined;
-    if (method !== 'GET' && method !== 'HEAD') {
-      body = await this.streamToString(req);
-    }
-
-    return new Request(url, {
-      method,
-      headers,
-      body,
-    });
-  }
-
-  /**
-   * Convert Web Response to Node.js ServerResponse
-   */
-  private async webResponseToNodeResponse(
-    webResponse: Response,
-    res: http.ServerResponse,
-  ): Promise<void> {
-    res.statusCode = webResponse.status;
-
-    // Set headers
-    webResponse.headers.forEach((value, key) => {
-      res.setHeader(key, value);
-    });
-
-    // Send body
-    if (webResponse.body) {
-      const reader = webResponse.body.getReader();
-
-      // Client disconnect handling — essential for the long-lived `_events` SSE
-      // stream (#1763): a never-ending stream is only torn down when its reader
-      // is cancelled, and nothing cancels it unless we detect the socket close.
-      // On `res`/socket 'close' before the response finished, cancel the reader
-      // so the source stream's `cancel()` fires (unsubscribe + clear heartbeat).
-      let clientGone = false;
-      const onClose = () => {
-        if (res.writableFinished) return; // normal completion, not a disconnect
-        clientGone = true;
-        void reader.cancel().catch(() => {});
-      };
-      res.on('close', onClose);
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done || clientGone) break;
-          if (!res.write(value)) {
-            // Respect back-pressure so a slow/absent consumer can't unbounded-
-            // buffer in the Node socket. Resolve on 'drain' OR on 'close'/
-            // 'error' — a disconnect while back-pressured never fires 'drain',
-            // so waiting only for it would hang this frame forever (leaking it
-            // and pinning the reader for the long-lived `_events` stream). Race
-            // the three and remove the losers so one-shot listeners don't pile
-            // up across many drains.
-            await new Promise<void>((resolve) => {
-              const settle = () => {
-                res.off('drain', settle);
-                res.off('close', settle);
-                res.off('error', settle);
-                resolve();
-              };
-              res.once('drain', settle);
-              res.once('close', settle);
-              res.once('error', settle);
-            });
-            if (clientGone) break;
-          }
-        }
-      } catch {
-        // Reader cancelled (client gone) or write failed — stop streaming.
-      } finally {
-        res.off('close', onClose);
-      }
-    }
-
-    if (!res.writableEnded) {
-      res.end();
-    }
-  }
-
-  /**
    * Generate fetch handler function (for serverless environments)
    */
   generateHandler(): (req: Request) => Promise<Response> {
     return async (req) => {
-      try {
-        return await this.handleRequest(req);
-      } catch (cause) {
-        const failure = normalizeTypedHttpError(cause);
-        if (failure)
-          return this.createJsonResponse({ error: failure }, failure.status);
-        return this.createJsonResponse(
-          reportUnexpectedHttpError(cause, req),
-          500,
-        );
-      }
+      const delegate = await this.ensureDelegate();
+      return delegate.handleFetchRequest(req);
     };
   }
 
-  /**
-   * Main request handler using native Bun APIs
-   */
-  private async handleRequest(req: Request): Promise<Response> {
-    const url = new URL(req.url);
-
-    // Handle CORS preflight
-    if (req.method === 'OPTIONS' && this.config.enableCors) {
-      return this.createCorsResponse(req);
-    }
-
-    // Handle custom routes first
-    if (this.config.customRoutes) {
-      for (const [path, handler] of Object.entries(this.config.customRoutes)) {
-        if (url.pathname === `${this.config.basePath}${path}`) {
-          const response = await handler(req);
-          return this.addCorsHeaders(response, req);
-        }
-      }
-    }
-
-    // Change-feed route (#1758): auth-guarded, tenant-scoped cursor read
-    // over the _smrt_changes log. Logic lives in ./changes-route.ts.
-    if (url.pathname === `${this.config.basePath}/_changes`) {
-      const response = await handleChangesRoute(req, {
-        authMiddleware: this.config.authMiddleware,
-        db: this.resolveContextDb(),
-      });
-      return this.addCorsHeaders(response, req);
-    }
-
-    // Live change-signal SSE route (#1763): auth-guarded, tenant-scoped
-    // Server-Sent-Events stream of coarse signals (no row payloads). Logic
-    // lives in ./events-route.ts. Wrapped in addCorsHeaders so a cross-origin
-    // credentialed EventSource can subscribe when `allowCredentials` + an
-    // allow-listed origin are configured (#1861); with the fail-closed default
-    // (`allowCredentials: false`) this stays same-origin only, exactly as
-    // before. The stream body passes through untouched — addCorsHeaders only
-    // re-wraps headers. Fail-closed auth is unchanged: the CORS layer never
-    // authorizes; it only lets an already-authorized cookie reach the guard.
-    if (url.pathname === `${this.config.basePath}/_events`) {
-      const response = await handleEventsRoute(req, {
-        authMiddleware: this.config.authMiddleware,
-        db: this.resolveContextDb(),
-        manifestHash: this.resolveManifestHash(),
-        maxSubscribers: this.config.eventsRoute?.maxSubscribers,
-      });
-      return this.addCorsHeaders(response, req);
-    }
-
-    // Inference availability (#4757): `{ available, mode, reason?, tier? }`
-    // for the ambient principal; never a key. Auth-guarded when the app
-    // configures `authMiddleware`. Logic lives in ./inference-status-route.ts.
-    if (url.pathname === `${this.config.basePath}/_inference`) {
-      const response = await handleInferenceStatusRoute(req, {
-        authMiddleware: this.config.authMiddleware,
-      });
-      return this.addCorsHeaders(response, req);
-    }
-
-    // Browser-plane playbook preflight (#2590): advisory, read-effect,
-    // idempotent. `authMiddleware` is deliberately NOT passed here and is never
-    // invoked by preflight — the route options carry only the boolean
-    // `appAuthConfigured`, so the app-auth layer reports `unknown`.
+  private decide(
+    principal: ResolvedRequestPrincipal,
+    model: string,
+    op: string,
+    options: {
+      mutating?: boolean;
+      permissionAction?: string;
+      body?: unknown;
+      signInOnly?: boolean;
+    } = {},
+  ): AuthorizeDecision | undefined {
+    if (!principal.enforced) return undefined;
+    const { signInOnly, ...input } = options;
     if (
-      url.pathname ===
-      `${this.config.basePath}/${PLAYBOOK_PREFLIGHT_ROUTE_SEGMENT}`
+      !signInOnly &&
+      livePrincipalRecord()?.snapshot !== principal.principal
     ) {
-      const response = await handlePlaybookPreflightRoute(req, {
-        provider: this.config.playbookPreflight,
-        ...(this.context.permissions
-          ? { permissions: this.context.permissions }
+      return {
+        allow: false,
+        status: 403,
+        code: 'PERMISSION_DENIED',
+        message: 'Permission denied.',
+      };
+    }
+    return authorize({
+      principal: {
+        tenantId: principal.tenantId,
+        allowCrossTenant: principal.allowCrossTenant,
+        authenticated: principal.authenticated,
+        ...(principal.userId ? { userId: principal.userId } : {}),
+        ...(principal.permissions
+          ? { permissions: principal.permissions }
           : {}),
-        appAuthConfigured: Boolean(this.config.authMiddleware),
-        db: this.resolveContextDb(),
-      });
-      return this.addCorsHeaders(response, req);
-    }
-
-    // Handle object routes
-    if (url.pathname.startsWith(this.config.basePath || '')) {
-      const response = await this.handleObjectRoute(req, url);
-      return this.addCorsHeaders(response, req);
-    }
-
-    // Not found
-    return this.createErrorResponse(404, 'Not found');
+        superAdminBypass: principal.superAdminBypass,
+      },
+      op,
+      ...modelRoutePolicy(model),
+      ...input,
+    });
   }
 
   /**
-   * Handle CRUD routes for SMRT objects
+   * Index every candidate model per collection segment. Two models on one
+   * segment are ambiguous: a lookup throws {@link ConfigurationError} instead
+   * of picking one by registration order, and `createRestServer(objects)`
+   * refuses to start.
    */
-  private async handleObjectRoute(req: Request, url: URL): Promise<Response> {
-    const pathParts = url.pathname
-      .replace(this.config.basePath || '', '')
-      .split('/')
-      .filter(Boolean);
-
-    if (pathParts.length === 0) {
-      return this.createErrorResponse(400, 'Object type required');
+  private collectionSegmentIndex(): Map<string, CollectionSegmentEntry> {
+    const generation = ObjectRegistry.getGeneration();
+    if (this.segmentIndex?.generation === generation) {
+      return this.segmentIndex.entries;
     }
-
-    // Reserved batch write contract route (#1759): POST {basePath}/sync/apply.
-    if (
-      pathParts.length === SYNC_APPLY_ROUTE_SEGMENTS.length &&
-      SYNC_APPLY_ROUTE_SEGMENTS.every((segment, i) => pathParts[i] === segment)
-    ) {
-      if (req.method !== 'POST') {
-        return this.createErrorResponse(405, 'Method not allowed');
+    const entries = new Map<string, CollectionSegmentEntry>();
+    const entryFor = (segment: string): CollectionSegmentEntry => {
+      let entry = entries.get(segment);
+      if (!entry) {
+        entry = { models: new Map() };
+        entries.set(segment, entry);
       }
-      return await this.handleSyncApply(req);
-    }
-
-    const objectType = pathParts[0];
-    const objectId = pathParts[1];
-
-    // Check for explicitly registered collection first
-    if (this.collections.has(objectType)) {
-      const collection = this.collections.get(objectType);
-      if (!collection) throw new Error(`Collection ${objectType} not found`);
-
-      const objectName = this.getCollectionObjectName(collection) || objectType;
-
-      if (
-        !isRuntimeModelEnabled(ObjectRegistry.getExposureModel(objectName), {
-          surface: 'rest',
-          tenantId: this.context.tenantId,
-          request: req,
-        })
-      ) {
-        return this.createErrorResponse(404, 'Not found');
-      }
-      // Apply auth middleware if configured
-      if (this.config.authMiddleware) {
-        const authCheck = this.config.authMiddleware(
-          objectName,
-          req.method.toLowerCase(),
-        );
-        const authResult = await authCheck(req);
-        if (authResult instanceof Response) {
-          return authResult; // Auth failed
-        }
-        // Auth passed, use the potentially modified request
-        req = authResult;
-      } else if (!this.isRoutePublic(objectName, req.method)) {
-        // Fail-closed (#1540): no auth middleware wired and the object isn't
-        // marked `@smrt({ api: { public } })` → refuse rather than serve open.
-        return this.createErrorResponse(401, 'Authentication required');
-      }
-
-      // Use registered collection directly
-      return await this.executeCrudOperation(
-        req,
-        collection,
-        objectId,
-        url,
-        objectName,
-      );
-    }
-
-    // Fall back to auto-discovery via ObjectRegistry, matching the URL segment
-    // against the canonical manifest `collection` value (#1794).
-    const classInfo = this.findClassByCollectionSegment(objectType);
-
-    if (!classInfo) {
-      return this.createErrorResponse(
-        404,
-        `Object type '${objectType}' not found`,
-      );
-    }
-
-    if (
-      !isRuntimeModelEnabled(classInfo, {
-        surface: 'rest',
-        tenantId: this.context.tenantId,
-        request: req,
-      })
-    ) {
-      return this.createErrorResponse(404, 'Not found');
-    }
-    // Apply auth middleware if configured
-    if (this.config.authMiddleware) {
-      const authCheck = this.config.authMiddleware(
-        classInfo.name,
-        req.method.toLowerCase(),
-      );
-      const authResult = await authCheck(req);
-      if (authResult instanceof Response) {
-        return authResult; // Auth failed
-      }
-      // Auth passed, use the potentially modified request
-      req = authResult;
-    } else if (!this.isRoutePublic(classInfo.name, req.method)) {
-      // Fail-closed (#1540): see registered-collection branch above.
-      return this.createErrorResponse(401, 'Authentication required');
-    }
-
-    // Get or create collection
-    const collection = await this.getCollection(classInfo);
-
-    return await this.executeCrudOperation(
-      req,
-      collection,
-      objectId,
-      url,
-      classInfo.name,
-    );
-  }
-
-  /**
-   * Execute CRUD operation on a collection
-   */
-  private async executeCrudOperation(
-    req: Request,
-    collection: SmrtCollection<SmrtObject>,
-    objectId: string | undefined,
-    url: URL,
-    objectName?: string,
-  ): Promise<Response> {
-    try {
-      // Decorator-declared custom collection actions dispatch BEFORE CRUD
-      // routing: without this, `POST /<collection>/<action>` would fall into
-      // `handleCreate` with the action segment silently discarded (#2047).
-      if (objectId && objectName) {
-        const customResponse = await this.dispatchCustomCollectionAction(
-          req,
-          collection,
-          objectId,
-          url,
-          objectName,
-        );
-        if (customResponse) {
-          return customResponse;
-        }
-      }
-
-      const action = this.getCrudAction(req.method, objectId);
-      if (action && !this.isApiActionEnabled(objectName, action)) {
-        return this.createErrorResponse(405, 'Method not allowed');
-      }
-
-      // Handle special /count endpoint
-      if (objectId === 'count' && req.method === 'GET') {
-        return await this.handleCount(collection, url.searchParams, objectName);
-      }
-
-      // Route to appropriate CRUD operation
-      switch (req.method) {
-        case 'GET':
-          return objectId
-            ? await this.handleGet(collection, objectId, req, objectName)
-            : await this.handleList(
-                collection,
-                url.searchParams,
-                req,
-                objectName,
-              );
-
-        case 'POST':
-          return await this.handleCreate(collection, req, objectName);
-
-        case 'PUT':
-        case 'PATCH':
-          if (!objectId) {
-            return this.createErrorResponse(
-              400,
-              'Object ID required for update',
-            );
-          }
-          return await this.handleUpdate(collection, objectId, req, objectName);
-
-        case 'DELETE':
-          if (!objectId) {
-            return this.createErrorResponse(
-              400,
-              'Object ID required for delete',
-            );
-          }
-          return await this.handleDelete(collection, objectId);
-
-        default:
-          return this.createErrorResponse(405, 'Method not allowed');
-      }
-    } catch (error) {
-      const failure = normalizeTypedHttpError(error);
-      if (failure) {
-        return this.createJsonResponse({ error: failure }, failure.status);
-      }
-      return this.createJsonResponse(
-        reportUnexpectedHttpError(error, req),
-        500,
-      );
-    }
-  }
-
-  private getCrudAction(
-    method: string,
-    objectId: string | undefined,
-  ): 'list' | 'get' | 'create' | 'update' | 'delete' | null {
-    switch (method) {
-      case 'GET':
-        return objectId && objectId !== 'count' ? 'get' : 'list';
-      case 'POST':
-        return 'create';
-      case 'PUT':
-      case 'PATCH':
-        return 'update';
-      case 'DELETE':
-        return 'delete';
-      default:
-        return null;
-    }
-  }
-
-  /**
-   * Fail-closed authorization posture (#1540). Returns true only when the
-   * object opts out of auth via `@smrt({ api: { public } })`:
-   * - `public: true` → all methods are public.
-   * - `public: 'read'` → only safe (GET) methods are public.
-   * Everything else requires an `authMiddleware` to be configured.
-   */
-  private isRoutePublic(
-    objectName: string | undefined,
-    method: string,
-  ): boolean {
-    // Single source of truth, shared with browser-plane preflight (#2590): the
-    // route and the prediction of the route must never drift.
-    return isRestRoutePublic(objectName, method);
-  }
-
-  private isApiActionEnabled(
-    objectName: string | undefined,
-    action: 'list' | 'get' | 'create' | 'update' | 'delete',
-  ): boolean {
-    return isApiActionEnabledForObject(objectName, action);
-  }
-
-  private getCollectionObjectName(
-    collection: SmrtCollection<SmrtObject>,
-  ): string | undefined {
-    // `_itemClass` lives on the instance (protected getter) or the collection
-    // constructor (static). Read it through a structural shape rather than the
-    // class's private surface; behavior is unchanged.
-    const itemClass: SmrtObjectConstructor | undefined =
-      (collection as unknown as { _itemClass?: SmrtObjectConstructor })
-        ._itemClass ||
-      (
-        collection.constructor as unknown as {
-          _itemClass?: SmrtObjectConstructor;
-        }
-      )?._itemClass;
-
-    if (!itemClass) {
-      return undefined;
-    }
-
-    const registered = ObjectRegistry.getClassByConstructor(itemClass);
-    return registered?.qualifiedName || registered?.name || itemClass.name;
-  }
-
-  /**
-   * Dispatch a decorator-declared custom COLLECTION-scoped action —
-   * `@smrt({ api: { include: [...], routes: { action: { scope: 'collection',
-   * method, path } } } })` — on the runtime transport (#2047). The generated
-   * SvelteKit transport already dispatches these routes; this keeps the two
-   * transports coherent for the same decorator metadata.
-   *
-   * Deliberately narrow, matching this router's URL shape: single-segment
-   * collection-scoped paths only (multi-segment custom paths remain a
-   * SvelteKit-transport feature), the action must be exposed by `api.include`
-   * (and not excluded), and the HTTP method must match the route metadata.
-   * Non-matching requests fall through to CRUD handling unchanged.
-   *
-   * Scope is resolved through the shared `resolveCustomActionMetadata`
-   * contract, not read off the route alone: `scope` is OPTIONAL and defaults
-   * to `collection` for statics and `item` for instance methods, so requiring
-   * a literal `scope: 'collection'` would skip a valid static action and let
-   * `POST /<collection>/<action>` fall through into `create`. The receiver
-   * decides — a route-only scope cannot manufacture one — so an action with no
-   * collection-hosted receiver falls through unless the route explicitly
-   * declared `scope: 'collection'`, in which case it is declared-but-missing
-   * and returns 501 rather than degrading into a malformed CRUD write.
-   *
-   * Arguments, failures, and result shaping all reuse the shared custom-action
-   * helpers so this transport matches generated REST/CLI/MCP exactly: declared
-   * parameters are projected (a zero-parameter action takes no body at all, an
-   * `options` bag is passed through, named parameters are read off the body),
-   * a returned `{ ok: false, ... }` failure becomes its requested non-2xx
-   * status with a redacted payload, and success wraps as `{ action, result }`.
-   */
-  /**
-   * Every action this transport treats as DECLARED for a collection route,
-   * paired with its manifest method definition when one is known.
-   *
-   * The union of two declaration sources, so migrating a route entry onto its
-   * method does not silently drop the route here (#2686):
-   *
-   * - a `api.routes[action]` entry, this transport's only source before;
-   * - a method whose `@method()` supplies route-shaping metadata
-   *   (`httpMethod`, `path`, or `scope`).
-   *
-   * Deliberately still DECLARATION-gated rather than adopting the generated
-   * transport's default-route heuristic: this router's URL shape supports only
-   * single-segment collection paths, and widening it to every wire-able public
-   * method would publish endpoints that have never existed here. That is a
-   * separate contract change, not a compatibility fix.
-   *
-   * `declaresRuntimeRestRoute` is shared with `isRestActionRoutable`, the
-   * browser-plane preflight prediction of this same dispatch, so the route and
-   * the prediction of the route cannot drift.
-   */
-  private declaredCollectionActions(
-    objectName: string,
-    apiConfig: { routes?: Record<string, ApiCustomRouteConfig> },
-  ): Array<[string, MethodDefinition | undefined]> {
-    const names = new Set<string>(Object.keys(apiConfig.routes ?? {}));
-    // `listDecoratedMethodNames` reads the manifest AND the live decorator
-    // store, so a decorator-declared route survives in an unscanned project
-    // where `getMethods()` is empty (#2686).
-    for (const name of ObjectRegistry.listDecoratedMethodNames(objectName)) {
-      // The SHAPE predicate, not the routable one: a withheld declaration must
-      // stay a candidate so the loop can refuse it with a 404 instead of
-      // letting the segment fall through into `create`.
-      if (declaresRuntimeRestRouteShape(this.runtimeMethod(objectName, name))) {
-        names.add(name);
-      }
-    }
-    return [...names].map((name) => [
-      name,
-      this.runtimeMethod(objectName, name),
-    ]);
-  }
-
-  /**
-   * The method view a RUNTIME transport should read for one action: the
-   * manifest entry when the project was scanned, with its `@method()` config
-   * backfilled from the live decorator store when it is not.
-   */
-  private runtimeMethod(
-    objectName: string,
-    methodName: string,
-  ): MethodDefinition | undefined {
-    return ObjectRegistry.resolveRuntimeMethod(objectName, methodName).method;
-  }
-
-  /**
-   * Refuse a request that matched a DECLARED action's own path and verb but
-   * whose action is withheld — or return `null` to let it fall through.
-   *
-   * Only `POST` is refused, and the asymmetry is the whole point.
-   * `getCrudAction` maps `POST` to `create` and DISCARDS the path segment, so
-   * falling through writes a row and answers 201 for a request aimed at an
-   * operation the author withheld: silent, mutating, and the opposite of what
-   * the generated SvelteKit surface does for the same URL, which 404s because
-   * it wrote no route file. Every other verb carries the segment into a by-id
-   * operation that 404s on its own when the segment is not an id — and that
-   * fall-through is load-bearing, because an object's id may legitimately equal
-   * a declared action's path, and `GET /<collection>/<id>` must keep resolving
-   * to that object (#2686).
-   */
-  private refuseWithheldAction(
-    req: Request,
-    actionName: string,
-    withheldBy: string,
-  ): Response | null {
-    if (req.method.toUpperCase() !== 'POST') return null;
-    return this.createErrorResponse(
-      404,
-      `Custom action '${actionName}' is not exposed (${withheldBy})`,
-    );
-  }
-
-  private async dispatchCustomCollectionAction(
-    req: Request,
-    collection: SmrtCollection<SmrtObject>,
-    pathSegment: string,
-    url: URL,
-    objectName: string,
-  ): Promise<Response | null> {
-    const apiConfig = ObjectRegistry.getConfig(objectName)?.api;
-    if (!apiConfig || typeof apiConfig !== 'object') {
-      return null;
-    }
-
-    const declaredActions = this.declaredCollectionActions(
-      objectName,
-      apiConfig,
-    );
-    if (declaredActions.length === 0) {
-      return null;
-    }
-
-    for (const [actionName, declaredMethod] of declaredActions) {
-      // One view of the method for the whole loop: the item class's manifest
-      // entry, else the collection class's (where a collection-hosted action's
-      // parameters live), else the live `@method()` store.
-      const effective = resolveEffectiveActionMetadata({
-        actionName,
-        ...(declaredMethod ? { method: declaredMethod } : {}),
-        apiConfig,
-      });
-      const routePath = effective.path || actionName;
-      if (routePath.includes('/') || routePath !== pathSegment) {
-        continue;
-      }
-      const routeMethod = (effective.httpMethod || 'POST').toUpperCase();
-      if (routeMethod !== req.method.toUpperCase()) {
-        continue;
-      }
-      if (ObjectRegistry.getConfig(objectName).abstract) {
-        const refusal = this.refuseWithheldAction(req, actionName, 'abstract');
-        if (refusal) return refusal;
-        continue;
-      }
-      // Past this point the request matched a DECLARATION's own path and verb,
-      // so it was aimed at that action and nothing else. Withholding it must
-      // not silently become a CRUD write -- see `refuseWithheldAction` (#2686).
-      // Explicit exposure only: the same include/exclude gating the SvelteKit
-      // generator applies, plus `@method({ expose: false })`, which outranks a
-      // legacy route entry for the same method.
-      if (apiConfig.include && !apiConfig.include.includes(actionName)) {
-        const refusal = this.refuseWithheldAction(
-          req,
-          actionName,
-          'api.include',
-        );
-        if (refusal) return refusal;
-        continue;
-      }
-      if (apiConfig.exclude?.includes(actionName)) {
-        const refusal = this.refuseWithheldAction(
-          req,
-          actionName,
-          'api.exclude',
-        );
-        if (refusal) return refusal;
-        continue;
-      }
-      if (readMethodDecoratorConfig(declaredMethod)?.expose === false) {
-        const refusal = this.refuseWithheldAction(
-          req,
-          actionName,
-          '@method({ expose: false })',
-        );
-        if (refusal) return refusal;
-        continue;
-      }
-
-      // Receiver: an instance method on the registered collection, or a
-      // static on the item class (the two hosts the generators support).
-      const collectionMethod = (
-        collection as unknown as Record<string, unknown>
-      )[actionName];
-      const itemConstructor = ObjectRegistry.getClass(objectName)
-        ?.constructor as unknown as Record<string, unknown> | undefined;
-      const staticMethod = itemConstructor?.[actionName];
-      const isCollectionHosted = typeof collectionMethod === 'function';
-      const isStaticHosted =
-        !isCollectionHosted && typeof staticMethod === 'function';
-
-      if (!isCollectionHosted && !isStaticHosted) {
-        // A DECLARED action must never degrade into a CRUD write. The segment
-        // matched a declaration's own path and verb, so `POST` on it resolving
-        // to `create` silently inserts a row and answers 201 for a request
-        // aimed at an action -- the #2047 failure this dispatch exists to
-        // prevent, and the same argument the `expose: false` 404 above rests
-        // on.
-        //
-        // Split by cause so the caller can tell them apart: a
-        // collection-scoped declaration with no receiver is a 501 (declared but
-        // not implemented, the historical message), while an ITEM-scoped one is
-        // a 404 -- this transport only serves collection-scoped custom actions,
-        // so that URL genuinely has no route here even though the generated
-        // SvelteKit surface writes one under `[id]`. #2686 widened the
-        // population reaching this branch by admitting `@method()`
-        // declarations, and the item-scoped shape is the decorator's most
-        // common one.
-        if (effective.scope === 'collection') {
-          // Declared-but-unimplemented is a server-side defect, reported on
-          // every verb: unlike the withheld cases, there is no reading of this
-          // request under which falling through was the caller's intent.
-          return this.createErrorResponse(
-            501,
-            `Custom action '${actionName}' is declared but not implemented`,
-          );
-        }
-        const refusal = this.refuseWithheldAction(
-          req,
-          actionName,
-          'an item-scoped declaration, which this transport does not serve',
-        );
-        if (refusal) return refusal;
-        continue;
-      }
-
-      const metadata = resolveCustomActionMetadata({
-        actionName,
-        apiConfig,
-        ...(declaredMethod ? { method: declaredMethod } : {}),
-        // A collection instance method is collection-hosted even when it is
-        // not static; a static on the item class already defaults the same
-        // way. Either receiver makes this route collection-targeted.
-        defaultScope: 'collection',
-      });
-      if (metadata.scope !== 'collection') {
-        continue;
-      }
-
-      const invoke = isCollectionHosted
-        ? (args: unknown[]) =>
-            (collectionMethod as (...a: unknown[]) => unknown).apply(
-              collection,
-              args,
-            )
-        : (args: unknown[]) =>
-            (staticMethod as (...a: unknown[]) => unknown).apply(
-              itemConstructor,
-              args,
-            );
-
-      // An ABSENT body is "no input", not a malformed one — a zero-parameter
-      // action is legitimately called with no body at all. A body that is
-      // present but unparseable stays a 400 rather than degrading into a CRUD
-      // write. GET reads the query string instead.
-      let options: unknown;
-      if (routeMethod === 'GET') {
-        const isOptionsBag =
-          metadata.parameters === undefined ||
-          (metadata.parameters.length === 1 &&
-            metadata.parameters[0]?.name === 'options');
-        if (isOptionsBag) {
-          const optionsMarker = url.searchParams.get('__smrt_options');
-          if (optionsMarker === 'undefined') {
-            options = undefined;
-          } else if (optionsMarker === 'null') {
-            options = null;
-          } else if (optionsMarker === 'object') {
-            options = {};
-          } else {
-            const entries = [...url.searchParams.entries()].filter(
-              ([key]) => key !== '__smrt_options',
-            );
-            options =
-              entries.length > 0 ? Object.fromEntries(entries) : undefined;
-          }
-        } else {
-          options = Object.fromEntries(url.searchParams.entries());
-        }
-      } else {
-        let rawBody = '';
-        try {
-          rawBody = await req.text();
-        } catch {
-          rawBody = '';
-        }
-        if (rawBody.trim() !== '') {
-          try {
-            options = JSON.parse(rawBody);
-          } catch {
-            return this.createErrorResponse(400, 'Invalid JSON body');
-          }
-        }
-      }
-
-      // Project declared parameters only when the registry actually knows
-      // them. Without metadata the historical single-options call is kept
-      // verbatim, so an opaque body (an array, or any non-record payload an
-      // existing action already accepts) still arrives unchanged rather than
-      // being silently normalized away.
-      const invocationArgs = metadata.parameters
-        ? buildCustomActionInvocationArgs(metadata, {
-            ...(options &&
-            typeof options === 'object' &&
-            !Array.isArray(options)
-              ? (options as Record<string, unknown>)
-              : {}),
-            options,
-          })
-        : [options];
-
-      const result = await invoke(invocationArgs);
-
-      const failure = normalizeCustomActionFailure(result);
-      if (failure) {
-        return this.createJsonResponse({ error: failure }, failure.status);
-      }
-
-      return this.createJsonResponse({
-        action: actionName,
-        result: this.sanitizeActionResult(result),
-      });
-    }
-
-    return null;
-  }
-
-  /**
-   * Public-safe projection for custom-action results, mirroring the generated
-   * SvelteKit routes' `toPublicResult`: a `SmrtObject` (anything exposing
-   * `toPublicJSON`) becomes its public projection with the caller's
-   * permissions, arrays and plain objects are walked, non-plain instances and
-   * primitives pass through, and a cycle guard breaks reference loops.
-   */
-  private sanitizeActionResult(
-    value: unknown,
-    seen: WeakSet<object> = new WeakSet(),
-  ): unknown {
-    if (value === null || typeof value !== 'object') {
-      return value;
-    }
-    if (seen.has(value)) {
-      return null;
-    }
-    const serializable = value as {
-      toPublicJSON?: (options?: PublicJsonOptions) => unknown;
+      return entry;
     };
-    if (typeof serializable.toPublicJSON === 'function') {
-      seen.add(value);
-      return this.sanitizeActionResult(
-        serializable.toPublicJSON(this.getPublicJsonOptions()),
-        seen,
-      );
-    }
-    if (Array.isArray(value)) {
-      seen.add(value);
-      return value.map((entry) => this.sanitizeActionResult(entry, seen));
-    }
-    const proto = Object.getPrototypeOf(value);
-    if (proto !== Object.prototype && proto !== null) {
-      return value;
-    }
-    seen.add(value);
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      out[key] = this.sanitizeActionResult(entry, seen);
-    }
-    return out;
-  }
-
-  /**
-   * Fail-closed tenant read scope (#1782).
-   *
-   * A `@TenantScoped` model served over a public/anonymous read has no ambient
-   * tenant context, so the tenancy interceptor (optional mode) passes the query
-   * through UNFILTERED and returns every tenant's rows. When tenancy is enabled
-   * but no tenant is active, this returns a `{ tenantId: null }` filter so reads
-   * fail closed to NULL-tenant (global) rows only — mirroring the dispatch
-   * resolver's "enforced, no active tenant → global rows only" convention
-   * (`resolveDispatchTenantScope` is the core-level trust anchor tenancy fills
-   * in; core cannot import tenancy directly). Returns undefined when a tenant IS
-   * active (the interceptor filters by it) or tenancy is disabled (no isolation
-   * to enforce).
-   *
-   * Tenant scoping is recognized across BOTH registration forms (#1782): the
-   * `@smrt({ tenantScoped })` config / manifest-merged form via
-   * `ObjectRegistry.isTenantScoped`, and the standalone `@TenantScoped()`
-   * decorator via the tenancy-filled `isTenantScopedClassResolved` hook — so a
-   * `@TenantScoped()`-only public model can't slip past the guard regardless of
-   * manifest timing.
-   */
-  private resolveTenantReadScope(
-    objectName?: string,
-  ): { tenantId: null } | undefined {
-    if (
-      !objectName ||
-      !(
-        ObjectRegistry.isTenantScoped(objectName) ||
-        !!ObjectRegistry.getConfig(objectName)?.tenantScoped ||
-        isTenantScopedClassResolved(objectName)
-      )
-    ) {
-      return undefined;
-    }
-    const scope = resolveDispatchTenantScope();
-    return scope.enforced && scope.tenantId === null
-      ? { tenantId: null }
-      : undefined;
-  }
-
-  /**
-   * Merge the fail-closed tenant read scope (#1782) into a query's WHERE clause.
-   * When the scope is active (global-only), any client-supplied tenant filter is
-   * dropped first so a `?tenantId=...` / `?tenant_id[ne]=...` query param can
-   * never widen the scope, then NULL-tenant is forced. Returns the original
-   * `where` untouched when the scope is inactive.
-   */
-  private applyTenantReadScope(
-    objectName: string | undefined,
-    where: Record<string, string | string[]> | undefined,
-  ): Record<string, unknown> | undefined {
-    const scope = this.resolveTenantReadScope(objectName);
-    if (!scope) {
-      return where;
-    }
-    const cleaned: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(where ?? {})) {
-      // A key may carry an operator suffix, e.g. "tenant_id !=" — match on the
-      // field portion so no operator variant slips a client tenant filter past.
-      const field = key.split(/\s+/)[0];
-      if (field === 'tenantId' || field === 'tenant_id') {
-        continue;
-      }
-      cleaned[key] = value;
-    }
-    cleaned.tenantId = null;
-    return cleaned;
-  }
-
-  /**
-   * Handle GET /objects/:id
-   */
-  private async handleGet(
-    collection: SmrtCollection<SmrtObject>,
-    id: string,
-    req: Request,
-    objectName?: string,
-  ): Promise<Response> {
-    const cacheControl = this.resolveReadCachePolicy(objectName);
-
-    const displayLabel = !!(
-      objectName &&
-      resolveDisplayLabelProjection(
-        ObjectRegistry.getConfig(objectName).display?.label,
-      )
-    );
-    if (this.hasReadPermissionFields(objectName) || displayLabel) {
-      // Caller-specific fields and linked names can change without a parent
-      // table write. Validate the actual public body in both cases.
-      const scope = this.resolveTenantReadScope(objectName);
-      const filter = scope ? { id, ...scope } : id;
-      const object = displayLabel
-        ? await collection.get(filter, { displayLabel: true })
-        : await collection.get(filter);
-      if (!object) {
-        return this.createErrorResponse(404, 'Object not found');
-      }
-      return conditionalJsonResponse(
-        req,
-        this.toPublicData(object),
-        cacheControl,
-      );
-    }
-
-    // ETag v2 (#1765): compute the table-version ETag first. A CONCRETE
-    // If-None-Match short-circuits into a 304 BEFORE the row is fetched — a
-    // delete advances the table version (tombstone), so a stale cached
-    // representation of a since-deleted row can never concretely match. A
-    // wildcard `*` is deferred until AFTER the fetch confirms the row exists,
-    // so a missing row still returns 404 (not a false 304).
-    const etag = await this.computeReadEtag(collection, req, objectName);
-    const ifNoneMatch = req.headers.get('if-none-match');
-    const notModified = (): Response =>
-      new Response(null, {
-        status: 304,
-        headers: { 'Cache-Control': cacheControl, ETag: etag },
-      });
-    if (ifNoneMatchHasConcreteMatch(ifNoneMatch, etag)) {
-      return notModified();
-    }
-
-    // #1782: scope a public/anonymous read of a tenant-scoped model to global
-    // (NULL-tenant) rows when no tenant context is active.
-    const scope = this.resolveTenantReadScope(objectName);
-    const object = scope
-      ? await collection.get({ id, ...scope })
-      : await collection.get(id);
-    if (!object) {
-      return this.createErrorResponse(404, 'Object not found');
-    }
-    // Row exists → a wildcard `*` may now be honored as a 304.
-    if (ifNoneMatchSatisfied(ifNoneMatch, etag)) {
-      return notModified();
-    }
-    return new Response(JSON.stringify(this.toPublicData(object)), {
-      status: 200,
-      headers: {
-        'Cache-Control': cacheControl,
-        'Content-Type': 'application/json',
-        ETag: etag,
-      },
-    });
-  }
-
-  /**
-   * Handle GET /objects (list with query params)
-   */
-  private async handleList(
-    collection: SmrtCollection<SmrtObject>,
-    params: URLSearchParams,
-    req: Request,
-    objectName?: string,
-  ): Promise<Response> {
-    const cacheControl = this.resolveReadCachePolicy(objectName);
-
-    // #2367: parse the page bounds BEFORE any ETag/version work, and outside
-    // `buildPayload`, so a malformed `?limit=abc` costs one rejection rather
-    // than a table-version read plus a `LIMIT NaN` round-trip to the driver.
-    // `resolveListLimit` throws a 400-typed `QueryBoundsError`, which
-    // `handleRequest`'s `normalizeTypedHttpError` catch renders as a structured
-    // client error instead of the 500 `Number.parseInt('abc')` used to produce.
-    const limit = resolveListLimit(params.get('limit'));
-    const offset = resolveListOffset(params.get('offset'));
-
-    const displayLabel = !!(
-      objectName &&
-      resolveDisplayLabelProjection(
-        ObjectRegistry.getConfig(objectName).display?.label,
-      )
-    );
-    const buildPayload = async () => {
-      // #2367: the default ordering carries a primary-key tiebreak. Rows sharing
-      // a `created_at` tick tie under `created_at DESC` alone, and a tie leaves
-      // the order unspecified — so successive LIMIT/OFFSET pages could repeat
-      // and skip those rows. An explicit `?orderBy` still wins.
-      const orderByParam = params.get('orderBy');
-      const orderBy: string | string[] = orderByParam
-        ? orderByParam
-        : this.resolveDefaultListOrderBy(objectName);
-
-      const where = parseRestListWhere(params);
-
-      // #1782: fail closed to global (NULL-tenant) rows for a public/anonymous
-      // read of a tenant-scoped model with no active tenant context.
-      const scopedWhere = this.applyTenantReadScope(objectName, where);
-
-      const objects = await collection.list({
-        ...(displayLabel ? { displayLabel: true } : {}),
-        where:
-          scopedWhere && Object.keys(scopedWhere).length > 0
-            ? scopedWhere
-            : undefined,
-        limit,
-        offset,
-        orderBy,
-      });
-
-      return objects.map((object: SmrtObject) => this.toPublicData(object));
-    };
-
-    if (
-      this.hasReadPermissionFields(objectName) ||
-      (objectName &&
-        typeof ObjectRegistry.getConfig(objectName).display?.label === 'object')
-    ) {
-      // Hash the public payload: permissions and linked-table writes can
-      // change it without advancing the parent table version.
-      return conditionalJsonResponse(req, await buildPayload(), cacheControl);
-    }
-
-    // ETag v2 (#1765): resolve the policy + table-version ETag first, then
-    // hand the list query to versionConditionalResponse as a thunk. On a
-    // matching If-None-Match it returns a 304 and the thunk — the collection
-    // query — never runs, so an unchanged table revalidates with no table scan.
-    const etag = await this.computeReadEtag(collection, req, objectName);
-    return versionConditionalResponse(req, etag, cacheControl, buildPayload);
-  }
-
-  /**
-   * Handle GET /objects/count
-   */
-  private async handleCount(
-    collection: SmrtCollection<SmrtObject>,
-    params: URLSearchParams,
-    objectName?: string,
-  ): Promise<Response> {
-    const where = parseRestListWhere(params);
-
-    // #1782: a count leaks cross-tenant cardinality just as a list leaks rows,
-    // so apply the same fail-closed global scope for anonymous tenant reads.
-    const scopedWhere = this.applyTenantReadScope(objectName, where);
-
-    const count = await collection.count({
-      where:
-        scopedWhere && Object.keys(scopedWhere).length > 0
-          ? scopedWhere
-          : undefined,
-    });
-
-    return this.createJsonResponse({ count });
-  }
-
-  /**
-   * Handle POST /objects
-   */
-  private async handleCreate(
-    collection: SmrtCollection<SmrtObject>,
-    req: Request,
-    objectName?: string,
-  ): Promise<Response> {
-    const body = await req.json();
-    let targetName = objectName;
-    let data = body;
-    if (objectName) {
-      const target = ObjectRegistry.resolveCreateTarget(objectName, body, {
-        surface: 'rest',
-        tenantId: this.context.tenantId,
-        request: req,
-      });
-      targetName = target.collectionName;
-      if (target.collectionName !== objectName) {
-        const info = ObjectRegistry.getClass(targetName);
-        if (!info)
-          return this.createErrorResponse(404, 'Create target unavailable');
-        collection = await this.getCollection(info);
-      }
-      data = target.data;
-    }
-    const writable = this.applyWritablePolicy(targetName, data);
-    const object = await collection.create({ ...writable, _skipLoad: true });
-    return this.createJsonResponse(this.toPublicData(object), 201);
-  }
-
-  /**
-   * Handle PUT/PATCH /objects/:id
-   */
-  private async handleUpdate(
-    collection: SmrtCollection<SmrtObject>,
-    id: string,
-    req: Request,
-    objectName?: string,
-  ): Promise<Response> {
-    const data = this.applyWritablePolicy(objectName, await req.json());
-    const object = await collection.get(id);
-
-    if (!object) {
-      return this.createErrorResponse(404, 'Object not found');
-    }
-
-    // Update object properties
-    await collection.withAuditMutation(object, 'updated', async (bound) => {
-      Object.assign(bound, data);
-      await bound.save();
-    });
-
-    return this.createJsonResponse(this.toPublicData(object));
-  }
-
-  /**
-   * Handle DELETE /objects/:id
-   */
-  private async handleDelete(
-    collection: SmrtCollection<SmrtObject>,
-    id: string,
-  ): Promise<Response> {
-    const object = await collection.get(id);
-
-    if (!object) {
-      return this.createErrorResponse(404, 'Object not found');
-    }
-
-    await collection.delete(id);
-    return new Response(null, { status: 204 });
-  }
-
-  /**
-   * Handle POST /sync/apply — the idempotent batch write contract (#1759).
-   * All processing lives in `sync/apply.ts`; this method only adapts the
-   * generator's existing collection resolution, auth, action gating, and
-   * writable policy into a {@link SyncApplyTarget} per item.
-   */
-  private async handleSyncApply(req: Request): Promise<Response> {
-    // Buffer the body once. Request bodies are single-read streams, and the
-    // per-item auth middleware below must receive a readable body exactly as
-    // it does on CRUD routes (where auth runs before parsing) — so each
-    // middleware invocation gets a fresh Request rebuilt from this buffer.
-    let rawBody: string;
-    let body: unknown;
-    try {
-      rawBody = await req.text();
-      body = JSON.parse(rawBody);
-    } catch {
-      return this.createErrorResponse(400, 'Invalid JSON body');
-    }
-
-    const outcome = await processSyncApplyBatch(body, {
-      resolveTarget: (objectSegment) =>
-        this.resolveSyncApplyTarget(objectSegment, req, rawBody),
-    });
-    return this.createJsonResponse(outcome.body, outcome.status);
-  }
-
-  /**
-   * Resolve a sync item's `object` segment exactly like `handleObjectRoute`
-   * resolves a CRUD URL segment (registered collections first, then registry
-   * auto-discovery), and wrap the generator's per-object machinery.
-   */
-  private async resolveSyncApplyTarget(
-    objectSegment: string,
-    req: Request,
-    rawBody: string,
-  ): Promise<SyncApplyTarget | null> {
-    let collection: SmrtCollection<SmrtObject> | null = null;
-    let objectName: string | null = null;
-
-    const registered = this.collections.get(objectSegment);
-    if (registered) {
-      collection = registered;
-      objectName = this.getCollectionObjectName(registered) || objectSegment;
-    } else {
-      // Same canonical-`collection` match as the CRUD path so a client and the
-      // batch contract resolve identical segments (#1794).
-      const info = this.findClassByCollectionSegment(objectSegment);
-      if (
-        info &&
-        isRuntimeModelEnabled(info, {
-          surface: 'rest',
-          tenantId: this.context.tenantId,
-          request: req,
-        })
-      ) {
-        collection = await this.getCollection(info);
-        objectName = info.name;
-      }
-    }
-
-    if (
-      !collection ||
-      !objectName ||
-      !isRuntimeModelEnabled(ObjectRegistry.getExposureModel(objectName), {
-        surface: 'rest',
-        tenantId: this.context.tenantId,
-        request: req,
-      })
-    ) {
-      return null;
-    }
-
-    const resolvedName = objectName;
-    const resolvedCollection = collection;
-    return {
-      objectName: resolvedName,
-      collection: resolvedCollection,
-      mutate: async (row, op, data) => {
-        await resolvedCollection.withAuditMutation(
-          row as SmrtObject,
-          op === 'update' ? 'updated' : 'deleted',
-          async (bound) => {
-            if (op === 'update') {
-              Object.assign(bound, data);
-              await bound.save();
-            } else {
-              await bound.delete({
-                expectedUpdatedAt: bound.updated_at ?? undefined,
-              });
-            }
-          },
-        );
-      },
-      isOpAllowed: (op: SyncApplyOp) =>
-        this.isApiActionEnabled(resolvedName, op),
-      authorize: async (op: SyncApplyOp) => {
-        if (this.config.authMiddleware) {
-          const verb =
-            op === 'create' ? 'post' : op === 'update' ? 'put' : 'delete';
-          const authCheck = this.config.authMiddleware(resolvedName, verb);
-          // Fresh Request per invocation: the batch handler already consumed
-          // the original body, and middleware may read it (body-based auth,
-          // request signing) exactly as it can on CRUD routes.
-          const authResult = await authCheck(
-            new Request(req.url, {
-              method: req.method,
-              headers: req.headers,
-              body: rawBody,
-            }),
-          );
-          if (authResult instanceof Response) {
-            return authResult.status === 401 ? 'auth_required' : 'forbidden';
-          }
-          return 'ok';
-        }
-        // Fail-closed (#1540): every sync op is mutating, so only
-        // `@smrt({ api: { public: true } })` objects apply without auth.
-        return this.isRoutePublic(resolvedName, 'POST')
-          ? 'ok'
-          : 'auth_required';
-      },
-      prepare: (payload) => this.applyWritablePolicy(resolvedName, payload),
-    };
-  }
-
-  /**
-   * Get or create collection instance
-   */
-  private async getCollection(
-    classInfo: RegisteredClass,
-  ): Promise<SmrtCollection<SmrtObject>> {
-    return ObjectRegistry.getCollection(
-      classInfo.qualifiedName ?? classInfo.name,
-      { ai: this.context.ai, db: this.context.db } as Parameters<
-        typeof ObjectRegistry.getCollection
-      >[1],
-    );
-  }
-
-  /**
-   * Mass-assignment guard (#1540): strip framework/server-managed and
-   * `@field({ readonly: true })` fields from a create/update body, and — when an
-   * `@smrt({ api: { writable: [...] } })` allowlist is set — intersect with it.
-   */
-  private applyWritablePolicy(
-    objectName: string | undefined,
-    data: unknown,
-  ): Record<string, unknown> {
-    if (!data || typeof data !== 'object') {
-      return {};
-    }
-
-    const serverManaged = new Set([
-      'id',
-      'tenantId',
-      'tenant_id',
-      'createdAt',
-      'created_at',
-      'updatedAt',
-      'updated_at',
-    ]);
-
-    const readonly = new Set<string>();
-    let writable: string[] | null = null;
-
-    if (objectName) {
-      const apiConfig = ObjectRegistry.getConfig(objectName)?.api;
-      if (
-        apiConfig &&
-        typeof apiConfig === 'object' &&
-        Array.isArray((apiConfig as { writable?: unknown }).writable)
-      ) {
-        writable = (apiConfig as { writable: string[] }).writable;
-      }
-
-      if (
-        typeof ObjectRegistry.getConfig(objectName).display?.label === 'object'
-      )
-        readonly.add('displayLabel');
-      for (const [name, def] of ObjectRegistry.getFields(objectName)) {
-        if (def && (def.readonly === true || def._meta?.readonly === true)) {
-          readonly.add(name);
-        }
-      }
-    }
-
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (key.startsWith('_')) continue;
-      if (serverManaged.has(key)) continue;
-      if (readonly.has(key)) continue;
-      if (writable && !writable.includes(key)) continue;
-      result[key] = value;
-    }
-    return result;
-  }
-
-  /**
-   * Serialize a SmrtObject for a network response, excluding sensitive fields
-   * (#1540). Falls back to the value unchanged for non-SmrtObject payloads.
-   */
-  private toPublicData(object: unknown): unknown {
-    const serializable = object as {
-      toPublicJSON?: (options?: PublicJsonOptions) => unknown;
-    } | null;
-    return typeof serializable?.toPublicJSON === 'function'
-      ? serializable.toPublicJSON(this.getPublicJsonOptions())
-      : object;
-  }
-
-  private getPublicJsonOptions(): PublicJsonOptions {
-    return { permissions: this.context.permissions };
-  }
-
-  /**
-   * Resolve the Cache-Control policy for a generated read and fire the
-   * one-time policy warnings (#1757): private + revalidatable by default;
-   * shared `s-maxage` only for public models that opt in; always private for
-   * tenant-scoped models, whose bodies vary with tenant context that URL-keyed
-   * shared caches cannot see. Field read-permission models are also private
-   * because the body varies by caller permissions.
-   */
-  private resolveReadCachePolicy(objectName: string | undefined): string {
-    if (hasRuntimeExposureGate()) return 'private, no-store';
-    const config = objectName
-      ? ObjectRegistry.getConfig(objectName)
-      : undefined;
-    const apiConfig = config?.api;
-    // Canonical accessor covers both `@smrt({ tenantScoped })` and the
-    // manifest-merged `@TenantScoped()` decorator form; the raw config flag is
-    // a belt-and-braces fallback for registrations not yet normalized.
-    const tenantScoped = objectName
-      ? ObjectRegistry.isTenantScoped(objectName) || !!config?.tenantScoped
-      : false;
-    const permissionScoped = this.hasReadPermissionFields(objectName);
-    if (objectName) {
-      warnIfSharedCacheNeutralized(
-        objectName,
-        apiConfig,
-        tenantScoped,
-        permissionScoped,
-      );
-      warnIfTenantScopedPublicRead(objectName, apiConfig, tenantScoped);
-    }
-    return resolveReadCacheControl(apiConfig, {
-      tenantScoped,
-      permissionScoped,
-    });
-  }
-
-  /**
-   * Deterministic default ordering for a generated list page (#2367).
-   *
-   * The tiebreak follows the model's actual primary key. A class declaring
-   * `@field({ primaryKey: true })` has no synthetic `id` column — schema
-   * generation omits `id`/`slug`/`context` for custom-primary-key classes — so a
-   * hard-coded `id ASC` would name a column that does not exist and fail every
-   * unqualified list request for that model.
-   *
-   * The flag is read from both `_meta.primaryKey` and the top level: manifest
-   * field definitions carry it under `_meta`, decorator option bags mirror some
-   * flags at the top level.
-   *
-   * Deliberately reads only this object's own + inherited fields, NOT
-   * `getFieldMapsForPublicPolicy()`. That helper unions the STI base and every
-   * descendant because it answers a union question ("does any variant carry a
-   * read-permission field?"). Used here it would let a *sibling's* primary key
-   * become this object's tiebreak — and since STI variants share one table, the
-   * query would still succeed while tie-breaking on a mostly-NULL sibling
-   * column, silently defeating the total ordering this exists to provide.
-   */
-  private resolveDefaultListOrderBy(objectName: string | undefined): string[] {
-    if (!objectName) return buildDefaultListOrderBy();
-    const registered = ObjectRegistry.getClass(objectName);
-    const className =
-      registered?.qualifiedName ?? registered?.name ?? objectName;
-    const fields =
-      registered?.inheritedFields || ObjectRegistry.getFields(className);
-    for (const [fieldName, def] of fields) {
-      if (def?._meta?.primaryKey === true || def?.primaryKey === true) {
-        return buildDefaultListOrderBy(fieldName);
-      }
-    }
-    return buildDefaultListOrderBy();
-  }
-
-  private hasReadPermissionFields(objectName: string | undefined): boolean {
-    if (!objectName) return false;
-    for (const fields of this.getFieldMapsForPublicPolicy(objectName)) {
-      for (const [, def] of fields) {
-        if (
-          typeof def?.readPermission === 'string' ||
-          typeof def?._meta?.readPermission === 'string'
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  private getFieldMapsForPublicPolicy(
-    objectName: string,
-  ): Array<ReturnType<typeof ObjectRegistry.getFields>> {
-    const registered = ObjectRegistry.getClass(objectName);
-    const className =
-      registered?.qualifiedName ?? registered?.name ?? objectName;
-    const fieldMaps: Array<ReturnType<typeof ObjectRegistry.getFields>> = [
-      registered?.inheritedFields || ObjectRegistry.getFields(className),
-    ];
-    const stiBase = ObjectRegistry.getSTIBase(className);
-    if (stiBase) {
-      fieldMaps.push(
-        ObjectRegistry.getClass(stiBase)?.inheritedFields ||
-          ObjectRegistry.getFields(stiBase),
-      );
-      for (const descendant of ObjectRegistry.getDescendants(stiBase)) {
-        fieldMaps.push(
-          ObjectRegistry.getClass(descendant)?.inheritedFields ||
-            ObjectRegistry.getFields(descendant),
-        );
-      }
-    }
-    return fieldMaps;
-  }
-
-  /**
-   * Compute the ETag v2 (#1765) for a generated read: the table's change-feed
-   * version ({@link getTableVersion}) keyed by the request representation, so a
-   * matching `If-None-Match` can short-circuit into a 304 BEFORE the collection
-   * query runs. The representation folds in the active tenant for tenant-scoped
-   * models so one tenant's cached ETag never satisfies another's read. When an
-   * web-collection manifest hash is folded into the digest (#1764), so a
-   * shape-only deploy busts every read validator. An explicit
-   * `APIConfig.manifestHash` wins; otherwise the hash is computed from the
-   * runtime registry on first use (#1862).
-   */
-  private async computeReadEtag(
-    collection: SmrtCollection<SmrtObject>,
-    req: Request,
-    objectName: string | undefined,
-  ): Promise<string> {
-    const version = await getTableVersion(collection.db, collection.tableName);
-    const representation = canonicalReadRepresentation(
-      req,
-      this.readTenantDiscriminator(objectName),
-    );
-    // Salt the ETag with the web-collection shape digest (#1764) so a
-    // shape-only deploy busts every read validator. Runtime APIGenerator
-    // deployments compute the hash from ObjectRegistry when no explicit override
-    // is configured (#1862).
-    return computeTableVersionEtag(
-      version,
-      representation,
-      this.resolveManifestHash(),
-    );
-  }
-
-  private resolveManifestHash(): string {
-    if (this.config.manifestHash !== undefined) {
-      return this.config.manifestHash;
-    }
-    const generation = getRegistryGeneration();
-    if (this.manifestGeneration !== generation) {
-      this.runtimeManifestHash = undefined;
-      this.manifestGeneration = generation;
-    }
-    this.runtimeManifestHash ??= computeRuntimeWebManifestHash();
-    return this.runtimeManifestHash;
-  }
-
-  /**
-   * A per-tenant ETag discriminator for tenant-scoped models: the active tenant
-   * id (or `global`) so tenant A's cached ETag never satisfies tenant B's read
-   * of the same table and params. `undefined` for non-tenant-scoped models,
-   * whose bodies do not vary by tenant.
-   */
-  private readTenantDiscriminator(objectName?: string): string | undefined {
-    if (!objectName) return undefined;
-    const tenantScoped =
-      ObjectRegistry.isTenantScoped(objectName) ||
-      !!ObjectRegistry.getConfig(objectName)?.tenantScoped ||
-      isTenantScopedClassResolved(objectName);
-    if (!tenantScoped) return undefined;
-    // Shared with the generated SvelteKit route so both transports key the ETag
-    // on the active tenant identically (cross-tenant false-304 guard).
-    return resolveTenantEtagDiscriminator();
-  }
-
-  /**
-   * Create JSON response with proper headers
-   */
-  private createJsonResponse(data: unknown, status = 200): Response {
-    return new Response(JSON.stringify(data), {
-      status,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-  }
-
-  /**
-   * Create error response
-   */
-  private createErrorResponse(status: number, message: string): Response {
-    return new Response(JSON.stringify({ error: message }), {
-      status,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-  }
-
-  /**
-   * Resolve the allowed `Access-Control-Allow-Origin` for a request (#1540).
-   * Returns the request's `Origin` only when it is in the configured allowlist;
-   * never `*`. Returns null when CORS should not be applied.
-   */
-  private resolveAllowedOrigin(req: Request): string | null {
-    if (!this.config.enableCors) return null;
-    const allowed = this.config.allowedOrigins;
-    if (!allowed || allowed.length === 0) return null;
-    const origin = req.headers.get('origin');
-    return origin && allowed.includes(origin) ? origin : null;
-  }
-
-  /**
-   * Whether to emit `Access-Control-Allow-Credentials: true` (#1861). Only when
-   * explicitly opted in AND an origin actually resolved — credentials are never
-   * paired with a wildcard/absent origin (`resolveAllowedOrigin` already never
-   * returns `*`).
-   */
-  private shouldAllowCredentials(): boolean {
-    return this.config.allowCredentials === true;
-  }
-
-  /**
-   * Create CORS preflight response
-   */
-  private createCorsResponse(req: Request): Response {
-    const headers: Record<string, string> = {
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-      // `Last-Event-ID` is allow-listed for the `_events` SSE route (#1861): a
-      // fetch-based cross-origin SSE client that resumes from a cursor sends it
-      // as a request header, which is not CORS-safelisted and would otherwise
-      // fail preflight. Harmless on the other routes, which ignore it.
-      'Access-Control-Allow-Headers':
-        'Content-Type,Authorization,Last-Event-ID',
-      'Access-Control-Max-Age': '86400',
-    };
-    const origin = this.resolveAllowedOrigin(req);
-    if (origin) {
-      headers['Access-Control-Allow-Origin'] = origin;
-      headers.Vary = 'Origin';
-      if (this.shouldAllowCredentials()) {
-        headers['Access-Control-Allow-Credentials'] = 'true';
-      }
-    }
-    return new Response(null, { status: 200, headers });
-  }
-
-  /**
-   * Add CORS headers to response
-   */
-  private addCorsHeaders(response: Response, req: Request): Response {
-    const origin = this.resolveAllowedOrigin(req);
-    if (!origin) return response;
-
-    const headers = new Headers(response.headers);
-    headers.set('Access-Control-Allow-Origin', origin);
-    headers.set('Vary', 'Origin');
-    headers.set(
-      'Access-Control-Allow-Methods',
-      'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-    );
-    // `Last-Event-ID` so a fetch-based cross-origin SSE client can resume the
-    // `_events` stream from a cursor (#1861); see createCorsResponse.
-    headers.set(
-      'Access-Control-Allow-Headers',
-      'Content-Type,Authorization,Last-Event-ID',
-    );
-    // Credentialed CORS (#1861): only when opted in, and only alongside a
-    // concrete echoed origin (never `*`) so cookies can flow to an allow-listed
-    // cross-origin client (e.g. a credentialed EventSource on `_events`).
-    if (this.shouldAllowCredentials()) {
-      headers.set('Access-Control-Allow-Credentials', 'true');
-    }
-
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    });
-  }
-
-  /**
-   * Resolve a URL/collection segment to a registered class via auto-discovery.
-   *
-   * The segment IS the canonical `collection` value from the manifest
-   * (`RegisteredClass.collection`, e.g. `products` for `Product`) — the same
-   * value the generated client, the SvelteKit route generator, and the registry
-   * all derive. Match it VERBATIM; do not re-pluralize. The previous
-   * implementation pluralized both the URL segment and the class name and
-   * compared them, turning an already-plural client URL (`/products`) into
-   * `productses`, so the generated client 404'd against auto-discovered routes
-   * (#1794). Shared by the CRUD path and the `sync/apply` batch path so they can
-   * never drift.
-   *
-   * @param segment - The URL/collection path segment (e.g. `products`).
-   * @returns The matching registered class, or null if none matches.
-   */
-  private findClassByCollectionSegment(
-    segment: string,
-  ): RegisteredClass | null {
     for (const [key, info] of ObjectRegistry.getAllClasses()) {
       // The framework's own abstract base classes are scaffolding, not
       // resources — never resolve a request to one of them, regardless of
       // config (#2642).
       if (isFrameworkBaseClass(info.name || key, info.packageName)) continue;
-      // Primary match: the canonical manifest `collection` segment.
-      if (info.collection === segment) {
-        if (info.generatedFields?.error) throw info.generatedFields.error;
-        // Collections and their row models share a URL. All downstream gates,
-        // policy checks and execution must use the effective row identity,
-        // independent of registration order.
-        const model = ObjectRegistry.getExposureModel(
-          info.qualifiedName || key,
-        );
-        if (!model) continue;
-        const registryKey = model.qualifiedName || model.name;
-        if (ObjectRegistry.getSTIBase(registryKey)) {
-          const owner = ObjectRegistry.getInheritanceChain(registryKey)
-            .map((ancestor) => ObjectRegistry.getClass(ancestor))
-            .find((ancestor) => ancestor?.collection === segment);
-          if (owner) return owner;
-        }
-        return model;
+      // The segment IS the canonical manifest `collection` value; match it
+      // verbatim (#1794). Classes registered without a `collection`
+      // (inline/test stubs) derive the plural segment from the simple name
+      // (#951).
+      const segment =
+        info.collection || this.pluralize((info.name || key).toLowerCase());
+      if (info.generatedFields?.error) {
+        entryFor(segment).error ??= info.generatedFields.error;
+        continue;
       }
-      // Back-compat fallback for classes registered without a `collection`
-      // (inline/test stubs): derive the plural segment from the simple name and
-      // compare to the raw URL segment. Issue #951: use the simple name
-      // (info.name), not the qualified map key.
-      if (
-        !info.collection &&
-        this.pluralize((info.name || key).toLowerCase()) === segment
-      ) {
-        if (info.generatedFields?.error) throw info.generatedFields.error;
-        return (
-          ObjectRegistry.getExposureModel(info.qualifiedName || key) ?? null
-        );
-      }
+      const model = this.segmentModel(info, key, segment);
+      if (!model) continue;
+      const modelKey = registryKeyOf(model);
+      if (this.modelScope && !this.modelScope.has(modelKey)) continue;
+      if (ObjectRegistry.getConfig(modelKey).api === false) continue;
+      entryFor(segment).models.set(modelKey, model);
     }
-    return null;
+    this.segmentIndex = { generation, entries };
+    return entries;
+  }
+
+  /**
+   * The model a class registered under `segment` serves. Collections and
+   * their row models share a URL, and STI subtypes that keep their base's
+   * collection resolve to the ancestor that owns it, so every gate, policy
+   * check and execution uses the effective row identity, independent of
+   * registration order.
+   */
+  private segmentModel(
+    info: RegisteredClass,
+    key: string,
+    segment: string,
+  ): RegisteredClass | null {
+    const model = ObjectRegistry.getExposureModel(info.qualifiedName || key);
+    if (!model) return null;
+    if (!info.collection) return model;
+    const modelKey = registryKeyOf(model);
+    if (ObjectRegistry.getSTIBase(modelKey)) {
+      const owner = ObjectRegistry.getInheritanceChain(modelKey)
+        .map((ancestor) => ObjectRegistry.getClass(ancestor))
+        .find((ancestor) => ancestor?.collection === segment);
+      if (owner) return owner;
+    }
+    return model;
   }
 
   /**
@@ -2108,21 +709,48 @@ export interface RestServerConfig extends APIConfig {
 }
 
 /**
- * Create REST server with health checks using Bun
+ * Create a Node HTTP REST server for `objects`.
+ *
+ * The server serves the models in `objects` and no other registered model:
+ * auto-discovery resolves a collection segment only to one of them (an STI
+ * base also serves the subtypes that share its collection). A class that is
+ * not registered with `@smrt()` is not served, and is reported with a
+ * warning.
+ *
+ * @param objects - The `@smrt()` classes to serve
+ * @param context - Fixed request context (database, tenant, permissions)
+ * @param config - Server and route configuration
+ * @throws {ConfigurationError} when two of `objects` resolve to one segment
  */
 export function createRestServer(
   objects: (typeof SmrtObject)[],
   context: APIContext = {},
   config: RestServerConfig = {},
 ): { server: http.Server; url: string } {
-  // Register objects if not already registered
-  objects.forEach((obj) => {
-    if (!ObjectRegistry.hasClass(obj.name)) {
+  const scope = new Set<string>();
+  for (const obj of objects) {
+    // The class a provider exported may have been replaced by an app's
+    // same-name class; the replacement serves its rows.
+    const registered = ObjectRegistry.getEffectiveClassByConstructor(
+      obj as unknown as SmrtObjectConstructor,
+    );
+    if (!registered) {
       console.warn(`Object ${obj.name} not registered with @smrt decorator`);
+      continue;
     }
-  });
+    // The model that serves the class's rows (a replacement, if any).
+    scope.add(
+      registryKeyOf(
+        ObjectRegistry.getExposureModel(registryKeyOf(registered)) ??
+          registered,
+      ),
+    );
+  }
 
-  const generator = new APIGenerator(config, context);
+  const generator = new APIGenerator(
+    { ...config, [MODEL_SCOPE]: scope } as ScopedAPIConfig,
+    context,
+  );
   const { server, url } = generator.createServer();
 
   console.log(`🚀 smrt REST API server running at ${url}`);
