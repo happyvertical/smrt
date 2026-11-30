@@ -37,9 +37,21 @@ export const X_HAPPYVERTICAL_BINDINGS = [
   'ai',
 ] as const;
 
+/**
+ * Platform services with no local stand-in, declared in the top-level
+ * `bindings` list instead of on a Compose service.
+ */
+export const X_HAPPYVERTICAL_APPLICATION_BINDINGS = [
+  'analytics',
+  'errors',
+  'support',
+] as const;
+
 export type XHappyVerticalPreset = (typeof X_HAPPYVERTICAL_PRESETS)[number];
 export type XHappyVerticalRole = (typeof X_HAPPYVERTICAL_ROLES)[number];
 export type XHappyVerticalBinding = (typeof X_HAPPYVERTICAL_BINDINGS)[number];
+export type XHappyVerticalApplicationBinding =
+  (typeof X_HAPPYVERTICAL_APPLICATION_BINDINGS)[number];
 
 /**
  * `declare` checks the file as it sits in the repository: services may be
@@ -78,6 +90,7 @@ export type ComposeDeploymentIssueCode =
   | 'role-and-binding'
   | 'role-unknown'
   | 'binding-unknown'
+  | 'binding-invalid'
   | 'binding-duplicate'
   | 'binding-with-health'
   | 'binding-no-local-image'
@@ -151,9 +164,16 @@ export interface ComposeDeploymentWorkload {
 }
 
 export interface ComposeDeploymentBinding {
-  /** The Compose service name of the local stand-in. */
+  /**
+   * The Compose service name of the local stand-in, or, when
+   * `applicationLevel` is set, the name the application gave the binding.
+   */
   name: string;
-  kind: XHappyVerticalBinding;
+  kind: XHappyVerticalBinding | XHappyVerticalApplicationBinding;
+  /** Set on a binding declared in the top-level `bindings` list: it has no local stand-in. */
+  applicationLevel?: true;
+  /** Prefix for the variables the binding provides. Application-level only. */
+  envPrefix?: string;
 }
 
 export interface ComposeDeploymentMigration {
@@ -199,7 +219,16 @@ const HEALTH_PATH = /^\/\S*$/;
 const PLAIN_COMMAND = /^[A-Za-z0-9_./:=@,+-]+( +[A-Za-z0-9_./:=@,+-]+)*$/;
 const INTERPOLATION = /\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*/g;
 
-const APPLICATION_FIELDS = ['version', 'preset', 'domain', 'migrate'];
+const BINDING_NAME = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const ENV_PREFIX = /^[A-Z][A-Z0-9_]*$/;
+const APPLICATION_FIELDS = [
+  'version',
+  'preset',
+  'domain',
+  'migrate',
+  'bindings',
+];
+const APPLICATION_BINDING_FIELDS = ['name', 'type', 'envPrefix'];
 const MIGRATE_FIELDS = ['service', 'command'];
 const SERVICE_FIELDS = ['role', 'health', 'binding'];
 const HEALTH_FIELDS = ['path', 'command'];
@@ -346,6 +375,7 @@ interface ParsedApplication {
   domain?: string;
   migrateService?: string;
   migrateCommand?: string[];
+  bindings: ComposeDeploymentBinding[];
 }
 
 function parseApplication(
@@ -361,7 +391,7 @@ function parseApplication(
       `The file has no top-level \`${X_HAPPYVERTICAL_KEY}\` block, so it is an ordinary Compose file and not a deployment declaration.`,
       `Add a top-level \`${X_HAPPYVERTICAL_KEY}\` block with \`version: 1\`, \`preset: smrt\` and a \`migrate\` command.`,
     );
-    return {};
+    return { bindings: [] };
   }
   if (!isRecord(block)) {
     issues.error(
@@ -370,10 +400,10 @@ function parseApplication(
       `The top-level \`${X_HAPPYVERTICAL_KEY}\` block must be a mapping of fields.`,
       'Write it as indented `key: value` lines: `version`, `preset`, `domain`, `migrate`.',
     );
-    return {};
+    return { bindings: [] };
   }
 
-  const parsed: ParsedApplication = {};
+  const parsed: ParsedApplication = { bindings: [] };
   for (const field of unknownFields(block, APPLICATION_FIELDS)) {
     issues.error(
       'contract-invalid',
@@ -426,6 +456,8 @@ function parseApplication(
       );
     }
   }
+
+  parsed.bindings = parseApplicationBindings(block.bindings, issues);
 
   const migrate = block.migrate;
   if (migrate === undefined) {
@@ -485,6 +517,102 @@ function parseApplication(
       );
     }
   }
+  return parsed;
+}
+
+function parseApplicationBindings(
+  value: unknown,
+  issues: IssueCollector,
+): ComposeDeploymentBinding[] {
+  const path = `${X_HAPPYVERTICAL_KEY}.bindings`;
+  const parsed: ComposeDeploymentBinding[] = [];
+  if (value === undefined) return parsed;
+  if (!Array.isArray(value)) {
+    issues.error(
+      'binding-invalid',
+      path,
+      '`bindings` must be a list of entries, each with a `name` and a `type`.',
+      'Write `bindings:` followed by list items such as `- name: errors` and `type: errors`.',
+    );
+    return parsed;
+  }
+  value.forEach((entry, index) => {
+    const entryPath = `${path}[${index}]`;
+    if (!isRecord(entry)) {
+      issues.error(
+        'binding-invalid',
+        entryPath,
+        `Binding entry ${index + 1} must be a mapping with a \`name\` and a \`type\`.`,
+        'Write each entry as `- name: errors` with `type: errors` beneath it.',
+      );
+      return;
+    }
+    let valid = true;
+    for (const field of unknownFields(entry, APPLICATION_BINDING_FIELDS)) {
+      valid = false;
+      issues.error(
+        'binding-invalid',
+        `${entryPath}.${field}`,
+        `\`${field}\` is not a field of a binding entry.`,
+        `Remove it or fix the spelling. A binding entry takes ${quoteList(APPLICATION_BINDING_FIELDS)}.`,
+      );
+    }
+    const { name, type, envPrefix } = entry;
+    if (typeof name !== 'string' || !BINDING_NAME.test(name)) {
+      valid = false;
+      issues.error(
+        'binding-invalid',
+        `${entryPath}.name`,
+        `\`${describe(name)}\` is not a binding name.`,
+        'Use a lowercase DNS label: letters, digits and hyphens, starting with a letter, for example `errors`.',
+      );
+    }
+    if (
+      typeof type !== 'string' ||
+      !(X_HAPPYVERTICAL_APPLICATION_BINDINGS as readonly string[]).includes(
+        type,
+      )
+    ) {
+      valid = false;
+      issues.error(
+        'binding-unknown',
+        `${entryPath}.type`,
+        type === undefined
+          ? 'The binding has no `type`.'
+          : `\`${describe(type)}\` is not a platform service that needs no local stand-in.`,
+        `Set \`type\` to one of: ${quoteList(X_HAPPYVERTICAL_APPLICATION_BINDINGS)}. Bindings with a local container go on the service, as \`binding:\`.`,
+      );
+    }
+    if (
+      envPrefix !== undefined &&
+      (typeof envPrefix !== 'string' || !ENV_PREFIX.test(envPrefix))
+    ) {
+      valid = false;
+      issues.error(
+        'binding-invalid',
+        `${entryPath}.envPrefix`,
+        `\`${describe(envPrefix)}\` is not a valid environment variable prefix.`,
+        'Use capital letters, digits and underscores, starting with a letter, for example `APP_`.',
+      );
+    }
+    if (!valid) return;
+    const duplicate = parsed.find((binding) => binding.name === name);
+    if (duplicate) {
+      issues.error(
+        'binding-duplicate',
+        `${entryPath}.name`,
+        `Two entries in \`bindings\` are named \`${name as string}\`. Binding names are unique.`,
+        'Give each binding its own name, or remove the repeated entry.',
+      );
+      return;
+    }
+    parsed.push({
+      name: name as string,
+      kind: type as XHappyVerticalApplicationBinding,
+      applicationLevel: true,
+      ...(typeof envPrefix === 'string' ? { envPrefix } : {}),
+    });
+  });
   return parsed;
 }
 
@@ -1339,6 +1467,22 @@ export function validateComposeDeployment(
     );
   }
 
+  // One name per binding across both forms: the platform names a binding's
+  // Secret after it.
+  application.bindings.forEach((binding, index) => {
+    const standIn = bindings.find((other) => other.name === binding.name);
+    if (standIn) {
+      issues.error(
+        'binding-duplicate',
+        `${X_HAPPYVERTICAL_KEY}.bindings[${index}].name`,
+        `\`${binding.name}\` names both a \`bindings\` entry and the service that stands in for \`${standIn.kind}\`. Binding names are unique.`,
+        'Rename the `bindings` entry or the service.',
+        binding.name,
+      );
+    }
+  });
+  bindings.push(...application.bindings);
+
   if (
     issues.errors.length > 0 ||
     application.preset === undefined ||
@@ -1397,7 +1541,11 @@ export function formatComposeDeploymentReport(
         `Platform services: ${
           declaration.bindings.length > 0
             ? declaration.bindings
-                .map((binding) => `${binding.kind} (local: ${binding.name})`)
+                .map((binding) =>
+                  binding.applicationLevel
+                    ? `${binding.kind} (no local stand-in)`
+                    : `${binding.kind} (local: ${binding.name})`,
+                )
                 .join(', ')
             : 'none'
         }`,

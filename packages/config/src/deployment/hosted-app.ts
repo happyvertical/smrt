@@ -51,7 +51,11 @@ export interface HostedAppManifest {
       images: Record<string, string>;
       parameters: Record<string, string>;
     };
-    bindings?: Array<{ name: string; type: string }>;
+    bindings?: Array<{
+      name: string;
+      type: string;
+      parameters?: Record<string, string>;
+    }>;
   };
 }
 
@@ -327,6 +331,9 @@ export function composeHostedApp(
   const bindings = declaration.bindings.map((binding) => ({
     name: binding.name,
     type: binding.kind,
+    ...(binding.envPrefix !== undefined
+      ? { parameters: { envPrefix: binding.envPrefix } }
+      : {}),
   }));
   const manifest: HostedAppManifest = {
     apiVersion: HOSTED_APP_API_VERSION,

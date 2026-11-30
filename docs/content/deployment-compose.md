@@ -109,6 +109,30 @@ Every service is one of three things.
 - `command`: a command list run inside the container that exits 0. Workers
   must use this form.
 
+Some platform services have no local container at all: `analytics`, `errors`
+and `support`. The application asks for them in the top-level block instead:
+
+```yaml
+x-happyvertical:
+  version: 1
+  preset: smrt
+  migrate: { command: ["pnpm", "exec", "smrt", "db:migrate"] }
+  bindings:
+    - name: analytics
+      type: analytics
+    - name: errors
+      type: errors
+      envPrefix: APP_      # optional; capitals, digits and underscores
+    - name: support
+      type: support
+```
+
+Each entry has a `name` (a lowercase DNS label, unique across this list and
+the services that carry `binding:`) and a `type`. `envPrefix` is the one
+parameter every operator binding accepts; it is prepended to the variables the
+binding provides. The list is optional, and a file without it means what it
+always did. Two entries may share a type if their names differ.
+
 A binding takes no `health`: its container is not what gets deployed. A
 Compose `healthcheck:` on the local stand-in is still useful locally and is
 left alone.
@@ -476,7 +500,7 @@ result.manifest;                           // the HostedApp to apply
 ```
 
 `composeHostedApp` validates the file at the `deploy` stage, then refuses a
-binding outside `entitlements.bindings` (`binding-not-entitled`), a domain that
+binding outside `entitlements.bindings`, application-level ones included (`binding-not-entitled`), a domain that
 is neither the platform host nor in `entitlements.domains`
 (`domain-not-verified`), a volume with no approved size (`volume-not-entitled`),
 and more than one worker (`multiple-workers-unsupported`). It reports every

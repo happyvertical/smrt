@@ -677,6 +677,121 @@ describe('validateComposeDeployment: bindings', () => {
     ).toEqual(['binding-duplicate']);
   });
 
+  describe('application-level bindings', () => {
+    const declare = (doc: Doc, bindings: unknown) => {
+      doc['x-happyvertical'].bindings = bindings;
+    };
+
+    it('accepts analytics, errors and support with no local service', () => {
+      const result = check((doc) =>
+        declare(doc, [
+          { name: 'analytics', type: 'analytics' },
+          { name: 'errors', type: 'errors', envPrefix: 'APP_' },
+          { name: 'support', type: 'support' },
+        ]),
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.declaration?.bindings).toEqual([
+        { name: 'database', kind: 'postgres' },
+        { name: 'analytics', kind: 'analytics', applicationLevel: true },
+        {
+          name: 'errors',
+          kind: 'errors',
+          applicationLevel: true,
+          envPrefix: 'APP_',
+        },
+        { name: 'support', kind: 'support', applicationLevel: true },
+      ]);
+    });
+
+    it('leaves a file without the list exactly as before', () => {
+      expect(check(() => {}).declaration?.bindings).toEqual([
+        { name: 'database', kind: 'postgres' },
+      ]);
+    });
+
+    it('accepts an empty list', () => {
+      expect(check((doc) => declare(doc, [])).ok).toBe(true);
+    });
+
+    it('refuses an unknown type and one that needs a local container', () => {
+      expect(
+        codes((doc) => declare(doc, [{ name: 'db', type: 'mysql' }])),
+      ).toEqual(['binding-unknown']);
+      expect(
+        codes((doc) => declare(doc, [{ name: 'pg', type: 'postgres' }])),
+      ).toEqual(['binding-unknown']);
+    });
+
+    it('refuses a name that is not a DNS label', () => {
+      for (const name of ['Errors', 'errors-', '1errors', 'a_b', '', 4]) {
+        expect(
+          codes((doc) => declare(doc, [{ name, type: 'errors' }])),
+        ).toEqual(['binding-invalid']);
+      }
+    });
+
+    it('refuses a bad envPrefix, unknown fields and a non-list', () => {
+      expect(
+        codes((doc) =>
+          declare(doc, [{ name: 'errors', type: 'errors', envPrefix: 'app_' }]),
+        ),
+      ).toEqual(['binding-invalid']);
+      expect(
+        codes((doc) =>
+          declare(doc, [{ name: 'errors', type: 'errors', dsn: 'x' }]),
+        ),
+      ).toEqual(['binding-invalid']);
+      expect(codes((doc) => declare(doc, { errors: 'errors' }))).toEqual([
+        'binding-invalid',
+      ]);
+      expect(codes((doc) => declare(doc, ['errors']))).toEqual([
+        'binding-invalid',
+      ]);
+    });
+
+    it('refuses a repeated name', () => {
+      expect(
+        codes((doc) =>
+          declare(doc, [
+            { name: 'errors', type: 'errors' },
+            { name: 'errors', type: 'support' },
+          ]),
+        ),
+      ).toEqual(['binding-duplicate']);
+    });
+
+    it('refuses a name that a stand-in service already uses', () => {
+      const result = check((doc) =>
+        declare(doc, [{ name: 'database', type: 'errors' }]),
+      );
+      expect(result.errors.map((issue) => issue.code)).toEqual([
+        'binding-duplicate',
+      ]);
+      expect(result.errors[0].path).toBe('x-happyvertical.bindings[0].name');
+    });
+
+    it('allows two bindings of one type under different names', () => {
+      expect(
+        check((doc) =>
+          declare(doc, [
+            { name: 'errors-web', type: 'errors', envPrefix: 'WEB_' },
+            { name: 'errors-jobs', type: 'errors', envPrefix: 'JOBS_' },
+          ]),
+        ).ok,
+      ).toBe(true);
+    });
+
+    it('reports them in the plain-text report', () => {
+      const result = check((doc) =>
+        declare(doc, [{ name: 'errors', type: 'errors' }]),
+      );
+      expect(formatComposeDeploymentReport(result)).toContain(
+        'errors (no local stand-in)',
+      );
+    });
+  });
+
   it('accepts every version 1 binding kind', () => {
     const result = check((doc) => {
       doc.services.storage = {
