@@ -11,7 +11,13 @@
 
 import { getPackageConfig } from '@happyvertical/smrt-config';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
-import { OidcIdentityCollection } from '@happyvertical/smrt-profiles';
+import {
+  normalizeIdentityEmail,
+  type OidcIdentity,
+  OidcIdentityCollection,
+  type Profile,
+  ProfileCollection,
+} from '@happyvertical/smrt-profiles';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import {
   createRemoteJWKSet,
@@ -28,8 +34,10 @@ import {
   type OidcProfileResolver,
   UserCollection,
 } from '../collections/UserCollection.js';
+import type { User } from '../models/User.js';
 import {
   DEFAULT_STEP_UP_MAX_AGE_SECONDS,
+  requireRecentAuthentication,
   STEP_UP_MAX_AGE_CEILING_SECONDS,
   StepUpRequiredError,
 } from '../step-up.js';
@@ -204,6 +212,57 @@ export interface OidcLoginServiceOptions extends SmrtClassOptions {
    * and its existing User owner after protocol claim validation.
    */
   authorizeProfileOwner?: OidcProfileOwnerAuthorizer;
+  /**
+   * Who may sign in through {@link OidcLoginService.completeLogin} (#5760).
+   * `'open'` (default) keeps the provisioning rules of
+   * `UserCollection.getOrCreateFromOidc`. `'existing-only'` signs in only an
+   * exact stored issuer/subject whose Profile has one active User, and rejects
+   * every other identity before any Profile, identity, User or session is
+   * written: an invite-only app that binds identities itself, through
+   * {@link OidcLoginService.completeLink}, never creates an account from a
+   * provider login. A supplied `resolveProfile` still applies on top and may
+   * only narrow the result.
+   */
+  provisioning?: 'open' | 'existing-only';
+}
+
+/** How long a started account link stays open (10 minutes), in seconds. */
+const LINK_INTENT_TTL_SECONDS = 600;
+
+export type OidcLinkErrorCode = 'refused';
+
+/**
+ * An account link was refused. One message and one code for every reason
+ * (no session, wrong or replayed state, unverified or different email, an
+ * identity that belongs to someone else), so the caller learns nothing about
+ * which account or identity exists. Nothing was written.
+ */
+export class OidcLinkError extends Error {
+  readonly code: OidcLinkErrorCode = 'refused';
+
+  constructor(
+    message = 'The provider account could not be connected.',
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = 'OidcLinkError';
+  }
+}
+
+/** Result of {@link OidcLoginService.beginLink}. */
+export interface OidcLinkStart {
+  url: URL;
+  state: string;
+}
+
+/** Result of {@link OidcLoginService.completeLink}. */
+export interface OidcLinkResult {
+  user: User;
+  profile: Profile;
+  oidcIdentity: OidcIdentity;
+  claims: OidcClaims;
+  /** False when this exact identity was already connected to the same person. */
+  created: boolean;
 }
 
 export class OidcLoginError extends Error {
@@ -538,6 +597,7 @@ export class OidcLoginService {
       providerName,
       stepUpWindowSeconds,
       authorizeProfileOwner,
+      provisioning,
       resolveProfile,
       ...classOptions
     } = options;
@@ -562,7 +622,10 @@ export class OidcLoginService {
         ? stepUpWindowSeconds
         : DEFAULT_STEP_UP_MAX_AGE_SECONDS;
     this.authorizeProfileOwner = authorizeProfileOwner;
-    this.resolveProfile = resolveProfile;
+    this.resolveProfile =
+      provisioning === 'existing-only'
+        ? existingOnlyProfileResolver(resolveProfile)
+        : resolveProfile;
     this.provider = {
       ...provider,
       issuer: normalizeIssuer(provider.issuer),
@@ -829,6 +892,160 @@ export class OidcLoginService {
     return { sessionId, reauthenticatedAt: at.toISOString() };
   }
 
+  /**
+   * Start connecting this provider account to the person signed in on
+   * `sessionId` (#5760). Mirrors {@link OidcLoginService.beginStepUp}: the
+   * transaction (state, nonce, PKCE verifier) is recorded on THIS session,
+   * server-side, as its one pending link intent, so the callback is bound to
+   * the session that asked and cannot be started by a link or a form on
+   * another site. The session must be first-class
+   * ({@link Session.isStepUpEligible}) and recently authenticated
+   * (`requireRecentAuthentication`, same window as step-up); otherwise a
+   * {@link StepUpRequiredError}. Nothing is written but the intent.
+   */
+  async beginLink(input: { sessionId: string }): Promise<OidcLinkStart> {
+    const sessionId =
+      typeof input?.sessionId === 'string' ? input.sessionId.trim() : '';
+    if (!sessionId) throw new StepUpRequiredError();
+    const sessions = await SessionCollection.create(this.classOptions);
+    const session = await sessions.findValidSession(sessionId);
+    if (!session?.isStepUpEligible()) throw new StepUpRequiredError();
+    requireRecentAuthentication(
+      {
+        sessionId,
+        user: { id: session.userId } as User,
+        reauthenticatedAt: session.getReauthenticatedAt(),
+      },
+      {
+        expectedSessionId: sessionId,
+        maxAgeSeconds: this.stepUpWindowSeconds,
+        now: this.now,
+      },
+    );
+    const transaction = this.createTransaction();
+    const { url } = await this.createAuthorizationUrl({ transaction });
+    const createdAt = this.now().getTime();
+    const intent: OidcLinkIntent = {
+      transaction,
+      createdAt,
+      expiresAt: createdAt + LINK_INTENT_TTL_SECONDS * 1000,
+    };
+    const recorded = await sessions.recordLinkIntent(
+      sessionId,
+      intent as unknown as Record<string, unknown>,
+      { userId: session.userId },
+    );
+    if (!recorded) throw new StepUpRequiredError();
+    return { url, state: transaction.state };
+  }
+
+  /**
+   * Finish an account link (#5760): bind the verified provider identity to
+   * the person signed in on `sessionId`. No session is minted and no User or
+   * Profile is created. The session's pending intent is taken first, so it is
+   * single use whatever happens next; the callback must carry that intent's
+   * state and verify as at sign-in (code exchange, signature, issuer,
+   * audience, nonce, PKCE). The provider must assert `email_verified: true`
+   * and the address must equal the User's own normalized email: a matching
+   * address alone never binds anything, the session does. An identity that
+   * already belongs to anyone else, or a second identity from the same
+   * issuer, is refused. The binding runs through the owner-authorized
+   * provisioning path, so the atomic identity and email-key guarantees apply.
+   * Every refusal is one {@link OidcLinkError}; which check failed is not
+   * revealed.
+   */
+  async completeLink(input: {
+    sessionId: string;
+    callbackUrl: string | URL;
+  }): Promise<OidcLinkResult> {
+    const sessionId =
+      typeof input?.sessionId === 'string' ? input.sessionId.trim() : '';
+    if (!sessionId) throw new OidcLinkError();
+    const sessions = await SessionCollection.create(this.classOptions);
+    const session = await sessions.findValidSession(sessionId);
+    if (!session?.isStepUpEligible()) throw new OidcLinkError();
+    const userId = session.userId;
+    const intent = parseLinkIntent(
+      await sessions.takeLinkIntent(sessionId, { userId }),
+    );
+    const nowMs = this.now().getTime();
+    if (
+      !intent ||
+      nowMs > intent.expiresAt ||
+      nowMs + STEP_UP_SKEW_MS < intent.createdAt ||
+      intent.transaction.provider !== this.providerName
+    ) {
+      throw new OidcLinkError();
+    }
+
+    let claims: OidcClaims;
+    try {
+      ({ claims } = await this.exchangeAndVerify(
+        input.callbackUrl,
+        intent.transaction,
+      ));
+    } catch {
+      throw new OidcLinkError();
+    }
+
+    const users = await UserCollection.create(this.classOptions);
+    const user = await users.get(userId);
+    if (!user?.id || !user.isActive() || !user.profileId || !user.email) {
+      throw new OidcLinkError();
+    }
+    const claimEmail = claims.email ? normalizeIdentityEmail(claims.email) : '';
+    if (
+      claims.email_verified !== true ||
+      !claimEmail ||
+      claimEmail !== normalizeIdentityEmail(user.email)
+    ) {
+      throw new OidcLinkError();
+    }
+
+    const identities = await OidcIdentityCollection.create(this.classOptions);
+    const [exact, held] = await withSystemContext(() =>
+      Promise.all([
+        identities.findBySubject(claims.iss, claims.sub),
+        identities.findByProfile(user.profileId),
+      ]),
+    );
+    if (exact && exact.profileId !== user.profileId) throw new OidcLinkError();
+    if (
+      !exact &&
+      held.some(
+        (identity) =>
+          identity.issuer === claims.iss && identity.subject !== claims.sub,
+      )
+    ) {
+      throw new OidcLinkError();
+    }
+
+    try {
+      const result = await users.getOrCreateFromOidc(
+        claims,
+        this.providerName,
+        {
+          recordLogin: false,
+          authorizeProfileOwner: async ({ db, users: scoped }) => {
+            const owner = await scoped.get({ id: userId }, { cache: false });
+            if (!owner) return null;
+            const profile = await (await ProfileCollection.create({ db })).get(
+              { id: owner.profileId },
+              { cache: false },
+            );
+            return profile ? { profile, user: owner } : null;
+          },
+        },
+      );
+      if (result.user.id !== userId) throw new OidcLinkError();
+      return { ...result, claims, created: !exact };
+    } catch (cause) {
+      if (cause instanceof OidcLinkError) throw cause;
+      // The cause is for logs only: callers see one message for every refusal.
+      throw new OidcLinkError(undefined, { cause });
+    }
+  }
+
   async completeLogin(
     callbackUrl: string | URL,
     transaction: OidcTransaction,
@@ -1055,4 +1272,61 @@ function parseStepUpIntent(
   } catch {
     return null;
   }
+}
+
+/** What a session records when it starts an OIDC account link (server-side). */
+interface OidcLinkIntent {
+  transaction: OidcTransaction;
+  createdAt: number;
+  expiresAt: number;
+}
+
+/** Parse a stored link intent; null for anything malformed (fail closed). */
+function parseLinkIntent(
+  value: Record<string, unknown> | null,
+): OidcLinkIntent | null {
+  return parseStepUpIntent(value);
+}
+
+/**
+ * The `resolveProfile` of `provisioning: 'existing-only'` (#5760): the exact
+ * stored issuer/subject whose Profile has one active User, else `null`, which
+ * rejects before any write. An app-supplied resolver may only narrow it.
+ */
+function existingOnlyProfileResolver(
+  inner: OidcProfileResolver | undefined,
+): OidcProfileResolver {
+  return async (context) => {
+    const { claims, db } = context;
+    const identities = await OidcIdentityCollection.create({ db });
+    const identity = await withSystemContext(() =>
+      identities.findBySubject(claims.iss, claims.sub),
+    );
+    if (!identity?.profileId) return null;
+    const owners = await context.users.list({
+      where: { profileId: identity.profileId },
+      limit: 2,
+    });
+    if (owners.length !== 1 || !owners[0].isActive()) return null;
+    // The provider must still vouch for the account's own address.
+    if (
+      claims.email_verified !== true ||
+      !owners[0].email ||
+      normalizeIdentityEmail(claims.email) !==
+        normalizeIdentityEmail(owners[0].email)
+    ) {
+      return null;
+    }
+    const profile = await (await ProfileCollection.create({ db })).get(
+      { id: identity.profileId },
+      { cache: false },
+    );
+    if (!profile) return null;
+    if (inner) {
+      const chosen = await inner(context);
+      if (chosen === null) return null;
+      if (chosen !== undefined && chosen.id !== profile.id) return null;
+    }
+    return profile;
+  };
 }

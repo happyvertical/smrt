@@ -503,6 +503,46 @@ export class UserCollection extends SmrtCollection<User> {
     });
   }
 
+  /**
+   * Disconnect one OIDC identity from a User (#5760), only while another
+   * working sign-in method remains. `hasOtherSignInMethod` is the app's
+   * answer (password, passkey, emailed link: the set is app-defined) and is
+   * required, so a caller cannot forget the guard; it runs before anything
+   * is removed and a false answer refuses. The identity must belong to the
+   * User's own Profile. Returns false when there was nothing to remove.
+   */
+  async unlinkOidcIdentity(
+    userId: string,
+    identity: { issuer: string; subject: string },
+    options: { hasOtherSignInMethod: () => boolean | Promise<boolean> },
+  ): Promise<boolean> {
+    if (typeof options?.hasOtherSignInMethod !== 'function') {
+      throw new TypeError('unlinkOidcIdentity requires hasOtherSignInMethod.');
+    }
+    const user = await this.get({ id: userId }, { cache: false });
+    if (!user?.profileId) return false;
+    const identities = await OidcIdentityCollection.create({
+      db: this.options.db,
+    });
+    const held = await withSystemContext(() =>
+      identities.findBySubject(identity.issuer, identity.subject),
+    );
+    if (!held || held.profileId !== user.profileId) return false;
+    if (!(await options.hasOtherSignInMethod())) {
+      throw new OidcProvisioningError(
+        'rejected',
+        'Another sign-in method is required before disconnecting.',
+      );
+    }
+    return withSystemContext(() =>
+      identities.unlinkFromProfile(
+        user.profileId as string,
+        identity.issuer,
+        identity.subject,
+      ),
+    );
+  }
+
   private requireProvisioningDatabase(): DatabaseInterface {
     const db = this.options.db;
     if (!db || typeof db !== 'object' || !('query' in db)) {

@@ -39,6 +39,10 @@ export interface OidcTestServer {
   setAuthTime: (value: number | undefined) => void;
   /** `sub` of subsequently issued ID tokens (default `dex-user-123`). */
   setSubject: (value: string) => void;
+  /** `email` of subsequent ID tokens and userinfo (default `dex.user@example.com`). */
+  setEmail: (value: string) => void;
+  /** Overrides `email_verified` of subsequent ID tokens; `undefined` omits it. */
+  setEmailVerified: (value: boolean | undefined) => void;
   tokenRequests: Array<{ authorization?: string; params: URLSearchParams }>;
   userinfoRequests: Array<{ authorization?: string }>;
 }
@@ -233,6 +237,8 @@ export async function startOidcServer(
   let nonce = '';
   let authTime: number | undefined;
   let subject = 'dex-user-123';
+  let email = 'dex.user@example.com';
+  let emailVerifiedOverride: { value: boolean | undefined } | undefined;
   const tokenRequests: Array<{
     authorization?: string;
     params: URLSearchParams;
@@ -283,12 +289,19 @@ export async function startOidcServer(
         nonce,
       };
       if (options.includeEmailInIdToken !== false) {
-        idTokenClaims.email = 'dex.user@example.com';
+        idTokenClaims.email = email;
         idTokenClaims.email_verified = options.idTokenEmailVerified ?? true;
         idTokenClaims.name = 'Dex User';
         idTokenClaims.preferred_username = 'dex-user';
       } else if (options.idTokenEmailVerified !== undefined) {
         idTokenClaims.email_verified = options.idTokenEmailVerified;
+      }
+      if (emailVerifiedOverride) {
+        if (emailVerifiedOverride.value === undefined) {
+          idTokenClaims.email_verified = undefined;
+        } else {
+          idTokenClaims.email_verified = emailVerifiedOverride.value;
+        }
       }
       if (options.authorizedParty) {
         idTokenClaims.azp = options.authorizedParty;
@@ -320,11 +333,11 @@ export async function startOidcServer(
         authorization: request.headers.authorization,
       });
       sendJson(response, 200, {
-        email: 'dex.user@example.com',
+        email,
         email_verified: options.userInfoEmailVerified ?? true,
         name: 'Dex User',
         preferred_username: 'dex-user',
-        sub: 'dex-user-123',
+        sub: subject,
       });
       return;
     }
@@ -355,6 +368,12 @@ export async function startOidcServer(
     },
     setSubject: (value: string) => {
       subject = value;
+    },
+    setEmail: (value: string) => {
+      email = value;
+    },
+    setEmailVerified: (value: boolean | undefined) => {
+      emailVerifiedOverride = { value };
     },
     tokenRequests,
     userinfoRequests,
