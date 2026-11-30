@@ -2095,3 +2095,57 @@ It grants nothing, works while the session is tenantless, and is per user.
 Clearing the session's tenant (`switchTenant(id, null)`) does not forget it.
 Opt-in: apps that never call it see no behaviour change. The new nullable
 `lastSelectedAt` column on `memberships` needs the usual `smrt db:migrate`.
+
+### Host-authorized membership administration
+
+`TenantMembershipService` administers existing tenant memberships without a human
+session. Authorize the actor and exact resource tenant in the host, then bind the
+service to an initialized caller transaction:
+
+```typescript
+await db.transaction(async (tx) => {
+  const members = await TenantMembershipService.create({
+    db: tx,
+    transaction: 'caller',
+    audit: async (event, executor) => {
+      // Persist the host's audit record using this exact executor.
+      await writeMembershipAudit(executor, event);
+    },
+  });
+  await members.setRole({ tenantId, membershipId, roleSlug: 'admin' });
+});
+```
+
+`list({tenantId})` returns `{membershipId,userId,roleSlug,status}[]`.
+`add({tenantId,userId,roleSlug})` immediately grants an existing human User active
+access; it does not create identity, authenticate anyone or issue an invitation.
+An identical add is idempotent; a conflicting existing membership requires an
+explicit change. For pending invitations use `TenantInvitationService` instead.
+`setRole`, `setStatus` (`active` or `inactive`) and `remove` take the exact
+`tenantId` and `membershipId`; removing access preserves the global User/Profile
+and memberships elsewhere. Pending memberships cannot be activated through this
+service. Inactive expresses suspension; no new membership status is introduced.
+
+All operations serialize the tenant before reads with a no-op tenant ID write.
+This reserves SQLite before reading and versions the PostgreSQL tenant tuple so
+a competing repeatable-read transaction must roll back/retry its stale snapshot. Assign only a system role or an
+unambiguous role belonging to that tenant. `allowOwnerChanges: true` is a trusted
+host policy decision required whenever the existing or requested role is owner.
+The service rechecks it against current locked state and still refuses loss of
+the final active human owner. Active means both the membership and global User
+are active; service principals and unknown principal kinds never count.
+All membership administration writers must cooperate with this tenant lock;
+uncoordinated direct SQL, global User lifecycle changes and role-definition
+changes remain outside this service's serialization guarantee.
+
+Audit is required and awaited with the exact caller executor before returning.
+Events are immutable `{action,tenantId,membershipId,before,after}`, where action is
+`add`, `setRole`, `setStatus` or `remove`; add has null before, remove null after.
+Unchanged operations emit nothing. The service never opens a transaction or
+retries internally. Let **every** service/audit error abort the caller transaction;
+retry the entire transaction after rollback on adapter busy/serialization faults.
+Do not catch an error and commit partial work. An external audit transport cannot
+provide atomic database rollback: persist the audit in the supplied transaction.
+`TenantMembershipError.status` is 400 for malformed inputs/unavailable roles, 403
+for unavailable tenant/membership or owner policy, and 409 for lifecycle/owner
+conflicts; database/audit errors retain their original identity.
