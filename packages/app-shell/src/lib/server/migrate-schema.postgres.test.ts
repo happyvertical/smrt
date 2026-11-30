@@ -8,6 +8,7 @@
 // command against the real build, then proves the startup check's comparison
 // holds on what it wrote.
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import {
@@ -82,7 +83,7 @@ function tableDeclaringDependencies(): Map<string, string[]> {
 
 describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
   let db: Awaited<ReturnType<typeof GetDatabase>>;
-  let close: () => Promise<void>;
+  let close: () => Promise<void> = async () => undefined;
   const saved = process.env.NODE_ENV;
 
   beforeAll(async () => {
@@ -91,6 +92,12 @@ describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
     const { getDatabase } =
       await vi.importActual<typeof import('@happyvertical/sql')>(
         '@happyvertical/sql',
+      );
+    if (
+      !existsSync(join(import.meta.dirname, '../../../.smrt/build-schema.js'))
+    )
+      throw new Error(
+        'Run `pnpm build` first: .smrt/build-schema.js (the build stamp) is missing',
       );
     // What the built server bundle imports first (the build's stamp), then its
     // generated registration (every model the shell uses).

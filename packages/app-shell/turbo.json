@@ -8,6 +8,8 @@
       "outputs": [
         "dist/**",
         "build/**",
+        ".smrt/**",
+        "src/lib/server/smrt-register.ts",
         "tsconfig.*.tsbuildinfo",
         "src/types/virtual-modules.d.ts"
       ]
