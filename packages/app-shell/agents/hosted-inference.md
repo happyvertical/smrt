@@ -17,7 +17,7 @@ features/subscriptions/gate on SQLite, fake resolver), `hooks.server.test.ts`.
   a hosted call that finds no gate (never built, or cleared) is blocked with
   policy `gate-error` and a zero-usage `blocked` row, never run unchecked
   (core's default stays fail-open for other hosts; the flag is per realm). The
-  `smrt db:migrate` for the deployment must therefore include the features and
+  The migration for the deployment (`smrt db:migrate`, or `smrt-app-shell migrate-schema` from a `tsc`-built consumer) must therefore include the features and
   subscriptions tables (both are in `smrt.config.ts` `consumer.packages`).
 - **Tenant context.** Plan and usage rows are tenant-scoped. The gate wraps
   `spend.evaluate` in `withTenant({ tenantId })` unless that tenant is already

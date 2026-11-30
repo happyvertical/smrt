@@ -21,13 +21,16 @@ export default {
         // build/embed.js is the same handler without a listener, plus the
         // drain, for a host that owns both (tools/embed-entry.js, #5546).
         // build/operator.js runs one operator command and exits
-        // (tools/operator-entry.js, #5193).
+        // (tools/operator-entry.js, #5193). build/migrate.js migrates the
+        // schema and exits, without the startup gate (tools/migrate-entry.js,
+        // #5767).
         await rename('build/index.js', 'build/server-start.js');
         const limit = String(IMPORT_MAX_BYTES);
         for (const [from, to] of [
           ['tools/start-entry.js', 'build/index.js'],
           ['tools/embed-entry.js', 'build/embed.js'],
           ['tools/operator-entry.js', 'build/operator.js'],
+          ['tools/migrate-entry.js', 'build/migrate.js'],
         ]) {
           // Beside this config, whatever the build's working directory is.
           const text = await readFile(

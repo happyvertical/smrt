@@ -21,6 +21,10 @@ import {
 } from '$lib/server/hosted-provisioning';
 import { shellImports, stopShellImports } from '$lib/server/import-runtime';
 import { installMethodCodeGate } from '$lib/server/method-code';
+import {
+  migrateOnlyRequested,
+  runMigrateSchemaCommand,
+} from '$lib/server/migrate-schema';
 import { runOperatorCommand } from '$lib/server/operator';
 import {
   ensureOwnerHandoff,
@@ -32,6 +36,23 @@ import { runtime } from '$lib/server/smrt';
 import { storageMeteringHandle } from '$lib/server/storage-metering-handle';
 
 export const init = async () => {
+  // `smrt-app-shell migrate-schema` (#5767, `build/migrate.js`): the one place
+  // the startup gate is not run, because the gate refuses the unmigrated
+  // database this command migrates. The flag is a process-private symbol only
+  // that entry sets; it never listens, and nothing else is started here.
+  if (migrateOnlyRequested()) {
+    registerEmbeddedDrain(
+      createDrain({ drain: async () => ({ closed: 0, busy: 0 }) }),
+      {
+        run: (argv) =>
+          runMigrateSchemaCommand(argv, {
+            out: (line) => process.stdout.write(`${line}\n`),
+            err: (line) => process.stderr.write(`${line}\n`),
+          }),
+      },
+    );
+    return;
+  }
   await runtime.ready();
   // The ordered drain (end streams, wait for imports, close every open app),
   // handed to whoever owns the listener through the build's entries: `./start`

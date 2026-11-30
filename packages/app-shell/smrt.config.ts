@@ -6,6 +6,7 @@ export default {
       '@happyvertical/smrt-inference',
       '@happyvertical/smrt-jobs',
       '@happyvertical/smrt-preferences',
+      '@happyvertical/smrt-prompts',
       '@happyvertical/smrt-profiles',
       '@happyvertical/smrt-secrets',
       '@happyvertical/smrt-subscriptions',
