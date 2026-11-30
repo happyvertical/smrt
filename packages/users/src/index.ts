@@ -579,6 +579,14 @@ export {
   TenantInvitationService,
   type TenantInvitationServiceOptions,
 } from './services/TenantInvitationService.js';
+export {
+  type MembershipSnapshot,
+  type TenantMembershipAuditEvent,
+  TenantMembershipError,
+  type TenantMembershipMutationInput,
+  TenantMembershipService,
+  type TenantMembershipServiceOptions,
+} from './services/TenantMembershipService.js';
 // Step-up (recent authentication) check (#4841)
 export {
   DEFAULT_STEP_UP_MAX_AGE_SECONDS,

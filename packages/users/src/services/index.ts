@@ -346,6 +346,14 @@ export {
   type TenantInvitationServiceOptions,
 } from './TenantInvitationService.js';
 export {
+  type MembershipSnapshot,
+  type TenantMembershipAuditEvent,
+  TenantMembershipError,
+  type TenantMembershipMutationInput,
+  TenantMembershipService,
+  type TenantMembershipServiceOptions,
+} from './TenantMembershipService.js';
+export {
   type EnsureTenantResult,
   TenantService,
   type TenantWithOwnershipResult,
