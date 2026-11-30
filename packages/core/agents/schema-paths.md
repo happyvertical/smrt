@@ -2381,7 +2381,8 @@ host's `createCookbookApplication` sets it. After a `boot()` that migrated every
 enabled table, the check accepts that handle and its transactions for the build
 registered at that moment (the app's generated registration; a build found only
 by file is not accepted; it must be registered before the coordinator is
-created, and each `boot()` withdraws the previous acceptance first), in this
+created, and each `boot()` withdraws the previous acceptance first, also from
+transactions already open; concurrent `boot()` calls run one at a time), in this
 process only. Nothing is written, so each
 start boots again. It is refused, as before: before `boot()` or after a failed
 one (including a change a limited run may not make), for another handle on the

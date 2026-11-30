@@ -35,6 +35,9 @@ interface DeclarationRecord extends RuntimeManagedDatabaseDeclaration {
 // boots declares its own handle; none inherits another's.
 const declaredHandles = new WeakMap<object, DeclarationRecord>();
 const declaredClients = new WeakMap<object, DeclarationRecord>();
+// Withdrawn activation acceptances. Transaction handles hold the same record
+// as their parent, so withdrawing the record reaches every copy at once.
+const revokedRecords = new WeakSet<DeclarationRecord>();
 
 /**
  * What identifies the database in the log: the key the startup check already
@@ -231,14 +234,12 @@ export function acceptActivatedDatabase(
 
 /**
  * @internal Withdraw lazy activation's acceptance of `db` (a new `boot()` is
- * starting). A runtime-managed declaration is left alone.
+ * starting), also from transactions opened while it held. A runtime-managed
+ * declaration is left alone.
  */
 export function revokeActivatedDatabase(db: DatabaseInterface): void {
-  if (declaredHandles.get(db)?.builtFor !== undefined)
-    declaredHandles.delete(db);
-  const client = clientOf(db);
-  if (client && declaredClients.get(client)?.builtFor !== undefined)
-    declaredClients.delete(client);
+  const record = runtimeManagedRecord(db);
+  if (record?.builtFor !== undefined) revokedRecords.add(record);
 }
 
 function mark(db: DatabaseInterface, record: DeclarationRecord): void {
@@ -267,8 +268,10 @@ function runtimeManagedRecord(
   db: DatabaseInterface,
 ): DeclarationRecord | undefined {
   if (!db || typeof db !== 'object') return undefined;
-  const direct = declaredHandles.get(db);
+  const live = (record: DeclarationRecord | undefined) =>
+    record && !revokedRecords.has(record) ? record : undefined;
+  const direct = live(declaredHandles.get(db));
   if (direct) return direct;
   const client = clientOf(db);
-  return client ? declaredClients.get(client) : undefined;
+  return client ? live(declaredClients.get(client)) : undefined;
 }

@@ -148,24 +148,31 @@ export function createActivationCoordinator(
   const loaded = new Set<string>();
   const pending = new Map<string, Promise<void>>();
   let invalidGraph: Error | undefined;
+  let lastBoot: Promise<unknown> = Promise.resolve();
+  const bootOnce = async () => {
+    // A failed or refused boot leaves nothing accepted, also on a retry.
+    if (options.provisionsDatabase) revokeActivatedDatabase(options.db);
+    await coordinator.activate(await options.readEnabled());
+    // Only a boot that migrated every enabled table gets here. Only a
+    // registered, stamped build is accepted (what the app's bundle loads):
+    // the startup check compares it on each query without reading files.
+    if (
+      provisionedBuild &&
+      registeredBuildSchema()?.fingerprint === provisionedBuild
+    )
+      acceptActivatedDatabase(
+        options.db,
+        options.packageName,
+        provisionedBuild,
+      );
+  };
   const coordinator: ActivationCoordinator = {
     manifest: options.manifest,
-    async boot() {
-      // A failed or refused boot leaves nothing accepted, also on a retry.
-      if (options.provisionsDatabase) revokeActivatedDatabase(options.db);
-      await coordinator.activate(await options.readEnabled());
-      // Only a boot that migrated every enabled table gets here. Only a
-      // registered, stamped build is accepted (what the app's bundle loads):
-      // the startup check compares it on each query without reading files.
-      if (
-        provisionedBuild &&
-        registeredBuildSchema()?.fingerprint === provisionedBuild
-      )
-        acceptActivatedDatabase(
-          options.db,
-          options.packageName,
-          provisionedBuild,
-        );
+    boot() {
+      // One boot at a time, so the newest one decides what stays accepted.
+      const attempt = lastBoot.then(bootOnce);
+      lastBoot = attempt.catch(() => {});
+      return attempt;
     },
     activate(requested) {
       // Validate before scheduling or importing anything. Capture iterators now.

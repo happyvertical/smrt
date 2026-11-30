@@ -223,6 +223,59 @@ describe('lazy activation and the startup check (#5732)', () => {
     });
   });
 
+  it('withdraws the acceptance from a transaction opened earlier', async () => {
+    const db = await open();
+    let broken = false;
+    const host = coordinator(db, {
+      provisionsDatabase: true,
+      readEnabled: async () => {
+        if (broken) throw new Error('state unreadable');
+        return [];
+      },
+    });
+    await host.boot();
+    await db.transaction!(async (tx: DatabaseInterface) => {
+      await assertDatabaseMigratedForBuild(tx);
+      broken = true;
+      await expect(host.boot()).rejects.toThrow('state unreadable');
+      await expect(assertDatabaseMigratedForBuild(tx)).rejects.toMatchObject(
+        REFUSED,
+      );
+    });
+    await expect(assertDatabaseMigratedForBuild(db)).rejects.toMatchObject(
+      REFUSED,
+    );
+  });
+
+  it.each([
+    ['the older boot resumes last', false],
+    ['the older boot resumes first', true],
+  ])('lets the newest boot decide when %s', async (_name, releaseFirst) => {
+    const db = await open();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    const host = coordinator(db, {
+      provisionsDatabase: true,
+      readEnabled: async () => {
+        if (++calls > 1) throw new Error('state unreadable');
+        await held;
+        return [];
+      },
+    });
+    const older = host.boot();
+    if (releaseFirst) release();
+    const newer = host.boot();
+    const refused = expect(newer).rejects.toThrow('state unreadable');
+    if (!releaseFirst) setTimeout(release, 0);
+    await Promise.all([older, refused]);
+    await expect(assertDatabaseMigratedForBuild(db)).rejects.toMatchObject(
+      REFUSED,
+    );
+  });
+
   it('never vouches for a build its tables were not migrated under', async () => {
     const db = await open();
     const host = coordinator(db, { provisionsDatabase: true });
