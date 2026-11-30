@@ -77,6 +77,7 @@ import {
 } from '../schema/sql-identifiers.js';
 import { sqliteUserObjectName } from '../schema/sqlite-internal-names.js';
 import type { SchemaChange, SQLDataType } from '../schema/types.js';
+import { isSqliteRebuildPlaceholder } from './change-kinds.js';
 import { frameworkGuardStatement } from './migration-failure.js';
 import { rebuildPlanStaleMessage } from './rebuild-plan-guard.js';
 import type { DatabaseInterface } from './types.js';
@@ -244,13 +245,7 @@ export function sqliteRebuildPlaceholderSql(columnName: string): string {
   return `-- SQLite: Type upgrade for ${quoteIdentifier(columnName)} requires table recreation`;
 }
 
-/**
- * True when `sql` is the differ's "requires table recreation" placeholder —
- * i.e. a type upgrade waiting for this module to turn it into a rebuild.
- */
-export function isSqliteRebuildPlaceholder(sql: string | undefined): boolean {
-  return typeof sql === 'string' && sql.includes('requires table recreation');
-}
+export { isSqliteRebuildPlaceholder };
 
 /**
  * #3008: the placeholder the differ emits for a required column whose

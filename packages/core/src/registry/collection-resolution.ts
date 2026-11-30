@@ -1,5 +1,7 @@
 import { SmrtCollection } from '../collection.js';
-import type { RegisteredClass } from './types';
+import { getReplacementClassByConstructor } from './name-resolver.js';
+import { getClasses, getConstructorIndex } from './shared-state.js';
+import type { RegisteredClass, SmrtObjectConstructor } from './types';
 
 export interface CollectionRegistrationLookup {
   findClass: (name: string) => RegisteredClass | undefined;
@@ -146,10 +148,19 @@ function getStaticItemClassName(
 ): string | undefined {
   const itemClass = (
     registered.constructor as unknown as {
-      _itemClass?: { name?: string };
+      _itemClass?: SmrtObjectConstructor & { name?: string };
     }
   )._itemClass;
-  return itemClass?.name;
+  if (!itemClass) {
+    return undefined;
+  }
+  const indexedKey = getConstructorIndex().get(itemClass);
+  const itemRegistration =
+    (indexedKey ? getClasses().get(indexedKey) : undefined) ??
+    getReplacementClassByConstructor(itemClass);
+  return (
+    itemRegistration?.qualifiedName || itemRegistration?.name || itemClass.name
+  );
 }
 
 function getCollectionItemNameCandidates(className: string): string[] {

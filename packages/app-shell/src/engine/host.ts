@@ -75,6 +75,7 @@ import {
   type Migration,
   RECIPES,
   refuseChanges,
+  restModelFor,
   restRouteAllowed,
   type Step,
   snake,
@@ -186,6 +187,17 @@ export interface HostOptions {
    * (the desktop).
    */
   onRequest?: (request: RestMeter) => void;
+  /**
+   * Cloud only (#5198): asked before each generated REST request is served;
+   * a refusal answers it with a 429 and never reaches the app. Reserves one
+   * slot synchronously before `onApp` and returns an idempotent lease:
+   * `commit()` keeps the slot only when the request was served, `release()`
+   * returns it on any downstream refusal or error. It is the plan's request
+   * cap for the billing period, so the host decides from its own tenant,
+   * never from the request. A throw admits (the cap is a guard, not a gate on
+   * the app being up). Absent: no cap (the desktop).
+   */
+  requestCap?: () => Promise<RequestCapReservation>;
   /**
    * Whether the app's tenant may run app-authored method code (#5194). Asked
    * on the host before each call that would run method code and before a
@@ -397,6 +409,39 @@ export interface RestResult {
   meter?: RestMeter;
 }
 
+/** The plan's period request cap refused a request (#5198). */
+export interface RequestCapRefusal {
+  /** Owner-safe sentence naming the cap and when it renews. */
+  message: string;
+  limit: number;
+  used: number;
+  /** ISO time the period ends and the count renews; null for a rolling one. */
+  resetsAt: string | null;
+}
+
+/** An idempotent period-cap reservation held while a REST request runs (#5198). */
+export interface RequestCapReservation {
+  /** Non-null when the tenant is at or over its period cap. */
+  refusal: RequestCapRefusal | null;
+  /** Accounting timestamp (`ms`) when this request was checked against the period window. */
+  readonly at?: number;
+  /** Keep the reserved slot once the request was served; idempotent. */
+  commit(): void;
+  /** Return the reserved slot when the request was refused or threw; idempotent. */
+  release(): void;
+}
+
+/**
+ * A cap or limit refused a request: told to the owner (#5198). `cap` is the
+ * engine cap named (`maxRows`, `maxModels`, `maxMethodRuns`, ...) or
+ * `maxRequests` for the period request cap; absent for a route limit.
+ */
+export interface LimitNotice {
+  kind: 'cap' | 'route' | 'period';
+  message: string;
+  cap?: string;
+}
+
 /** One request as core's request meter reported it (#5199). */
 export interface RestMeter {
   tenantId: string | null;
@@ -404,6 +449,8 @@ export interface RestMeter {
   limited: boolean;
   /** Why core refused it (`unauthenticated`, `forbidden`, `rate_limited`), else null; a refused request names no tenant. */
   refused: string | null;
+  /** Accounting timestamp (`ms`) from the period-cap reservation when present. */
+  at?: number;
 }
 
 export interface VersionSummary {
@@ -530,6 +577,7 @@ export class AppHost extends EventEmitter {
   private workerLimits: WorkerLimits | undefined;
   private appLimits: AppLimits | undefined;
   #onRequest: ((request: RestMeter) => void) | undefined;
+  #requestCap: HostOptions['requestCap'];
   private methodCode: MethodCodeGate | undefined;
   private database: DatabaseConfig;
   private dialect: EngineDialect;
@@ -600,6 +648,7 @@ export class AppHost extends EventEmitter {
     };
     this.methodCode = opts.methodCode;
     this.#onRequest = opts.onRequest;
+    this.#requestCap = opts.requestCap;
     this.frozenNow = opts.frozen === true;
     this.#autoApprove = opts.autoApprove === true;
     this.draft = readDraftMarker(dataDir);
@@ -3066,7 +3115,17 @@ export class AppHost extends EventEmitter {
         if (e.code === 'unauthorized') throw new NoPrincipalError(e.message);
         if (e.code === 'forbidden') throw new PermissionDeniedError(e.message);
         if (e.stale) throw new StaleFenceError(e.message);
-        if (e.user) throw new EngineError(e.message, 'invalid', e.details);
+        if (e.user) {
+          if (e.details?.code === 'app_limit')
+            this.#noteLimit({
+              kind: 'cap',
+              message: e.message,
+              ...(typeof e.details.cap === 'string'
+                ? { cap: e.details.cap }
+                : {}),
+            });
+          throw new EngineError(e.message, 'invalid', e.details);
+        }
         throw new EngineError(e.message, 'refused');
       }
       throw e;
@@ -3113,6 +3172,10 @@ export class AppHost extends EventEmitter {
   ): Promise<T> {
     // No principal, or one of another tenant: nothing is queued or posted.
     requirePrincipal(principal, this.tenantId);
+    if (principal.kind === 'guest' && this.database.kind === 'sqlite')
+      throw new PermissionDeniedError(
+        'guests require PostgreSQL row-level security',
+      );
     // Never talk to an app that is being replaced: wait until the queue is
     // idle AND no change was queued while waiting. The check and the call below
     // run in one synchronous step, so no change can start in between.
@@ -3133,6 +3196,13 @@ export class AppHost extends EventEmitter {
     }
     if (this.closed) throw new EngineError('the host is closed', 'refused');
     if (this.claimLost) throw this.claimLost;
+    if (
+      principal.expectedVersion !== undefined &&
+      this.version !== principal.expectedVersion
+    )
+      throw new PermissionDeniedError(
+        'permission denied: app version changed before operation ran',
+      );
     this.inflight++;
     try {
       return await this.callAs<T>(principal, op, ...args);
@@ -3933,6 +4003,8 @@ export class AppHost extends EventEmitter {
   ): Promise<AppReportResult> {
     try {
       requirePrincipal(principal, this.tenantId);
+      if (principal.kind === 'guest')
+        throw new PermissionDeniedError('guests cannot run reports');
     } catch (e) {
       return Promise.reject(e);
     }
@@ -3990,8 +4062,13 @@ export class AppHost extends EventEmitter {
     if (
       !Object.hasOwn(this.def.models, model) ||
       this.def.models[model].extends
-    )
+    ) {
+      if (principal.kind === 'guest')
+        return Promise.reject(
+          new PermissionDeniedError('permission denied: countRows'),
+        );
       throw new EngineError('Row counting requires an app-owned model.');
+    }
     return this.onApp<number>(
       principal,
       'countRows',
@@ -4034,6 +4111,21 @@ export class AppHost extends EventEmitter {
     const r = await this.onApp<Row>(principal, 'create', model, data);
     this.emit('records', { model });
     return r;
+  }
+  async guestCreate(
+    principal: EnginePrincipal,
+    model: string,
+    allowedFields: string[],
+    data: Row,
+  ): Promise<void> {
+    const r = await this.onApp<{ created: boolean }>(
+      principal,
+      'guestCreate',
+      model,
+      allowedFields,
+      data,
+    );
+    if (r.created) this.emit('records', { model });
   }
   async update(
     principal: EnginePrincipal,
@@ -4106,41 +4198,162 @@ export class AppHost extends EventEmitter {
     return r;
   }
 
-  /** The worker's generated REST routes, passed through. A DELETE needs `approved: true`. */
+  /**
+   * The worker's generated REST routes, passed through. A DELETE needs
+   * `approved: true`.
+   *
+   * Every request that reaches here is reported to `onRequest` exactly once
+   * (#5199), whichever way it leaves: served or refused by core (its own
+   * event, with the decided principal's tenant), or answered here without
+   * core (a 404, a DELETE parked for approval, a period-cap refusal, a
+   * thrown error), which carries NO tenant and a reason, so the cloud host
+   * files it under its own tenant and a tenant named by the caller is never
+   * credited.
+   */
   async rest(
     principal: EnginePrincipal,
     req: { method: string; url: string; body?: string },
     opts: { approved?: boolean } = {},
   ) {
     const method = req.method.toUpperCase();
-    // Only the app's own collection routes are served (see restRouteAllowed);
-    // checked before the gate so a reserved route is never even an approval.
-    if (!restRouteAllowed(this.def, req.url))
-      return {
-        status: 404,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'Not found' }),
-      } satisfies RestResult;
-    if (method === 'DELETE' && opts.approved !== true && !this.#autoApprove)
-      throw new ApprovalRequiredError({
-        summary: `DELETE ${req.url}`,
-        risky: true,
-        preview: { method, url: req.url },
-      });
-    const { meter, ...r } = await this.onApp<RestResult>(principal, 'rest', {
-      ...req,
-      method,
-    });
-    if (meter) {
+    let reported = false;
+    let reservation: RequestCapReservation | null = null;
+    let reservedAt: number | undefined;
+    let served = false;
+    const report = (meter: RestMeter) => {
+      if (reported) return;
+      reported = true;
       try {
-        this.#onRequest?.(meter);
+        this.#onRequest?.(
+          reservedAt !== undefined ? { ...meter, at: reservedAt } : meter,
+        );
       } catch {
         // Metering never fails a request.
       }
+    };
+    const kind = (principal as { kind?: unknown } | null)?.kind;
+    const refusal = (refused: string): RestMeter => ({
+      tenantId: null,
+      callerKind: typeof kind === 'string' ? kind.slice(0, 64) : null,
+      limited: false,
+      refused,
+    });
+    try {
+      // Only the app's own collection routes are served (see restRouteAllowed);
+      // checked before the gate so a reserved route is never even an approval.
+      if (!restRouteAllowed(this.def, req.url)) {
+        report(refusal('not_found'));
+        return {
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Not found' }),
+        } satisfies RestResult;
+      }
+      if (method === 'DELETE' && opts.approved !== true && !this.#autoApprove) {
+        report(refusal('approval_required'));
+        throw new ApprovalRequiredError({
+          summary: `DELETE ${req.url}`,
+          risky: true,
+          preview: { method, url: req.url },
+        });
+      }
+      reservation = await this.#reserve();
+      reservedAt = reservation?.at;
+      const capped = reservation?.refusal ?? null;
+      if (capped) {
+        report(refusal('period_cap'));
+        this.#noteLimit({
+          kind: 'period',
+          cap: 'maxRequests',
+          message: capped.message,
+        });
+        return {
+          status: 429,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: capped.message,
+            code: 'app_limit',
+            cap: 'maxRequests',
+            limit: capped.limit,
+            current: capped.used,
+            requested: 1,
+            resetsAt: capped.resetsAt,
+          }),
+        } satisfies RestResult;
+      }
+      const { meter, ...r } = await this.onApp<RestResult>(principal, 'rest', {
+        ...req,
+        method,
+      });
+      const finalMeter = limitBody(r)
+        ? refusal('app_limit')
+        : r.status === 404
+          ? refusal('not_found')
+          : (meter ?? this.#unmetered(r, refusal));
+      report(finalMeter);
+      served = !finalMeter.refused && !finalMeter.limited;
+      if (finalMeter.refused === 'rate_limited')
+        this.#noteLimit({
+          kind: 'route',
+          message:
+            'Requests to your app are over the rate limit, so some were refused. They can try again shortly.',
+        });
+      else this.#noteCapBody(r);
+      if (method !== 'GET' && method !== 'HEAD' && r.status < 400)
+        this.emit('records', { model: restModelFor(this.def, req.url) });
+      return r;
+    } catch (e) {
+      // A call that threw before core answered: counted once, with a reason.
+      report(refusal('error'));
+      throw e;
+    } finally {
+      // The period cap's slot: kept only by a request that was served.
+      try {
+        if (served) reservation?.commit();
+        else reservation?.release();
+      } catch {
+        // The cap never fails a request.
+      }
     }
-    if (method !== 'GET' && method !== 'HEAD' && r.status < 400)
-      this.emit('records', { model: null });
-    return r;
+  }
+
+  /** Reserve a slot under the period cap; a failed lookup admits. */
+  async #reserve() {
+    if (!this.#requestCap) return null;
+    try {
+      return await this.#requestCap();
+    } catch {
+      return null;
+    }
+  }
+
+  /** A response the worker returned with no meter event (a cap refusal, a 404 inside). */
+  #unmetered(
+    r: RestResult,
+    refusal: (refused: string) => RestMeter,
+  ): RestMeter {
+    if (limitBody(r)) return refusal('app_limit');
+    return refusal(r.status === 404 ? 'not_found' : 'unmetered');
+  }
+
+  /** An app cap's refusal inside a REST response tells the owner. */
+  #noteCapBody(r: RestResult) {
+    const body = limitBody(r);
+    if (body)
+      this.#noteLimit({
+        kind: 'cap',
+        message: body.error,
+        ...(body.cap ? { cap: body.cap } : {}),
+      });
+  }
+
+  /** Tell whoever listens (`'limit'`); never throws into the request. */
+  #noteLimit(notice: LimitNotice) {
+    try {
+      this.emit('limit', notice);
+    } catch {
+      // A listener never fails a request.
+    }
   }
 
   describe() {
@@ -4238,4 +4451,23 @@ function isDeadlockError(error: unknown): boolean {
   for (let i = 0; e && i < 6; i++, e = e.cause as typeof e)
     if (e.code === '40P01') return true;
   return false;
+}
+
+/** The cap refusal a worker REST response carries (`code: 'app_limit'`), else null. */
+function limitBody(r: RestResult): { error: string; cap?: string } | null {
+  if (r.status !== 403 && r.status !== 429) return null;
+  try {
+    const b = JSON.parse(r.body) as {
+      code?: unknown;
+      error?: unknown;
+      cap?: unknown;
+    };
+    if (b?.code !== 'app_limit' || typeof b.error !== 'string') return null;
+    return {
+      error: b.error,
+      ...(typeof b.cap === 'string' ? { cap: b.cap } : {}),
+    };
+  } catch {
+    return null;
+  }
 }

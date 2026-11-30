@@ -3409,6 +3409,27 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:GuestModelConfig",
+    "issue": 5197,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantGuestGrant",
+      "@happyvertical/smrt-app-shell:ModelAccessGrant"
+    ],
+    "reason": "Shell-side metadata for per-model public guest access (#5197): the user-app model's creation stamp and owner-selected allowedFields for public submissions. TenantGuestGrant in smrt-users stores only tenantId and permissionSlug (no model creation stamp or field allow-list), and ModelAccessGrant stores one row per staff action without guest submission field lists or guest-grant coupling."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:ModelAccessGrant",
+    "issue": 5197,
+    "nearest": [
+      "@happyvertical/smrt-users:ResourceGrant",
+      "@happyvertical/smrt-users:Permission",
+      "@happyvertical/smrt-app-shell:Approval"
+    ],
+    "reason": "The owner's per-model staff access (#5197): one row per model and slug the owner has granted to staff. ResourceGrant and Permission are core users-package grants to a user or role over a resource and cannot express the shell's own per-model slugs read from the app definition; this table is written only by owner-only statics and read to build the staff principal, with no generated surface."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-app-shell:ReceiveLink",
     "issue": 5638,
     "nearest": [
@@ -3416,6 +3437,17 @@
       "@happyvertical/smrt-app-shell:Approval"
     ],
     "reason": "The tenant's one owner-minted link token for the CLI's receive (#5638): the hash of its secret, scope, expiry and spent time, one row per tenant so a mint revokes the last. Approval records an owner decision on a pending action and is consumed by the shell's own executor, not presented by an outside client as a credential; AppImport tracks a workbook import and has no credential, expiry or single-use state."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:TenantAllowedOrigin",
+    "issue": 5197,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantIntegration",
+      "@happyvertical/smrt-app-shell:ModelAccessGrant",
+      "@happyvertical/smrt-users:Tenant"
+    ],
+    "reason": "Exact allow-listed cross-site origins per tenant for session-less guest record requests (#5197). Tenant and TenantIntegration belong to smrt-users identity/integration configuration rather than shell CORS policy, and ModelAccessGrant is model-scoped and wiped on model lifecycle transitions whereas allowed origins are tenant-scoped across model changes."
   },
   {
     "kind": "model",
@@ -5961,6 +5993,16 @@
     "kind": "model",
     "name": "@happyvertical/smrt-users:Tenant",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:TenantGuestGrant",
+    "issue": 5196,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantPermissionOverride",
+      "@happyvertical/smrt-users:Tenant"
+    ],
+    "reason": "Guest-only grants are kept off the member permission model (TenantPermissionOverride) so existing member grants stay untouched, a guest grant can never be read as a member allow, and widening the storable kinds later needs no migration of existing overrides."
   },
   {
     "kind": "model",

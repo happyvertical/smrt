@@ -15,6 +15,12 @@ const extraSections = [
       'Choose what runs the assistant: Claude Code, Codex or an API key.',
   },
   {
+    id: 'access',
+    label: 'Staff access',
+    description:
+      'Choose what your staff and public visitors may see or submit, and which external websites may call public forms.',
+  },
+  {
     id: 'inference',
     label: 'Inference (advanced)',
     description:

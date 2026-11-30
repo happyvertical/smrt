@@ -1,7 +1,16 @@
 /** One policy for every schema-change producer and migration consumer (#4925). */
 import type { DatabaseEngine } from '../schema/ddl/types.js';
 import type { SchemaChange } from '../schema/types.js';
-import { isSqliteRebuildPlaceholder } from './sqlite-rebuild.js';
+
+/**
+ * True when `sql` is the differ's "requires table recreation" placeholder —
+ * kept here rather than imported from `sqlite-rebuild.ts` so importing
+ * `change-kinds.ts` does not eagerly load the 45 KiB SQLite rebuild planner
+ * (#5216).
+ */
+export function isSqliteRebuildPlaceholder(sql: string | undefined): boolean {
+  return typeof sql === 'string' && sql.includes('requires table recreation');
+}
 
 export type SchemaChangeEngine = 'postgres' | 'sqlite' | 'duckdb';
 export type SchemaChangeDecision = 'apply' | 'stop' | 'report';

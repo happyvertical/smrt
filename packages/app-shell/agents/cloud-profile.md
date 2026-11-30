@@ -316,7 +316,7 @@ app roles only WITH INHERIT FALSE: `provision(schema)` creates and grants the ro
 no app roles), as before, and startup logs one structured warning
 (`app-shell.database.no-role-isolation`: "no database-level role isolation: set
 `SMRT_APP_SHELL_RUNTIME_DATABASE_URL`") because nothing in the database then
-separates one app from another. User tables carry forced row-level-security policies (#5189, engine.md); guests are still refused.
+separates one app from another. User tables carry forced row-level-security policies (#5189, engine.md); session-less guests (`#5197`, `guest-access.ts`) are admitted ONLY when `cloud`, PostgreSQL, `postgresRls`, `NOSUPERUSER NOBYPASSRLS`, forced RLS on both `shell.db` and `app_<32hex>`, `TENANT_BASE_DOMAIN`, an active subdomain tenant, and no session cookie all hold (ceiling: per-model `read` and no-read-back `create` over `allowedFields`; cross-site `Origin`s must match `tenant_allowed_origins`, never with credentials or session cookies).
 
 An app still in an `app.db` is refused until `migrateOwnAppToPostgres()` (host.ts;
 engine.md "SQLite to PostgreSQL in place") has moved it. v1 decisions:
@@ -420,6 +420,9 @@ owner-minted link token (below). An operator is not a caller here. v1:
 A second way into `POST /api/shell/app/receive`, for the CLI, which has no
 browser session. `src/lib/server/receive-link.ts`, `ReceiveLink` (`receive_links`,
 a tenant-scoped shell table, RLS like the others).
+
+Tenant-scoped shell tables added since: `model_access_grants` (`ModelAccessGrant`, per-model
+staff access, #5197; policy version 3), `guest_model_configs` (`GuestModelConfig`, guest stamp + `allowedFields`, #5197) and `tenant_allowed_origins` (`TenantAllowedOrigin`, per-tenant CORS/CSRF allow-list, #5197; policy version 4).
 
 - **Minted** only by the signed-in owner (`POST /api/shell/app/receive-link`,
   session cookie and same origin; a link token cannot mint one). Hosted profile

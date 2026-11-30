@@ -24,7 +24,8 @@ type DistributiveOmit<T, K extends keyof any> = T extends unknown
 type Call =
   | { id: number; kind: 'open'; opId: number }
   | { id: number; kind: 'q'; opId: number; sql: string; params?: unknown[] }
-  | { id: number; kind: 'x'; opId: number; sql: string };
+  | { id: number; kind: 'x'; opId: number; sql: string }
+  | { id: number; kind: 'c'; opId: number; table: string };
 
 type Reply =
   | { id: number; ok: true; value: unknown }
@@ -193,6 +194,18 @@ export class BrokeredDatabase {
   /** The handle of the running operation (`OperationEndedError` outside one). */
   current(): any {
     return currentOp().handle;
+  }
+
+  /**
+   * Authoritative row count of `table` in this app's schema for `AppCaps`
+   * (`maxRows` / `maxRowsPerModel`), evaluated by the main-thread broker on the
+   * running operation's transaction so create-only guests and restricted staff
+   * cannot undercount rows hidden by SELECT RLS policies (#5197).
+   */
+  countTable(table: string): Promise<number> {
+    const scope = currentOp();
+    if (scope.ended) throw new OperationEndedError();
+    return this.transport.call({ kind: 'c', opId: scope.opId, table });
   }
 
   /**

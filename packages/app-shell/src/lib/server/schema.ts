@@ -67,6 +67,9 @@ export const TENANT_SCOPED_TABLES = [
   'assistant_messages',
   'change_cards',
   'receive_links',
+  'model_access_grants',
+  'guest_model_configs',
+  'tenant_allowed_origins',
 ] as const;
 
 /**

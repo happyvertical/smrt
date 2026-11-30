@@ -167,6 +167,7 @@ import {
   manifestFieldDiffers,
   mergeManifestField,
 } from './registry/manifest-field-merge.js';
+import { resolveDeclaredConstructorName } from './registry/minified-name';
 import {
   findClass as _findClass,
   findClassesByName as _findClassesByName,
@@ -5330,8 +5331,9 @@ export function smrt(config: SmartObjectConfig = {}) {
           // `classnameToTablename` would yield a garbled identifier —
           // route through the registered class's actual `schema.tableName`
           // when present.
-          const itemClassName = itemClass.name;
           const itemReg = ObjectRegistry.getClassByConstructor(itemClass);
+          const itemClassName =
+            itemReg?.name ?? resolveDeclaredConstructorName(itemClass, {}).name;
           const itemQualified = itemReg?.qualifiedName ?? itemClassName;
           const stiBase = ObjectRegistry.getSTIBase(itemQualified);
 
@@ -5358,9 +5360,16 @@ export function smrt(config: SmartObjectConfig = {}) {
           ? tableName
           : ObjectRegistry.getClassByConstructor(itemClass)?.schema
               ?.tableName || tableName;
-        // `replaceParent` is the collection's own declaration about a
-        // same-named parent collection; it says nothing about the item (#5143).
-        const { replaceParent: _collectionChoice, ...itemConfig } = config;
+        // `replaceParent`, `name`, and `_manifestKey` / `_manifest` are the
+        // collection's own identity declarations; they must never rename or
+        // re-key the paired item model (#5143, #5216).
+        const {
+          replaceParent: _collectionChoice,
+          name: _collectionName,
+          _manifestKey: _collectionManifestKey,
+          _manifest: _collectionManifest,
+          ...itemConfig
+        } = config;
         ObjectRegistry.register(itemClass, {
           ...itemConfig,
           // The collection may belong to a different package. Its config must
@@ -5383,7 +5392,10 @@ export function smrt(config: SmartObjectConfig = {}) {
         // through `unknown` to the concrete collection-constructor shape the
         // registry stores.
         const collectionCtor = ctor as unknown as CollectionConstructor;
-        ObjectRegistry.registerCollection(itemClass.name, collectionCtor);
+        ObjectRegistry.registerCollection(
+          registeredItemClass?.name ?? itemClass.name,
+          collectionCtor,
+        );
         if (registeredItemClass?.qualifiedName) {
           ObjectRegistry.registerCollection(
             registeredItemClass.qualifiedName,
@@ -5398,17 +5410,24 @@ export function smrt(config: SmartObjectConfig = {}) {
 
         // Store collection class name -> tableName mapping for getTableName lookups
         // This enables ObjectRegistry.getTableName('CollectionClassName') to work
-        ObjectRegistry.setCollectionTableName(ctor.name, tableName);
+        const collectionClassName = resolveDeclaredConstructorName(
+          ctor,
+          config,
+          { isCollection: true },
+        ).name;
+        ObjectRegistry.setCollectionTableName(collectionClassName, tableName);
       }
     } else {
       // Handle SmrtObject registration (existing behavior)
+      const declaredIdentity = resolveDeclaredConstructorName(ctor, config);
+      const declaredName = declaredIdentity.name;
       let tableName = config.tableName;
 
       if (!tableName && config.replaceParent === true) {
         // A declared replacement stores rows in the table of the same-named
         // class it extends (#5143); a name derived from this class could
         // differ from a parent's explicit one.
-        const ownName = config.name ?? ctor.name;
+        const ownName = declaredName;
         for (
           let proto = Object.getPrototypeOf(ctor);
           typeof proto === 'function' && proto !== Function.prototype;
@@ -5435,13 +5454,14 @@ export function smrt(config: SmartObjectConfig = {}) {
           config.packageName ??
           getPackageName(ctor as unknown as SmrtObjectConstructor, true) ??
           undefined;
-        const ownQualifiedKey = ownPackage
-          ? createQualifiedName(ownPackage, ctor.name)
-          : undefined;
+        const ownQualifiedKey =
+          ownPackage && declaredName
+            ? createQualifiedName(ownPackage, declaredName)
+            : undefined;
         const lookedUp = discoverCachedManifestSync(
           ownQualifiedKey && getClasses().has(ownQualifiedKey)
             ? ownQualifiedKey
-            : ctor.name,
+            : declaredName,
         );
         // Another package's same-named entry (its manifest loaded before its
         // classes register) is not this class's table unless it describes
@@ -5466,8 +5486,13 @@ export function smrt(config: SmartObjectConfig = {}) {
             !isOwnStiBase(ctor) &&
             !extendsStiClass(ctor));
         const manifestEntry = keepForeignEntry ? lookedUp : undefined;
-        if (manifestEntry?.decoratorConfig?.tableName) {
-          tableName = manifestEntry.decoratorConfig.tableName;
+        if (
+          manifestEntry?.decoratorConfig?.tableName ||
+          manifestEntry?.schema?.tableName
+        ) {
+          tableName =
+            manifestEntry.decoratorConfig?.tableName ??
+            manifestEntry.schema?.tableName;
         } else if (config.replaceParent === true) {
           // A declared replacement whose parent has not registered yet takes
           // that parent's table when it does (#5143); a name derived here
@@ -5489,7 +5514,12 @@ export function smrt(config: SmartObjectConfig = {}) {
           let proto = Object.getPrototypeOf(ctor);
           let stiBaseName: string | null = null;
 
-          while (proto?.name && proto.name !== 'SmrtObject') {
+          while (
+            typeof proto === 'function' &&
+            proto !== Function.prototype &&
+            !Object.hasOwn(proto, Symbol.for('smrt.frameworkBase')) &&
+            proto.name !== 'SmrtObject'
+          ) {
             // R5-canon: walk via constructor identity (qualified name
             // from registration) rather than `proto.name`, so a
             // colliding simple name in another package can't yield the
@@ -5498,8 +5528,12 @@ export function smrt(config: SmartObjectConfig = {}) {
             const protoReg = ObjectRegistry.getClassByConstructor(
               proto as SmrtObjectConstructor,
             );
-            const protoKey = protoReg?.qualifiedName ?? proto.name;
-            if (ObjectRegistry.getTableStrategy(protoKey) === 'sti') {
+            const protoKey =
+              protoReg?.qualifiedName ?? protoReg?.name ?? proto.name;
+            if (
+              protoKey &&
+              ObjectRegistry.getTableStrategy(protoKey) === 'sti'
+            ) {
               stiBaseName = ObjectRegistry.getSTIBase(protoKey);
               break;
             }
@@ -5516,7 +5550,7 @@ export function smrt(config: SmartObjectConfig = {}) {
               classnameToTablename(baseReg?.name ?? stiBaseName);
           } else {
             // This is the actual STI base - use its own table name
-            tableName = classnameToTablename(ctor.name);
+            tableName = classnameToTablename(declaredName);
           }
         } else {
           // Fallback: Check if any parent uses STI (implicit STI inheritance)
@@ -5524,7 +5558,12 @@ export function smrt(config: SmartObjectConfig = {}) {
           let proto = Object.getPrototypeOf(ctor);
           let stiBaseName: string | null = null;
 
-          while (proto?.name && proto.name !== 'SmrtObject') {
+          while (
+            typeof proto === 'function' &&
+            proto !== Function.prototype &&
+            !Object.hasOwn(proto, Symbol.for('smrt.frameworkBase')) &&
+            proto.name !== 'SmrtObject'
+          ) {
             // Use getTableStrategy() to properly detect inherited STI strategy.
             // R5-canon: walk via constructor identity (qualified name
             // from registration) rather than `proto.name`, so a
@@ -5534,8 +5573,12 @@ export function smrt(config: SmartObjectConfig = {}) {
             const protoReg = ObjectRegistry.getClassByConstructor(
               proto as SmrtObjectConstructor,
             );
-            const protoKey = protoReg?.qualifiedName ?? proto.name;
-            if (ObjectRegistry.getTableStrategy(protoKey) === 'sti') {
+            const protoKey =
+              protoReg?.qualifiedName ?? protoReg?.name ?? proto.name;
+            if (
+              protoKey &&
+              ObjectRegistry.getTableStrategy(protoKey) === 'sti'
+            ) {
               // Get the actual STI base (may be higher up the chain)
               stiBaseName = ObjectRegistry.getSTIBase(protoKey);
               break;
@@ -5552,7 +5595,7 @@ export function smrt(config: SmartObjectConfig = {}) {
               classnameToTablename(baseReg?.name ?? stiBaseName);
           } else {
             // CTI: Use own table name
-            tableName = classnameToTablename(ctor.name);
+            tableName = classnameToTablename(declaredName);
           }
         }
       }
@@ -5562,6 +5605,11 @@ export function smrt(config: SmartObjectConfig = {}) {
       // expects.
       ObjectRegistry.register(ctor as unknown as typeof SmrtObject, {
         ...config,
+        ...(declaredIdentity.disambiguated &&
+        !config.name &&
+        declaredName !== ctor.name
+          ? { name: declaredName }
+          : {}),
         tableName,
       });
 
@@ -5571,12 +5619,13 @@ export function smrt(config: SmartObjectConfig = {}) {
       // never overrides a hand-rolled accessor of the same name. The decorator
       // target's abstract constructor type does not surface `.prototype`
       // structurally, so it is passed through a documented prototype view.
+      const registeredSelf = ObjectRegistry.getClassByConstructor(
+        ctor as unknown as SmrtObjectConstructor,
+      );
       applyOneToManyChildAccessors(
         ctor as unknown as { prototype?: unknown },
         ObjectRegistry.getRelationships(
-          ObjectRegistry.getClassByConstructor(
-            ctor as unknown as SmrtObjectConstructor,
-          )?.qualifiedName ?? ctor.name,
+          registeredSelf?.qualifiedName ?? registeredSelf?.name ?? declaredName,
         ),
       );
     }

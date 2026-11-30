@@ -770,6 +770,15 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     );
   }
 
+  private resolveItemEmbeddingConfig() {
+    return (
+      ObjectRegistry.resolveEmbeddingConfig(
+        this.getResolvedItemQualifiedName(),
+      ) ??
+      ObjectRegistry.resolveEmbeddingConfig(this.getResolvedItemClassName())
+    );
+  }
+
   /**
    * Discriminators visible through this STI class, including its descendants,
    * each with every stored name equivalent to it (previous and replaced
@@ -2919,7 +2928,8 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     ) => SmrtCollection<SmrtObject>);
     if (this.constructor !== SmrtCollection && collectionCtor._itemClass) {
       const itemClass = collectionCtor._itemClass;
-      const registeredItem = ObjectRegistry.getClassByConstructor(itemClass);
+      const registeredItem =
+        ObjectRegistry.getEffectiveClassByConstructor(itemClass);
       const itemClassName =
         registeredItem?.qualifiedName ?? registeredItem?.name ?? itemClass.name;
       ObjectRegistry.registerCollection(itemClassName, collectionCtor);
@@ -4500,7 +4510,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     if (!className || className === null || className === undefined) {
       const { DatabaseError } = await import('./errors.js');
       throw DatabaseError.missingDiscriminator(
-        this._itemClass.name,
+        this.getResolvedItemClassName(),
         typeof options?.id === 'string' ? options.id : undefined,
       );
     }
@@ -5388,15 +5398,16 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     await this.ensureStorageReady();
 
     // Execute beforeQuery interceptors (e.g., tenant raw SQL policy)
+    const itemClassName = this.getResolvedItemClassName();
     const interceptorContext = createInterceptorContext(
-      this._itemClass.name,
+      itemClassName,
       'query',
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
     );
     const interceptedQuery = await GlobalInterceptors.executeBeforeQuery(
-      this._itemClass.name,
+      itemClassName,
       { sql, params, allowRawOnTenantScoped: options.allowRawOnTenantScoped },
       interceptorContext,
     );
@@ -5435,7 +5446,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
 
     // Execute afterQuery interceptors
     return await GlobalInterceptors.executeAfterQuery(
-      this._itemClass.name,
+      itemClassName,
       instances,
       interceptorContext,
     );
@@ -5719,7 +5730,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       ['owner_class', 'owner_id', 'scope', 'key', 'version'],
       {
         id,
-        owner_class: this._itemClass.name,
+        owner_class: this.getResolvedItemClassName(),
         owner_id: this.resolveCollectionMemoryOwnerId(),
         scope: options.scope,
         key: options.key,
@@ -5764,6 +5775,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       throw new Error('Database not initialized. Call initialize() first.');
     }
 
+    const ownerClass = this.getResolvedItemClassName();
     const ownerId = this.resolveCollectionMemoryOwnerId();
 
     // Use single() with template literals for custom SQL query.
@@ -5773,7 +5785,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       result = await this.systemDb.single`
         SELECT value, confidence
         FROM _smrt_contexts
-        WHERE owner_class = ${this._itemClass.name}
+        WHERE owner_class = ${ownerClass}
           AND owner_id = ${ownerId}
           AND scope = ${options.scope}
           AND key = ${options.key}
@@ -5785,7 +5797,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       result = await this.systemDb.single`
         SELECT value, confidence
         FROM _smrt_contexts
-        WHERE owner_class = ${this._itemClass.name}
+        WHERE owner_class = ${ownerClass}
           AND owner_id = ${ownerId}
           AND scope = ${options.scope}
           AND key = ${options.key}
@@ -5803,7 +5815,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         return JSON.parse(result.value as string);
       } catch (error) {
         logger.warn('Skipping corrupted _smrt_contexts value in recall()', {
-          ownerClass: this._itemClass.name,
+          ownerClass,
           scope: options.scope,
           key: options.key,
           error: error instanceof Error ? error.message : String(error),
@@ -5858,6 +5870,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       throw new Error('Database not initialized. Call initialize() first.');
     }
 
+    const ownerClass = this.getResolvedItemClassName();
     const results = new Map<string, unknown>();
 
     let query = `
@@ -5866,7 +5879,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       WHERE owner_class = ? AND owner_id = ?
     `;
     const params: unknown[] = [
-      this._itemClass.name,
+      ownerClass,
       this.resolveCollectionMemoryOwnerId(),
     ];
 
@@ -5895,7 +5908,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         results.set(row.key, JSON.parse(row.value));
       } catch (error) {
         logger.warn('Skipping corrupted _smrt_contexts value in recallAll()', {
-          ownerClass: this._itemClass.name,
+          ownerClass,
           scope: options.scope,
           key: row.key,
           error: error instanceof Error ? error.message : String(error),
@@ -5930,7 +5943,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     await this.systemDb.query(
       `DELETE FROM _smrt_contexts
        WHERE owner_class = ? AND owner_id = ? AND scope = ? AND key = ?`,
-      this._itemClass.name,
+      this.getResolvedItemClassName(),
       this.resolveCollectionMemoryOwnerId(),
       options.scope,
       options.key,
@@ -5966,7 +5979,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       WHERE owner_class = ? AND owner_id = ?
     `;
     const params: unknown[] = [
-      this._itemClass.name,
+      this.getResolvedItemClassName(),
       this.resolveCollectionMemoryOwnerId(),
     ];
 
@@ -6036,13 +6049,12 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { field, limit = 10, minSimilarity = 0, where } = options;
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
       throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}. ` +
+        `No embedding configuration found for ${itemClassName}. ` +
           `Add embeddings config to @smrt() decorator.`,
       );
     }
@@ -6059,7 +6071,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const searchableFields = getSearchableEmbeddingFields(embeddingConfig);
     if (!searchableFields.includes(searchField)) {
       throw new Error(
-        `Field '${searchField}' is not configured for embeddings on ${this._itemClass.name}. ` +
+        `Field '${searchField}' is not configured for embeddings on ${itemClassName}. ` +
           `Available fields: ${searchableFields.join(', ')}`,
       );
     }
@@ -6168,19 +6180,20 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     | { available: true; matches: Array<{ id: string; similarity: number }> }
     | { available: false; error: EmbeddingUnavailableError }
   > {
-    const config = ObjectRegistry.resolveEmbeddingConfig(this._itemClass.name);
+    const itemClassName = this.getResolvedItemClassName();
+    const config = this.resolveItemEmbeddingConfig();
     if (!config) {
       return {
         available: false,
         error: new EmbeddingUnavailableError(
-          `No embedding configuration found for ${this._itemClass.name}.`,
+          `No embedding configuration found for ${itemClassName}.`,
         ),
       };
     }
     const field = options.field || config.fields[0];
     if (!getSearchableEmbeddingFields(config).includes(field)) {
       throw new Error(
-        `Field '${field}' is not configured for embeddings on ${this._itemClass.name}.`,
+        `Field '${field}' is not configured for embeddings on ${itemClassName}.`,
       );
     }
     const provider = new EmbeddingProvider(
@@ -6261,16 +6274,14 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { sql: whereSql, values: whereValues } = buildWhere(
       this.convertWhereKeys(scopedWhere || {}),
     );
-    const config = ObjectRegistry.resolveEmbeddingConfig(this._itemClass.name);
+    const config = this.resolveItemEmbeddingConfig();
     if (!config) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
     const field = options.field || config.fields[0];
     if (!getSearchableEmbeddingFields(config).includes(field)) {
       throw new Error(
-        `Field '${field}' is not configured for embeddings on ${this._itemClass.name}.`,
+        `Field '${field}' is not configured for embeddings on ${itemClassName}.`,
       );
     }
     const provider = new EmbeddingProvider(
@@ -6286,7 +6297,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     if (limit === 0) return [];
     const scored = await EmbeddingStorage.searchSimilarBatched(
       this.systemDb,
-      this._itemClass.name,
+      itemClassName,
       embedding,
       {
         field,
@@ -6379,14 +6390,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
 
     // Determine which field to use
@@ -6407,7 +6415,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
 
     const storedEmbedding = await EmbeddingStorage.get(
       this.systemDb,
-      this._itemClass.name,
+      itemClassName,
       sourceObject.id as string,
       searchField,
       model,
@@ -6465,14 +6473,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { field, limit = 10, minSimilarity = 0, where } = options;
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
 
     // Refuse a filter before ranking: the early returns below (no candidates,
@@ -6509,7 +6514,6 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     // scoped, bypass/system context — or with exactly the injected tenant
     // predicate, or beforeList throws for `mode: 'required'` without
     // context), then restrict the candidate id set BEFORE ranking.
-    const itemClassName = this.getResolvedItemClassName();
     const tenantPrefilterContext = createInterceptorContext(
       itemClassName,
       'list',
@@ -6553,7 +6557,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     // Use unified search method (delegates to native or in-memory)
     const scored = await EmbeddingStorage.searchSimilar(
       this.systemDb,
-      this._itemClass.name,
+      itemClassName,
       embedding,
       {
         field: searchField,
@@ -6637,14 +6641,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const { batchSize = 50, onProgress } = options;
 
     // Get embedding config
-    const embeddingConfig = ObjectRegistry.resolveEmbeddingConfig(
-      this._itemClass.name,
-    );
+    const itemClassName = this.getResolvedItemClassName();
+    const embeddingConfig = this.resolveItemEmbeddingConfig();
 
     if (!embeddingConfig) {
-      throw new Error(
-        `No embedding configuration found for ${this._itemClass.name}.`,
-      );
+      throw new Error(`No embedding configuration found for ${itemClassName}.`);
     }
 
     // Count total objects

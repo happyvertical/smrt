@@ -111,10 +111,27 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { RunOnceClaimError } from './errors.js';
-import { stableStringify } from './knowledge-graph.js';
 import { RUN_ONCE_CLAIMS_TABLE } from './system/schema.js';
 
 export { RUN_ONCE_CLAIMS_TABLE };
+
+function sortRunOnceJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortRunOnceJsonValue);
+  if (value && typeof value === 'object') {
+    const sorted: Record<string, unknown> = Object.create(null);
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      sorted[key] = sortRunOnceJsonValue(
+        (value as Record<string, unknown>)[key],
+      );
+    }
+    return sorted;
+  }
+  return value;
+}
+
+function stableStringify(value: unknown): string {
+  return JSON.stringify(sortRunOnceJsonValue(value));
+}
 
 /** Input identifying one submission for {@link runOnce}. */
 export interface RunOnceParams {

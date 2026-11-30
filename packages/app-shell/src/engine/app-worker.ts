@@ -130,6 +130,17 @@ if (!isMainThread && workerData?.appWorker) {
       // Every call names its caller: no principal, a malformed one or one of
       // another tenant is refused before the runtime is touched.
       const caller = readPrincipal(principal, tenantId);
+      if (caller.kind === 'guest' && (!database || database.kind === 'sqlite'))
+        throw new PermissionDeniedError(
+          'guests require PostgreSQL row-level security',
+        );
+      if (
+        caller.expectedVersion !== undefined &&
+        version !== caller.expectedVersion
+      )
+        throw new PermissionDeniedError(
+          'permission denied: app version changed before operation ran',
+        );
       authorizeOp(rt.def, caller, op as WorkerOp, args);
       reply = {
         id,

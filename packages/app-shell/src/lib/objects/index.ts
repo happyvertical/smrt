@@ -17,4 +17,16 @@ export {
 } from './AssistantThread.ts';
 export { ChangeBatch, ChangeBatchCollection } from './ChangeBatch.ts';
 export { ChangeCard, ChangeCardCollection } from './ChangeCard.ts';
+export {
+  GuestModelConfig,
+  GuestModelConfigCollection,
+} from './GuestModelConfig.ts';
+export {
+  ModelAccessGrant,
+  ModelAccessGrantCollection,
+} from './ModelAccessGrant.ts';
 export { ReceiveLink, ReceiveLinkCollection } from './ReceiveLink.ts';
+export {
+  TenantAllowedOrigin,
+  TenantAllowedOriginCollection,
+} from './TenantAllowedOrigin.ts';

@@ -175,6 +175,10 @@ export type {
 } from './config';
 // Global configuration (callable function)
 export { config } from './config';
+export {
+  publishArtifactFiles,
+  publishAtomicArtifact,
+} from './consumer-plugin/artifact-publication.js';
 // Which STI subtypes a create through a base may select on a transport.
 export {
   assertCreateTargetSurface,
@@ -276,6 +280,10 @@ export {
 // Dispatch system (inter-agent communication)
 export * from './dispatch/index';
 export {
+  isEffectivelySensitiveClass,
+  isRuntimeModelClass,
+} from './effective-sensitivity';
+export {
   isEmbeddedDatabase,
   isPostgresDatabase,
   usesEmbeddedRevisionFallback,
@@ -303,6 +311,49 @@ export {
 // Code generators (tree-shakeable)
 export * from './generators/index';
 export { toProviderToolSchema } from './generators/provider-tool-schema.js';
+export {
+  clientKeyFor,
+  createGuestCreateLimiter,
+  defineGuestCreate,
+  type ExecuteGuestCreateInput,
+  executeGuestCreate,
+  type GuestCreateAudit,
+  GuestCreateBodyError,
+  type GuestCreateConfig,
+  type GuestCreateDb,
+  type GuestCreateLimiter,
+  type GuestCreateLimiterOptions,
+  type GuestCreateResult,
+  guestRowDefaults,
+  normalizeClientIdentity,
+  projectGuestBody,
+  type ResolvedGuestCreateConfig,
+} from './guest-create';
+export {
+  createGuestRequestPrincipal,
+  GUEST_CALLER_KIND,
+  GUEST_KIND_OPERATIONS,
+  GUEST_MAX_LIST_LIMIT,
+  type GuestPermissionKind,
+  type GuestRequestPrincipal,
+  type GuestRouteModel,
+  guestOperationKind,
+  guestPrincipalOf,
+  isGuestAllowedOnRoute,
+  isGuestLocals,
+  isGuestOperationAllowed,
+} from './guest-request';
+export {
+  createGuestRuntime,
+  type GuestCreateAdmission,
+  type GuestReadLimiterOptions,
+  type GuestRuntime,
+  type GuestRuntimeOptions,
+  guestCreateAdmission,
+  guestReadThrottle,
+  type HandleGuestCreateInput,
+  handleGuestCreate,
+} from './guest-runtime';
 export { type HierarchyView, SmrtHierarchical } from './hierarchical';
 // Inference tiers and the binding resolver seam (#4750). Browser-safe; keep
 // this list identical in index.ts and browser.ts.
@@ -464,7 +515,49 @@ export {
   SmrtJunction,
   SmrtJunctionBase,
 } from './junction';
-export * from './knowledge';
+export type {
+  BuildDomainKnowledgeOptions,
+  KnowledgeGraphEdge,
+  KnowledgeGraphEdgeType,
+  KnowledgeGraphFreshnessIssue,
+  KnowledgeGraphInput,
+  KnowledgeGraphObjectNode,
+  KnowledgeGraphPackageNode,
+  PackageJsonLike,
+  ScopedPackageDirectory,
+  SmrtKnowledgeGraph,
+} from './knowledge';
+// Build-time knowledge helpers stay synchronous without pulling
+// `@happyvertical/smrt-scanner/knowledge` and `knowledge.js` into every
+// runtime `import '@happyvertical/smrt-core'` (#5216).
+export const MODULE_DOC_HASH_PREFIX = 'moduleDoc:';
+export const AGENT_SURFACE_HASH_PREFIX = 'agentSurface:';
+function loadKnowledgeModule(): typeof import('./knowledge') {
+  return createRequire(import.meta.url)(
+    '@happyvertical/smrt-core/knowledge',
+  ) as typeof import('./knowledge');
+}
+export const buildDomainKnowledgeManifest: typeof import('./knowledge').buildDomainKnowledgeManifest =
+  (...args) => loadKnowledgeModule().buildDomainKnowledgeManifest(...args);
+export const buildKnowledgeGraph: typeof import('./knowledge').buildKnowledgeGraph =
+  (...args) => loadKnowledgeModule().buildKnowledgeGraph(...args);
+export const checkKnowledgeGraphFreshness: typeof import('./knowledge').checkKnowledgeGraphFreshness =
+  (...args) => loadKnowledgeModule().checkKnowledgeGraphFreshness(...args);
+export const discoverKnowledgeArtifactPaths: typeof import('./knowledge').discoverKnowledgeArtifactPaths =
+  (...args) => loadKnowledgeModule().discoverKnowledgeArtifactPaths(...args);
+export const discoverScopedPackageDirectories: typeof import('./knowledge').discoverScopedPackageDirectories =
+  (...args) => loadKnowledgeModule().discoverScopedPackageDirectories(...args);
+export const readAgentModuleDocs: typeof import('./knowledge').readAgentModuleDocs =
+  (...args) => loadKnowledgeModule().readAgentModuleDocs(...args);
+export const readPackageAgentDoc: typeof import('./knowledge').readPackageAgentDoc =
+  (...args) => loadKnowledgeModule().readPackageAgentDoc(...args);
+export const resolveAgentModuleDocPaths: typeof import('./knowledge').resolveAgentModuleDocPaths =
+  (...args) => loadKnowledgeModule().resolveAgentModuleDocPaths(...args);
+export const resolveFileKnowledgeConfig: typeof import('./knowledge').resolveFileKnowledgeConfig =
+  (...args) => loadKnowledgeModule().resolveFileKnowledgeConfig(...args);
+export const stableStringify: typeof import('./knowledge').stableStringify = (
+  ...args
+) => loadKnowledgeModule().stableStringify(...args);
 // Lazy / execute-time config resolvers (for agent_config and similar
 // snapshot-prone payloads — see issue #1161)
 export type {
@@ -579,6 +672,7 @@ export {
 } from './polymorphic-association';
 export {
   applyPostgresPermissions,
+  isRlsBypassingRole,
   type PostgresPermissionContract,
   type PostgresPermissionDiagnostic,
   type PostgresPermissionPlan,
@@ -847,11 +941,11 @@ export {
   resolveAnonymousTenantReadScope,
   scopeTenantReadOptions,
 } from './tenant-read-scope';
-// Testing utilities (for test setup only)
-export {
-  getTestDatabase,
-  type TestDatabaseOptions,
-} from './testing/database';
+// Testing utilities (for test setup only; loaded lazily on call, #5216)
+export type { TestDatabaseOptions } from './testing/database';
+export const getTestDatabase: typeof import('./testing/database').getTestDatabase =
+  async (options) =>
+    (await import('./testing/database.js')).getTestDatabase(options);
 // Identifier arguments of generated tools are checked before use.
 export {
   identifierArgument,
