@@ -277,6 +277,7 @@ export function shellFileWanted(rel) {
     rel === 'tools/start-entry.js' ||
     rel === 'tools/embed-entry.js' ||
     rel === 'tools/operator-entry.js' ||
+    rel === 'tools/migrate-entry.js' ||
     rel.startsWith('src/') ||
     rel.startsWith('static/')
   );
