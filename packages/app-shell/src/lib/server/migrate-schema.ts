@@ -55,7 +55,7 @@ const USAGE = `usage: smrt-app-shell ${MIGRATE_SCHEMA_COMMAND} [--json]
 
 Migrates the hosted shell's complete schema (the shell's own tables and every
 package it uses: users, tenancy, profiles, features, subscriptions, secrets,
-preferences, inference, jobs and the framework's system tables) and records
+preferences, prompts, inference, jobs and the framework's system tables) and records
 this build's schema stamp, the one the server's startup check compares.
 Hosted (cloud) profile only. Reads DATABASE_URL, which must be the admin/owner
 login on a DIRECT connection (not a transaction pooler: the migration holds a
