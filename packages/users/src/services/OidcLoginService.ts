@@ -968,6 +968,24 @@ export class OidcLoginService {
     const session = await sessions.findValidSession(sessionId);
     if (!session?.isStepUpEligible()) throw new OidcLinkError();
     const userId = session.userId;
+    // The person must still be recently authenticated when the link finishes,
+    // not only when it started.
+    try {
+      requireRecentAuthentication(
+        {
+          sessionId,
+          user: { id: userId } as User,
+          reauthenticatedAt: session.getReauthenticatedAt(),
+        },
+        {
+          expectedSessionId: sessionId,
+          maxAgeSeconds: this.stepUpWindowSeconds,
+          now: this.now,
+        },
+      );
+    } catch {
+      throw new OidcLinkError();
+    }
     const callbackState =
       (input.callbackUrl instanceof URL
         ? input.callbackUrl
@@ -1013,23 +1031,13 @@ export class OidcLoginService {
       throw new OidcLinkError();
     }
 
+    // Cheap early refusal, read sequentially (one statement at a time on a
+    // handle). The binding transaction repeats both checks under its locks.
     const identities = await OidcIdentityCollection.create(this.classOptions);
-    const [exact, held] = await withSystemContext(() =>
-      Promise.all([
-        identities.findBySubject(claims.iss, claims.sub),
-        identities.findByProfile(user.profileId),
-      ]),
+    const exact = await withSystemContext(() =>
+      identities.findBySubject(claims.iss, claims.sub),
     );
     if (exact && exact.profileId !== user.profileId) throw new OidcLinkError();
-    if (
-      !exact &&
-      held.some(
-        (identity) =>
-          identity.issuer === claims.iss && identity.subject !== claims.sub,
-      )
-    ) {
-      throw new OidcLinkError();
-    }
 
     try {
       const result = await users.getOrCreateFromOidc(

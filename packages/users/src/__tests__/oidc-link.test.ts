@@ -237,6 +237,18 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
       ).rejects.toBeInstanceOf(StepUpRequiredError);
     });
 
+    it('refuses to finish a link once the sign-in is no longer recent', async () => {
+      const sessionId = await session();
+      const { callback } = await startLink(sessionId);
+      // Inside the intent's 10 minutes but past the 5-minute authentication window.
+      clockOffsetMs = 6 * 60_000;
+      const before = await snapshot(db);
+      await expect(
+        service.completeLink({ sessionId, callbackUrl: callback }),
+      ).rejects.toBeInstanceOf(OidcLinkError);
+      expect(await snapshot(db)).toEqual(before);
+    });
+
     it('refuses a callback with no intent, and writes nothing', async () => {
       const sessionId = await session();
       const before = await snapshot(db);
