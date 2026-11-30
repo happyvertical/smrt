@@ -39,7 +39,10 @@ file an application's deployment declaration. Guide:
   vendor it: keep it free of regex lookarounds (RE2 consumers) and clean under
   Ajv strict mode. `src/deployment/schema.test.ts` holds its version, presets,
   roles and bindings equal to the constants in `compose-contract.ts` and proves
-  every annotation shape error is refused by both.
+  every annotation shape error is refused by both. Application-level
+  `bindings` (`analytics`, `errors`, `support`: no local stand-in) are
+  declaration entries with `applicationLevel: true`; `composeHostedApp` emits
+  them like the others, with `parameters.envPrefix` when set.
 - `src/deployment/compose-contract.ts`: `validateComposeDeployment()` (stages
   `declare` and `deploy`), the resolved declaration, and the plain-text
   report. Pure and browser-safe: the caller parses YAML. Every rule has an

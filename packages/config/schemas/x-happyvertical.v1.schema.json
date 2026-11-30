@@ -31,6 +31,38 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,30}$"
     },
+    "bindingName": {
+      "description": "A binding name: a lowercase DNS label.",
+      "type": "string",
+      "pattern": "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "applicationBinding": {
+      "description": "A platform service the application uses that has no local stand-in container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/bindingName"
+        },
+        "type": {
+          "description": "The platform service. Bindings with a local container are declared on the service with `binding:` instead.",
+          "enum": [
+            "analytics",
+            "errors",
+            "support"
+          ]
+        },
+        "envPrefix": {
+          "description": "Prefix for the environment variables the binding provides, so two bindings of one type do not collide.",
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        }
+      }
+    },
     "command": {
       "description": "A command in list form, one argument per item. It is run as written, without a shell, so no item may contain `$`: Compose would substitute a variable there.",
       "type": "array",
@@ -65,6 +97,13 @@
           "type": "string",
           "maxLength": 253,
           "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+        },
+        "bindings": {
+          "description": "Platform services with no local stand-in container. Names are unique, also across services that carry `binding:`; that rule is checked by validateComposeDeployment().",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/applicationBinding"
+          }
         },
         "migrate": {
           "description": "How database migrations run before a release starts serving.",
