@@ -48,13 +48,11 @@ const noLock = async () => ({
  */
 const NOT_IN_THE_BUILD: Record<string, string> = {
   '@happyvertical/smrt-app-mcp':
-    'MCP route and token auth helpers; the shell registers none of its models',
+    'smrt_mcp_call_audits: written only through an auditSink, which the shell never passes (src/routes/mcp/+server.ts, src/lib/server/mcp-server.ts)',
   '@happyvertical/smrt-chat':
-    'chat UI and tool-summary helpers; the assistant keeps its own AssistantThread/AssistantMessage tables',
-  '@happyvertical/smrt-prompts':
-    'prompt resolution reads packaged templates; no prompt table is registered by the shell build',
+    'only AssistantTurnRun is used (src/lib/server/assistant/turn.ts), which tracks the turn in the core _smrt_ai_runs tables; no chat_* or agent_sessions table is read or written',
   '@happyvertical/smrt-reports':
-    'report spec parsing and rendering over the app worker; no report table is registered by the shell build',
+    'only runRuntimeReport over the app database is used (src/engine/reports.ts); no runtime_reports or _smrt_report_* table is read or written',
 };
 
 /** The packages with tables among the shell's production dependencies. */
@@ -201,6 +199,26 @@ describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
       expect(build?.packages, `${name} is in the shell build`).toContain(name);
       for (const table of tables)
         expect(have, `${name}: ${table}`).toContain(table);
+    }
+  });
+
+  it('the prompt overrides the shell resolves through the shell database exist (#5767)', async () => {
+    // change-review.ts, import-workflow.ts and assistant/guidance.ts pass the
+    // shell database to resolvePrompt, which reads _smrt_prompt_overrides.
+    await import('./assistant/guidance.ts');
+    await import('./change-review.ts');
+    const { resolvePrompt } = await import('@happyvertical/smrt-prompts');
+    for (const key of [
+      'app-shell.assistant.system',
+      'app-shell.change-review',
+    ]) {
+      await expect(
+        resolvePrompt(key, {
+          db,
+          tenantId: '00000000-0000-4000-8000-000000000001',
+        }),
+        key,
+      ).resolves.toBeDefined();
     }
   });
 

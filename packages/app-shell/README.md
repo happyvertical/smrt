@@ -569,7 +569,7 @@ SMRT_RUNTIME_PROFILE=cloud DATABASE_URL=postgres://<admin login>@<host>/<db> \
   npx smrt-app-shell migrate-schema
 ```
 
-It migrates every package the shell uses (users, tenancy, profiles, features, subscriptions, secrets, preferences, inference, jobs, the shell's own tables and the framework's system tables) with smrt's one migration engine, records this build's schema stamp so the server's startup check passes, and exits 0 (migrated or already current), 1 (refused or failed) or 2 (usage). It is idempotent, needs production dependencies only, writes no files and never prints the connection string. It grants no table rights; see [deploy](agents/deploy.md) "Migrating the hosted schema" for the role requirements.
+It migrates every package the shell uses (users, tenancy, profiles, features, subscriptions, secrets, preferences, prompts, inference, jobs, the shell's own tables and the framework's system tables) with smrt's one migration engine, records this build's schema stamp so the server's startup check passes, and exits 0 (migrated or already current), 1 (refused or failed) or 2 (usage). It is idempotent, needs production dependencies only, writes no files and never prints the connection string. It grants no table rights; see [deploy](agents/deploy.md) "Migrating the hosted schema" for the role requirements.
 
 ## Develop
 
