@@ -1,5 +1,18 @@
 # @happyvertical/smrt-core
 
+## 0.74.3
+
+### Patch Changes
+
+- ### Features
+  
+  - add transaction-affine tenant membership administration (#5766) (users)
+  - existing-only OIDC sign-in, explicit link and unlink for invite-only apps (#5762) (users)
+  - scoped ambient prompt override via withPromptOverrides (#5065) (#5070) (prompts)
+- @happyvertical/smrt-config@0.74.3
+  - @happyvertical/smrt-scanner@0.74.3
+  - @happyvertical/smrt-types@0.74.3
+
 ## 0.74.2
 
 ### Patch Changes
