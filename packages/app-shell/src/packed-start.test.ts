@@ -22,6 +22,7 @@ import {
   spawnSync,
 } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -80,6 +81,7 @@ beforeAll(() => {
     'build/server-start.js',
     'build/embed.js',
     'build/operator.js',
+    'build/migrate.js',
     'bin/smrt-app-shell.mjs',
     'dist/lib/server/shutdown.js',
     'dist/lib/server/embed.d.ts',
@@ -263,4 +265,51 @@ it('runs an operator command through the bin and exits with its code, listening 
   const desktop = run('--tenant', id, '--user', id);
   expect(desktop.status, desktop.stderr).toBe(1);
   expect(desktop.stderr).toContain('hosted-profile operation');
+});
+
+it('runs migrate-schema through the bin from a read-only directory: no startup gate, no files written, no connection string printed (#5767)', () => {
+  // Nothing may be written: the working directory and HOME are read-only.
+  const ro = join(work, 'read-only');
+  mkdirSync(ro);
+  chmodSync(ro, 0o555);
+  const run = (env: Record<string, string>, ...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [join(installed, 'bin/smrt-app-shell.mjs'), 'migrate-schema', ...args],
+      {
+        cwd: ro,
+        env: { ...shellEnv(0), HOME: ro, TMPDIR: ro, ...env },
+        encoding: 'utf8',
+        timeout: 90_000,
+      },
+    );
+  try {
+    // The hosted profile on a database nothing answers on: it fails as
+    // itself, not as the startup gate's DB_MIGRATION_REQUIRED (the gate never
+    // ran), and the password in the URL is nowhere in the output.
+    const hosted = run({
+      SMRT_RUNTIME_PROFILE: 'cloud',
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://admin:hunter2-secret@127.0.0.1:1/prod',
+      SMRT_APP_SHELL_DATA_ROOT: join(ro, 'tenants'),
+    });
+    expect(hosted.status, hosted.stderr).toBe(1);
+    expect(hosted.stderr).toContain('not done:');
+    expect(hosted.stderr).not.toContain('DB_MIGRATION_REQUIRED');
+    for (const text of [hosted.stdout, hosted.stderr]) {
+      expect(text).not.toContain('hunter2-secret');
+      expect(text).not.toContain('admin:');
+    }
+    // The desktop profile has no use for it.
+    const local = run({});
+    expect(local.status, local.stderr).toBe(1);
+    expect(local.stderr).toContain('hosted-profile operation');
+    // Usage.
+    const usage = run({}, '--bogus');
+    expect(usage.status, usage.stderr).toBe(2);
+    expect(usage.stderr).toContain('usage: smrt-app-shell migrate-schema');
+    expect(readdirSync(ro)).toEqual([]);
+  } finally {
+    chmodSync(ro, 0o755);
+  }
 });

@@ -168,3 +168,27 @@ it('installs the method-code entitlement check after the gate, and does not star
   mocks.methodCode.mockRejectedValueOnce(new Error('no feature tables'));
   await expect(init()).rejects.toThrow('no feature tables');
 });
+it('migrate-schema mode skips the startup gate and every start-up step, and only the entry flag turns it on (#5767)', async () => {
+  const flag = Symbol.for('@happyvertical/smrt-app-shell/migrate-only');
+  const slot = globalThis as Record<symbol, unknown>;
+  // Not by environment: a deployment cannot switch the gate off.
+  process.env.SMRT_APP_SHELL_MIGRATE = '1';
+  mocks.imports.mockResolvedValue({});
+  await init();
+  delete process.env.SMRT_APP_SHELL_MIGRATE;
+  expect(mocks.ready).toHaveBeenCalledOnce();
+  mocks.ready.mockClear();
+  mocks.install.mockClear();
+  slot[flag] = true;
+  try {
+    await init();
+  } finally {
+    delete slot[flag];
+  }
+  expect(mocks.ready).not.toHaveBeenCalled();
+  expect(mocks.gate).toHaveBeenCalledTimes(1);
+  expect(mocks.imports).toHaveBeenCalledTimes(1);
+  expect(mocks.install).toHaveBeenCalledWith(undefined, {
+    run: expect.any(Function),
+  });
+});

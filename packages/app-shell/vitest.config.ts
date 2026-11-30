@@ -29,6 +29,7 @@ export default defineConfig({
       'src/engine/store-in-swap.test.ts',
       'src/lib/server/storage-metering-postgres.test.ts',
       'src/lib/server/hosted-inference-postgres.test.ts',
+      'src/lib/server/migrate-schema.postgres.test.ts',
     ],
     setupFiles: [smrtVitestSetupPath],
     testTimeout: 60000,

@@ -560,6 +560,17 @@ runtime needs) when missing, so an empty data directory boots without
 option. Dependency: the first-run schema hook of smrt#4835 is pending; the
 shell will switch to it in `smrt.ts` when it lands.
 
+## Migrating the hosted schema (embedding service)
+
+A service that embeds the hosted shell and is built with `tsc` has no project manifest for `smrt db:migrate`, which also cannot see the shell's transitive packages. Run the shell's own command as a pre-release job, as the admin/owner login on a direct connection:
+
+```sh
+SMRT_RUNTIME_PROFILE=cloud DATABASE_URL=postgres://<admin login>@<host>/<db> \
+  npx smrt-app-shell migrate-schema
+```
+
+It migrates every package the shell uses (users, tenancy, profiles, features, subscriptions, secrets, preferences, inference, jobs, the shell's own tables and the framework's system tables) with smrt's one migration engine, records this build's schema stamp so the server's startup check passes, and exits 0 (migrated or already current), 1 (refused or failed) or 2 (usage). It is idempotent, needs production dependencies only, writes no files and never prints the connection string. It grants no table rights; see [deploy](agents/deploy.md) "Migrating the hosted schema" for the role requirements.
+
 ## Develop
 
 ```

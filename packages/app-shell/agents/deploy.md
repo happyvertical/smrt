@@ -12,6 +12,7 @@ registry instead of running from a checkout. Cloud-profile behaviour
 | `smrt-app-shell` (`bin/smrt-app-shell.mjs`) | Starts the server. Same as `node build`. |
 | `smrt-app-shell migrate-to-postgres --tenant <id> --user <owner id>` | One operator command (`build/operator.js`, #5193): moves a tenant's SQLite app into its PostgreSQL schema as the verified owner, then exits (0 done, 1 refused or the shell did not start, 2 usage). Hosted profile only; [cloud profile](cloud-profile.md). |
 | `smrt-app-shell downgrade-to-sqlite --tenant <id> --user <owner id>` | The way back (`build/operator.js`, #5193): returns the app to its kept SQLite file as the verified owner, only while the hosted app has taken no writes since the migration (refused by name after any write). Same exit codes; [cloud profile](cloud-profile.md). |
+| `smrt-app-shell migrate-schema [--json]` | Migrates the hosted shell's complete schema and exits (`build/migrate.js`, #5767; [Migrating the hosted schema](#migrating-the-hosted-schema)). 0 migrated or already current, 1 refused or failed, 2 usage. Hosted profile only. |
 | `@happyvertical/smrt-app-shell/start` | `build/index.js`, importable as a start entry (importing it starts listening). |
 | `build/` | The SvelteKit adapter-node output (`build/index.js` raises `BODY_SIZE_LIMIT`, then imports `server-start.js`). Published in `files`; a `turbo.json` output and the release workspace archive carry it (without them the published 0.62.1 to 0.66.1 had `dist/` only: the release job archived `*/dist/*` and prepack reused it). |
 | `@happyvertical/smrt-app-shell/embed` | `build/embed.js`: `handler` (Node request listener, also Express/Connect middleware) and `drain`. Importing it initialises the shell and listens on nothing (below). |
@@ -74,6 +75,25 @@ or `installShutdown({ deadlineMs })`. The listener gets at most half of it; set
 adapter-node's `SHUTDOWN_TIMEOUT` (seconds) at or below the deadline, and the
 orchestrator's termination grace period above it, plus
 `SMRT_APP_SHELL_PREDRAIN_MS` and 1 s (Kubernetes `terminationGracePeriodSeconds`).
+
+## Migrating the hosted schema
+
+`smrt db:migrate` cannot migrate the shell from a service built with `tsc`: it needs a project manifest only the Vite plugins write, and its discovery sees only the consumer's direct dependencies, so the shell's transitive packages (features, subscriptions, secrets, preferences, inference) would be missing. The shell's own server bundle already holds every model it uses and this build's schema stamp (the value the startup check compares), so the package ships the command inside it:
+
+```sh
+DATABASE_URL=postgres://<admin login>@<direct host>/<db> \
+SMRT_RUNTIME_PROFILE=cloud \
+  npx smrt-app-shell migrate-schema          # add --json for a machine summary
+```
+
+Run it as a pre-release job, before the new server version starts.
+
+- **One migration engine.** `src/lib/server/migrate-schema.ts` calls core's `migrateSmrtSchemas` (the planner and executor `smrt db:migrate` and the local profile use) in one atomic batch (`db:migrate`'s default, not `--postgres-safe`), under core's migration advisory lock, then settles the framework's `_smrt_*` tables the way `db:migrate` does. It never creates schema at runtime, and a stop smrt raises (a data-losing change, a build package the run did not load) refuses the whole run, applies nothing and exits 1; resolve those with `smrt db:migrate` and the build manifest.
+- **Complete set.** Every package in the shell build (`smrt.config.ts` `consumer.packages`, plus the shell's own models) and the system tables. The migrate record is checked against the build's stamp before the command exits 0, so a database it reports as migrated passes the startup check. `migrate-schema.postgres.test.ts` fails when a production dependency that declares tables is neither in the build nor named, with a reason, in its `NOT_IN_THE_BUILD` list.
+- **Startup gate.** It never starts the runtime (`runtime.ready()` refuses the unmigrated database this command migrates). `build/migrate.js` sets a process-private `Symbol.for` flag that `hooks.server.ts` `init` reads; the gate cannot be switched off by environment, and nothing listens or runs a job.
+- **Credentials.** `DATABASE_URL` must be the admin/owner login on a DIRECT connection (not a transaction pooler: the lock is a session advisory lock). The server's own start applies row-level security to the shell tables, which needs the table owner, so the service's `DATABASE_URL` login must be that same role (or a member of it), NOSUPERUSER NOBYPASSRLS. Output is a fixed summary or a fixed failure sentence with the error's name and code: the URL and driver text are never printed.
+- **No grants.** The command grants no table rights. The shell's own tables and its tenants' app schemas are one database and one role (cloud-profile.md "User apps on PostgreSQL"); the optional `SMRT_APP_SHELL_RUNTIME_DATABASE_URL` login must own nothing and hold nothing as itself (`assertRuntimeLogin`) and reaches app data only through the `<schema>_r` roles the shell provisions per app. Nothing in smrt reads a `DATABASE_RUNTIME_ROLE`; table grants to a separate runtime role are core's reviewed `smrt db:permissions` flow (a `postgresPermissions` contract and `--apply --expected-fingerprint`), not part of this command.
+- **No filesystem writes**, so a read-only root filesystem works (`src/packed-start.test.ts` runs it from a read-only directory); production dependencies only (the same ones the server needs).
 
 ## Embedding: the host owns the listener, the signals and the exit
 

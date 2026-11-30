@@ -12,7 +12,7 @@ behaviour and tests are the baseline and must not change.
 | | `local` (desktop) | `cloud` |
 |---|---|---|
 | Owners | one | many; one tenant each, owner-only |
-| Shell database | SQLite from the local runtime; `prepareShellSchema` runs | PostgreSQL (`DATABASE_URL`); schema by `smrt db:migrate`, never at runtime |
+| Shell database | SQLite from the local runtime; `prepareShellSchema` runs | PostgreSQL (`DATABASE_URL`); schema by `smrt db:migrate` or, from a `tsc`-built consumer, `smrt-app-shell migrate-schema` ([deploy](deploy.md)), never at runtime |
 | Sign-in | owner link (loopback + launch secret), `/setup` | `/auth/<provider>/login` and `/callback` (OIDC, `smrt-users`); first sign-in creates the tenant; a signed-out visitor sees a Sign in link to the configured provider (`signInHrefFor`) |
 | Start-up extras | owner hand-off files, workbook-import job runner | none (`hooks.server.ts` returns before them) |
 | User app data | `<data root>/user-app` (+ `-draft`), SQLite file | PostgreSQL, one schema per app (`appSchemaName`), its draft a side schema; the directory `<SMRT_APP_SHELL_DATA_ROOT>/tenants/<tenant id>/<app id>` (+ `-draft`) keeps only the engine's marker, journal and snapshots. SQLite files when `DATABASE_URL` is unset (tests) |
@@ -95,7 +95,7 @@ import recovery among them).
   puts an older set back (releases before versioning cannot honor it). The apply is one transaction under an advisory lock
   with a lock timeout, so replicas starting together never interleave
   DROP/CREATE POLICY and no reader sees a table between them. A
-  missing table says to run `smrt db:migrate`; every failure's reason goes to
+  missing table says to run `smrt db:migrate` (or `smrt-app-shell migrate-schema`); every failure's reason goes to
   stderr (`app-shell.database.rls-incomplete`) because the runtime reports a
   failed start generically. A table that cannot be
   protected refuses the start (reason on stderr). So does a login that is a
