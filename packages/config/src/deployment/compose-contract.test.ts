@@ -761,6 +761,33 @@ describe('validateComposeDeployment: bindings', () => {
       ).toEqual(['binding-duplicate']);
     });
 
+    it('refuses two bindings of one type that would collide on variables', () => {
+      expect(
+        codes((doc) =>
+          declare(doc, [
+            { name: 'a', type: 'errors' },
+            { name: 'b', type: 'errors' },
+          ]),
+        ),
+      ).toEqual(['binding-duplicate']);
+      expect(
+        codes((doc) =>
+          declare(doc, [
+            { name: 'a', type: 'errors', envPrefix: 'X_' },
+            { name: 'b', type: 'errors', envPrefix: 'X_' },
+          ]),
+        ),
+      ).toEqual(['binding-duplicate']);
+      expect(
+        check((doc) =>
+          declare(doc, [
+            { name: 'a', type: 'errors' },
+            { name: 'b', type: 'errors', envPrefix: 'B_' },
+          ]),
+        ).ok,
+      ).toBe(true);
+    });
+
     it('refuses a name that a stand-in service already uses', () => {
       const result = check((doc) =>
         declare(doc, [{ name: 'database', type: 'errors' }]),
@@ -771,7 +798,7 @@ describe('validateComposeDeployment: bindings', () => {
       expect(result.errors[0].path).toBe('x-happyvertical.bindings[0].name');
     });
 
-    it('allows two bindings of one type under different names', () => {
+    it('allows two bindings of one type under different names and prefixes', () => {
       expect(
         check((doc) =>
           declare(doc, [

@@ -606,6 +606,20 @@ function parseApplicationBindings(
       );
       return;
     }
+    const sameVariables = parsed.find(
+      (binding) =>
+        binding.kind === type &&
+        (binding.envPrefix ?? '') === (envPrefix ?? ''),
+    );
+    if (sameVariables) {
+      issues.error(
+        'binding-duplicate',
+        `${entryPath}.envPrefix`,
+        `\`${sameVariables.name}\` and \`${name as string}\` are both \`${type as string}\` bindings with ${envPrefix === undefined ? 'no `envPrefix`' : `the \`envPrefix\` \`${envPrefix as string}\``}, so they would provide the same environment variables.`,
+        'Give each one its own `envPrefix`, or keep one.',
+      );
+      return;
+    }
     parsed.push({
       name: name as string,
       kind: type as XHappyVerticalApplicationBinding,

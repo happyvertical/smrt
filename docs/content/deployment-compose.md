@@ -131,7 +131,8 @@ Each entry has a `name` (a lowercase DNS label, unique across this list and
 the services that carry `binding:`) and a `type`. `envPrefix` is the one
 parameter every operator binding accepts; it is prepended to the variables the
 binding provides. The list is optional, and a file without it means what it
-always did. Two entries may share a type if their names differ.
+always did. Two entries may share a type only with different `envPrefix`
+values, since otherwise they would provide the same variables.
 
 A binding takes no `health`: its container is not what gets deployed. A
 Compose `healthcheck:` on the local stand-in is still useful locally and is
