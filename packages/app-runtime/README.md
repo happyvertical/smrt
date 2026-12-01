@@ -1868,3 +1868,9 @@ options do not override this inherited process boundary. Test runners use
 `@happyvertical/smrt-vitest/test-home` to install temporary homes and pass this
 variable to children, including production-mode launchers and sidecars. See
 [the test-home contract](../vitest/agents/test-home.md).
+
+Application-wide settings must call `runtime.hasApplicationPermission(sessionId,
+permission)` on the server. Local installation identity is authoritative; hosted
+profiles deny unless a trusted `applicationPermissionAuthorizer` is configured.
+Both enforce persisted session validation and permission ceilings. See
+[application permission contract](agents/application-permissions.md).
