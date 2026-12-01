@@ -338,6 +338,12 @@ export interface EnqueueTranslationOptions {
   db: SmrtClassOptions['db'];
   /** Trusted admin source snapshot; never accept templates from a request body. */
   sourceTemplate?: string;
+  /**
+   * Trusted in-process persistence boundary supplied only after authorization.
+   * Not a JSON option or bypass flag; never included in job identity or args.
+   * Preparation (feature flags, revisions and glossary) remains in caller context.
+   */
+  runJobPersistence?: <T>(persist: () => Promise<T>) => Promise<T>;
   /** @deprecated Completed/failed attempts can always retry; active jobs always deduplicate. */
   force?: boolean;
 }
@@ -382,7 +388,6 @@ export async function enqueueTranslationJob(
   ) {
     return { id: dedupId, status: 'skipped' };
   }
-  const jobs = await SmrtJobCollection.create({ db: options.db });
   const expectedRevision = await captureLanguageRevision(
     { db: options.db },
     scope,
@@ -428,17 +433,23 @@ export async function enqueueTranslationJob(
   // will fall back to `getTenantId()` from AsyncLocalStorage when undefined,
   // but we may be enqueueing from outside a tenant context (e.g. resolver
   // miss with an explicit tenantId option), so set it explicitly here.
-  const job = await jobs.enqueueJob({
-    dedupeKey: dedupId,
-    queue: 'languages',
-    objectType: 'LanguageTranslationTask',
-    objectId: null,
-    method: 'execute',
-    tenantId: options.tenantId ?? null,
-    args: { ...payload, _dedupId: dedupId },
-    runAt: new Date(),
-    priority: 25,
-  });
+  const persist = async () => {
+    const jobs = await SmrtJobCollection.create({ db: options.db });
+    return jobs.enqueueJob({
+      dedupeKey: dedupId,
+      queue: 'languages',
+      objectType: 'LanguageTranslationTask',
+      objectId: null,
+      method: 'execute',
+      tenantId: options.tenantId ?? null,
+      args: { ...payload, _dedupId: dedupId },
+      runAt: new Date(),
+      priority: 25,
+    });
+  };
+  const job = options.runJobPersistence
+    ? await options.runJobPersistence(persist)
+    : await persist();
   const duplicate = job.args?.enqueueToken !== enqueueToken;
   return { id: String(job.id), status: duplicate ? 'duplicate' : 'enqueued' };
 }
