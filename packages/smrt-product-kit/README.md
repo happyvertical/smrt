@@ -1,0 +1,228 @@
+# @happyvertical/smrt-product-kit
+
+Product features delivered by configuration. A product that is given the
+variables of a binding gets the feature; with them unset it is off. Each
+feature is a subpath so you import only what you use.
+
+Agent/developer guidance: [AGENTS.md](./AGENTS.md).
+
+## Install
+
+```bash
+pnpm add @happyvertical/smrt-product-kit
+```
+
+## Support (`/support`)
+
+In-app support for the product's server: the browser talks to the product's
+own `/api/support/*` routes, and the kit signs and forwards to Work. The browser
+never sees the Work secret.
+
+Variables (provided by the `support` binding; nothing else is read):
+
+| Variable | Meaning |
+|---|---|
+| `WORK_SUPPORT_URL` | Origin of the Work deployment |
+| `WORK_SUPPORT_PRODUCT_KEY` | This product's key in Work |
+| `WORK_SUPPORT_SECRET` | Shared signing secret |
+
+SvelteKit hook example:
+
+```ts
+// src/hooks.server.ts
+import { createSupportHandler } from '@happyvertical/smrt-product-kit/support';
+
+const support = createSupportHandler({
+  // Your session lookup; return null when nobody is signed in.
+  authenticate: async (request) => {
+    const user = await getUser(request);
+    return user
+      ? { externalUserId: user.id, displayName: user.name, email: user.email, isAnonymous: false }
+      : null;
+  },
+  clientIp: (request) => request.headers.get('x-real-ip') ?? undefined,
+});
+// Supply `clientIp` for guest support: without it all guests share one
+// rate-limit bucket. The Svelte client does not call `/claim`.
+
+export const handle = async ({ event, resolve }) =>
+  (await support(event.request)) ?? resolve(event);
+```
+
+Routes (under `/api/support`, configurable with `basePath`):
+
+| Route | Purpose |
+|---|---|
+| `GET /status` | `{ enabled }` so a UI can hide itself |
+| `POST /guest-session` | Mint a guest token for signed-out visitors |
+| `POST /requests`, `GET /requests` | Submit and list the caller's cases |
+| `GET /requests/:id`, `POST /requests/:id/messages` | Read and reply |
+| `POST /transcribe` | Transcribe a short voice clip |
+| `POST /claim` | Move a guest's cases to the signed-in account |
+| `GET /admin/cases[...]` | Product-admin tier; 404 unless `authorizeAdmin` is passed |
+
+Guests send the token as `Authorization: Bearer sg1....` or
+`x-support-guest-token`. Request bodies are capped at 14 MiB. For tests use
+`createInMemorySupportClient` from `@happyvertical/smrt-product-kit/support/testing`
+with `createSupportHandler({ client })`.
+
+## Errors (`/errors`, `/errors/browser`)
+
+Error reporting to GlitchTip (Sentry protocol), lifted from the first hosted
+product. Variables (provided by the `errors` binding; nothing else drives it):
+
+| Variable | Meaning |
+|---|---|
+| `GLITCHTIP_DSN` | Server DSN |
+| `PUBLIC_GLITCHTIP_DSN` | Browser DSN (`PUBLIC_<envPrefix>GLITCHTIP_DSN` with an `envPrefix`) |
+
+With the variable unset the feature does nothing at all. With it set, reports
+carry **only the redacted exception**: the error type and stack locations, plus
+`route`, `method` and `status` tags. No request data, user identity,
+breadcrumbs, traces or error text (`sendDefaultPii: false`). Owner decision:
+for hosted and web products reporting is on whenever a DSN is configured; there
+is no separate consent flag. **The product's privacy terms must match this.**
+
+You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
+`@sentry/browser`), so the kit adds no dependency.
+
+```ts
+// src/hooks.server.ts
+import * as Sentry from '@sentry/sveltekit';
+import { env } from '$env/dynamic/private';
+import {
+  createHandleServerError,
+  initServerErrorReporting,
+} from '@happyvertical/smrt-product-kit/errors';
+
+const reporter = initServerErrorReporting({ sdk: Sentry, env });
+export const handle = Sentry.sentryHandle();
+export const handleError = createHandleServerError(reporter); // 5xx only
+
+// src/hooks.client.ts
+import * as Sentry from '@sentry/sveltekit';
+import { env } from '$env/dynamic/public';
+import {
+  createHandleClientError,
+  initBrowserErrorReporting,
+} from '@happyvertical/smrt-product-kit/errors/browser';
+
+const reporter = initBrowserErrorReporting({ sdk: Sentry, env /*, envPrefix */ });
+export const handleError = createHandleClientError(reporter);
+```
+
+The kit reads only the binding's DSN variable. Pass `release` and
+`environment` as options (default environment `production`, no release);
+`SENTRY_*` and `NODE_ENV` are never read.
+Tests pass a fake `transport` so nothing leaves the process.
+
+## Analytics (`/analytics`)
+
+Page views to Matomo, built on `@happyvertical/smrt-analytics/browser`.
+Variables (provided by the `analytics` binding; nothing else drives it):
+
+| Variable | Meaning |
+|---|---|
+| `MATOMO_URL` | Matomo base URL |
+| `MATOMO_SITE_ID` | Matomo site id (positive integer) |
+
+With both set the kit reports page views; with either unset it does nothing at
+all. The browser only sees public variables, so either pass them as page data
+(`publicAnalyticsVariables(env)` in a server `load`) or expose them as
+`PUBLIC_MATOMO_URL` / `PUBLIC_MATOMO_SITE_ID`; both forms are read.
+
+One call in the root layout, no per-app tracker code:
+
+```svelte
+<script>
+  import { dev } from '$app/environment';
+  import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
+  import { env } from '$env/dynamic/public';
+  import { enableAnalytics } from '@happyvertical/smrt-product-kit/analytics';
+
+  enableAnalytics({ env, afterNavigate, routeId: () => page.route.id, development: dev });
+</script>
+```
+
+Only static route templates such as `/blog/[slug]` are reported, never the
+visitor's path, query string or fragment, and no cookies are used. Absolute,
+off-origin, query-bearing and fragment URLs are refused. Development reports
+nothing unless `PUBLIC_ANALYTICS_ALLOW_DEVELOPMENT=true`. For tests pass a fake
+`fetch` in place of Matomo.
+
+## Svelte client (`/svelte`)
+
+Svelte 5 components for web apps. They talk only to the kit's `/api/support/*`
+routes (mount `createSupportHandler` from `/support` first) and never hold the
+product secret: identity is your session cookie, or a guest token the kit
+mints. `svelte` is an optional peer dependency (`^5.57`).
+
+```svelte
+<script lang="ts">
+  import { ReportProblem, MyRequests, createSupportApi }
+    from '@happyvertical/smrt-product-kit/svelte';
+
+  // One client shared by both; basePath matches the handler's (default /api/support).
+  const api = createSupportApi({ basePath: '/api/support' });
+</script>
+
+<ReportProblem {api} clientInfo={{ version: '1.2.3', platform: 'web' }} />
+<MyRequests {api} />
+```
+
+- `ReportProblem`: category (the contract's categories: bug, feature request,
+  question, account, other; narrow with `categories`), a description, an
+  optional PNG/JPEG/WebP screenshot, and auto-gathered diagnostics (user agent,
+  language, time zone, viewport, page path; no cookies, storage or query
+  string) shown to the person before sending and switchable off. Add product
+  fields with `diagnosticsExtra`. `onsubmitted` receives the case number.
+- `MyRequests`: the person's cases with status, the conversation, and a reply
+  box. There is no unread marker: the contract carries no read state, only
+  "Support replied" from `lastOutboundAt`.
+- Not signed in (401), the client starts a guest session and retries once; pass
+  `allowGuest: false` to require sign-in. The guest token lives in
+  `localStorage` (or pass `tokenStore`). Pass `fetch` to inject one in tests.
+- Voice notes are out of scope here; the server route exists.
+
+## Desktop client (`/desktop`)
+
+For installed apps (Electron, Tauri, anything with a JS runtime).
+
+```ts
+import {
+  createDesktopErrorReporter,
+  createDesktopSupport,
+  createUpdateAwareness,
+} from '@happyvertical/smrt-product-kit/desktop';
+
+const update = createUpdateAwareness({
+  currentVersion: app.getVersion(),
+  platform: process.platform,
+  getLatestVersion: () => myUpdateSource(), // injected; the kit has none
+});
+const support = createDesktopSupport({ relayUrl: 'https://relay.example.test', update });
+await support.report({ category: 'bug', description: 'It broke' });
+
+const errors = createDesktopErrorReporter({
+  optIn: { isEnabled: () => settings.get('sendErrorReports') === true },
+  sink: (report) => deliver(report), // your DSN delivery; the kit holds no DSN
+});
+await errors.captureException(error);
+```
+
+- Report a problem goes to a hosted relay: a product backend (a `HostedApp`)
+  that mounts this kit's `./support` routes and holds the Work secret. The
+  desktop piece has no option for a secret, signing key or product key and
+  sends none; the binary holds only the relay URL.
+- Error reporting is off until the person opts in, checked on every capture
+  (opting out stops it at once). The payload is the redacted exception only,
+  reusing `./errors` redaction, with file names reduced to base names: no
+  request data, user identity, breadcrumbs, release or app state.
+- Update awareness compares the running version with an injected latest-version
+  source and adds app version, platform and update status to report diagnostics.
+
+Still open (not decided by the kit): how a build obtains the error DSN and
+where the sink delivers; the relay `HostedApp` and its `support` binding
+(operator); the update source; and each product's privacy terms must say that
+reports are sent only after opt-in.

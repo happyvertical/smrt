@@ -15,6 +15,18 @@
       "@happyvertical/smrt-mobile-contract/*": [
         "./packages/smrt-mobile-contract/src/*"
       ],
+      "@happyvertical/smrt-support-contract": [
+        "./packages/smrt-support-contract/src/index.ts"
+      ],
+      "@happyvertical/smrt-support-contract/*": [
+        "./packages/smrt-support-contract/src/*"
+      ],
+      "@happyvertical/smrt-product-kit": [
+        "./packages/smrt-product-kit/src/index.ts"
+      ],
+      "@happyvertical/smrt-product-kit/*": [
+        "./packages/smrt-product-kit/src/*"
+      ],
       "@happyvertical/smrt-*": ["./packages/*/src/index.ts"],
       "@happyvertical/smrt-types": ["./packages/types/src/index.ts"],
       "@happyvertical/smrt-types/*": ["./packages/types/src/*"],

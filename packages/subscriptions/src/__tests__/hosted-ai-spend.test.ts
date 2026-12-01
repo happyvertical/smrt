@@ -376,13 +376,18 @@ describe('hosted spend gate end to end (#4760)', () => {
     ).resolves.toMatchObject({ spend: 500_000 });
   });
 
-  function gate(options: { requireSubscription?: boolean } = {}) {
+  // The evaluator reads the clock through `now`; pin it so no assertion
+  // depends on the real month (rows default to November 2026, see NOW).
+  function gate(
+    options: { requireSubscription?: boolean; now?: () => Date } = {},
+  ) {
+    const { now = () => NOW, ...gateOptions } = options;
     return (async () =>
       createHostedInferenceGate({
         killSwitch: new KillSwitchService({ db }),
-        spend: await HostedAiSpendEvaluator.create({ db }),
+        spend: await HostedAiSpendEvaluator.create({ db }, { now }),
         principal: () => ({ tenantId, userId }),
-        ...options,
+        ...gateOptions,
       }))();
   }
 
@@ -397,12 +402,7 @@ describe('hosted spend gate end to end (#4760)', () => {
       cap(AI_HOSTED_SPEND_METRIC, 100_000_000),
       cap(AI_HOSTED_USER_SPEND_METRIC, 1_000_000),
     ]);
-    // The gate reads the real clock: the row belongs to the current window.
-    await usageRow({
-      cost: 1.2,
-      tags: { source: 'hosted', userId },
-      at: new Date().toISOString(),
-    });
+    await usageRow({ cost: 1.2, tags: { source: 'hosted', userId } });
     const hosted = await gate();
     const decision = await hosted.check({ ...request, tenantId });
     expect(decision).toEqual({
@@ -417,11 +417,53 @@ describe('hosted spend gate end to end (#4760)', () => {
     // Another user of the same tenant is still under the cap.
     const other = createHostedInferenceGate({
       killSwitch: new KillSwitchService({ db }),
-      spend: await HostedAiSpendEvaluator.create({ db }),
+      spend: await HostedAiSpendEvaluator.create({ db }, { now: () => NOW }),
       principal: () => ({ tenantId, userId: 'user-2' }),
     });
     await expect(other.check({ ...request, tenantId })).resolves.toEqual({
       action: 'allow',
+    });
+  });
+
+  it('rolls the monthly cap over at the UTC month boundary', async () => {
+    await subscribe([cap(AI_HOSTED_USER_SPEND_METRIC, 1_000_000)]);
+    await usageRow({
+      cost: 1.2,
+      tags: { source: 'hosted', userId },
+      at: '2026-11-30T23:59:59.999Z',
+    });
+    const blocked = await (
+      await gate({ now: () => new Date('2026-11-30T23:59:59.999Z') })
+    ).check({ ...request, tenantId });
+    expect(blocked).toMatchObject({
+      action: 'block',
+      details: {
+        policy: 'user-cap',
+        spend: 1_200_000,
+        resetsAt: '2026-12-01T00:00:00.000Z',
+      },
+    });
+    // One millisecond later it is December: November spend no longer counts.
+    await expect(
+      (await gate({ now: () => new Date('2026-12-01T00:00:00.000Z') })).check({
+        ...request,
+        tenantId,
+      }),
+    ).resolves.toEqual({ action: 'allow' });
+    // December spend counts against the new window, and resets 1 Jan.
+    await usageRow({
+      cost: 1.2,
+      tags: { source: 'hosted', userId },
+      at: '2026-12-01T00:00:00.000Z',
+    });
+    await expect(
+      (await gate({ now: () => new Date('2026-12-31T23:59:59.999Z') })).check({
+        ...request,
+        tenantId,
+      }),
+    ).resolves.toMatchObject({
+      action: 'block',
+      details: { resetsAt: '2027-01-01T00:00:00.000Z' },
     });
   });
 
@@ -507,7 +549,7 @@ describe('hosted spend gate end to end (#4760)', () => {
 
   it('reports when a blocked rolling cap lifts, after enough spend expires', async () => {
     const day = 24 * 60 * 60 * 1000;
-    const now = Date.now();
+    const now = NOW.getTime();
     const at = (daysAgo: number) => new Date(now - daysAgo * day).toISOString();
     await subscribe([
       cap(AI_HOSTED_USER_SPEND_METRIC, 1_000_000, { window: 'rolling' }),
@@ -529,7 +571,7 @@ describe('hosted spend gate end to end (#4760)', () => {
 
   it('rounds the rolling lift like the spend it lifts (fractional micro-dollars)', async () => {
     const day = 24 * 60 * 60 * 1000;
-    const now = Date.now();
+    const now = NOW.getTime();
     const at = (daysAgo: number) => new Date(now - daysAgo * day).toISOString();
     for (const daysAgo of [9, 8, 7]) {
       await usageRow({
