@@ -1,0 +1,33 @@
+import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+export const M = defineMessages({
+  'languages.settings.title': 'Languages',
+  'languages.settings.default': 'Default language',
+  'languages.settings.enabled': 'Enabled languages (comma separated)',
+  'languages.settings.preserved':
+    'Disabling a language preserves its translations.',
+  'languages.settings.save_preferences': 'Save language settings',
+  'languages.settings.locale': 'Translation language',
+  'languages.settings.search': 'Search strings',
+  'languages.settings.package': 'Package',
+  'languages.settings.all_packages': 'All packages',
+  'languages.settings.coverage':
+    '{exact} of {total} exact translations; {missing} missing; {pendingReview} pending review.',
+  'languages.settings.missing': 'Missing',
+  'languages.settings.fallback': 'Fallback / missing exact translation',
+  'languages.settings.shipped': 'Shipped text',
+  'languages.settings.no_shipped': 'No exact shipped translation',
+  'languages.settings.effective': 'Effective text',
+  'languages.settings.after_reset': 'After reset',
+  'languages.settings.override': 'Override {key}',
+  'languages.settings.preview': 'Preview',
+  'languages.settings.save': 'Save override',
+  'languages.settings.reset': 'Reset override',
+  'languages.settings.approve': 'Approve translation',
+  'languages.settings.empty': 'No matching strings.',
+  'languages.settings.error': 'The language request failed. Try again.',
+  'languages.settings.source_code': 'Shipped catalog',
+  'languages.settings.source_config': 'Configuration',
+  'languages.settings.source_app': 'Application override',
+  'languages.settings.source_tenant': 'Tenant override',
+  'languages.settings.source_missing': 'Missing',
+});

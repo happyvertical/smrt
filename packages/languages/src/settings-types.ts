@@ -54,3 +54,10 @@ export interface LanguageSettingsInventory {
     pendingReview: number;
   };
 }
+
+/** Current visible inventory, passed to optional management extensions. */
+export interface LanguageSettingsSelection {
+  keys: string[];
+  search: string;
+  packageName: string;
+}

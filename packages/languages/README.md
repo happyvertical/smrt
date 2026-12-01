@@ -198,7 +198,8 @@ Import `LanguageSettingsService` from the package root and
 `LanguageSettingsPanel` from `@happyvertical/smrt-languages/svelte`. The panel is
 presentation only: bind its callbacks to authenticated server endpoints and
 refresh `inventory` after each successful mutation. `children` accepts a snippet
-for an AI-fill control. Never expose the model collection directly over HTTP.
+for an AI-fill control, receiving `{ keys, search, packageName }` for the currently
+visible filtered inventory so the host can preview or enqueue exactly that subset. Never expose the model collection directly over HTTP.
 
 ```ts
 const settings = await LanguageSettingsService.create({ db }, {
@@ -252,3 +253,11 @@ transaction executor, including rollback. AI/human mutation coordination require
 a transaction-capable database. Pass `codeDefaults` and `suppressAutoTranslate`
 to `resolveLanguageString` for request-local explicit snapshots; these do not
 mutate the global registry or enqueue jobs.
+
+The Languages panel uses registered `languages.settings.*` messages throughout,
+including accessible names, coverage and error states. Compose the pure
+`messageCatalog` from `@happyvertical/smrt-languages/i18n/catalog` into the app's
+explicit catalog before its first request; it includes reviewed English and
+Spanish. Standalone components fall back to registered English. Regenerate the
+English snapshot with `node scripts/generate-message-catalogs.mjs languages`
+after changing `src/svelte/messages.ts`.
