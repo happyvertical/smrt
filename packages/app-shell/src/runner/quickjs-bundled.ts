@@ -17,9 +17,10 @@ export const RELEASE_SYNC: QuickJSSyncVariant = {
   ...variant,
   async importModuleLoader() {
     const loaded = await variant.importModuleLoader();
-    const load = 'default' in loaded ? loaded.default : loaded;
+    const load = ('default' in loaded ? loaded.default : loaded) as (
+      arg: object,
+    ) => Promise<never>;
     const wasmBinary = readFileSync(new URL('./quickjs.wasm', import.meta.url));
-    return (arg) =>
-      load({ ...arg, wasmBinary: wasmBinary as unknown as ArrayBuffer });
+    return (arg: object) => load({ ...arg, wasmBinary });
   },
 };
