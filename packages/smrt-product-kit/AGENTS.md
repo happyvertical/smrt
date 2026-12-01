@@ -1,0 +1,46 @@
+# @happyvertical/smrt-product-kit
+
+Features every HappyVertical product gets by configuration, instead of each
+product copying code. Each feature is its own subpath, independent of the
+others and framework-light, so a product bundles only what it enables. Nothing
+here names a product: a product is configured entirely by the variables its
+bindings provide, and a feature whose variables are unset is disabled.
+
+## Subpaths
+
+- `.`: shared environment helpers (`processEnv`, `readEnvValue`).
+- `./support`: server half of in-app support. A web-standard
+  `(Request) => Promise<Response | null>` handler for `/api/support/*` that
+  proxies to Work's signed intake API through `@happyvertical/smrt-support-contract`.
+- `./support/testing`: in-memory Work client for tests. Not for production.
+
+Planned subpaths (errors, analytics, svelte, desktop) are added as new entries in
+`vite.config.ts` and `package.json` `exports`; do not restructure existing ones.
+
+## Support rules (secret and signing boundary)
+
+- Reads exactly `WORK_SUPPORT_URL`, `WORK_SUPPORT_PRODUCT_KEY` and
+  `WORK_SUPPORT_SECRET`. No product-key default. All three unset means
+  disabled (routes answer 503); a partial set throws at start, naming only the
+  missing variables.
+- The Work secret signs requests to Work and, through a derived key, guest
+  tokens. It never appears in a response body, header, error or log, and the
+  browser never holds it. Upstream error text is mapped, never forwarded.
+- Identity is the product's: `authenticate(request)` returns the signed-in
+  person or null; the kit then accepts a guest token. The kit never decides who
+  an admin is: admin routes answer 404 until the product passes `authorizeAdmin`.
+- Request bodies are size-limited while streaming (`MAX_SUPPORT_REQUEST_BODY_BYTES`).
+  The default rate limiter is per process; multi-replica products pass `rateLimit`.
+- `source-hygiene.test.ts` fails if a product name appears in source or any
+  other `WORK_*` variable is read. Keep it green.
+- Contract changes belong in `@happyvertical/smrt-support-contract`, additively.
+
+## Commands
+
+```bash
+pnpm --filter @happyvertical/smrt-product-kit build
+pnpm --filter @happyvertical/smrt-product-kit test
+pnpm --filter @happyvertical/smrt-product-kit typecheck
+```
+
+Tests inject `fetch` and use the in-memory Work client; no network, no containers.

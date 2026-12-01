@@ -688,6 +688,15 @@
       "@happyvertical/smrt-preferences": [
         "./packages/preferences/src/index.ts"
       ],
+      "@happyvertical/smrt-product-kit": [
+        "./packages/smrt-product-kit/src/index.ts"
+      ],
+      "@happyvertical/smrt-product-kit/support": [
+        "./packages/smrt-product-kit/src/support.ts"
+      ],
+      "@happyvertical/smrt-product-kit/support/testing": [
+        "./packages/smrt-product-kit/src/support-testing.ts"
+      ],
       "@happyvertical/smrt-products": [
         "./packages/products/src/lib/index.ts"
       ],
@@ -861,6 +870,9 @@
       ],
       "@happyvertical/smrt-support": [
         "./packages/support/src/index.ts"
+      ],
+      "@happyvertical/smrt-support-contract": [
+        "./packages/smrt-support-contract/src/index.ts"
       ],
       "@happyvertical/smrt-support/svelte": [
         "./packages/support/src/svelte/index.ts"

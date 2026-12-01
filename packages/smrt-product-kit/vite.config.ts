@@ -1,0 +1,9 @@
+import { createPackageConfig } from '../../vite.config.base.js';
+
+/**
+ * One entry per kit subpath, each independent so a product bundles only the
+ * features it enables. Add a subpath here and in `package.json` `exports`.
+ */
+export default createPackageConfig('smrt-product-kit', {
+  entries: ['support', 'support-testing'],
+});
