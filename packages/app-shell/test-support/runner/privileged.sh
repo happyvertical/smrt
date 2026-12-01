@@ -18,6 +18,24 @@ for shared in /tmp /var/tmp /run; do
 done
 mount -t tmpfs -o nosuid,nodev,mode=1777 tmpfs /dev/shm
 if [ "$setup" = used-shared-folder ]; then : > /dev/shm/left-over; fi
+case $setup in
+  nested-folder | used-nested-folder | writable-file)
+    mount -t tmpfs -o nosuid,nodev,mode=0755 tmpfs /run
+    mkdir -p /run/a/shared
+    chmod 0755 /run/a
+    ;;
+esac
+case $setup in
+  nested-folder) chmod 0777 /run/a/shared ;;
+  used-nested-folder)
+    chmod 0777 /run/a/shared
+    : > /run/a/shared/left-over
+    ;;
+  writable-file)
+    : > /run/a/open
+    chmod 0666 /run/a/open
+    ;;
+esac
 caps=-all,+setuid,+setgid,+kill
 nnp=--no-new-privs
 flags='--disable-sigusr1 --no-addons --disable-proto=throw --disallow-code-generation-from-strings --max-old-space-size=96'

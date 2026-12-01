@@ -70,11 +70,12 @@ inside, uids separate the calls; the sandboxed kernel protects the node.
   uid, no System V object and no file in a shared folder is left. If that
   cannot be confirmed the runner exits.
 - **Crash is suspicion.** A child that dies by a signal that was not ours, or
-  leaves something behind, drains the runner, which exits 1. A child's non-zero
+  leaves something behind, drains the runner, which exits 1 (also when it was
+  already draining). A child's non-zero
   exit, junk or silence is only a 502 (504 at the deadline) and a fresh child.
 - **Fresh starts**: after 2,000 calls or 12 h, once idle, exit 0.
 - **Drain** on SIGTERM/SIGINT: unready, nothing new, at most 5 s for requests
-  in flight, every child killed, exit 0.
+  in flight, every child killed, exit 0 (1 after a crash).
 - `GET /healthz`: the process is up. `GET /readyz`: self-test passed, not
   draining, and at least one slot has a working child (busy counts: full slots
   are normal load). `x-runner-version` and `x-runner-build` (SHA-256 of child
@@ -94,8 +95,10 @@ has a child uid. Then, as a child uid: own uid, gid and
 groups; no capability; no environment; no inherited descriptor; the rlimits
 hold; supervisor, init and a waiting sibling child: memory, environment, descriptors
 unreadable, no signal to any of them; no way to another uid; no file content can be written
-anywhere. Folders where an empty file can be made (a shared `/dev/shm`) are
-found, must be root's and empty, and are swept after every child. With the
+anywhere. Every folder of every writable mount is tried: those where an empty
+file can be made (a shared `/dev/shm`) must be root's and empty, and are swept after every
+child; a file others may write is refused, unless it is a mount of its own (a
+platform's termination log), where a child can change metadata only. With the
 child's own flags: files, spawn, workers, inspector, `eval`, network refused
 by Node. Last, a child leaves a process in a session of its own: it must be
 seen, killed and reported.

@@ -3,7 +3,7 @@
 // sibling or the filesystem. Any check that cannot be carried out is a
 // failure. Nothing from a request is involved.
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, type Stats } from 'node:fs';
 import { opendir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { IsolatedLauncher } from './isolated-launcher.ts';
@@ -49,6 +49,9 @@ const KERNEL_TYPES = new Set([
   'devpts',
   'mqueue',
 ]);
+
+/** More than any intended layout has; the probe tries each one. */
+const MAX_WRITABLE_FOLDERS = 1_000;
 
 export class SelfTestError extends Error {
   constructor(check: string) {
@@ -121,50 +124,89 @@ function checkOwned(path: string): void {
 }
 
 /**
+ * A mount's own files and folders, the mount point first. What another mount
+ * covers is that mount's. Throws when a part a child could enter cannot be
+ * searched.
+ */
+async function* contents(
+  mount: Mount,
+  points: ReadonlySet<string>,
+): AsyncGenerator<[path: string, stat: Stats]> {
+  const top = lstatSync(mount.path, { throwIfNoEntry: false });
+  if (!top) return;
+  yield [mount.path, top];
+  const todo = top.isDirectory() ? [mount.path] : [];
+  for (let dir = todo.pop(); dir !== undefined; dir = todo.pop()) {
+    let entries: Awaited<ReturnType<typeof opendir>>;
+    try {
+      entries = await opendir(dir);
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') continue;
+      // Root without DAC_OVERRIDE cannot list a private folder of another
+      // user; nor can a child enter it.
+      if (code === 'EACCES' && (lstatSync(dir).mode & 0o001) === 0) continue;
+      throw new SelfTestError('the filesystem could not be searched');
+    }
+    for await (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (points.has(path)) continue;
+      const stat = lstatSync(path, { throwIfNoEntry: false });
+      if (!stat) continue;
+      yield [path, stat];
+      if (stat.isDirectory()) todo.push(path);
+    }
+  }
+}
+
+const pointsOf = (mounts: readonly Mount[]) =>
+  new Set(mounts.map((m) => m.path));
+
+/**
  * Every mount that honours setuid bits, searched for a file that carries one.
  * File capabilities cannot be read here; `no_new_privs` voids both, and the
  * image build removes both.
  */
 export async function checkNoSetuid(mounts: readonly Mount[]): Promise<void> {
-  const points = new Set(mounts.map((m) => m.path));
+  const points = pointsOf(mounts);
   for (const mount of mounts) {
     if (mount.options.has('nosuid') || KERNEL_TYPES.has(mount.type)) continue;
-    const todo = [mount.path];
-    for (let dir = todo.pop(); dir !== undefined; dir = todo.pop()) {
-      let entries: Awaited<ReturnType<typeof opendir>>;
-      try {
-        const stat = lstatSync(dir);
-        if (!stat.isDirectory()) {
-          // A mount can be a single file.
-          must((stat.mode & 0o6000) === 0, `${dir} has a setuid or setgid bit`);
-          continue;
-        }
-        entries = await opendir(dir);
-      } catch (e) {
-        if (e instanceof SelfTestError) throw e;
-        const code = (e as NodeJS.ErrnoException).code;
-        // Root without DAC_OVERRIDE cannot list a private folder of another
-        // user; nor can a child enter it.
-        if (code === 'EACCES' && (lstatSync(dir).mode & 0o001) === 0) continue;
-        if (code === 'ENOENT') continue;
-        throw new SelfTestError(
-          'the filesystem could not be searched for setuid files',
+    for await (const [path, stat] of contents(mount, points))
+      must(
+        !stat.isFile() || (stat.mode & 0o6000) === 0,
+        `${path} has a setuid or setgid bit`,
+      );
+  }
+}
+
+/**
+ * Every folder of every writable mount, for the probe to try: what a child can
+ * change may lie deep below a mount point it cannot. A file in one that others
+ * may write is refused. A mount that is a single file is left out: a platform
+ * may insist on one, and no child can write content (FSIZE 0).
+ */
+export async function writableFolders(
+  mounts: readonly Mount[],
+): Promise<string[]> {
+  const points = pointsOf(mounts);
+  const folders: string[] = [];
+  for (const mount of mounts) {
+    if (mount.options.has('ro') || KERNEL_TYPES.has(mount.type)) continue;
+    for await (const [path, stat] of contents(mount, points)) {
+      if (stat.isDirectory()) folders.push(path);
+      else
+        must(
+          path === mount.path ||
+            stat.isSymbolicLink() ||
+            stat.isCharacterDevice() ||
+            stat.isBlockDevice() ||
+            (stat.mode & 0o022) === 0,
+          `${path} can be changed by a child`,
         );
-      }
-      for await (const entry of entries) {
-        const path = join(dir, entry.name);
-        if (points.has(path)) continue;
-        if (entry.isDirectory()) todo.push(path);
-        else if (entry.isFile()) {
-          const stat = lstatSync(path, { throwIfNoEntry: false });
-          must(
-            !stat || (stat.mode & 0o6000) === 0,
-            `${path} has a setuid or setgid bit`,
-          );
-        }
-      }
+      must(folders.length <= MAX_WRITABLE_FOLDERS, 'too many writable folders');
     }
   }
+  return folders;
 }
 
 /** What a finished probe printed, as `name=value` lines, and how it ended. */
@@ -326,6 +368,7 @@ export async function selfTest(o: SelfTestOptions): Promise<void> {
       ...SHARED_FOLDERS,
       launcher.dir,
       ...mounts.filter((m) => !KERNEL_TYPES.has(m.type)).map((m) => m.path),
+      ...(await writableFolders(mounts)),
       ...mounts.filter((m) => m.type === 'mqueue').map((m) => m.path),
     ]),
   ].filter((p) => lstatSync(p, { throwIfNoEntry: false })?.isDirectory());

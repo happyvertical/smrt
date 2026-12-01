@@ -28,6 +28,7 @@ import {
   checkSupervisor,
   looksLikeGvisor,
   parseProbe,
+  writableFolders,
 } from './self-test.ts';
 
 const dirs: string[] = [];
@@ -336,6 +337,29 @@ describe('the filesystem checks', () => {
     } finally {
       chmodSync(join(dir, 'private'), 0o700);
     }
+  });
+
+  it('finds every folder of a writable mount, however deep', async () => {
+    const dir = scratch();
+    mkdirSync(join(dir, 'a', 'shared'), { recursive: true });
+    mkdirSync(join(dir, 'b'));
+    writeFileSync(join(dir, 'a', 'private'), '', { mode: 0o644 });
+    symlinkSync('/', join(dir, 'a', 'loop'));
+    const all = [dir, join(dir, 'a'), join(dir, 'b'), join(dir, 'a', 'shared')];
+    expect((await writableFolders([mount(dir)])).sort()).toEqual(all.sort());
+    expect(await writableFolders([mount(dir, ['ro'])])).toEqual([]);
+    // What a read-only mount covers is not writable.
+    expect(
+      (
+        await writableFolders([mount(dir), mount(join(dir, 'b'), ['ro'])])
+      ).sort(),
+    ).toEqual(all.filter((d) => d !== join(dir, 'b')));
+    const open = join(dir, 'a', 'open');
+    writeFileSync(open, '');
+    chmodSync(open, 0o666);
+    await expect(writableFolders([mount(dir)])).rejects.toThrow(/changed/);
+    // Mounted on its own by the platform: it takes no content.
+    expect(await writableFolders([mount(open)])).toEqual([]);
   });
 
   it('reads mounts: options, escapes, read-only superblocks, the last of one path', () => {

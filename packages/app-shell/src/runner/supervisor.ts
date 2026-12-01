@@ -71,6 +71,8 @@ export class Supervisor {
   private inFlight = 0;
   private calls = 0;
   private crashes = 0;
+  /** A child crashed: whatever ends the runner, it ends with 1. */
+  private suspect = false;
   private readonly seen = new WeakSet<Socket>();
   private readonly sockets = new Set<Socket>();
   private age: NodeJS.Timeout | undefined;
@@ -348,7 +350,9 @@ export class Supervisor {
   private crashed(kind: string): void {
     this.crashes++;
     this.log('runner_child_crash', { kind, count: this.crashes });
-    if (!this.o.keepAfterCrash) void this.drain(1, 'child_crash');
+    if (this.o.keepAfterCrash) return;
+    this.suspect = true;
+    void this.drain(1, 'child_crash');
   }
 
   /** Isolation is in doubt: end at once, answering nothing more. */
@@ -398,7 +402,8 @@ export class Supervisor {
     );
     if (this.stopped) return;
     this.stopped = true;
-    this.log('stopped', { reason });
-    this.o.onStop(code, reason);
+    const why = this.suspect ? 'child_crash' : reason;
+    this.log('stopped', { reason: why });
+    this.o.onStop(this.suspect ? 1 : code, why);
   }
 }

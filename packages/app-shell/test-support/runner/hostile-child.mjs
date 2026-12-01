@@ -33,6 +33,10 @@ const modes = {
   // A signal that ends a process without a core dump, which takes seconds on
   // some hosts (the real child's limits allow none).
   signal: () => process.kill(process.pid, 'SIGALRM'),
+  lateSignal: () => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+    process.kill(process.pid, 'SIGALRM');
+  },
   kill: () => process.kill(process.pid, 'SIGKILL'),
   partial: () => {
     writeSync(1, frame('x'.repeat(100)).subarray(0, 50));

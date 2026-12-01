@@ -222,6 +222,12 @@ describe.skipIf(!enabled)('method runner with real privileges', () => {
     expect(r.log()).not.toContain('runner_child_crash');
   });
 
+  it('finds a shared folder below a mount point no child can write', async () => {
+    const r = await start('nested-folder');
+    await ready(r);
+    expect(r.log()).toContain('shared_folders=2');
+  });
+
   it('opens no inspector on SIGUSR1, and serves on', async () => {
     const r = await start();
     await ready(r);
@@ -259,6 +265,8 @@ describe.skipIf(!enabled)('method runner with real privileges', () => {
   it.each([
     ['writable-root', {}, 'self_test_failed'],
     ['used-shared-folder', {}, 'self_test_failed'],
+    ['used-nested-folder', {}, 'self_test_failed'],
+    ['writable-file', {}, 'self_test_failed'],
     ['good', { SMRT_METHOD_RUNNER_REQUIRE_GVISOR: '1' }, 'self_test_failed'],
   ])('starts but never serves: %s %o', async (setup, env, event) => {
     const r = await start(setup, env as Record<string, string>);

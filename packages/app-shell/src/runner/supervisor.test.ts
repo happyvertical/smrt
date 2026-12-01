@@ -518,6 +518,18 @@ describe('method runner supervisor', () => {
     expect(crash.events.some(([e]) => e === 'runner_child_crash')).toBe(true);
   });
 
+  it('ends with 1 when a child crashes during a drain of another reason', async () => {
+    const r = await runner({ keepAfterCrash: false, times: { callMs: 5_000 } });
+    await ready(r.supervisor);
+    const call = r.client.call('{"mode":"lateSignal"}');
+    await until('the call', () =>
+      r.supervisor.slots.some((s) => s.state === 'busy'),
+    );
+    await r.supervisor.drain(0, 'signal');
+    expect((await call).status).toBe(502);
+    expect(r.stops).toEqual([[1, 'child_crash']]);
+  });
+
   it('stops at once, with no reply, when the end of a child cannot be confirmed', async () => {
     const launcher = new DevelopmentLauncher({
       dir: '/nowhere',
