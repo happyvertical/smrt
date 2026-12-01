@@ -402,12 +402,7 @@ describe('hosted spend gate end to end (#4760)', () => {
       cap(AI_HOSTED_SPEND_METRIC, 100_000_000),
       cap(AI_HOSTED_USER_SPEND_METRIC, 1_000_000),
     ]);
-    // The gate reads the real clock: the row belongs to the current window.
-    await usageRow({
-      cost: 1.2,
-      tags: { source: 'hosted', userId },
-      at: new Date().toISOString(),
-    });
+    await usageRow({ cost: 1.2, tags: { source: 'hosted', userId } });
     const hosted = await gate();
     const decision = await hosted.check({ ...request, tenantId });
     expect(decision).toEqual({
