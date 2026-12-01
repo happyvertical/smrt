@@ -1,0 +1,236 @@
+/**
+ * Browser client for the kit's `/api/support/*` routes. It never imports the
+ * contract's runtime (that pulls Node-only signing code into the bundle), only
+ * its types, and it never sends or holds the product secret: identity is the
+ * product's own session cookie, or a guest token the kit minted.
+ */
+import type {
+  SupportCategory,
+  SupportReplyResponse,
+  SupportSubmissionView,
+  SupportSubmitResponse,
+  SupportUserSubmissionsResponse,
+} from '@happyvertical/smrt-support-contract';
+
+/** Mirrors `SUPPORT_CATEGORIES`; a test pins the two lists together. */
+export const SUPPORT_CATEGORY_VALUES = [
+  'bug',
+  'feature_request',
+  'question',
+  'account',
+  'other',
+] as const satisfies readonly SupportCategory[];
+
+/** Plain labels for each contract category. */
+export const SUPPORT_CATEGORY_LABELS: Record<SupportCategory, string> = {
+  bug: 'Bug',
+  feature_request: 'Suggestion',
+  question: 'Question',
+  account: 'Account',
+  other: 'Other',
+};
+
+export const DEFAULT_SUPPORT_API_PATH = '/api/support';
+const GUEST_HEADER = 'x-support-guest-token';
+
+export interface SupportMedia {
+  mimeType: string;
+  /** Base64 of the bytes, with or without a `data:` prefix. */
+  base64: string;
+}
+
+export interface SubmitSupportInput {
+  submissionId?: string;
+  category: SupportCategory;
+  description: string;
+  subject?: string;
+  clientInfo?: { version?: string; platform?: string; build?: string };
+  diagnostics?: Record<string, unknown>;
+  screenshot?: SupportMedia;
+}
+
+export interface TokenStore {
+  get(): string | null;
+  set(token: string | null): void;
+}
+
+export interface SupportApiOptions {
+  /** Where the kit mounted its routes. Default `/api/support`. */
+  basePath?: string;
+  /** Default: global `fetch`. */
+  fetch?: typeof fetch;
+  /**
+   * Where a guest token is kept. Default: `localStorage` when usable, else
+   * memory. Pass your own to share or clear it.
+   */
+  tokenStore?: TokenStore;
+  /**
+   * When the person is not signed in (401), start a guest session and retry
+   * once. Default true. Set false for products that require sign-in.
+   */
+  allowGuest?: boolean;
+}
+
+/** An error from the support routes. `message` is safe to show. */
+export class SupportClientError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'SupportClientError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface SupportApi {
+  status(): Promise<{ enabled: boolean }>;
+  submit(
+    input: SubmitSupportInput,
+  ): Promise<SupportSubmitResponse & { transcript?: string }>;
+  list(): Promise<SupportUserSubmissionsResponse>;
+  get(submissionId: string): Promise<SupportSubmissionView>;
+  reply(
+    submissionId: string,
+    body: string,
+    messageId?: string,
+  ): Promise<SupportReplyResponse>;
+}
+
+export function createMemoryTokenStore(): TokenStore {
+  let token: string | null = null;
+  return {
+    get: () => token,
+    set: (value) => {
+      token = value;
+    },
+  };
+}
+
+function createDefaultTokenStore(basePath: string): TokenStore {
+  const key = `support-guest-token:${basePath}`;
+  const memory = createMemoryTokenStore();
+  return {
+    get() {
+      const cached = memory.get();
+      if (cached) return cached;
+      try {
+        return globalThis.localStorage?.getItem(key) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    set(value) {
+      memory.set(value);
+      try {
+        if (value) globalThis.localStorage?.setItem(key, value);
+        else globalThis.localStorage?.removeItem(key);
+      } catch {
+        // Storage may be blocked; the in-memory copy still works.
+      }
+    },
+  };
+}
+
+export function newSupportId(prefix: string): string {
+  const uuid =
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${uuid}`;
+}
+
+export function createSupportApi(options: SupportApiOptions = {}): SupportApi {
+  const base = (options.basePath ?? DEFAULT_SUPPORT_API_PATH).replace(
+    /\/+$/,
+    '',
+  );
+  const doFetch = (input: string, init?: RequestInit) =>
+    (options.fetch ?? globalThis.fetch)(input, init);
+  const store = options.tokenStore ?? createDefaultTokenStore(base);
+  const allowGuest = options.allowGuest ?? true;
+
+  async function send(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<Response> {
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const token = store.get();
+    if (token) headers[GUEST_HEADER] = token;
+    return doFetch(`${base}${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  async function toError(res: Response): Promise<SupportClientError> {
+    let code = 'request_failed';
+    let message = 'Support request failed';
+    try {
+      const parsed = (await res.json()) as { error?: unknown; code?: unknown };
+      if (typeof parsed.code === 'string') code = parsed.code;
+      if (typeof parsed.error === 'string') message = parsed.error;
+    } catch {
+      // Non-JSON error body: keep the generic message.
+    }
+    return new SupportClientError(res.status, code, message);
+  }
+
+  async function startGuest(): Promise<void> {
+    const res = await send('POST', '/guest-session', {});
+    if (!res.ok) throw await toError(res);
+    const session = (await res.json()) as { guestToken?: unknown };
+    if (typeof session.guestToken !== 'string') {
+      throw new SupportClientError(
+        502,
+        'bad_guest_session',
+        'Could not start a support session',
+      );
+    }
+    store.set(session.guestToken);
+  }
+
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    let res = await send(method, path, body);
+    if (res.status === 401 && allowGuest) {
+      await startGuest();
+      res = await send(method, path, body);
+    }
+    if (!res.ok) throw await toError(res);
+    return (await res.json()) as T;
+  }
+
+  return {
+    async status() {
+      const res = await send('GET', '/status');
+      if (!res.ok) throw await toError(res);
+      return (await res.json()) as { enabled: boolean };
+    },
+    submit(input) {
+      return call('POST', '/requests', {
+        ...input,
+        submissionId: input.submissionId ?? newSupportId('sub'),
+      });
+    },
+    list() {
+      return call('GET', '/requests');
+    },
+    get(submissionId) {
+      return call('GET', `/requests/${encodeURIComponent(submissionId)}`);
+    },
+    reply(submissionId, body, messageId) {
+      return call(
+        'POST',
+        `/requests/${encodeURIComponent(submissionId)}/messages`,
+        { body, messageId: messageId ?? newSupportId('msg') },
+      );
+    },
+  };
+}
