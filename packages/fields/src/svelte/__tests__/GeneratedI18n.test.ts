@@ -29,3 +29,20 @@ it('translates generated-form mode labels, JSON validation and full plural messa
   );
   expect(screen.getByText('Advanced · 1 field')).toBeInTheDocument();
 });
+
+it('localizes the supported ObjectForm actions help workflow and its accessible name reactively', async () => {
+  const { container } = render(Fixture);
+  const summary = container.querySelector('summary');
+  if (!summary) throw new Error('Expected FormHelp inside ObjectForm actions');
+  expect(summary).toHaveAccessibleName('Ayuda');
+  await userEvent.click(summary);
+  expect(summary.parentElement).toHaveAttribute('open');
+  expect(
+    screen.getByText('No hay ayuda disponible para los campos.'),
+  ).toBeVisible();
+  await expectNoA11yViolations(container);
+  await userEvent.click(screen.getByRole('button', { name: 'Switch locale' }));
+  expect(summary).toHaveAccessibleName('Help');
+  expect(screen.getByText('No field help available.')).toBeVisible();
+  expect(summary.parentElement).toHaveAttribute('open');
+});

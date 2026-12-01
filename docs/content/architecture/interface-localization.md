@@ -99,11 +99,14 @@ catalog covers the `users.management.*`, `users.user_form.*`,
 `users.user_list.*` and `users.invite_user_modal.*` keys. It does **not** claim
 Spanish auth/account-security, user-menu, tenancy, role administration or every
 other package UI. The fields Spanish catalog covers `fields.form.*`,
-`fields.input.*`, `fields.mode.*` and `fields.advanced_*`; field-policy
-administration panels and arbitrary application metadata remain outside it.
+`fields.input.*`, `fields.mode.*`, `fields.advanced_*` and `fields.help.*`; field-policy
+administration panels and arbitrary application metadata remain outside it. The
+supported `ObjectForm.actions` → `FormHelp` composition includes its accessible
+help toggle and empty state in both languages; supplied glossary descriptions
+and labels remain host-owned localized metadata.
 
 The users catalog currently includes 64 English defaults and 30 Spanish entries;
-the fields catalog includes 15 English defaults and 12 Spanish entries (Spanish
+the fields catalog includes 17 English defaults and 14 Spanish entries (Spanish
 plural categories one, many and other). Other plural categories retain English
 fallbacks. These are interface catalogs, not claims of full package translation.
 

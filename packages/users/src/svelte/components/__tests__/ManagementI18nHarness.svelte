@@ -11,12 +11,14 @@ let {
   loading = false,
   failed = false,
   locale = 'es',
+  status = 'active',
   onsubmit = () => {},
 }: {
   view?: 'form' | 'list' | 'card' | 'invite';
   loading?: boolean;
   failed?: boolean;
   locale?: string;
+  status?: string;
   onsubmit?: (...args: any[]) => void | Promise<void>;
 } = $props();
 const i18n = setI18nContext(
@@ -34,6 +36,6 @@ const i18n = setI18nContext(
   {:else if view === 'invite'}
     <InviteUserModal open tenant={{ name: 'Organización con un nombre muy largo' } as any} roles={[{ id: 'member', slug: 'member', name: 'Miembro' }] as any} {onsubmit} {loading} onclose={() => {}} />
   {:else}
-    <UserList users={view === 'card' ? [{ user: { id: '1', email: 'ana@example.com', status: 'active' } as any, profile: { name: 'Ana' } as any }] : []} {loading} {failed} />
+    <UserList users={view === 'card' ? [{ user: { id: '1', email: 'ana@example.com', status } as any, profile: { name: 'Ana' } as any }] : []} {loading} {failed} />
   {/if}
 </div>

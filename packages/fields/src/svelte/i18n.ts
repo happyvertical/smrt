@@ -1,6 +1,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'fields.help.label': 'Help',
+  'fields.help.empty': 'No field help available.',
   'fields.form.loading': 'Loading form…',
   'fields.form.load_failed': 'Unable to load this form.',
   'fields.form.invalid_props': 'This form is not configured correctly.',

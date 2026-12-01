@@ -51,3 +51,16 @@ describe('UserCard status styling', () => {
     expect(badge.className).not.toContain('status-disabled');
   });
 });
+
+it.each([
+  'constructor',
+  'toString',
+  '__proto__',
+  'hasOwnProperty',
+])('renders the unknown-status fallback for prototype property %s', (status) => {
+  const { container } = render(UserCard, { props: { user, profile, status } });
+  expect(
+    screen.getByText('Unknown status', { hidden: true }),
+  ).toBeInTheDocument();
+  expect(container.textContent).not.toContain('[native code]');
+});

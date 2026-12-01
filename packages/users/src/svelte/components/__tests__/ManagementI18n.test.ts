@@ -125,3 +125,13 @@ describe('translated user management', () => {
     ).toBeInTheDocument();
   });
 });
+
+it('keeps unknown status fallback translated when a hostile status and locale change reach the card', async () => {
+  const { container } = render(Harness, {
+    props: { view: 'card', status: 'constructor' },
+  });
+  expect(screen.getByText('Estado desconocido')).toBeInTheDocument();
+  expect(container.textContent).not.toContain('[native code]');
+  await userEvent.click(screen.getByRole('button', { name: 'Switch locale' }));
+  expect(screen.getByText('Unknown status')).toBeInTheDocument();
+});

@@ -11,12 +11,12 @@ import { M } from '../i18n.js';
 import UserAvatar from './UserAvatar.svelte';
 
 const { t } = useI18n();
-const statusKeys = {
-  active: M['users.management.active'],
-  pending: M['users.management.pending'],
-  suspended: M['users.management.suspended'],
-  inactive: M['users.management.inactive'],
-};
+const statusKeys = new Map([
+  ['active', M['users.management.active']],
+  ['pending', M['users.management.pending']],
+  ['suspended', M['users.management.suspended']],
+  ['inactive', M['users.management.inactive']],
+]);
 
 export interface Props {
   /** User account containing email and identification. */
@@ -81,7 +81,7 @@ const statusClass = $derived.by(() => {
       <span class="smrt-user-card__role" data-smrt-part="badge">{role}</span>
     {/if}
     {#if status}
-      <span class="smrt-user-card__status {statusClass}" data-smrt-part="status">{t(statusKeys[status as keyof typeof statusKeys] ?? M['users.management.unknown_status'])}</span>
+      <span class="smrt-user-card__status {statusClass}" data-smrt-part="status">{t(statusKeys.get(status) ?? M['users.management.unknown_status'])}</span>
     {/if}
   </div>
 </button>

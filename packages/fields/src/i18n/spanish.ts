@@ -1,5 +1,7 @@
 /** Shipped Spanish copy for the management/generated-form workflow. */
 export const spanishMessages: Record<string, string> = {
+  'fields.help.label': 'Ayuda',
+  'fields.help.empty': 'No hay ayuda disponible para los campos.',
   'fields.form.loading': 'Cargando formulario…',
   'fields.form.load_failed': 'No se pudo cargar este formulario.',
   'fields.form.invalid_props':

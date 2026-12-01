@@ -704,7 +704,6 @@
   "[\"packages/fields/src/svelte/components/FieldPolicySuggestionQueue.svelte\",\"text\",\"Dismiss\"]": 1,
   "[\"packages/fields/src/svelte/components/FieldPolicySuggestionQueue.svelte\",\"text\",\"Loading pending suggestions…\"]": 1,
   "[\"packages/fields/src/svelte/components/FieldPolicySuggestionQueue.svelte\",\"text\",\"No pending field suggestions.\"]": 1,
-  "[\"packages/fields/src/svelte/components/FormHelp.svelte\",\"text\",\"No field help available.\"]": 1,
   "[\"packages/fields/src/svelte/playground/FieldPolicyFormPreview.svelte\",\"placeholder\",\"Free-form notes, no policy wrapping\"]": 1,
   "[\"packages/fields/src/svelte/playground/FieldPolicyFormPreview.svelte\",\"placeholder\",\"Widget Deluxe\"]": 1,
   "[\"packages/fields/src/svelte/playground/FieldPolicyFormPreview.svelte\",\"text\",\"A developer-authored product form. Two fields (name, SKU) adopt\\n        PolicyField for help, defaults, and progressive disclosure; the rest stay\\n        hand-written. Toggle the mode switch to reveal advanced-tier fields.\"]": 1,

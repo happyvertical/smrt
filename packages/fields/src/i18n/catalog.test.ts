@@ -28,3 +28,18 @@ it('ships generated-form Spanish exact keys and full plural messages with stable
   );
   expect(messageCatalog.packageName).toBe('@happyvertical/smrt-fields');
 });
+
+it('discovers generated form help labels and empty states in the pure en/es catalog', () => {
+  for (const [key, locale, template] of [
+    ['fields.help.label', 'en', 'Help'],
+    ['fields.help.label', 'es', 'Ayuda'],
+    ['fields.help.empty', 'en', 'No field help available.'],
+    ['fields.help.empty', 'es', 'No hay ayuda disponible para los campos.'],
+  ]) {
+    expect(
+      messageCatalog.messages.find(
+        (entry) => entry.key === key && entry.locale === locale,
+      ),
+    ).toMatchObject({ key, locale, template });
+  }
+});

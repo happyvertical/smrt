@@ -59,6 +59,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'This form is not available.',
     },
     {
+      key: 'fields.help.empty',
+      locale: 'en',
+      template: 'No field help available.',
+    },
+    {
+      key: 'fields.help.label',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
       key: 'fields.input.invalid_json',
       locale: 'en',
       template: 'Enter valid JSON before submitting this form.',

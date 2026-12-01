@@ -26,7 +26,9 @@
  * — it renders within that provider, so the glossary resolves. There is no
  * header seam, so it lands below the fields; tracked in #2289.
  */
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { getFieldPolicyContext } from '../context.svelte.js';
+import { M } from '../i18n.js';
 
 export interface Props {
   /**
@@ -40,12 +42,9 @@ export interface Props {
   class?: string;
 }
 
-let {
-  objectDescription,
-  label = 'Help',
-  class: className = '',
-}: Props = $props();
+let { objectDescription, label, class: className = '' }: Props = $props();
 
+const { t } = useI18n();
 const context = getFieldPolicyContext();
 
 // Build the glossary: one entry per field that has help text AND is visible
@@ -82,7 +81,7 @@ const glossary = $derived.by(() => {
 <details class="smrt-form-help__root {className}" data-smrt-component="FormHelp">
   <summary class="smrt-form-help__toggle" data-smrt-part="trigger">
     <span class="smrt-form-help__icon" data-smrt-part="icon" aria-hidden="true">?</span>
-    <span class="smrt-form-help__label" data-smrt-part="label">{label}</span>
+    <span class="smrt-form-help__label" data-smrt-part="label">{label ?? t(M['fields.help.label'])}</span>
   </summary>
   <div class="smrt-form-help__panel" data-smrt-part="panel">
     {#if objectDescription}
@@ -96,7 +95,7 @@ const glossary = $derived.by(() => {
         {/each}
       </dl>
     {:else}
-      <p class="smrt-form-help__empty" data-smrt-part="empty">No field help available.</p>
+      <p class="smrt-form-help__empty" data-smrt-part="empty">{t(M['fields.help.empty'])}</p>
     {/if}
   </div>
 </details>
