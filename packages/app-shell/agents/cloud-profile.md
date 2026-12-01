@@ -21,7 +21,7 @@ behaviour and tests are the baseline and must not change.
 | Operator key (config/env) | the assistant's `base` | never used: the resolved target must carry the tenant's own stored key, else "unavailable" unless a stored hosted binding passes the gate (`hosted-inference.md`) |
 | `/settings/inference` authority | the one owner is the deployment (app scope writable) | tenant scope only; app-scope writes and server-side probes refused |
 | Workbook import | yes | refused (404): its job runner is the local runtime's |
-| Method code | in-process QuickJS sandbox, no lookup | never in the engine process: refused (`method_runner_not_configured`) unless a method executor outside it is configured, in addition to the `app.methods` entitlement ([method code](method-code.md)); `SMRT_APP_SHELL_METHOD_RUNNER_URL` set stops the server until a build can honour it |
+| Method code | in-process QuickJS sandbox, no lookup | never in the engine process: refused (`method_runner_not_configured`) unless a method executor outside it is configured, in addition to the `app.methods` entitlement ([method code](method-code.md)); with `SMRT_APP_SHELL_METHOD_RUNNER_URL` set it runs on that runner through the remote executor (signed requests, [engine](engine.md) "Remote method executor"); a URL without a valid audience and key stops the server; there is no in-process fallback |
 
 Desktop-only surfaces answer 404 in cloud before touching the runtime:
 `/api/_runtime/owner-link`, `/setup`, onboarding `connect`/`engine`/`chatgpt`.

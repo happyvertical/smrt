@@ -76,6 +76,45 @@ adapter-node's `SHUTDOWN_TIMEOUT` (seconds) at or below the deadline, and the
 orchestrator's termination grace period above it, plus
 `SMRT_APP_SHELL_PREDRAIN_MS` and 1 s (Kubernetes `terminationGracePeriodSeconds`).
 
+## Method runner settings (hosted)
+
+Method code of a hosted app runs only in a method runner
+([method runner](method-runner.md)), never in this process. Unset, every
+method run answers `method_runner_not_configured` and the server serves
+records, reports and formulas as usual (one warning at start). Set the URL and
+the server needs all of:
+
+| Setting | Meaning |
+|---|---|
+| `SMRT_APP_SHELL_METHOD_RUNNER_URL` | `http(s)://host[:port]` of the runner, nothing after the host |
+| `SMRT_APP_SHELL_METHOD_RUNNER_AUDIENCE` | the runner's configured name (`SMRT_METHOD_RUNNER_AUDIENCE` on its side); part of every signature |
+| `SMRT_APP_SHELL_METHOD_RUNNER_KEYS` | `id:key[,id:key]`: Ed25519 PRIVATE keys, base64url PKCS#8; at most two. A secret: mount it from a secret store, never an image or a log |
+| `SMRT_APP_SHELL_METHOD_RUNNER_KEY_ID` | which key signs; default the first |
+| `SMRT_APP_SHELL_METHOD_RUNNER_SLOTS` | method runs in flight in this process, 1 to 5; default 2 |
+
+A missing, malformed or wrong-type value stops the start, naming the setting
+and never its value. The server does not probe the runner at start and its
+readiness does not depend on it: a runner outage is `method_runner_unavailable`
+on method calls (503) and a metric (`methodRunnerMetrics()`), nothing more.
+Run one engine replica per app owner as before: the per-tenant slot holds
+fleet-wide because one process owns an app; several processes share a
+runner's slots, and its 429 is normal load (retried inside the call's budget).
+
+Make a key pair (the public half is the runner's `SMRT_METHOD_RUNNER_PUBLIC_KEYS`
+entry, `id:raw key`):
+
+```sh
+node --input-type=module -e "import {generateKeyPairSync as g} from 'node:crypto';const k=g('ed25519');console.log('private (engine):',k.privateKey.export({format:'der',type:'pkcs8'}).toString('base64url'));console.log('public (runner):',k.publicKey.export({format:'jwk'}).x)"
+```
+
+Rotation with no dropped call: (1) give the runner both public keys, (2) give
+every engine process the new private key (`..._KEYS` with both, `..._KEY_ID`
+the new one, or just the new one), restarting them in turn: signatures made
+with either key verify meanwhile, (3) remove the old public key from the
+runner. Requests live at most 10 s, so nothing signed with the old key
+outlives step 3 by more than that. A clock more than 2 s off the runner's
+makes every signature `unavailable`: keep both on NTP.
+
 ## Migrating the hosted schema
 
 `smrt db:migrate` cannot migrate the shell from a service built with `tsc`: it needs a project manifest only the Vite plugins write, and its discovery sees only the consumer's direct dependencies, so the shell's transitive packages (features, subscriptions, secrets, preferences, inference) would be missing. The shell's own server bundle already holds every model it uses and this build's schema stamp (the value the startup check compares), so the package ships the command inside it:
