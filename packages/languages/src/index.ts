@@ -6,9 +6,9 @@
  * `@happyvertical/smrt-prompts` plus a smrt-jobs handler that fills gaps in
  * non-default locales the first time a string is requested.
  *
- * The package root intentionally exposes only the read path
- * (`defineLanguageString`, `resolveLanguageString`, `LanguageOverride`, the
- * cache helpers, glossary helpers, and shared types/utilities). The
+ * The package root exposes runtime resolution and scope-bound server settings
+ * (`LanguageSettingsService`), persistence models, cache and glossary helpers,
+ * and shared types/utilities. The
  * translation-worker stack — which depends on `@happyvertical/ai`,
  * smrt-jobs, smrt-features, and smrt-prompts — lives on the
  * `@happyvertical/smrt-languages/jobs` subpath, and the admin CLI helpers

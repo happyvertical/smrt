@@ -9,3 +9,9 @@
 | Panel | searchable package/key/text, preview/reset/save/preferences callbacks | server errors shown | host callbacks bound to authenticated endpoints | N/A presentation-only | Svelte SSR/browser | accessible labels | Svelte check / build |
 
 Feature addition: base-failure bug comparison N/A; existing generated unscoped mutation surfaces are closed and asserted. Every write is one atomic row mutation; multi-row atomicity N/A. SQL backends use the same public collection API; explicit executor tests exercise rollback.
+
+Accepted localization follow-up: every newly authored panel string, accessible
+name, source status, coverage message and failure message uses registered
+`languages.settings.*` keys. Explicit `/i18n/catalog` exports matching reviewed
+English and Spanish sets without registration. Panel test mounts an actual
+Spanish request snapshot and checks translated accessible title and controls.
