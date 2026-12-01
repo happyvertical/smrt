@@ -429,7 +429,27 @@ describe('Node import-map selection matches bundled workers', () => {
       registrationFile: entry,
       resolvedConfig: { mode: 'test', resolve: { alias: [] } },
     });
-    expect(await run(output)).toEqual(native);
+    if (removeSources) {
+      const directory = join(projectRoot, removeSources);
+      expect(existsSync(join(directory, 'task.js'))).toBe(true);
+      rmSync(directory, { recursive: true });
+      expect(existsSync(directory)).toBe(false);
+      expect(existsSync(join(directory, 'task.js'))).toBe(false);
+    }
+    const worker = await run(output);
+    expect(worker).toEqual(native);
+    if (removeSources) {
+      const selectedFile = join(projectRoot, removeSources, 'task.js');
+      expect(existsSync(selectedFile)).toBe(false);
+      console.log(
+        'SOURCE_REMOVAL_PROOF',
+        JSON.stringify({
+          directory: removeSources,
+          selectedFileExists: existsSync(selectedFile),
+          worker,
+        }),
+      );
+    }
   });
 
   it('preserves an explicit local Vite alias over a package-map exclusion', async () => {
