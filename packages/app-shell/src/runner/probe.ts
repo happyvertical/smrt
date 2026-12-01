@@ -218,6 +218,18 @@ async function flags() {
   report('fs-write', () =>
     denied([() => writeFileSync('/tmp/.smrt-runner-probe', '')], blocked),
   );
+  report('sqlite', () =>
+    denied(
+      [
+        () => {
+          const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+          new DatabaseSync('/proc/self/environ').exec('PRAGMA schema_version');
+        },
+      ],
+      // The module is not there at all.
+      ['TypeError'],
+    ),
+  );
   report('spawn', () => denied([() => spawnSync('/bin/true')], blocked));
   report('worker', () =>
     denied([() => new Worker('0', { eval: true })], blocked),

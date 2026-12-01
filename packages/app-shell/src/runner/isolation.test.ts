@@ -177,6 +177,7 @@ describe('the child command', () => {
       '--allow-fs-read=/app/',
       '--disable-sigusr1',
       '--no-addons',
+      '--no-experimental-sqlite',
       '--disable-proto=throw',
       '--disallow-code-generation-from-strings',
       '--max-old-space-size=64',
