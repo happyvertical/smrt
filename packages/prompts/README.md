@@ -263,22 +263,69 @@ retention policy or cross-worker routing. Hosts should restrict fixture size and
 restart/discard the service when finished. Transcript replay, job runners,
 model-setting variants and more than two variants are deferred.
 
-The optional `PromptArenaPanel` from `@happyvertical/smrt-prompts/svelte` is
-presentational. Pass the result of `list()` as `runners`, a user/tenant identity
-as `contextKey`, and callbacks backed by the authorized handlers:
+## Matching REST, MCP and UI adapters
 
-```svelte
-<PromptArenaPanel
-  {runners}
-  contextKey={`${session.actorId}:${session.tenantId}`}
-  promotionScopes={['tenant']}
-  onExecute={api.execute}
-  onJudge={api.judge}
-  onPromote={api.promote}
-/>
+`createPromptArenaTransports()` exports real host-mountable Request handlers and
+MCP registrations over one typed operation dispatcher. The
+[server integration example](examples/arena-host.ts) returns `{ api, registerMcp }`.
+Mount the six handlers at host-owned routes, for example:
+
+| Handler | Method and example route | Parameters |
+|---|---|---|
+| `api.list` | `GET /api/prompt-arena/list` | none |
+| `api.execute` | `POST /api/prompt-arena/execute` | JSON `{ key, draft, inputs }` |
+| `api.read` | `GET /api/prompt-arena/read?id=...` | query `id` |
+| `api.judge` | `POST /api/prompt-arena/judge` | JSON `{ id, pairId, decision: 'A' \| 'B' \| 'tie' }` |
+| `api.results` | `GET /api/prompt-arena/results?id=...` | query `id` |
+| `api.promote` | `POST /api/prompt-arena/promote` | JSON `{ id, scopeType: 'app' \| 'tenant' }` |
+
+At host MCP startup call `registerMcp(mcpServer)` with core's `SmrtMCPServer`
+(or an adapter implementing its existing `addTool(tool, handler)` interface).
+It registers `prompt_arena_list`, `prompt_arena_execute`, `prompt_arena_read`,
+`prompt_arena_judge`, `prompt_arena_results` and `prompt_arena_promote`, with the
+same parameter schemas and the same service instance as REST. For a SvelteKit
+route, exporting `const POST = ({ request }) => host.api.execute(request)`
+mounts the execute adapter; GET handlers mount the same way. Neither surface
+opens generated CRUD access to prompt-override authorization state.
+
+The dispatcher obtains actor and tenant from `currentCaller()`, then invokes
+its mandatory host-bound `assertOperationPermission()` before calling the arena
+service. UI actions call the REST adapters; they share the exact same host
+permission gate as MCP. For a host using `smrt-users`, bind its real operation
+guard to the request-local authenticated session and permission catalog:
+
+```typescript
+import { assertOperationPermission } from '@happyvertical/smrt-users';
+
+// Inside createArenaHost options. The host registers the prompt_arena actions
+// in its permission catalog; smrt-users normalizes list/read to the read slug.
+assertOperationPermission: ({ operation, caller }) =>
+  assertOperationPermission({
+    db,
+    collection: 'prompt_arena',
+    action: operation,
+    userId: caller.actorId,
+    tenantId: caller.tenantId,
+    catalog: hostPermissionCatalog,
+    permissionSet: currentSession().permissions,
+    allowSystemContextBypass: false,
+    allowSuperAdminBypass: false,
+  }),
 ```
 
-The execute callback returns an experiment; judge returns
-`{ experiment, metrics }`. The panel clears drafts and results when context
-changes and ignores responses from the previous context. The host chooses which
-promotion buttons to render; server authorization remains mandatory.
+The host owns authentication, tenant context, route URLs, CSRF protection and
+MCP session setup. Operation parameters cannot supply actor/tenant/provider
+configuration: unknown properties, invalid enums and malformed input fail
+closed. Request bodies are bounded; REST responses use `Cache-Control: no-store`.
+The original arena authorizer and the independent override-write authorizer
+remain mandatory. The judgement operation returns only the updated experiment;
+fetching its scoreboard invokes the separate results permission.
+
+The optional `PromptArenaPanel` from `@happyvertical/smrt-prompts/svelte` stays
+presentational. The [browser integration example](examples/arena-ui.svelte)
+shows callbacks using `fetch()` against the six REST adapters: execute posts an
+experiment, judge posts the decision then gets results, and promote posts the
+winning scope. `runners` comes from the list API via an authenticated host load.
+Pass a stable user/tenant `contextKey` so the panel clears old drafts and results
+and ignores responses from the previous context. The host chooses promotion
+buttons; server authorization applies independently to every surface.

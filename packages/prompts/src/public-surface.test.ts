@@ -29,6 +29,7 @@ describe('package entry', () => {
   it('exports the management surface the recipe builds on', () => {
     for (const name of [
       'PromptArenaService',
+      'createPromptArenaTransports',
       'PromptSettingsService',
       'PromptOverrideService',
       'PromptOverrideCollection',

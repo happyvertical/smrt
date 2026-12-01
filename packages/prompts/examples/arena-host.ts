@@ -5,11 +5,11 @@
  */
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
+  createPromptArenaTransports,
   definePrompt,
   type PromptArenaCaller,
-  type PromptArenaDecision,
-  type PromptArenaInput,
   type PromptArenaOptions,
+  type PromptArenaTransportOptions,
   PromptArenaService,
   PromptSettingsService,
   promptMessageOptions,
@@ -40,6 +40,8 @@ export async function createArenaHost(options: {
   ai: PromptArenaOptions['ai'];
   /** Request-local authenticated session, backed by host middleware. */
   currentSession(): Session;
+  /** Host-bound smrt-users assertOperationPermission; shared by API and MCP. */
+  assertOperationPermission: PromptArenaTransportOptions['assertOperationPermission'];
 }) {
   definePrompt({
     key: 'example.summarize', template: 'Summarize {text}',
@@ -75,17 +77,11 @@ export async function createArenaHost(options: {
     const { actorId, tenantId } = options.currentSession();
     return { actorId, tenantId };
   };
-  // Route adapters decode JSON and pass ONLY operation parameters, never actor,
-  // tenant, provider configuration or a runner registration from request JSON.
-  return {
-    list: () => arena.list(caller()),
-    execute: (request: { key: string; draft: string; inputs: Array<{ fixtureId: string } | { input: PromptArenaInput }> }) => arena.execute(caller(), request),
-    read: (id: string) => arena.read(caller(), id),
-    judge: async (id: string, pairId: string, decision: PromptArenaDecision) => ({
-      experiment: await arena.judge(caller(), id, pairId, decision),
-      metrics: await arena.results(caller(), id),
-    }),
-    results: (id: string) => arena.results(caller(), id),
-    promote: (id: string, scope: 'app' | 'tenant') => arena.promote(caller(), id, scope),
-  };
+  // Mount api.list/read/results as GET routes and api.execute/judge/promote as
+  // POST routes. Register MCP tools once with registerMcp(hostMcpServer).
+  // Both surfaces delegate to one dispatcher and the same host permission gate.
+  return createPromptArenaTransports({
+    arena, currentCaller: caller,
+    assertOperationPermission: options.assertOperationPermission,
+  });
 }
