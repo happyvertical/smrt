@@ -35,7 +35,28 @@ let {
   onReview,
   labels = {},
 }: Props = $props();
-let eligible = $state<number | null>(null);
+interface ContextSnapshot {
+  selection: LanguageFillSelection;
+  scopeLabel: string;
+  identity: string;
+  preview: Props['onPreview'];
+  enqueue: Props['onEnqueue'];
+  progress: Props['onProgress'];
+}
+interface PreviewSnapshot {
+  context: ContextSnapshot;
+  eligibleCount: number;
+}
+let confirmedPreview = $state.raw<PreviewSnapshot | null>(null);
+let activeContext: ContextSnapshot | null = null;
+let requestGeneration = 0;
+let acceptedIds = $state<string[]>([]);
+const visiblePreview = $derived(
+  confirmedPreview && sameContext(confirmedPreview.context, captureContext())
+    ? confirmedPreview
+    : null,
+);
+const eligible = $derived(visiblePreview?.eligibleCount ?? null);
 let busy = $state(false);
 let error = $state('');
 let jobs = $state<LanguageFillProgress[]>([]);
@@ -61,29 +82,86 @@ const defaults = $derived({
   cancelled: t(M['languages.fill.cancelled']),
 });
 const text = $derived({ ...defaults, ...labels });
-// A changed selection invalidates confirmation; the server rechecks eligibility too.
+// Every async result belongs to the exact selection, scope and callbacks it began with.
+function captureContext(): ContextSnapshot {
+  const selectedKeys = keys ? [...keys] : undefined;
+  if (selectedKeys) Object.freeze(selectedKeys);
+  const selection = Object.freeze({
+    locale,
+    ...(selectedKeys ? { keys: selectedKeys } : {}),
+  });
+  return Object.freeze({
+    selection,
+    scopeLabel,
+    identity: JSON.stringify({ ...selection, scopeLabel }),
+    preview: onPreview,
+    enqueue: onEnqueue,
+    progress: onProgress,
+  });
+}
+function sameContext(a: ContextSnapshot, b: ContextSnapshot) {
+  return (
+    a.identity === b.identity &&
+    a.preview === b.preview &&
+    a.enqueue === b.enqueue &&
+    a.progress === b.progress
+  );
+}
+function synchronizeContext() {
+  const context = captureContext();
+  if (!activeContext || !sameContext(activeContext, context)) {
+    activeContext = context;
+    requestGeneration += 1;
+    confirmedPreview = null;
+    acceptedIds = [];
+    jobs = [];
+    enqueueErrors = [];
+    error = '';
+    busy = false;
+  }
+  return context;
+}
 $effect(() => {
-  void locale;
-  void keys;
-  eligible = null;
+  synchronizeContext();
 });
-const selection = () => ({ locale, ...(keys ? { keys } : {}) });
-async function preview() {
+function beginRequest(context: ContextSnapshot) {
+  synchronizeContext();
+  const generation = ++requestGeneration;
   busy = true;
   error = '';
+  return { context, generation };
+}
+function isCurrent(request: { context: ContextSnapshot; generation: number }) {
+  return (
+    request.generation === requestGeneration &&
+    sameContext(request.context, captureContext())
+  );
+}
+async function preview() {
+  const context = synchronizeContext();
+  const request = beginRequest(context);
+  confirmedPreview = null;
   try {
-    eligible = (await onPreview(selection())).eligibleCount;
+    const result = await context.preview(context.selection);
+    if (isCurrent(request))
+      confirmedPreview = Object.freeze({
+        context,
+        eligibleCount: result.eligibleCount,
+      });
   } catch {
-    error = text.failure;
+    if (isCurrent(request)) error = text.failure;
   } finally {
-    busy = false;
+    if (isCurrent(request)) busy = false;
   }
 }
 async function enqueue() {
-  busy = true;
-  error = '';
+  const approved = visiblePreview;
+  if (!approved || approved.eligibleCount <= 0 || disabled) return;
+  const request = beginRequest(approved.context);
+  confirmedPreview = null;
   try {
-    const result = await onEnqueue(selection());
+    const result = await approved.context.enqueue(approved.context.selection);
+    if (!isCurrent(request)) return;
     enqueueErrors = [
       ...result.errors.map((entry) => ({
         key: entry.key,
@@ -93,33 +171,44 @@ async function enqueue() {
         .filter((job) => job.status === 'skipped')
         .map((job) => ({ key: job.key, error: text.skipped })),
     ];
-    const ids = result.jobs
-      .filter((job) => job.status !== 'skipped')
-      .map((job) => job.id);
-    jobs = await onProgress(ids);
-    eligible = null;
+    // Keep accepted identities before the first fallible progress request.
+    acceptedIds = [
+      ...new Set(
+        result.jobs
+          .filter((job) => job.status !== 'skipped')
+          .map((job) => job.id),
+      ),
+    ];
+    jobs = [];
+    if (acceptedIds.length) {
+      const rows = await approved.context.progress([...acceptedIds]);
+      if (isCurrent(request)) jobs = rows;
+    }
   } catch {
-    error = text.failure;
+    if (isCurrent(request)) error = text.failure;
   } finally {
-    busy = false;
+    if (isCurrent(request)) busy = false;
   }
 }
 async function refresh() {
-  busy = true;
-  error = '';
+  const context = synchronizeContext();
+  const ids = [...acceptedIds];
+  if (!ids.length) return;
+  const request = beginRequest(context);
   try {
-    jobs = await onProgress(jobs.map((job) => job.id));
+    const rows = await context.progress(ids);
+    if (isCurrent(request)) jobs = rows;
   } catch {
-    error = text.failure;
+    if (isCurrent(request)) error = text.failure;
   } finally {
-    busy = false;
+    if (isCurrent(request)) busy = false;
   }
 }
 </script>
 
 <section aria-label={text.title} aria-busy={busy}>
   <h3>{text.title}</h3>
-  <p>{t(M['languages.fill.scope'], { scope: scopeLabel, locale })}</p>
+  <p>{t(M['languages.fill.scope'], { scope: visiblePreview?.context.scopeLabel ?? scopeLabel, locale: visiblePreview?.context.selection.locale ?? locale })}</p>
   {#if disabled}<p role="status">{text.disabled}</p>{/if}
   <button type="button" disabled={busy || disabled} onclick={preview}>{text.preview}</button>
   {#if eligible !== null}
@@ -127,7 +216,7 @@ async function refresh() {
     {#if eligible === 0}<p>{text.empty}</p>{/if}
     <button type="button" disabled={busy || disabled || eligible === 0} onclick={enqueue}>{text.enqueue}</button>
   {/if}
-  {#if jobs.length || enqueueErrors.length}
+  {#if acceptedIds.length || enqueueErrors.length}
     <button type="button" disabled={busy} onclick={refresh}>{text.refresh}</button>
     <button type="button" disabled={busy || disabled} onclick={preview}>{text.retry}</button>
     <button type="button" onclick={onReview}>{text.review}</button>

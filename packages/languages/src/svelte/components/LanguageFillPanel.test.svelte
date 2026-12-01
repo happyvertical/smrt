@@ -12,6 +12,11 @@ let {
   panel,
 }: { snapshot: I18nSnapshot; panel: ComponentProps<typeof LanguageFillPanel> } =
   $props();
+export function updatePanel(
+  patch: Partial<ComponentProps<typeof LanguageFillPanel>>,
+) {
+  panel = { ...panel, ...patch };
+}
 const store = setI18nContext(createI18nContext());
 $effect(() => {
   store.snapshot = snapshot;
