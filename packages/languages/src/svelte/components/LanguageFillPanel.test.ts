@@ -108,3 +108,128 @@ it('reports request failures using translated full messages without exposing ser
   );
   expect(document.body.textContent).not.toContain('SECRET');
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
+for (const [name, patch] of [
+  ['locale', { locale: 'fr' }],
+  ['selected keys', { keys: ['test.other'] }],
+  ['scope', { scopeLabel: 'Tenant B' }],
+] as const) {
+  it(`discards a pending preview after the ${name} changes`, async () => {
+    const pending = deferred<{ eligibleCount: number }>();
+    const panel = props();
+    panel.onPreview.mockImplementationOnce(() => pending.promise);
+    const harness = mount(Harness, {
+      target: document.body,
+      props: { snapshot, panel },
+    });
+    component = harness;
+    await tick();
+    await click('Ver cadenas disponibles');
+    harness.updatePanel(patch);
+    await tick();
+    pending.resolve({ eligibleCount: 9 });
+    await tick();
+    await tick();
+    expect(document.body.textContent).not.toContain('Cadenas disponibles: 9');
+    expect(document.body.textContent).not.toContain(
+      'Traducir cadenas seleccionadas',
+    );
+    expect(panel.onEnqueue).not.toHaveBeenCalled();
+    await click('Ver cadenas disponibles');
+    expect(document.body.textContent).toContain('Cadenas disponibles: 1');
+  });
+}
+it('keeps the newer preview when responses arrive out of order and enqueues its immutable snapshot', async () => {
+  const first = deferred<{ eligibleCount: number }>();
+  const second = deferred<{ eligibleCount: number }>();
+  const panel = props();
+  panel.onPreview
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => second.promise);
+  const harness = mount(Harness, {
+    target: document.body,
+    props: { snapshot, panel },
+  });
+  component = harness;
+  await tick();
+  await click('Ver cadenas disponibles');
+  const selectedKeys = ['test.other'];
+  harness.updatePanel({
+    locale: 'fr',
+    keys: selectedKeys,
+    scopeLabel: 'Tenant B',
+  });
+  await tick();
+  await click('Ver cadenas disponibles');
+  second.resolve({ eligibleCount: 2 });
+  await tick();
+  await tick();
+  first.resolve({ eligibleCount: 99 });
+  await tick();
+  await tick();
+  expect(document.body.textContent).toContain('Cadenas disponibles: 2');
+  expect(document.body.textContent).not.toContain('Cadenas disponibles: 99');
+  expect(document.body.textContent).toContain('Tenant B · fr');
+  await click('Traducir cadenas seleccionadas');
+  const submitted = panel.onEnqueue.mock.calls[0][0];
+  expect(submitted).toEqual({ locale: 'fr', keys: ['test.other'] });
+  expect(Object.isFrozen(submitted)).toBe(true);
+  expect(Object.isFrozen(submitted.keys)).toBe(true);
+  selectedKeys.push('test.later');
+  expect(submitted.keys).toEqual(['test.other']);
+});
+it('retains accepted job IDs when initial progress fails and refreshes them without re-enqueueing', async () => {
+  const panel = props();
+  panel.onProgress.mockRejectedValueOnce(
+    new Error('progress temporarily unavailable'),
+  );
+  component = mount(Harness, {
+    target: document.body,
+    props: { snapshot, panel },
+  });
+  await tick();
+  await click('Ver cadenas disponibles');
+  await click('Traducir cadenas seleccionadas');
+  expect(document.querySelector('[role=alert]')?.textContent).toBe(
+    'No se pudo solicitar la traducción. Inténtalo de nuevo.',
+  );
+  expect(document.body.textContent).toContain('Actualizar progreso');
+  expect(document.body.textContent).not.toContain('test.greeting: Traduciendo');
+  await click('Actualizar progreso');
+  expect(panel.onProgress).toHaveBeenLastCalledWith(['job-1']);
+  expect(panel.onEnqueue).toHaveBeenCalledOnce();
+  expect(document.body.textContent).toContain('test.greeting: Traduciendo');
+  expect(document.querySelector('[role=alert]')).toBeNull();
+});
+
+it('does not revive an old approval when the selection changes away and back', async () => {
+  const pending = deferred<{ eligibleCount: number }>();
+  const panel = props();
+  panel.onPreview.mockImplementationOnce(() => pending.promise);
+  const harness = mount(Harness, {
+    target: document.body,
+    props: { snapshot, panel },
+  });
+  component = harness;
+  await tick();
+  await click('Ver cadenas disponibles');
+  harness.updatePanel({ keys: ['test.other'] });
+  await tick();
+  harness.updatePanel({ keys: ['test.greeting'] });
+  await tick();
+  pending.resolve({ eligibleCount: 9 });
+  await tick();
+  await tick();
+  expect(document.body.textContent).not.toContain('Cadenas disponibles: 9');
+  expect(document.body.textContent).not.toContain(
+    'Traducir cadenas seleccionadas',
+  );
+  expect(panel.onEnqueue).not.toHaveBeenCalled();
+});
