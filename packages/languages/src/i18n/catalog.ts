@@ -1,8 +1,14 @@
+import { languageFillSpanish } from '../fill-catalog.js';
 import { messageCatalog as english } from './catalog.generated.js';
 export const messageCatalog = {
   packageName: english.packageName,
   messages: [
     ...english.messages,
+    ...Object.entries(languageFillSpanish).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
     { key: 'languages.settings.title', locale: 'es', template: 'Idiomas' },
     {
       key: 'languages.settings.default',
