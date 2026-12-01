@@ -19,6 +19,8 @@ Hosted inference (gate at startup, entitlement, caps): [hosted inference](agents
 
 Method code in the cloud profile runs only with the `app.methods` entitlement (checked on the host, per call) and only in an executor outside the engine process, never in-process: [method code](agents/method-code.md), [executors and the remote executor](agents/engine.md), settings and key rotation in [deploy](agents/deploy.md) "Method runner settings".
 
+Method runner (`smrt-method-runner`, `src/runner/`): the separate process that runs method code for a hosted engine, one signed request per single-use child; start, wire, guarantees, self-test, tests: [method runner](agents/method-runner.md).
+
 Per-tenant storage metering (`storage.bytes` gauge, wake/idle-close samples, one read, request-count seam for #5195): [storage metering](agents/storage-metering.md).
 
 Workbook workflow ownership, upload limits, proof and recovery: [imports](agents/imports.md).
