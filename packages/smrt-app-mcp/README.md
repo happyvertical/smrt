@@ -615,3 +615,15 @@ JWT verification against a configured existing issuer. A required application
 callback rechecks actor and active tenant membership per request. See the
 [remote authorization contract](../../docs/content/architecture/remote-mcp-authorization.md)
 for route wiring, local/hosted profiles and the explicit JWT revocation limits.
+
+#### Awaiting request-owned effects
+
+Both SvelteKit mounts accept `awaitResponseCompletion: true` for finite,
+stateless operations that mutate request-owned cookies or depend on a host
+request context. It completes the SDK response before returning, after the
+normal origin, authentication and protocol gates; headers and status are
+preserved, including null bodies for 204/205/304. Session streaming remains the
+default. Bound bearer responses always complete inside their principal context,
+independently of this option. This is a mount option, never a caller argument;
+do not enable it for an unbounded stream. The language management endpoint uses
+it so its remote locale cookie is set before SvelteKit finalizes headers.

@@ -85,4 +85,16 @@ export {
 
 export { LanguageMutationRevision } from './models/LanguageMutationRevision.js';
 export { LanguagePreferences } from './models/LanguagePreferences.js';
+export type {
+  LanguageOperation,
+  LanguageOperationHost,
+  LanguageOperationName,
+  LanguageOperationScope,
+} from './operations.js';
+export {
+  createLanguageOperationExecutor,
+  languageOperationDefinitions,
+  languageOperationSchema,
+  parseLanguageOperation,
+} from './operations.js';
 export type * from './settings-types.js';

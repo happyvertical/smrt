@@ -43,11 +43,45 @@ test('serves Spanish first HTML, hydrates it, switches and persists on reload', 
   expect(fontResponses.get('inter-latin.woff2')).toContain(200);
   expect(fontResponses.get('space-grotesk-latin.woff2')).toContain(200);
   expect([...fontResponses.values()].flat().every((status) => status === 200 || status === 304)).toBe(true);
+  // Invoke the page's actual root tool through the deterministic browser host.
+  await ownerPage.goto('/?lang=en');
+  await expect.poll(() => ownerPage.evaluate(() => window.__m5ModelContext?.live().filter((tool) => tool.name === 'languages_locale_set').length)).toBe(1);
+  await ownerPage.evaluate(() => window.__m5ModelContext!.execute('languages_locale_set', { locale: 'es' }));
+  await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'es');
+  expect(new URL(ownerPage.url()).searchParams.has('lang')).toBe(false);
+  await ownerPage.reload();
+  await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'es');
+  expect((await ownerPage.context().cookies()).find((item) => item.name === 'smrt-locale')).toMatchObject({ value: 'es', httpOnly: true, sameSite: 'Lax' });
+
 });
 
 test('opens the reusable inventory before lazy routes and applies then resets app/workspace wording', async ({ ownerPage, referenceApp }) => {
   await ownerPage.goto('/settings/languages?locale=es&scope=app');
   await expect(ownerPage.getByRole('heading', { name: 'ui.shell_settings.appearance', exact: true })).toBeVisible();
+  const apiInventory = await ownerPage.request.get('/api/settings/languages?scope=app&locale=es');
+  expect(apiInventory.status()).toBe(200);
+  const rpc = async (method: string, params: Record<string, unknown>, extraHeaders: Record<string, string> = {}) => {
+    const response = await ownerPage.request.post('/api/languages/mcp', { headers: { origin: referenceApp.baseURL, accept: 'application/json, text/event-stream', ...extraHeaders }, data: { jsonrpc: '2.0', id: 1, method, params } });
+    const text = await response.text();
+    const payload = text.startsWith('event:') ? text.split('\n').find((line) => line.startsWith('data:'))?.slice(5).trim() : text;
+    return { headers: response.headers(), status: response.status(), json: payload ? JSON.parse(payload) : null };
+  };
+  expect((await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'browser-parity', version: '1' } })).status).toBe(200);
+  const tools = (await rpc('tools/list', {})).json.result.tools.map((tool: { name: string }) => tool.name);
+  expect(tools.sort()).toEqual(['languages_fill_enqueue', 'languages_fill_preview', 'languages_fill_progress', 'languages_fill_retry', 'languages_inventory', 'languages_locale_set', 'languages_preferences', 'languages_preview', 'languages_reset', 'languages_review', 'languages_save']);
+  const result = await rpc('tools/call', { name: 'languages_inventory', arguments: { scope: 'app', locale: 'es' } });
+  expect(result.json.result.structuredContent.result).toEqual(await apiInventory.json());
+  expect((await rpc('tools/list', {}, { authorization: 'Bearer must-not-inherit-cookie' })).status).toBe(401);
+  const localeResult = await rpc('tools/call', { name: 'languages_locale_set', arguments: { locale: 'es' } });
+  expect(localeResult.json.result.structuredContent).toEqual({ locale: 'es', preferenceTarget: 'request-client' });
+  expect(localeResult.headers['set-cookie']).toContain('smrt-locale=es');
+  expect(localeResult.headers['set-cookie']).toContain('HttpOnly');
+  const persisted = await ownerPage.request.get('/');
+  expect(await persisted.text()).toContain('<html lang="es" dir="ltr">');
+
+  const forged = await rpc('tools/call', { name: 'languages_save', arguments: { scope: 'app', locale: 'es', key: 'app.home.empty', template: 'Forged', tenantId: 'foreign-tenant' } });
+  expect(Boolean(forged.json.error || forged.json.result?.isError)).toBe(true);
+
   async function change(scope: string, operation: string, template?: string) {
     const response = await ownerPage.request.post(`/settings/languages${scope}`, {
       headers: { origin: referenceApp.baseURL },

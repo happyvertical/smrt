@@ -21,6 +21,9 @@ dist
 # SMRT auto-generated
 .smrt/
 src/routes/api/**/+server.ts
+# Authored, session-bound language operation adapters (generated CRUD stays closed).
+!src/routes/api/settings/languages/+server.ts
+!src/routes/api/languages/mcp/+server.ts
 !src/routes/api/_runtime/diagnostics/+server.ts
 # The runtime readiness endpoint is authored infrastructure, not generated API
 # output, and must remain in the installable scaffold.
