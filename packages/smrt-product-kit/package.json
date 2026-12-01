@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-product-kit",
   "version": "0.74.3",
-  "description": "Product kit for apps built on SMRT: in-app support (server half) delivered by configuration, with independent subpaths for each feature",
+  "description": "Product kit for apps built on SMRT: in-app support (server half) and error reporting delivered by configuration, with independent subpaths for each feature",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -24,6 +24,14 @@
     "./support/testing": {
       "types": "./dist/support-testing.d.ts",
       "import": "./dist/support-testing.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js"
+    },
+    "./errors/browser": {
+      "types": "./dist/errors-browser.d.ts",
+      "import": "./dist/errors-browser.js"
     }
   },
   "scripts": {
@@ -42,6 +50,7 @@
     "@happyvertical/smrt-support-contract": "workspace:*"
   },
   "devDependencies": {
+    "@sentry/node": "catalog:",
     "@happyvertical/smrt-core": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",

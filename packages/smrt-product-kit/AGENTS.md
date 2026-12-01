@@ -13,8 +13,11 @@ bindings provide, and a feature whose variables are unset is disabled.
   `(Request) => Promise<Response | null>` handler for `/api/support/*` that
   proxies to Work's signed intake API through `@happyvertical/smrt-support-contract`.
 - `./support/testing`: in-memory Work client for tests. Not for production.
+- `./errors`: server error reporting (`initServerErrorReporting`,
+  `createHandleServerError`, redaction). `./errors/browser`: browser setup
+  (`initBrowserErrorReporting`, `createHandleClientError`).
 
-Planned subpaths (errors, analytics, svelte, desktop) are added as new entries in
+Planned subpaths (analytics, svelte, desktop) are added as new entries in
 `vite.config.ts` and `package.json` `exports`; do not restructure existing ones.
 
 ## Support rules (secret and signing boundary)
@@ -34,6 +37,22 @@ Planned subpaths (errors, analytics, svelte, desktop) are added as new entries i
 - `source-hygiene.test.ts` fails if a product name appears in source or any
   other `WORK_*` variable is read. Keep it green.
 - Contract changes belong in `@happyvertical/smrt-support-contract`, additively.
+
+## Errors rules (privacy boundary)
+
+- Reads `GLITCHTIP_DSN` (server) and `PUBLIC_<envPrefix>GLITCHTIP_DSN`
+  (browser, the product passes its public env in). Unset or blank means a
+  complete no-op: the SDK is never initialised.
+- Owner decision: a configured DSN turns reporting on for hosted/web products;
+  there is no separate `enabled` consent flag for web. Product privacy terms
+  must match.
+- The payload is the redacted exception only: `sendDefaultPii: false`, no
+  request data, user identity or breadcrumbs, no traces, exception messages and
+  frame variables stripped, only `route`, `method`, `status` tags. Do not widen
+  `sanitizeErrorEvent`; the golden-payload tests must stay green.
+- The SDK is injected (`sdk` option), never imported, so the kit has no SDK
+  dependency. Tests use `@sentry/node` with a fake `transport`; no network.
+- Desktop reporting is a separate, later subpath with its own consent rules.
 
 ## Commands
 

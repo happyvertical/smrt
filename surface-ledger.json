@@ -2054,6 +2054,24 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./errors",
+    "issue": 5770,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Server error reporting from the errors binding's GLITCHTIP_DSN: redacted exception only, 5xx handleError helper, no-op when unset."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./errors/browser",
+    "issue": 5770,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./errors"
+    ],
+    "reason": "Browser error reporting from PUBLIC_<envPrefix>GLITCHTIP_DSN, kept off the server entry so browser bundles carry no server code."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#.",
     "grandfathered": true
   },

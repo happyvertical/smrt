@@ -63,3 +63,52 @@ Guests send the token as `Authorization: Bearer sg1....` or
 `x-support-guest-token`. Request bodies are capped at 14 MiB. For tests use
 `createInMemorySupportClient` from `@happyvertical/smrt-product-kit/support/testing`
 with `createSupportHandler({ client })`.
+
+## Errors (`/errors`, `/errors/browser`)
+
+Error reporting to GlitchTip (Sentry protocol), lifted from the first hosted
+product. Variables (provided by the `errors` binding; nothing else drives it):
+
+| Variable | Meaning |
+|---|---|
+| `GLITCHTIP_DSN` | Server DSN |
+| `PUBLIC_GLITCHTIP_DSN` | Browser DSN (`PUBLIC_<envPrefix>GLITCHTIP_DSN` with an `envPrefix`) |
+
+With the variable unset the feature does nothing at all. With it set, reports
+carry **only the redacted exception**: the error type and stack locations, plus
+`route`, `method` and `status` tags. No request data, user identity,
+breadcrumbs, traces or error text (`sendDefaultPii: false`). Owner decision:
+for hosted and web products reporting is on whenever a DSN is configured; there
+is no separate consent flag. **The product's privacy terms must match this.**
+
+You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
+`@sentry/browser`), so the kit adds no dependency.
+
+```ts
+// src/hooks.server.ts
+import * as Sentry from '@sentry/sveltekit';
+import { env } from '$env/dynamic/private';
+import {
+  createHandleServerError,
+  initServerErrorReporting,
+} from '@happyvertical/smrt-product-kit/errors';
+
+const reporter = initServerErrorReporting({ sdk: Sentry, env });
+export const handle = Sentry.sentryHandle();
+export const handleError = createHandleServerError(reporter); // 5xx only
+
+// src/hooks.client.ts
+import * as Sentry from '@sentry/sveltekit';
+import { env } from '$env/dynamic/public';
+import {
+  createHandleClientError,
+  initBrowserErrorReporting,
+} from '@happyvertical/smrt-product-kit/errors/browser';
+
+const reporter = initBrowserErrorReporting({ sdk: Sentry, env /*, envPrefix */ });
+export const handleError = createHandleClientError(reporter);
+```
+
+Release and environment come from `SENTRY_RELEASE` / `SENTRY_ENVIRONMENT`
+(`PUBLIC_` forms in the browser) or the `release` / `environment` options.
+Tests pass a fake `transport` so nothing leaves the process.

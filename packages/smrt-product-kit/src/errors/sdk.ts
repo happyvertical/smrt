@@ -1,0 +1,29 @@
+/**
+ * The slice of a Sentry-compatible SDK (`@sentry/sveltekit`, `@sentry/node`,
+ * `@sentry/browser`) the kit drives. The product imports the SDK and passes
+ * it in, so the kit adds no SDK dependency and works with whichever the
+ * product already ships. GlitchTip accepts the Sentry protocol.
+ */
+export interface ErrorReportingSdk {
+  init(options: Record<string, unknown>): unknown;
+  captureException(
+    error: unknown,
+    hint?: { tags?: Record<string, string> },
+  ): unknown;
+  /** Present on server SDKs; used to stop request bodies being serialised. */
+  httpIntegration?(options: { maxIncomingRequestBodySize: 'none' }): unknown;
+}
+
+/** Options common to server and browser setup. */
+export interface ErrorReportingOptions {
+  sdk: ErrorReportingSdk;
+  /** Overrides the environment name read from the variables. */
+  environment?: string;
+  /** Overrides the release read from the variables. */
+  release?: string;
+  /**
+   * Replaces the SDK transport. For tests only: lets a fake capture envelopes
+   * so no request leaves the process.
+   */
+  transport?: unknown;
+}
