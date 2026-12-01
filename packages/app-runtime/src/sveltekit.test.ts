@@ -1755,6 +1755,73 @@ describe('deployed SvelteKit runtime', () => {
   }
 
   it.each([
+    SELF_HOSTED,
+    CLOUD,
+  ])('bounds explicit hosted application authority for $profile', async (profile) => {
+    const owner = await claimedOwner(
+      `application-authority-${profile.profile}`,
+    );
+    const { SessionCollection } = await import('@happyvertical/smrt-users');
+    const sessions = await SessionCollection.create({ db: owner.local.db });
+    const permission = (await owner.local.restoreSession(owner.sid))!
+      .permissions[0];
+    const authorizer = vi.fn(
+      (session, requested) =>
+        session.user.id === owner.userId && requested === permission,
+    );
+    const make = (trusted: boolean) =>
+      composeSmrtSvelteKitRuntime(
+        {
+          appId: 'hosted-application-authority',
+          runtime: profile,
+          env: { DATABASE_URL: 'postgres://u:p@db.example/app' },
+          providerReadiness: () => async () => undefined,
+          classOverrides: { Session: { db: owner.local.db } },
+          ...(trusted ? { applicationPermissionAuthorizer: authorizer } : {}),
+        },
+        { initializeDeployed: (async () => deployedStub(profile)) as never },
+      );
+    expect(
+      await make(false).hasApplicationPermission(owner.sid, permission),
+    ).toBe(false);
+    const runtime = make(true);
+    expect(await runtime.hasApplicationPermission(owner.sid, permission)).toBe(
+      true,
+    );
+    expect(authorizer).toHaveBeenCalledOnce();
+    const capped = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.ownerTenantId,
+      data: { permissionCeiling: [] },
+    });
+    const malformed = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.ownerTenantId,
+      data: { permissionCeiling: '*' },
+    });
+    const expired = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.ownerTenantId,
+      ttl: -1,
+    });
+    for (const id of [capped.id!, malformed.id!, expired.id!, 'unknown']) {
+      expect(await runtime.hasApplicationPermission(id, permission)).toBe(
+        false,
+      );
+    }
+    expect(authorizer).toHaveBeenCalledOnce();
+    expect(
+      await runtime.hasApplicationPermission(
+        owner.sid,
+        'unknown.application_permission',
+      ),
+    ).toBe(false);
+    expect(
+      await owner.runtime.hasApplicationPermission(owner.sid, permission),
+    ).toBe(true);
+  });
+
+  it.each([
     ['self-hosted', SELF_HOSTED],
     ['cloud', CLOUD],
   ] as const)('composes %s with exact provider bindings', async (_label, resolved) => {
