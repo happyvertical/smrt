@@ -23,6 +23,12 @@ import {
 
 const dirs: string[] = [];
 const hosts: AppHost[] = [];
+/** Close a host once: `afterAll` closes whatever is still listed. */
+const closeHost = async (h: AppHost) => {
+  const i = hosts.indexOf(h);
+  if (i >= 0) hosts.splice(i, 1);
+  await h.close();
+};
 afterAll(async () => {
   for (const h of hosts) await h.close();
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
@@ -63,7 +69,7 @@ async function seeded() {
     name: 'go',
     method: METHOD,
   } as Command);
-  await first.host.close();
+  await closeHost(first.host);
   return first;
 }
 
@@ -243,7 +249,7 @@ describe('an executor outside the process', () => {
     const s = await seeded();
     const first = await reopen(s, executor);
     const def = structuredClone(first.host.def);
-    await first.host.close();
+    await closeHost(first.host);
     const worker = new AppWorker(new URL('./app-worker.ts', import.meta.url), {
       // A fresh app on its own file: only the tenant matters here.
       dataDir: mkdtempSync(join(tmpdir(), 'method-executor-worker-')),
