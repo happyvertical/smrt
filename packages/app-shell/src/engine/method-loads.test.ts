@@ -14,7 +14,7 @@ afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
 
-function run(mode: 'refused' | 'in-process') {
+function run(mode: 'refused' | 'in-process' | 'remote') {
   const dir = mkdtempSync(join(tmpdir(), 'method-loads-'));
   dirs.push(dir);
   const log = join(dir, 'loads.log');
@@ -53,6 +53,13 @@ describe('method code and the module graph', () => {
   it('a refusing host loads neither the sandbox nor QuickJS, and no V8 compile sees user text', () => {
     const r = run('refused');
     expect(r.outcome).toMatch(/^refused:/);
+    expect(sandbox(r.urls)).toEqual([]);
+    expect(r.hits).toBe(0);
+  }, 150_000);
+
+  it('the remote executor adds and runs a method without loading the sandbox or handing text to V8', () => {
+    const r = run('remote');
+    expect(r.outcome).toBe('added:from the runner');
     expect(sandbox(r.urls)).toEqual([]);
     expect(r.hits).toBe(0);
   }, 150_000);

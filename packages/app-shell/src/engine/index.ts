@@ -175,14 +175,21 @@ import { v8BodyProblem } from './method-executor.ts';
 import { SandboxError } from './method-writes.ts';
 
 export {
+  type BreakerOptions,
+  type BreakerState,
+  CircuitBreaker,
+} from './method-breaker.ts';
+export {
   defaultMethodExecutor,
   inProcessMethodExecutor,
   METHOD_RUNNER_NOT_CONFIGURED,
   METHOD_RUNNER_UNAVAILABLE,
   type MethodExecutor,
   type MethodExecutorKind,
+  MethodRunnerBusyError,
   type MethodRunRequest,
   methodRunnerNotConfigured,
+  methodRunnerUnavailable,
   refusedMethodExecutor,
   v8BodyProblem,
 } from './method-executor.ts';
@@ -201,6 +208,12 @@ export {
   type WritableModel,
   type Write,
 } from './method-writes.ts';
+export {
+  parsePrivateKeys,
+  type RemoteExecutorMetrics,
+  RemoteMethodExecutor,
+  type RemoteMethodExecutorOptions,
+} from './remote-method-executor.ts';
 export type { MethodInput } from './sandbox.ts';
 
 // The sandbox itself (QuickJS) loads on first call, so importing the engine

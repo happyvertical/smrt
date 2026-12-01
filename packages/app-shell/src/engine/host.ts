@@ -3238,6 +3238,9 @@ export class AppHost extends EventEmitter {
           continue;
         }
         if (this.methods.kind === 'remote' && !lease) {
+          // An executor that knows it cannot answer refuses before any slot,
+          // connection or transaction is spent on the call.
+          this.methods.preflight?.();
           const slots = this.methods.slots;
           if (!slots) throw methodRunnerNotConfigured();
           lease = await slots.reserve(this.tenantId);

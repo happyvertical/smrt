@@ -1583,6 +1583,15 @@ export async function drainShell(
   return { closed, busy: left };
 }
 
+/**
+ * The slots of the process's shared connection pool (the configured policy's,
+ * else the default). The method runner's slots are at most half of it, so
+ * runs waiting on a runner can never hold every connection.
+ */
+export function brokerPoolSlots(): number {
+  return lifecycle.brokerSlots();
+}
+
 /** What this process holds: open apps, wakes, evictions, wake time, memory. */
 export function hostMetrics(): HostMetrics {
   return lifecycle.metrics(openCount());
