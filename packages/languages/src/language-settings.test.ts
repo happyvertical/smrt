@@ -91,6 +91,12 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
       expect(await overrides.list({})).toHaveLength(0);
       await app.saveOverride('test.hello', 'es', 'App {name}');
       await a.saveOverride('test.hello', 'es', 'Tenant {name}');
+      expect(
+        (await app.list({ locale: 'es-MX' })).rows[0].inheritedTemplate,
+      ).toBe('App {name}');
+      expect(
+        (await a.list({ locale: 'es-MX' })).rows[0].inheritedTemplate,
+      ).toBe('Tenant {name}');
       expect((await a.list({ locale: 'es' })).rows[0]).toMatchObject({
         effectiveTemplate: 'Tenant {name}',
         inheritedTemplate: 'App {name}',

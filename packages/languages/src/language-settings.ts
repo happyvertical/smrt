@@ -272,9 +272,13 @@ export class LanguageSettingsService {
             ([candidate]) => normalizeLocale(candidate) === lang,
           )?.[1] ?? null;
         const base = configured ?? shipped;
+        // Reset removes only this scope's target locale, preserving regional
+        // fallback overrides in that same scope.
         const inheritedAtLocale = this.tenantId
-          ? (appRow?.template ?? base)
-          : base;
+          ? ((lang === target ? null : tenantRow?.template) ??
+            appRow?.template ??
+            base)
+          : ((lang === target ? null : appRow?.template) ?? base);
         inherited ??= inheritedAtLocale;
         if (effective === null) {
           supplied = tenantRow ?? appRow;
