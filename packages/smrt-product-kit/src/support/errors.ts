@@ -32,7 +32,11 @@ export const unavailableError = (message: string) =>
 export function mapUpstreamError(err: unknown): never {
   if (err instanceof SupportApiError) {
     if (err.status === 400 || err.status === 422) {
-      throw validationError(`Support request rejected: ${err.code}`);
+      // Work's code is only passed through when it has the expected shape.
+      const code = /^[a-z_]{1,40}$/.test(String(err.code)) ? err.code : null;
+      throw validationError(
+        code ? `Support request rejected: ${code}` : 'Support request rejected',
+      );
     }
     if (err.status === 401 || err.status === 403) {
       throw forbiddenError('Not authorized for this support request');

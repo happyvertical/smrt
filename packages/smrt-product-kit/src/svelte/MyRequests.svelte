@@ -105,7 +105,7 @@ $effect(() => {
 <section
   aria-label={heading}
   class="support-requests"
-  data-smrt-component="SupportMyRequests"
+  data-smrt-component="MyRequests"
 >
   <h2>{heading}</h2>
   {#if error}<p role="alert">{error}</p>{/if}
@@ -167,6 +167,8 @@ $effect(() => {
 </section>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.theme {
   .support-requests ul,
   .support-requests ol {
     list-style: none;
@@ -183,4 +185,5 @@ $effect(() => {
     display: grid;
     gap: 0.5rem;
   }
+}
 </style>

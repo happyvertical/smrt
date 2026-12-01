@@ -29,8 +29,14 @@ function sanitizeException(value: unknown) {
     const source = record(frame);
     if (!source) return {};
     const safe: RecordValue = {};
-    for (const key of ['filename', 'function', 'lineno', 'colno', 'in_app']) {
+    for (const key of ['function', 'lineno', 'colno', 'in_app']) {
       if (source[key] !== undefined) safe[key] = source[key];
+    }
+    // Frame URLs may carry query strings or fragments (tokens, ids).
+    if (typeof source.filename === 'string') {
+      safe.filename = source.filename.split(/[?#]/)[0];
+    } else if (source.filename !== undefined) {
+      safe.filename = source.filename;
     }
     return safe;
   });

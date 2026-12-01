@@ -135,7 +135,7 @@ function startOver() {
 <section
   aria-label={heading}
   class="support-report"
-  data-smrt-component="SupportReportProblem"
+  data-smrt-component="ReportProblem"
 >
   <h2>{heading}</h2>
   {#if sent}
@@ -194,14 +194,16 @@ function startOver() {
 </section>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.theme {
   .support-report {
     display: grid;
-    gap: var(--space-3, 0.75rem);
+    gap: var(--smrt-report-problem-gap, 0.75rem);
     max-width: 36rem;
   }
   form {
     display: grid;
-    gap: var(--space-3, 0.75rem);
+    gap: var(--smrt-report-problem-gap, 0.75rem);
   }
   label {
     display: grid;
@@ -217,4 +219,5 @@ function startOver() {
     max-height: 12rem;
     font-size: 0.8em;
   }
+}
 </style>

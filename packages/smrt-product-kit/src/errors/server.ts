@@ -42,12 +42,8 @@ export function initServerErrorReporting(
   const { sdk } = options;
   sdk.init({
     dsn,
-    environment:
-      options.environment ??
-      readEnvValue(env, 'SENTRY_ENVIRONMENT') ??
-      readEnvValue(env, 'NODE_ENV') ??
-      'development',
-    release: options.release ?? readEnvValue(env, 'SENTRY_RELEASE'),
+    environment: options.environment ?? 'production',
+    release: options.release,
     sendDefaultPii: false,
     beforeSend: sanitizeErrorEvent,
     beforeSendTransaction: dropTransaction,

@@ -42,16 +42,10 @@ export function initBrowserErrorReporting(
   if (!dsn) return { ...NOOP_REPORTER, captureWithId: () => undefined };
 
   const { sdk } = options;
-  const prefix = options.envPrefix ?? '';
   sdk.init({
     dsn,
-    environment:
-      options.environment ??
-      readEnvValue(options.env, `PUBLIC_${prefix}SENTRY_ENVIRONMENT`) ??
-      'production',
-    release:
-      options.release ??
-      readEnvValue(options.env, `PUBLIC_${prefix}SENTRY_RELEASE`),
+    environment: options.environment ?? 'production',
+    release: options.release,
     sendDefaultPii: false,
     beforeSend: sanitizeErrorEvent,
     beforeSendTransaction: dropTransaction,

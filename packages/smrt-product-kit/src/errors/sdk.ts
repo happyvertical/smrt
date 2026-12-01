@@ -17,9 +17,9 @@ export interface ErrorReportingSdk {
 /** Options common to server and browser setup. */
 export interface ErrorReportingOptions {
   sdk: ErrorReportingSdk;
-  /** Overrides the environment name read from the variables. */
+  /** Environment name; defaults to `production`. Never read from variables. */
   environment?: string;
-  /** Overrides the release read from the variables. */
+  /** Release identifier; unset by default. Never read from variables. */
   release?: string;
   /**
    * Replaces the SDK transport. For tests only: lets a fake capture envelopes

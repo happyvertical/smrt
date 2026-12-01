@@ -42,6 +42,8 @@ const support = createSupportHandler({
   },
   clientIp: (request) => request.headers.get('x-real-ip') ?? undefined,
 });
+// Supply `clientIp` for guest support: without it all guests share one
+// rate-limit bucket. The Svelte client does not call `/claim`.
 
 export const handle = async ({ event, resolve }) =>
   (await support(event.request)) ?? resolve(event);
@@ -109,8 +111,9 @@ const reporter = initBrowserErrorReporting({ sdk: Sentry, env /*, envPrefix */ }
 export const handleError = createHandleClientError(reporter);
 ```
 
-Release and environment come from `SENTRY_RELEASE` / `SENTRY_ENVIRONMENT`
-(`PUBLIC_` forms in the browser) or the `release` / `environment` options.
+The kit reads only the binding's DSN variable. Pass `release` and
+`environment` as options (default environment `production`, no release);
+`SENTRY_*` and `NODE_ENV` are never read.
 Tests pass a fake `transport` so nothing leaves the process.
 
 ## Analytics (`/analytics`)

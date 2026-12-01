@@ -68,7 +68,7 @@ const FRAME_PATTERN = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?\s*$/;
 
 /** Keep the file name only: absolute paths expose the person's home folder. */
 function baseName(path: string): string {
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? '';
+  return path.split(/[?#]/)[0].split(/[\\/]/).filter(Boolean).pop() ?? '';
 }
 
 function parseFrames(stack: string | undefined): DesktopErrorFrame[] {

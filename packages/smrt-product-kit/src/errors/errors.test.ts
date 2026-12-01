@@ -79,7 +79,8 @@ describe('configuration', () => {
     const sdk = { init: vi.fn(), captureException: vi.fn() };
     initServerErrorReporting({
       sdk,
-      env: { GLITCHTIP_DSN: FAKE_DSN, SENTRY_RELEASE: 'r1' },
+      env: { GLITCHTIP_DSN: FAKE_DSN, SENTRY_RELEASE: 'ignored' },
+      release: 'r1',
     });
     const options = sdk.init.mock.calls[0][0];
     expect(options).toMatchObject({
@@ -239,6 +240,58 @@ describe('golden payload (real SDK, fake transport)', () => {
     const serialised = JSON.stringify(payload);
     for (const leak of ['other@example', 'click #pay', '4242']) {
       expect(serialised).not.toContain(leak);
+    }
+  });
+});
+
+describe('frame filename redaction', () => {
+  it('strips query strings and fragments from frame filenames', () => {
+    const event = {
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [
+                {
+                  filename: 'https://x.invalid/a.js?token=abc#frag',
+                  lineno: 1,
+                },
+                { filename: '/srv/app/b.js?session=zzz', lineno: 2 },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const out = JSON.stringify(sanitizeErrorEvent(event));
+    expect(out).not.toMatch(/token=abc|session=zzz|frag/);
+    expect(out).toContain('https://x.invalid/a.js');
+  });
+
+  it('real SDK server and browser payloads carry no frame query', async () => {
+    for (const kind of ['server', 'browser'] as const) {
+      const { envelopes, transport } = fakeTransport();
+      const err = new Error('boom');
+      err.stack =
+        'Error: boom\n    at fn (https://x.invalid/app.js?token=SECRETQ#h:3:4)';
+      if (kind === 'server') {
+        const r = initServerErrorReporting({
+          sdk: Sentry as never,
+          env: { GLITCHTIP_DSN: FAKE_DSN },
+          transport,
+        });
+        r.captureException(err);
+      } else {
+        const r = initBrowserErrorReporting({
+          sdk: Sentry as never,
+          env: { PUBLIC_GLITCHTIP_DSN: FAKE_DSN },
+          transport,
+        });
+        r.captureException(err);
+      }
+      await Sentry.flush(1000);
+      const serialised = JSON.stringify(events(envelopes));
+      expect(serialised).not.toMatch(/SECRETQ|token=/);
     }
   });
 });

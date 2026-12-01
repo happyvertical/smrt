@@ -211,6 +211,27 @@ describe('desktop error reporter', () => {
   });
 });
 
+describe('desktop frame url redaction', () => {
+  it('drops query strings and fragments from frame filenames', async () => {
+    const sent: DesktopErrorReport[] = [];
+    const reporter = createDesktopErrorReporter({
+      optIn: createMemoryOptInStore(true),
+      sink: (report) => {
+        sent.push(report);
+      },
+    });
+    const error = new Error('x');
+    error.stack = [
+      'Error: x',
+      '    at run (app://bundle/main.js?token=SECRETQ#frag:3:1)',
+    ].join('\n');
+    await reporter.captureException(error);
+    const text = JSON.stringify(sent);
+    expect(text).not.toMatch(/SECRETQ|token|frag/);
+    expect(text).toContain('main.js');
+  });
+});
+
 describe('update awareness', () => {
   it('compares versions', () => {
     expect(compareVersions('1.2.0', '1.10.0')).toBeLessThan(0);
