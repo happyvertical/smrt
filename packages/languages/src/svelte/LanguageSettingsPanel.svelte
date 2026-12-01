@@ -85,7 +85,7 @@ async function run(action: () => void | Promise<void>) {
 }
 </script>
 
-<section aria-label={t(M['languages.settings.title'])} class="languages" data-smrt-component="LanguageSettingsPanel">
+<section aria-label={t(M['languages.settings.title'])} class="smrt-language-settings-panel" data-smrt-component="LanguageSettingsPanel">
   <h2>{t(M['languages.settings.title'])}</h2>
   <form onsubmit={(event) => { event.preventDefault(); run(() => onpreferences({ defaultLocale, enabledLocales: enabledLocales.split(',').map(value => value.trim()).filter(Boolean) })); }}>
     <label>{t(M['languages.settings.default'])} <input bind:value={defaultLocale} required /></label>
@@ -118,11 +118,14 @@ async function run(action: () => void | Promise<void>) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
-  .languages { display: grid; gap: 1rem; }
+  .smrt-language-settings-panel { display: grid; gap: 1rem; }
   label { display: grid; gap: .3rem; margin-block: .5rem; }
-  article { border: 1px solid currentColor; border-radius: .4rem; padding: 1rem; }
+  article { padding: 1rem; }
   textarea { min-height: 5rem; width: 100%; box-sizing: border-box; }
   button { margin-inline-end: .5rem; margin-block: .3rem; }
   dd { margin-inline-start: 0; margin-block-end: .6rem; }
+}
+@layer smrt.theme {
+  article { border: 1px solid currentColor; border-radius: .4rem; }
 }
 </style>
