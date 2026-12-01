@@ -492,8 +492,72 @@ export const initCommands: Record<string, CLICommand> = {
       }
 
       console.log(
-        '2. Update your SvelteKit 3 vite.config.ts to add smrtPlugin:',
+        '2. Prepare the supported SvelteKit 3 toolchain before building:',
       );
+      console.log(
+        '   Use Node >=26.0.0, @sveltejs/kit ^3.4.1, Svelte >=5.57.1,',
+      );
+      console.log(
+        '   TypeScript 6, Vite >=8.0.12 and @sveltejs/vite-plugin-svelte 7.',
+      );
+      console.log(
+        '   SvelteKit 2 applications must upgrade to SvelteKit 3 first.',
+      );
+      console.log(
+        '   Migration guide: https://github.com/happyvertical/smrt/blob/main/docs/content/sveltekit-3-migration.md',
+      );
+
+      console.log(
+        '\n3. Configure native #lib imports for your application layout:',
+      );
+      console.log(
+        '   Merge these entries into package.json for the default src/lib layout;',
+      );
+      console.log(
+        '   preserve existing imports and custom mappings. Keep equivalent exact maps',
+      );
+      console.log(
+        '   or aliases that resolve your generated paths; do not replace the imports object.',
+      );
+      console.log(`
+   {
+     "imports": {
+       "#lib/*": "./src/lib/*"
+     }
+   }
+`);
+      console.log(
+        '   Use file extensions in imports, for example #lib/server/smrt.js.',
+      );
+
+      console.log('\n4. Update tsconfig.json for Kit 3 tooling:');
+      console.log(
+        '   Set extends to $app/tsconfig; preserve your existing compiler options',
+      );
+      console.log(
+        '   and include/exclude customizations while including the application sources.',
+      );
+      console.log(`
+   {
+     "extends": "$app/tsconfig",
+     "include": ["src", "test", "*"],
+     "exclude": ["src/service-worker"]
+   }
+`);
+      console.log(
+        '   Run svelte-kit sync before the project check/typecheck and build scripts.',
+      );
+
+      console.log(
+        '\n5. Update your SvelteKit 3 vite.config.ts to add smrtPlugin:',
+      );
+      console.log(
+        '   Keep your existing adapter and compiler options; this example uses',
+      );
+      console.log(
+        '   @sveltejs/adapter-node ^6.0.6. Move former svelte.config.js options',
+      );
+      console.log('   into sveltekit() and remove that legacy config file.');
       console.log(`
    import adapter from '@sveltejs/adapter-node';
    import { sveltekit } from '@sveltejs/kit/vite';
@@ -518,10 +582,12 @@ export const initCommands: Record<string, CLICommand> = {
    });
 `);
 
-      console.log('3. Create your SMRT objects in src/lib/objects/');
+      console.log('6. Create your SMRT objects in src/lib/objects/');
       console.log('   (See Example.ts for the pattern)');
-      console.log('\n4. Export objects from src/lib/objects/index.ts');
-      console.log('\n5. Run: npm run dev');
+      console.log('\n7. Export objects from src/lib/objects/index.ts');
+      console.log(
+        '\n8. Run your project check/typecheck and build scripts, then npm run dev',
+      );
       console.log('   API routes will auto-generate in src/routes/api/\n');
 
       console.log('💡 Useful commands:');

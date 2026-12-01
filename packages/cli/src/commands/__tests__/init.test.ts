@@ -95,6 +95,89 @@ describe('init command', () => {
     });
   });
 
+  it('prints complete manual Kit 3 setup for a project without native imports', async () => {
+    writePackageJson({
+      name: 'bare-kit3',
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
+    });
+
+    await init([], { database: 'sqlite' });
+
+    const printed = logSpy.mock.calls.map((call) => call[0]).join('\n');
+    for (const instruction of [
+      '@sveltejs/kit ^3.4.1',
+      'Node >=26.0.0',
+      'Svelte >=5.57.1',
+      'TypeScript 6',
+      'Vite >=8.0.12',
+      '@sveltejs/vite-plugin-svelte 7',
+      '"#lib/*": "./src/lib/*"',
+      '"extends": "$app/tsconfig"',
+      'Merge these entries',
+      'preserve existing imports',
+      'compiler options',
+      '#lib/server/smrt.js',
+      'https://github.com/happyvertical/smrt/blob/main/docs/content/sveltekit-3-migration.md',
+    ]) {
+      expect(printed, instruction).toContain(instruction);
+    }
+    const metadata = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf8'),
+    );
+    expect(metadata.imports).toBeUndefined();
+    expect(existsSync(join(tempDir, 'tsconfig.json'))).toBe(false);
+  });
+
+  it('preserves custom consumer config while explaining manual Kit 3 setup', async () => {
+    const imports = {
+      '#lib/server/smrt.js': './src/lib/server/smrt.ts',
+      '#custom/*': './custom/*',
+    };
+    writePackageJson({
+      name: 'custom-kit3',
+      imports,
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
+    });
+    const tsconfig =
+      '{"extends":"./configs/browser.json","compilerOptions":{"strict":false},"include":["custom/**/*.ts"]}\n';
+    const vite =
+      "export default { resolve: { alias: { '#lib': './src/lib' } } };\n";
+    writeFileSync(join(tempDir, 'tsconfig.json'), tsconfig);
+    writeFileSync(join(tempDir, 'vite.config.ts'), vite);
+
+    await init([], { database: 'sqlite' });
+
+    const metadata = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf8'),
+    );
+    expect(metadata.imports).toEqual(imports);
+    expect(metadata.devDependencies['@sveltejs/kit']).toBe('^3.4.1');
+    expect(readFileSync(join(tempDir, 'tsconfig.json'), 'utf8')).toBe(tsconfig);
+    expect(readFileSync(join(tempDir, 'vite.config.ts'), 'utf8')).toBe(vite);
+  });
+
+  it('prints an upgrade requirement for the intentional Kit 2 compatibility-warning fixture', async () => {
+    writePackageJson({
+      name: 'kit2-compatibility-warning',
+      devDependencies: { '@sveltejs/kit': '^2.70.3' },
+    });
+
+    await init([], { database: 'sqlite' });
+
+    const printed = logSpy.mock.calls.map((call) => call[0]).join('\n');
+    expect(printed).toContain(
+      'SvelteKit 2 applications must upgrade to SvelteKit 3',
+    );
+    expect(printed).toContain('@sveltejs/kit ^3.4.1');
+    expect(printed).toContain(
+      'https://github.com/happyvertical/smrt/blob/main/docs/content/sveltekit-3-migration.md',
+    );
+    const metadata = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf8'),
+    );
+    expect(metadata.devDependencies['@sveltejs/kit']).toBe('^2.70.3');
+  });
+
   it('uses the postgres database type and url when requested', async () => {
     writePackageJson({
       name: 'demo',

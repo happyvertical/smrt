@@ -21,7 +21,7 @@
  * and `@happyvertical/smrt-core` share one registry.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { importProjectVite } from '../utils/import-project-vite.js';
 import type { SmrtAlias, SmrtResolvedConfig } from './plugin-contract.js';
@@ -60,37 +60,112 @@ export function projectSourceAliases(
   );
 }
 
-/** Local string import-map targets supported by the standalone worker bundle. */
+interface WorkerRegistrationAlias extends SmrtAlias {
+  /** A selected map entry delegated to Node must shadow broader local entries. */
+  packageImportExternal?: true;
+  packageImportPattern?: { projectRoot: string; target: string };
+}
+
+function localPackageTarget(
+  projectRoot: string,
+  target: string,
+  checkDirectory = true,
+): boolean {
+  // Delegate URL escapes, query/fragment targets and invalid package segments
+  // to Node rather than interpreting them as Vite filesystem aliases.
+  if (
+    !target.startsWith('./') ||
+    /[%?#\\]/.test(target) ||
+    [...target].some(
+      (character) =>
+        character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
+  )
+    return false;
+  if (
+    target
+      .slice(2)
+      .split('/')
+      .some(
+        (part) =>
+          part === '.' ||
+          part === '..' ||
+          part.toLowerCase() === 'node_modules',
+      )
+  )
+    return false;
+  const path = resolve(projectRoot, target);
+  return (
+    isProjectSource(projectRoot, path) &&
+    (!checkDirectory || !(existsSync(path) && statSync(path).isDirectory()))
+  );
+}
+
+function escapePattern(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function aliasReplacement(value: string): string {
+  return value.replaceAll('$', () => '$$');
+}
+
+/** Node-precedence map entries; unsupported selections stay external, not absent. */
 export function projectImportAliases(
   projectRoot: string,
   imports: unknown,
-): SmrtAlias[] {
+): WorkerRegistrationAlias[] {
   if (!imports || typeof imports !== 'object' || Array.isArray(imports))
     return [];
-  const aliases: SmrtAlias[] = [];
-  for (const [specifier, target] of Object.entries(imports)) {
-    if (
-      !specifier.startsWith('#') ||
-      typeof target !== 'string' ||
-      !target.startsWith('./')
-    )
-      continue;
-    const wildcard = specifier.endsWith('/*') && target.endsWith('/*');
-    if ((specifier.includes('*') || target.includes('*')) && !wildcard)
-      continue;
-    const replacement = resolve(
-      projectRoot,
-      wildcard ? target.slice(0, -2) : target,
-    );
-    if (!isProjectSource(projectRoot, replacement)) continue;
-    aliases.push({
-      find: wildcard
-        ? specifier.slice(0, -2)
-        : new RegExp(`^${specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+  const entries = Object.entries(imports).filter(
+    ([key]) =>
+      key.startsWith('#') &&
+      key !== '#' &&
+      !key.startsWith('#/') &&
+      key.indexOf('*') === key.lastIndexOf('*'),
+  );
+  entries.sort(([a], [b]) => {
+    const ai = a.indexOf('*');
+    const bi = b.indexOf('*');
+    if (ai === -1) return bi === -1 ? 0 : -1;
+    if (bi === -1) return 1;
+    return bi - ai || b.length - a.length;
+  });
+  return entries.map(([specifier, target]) => {
+    const star = specifier.indexOf('*');
+    const find =
+      star === -1
+        ? new RegExp(`^${escapePattern(specifier)}$`)
+        : new RegExp(
+            `^${escapePattern(specifier.slice(0, star))}(.+)${escapePattern(specifier.slice(star + 1))}$`,
+          );
+    const wildcard =
+      specifier.endsWith('/*') &&
+      typeof target === 'string' &&
+      target.endsWith('/*') &&
+      target.indexOf('*') === target.lastIndexOf('*');
+    const supported =
+      typeof target === 'string' &&
+      (wildcard || (star === -1 && !target.includes('*'))) &&
+      localPackageTarget(
+        projectRoot,
+        wildcard ? target.replace('*', '__smrt_import__') : target,
+        !wildcard,
+      );
+    if (!supported)
+      return {
+        find,
+        replacement: specifier,
+        packageImportExternal: true as const,
+      };
+    const replacement = wildcard
+      ? `${aliasReplacement(resolve(projectRoot, target.slice(0, -2)))}/$1`
+      : aliasReplacement(resolve(projectRoot, target));
+    return {
+      find,
       replacement,
-    });
-  }
-  return aliases;
+      ...(wildcard ? { packageImportPattern: { projectRoot, target } } : {}),
+    };
+  });
 }
 
 function matchesAlias(id: string, alias: SmrtAlias): boolean {
@@ -105,13 +180,29 @@ function matchesAlias(id: string, alias: SmrtAlias): boolean {
  * and project-alias imports; keep every other bare specifier external.
  */
 export function createWorkerRegistrationExternal(
-  aliases: readonly SmrtAlias[],
+  aliases: readonly WorkerRegistrationAlias[],
 ): (id: string) => boolean {
   return (id) => {
     if (id.startsWith('.') || id.startsWith('\0') || isAbsolute(id)) {
       return false;
     }
-    if (aliases.some((alias) => matchesAlias(id, alias))) return false;
+    const alias = aliases.find((candidate) => matchesAlias(id, candidate));
+    if (alias) {
+      if (alias.packageImportExternal) return true;
+      if (alias.packageImportPattern && alias.find instanceof RegExp) {
+        const subpath = alias.find.exec(id)?.[1];
+        const { projectRoot, target } = alias.packageImportPattern;
+        if (
+          !subpath ||
+          !localPackageTarget(
+            projectRoot,
+            target.replaceAll('*', () => subpath),
+          )
+        )
+          return true;
+      }
+      return false;
+    }
     // Vite/Oxc lowers legacy decorators to imports from this package. It is a
     // core build dependency, not a consumer dependency, so bundle its root and
     // helper subpaths into the standalone worker artifact.
@@ -144,7 +235,7 @@ export async function buildWorkerRegistration(
 ): Promise<string> {
   const { projectRoot, registrationFile, resolvedConfig } = options;
   const outDir = resolve(projectRoot, WORKER_REGISTRATION_DIR);
-  const aliases = projectSourceAliases(
+  const aliases: WorkerRegistrationAlias[] = projectSourceAliases(
     projectRoot,
     resolvedConfig.resolve.alias,
   );
@@ -169,7 +260,7 @@ export async function buildWorkerRegistration(
     // No consumer plugins: the generated module is plain TypeScript over the
     // app's decorated classes, and re-running smrtPlugin here would recurse.
     plugins: [],
-    resolve: { alias: aliases },
+    resolve: { alias: aliases.filter((alias) => !alias.packageImportExternal) },
     oxc: resolvedConfig.oxc,
     // Externalization is decided by `external` below, not Vite's SSR
     // heuristics, so a package import can never be inlined into the bundle.

@@ -12,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  buildWorkerRegistration,
   createWorkerRegistrationExternal,
   projectImportAliases,
   projectSourceAliases,
@@ -47,7 +48,6 @@ describe('worker registration externals (#3117)', () => {
       '#malformed': null,
       '#partial/*': './src/lib.ts',
     });
-    expect(aliases).toHaveLength(2);
     const external = createWorkerRegistrationExternal(aliases);
     expect(external('#lib/objects/retention.js')).toBe(false);
     expect(external('#entry')).toBe(false);
@@ -240,4 +240,218 @@ export default defineConfig({
     // while lowering decorators, so it must be inside the worker artifact.
     expect(compiled).not.toContain('@oxc-project/runtime');
   }, 150_000);
+});
+
+describe('Node import-map selection matches bundled workers', () => {
+  const projectRoot = resolve(
+    import.meta.dirname,
+    `__test-worker-import-map-${process.pid}`,
+  );
+  afterEach(() => rmSync(projectRoot, { recursive: true, force: true }));
+
+  async function fixture(
+    imports: Record<string, unknown>,
+    specifier = '#lib/task.js',
+  ) {
+    mkdirSync(projectRoot, { recursive: true });
+    writeFileSync(
+      join(projectRoot, 'package.json'),
+      JSON.stringify({ type: 'module', imports }),
+    );
+    const files = {
+      'general/task.js': 'broad',
+      'general/special/task.js': 'broad',
+      'general/private/task.js': 'broad',
+      'general/task.txt': 'broad',
+      'general/node_modules/task.js': 'unsafe',
+      'exact/task.js': 'exact',
+      'special/task.js': 'specific',
+      'suffix/task.js': 'suffix',
+      'conditional/task.js': 'conditional',
+      'fixed.js': 'fixed',
+      'task.js': 'unsafe',
+    };
+    for (const [name, value] of Object.entries(files)) {
+      const path = join(projectRoot, name);
+      mkdirSync(resolve(path, '..'), { recursive: true });
+      writeFileSync(path, `export const value = ${JSON.stringify(value)};`);
+    }
+    const externalRoot = join(projectRoot, 'node_modules/worker-external');
+    mkdirSync(externalRoot, { recursive: true });
+    writeFileSync(
+      join(externalRoot, 'package.json'),
+      JSON.stringify({
+        name: 'worker-external',
+        type: 'module',
+        exports: './index.js',
+      }),
+    );
+    writeFileSync(
+      join(externalRoot, 'index.js'),
+      "export const value = 'package';",
+    );
+    const entry = join(projectRoot, 'entry.js');
+    writeFileSync(
+      entry,
+      `import { value } from ${JSON.stringify(specifier)}; export default value;`,
+    );
+    return entry;
+  }
+
+  async function run(entry: string) {
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `try { console.log(JSON.stringify({ value: (await import(${JSON.stringify(pathToFileURL(entry).href)})).default })); } catch (error) { console.log(JSON.stringify({ code: error.code })); }`,
+      ],
+      { cwd: projectRoot },
+    );
+    return JSON.parse(stdout.trim());
+  }
+
+  const cases: {
+    name: string;
+    imports: Record<string, unknown>;
+    specifier?: string;
+    expected: object;
+    removeSources?: string;
+  }[] = [
+    {
+      name: 'exact beats an earlier broad pattern',
+      imports: { '#lib/*': './general/*', '#lib/task.js': './exact/task.js' },
+      expected: { value: 'exact' },
+      removeSources: 'exact',
+    },
+    {
+      name: 'longest prefix beats an earlier broad pattern',
+      imports: { '#lib/*': './general/*', '#lib/special/*': './special/*' },
+      specifier: '#lib/special/task.js',
+      expected: { value: 'specific' },
+      removeSources: 'special',
+    },
+    {
+      name: 'longest suffix shadows broad even when its pattern shape is delegated',
+      imports: { '#lib/*': './general/*', '#lib/*.js': './suffix/*.js' },
+      expected: { value: 'suffix' },
+    },
+    {
+      name: 'null exact excludes the broad source',
+      imports: { '#lib/*': './general/*', '#lib/task.js': null },
+      expected: { code: 'ERR_PACKAGE_IMPORT_NOT_DEFINED' },
+    },
+    {
+      name: 'null specific pattern excludes the broad source',
+      imports: { '#lib/*': './general/*', '#lib/private/*': null },
+      specifier: '#lib/private/task.js',
+      expected: { code: 'ERR_PACKAGE_IMPORT_NOT_DEFINED' },
+    },
+    {
+      name: 'conditional exact remains native instead of broad fallback',
+      imports: {
+        '#lib/*': './general/*',
+        '#lib/task.js': { node: './conditional/task.js' },
+      },
+      expected: { value: 'conditional' },
+    },
+    {
+      name: 'conditional specific pattern remains native',
+      imports: {
+        '#lib/*': './general/*',
+        '#lib/private/*': { node: './conditional/*' },
+      },
+      specifier: '#lib/private/task.js',
+      expected: { value: 'conditional' },
+    },
+    {
+      name: 'fixed target on a more-specific pattern remains native',
+      imports: { '#lib/*': './general/*', '#lib/special/*': './fixed.js' },
+      specifier: '#lib/special/task.js',
+      expected: { value: 'fixed' },
+    },
+    {
+      name: 'bare package target shadows broad local sources without bundling the package',
+      imports: { '#lib/*': './general/*', '#lib/task.js': 'worker-external' },
+      expected: { value: 'package' },
+    },
+    {
+      name: 'array selection shadows broad local sources and remains native',
+      imports: {
+        '#lib/*': './general/*',
+        '#lib/task.js': ['./conditional/task.js'],
+      },
+      expected: { value: 'conditional' },
+    },
+    {
+      name: 'dynamic node_modules subpath remains a native refusal',
+      imports: { '#lib/*': './general/*' },
+      specifier: '#lib/node_modules/task.js',
+      expected: { code: 'ERR_INVALID_MODULE_SPECIFIER' },
+    },
+    {
+      name: 'invalid exact target cannot expose broad source',
+      imports: { '#lib/*': './general/*', '#lib/task.js': 42 },
+      expected: { code: 'ERR_INVALID_PACKAGE_TARGET' },
+    },
+    {
+      name: 'outside-project exact target cannot expose broad source',
+      imports: { '#lib/*': './general/*', '#lib/task.js': './../outside.js' },
+      expected: { code: 'ERR_INVALID_PACKAGE_TARGET' },
+    },
+    {
+      name: 'node_modules exact target cannot expose broad source',
+      imports: {
+        '#lib/*': './general/*',
+        '#lib/task.js': './node_modules/fake/task.js',
+      },
+      expected: { code: 'ERR_INVALID_PACKAGE_TARGET' },
+    },
+    {
+      name: 'invalid dynamic traversal remains a native refusal',
+      imports: { '#lib/*': './general/*' },
+      specifier: '#lib/../task.js',
+      expected: { code: 'ERR_INVALID_MODULE_SPECIFIER' },
+    },
+  ];
+
+  it.each(cases)('$name', async ({
+    imports,
+    specifier,
+    expected,
+    removeSources,
+  }) => {
+    const entry = await fixture(imports, specifier);
+    const native = await run(entry);
+    expect(native).toEqual(expected);
+    const output = await buildWorkerRegistration({
+      projectRoot,
+      registrationFile: entry,
+      resolvedConfig: { mode: 'test', resolve: { alias: [] } },
+    });
+    expect(await run(output)).toEqual(native);
+  });
+
+  it('preserves an explicit local Vite alias over a package-map exclusion', async () => {
+    const entry = await fixture({ '#lib/task.js': null });
+    expect(await run(entry)).toEqual({
+      code: 'ERR_PACKAGE_IMPORT_NOT_DEFINED',
+    });
+    const output = await buildWorkerRegistration({
+      projectRoot,
+      registrationFile: entry,
+      resolvedConfig: {
+        mode: 'test',
+        resolve: {
+          alias: [
+            {
+              find: '#lib/task.js',
+              replacement: join(projectRoot, 'exact/task.js'),
+            },
+          ],
+        },
+      },
+    });
+    expect(await run(output)).toEqual({ value: 'exact' });
+  });
 });

@@ -79,13 +79,15 @@ const NOOP: KitAnalytics = {
 };
 
 /**
- * One call to switch page-view analytics on, with no per-app tracker code:
+ * One call to switch page-view analytics on, with no per-app tracker code.
+ * Declare optional public variables with `defineEnvVars` in `src/env.ts` first
+ * (`public: true`, `schema: (value) => value`), as shown in the package README:
  *
  * ```svelte
  * <script>
  *   import { afterNavigate } from '$app/navigation';
  *   import { page } from '$app/state';
- *   import { env } from '$env/dynamic/public';
+ *   import * as env from '$app/env/public';
  *   import { dev } from '$app/env';
  *   import { enableAnalytics } from '@happyvertical/smrt-product-kit/analytics';
  *   enableAnalytics({ env, afterNavigate, routeId: () => page.route.id, development: dev });
