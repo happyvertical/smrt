@@ -311,6 +311,7 @@ export const OS_CHECKS = [
 export const FLAG_CHECKS = [
   'fs-read',
   'fs-write',
+  'sqlite',
   'spawn',
   'worker',
   'inspector',

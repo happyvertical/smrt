@@ -52,6 +52,8 @@ export const childFlags = (dir: string): string[] => [
   `--allow-fs-read=${dir}/`,
   '--disable-sigusr1',
   '--no-addons',
+  // Node's permission model does not cover the files node:sqlite opens.
+  '--no-experimental-sqlite',
   '--disable-proto=throw',
   '--disallow-code-generation-from-strings',
   '--max-old-space-size=64',
