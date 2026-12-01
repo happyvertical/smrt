@@ -397,17 +397,31 @@ describe('429: the one status that is retried', () => {
     });
   });
 
-  it('a 429 with an endless body is closed, not read', async () => {
-    const { runner, executor } = await setup({ totalMs: 300 });
+  it('a 429 with an endless body is closed on its headers, not read', async () => {
+    // `bytesSent` counts what the SERVER wrote into socket buffers (the kernel
+    // takes several MiB per connection before it blocks), so it says nothing
+    // about what the client read. The honest checks: each connection is closed
+    // by the client while the server is still writing (the server sees the
+    // close, and is never allowed to finish the endless body), none holds more
+    // than socket buffers, and once the call has ended nothing more flows.
+    const { runner, executor } = await setup({
+      totalMs: 300,
+      retryDelayMs: () => 50,
+    });
     runner.script = () => ({ status: 429, endlessBody: true });
     await expect(executor.run(CALL)).rejects.toBeInstanceOf(
       MethodRunnerBusyError,
     );
-    await new Promise((r) => setTimeout(r, 100));
+    await eventually(
+      'the responses to close',
+      () => runner.perResponse.length > 0,
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    expect(runner.perResponse.length).toBeGreaterThan(0);
+    expect(Math.max(...runner.perResponse)).toBeLessThan(16 * 1024 * 1024);
     const sent = runner.bytesSent;
     await new Promise((r) => setTimeout(r, 200));
-    expect(runner.bytesSent).toBe(sent); // every stream is closed: nothing more is pulled
-    expect(sent).toBeLessThan(64 * 1024 * 1024);
+    expect(runner.bytesSent).toBe(sent);
   });
 
   it('no other status is retried', async () => {

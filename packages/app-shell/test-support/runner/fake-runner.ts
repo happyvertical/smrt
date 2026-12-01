@@ -88,6 +88,8 @@ export class FakeRunner {
   private readonly sockets = new Set<import('node:net').Socket>();
   /** Bytes written by an `endless` action. */
   bytesSent = 0;
+  /** Bytes the server had written on each endless response's socket when it closed. */
+  readonly perResponse: number[] = [];
   script: Script = () => ({ reply: okReply() });
   /** The first N authenticated requests answer 429 (nothing ran). */
   busyFirst = 0;
@@ -145,6 +147,8 @@ export class FakeRunner {
 
   /** Write spaces for as long as the other side reads. */
   private pump(res: ServerResponse) {
+    const socket = res.socket;
+    res.on('close', () => this.perResponse.push(socket?.bytesWritten ?? 0));
     const chunk = Buffer.alloc(64 * 1024, 0x20);
     const go = () => {
       while (!res.destroyed) {
