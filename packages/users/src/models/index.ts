@@ -12,6 +12,8 @@ export {
   type CliAuthRequestStatus,
   UsersCliAuthRequest,
 } from './CliAuthRequest.js';
+export { CredentialDelegationBinding } from './CredentialDelegationBinding.js';
+export { CredentialIssuerAppointment } from './CredentialIssuerAppointment.js';
 // Groups
 export { Group } from './Group.js';
 export { GroupMember } from './GroupMember.js';

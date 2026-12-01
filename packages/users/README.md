@@ -2178,3 +2178,27 @@ provide atomic database rollback: persist the audit in the supplied transaction.
 `TenantMembershipError.status` is 400 for malformed inputs/unavailable roles, 403
 for unavailable tenant/membership or owner policy, and 409 for lifecycle/owner
 conflicts; database/audit errors retain their original identity.
+
+### Bounded credential issuers
+
+`CredentialDelegationService.create({db: tx, transaction: 'caller', policy})`
+provides human-owner issuer appointment/revocation, fresh root `validateIssuer`,
+atomic `bindChild` and fresh child `validateBinding`. Root proof keeps separately
+approved parent/live authority bounds distinct from the appointment child ceiling. It returns immutable bounds/lineage, never a token or human
+permission context. The trusted construction-time policy authenticates the actual
+actor, locks/verifies app credential and custody lifecycle on `tx`, resolves live
+issuer authority, verifies resource/context ACL and persists atomic audit.
+
+Child capabilities, every registered resource dimension, expiry and lease must
+attenuate the appointment, live issuer and presenting parent. Children are
+distinct nonissuer service principals; owner credentials, issuer chaining,
+self-targeting and silent reparenting deny. Revocation, expiry, orphaning, owner
+loss, principal retirement and tenant suspension deny on next validation.
+SDK custody rotation remains separate. Existing credentials are not implicitly
+appointed or broadened by migration.
+
+Run generated migrations before enabling this API, insert the host child row and
+call `bindChild` in the same transaction, let every error abort it, and validate
+lineage on every child authentication/action. See the complete
+[host adapter and lifecycle contract](agents/credential-delegation.md), including
+callback locking, finite vocabularies, atomic audit and PostgreSQL release checks.

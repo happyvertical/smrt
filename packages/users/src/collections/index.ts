@@ -14,6 +14,8 @@ export {
   CliAuthRequestCollection,
   UsersCliAuthRequestCollection,
 } from './CliAuthRequestCollection.js';
+export { CredentialDelegationBindingCollection } from './CredentialDelegationBindingCollection.js';
+export { CredentialIssuerAppointmentCollection } from './CredentialIssuerAppointmentCollection.js';
 // Group collections
 export { GroupCollection } from './GroupCollection.js';
 export { GroupMemberCollection } from './GroupMemberCollection.js';

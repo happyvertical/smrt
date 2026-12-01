@@ -55,3 +55,15 @@ commits = [
   # credential. The line now carries `gitleaks:allow` for later edits.
   "917bf7d6d0b66ac58b80d7197c57c96e2421f306",
 ]
+
+# #5788: the generic rule mistakes this exact documentation sentence for a key
+# in PR history. Match only this full prose line AND its exact file; real values
+# on other lines and identical prose elsewhere remain scanned.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  condition = "AND"
+  regexTarget = "line"
+  paths = ['''^packages/users/agents/credential-delegation\.md$''']
+  regexes = ['''(?m)^callback \(including authentication, owner/custody lookup and audit\) runs under$''']

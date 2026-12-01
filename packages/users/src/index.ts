@@ -75,6 +75,8 @@ import { registerUserRetentionTasks } from './retention.js';
 
 registerUserRetentionTasks();
 
+export { CredentialDelegationBindingCollection } from './collections/CredentialDelegationBindingCollection.js';
+export { CredentialIssuerAppointmentCollection } from './collections/CredentialIssuerAppointmentCollection.js';
 // Collections
 export {
   AccessRequestCollection,
@@ -170,6 +172,8 @@ export {
   materializeTenantHierarchy,
   TenantHierarchyMaterializationError,
 } from './migrations/materializeTenantHierarchy.js';
+export { CredentialDelegationBinding } from './models/CredentialDelegationBinding.js';
+export { CredentialIssuerAppointment } from './models/CredentialIssuerAppointment.js';
 // Models
 export {
   AccessRequest,
@@ -257,6 +261,8 @@ export {
   USER_RETENTION_TASKS,
   unregisterUserRetentionTasks,
 } from './retention.js';
+export * from './services/CredentialDelegationService.js';
+export type * from './services/credential-delegation-types.js';
 // Services
 export {
   ACCESS_REQUEST_CAPABILITIES,

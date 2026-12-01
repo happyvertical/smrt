@@ -5993,6 +5993,24 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-users:CredentialDelegationBinding",
+    "issue": 5788,
+    "nearest": [
+      "@happyvertical/smrt-users:ResourceGrant"
+    ],
+    "reason": "ResourceGrant expresses record ACL delegation, not credential issuance authority or immutable appointment/child provenance. This closed model stores bounded credential authority without exposing generated CRUD or replacing SDK custody."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:CredentialIssuerAppointment",
+    "issue": 5788,
+    "nearest": [
+      "@happyvertical/smrt-users:ResourceGrant"
+    ],
+    "reason": "ResourceGrant expresses record ACL delegation, not credential issuance authority or immutable appointment/child provenance. This closed model stores bounded credential authority without exposing generated CRUD or replacing SDK custody."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-users:Group",
     "grandfathered": true
   },
