@@ -304,7 +304,7 @@ export class LanguageTranslationTask extends SmrtObject {
     // Persist the model that actually produced the translation, not just the
     // prompt's default — `args.model` overrides the prompt's `ai.model`.
     const aiModel =
-      (args.model as string | undefined) ??
+      (clientConfig.model as string | undefined) ??
       (promptAi.model as string | undefined) ??
       null;
     const sourceHash =
