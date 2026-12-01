@@ -63,6 +63,8 @@ export interface CredentialDelegationAuditEvent {
  * Trusted construction-time adapter. Every callback uses the supplied executor.
  * resolveCredential MUST lock against all host credential/custody lifecycle
  * writers until commit when lock=true; authentication/authority reads are fresh.
+ * Every callback runs in exact-tenant, non-system tenancy with bypass=false;
+ * the actual caller permission/principal context and executor remain unchanged.
  * Never construct this adapter from request data or return unverified custody.
  */
 export interface CredentialDelegationPolicy {

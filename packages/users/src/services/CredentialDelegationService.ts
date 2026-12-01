@@ -1,7 +1,7 @@
 /** Bounded issuer appointments and transaction-affine child lineage. @packageDocumentation */
 import { createHash, randomUUID } from 'node:crypto';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
-import { withSystemContext } from '@happyvertical/smrt-tenancy';
+import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { CredentialDelegationBindingCollection } from '../collections/CredentialDelegationBindingCollection.js';
 import { CredentialIssuerAppointmentCollection } from '../collections/CredentialIssuerAppointmentCollection.js';
@@ -644,7 +644,9 @@ export class CredentialDelegationService {
     tenantId: string,
     kind: 'human' | 'service',
   ) {
-    const current = await this.policy.authenticate(this.db);
+    const current = await this.hostPolicy(tenantId, () =>
+      this.policy.authenticate(this.db),
+    );
     if (!current) fail('Authenticated principal required');
     const actor = this.actorInput(current);
     if (
@@ -666,7 +668,9 @@ export class CredentialDelegationService {
       !user.canHoldSession() ||
       user.status !== UserStatus.ACTIVE ||
       user.profileId !== actor.profileId ||
-      !(await this.policy.isHumanOwner({ db: this.db, actor }))
+      !(await this.hostPolicy(actor.tenantId, () =>
+        this.policy.isHumanOwner({ db: this.db, actor }),
+      ))
     )
       fail('Live human owner required');
   }
@@ -731,11 +735,13 @@ export class CredentialDelegationService {
     id: string,
     tenantId: string,
   ): Promise<CredentialDelegationCredential> {
-    const value = await this.policy.resolveCredential({
-      db: this.db,
-      credentialId: id,
-      lock: true,
-    });
+    const value = await this.hostPolicy(tenantId, () =>
+      this.policy.resolveCredential({
+        db: this.db,
+        credentialId: id,
+        lock: true,
+      }),
+    );
     if (!value || value.id !== id || value.tenantId !== tenantId)
       fail('Credential unavailable');
     uuid(value.userId);
@@ -777,33 +783,47 @@ export class CredentialDelegationService {
       credentialId: parentId,
     };
     const ceiling = this.bounds(
-      await this.policy.resolveIssuerBounds({
-        db: this.db,
-        issuer: frozen(issuer),
-      }),
+      await this.hostPolicy(parent.tenantId, () =>
+        this.policy.resolveIssuerBounds({
+          db: this.db,
+          issuer: frozen(issuer),
+        }),
+      ),
       false,
     );
     return { parent, ceiling };
+  }
+  /** Policy code never inherits the internal persistence bypass or a synthetic human identity. */
+  private hostPolicy<T>(
+    tenantId: string,
+    callback: () => Promise<T>,
+  ): Promise<T> {
+    return withTenant(
+      { tenantId, database: this.db, superAdminBypass: false },
+      callback,
+    );
   }
   private async context(
     actor: CredentialDelegationActor,
     bounds: CredentialDelegationBounds,
     operation: 'appoint' | 'bindChild' | 'validateBinding' | 'validateIssuer',
   ) {
-    if (
-      !(await this.policy.validateResources({
-        db: this.db,
-        tenantId: actor.tenantId,
-        bounds,
-      })) ||
-      !(await this.policy.authorizeContext({
-        db: this.db,
-        actor,
-        bounds,
-        operation,
-      }))
-    )
-      fail('Contextual resource authorization denied');
+    return this.hostPolicy(actor.tenantId, async () => {
+      if (
+        !(await this.policy.validateResources({
+          db: this.db,
+          tenantId: actor.tenantId,
+          bounds,
+        })) ||
+        !(await this.policy.authorizeContext({
+          db: this.db,
+          actor,
+          bounds,
+          operation,
+        }))
+      )
+        fail('Contextual resource authorization denied');
+    });
   }
   private appointmentSnapshot(
     value: CredentialIssuerAppointment,
@@ -851,17 +871,19 @@ export class CredentialDelegationService {
     reason?: string,
     recordId = appointment.id as string,
   ) {
-    await this.policy.audit({
-      db: this.db,
-      event: frozen({
-        action,
-        tenantId: appointment.tenantId,
-        recordId,
-        actor,
-        approvingHumanUserId: appointment.approvingHumanUserId,
-        approvingHumanProfileId: appointment.approvingHumanProfileId,
-        ...(reason === undefined ? {} : { reason }),
+    await this.hostPolicy(appointment.tenantId, () =>
+      this.policy.audit({
+        db: this.db,
+        event: frozen({
+          action,
+          tenantId: appointment.tenantId,
+          recordId,
+          actor,
+          approvingHumanUserId: appointment.approvingHumanUserId,
+          approvingHumanProfileId: appointment.approvingHumanProfileId,
+          ...(reason === undefined ? {} : { reason }),
+        }),
       }),
-    });
+    );
   }
 }

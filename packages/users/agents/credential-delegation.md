@@ -14,7 +14,14 @@ or audit error escape the transaction. Insert the application credential row in
 that same transaction before `bindChild`; a failed binding must roll it back.
 
 The construction-time policy is trusted code, never request JSON. Its functions
-and finite vocabularies are captured when the service is created:
+and finite vocabularies are captured when the service is created. EVERY policy
+callback (including authentication, owner/custody lookup and audit) runs under
+`withTenant` for the exact operation tenant, with system context cleared and
+super-admin bypass false. Only internal persistence uses system context. The
+same database executor and actual caller permission/principal context are retained;
+no approving-human identity or session is installed. Nested ambient tenancy is
+restored even when a callback throws. Normal tenancy-aware collections/permission
+gates therefore remain active inside host resource and authorization callbacks:
 
 - `authenticate(db)` resolves the real authenticated request actor. Method actor
   arguments are assertions checked against this result, never authentication.

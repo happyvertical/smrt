@@ -1,12 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
 import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
-import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  disableTenancy,
+  enableTenancy,
+  getTenantId,
+  isSuperAdminBypass,
+  isSystemContext,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CredentialDelegationBindingCollection } from '../collections/CredentialDelegationBindingCollection.js';
 import { CredentialIssuerAppointmentCollection } from '../collections/CredentialIssuerAppointmentCollection.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
+import { ResourceGrantCollection } from '../collections/ResourceGrantCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
@@ -20,6 +29,10 @@ import type {
   CredentialDelegationPolicy,
 } from '../services/credential-delegation-types.js';
 import { ServicePrincipalService } from '../services/ServicePrincipalService.js';
+import {
+  getCurrentSessionPermissionContext,
+  withPrincipalPermissionContext,
+} from '../services/SessionPermissionContext.js';
 
 describe('CredentialDelegationService (#5788)', () => {
   let db: DatabaseInterface;
@@ -37,6 +50,15 @@ describe('CredentialDelegationService (#5788)', () => {
   let ownerEligible: boolean;
   let resourceAllowed: boolean;
   let contextAllowed: boolean;
+  let collectionResources: boolean;
+  let tenancyEnabled: boolean;
+  let expectedPrincipalId: string | undefined;
+  let assertPolicyContexts: boolean;
+  let scopeSamples: {
+    system: boolean;
+    bypass: boolean;
+    tenant: string | undefined;
+  }[];
   const dimensions = [
     'projectIds',
     'portfolioIds',
@@ -84,6 +106,11 @@ describe('CredentialDelegationService (#5788)', () => {
             ? { type: 'pglite' }
             : {},
       );
+    expectedPrincipalId = undefined;
+    tenancyEnabled = false;
+    collectionResources = false;
+    assertPolicyContexts = true;
+    scopeSamples = [];
     auditFails = false;
     ownerEligible = true;
     resourceAllowed = true;
@@ -198,6 +225,7 @@ describe('CredentialDelegationService (#5788)', () => {
     await store(db, parent);
   });
   afterEach(async () => {
+    if (tenancyEnabled) disableTenancy();
     await db?.close?.();
     if (admin && schema) {
       await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
@@ -231,16 +259,37 @@ describe('CredentialDelegationService (#5788)', () => {
     tx: DatabaseInterface,
     actor: CredentialDelegationActor | null,
   ): CredentialDelegationPolicy {
+    function assertPolicyScope(executor: DatabaseInterface) {
+      expect(executor).toBe(tx);
+      const sample = {
+        system: isSystemContext(),
+        bypass: isSuperAdminBypass(),
+        tenant: getTenantId(),
+      };
+      scopeSamples.push(sample);
+      if (expectedPrincipalId) {
+        expect(getCurrentSessionPermissionContext()?.userId).toBe(
+          expectedPrincipalId,
+        );
+        expect(getCurrentSessionPermissionContext()?.permissions).toEqual([
+          'read',
+        ]);
+      }
+      if (assertPolicyContexts) {
+        expect(sample.system).toBe(false);
+        expect(sample.bypass).toBe(false);
+      }
+    }
     return {
       version: '1',
       resourceDimensions: dimensions,
       delegableCapabilities: ['read', 'write'],
       authenticate: async (executor) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
         return actor;
       },
       isHumanOwner: async ({ db: executor, actor: owner }) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
         const { rows } = await executor.query(
           'SELECT m.id FROM memberships m JOIN roles r ON r.id = m.role_id WHERE m.tenant_id = ? AND m.user_id = ? AND m.status = ? AND r.slug = ?',
           owner.tenantId,
@@ -251,7 +300,7 @@ describe('CredentialDelegationService (#5788)', () => {
         return ownerEligible && rows.length === 1;
       },
       resolveCredential: async ({ db: executor, credentialId, lock }) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
         expect(lock).toBe(true);
         await executor.query(
           'UPDATE delegation_test_credentials SET id = id WHERE id = ?',
@@ -264,11 +313,19 @@ describe('CredentialDelegationService (#5788)', () => {
         return rows[0] ? JSON.parse(rows[0].payload) : null;
       },
       resolveIssuerBounds: async ({ db: executor }) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
         return structuredClone(authority);
       },
       validateResources: async ({ db: executor, tenantId: tenant, bounds }) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
+        if (collectionResources) {
+          const resources = await ResourceGrantCollection.create({
+            db: executor,
+          });
+          for (const id of bounds.resources.projectIds ?? [])
+            if (!(await resources.get({ id }, { cache: false }))) return false;
+          return resourceAllowed && tenant === tenantId;
+        }
         return (
           resourceAllowed &&
           tenant === tenantId &&
@@ -278,11 +335,11 @@ describe('CredentialDelegationService (#5788)', () => {
         );
       },
       authorizeContext: async ({ db: executor }) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
         return contextAllowed;
       },
       audit: async ({ db: executor, event }) => {
-        expect(executor).toBe(tx);
+        assertPolicyScope(executor);
         expect(Object.isFrozen(event.actor)).toBe(true);
         await executor.query(
           'INSERT INTO delegation_test_audit (id,payload) VALUES (?,?)',
@@ -441,6 +498,84 @@ describe('CredentialDelegationService (#5788)', () => {
         return s.bindChild({ ...bindingInput(a.id), idempotencyKey: 'second' });
       }, issuer),
     ).resolves.toMatchObject({ bounds: { resources: { projectIds: null } } });
+  });
+  it('keeps host policy callbacks tenant-scoped and restores inherited system context after foreign resource denial', async () => {
+    // Use a real required-tenant collection, not an explicit raw-SQL tenant test.
+    const grants = await ResourceGrantCollection.create({ db });
+    const own = await withSystemContext(() =>
+      grants.create({
+        tenantId,
+        userId: human.userId,
+        resourceType: 'project',
+        resourceId: 'own',
+        permission: 'read',
+      }),
+    );
+    const foreign = await withSystemContext(() =>
+      grants.create({
+        tenantId: foreignTenantId,
+        userId: human.userId,
+        resourceType: 'project',
+        resourceId: 'foreign',
+        permission: 'read',
+      }),
+    );
+    authority.resources.projectIds = null;
+    parent.bounds.resources.projectIds = null;
+    await store(db, parent);
+    // Collect assertions after the actual foreign get: this independently proves
+    // the old implementation could mint a foreign-resource binding.
+    assertPolicyContexts = false;
+    const a = await appoint();
+    collectionResources = true;
+    enableTenancy();
+    tenancyEnabled = true;
+    childCredential.bounds.resources.projectIds = [own.id as string];
+    await withPrincipalPermissionContext(
+      {
+        db,
+        tenantId,
+        userId: issuer.userId,
+        permissions: ['read'],
+        postgresRls: false,
+      },
+      async () => {
+        expectedPrincipalId = issuer.userId;
+        await withTenant(
+          { tenantId: foreignTenantId, superAdminBypass: true },
+          async () => {
+            await withSystemContext(async () => {
+              expect(isSystemContext()).toBe(true);
+              await bind(a.id);
+              childCredential.id = 'host:foreign-resource-child';
+              childCredential.bounds.resources.projectIds = [
+                foreign.id as string,
+              ];
+              await expect(
+                run(async (s, tx) => {
+                  await store(tx, childCredential);
+                  return s.bindChild({
+                    ...bindingInput(a.id),
+                    idempotencyKey: 'foreign-resource-child',
+                  });
+                }, issuer),
+              ).rejects.toThrow();
+              expect(isSystemContext()).toBe(true);
+            });
+            expect(getTenantId()).toBe(foreignTenantId);
+            expect(isSuperAdminBypass()).toBe(true);
+          },
+        );
+        expectedPrincipalId = undefined;
+      },
+    );
+    expect(scopeSamples.length).toBeGreaterThan(0);
+    expect(
+      scopeSamples.every(
+        (sample) =>
+          !sample.system && !sample.bypass && sample.tenant === tenantId,
+      ),
+    ).toBe(true);
   });
   it('validates the root without a child, keeping root workspace approval separate from finite child ceilings', async () => {
     // Host root credential has its own explicit workspace approval; appointment
