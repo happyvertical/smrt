@@ -362,7 +362,9 @@ export class Supervisor {
     this.draining = true;
     clearTimeout(this.age);
     this.log('fatal', { reason });
-    // The listener is left to the end of the process: see `drain`.
+    // The listener lasts as long as the process (see `drain`), which `onStop`
+    // ends now: the container's teardown, not this process, ends any child
+    // that SIGKILL did not.
     for (const socket of this.sockets) socket.destroy();
     for (const slot of this.slots) slot.kill();
     this.o.onStop(1, reason);

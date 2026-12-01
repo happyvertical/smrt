@@ -76,8 +76,10 @@ inside, uids separate the calls; the sandboxed kernel protects the node.
 - **Fresh starts**: after 2,000 calls or 12 h, once idle, exit 0.
 - **Drain** on SIGTERM/SIGINT: unready, nothing new, at most 5 s for requests
   in flight, every child killed, exit 0 (1 after a crash). The listener stays
-  open, answering 503, until no child is left (also after a crash), so the port
-  is never free while a child lives.
+  open, answering 503, until no child is left (also after a child's crash), so
+  the port is not free while a child lives. An isolation failure (`fatal`: a
+  child that cannot be killed or reaped) is the exception: the process exits at
+  once and the container's teardown ends what is left.
 - `GET /healthz`: the process is up. `GET /readyz`: self-test passed, not
   draining, and at least one slot has a working child (busy counts: full slots
   are normal load). `x-runner-version` and `x-runner-build` (SHA-256 of child
