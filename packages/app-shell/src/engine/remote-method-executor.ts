@@ -475,7 +475,10 @@ export class RemoteMethodExecutor implements MethodExecutor {
     const status = res.statusCode ?? 0;
     // 429 is the one status that says "nothing ran, try again".
     if (status === 429) {
-      res.resume();
+      // Whatever body it has is not read: close, so a hostile one cannot keep
+      // a socket reading after the call has moved on.
+      res.destroy();
+      req?.destroy();
       return end(null, { busy: true });
     }
     const one = (name: string) => {
@@ -491,7 +494,8 @@ export class RemoteMethodExecutor implements MethodExecutor {
       !res.headers['content-encoding'] &&
       !res.headers.location;
     if (!clean) {
-      res.resume();
+      res.destroy();
+      req?.destroy();
       // A child's own failure (502, 504) says nothing of the runner's health;
       // one tenant's code must never open the circuit for the others.
       return end(

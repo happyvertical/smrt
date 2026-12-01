@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refusedMethodExecutor } from '../../engine/index.ts';
 
 let profile: 'cloud' | 'local' = 'cloud';
-vi.mock('./host.ts', () => ({ shellProfile: async () => profile }));
+vi.mock('./host.ts', () => ({
+  shellProfile: async () => profile,
+  brokerPoolSlots: () => 10,
+}));
 
 const {
   cloudMethodExecutor,
@@ -61,7 +64,29 @@ describe('cloud settings', () => {
       SMRT_APP_SHELL_METHOD_RUNNER_KEY_ID: 'k2',
       SMRT_APP_SHELL_METHOD_RUNNER_SLOTS: '3',
     };
-    expect(remoteExecutorFromEnv(env, quiet).slots.stats).toBeDefined();
+    expect(remoteExecutorFromEnv(env, quiet).slots.limits.total).toBe(3);
+  });
+
+  it('never takes more than half the shared connection pool', () => {
+    const lines: string[] = [];
+    const env = { ...good(), SMRT_APP_SHELL_METHOD_RUNNER_SLOTS: '9' };
+    const ex = remoteExecutorFromEnv(
+      env,
+      (l) => lines.push(l),
+      () => 6,
+    );
+    expect(ex.slots.limits.total).toBe(3);
+    const clamped = lines
+      .map((l) => JSON.parse(l))
+      .find((l) => l.event === 'method_runner_slots_clamped');
+    expect(clamped).toMatchObject({ wanted: 9, slots: 3 });
+    // A pool of 1 still leaves one run.
+    expect(
+      remoteExecutorFromEnv(good(), quiet, () => 1).slots.limits.total,
+    ).toBe(1);
+    expect(
+      remoteExecutorFromEnv(good(), quiet, () => 10).slots.limits.total,
+    ).toBe(2);
   });
 
   const refuse: [string, (e: NodeJS.ProcessEnv) => void, RegExp][] = [
@@ -104,8 +129,8 @@ describe('cloud settings', () => {
       /KEY_ID is not valid/,
     ],
     [
-      'slots out of range',
-      (e) => (e.SMRT_APP_SHELL_METHOD_RUNNER_SLOTS = '6'),
+      'slots zero',
+      (e) => (e.SMRT_APP_SHELL_METHOD_RUNNER_SLOTS = '0'),
       /SLOTS is not valid/,
     ],
     [

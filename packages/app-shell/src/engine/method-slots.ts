@@ -65,6 +65,16 @@ export class MethodSlots {
         );
   }
 
+  /** The configured bounds (tests and metrics). */
+  get limits() {
+    return {
+      total: this.total,
+      perTenant: this.perTenant,
+      queuePerTenant: this.queuePerTenant,
+      waitMs: this.waitMs,
+    };
+  }
+
   /** Runs in flight, and callers waiting (tests and metrics). */
   get stats() {
     let waiting = 0;

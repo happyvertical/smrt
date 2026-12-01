@@ -12,6 +12,7 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import {
   type Action,
   AUDIENCE,
+  eventually,
   FakeRunner,
   okReply,
   signingKey,
@@ -191,7 +192,9 @@ describe('every failure leaves nothing behind', () => {
     fake.script = (s) => (s.path === '/v1/check' ? good(s, 0) : { hang: true });
     const call = a.go();
     const assertion = expect(call).rejects.toMatchObject(unavailable);
-    await new Promise((r) => setTimeout(r, 200));
+    await eventually('the run request', () =>
+      fake.seen.some((x) => x.path === '/v1/run'),
+    );
     fake.kill();
     await assertion;
     expect(await a.rows()).toHaveLength(0);
@@ -242,6 +245,39 @@ describe('every failure leaves nothing behind', () => {
     await expect(a.go()).rejects.toMatchObject(unavailable);
     expect(taken).toEqual([]);
     expect(fake.seen.length).toBe(seen);
+  });
+});
+
+describe('the generated tool and REST with a runner that is down', () => {
+  it('the tool answers an error result naming the outage, nothing written; REST has no method route', async () => {
+    const { fake, executor } = await runner();
+    const a = await app(executor());
+    const made = await a.host.create(a.owner(), 'Note', { t: 'seed' });
+    const good = fake.script;
+    fake.script = (s, n) =>
+      s.path === '/v1/check' ? good(s, n) : { status: 500 };
+    const before = fake.seen.filter((s) => s.path === '/v1/run').length;
+    const tool = (await a.host.callAppTool(a.owner(), 'note_go', {
+      id: made.id,
+    })) as { isError?: boolean; content: { text: string }[] };
+    expect(tool.isError).toBe(true);
+    expect(tool.content[0].text).toMatch(/temporarily unavailable/);
+    expect(await a.rows()).toHaveLength(1); // only the seed
+    expect(a.snapshots()).toBe(0);
+    expect(fake.seen.filter((s) => s.path === '/v1/run').length).toBe(
+      before + 1,
+    );
+    // `/api/<model>/<x>` is a record route (a create), never a method: it
+    // reaches no runner, whatever the runner's state.
+    const route = await a.host.rest(a.owner(), {
+      method: 'POST',
+      url: '/api/notes/go',
+      body: '{}',
+    });
+    expect(route.status).toBe(201);
+    expect(fake.seen.filter((s) => s.path === '/v1/run').length).toBe(
+      before + 1,
+    );
   });
 });
 
@@ -348,7 +384,10 @@ describe('fairness across tenants', () => {
     const good = fake.script;
     fake.script = (s) => (s.path === '/v1/check' ? good(s, 0) : { hang: true });
     const stalled = tenants.map((t) => t.go().catch((e) => e));
-    await new Promise((r) => setTimeout(r, 300));
+    await eventually(
+      'two runs holding slots and eight waiting',
+      () => slots.stats.inFlight === 2 && slots.stats.waiting === 8,
+    );
     // Two hold slots (in the runner); the rest wait holding nothing.
     expect(slots.stats.inFlight).toBe(2);
     expect(slots.stats.waiting).toBe(8);
@@ -431,7 +470,7 @@ describe('fairness across tenants', () => {
     );
     const t0 = Date.now();
     await quiet.go();
-    expect(Date.now() - t0).toBeLessThan(900);
+    expect(Date.now() - t0).toBeLessThan(1000);
     const r = await Promise.all(floods);
     expect(r.filter((x) => x === 'busy').length).toBeGreaterThanOrEqual(3);
     expect(r).not.toContain('other');

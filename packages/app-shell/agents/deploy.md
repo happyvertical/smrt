@@ -90,7 +90,7 @@ the server needs all of:
 | `SMRT_APP_SHELL_METHOD_RUNNER_AUDIENCE` | the runner's configured name (`SMRT_METHOD_RUNNER_AUDIENCE` on its side); part of every signature |
 | `SMRT_APP_SHELL_METHOD_RUNNER_KEYS` | `id:key[,id:key]`: Ed25519 PRIVATE keys, base64url PKCS#8; at most two. A secret: mount it from a secret store, never an image or a log |
 | `SMRT_APP_SHELL_METHOD_RUNNER_KEY_ID` | which key signs; default the first |
-| `SMRT_APP_SHELL_METHOD_RUNNER_SLOTS` | method runs in flight in this process, 1 to 5; default 2 |
+| `SMRT_APP_SHELL_METHOD_RUNNER_SLOTS` | method runs in flight in this process; default 2; never more than half the shared connection pool (clamped with a `method_runner_slots_clamped` warning), because a run waiting on the runner holds one pooled connection |
 
 A missing, malformed or wrong-type value stops the start, naming the setting
 and never its value. The server does not probe the runner at start and its

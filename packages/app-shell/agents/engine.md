@@ -176,7 +176,8 @@ request is built and checked by one piece of code). Config and cloud wiring:
   no slot, connection or transaction is spent.
 - **Slots and fairness** are S2's `MethodSlots` (per tenant 1, queue 4, round
   robin, 2 s wait), unchanged; `RemoteMethodExecutor.slots` is that pool
-  (default total 2; cloud `..._SLOTS`, at most 5 = half the default pool).
+  (default total 2; cloud `..._SLOTS`, clamped to half the shared pool,
+  `brokerPoolSlots()`).
   `check` (no tenant) shares a 1-wide, 4-deep gate in the executor, so a burst
   of template imports cannot fill the runner.
 - **Keys.** The executor holds Ed25519 PRIVATE keys by id (at most two) and signs

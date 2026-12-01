@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type Action,
   AUDIENCE,
+  eventually,
   FakeRunner,
   okReply,
   signingKey,
@@ -182,6 +183,18 @@ describe('keys', () => {
     expect(r2.refused).toEqual([401]);
   });
 
+  it('an expired signature, or a runner whose clock is far off, is refused', async () => {
+    const { runner, executor } = await setup();
+    await executor.run(CALL); // in step: fine
+    runner.clockSkewMs = 60_000; // the runner is a minute ahead: every request has expired
+    await expect(executor.run(CALL)).rejects.toMatchObject(unavailable);
+    runner.clockSkewMs = -60_000; // behind: a request lives longer than a runner allows
+    await expect(executor.run(CALL)).rejects.toMatchObject(unavailable);
+    runner.clockSkewMs = 1500; // inside the 2 s tolerance
+    await executor.run(CALL);
+    expect(runner.refused).toEqual([401, 401]);
+  });
+
   it('a retired key stops working at once', async () => {
     const { runner, executor } = await setup({ keyId: 'a' });
     await executor.run(CALL);
@@ -327,7 +340,7 @@ describe('every way a reply can be wrong is unavailable', () => {
     const { runner, executor } = await setup();
     runner.script = () => ({ hang: true });
     const call = executor.run(CALL);
-    await new Promise((r) => setTimeout(r, 50));
+    await eventually('the request', () => runner.seen.length > 0);
     runner.kill();
     await expect(call).rejects.toMatchObject(unavailable);
     runner.script = () => ({ reply: okReply(3) });
@@ -382,6 +395,19 @@ describe('429: the one status that is retried', () => {
       breakerState: 'closed',
       breakerOpened: 0,
     });
+  });
+
+  it('a 429 with an endless body is closed, not read', async () => {
+    const { runner, executor } = await setup({ totalMs: 300 });
+    runner.script = () => ({ status: 429, endlessBody: true });
+    await expect(executor.run(CALL)).rejects.toBeInstanceOf(
+      MethodRunnerBusyError,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    const sent = runner.bytesSent;
+    await new Promise((r) => setTimeout(r, 200));
+    expect(runner.bytesSent).toBe(sent); // every stream is closed: nothing more is pulled
+    expect(sent).toBeLessThan(64 * 1024 * 1024);
   });
 
   it('no other status is retried', async () => {
@@ -490,7 +516,7 @@ describe('drain', () => {
     });
     runner.script = () => ({ hang: true });
     const stuck = executor.run(CALL);
-    await new Promise((r) => setTimeout(r, 50));
+    await eventually('the request', () => runner.seen.length > 0);
     const cut = await executor.drain(100);
     expect(cut).toBe(1);
     await expect(stuck).rejects.toMatchObject(unavailable);
@@ -506,7 +532,7 @@ describe('drain', () => {
       return { reply: okReply(9) };
     };
     const call = executor.run(CALL);
-    await new Promise((r) => setTimeout(r, 20));
+    await eventually('the request', () => runner.seen.length > 0);
     expect(await executor.drain(2000)).toBe(0);
     expect(parseMethodReply(await call).result).toBe(9);
   });

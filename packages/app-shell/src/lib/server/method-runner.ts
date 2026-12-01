@@ -10,7 +10,7 @@
 //   SMRT_APP_SHELL_METHOD_RUNNER_AUDIENCE   the runner's configured name (required with the URL)
 //   SMRT_APP_SHELL_METHOD_RUNNER_KEYS       id:key[,id:key]  Ed25519 private keys, base64url PKCS#8 (required)
 //   SMRT_APP_SHELL_METHOD_RUNNER_KEY_ID     which key signs; default the first
-//   SMRT_APP_SHELL_METHOD_RUNNER_SLOTS      method runs in flight, 1..5; default 2
+//   SMRT_APP_SHELL_METHOD_RUNNER_SLOTS      method runs in flight; default 2; never more than half the shared connection pool
 //
 // A URL with anything missing or invalid stops the server at startup, the same
 // as an entitlement gate that cannot be built: a half-configured runner must
@@ -26,7 +26,7 @@ import {
   RemoteMethodExecutor,
   refusedMethodExecutor,
 } from '../../engine/index.ts';
-import { shellProfile } from './host.ts';
+import { brokerPoolSlots, shellProfile } from './host.ts';
 
 export const METHOD_RUNNER_URL_ENV = 'SMRT_APP_SHELL_METHOD_RUNNER_URL';
 export const METHOD_RUNNER_AUDIENCE_ENV =
@@ -34,8 +34,7 @@ export const METHOD_RUNNER_AUDIENCE_ENV =
 export const METHOD_RUNNER_KEYS_ENV = 'SMRT_APP_SHELL_METHOD_RUNNER_KEYS';
 export const METHOD_RUNNER_KEY_ID_ENV = 'SMRT_APP_SHELL_METHOD_RUNNER_KEY_ID';
 export const METHOD_RUNNER_SLOTS_ENV = 'SMRT_APP_SHELL_METHOD_RUNNER_SLOTS';
-/** The most runs in flight one process allows: half the default connection pool. */
-export const MAX_RUNNER_SLOTS = 5;
+export const DEFAULT_RUNNER_SLOTS = 2;
 
 let warned = false;
 let remote: RemoteMethodExecutor | null = null;
@@ -61,6 +60,7 @@ function key(der: Buffer): KeyObject {
 export function remoteExecutorFromEnv(
   env: NodeJS.ProcessEnv,
   log: Log = stderr,
+  poolSlots: () => number = brokerPoolSlots,
 ): RemoteMethodExecutor {
   const need = (name: string) => {
     const v = env[name]?.trim();
@@ -88,22 +88,31 @@ export function remoteExecutorFromEnv(
   if (keyId && !keys.has(keyId))
     throw bad(METHOD_RUNNER_KEY_ID_ENV, 'no key has that id');
   const rawSlots = env[METHOD_RUNNER_SLOTS_ENV]?.trim();
-  let total: number | undefined;
+  let wanted = DEFAULT_RUNNER_SLOTS;
   if (rawSlots) {
-    total = Number(rawSlots);
-    if (!Number.isInteger(total) || total < 1 || total > MAX_RUNNER_SLOTS)
-      throw bad(
-        METHOD_RUNNER_SLOTS_ENV,
-        `a whole number from 1 to ${MAX_RUNNER_SLOTS}`,
-      );
+    wanted = Number(rawSlots);
+    if (!Number.isInteger(wanted) || wanted < 1)
+      throw bad(METHOD_RUNNER_SLOTS_ENV, 'a whole number, 1 or more');
   }
+  // A run waiting on the runner holds a pooled connection, so the runs in
+  // flight are at most half the pool: the rest keep serving records.
+  const total = Math.min(wanted, Math.max(1, Math.floor(poolSlots() / 2)));
+  if (total < wanted)
+    log(
+      JSON.stringify({
+        level: 'warn',
+        event: 'method_runner_slots_clamped',
+        wanted,
+        slots: total,
+      }),
+    );
   try {
     return new RemoteMethodExecutor({
       url,
       audience,
       keys,
       keyId,
-      ...(total ? { slots: { total } } : {}),
+      slots: { total },
       onBreaker: (state: BreakerState) =>
         log(
           JSON.stringify({

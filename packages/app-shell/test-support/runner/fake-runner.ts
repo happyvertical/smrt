@@ -44,6 +44,8 @@ export type Action =
       headers?: Record<string, string>;
     }
   | { status: number; headers?: Record<string, string> }
+  /** This status with an endless body (a hostile 429, say). */
+  | { status: number; endlessBody: true }
   /** Close the connection with no reply at all. */
   | { destroy: true }
   /** Send headers and part of a body, then reset. */
@@ -56,6 +58,19 @@ export type Action =
   | { hang: true };
 
 export type Script = (seen: Seen, n: number) => Action | Promise<Action>;
+
+/** Poll until `ok`, or fail after `ms`: tests wait for a state, never for a time. */
+export async function eventually(
+  what: string,
+  ok: () => boolean,
+  ms = 15_000,
+) {
+  const end = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
 
 /** `{"ok":true,"result":...,"writes":[...]}` */
 export const okReply = (result: unknown = 1, writes: unknown[] = []) =>
@@ -79,6 +94,8 @@ export class FakeRunner {
   /** More than this many requests at once answer 429, as the runner's slots do. */
   maxConcurrent = Infinity;
   running = 0;
+  /** This runner's clock is this far ahead of the engine's (ms). */
+  clockSkewMs = 0;
   private count = 0;
   port = 0;
 
@@ -126,6 +143,18 @@ export class FakeRunner {
     res.end();
   }
 
+  /** Write spaces for as long as the other side reads. */
+  private pump(res: ServerResponse) {
+    const chunk = Buffer.alloc(64 * 1024, 0x20);
+    const go = () => {
+      while (!res.destroyed) {
+        this.bytesSent += chunk.length;
+        if (!res.write(chunk)) return void res.once('drain', go);
+      }
+    };
+    go();
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse) {
     const parsed: RunnerRequest | number = readRequest(
       req.method,
@@ -141,7 +170,12 @@ export class FakeRunner {
       req.resume();
       return this.status(res, parsed);
     }
-    if (!isAuthentic(parsed, this.keys, this.audience, Date.now())) {
+    if (!isAuthentic(
+        parsed,
+        this.keys,
+        this.audience,
+        Date.now() + this.clockSkewMs,
+      )) {
       req.resume();
       return this.status(res, 401);
     }
@@ -183,6 +217,10 @@ export class FakeRunner {
       'x-runner-digest': seen.digest,
       'content-type': 'application/json',
     };
+    if ('endlessBody' in action) {
+      res.writeHead(action.status, { 'x-runner-protocol': RUNNER_PROTOCOL });
+      return this.pump(res);
+    }
     if ('destroy' in action) return res.socket?.destroy();
     if ('hang' in action) return;
     if ('truncate' in action) {
@@ -202,14 +240,7 @@ export class FakeRunner {
     }
     if ('endless' in action) {
       res.writeHead(200, echo);
-      const chunk = Buffer.alloc(64 * 1024, 0x20);
-      const pump = () => {
-        while (!res.destroyed) {
-          this.bytesSent += chunk.length;
-          if (!res.write(chunk)) return void res.once('drain', pump);
-        }
-      };
-      return pump();
+      return this.pump(res);
     }
     const headers =
       'reply' in action
