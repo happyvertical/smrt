@@ -134,7 +134,7 @@ function startOver() {
 
 <section
   aria-label={heading}
-  class="support-report"
+  class="smrt-support-report__root"
   data-smrt-component="ReportProblem"
 >
   <h2>{heading}</h2>
@@ -171,7 +171,7 @@ function startOver() {
           onchange={pickScreenshot}
         />
       </label>
-      <label class="support-report__check">
+      <label class="smrt-support-report__check">
         <input type="checkbox" bind:checked={includeDiagnostics} />
         Include diagnostics
       </label>
@@ -195,8 +195,8 @@ function startOver() {
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
-@layer smrt.theme {
-  .support-report {
+@layer smrt.structure {
+  .smrt-support-report__root {
     display: grid;
     gap: var(--smrt-report-problem-gap, 0.75rem);
     max-width: 36rem;
@@ -209,7 +209,7 @@ function startOver() {
     display: grid;
     gap: 0.25rem;
   }
-  .support-report__check {
+  .smrt-support-report__check {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -217,6 +217,10 @@ function startOver() {
   pre {
     overflow: auto;
     max-height: 12rem;
+  }
+}
+@layer smrt.theme {
+  pre {
     font-size: 0.8em;
   }
 }

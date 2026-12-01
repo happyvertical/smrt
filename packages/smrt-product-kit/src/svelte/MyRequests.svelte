@@ -104,7 +104,7 @@ $effect(() => {
 
 <section
   aria-label={heading}
-  class="support-requests"
+  class="smrt-support-requests__root"
   data-smrt-component="MyRequests"
 >
   <h2>{heading}</h2>
@@ -168,22 +168,26 @@ $effect(() => {
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
-@layer smrt.theme {
-  .support-requests ul,
-  .support-requests ol {
-    list-style: none;
-    padding: 0;
+@layer smrt.structure {
+  .smrt-support-requests__root ul,
+  .smrt-support-requests__root ol {
     display: grid;
     gap: 0.5rem;
+    padding: 0;
+    list-style: none;
   }
-  .support-requests li > button {
+  .smrt-support-requests__root li > button {
     display: grid;
-    text-align: start;
     width: 100%;
   }
   form {
     display: grid;
     gap: 0.5rem;
+  }
+}
+@layer smrt.theme {
+  .smrt-support-requests__root li > button {
+    text-align: start;
   }
 }
 </style>
