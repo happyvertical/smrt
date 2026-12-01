@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import {
+  expectNoA11yViolations,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@happyvertical/smrt-vitest/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import Harness from './ManagementI18nHarness.svelte';
+
+describe('translated user management', () => {
+  it('translates accessible form labels, enum statuses and actions, and reacts to locale replacement', async () => {
+    const { container } = render(Harness);
+    expect(screen.getByLabelText('Nombre')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Activo' })).toHaveValue(
+      'active',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Crear usuario' }),
+    ).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Switch locale' }),
+    );
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Active' })).toBeInTheDocument();
+  });
+
+  it('submits stable wire values and shows a localized safe failure', async () => {
+    const onsubmit = vi
+      .fn()
+      .mockRejectedValue(new Error('private server detail'));
+    render(Harness, { props: { onsubmit } });
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Ana');
+    await userEvent.type(
+      screen.getByLabelText('Correo electrónico'),
+      'ana@example.com',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Crear usuario' }),
+    );
+    expect(onsubmit).toHaveBeenCalledWith({
+      name: 'Ana',
+      email: 'ana@example.com',
+      status: 'active',
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo guardar este usuario. Inténtalo de nuevo.',
+    );
+    expect(screen.queryByText('private server detail')).toBeNull();
+  });
+
+  for (const [props, role, text] of [
+    [{ view: 'list', loading: true }, 'status', 'Cargando usuarios...'],
+    [
+      { view: 'list', failed: true },
+      'alert',
+      'No se pudieron cargar los usuarios. Inténtalo de nuevo.',
+    ],
+  ] as const) {
+    it(`translates ${role} feedback`, () => {
+      render(Harness, { props });
+      expect(screen.getByRole(role)).toHaveTextContent(text);
+    });
+  }
+  it('translates empty and card states', async () => {
+    const result = render(Harness, { props: { view: 'list' } });
+    expect(screen.getByText('No se encontraron usuarios')).toBeInTheDocument();
+    await result.rerender({ view: 'card' });
+    expect(screen.getByText('Activo')).toBeInTheDocument();
+  });
+
+  it('translates invitation validation and associates the role control with its label', async () => {
+    const { container } = render(Harness, { props: { view: 'invite' } });
+    expect(screen.getByLabelText('Rol')).toHaveValue('member');
+    const form = container.querySelector('form');
+    if (!form) throw new Error('Expected invitation form');
+    await fireEvent.submit(form);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'El correo electrónico es obligatorio',
+    );
+    await userEvent.type(
+      screen.getByLabelText('Correo electrónico'),
+      'ana@example.com',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Enviar invitación' }),
+    ).toBeInTheDocument();
+  });
+
+  it('translates invitation rejection without exposing transport errors and permits retry', async () => {
+    const onsubmit = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('internal transport'))
+      .mockResolvedValueOnce(undefined);
+    render(Harness, { props: { view: 'invite', onsubmit } });
+    await userEvent.type(
+      screen.getByLabelText('Correo electrónico'),
+      'ana@example.com',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enviar invitación' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo invitar a este usuario. Inténtalo de nuevo.',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enviar invitación' }),
+    );
+    expect(onsubmit).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps expanded accessible labels and RTL direction intact', () => {
+    const { container } = render(Harness, {
+      props: { view: 'invite', locale: 'ar' },
+    });
+    expect(container.querySelector('[dir="rtl"]')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(
+      'Invitar a un usuario a Organización con un nombre muy largo',
+    );
+    expect(
+      screen.getByLabelText('Enviar correo de invitación'),
+    ).toBeInTheDocument();
+  });
+});

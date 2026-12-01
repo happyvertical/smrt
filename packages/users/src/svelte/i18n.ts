@@ -1,6 +1,26 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'users.management.name': 'Name',
+  'users.management.email': 'Email',
+  'users.management.status': 'Status',
+  'users.management.role': 'Role',
+  'users.management.cancel': 'Cancel',
+  'users.management.active': 'Active',
+  'users.management.pending': 'Pending',
+  'users.management.suspended': 'Suspended',
+  'users.management.inactive': 'Inactive',
+  'users.management.unknown_status': 'Unknown status',
+  'users.management.email_required': 'Email is required',
+  'users.management.role_required': 'Please select a role',
+  'users.management.save_failed': 'Unable to save this user. Please try again.',
+  'users.management.invite_failed':
+    'Unable to invite this user. Please try again.',
+  'users.management.create': 'Create User',
+  'users.management.update': 'Update User',
+  'users.management.saving': 'Saving...',
+  'users.management.empty': 'No users found',
+  'users.management.load_failed': 'Unable to load users. Please try again.',
   'users.auth.account_security': 'Account security',
   'users.auth.signed_in_sessions': 'Signed-in sessions',
   'users.auth.current_session': 'Current session',
