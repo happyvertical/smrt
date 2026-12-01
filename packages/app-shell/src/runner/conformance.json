@@ -26,7 +26,12 @@
     { "name": "recursion without end", "code": "const f = () => f() + 1; return f();" },
     { "name": "numbers at the edges", "code": "return [0.1 + 0.2, -0, 1e308, 9007199254740993, NaN];" },
     { "name": "a local date", "code": "return new Date(0).toISOString() + typeof new Date(2020, 1, 1).getTimezoneOffset();" },
-    { "name": "regular expressions and text methods", "code": "return 'a-b-c'.replace(/-(\\w)/g, (_, c) => c.toUpperCase()).padStart(8, '*');" }
+    { "name": "regular expressions and text methods", "code": "return 'a-b-c'.replace(/-(\\w)/g, (_, c) => c.toUpperCase()).padStart(8, '*');" },
+    { "name": "every way to the host", "code": "return [() => globalThis.constructor.constructor('return typeof process')(), () => (0, eval)('typeof process'), () => typeof this, () => Object.getOwnPropertyNames(globalThis).filter((k) => /process|require|fetch|__/.test(k)).join()].map((f) => { try { return String(f()); } catch (e) { return 'threw'; } });" },
+    { "name": "a dynamic import", "code": "return await import('node:fs')" },
+    { "name": "a frozen app", "code": "app.create = () => 1; return 1;" },
+    { "name": "a write too deep", "code": "let o = {}; for (let i = 0; i < 1e5; i++) o = { o }; app.create('Chore', o); return 1;" },
+    { "name": "an array too large for the heap", "code": "return new Array(1e9).fill(1).length;" }
   ],
   "check": [
     "return 1",
@@ -41,6 +46,15 @@
     "return 1 /*",
     "}, globalThis.PWN = 1, {a(){",
     "return `a\n}`",
-    "if (1) { return 2 } else { return 3 }"
+    "if (1) { return 2 } else { return 3 }",
+    "}), (globalThis.PWN = 1), (function(){",
+    "}]; globalThis.PWN = 1; [function(){",
+    "}}); globalThis.PWN = 1; ({k: function(){",
+    "}); globalThis.PWN = 1; (function(){ /*",
+    "}); globalThis.PWN = 1; `${function(){",
+    "return 1; }); globalThis.PWN = 1; (function(){ return 2;",
+    "}); globalThis.PWN = 1; (() => {",
+    "return `${record ? 1 : 2} {} ()`;",
+    "return '}); (function(){';"
   ]
 }

@@ -273,6 +273,13 @@ export class Slot {
     }, wait);
   }
 
+  /** Kill the child at once, start nothing more and confirm nothing. */
+  kill(): void {
+    this.stopping = true;
+    clearTimeout(this.retry);
+    if (this.life) killChild(this.life.child.process);
+  }
+
   /** Stop for good: kill what is left, start nothing more. */
   async stop(): Promise<void> {
     this.stopping = true;

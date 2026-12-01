@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -527,6 +527,13 @@ describe('method runner supervisor', () => {
     launcher.reap = async () => {
       throw new Error('survivor');
     };
+    const launched: ChildProcess[] = [];
+    const launch = launcher.launch.bind(launcher);
+    launcher.launch = () => {
+      const child = launch();
+      launched.push(child.process);
+      return child;
+    };
     const { Supervisor } = await import('./supervisor.ts');
     const stops: [number, string][] = [];
     const s = new Supervisor({
@@ -543,6 +550,11 @@ describe('method runner supervisor', () => {
     ).rejects.toThrow();
     expect(stops).toEqual([[1, 'reap']]);
     expect(s.ready).toBe(false);
+    // The other slot's child is killed with it.
+    await until('every child gone', () =>
+      launched.every((p) => p.exitCode !== null || p.signalCode !== null),
+    );
+    expect(launched.length).toBe(s.slots.length);
     for (const slot of s.slots) await slot.stop();
   });
 

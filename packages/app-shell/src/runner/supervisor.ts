@@ -360,6 +360,7 @@ export class Supervisor {
     this.log('fatal', { reason });
     this.server.close();
     for (const socket of this.sockets) socket.destroy();
+    for (const slot of this.slots) slot.kill();
     this.o.onStop(1, reason);
   }
 

@@ -89,10 +89,11 @@ the rest leaves it up, unready, with `event=self_test_failed`.
 It proves, on the running kernel: the supervisor holds exactly its privileges;
 bundle, Node and `prlimit` are root's and unwritable; the root is read-only; no
 service account is mounted; no setuid or setgid file on a mount that honours
-it; no process already has a child uid. Then, as a child uid: own uid, gid and
+it; System V objects can be listed (not asked of gVisor); no process already
+has a child uid. Then, as a child uid: own uid, gid and
 groups; no capability; no environment; no inherited descriptor; the rlimits
-hold; supervisor and init memory, environment, descriptors unreadable; no
-signal to either; no way to another uid; no file content can be written
+hold; supervisor, init and a waiting sibling child: memory, environment, descriptors
+unreadable, no signal to any of them; no way to another uid; no file content can be written
 anywhere. Folders where an empty file can be made (a shared `/dev/shm`) are
 found, must be root's and empty, and are swept after every child. With the
 child's own flags: files, spawn, workers, inspector, `eval`, network refused
@@ -101,7 +102,9 @@ seen, killed and reported.
 
 It does not prove: file capabilities are absent (an image build removes them;
 `no_new_privs` voids them), that the kernel really is gVisor (the marker is a
-belt; admission must require the runtime), or what an unknown kernel bug allows.
+belt; admission must require the runtime), that nothing is left in POSIX
+message queues where `/dev/mqueue` is not mounted or in System V IPC where
+gVisor does not list it, or what an unknown kernel bug allows.
 
 ## Development mode
 

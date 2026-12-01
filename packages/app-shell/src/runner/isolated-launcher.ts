@@ -77,14 +77,22 @@ export class IsolatedLauncher implements Launcher {
     if (uid === null) throw new Error('a child without a uid');
     const mine = (u: number) => u === uid;
     let found = false;
+    const dead = new Set<number>();
     const until = performance.now() + SURVIVOR_MS;
     for (;;) {
-      const { live, zombies } = processesOf(mine, this.proc);
+      const { live, zombies, vanished } = processesOf(mine, this.proc);
+      // A process that ended while the list was read may have forked first: the
+      // list says nothing then, and is read again.
+      let settled = !vanished;
+      for (const pid of zombies)
+        if (!dead.has(pid)) {
+          dead.add(pid);
+          settled = false;
+        }
       // A zombie runs nothing, but only an adopted process can leave one here:
       // the child itself has been waited for.
-      if (zombies.length) found = true;
-      if (!live.length) break;
-      found = true;
+      if (dead.size || live.length) found = true;
+      if (settled && !live.length) break;
       if (performance.now() > until)
         throw new Error('a process outlived its child');
       for (const pid of live)

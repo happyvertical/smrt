@@ -45,7 +45,14 @@ const denied = (attempts: (() => unknown)[], errors: string[]) => {
 const refused = ['EACCES', 'EPERM'];
 const open = (path: string, flags = 'r') => closeSync(openSync(path, flags));
 
-function os([supervisor, bundle, kernel, limits, ...folders]: string[]) {
+function os([
+  supervisor,
+  sibling,
+  bundle,
+  kernel,
+  limits,
+  ...folders
+]: string[]) {
   const status = readStatus('self');
   const uid = process.getuid?.() ?? 0;
   const same = (ids: number[]) =>
@@ -143,6 +150,8 @@ function os([supervisor, bundle, kernel, limits, ...folders]: string[]) {
     denied(signals(Number(supervisor)), ['EPERM']),
   );
   report('signal-init', () => denied(signals(1), ['EPERM']));
+  report('read-sibling', () => denied(targets(sibling), refused));
+  report('signal-sibling', () => denied(signals(Number(sibling)), ['EPERM']));
   report('become-root', () =>
     denied(
       [

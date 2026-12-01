@@ -181,12 +181,13 @@ describe('the child command', () => {
       '--max-old-space-size=64',
       '--max-semi-space-size=2',
     ]);
-    expect(CHILD_RLIMITS.map(([a]) => a).slice(0, 5)).toEqual([
+    expect(CHILD_RLIMITS.map(([a]) => a)).toEqual([
       '--cpu=2',
       '--nproc=64',
       '--fsize=0',
       '--nofile=32',
       '--core=1',
+      '--data=1073741824',
     ]);
   });
 });
@@ -222,6 +223,28 @@ describe('the end of a child', () => {
     // A pid that cannot exist: the kill finds nothing, the listing stays.
     const l = launcher(proc({ 999999999: [20_000, 'S'] }));
     await expect(l.reap(child(20_000))).rejects.toThrow();
+  });
+
+  it('does not trust a list that a process left while it was read', async () => {
+    // Listed, and gone at its reading: it may have forked in between.
+    const dir = proc({ 7: [20_001, 'S'] });
+    mkdirSync(join(dir, '8'));
+    expect(processesOf(() => true, dir).vanished).toBe(true);
+    await expect(launcher(dir).reap(child(20_000))).rejects.toThrow(/outlived/);
+    setTimeout(() => rmSync(join(dir, '8'), { recursive: true }), 20);
+    expect(await launcher(dir).reap(child(20_000))).toBe('clean');
+  });
+
+  it('looks again after a new zombie, which may have forked', async () => {
+    const dir = proc({ 7: [20_000, 'Z'] });
+    const l = launcher(dir);
+    const ended = l.reap(child(20_000));
+    mkdirSync(join(dir, '999999999'));
+    writeFileSync(
+      join(dir, '999999999', 'status'),
+      'State:\tR\nUid:\t20000\t20000\t20000\t20000\n',
+    );
+    await expect(ended).rejects.toThrow(/outlived/);
   });
 
   it('throws when the process list cannot be read or understood', async () => {
@@ -268,6 +291,7 @@ describe('the end of a child', () => {
     expect(processesOf((u) => u === 1, dir)).toEqual({
       live: [5],
       zombies: [6],
+      vanished: false,
     });
   });
 });

@@ -42,12 +42,15 @@ export function capabilities(status: ProcStatus, name: string) {
 
 /**
  * The processes that hold a uid the predicate names, dead ones (zombies, which
- * run nothing) counted apart. Throws when /proc itself cannot be listed: an
- * unreadable /proc must never look like an empty one.
+ * run nothing) counted apart. `vanished`: some process ended between the
+ * listing and its reading, and may have left a child the listing is too old
+ * to hold. Throws when /proc itself cannot be listed: an unreadable /proc must
+ * never look like an empty one.
  */
 export function processesOf(match: (uid: number) => boolean, proc = '/proc') {
   const live: number[] = [];
   const zombies: number[] = [];
+  let vanished = false;
   for (const name of readdirSync(proc)) {
     if (!/^[0-9]+$/.test(name)) continue;
     let status: ProcStatus;
@@ -55,9 +58,9 @@ export function processesOf(match: (uid: number) => boolean, proc = '/proc') {
       status = readStatus(Number(name), proc);
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
-      // Gone between the listing and the read.
-      if (code === 'ENOENT' || code === 'ESRCH') continue;
-      throw e;
+      if (code !== 'ENOENT' && code !== 'ESRCH') throw e;
+      vanished = true;
+      continue;
     }
     if (status.uids.length !== 4) throw new Error('unreadable process status');
     if (!status.uids.some(match)) continue;
@@ -65,7 +68,7 @@ export function processesOf(match: (uid: number) => boolean, proc = '/proc') {
       Number(name),
     );
   }
-  return { live, zombies };
+  return { live, zombies, vanished };
 }
 
 export interface Mount {
@@ -108,12 +111,15 @@ export function parseLimits(text: string): Map<string, [number, number]> {
   return out;
 }
 
+/** Kinds of System V IPC objects, as `/proc/sysvipc` names them. */
+export const SYSV_KINDS = ['shm', 'msg', 'sem'] as const;
+
 /** Are there System V IPC objects created by a uid the predicate names? */
 export function hasSysvObjects(
   match: (uid: number) => boolean,
   proc = '/proc',
 ) {
-  for (const kind of ['shm', 'msg', 'sem']) {
+  for (const kind of SYSV_KINDS) {
     let text: string;
     try {
       text = readFileSync(join(proc, 'sysvipc', kind), 'latin1');

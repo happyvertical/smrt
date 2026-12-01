@@ -12,7 +12,7 @@ import {
   realpathSync,
   rmSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,18 +107,23 @@ async function start(setup = 'good', env: Record<string, string> = {}) {
   proc.once('exit', (c) => {
     code = c;
   });
+  /** The supervisor itself, the one child of `unshare`. */
+  const signal = (name: string) => {
+    const outer = readFileSync(pidfile, 'utf8').trim();
+    const children = `/proc/${outer}/task/${outer}/children`;
+    for (const pid of readFileSync(children, 'utf8').trim().split(' '))
+      sudo('kill', `-${name}`, pid);
+  };
   const runner = {
     port,
+    signal,
     client: new Client(port, key),
     log: () => log,
     code: () => code,
     async stop() {
       if (code === undefined) {
-        const outer = readFileSync(pidfile, 'utf8').trim();
-        const children = `/proc/${outer}/task/${outer}/children`;
         // SIGTERM to the supervisor itself: the end is its own drain.
-        for (const pid of readFileSync(children, 'utf8').trim().split(' '))
-          sudo('kill', '-TERM', pid);
+        signal('TERM');
         await until('the drain', () => code !== undefined);
         expect(code).toBe(0);
         expect(log).toContain('event=stopped reason=signal');
@@ -215,6 +220,27 @@ describe.skipIf(!enabled)('method runner with real privileges', () => {
     );
     expect(after.body).toContain('"result":7');
     expect(r.log()).not.toContain('runner_child_crash');
+  });
+
+  it('opens no inspector on SIGUSR1, and serves on', async () => {
+    const r = await start();
+    await ready(r);
+    r.signal('USR1');
+    await new Promise((x) => setTimeout(x, 500));
+    const inspector = await new Promise<boolean>((resolve) => {
+      const s = connect(9229, '127.0.0.1');
+      s.once('connect', () => {
+        s.destroy();
+        resolve(true);
+      });
+      s.once('error', () => resolve(false));
+    });
+    expect(inspector).toBe(false);
+    expect(r.log()).not.toMatch(/Debugger/);
+    const reply = await r.client.patiently(
+      runBody('return 1', '{"record":null,"params":{},"data":{}}'),
+    );
+    expect(reply.status).toBe(200);
   });
 
   it.each([

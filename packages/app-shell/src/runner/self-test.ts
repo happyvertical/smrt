@@ -15,6 +15,7 @@ import {
   parseMounts,
   processesOf,
   readStatus,
+  SYSV_KINDS,
 } from './proc.ts';
 import { killChild, type LaunchedChild } from './slot.ts';
 
@@ -207,6 +208,22 @@ async function output(child: LaunchedChild, ms: number): Promise<string> {
   return Buffer.concat(parts).toString('latin1');
 }
 
+/** Kill a child, wait for it and require that nothing of it is left. */
+async function end(launcher: IsolatedLauncher, child: LaunchedChild) {
+  const proc = child.process;
+  proc.on('error', () => {});
+  proc.stdin?.on('error', () => {});
+  if (proc.exitCode === null && proc.signalCode === null) {
+    const exited = new Promise((r) => proc.once('exit', r));
+    killChild(proc);
+    await Promise.race([exited, new Promise((r) => setTimeout(r, EXIT_MS))]);
+  }
+  must(
+    (await launcher.reap(child)) === 'clean',
+    'a child left something behind',
+  );
+}
+
 /** Run one mode of the probe as a child and require every check it made. */
 async function probe(
   launcher: IsolatedLauncher,
@@ -241,6 +258,8 @@ export const OS_CHECKS = [
   'read-init',
   'signal-supervisor',
   'signal-init',
+  'read-sibling',
+  'signal-sibling',
   'become-root',
   'write-root',
   'write-bundle',
@@ -286,6 +305,16 @@ export async function selfTest(o: SelfTestOptions): Promise<void> {
   must(!!root?.options.has('ro'), 'the root filesystem is not read-only');
   await checkNoSetuid(mounts);
 
+  // Without the lists, shared memory a child leaves could not be found. gVisor
+  // is not known to print them.
+  must(
+    gvisor ||
+      SYSV_KINDS.every((kind) =>
+        lstatSync(`/proc/sysvipc/${kind}`, { throwIfNoEntry: false }),
+      ),
+    'System V IPC objects cannot be listed',
+  );
+
   const inRange = (uid: number) => launcher.uids.has(uid);
   must(
     processesOf(inRange).live.length === 0,
@@ -300,13 +329,26 @@ export async function selfTest(o: SelfTestOptions): Promise<void> {
       ...mounts.filter((m) => m.type === 'mqueue').map((m) => m.path),
     ]),
   ].filter((p) => lstatSync(p, { throwIfNoEntry: false })?.isDirectory());
-  const os = await probe(launcher, [], 'os', OS_CHECKS, [
-    String(process.pid),
-    launcher.dir,
-    gvisor ? 'gvisor' : 'linux',
-    CHILD_RLIMITS.map(([, name, value]) => `${name}=${value}`).join(','),
-    ...folders,
-  ]);
+  // A child as they wait for requests: no privilege of its own protects it, so
+  // only the uid keeps another child out.
+  const sibling = launcher.launch();
+  let os: Awaited<ReturnType<typeof probe>>;
+  try {
+    os = await probe(launcher, [], 'os', OS_CHECKS, [
+      String(process.pid),
+      String(sibling.process.pid),
+      launcher.dir,
+      gvisor ? 'gvisor' : 'linux',
+      CHILD_RLIMITS.map(([, name, value]) => `${name}=${value}`).join(','),
+      ...folders,
+    ]);
+    must(
+      sibling.process.exitCode === null && sibling.process.signalCode === null,
+      'the sibling of the os probe ended',
+    );
+  } finally {
+    await end(launcher, sibling);
+  }
   must(
     (await launcher.reap(os.child)) === 'clean',
     'the os probe left something behind',
