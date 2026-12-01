@@ -148,6 +148,11 @@
       "svelte": "./dist/analytics/index.js",
       "import": "./dist/analytics/index.js",
       "default": "./dist/analytics/index.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
     }
   },
   "files": [
