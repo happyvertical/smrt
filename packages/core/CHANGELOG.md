@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.74.4
+
+### Patch Changes
+
+- ### Features
+  
+  - migrate-schema command for the hosted shell's complete schema (#5775) (app-shell)
+  - declare bindings without a local stand-in (#5774) (config)
+  
+  ### Other Changes
+  
+  - test: pin hosted spend gate clock and cover month rollover (#5787) (subscriptions)
+- @happyvertical/smrt-config@0.74.4
+  - @happyvertical/smrt-scanner@0.74.4
+  - @happyvertical/smrt-types@0.74.4
+
 ## 0.74.3
 
 ### Patch Changes
