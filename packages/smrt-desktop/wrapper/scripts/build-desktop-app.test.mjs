@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { tmpdir } from 'node:os';
@@ -203,7 +204,7 @@ test('the shell copy takes sources and config, never tests or generated files', 
   assert.equal(shellFileWanted('src/routes/api/_runtime/owner-link/+server.ts'), true);
   assert.equal(shellFileWanted('vite.config.ts'), true);
   assert.equal(shellFileWanted('tools/manifest-guard.ts'), true);
-  // svelte.config.js copies these into build/ (the desktop sidecar's entry).
+  // The Kit adapter copies these into build/ (the desktop sidecar's entry).
   assert.equal(shellFileWanted('tools/start-entry.js'), true);
   assert.equal(shellFileWanted('tools/embed-entry.js'), true);
   assert.equal(shellFileWanted('tools/operator-entry.js'), true);
@@ -232,6 +233,39 @@ test('the real shell lists the routes the desktop product needs', () => {
     assert.ok(files.includes(required), required);
   }
   assert.ok(files.every((file) => !file.endsWith('.test.ts')));
+});
+
+test('the staged Tricia Vite config bundles all of its local imports', async () => {
+  const staged = mkdtempSync(join(tmpdir(), 'tricia-config-'));
+  const shell = join(root, 'packages', 'app-shell');
+  try {
+    for (const file of listShellFiles(shell)) {
+      mkdirSync(dirname(join(staged, file)), { recursive: true });
+      cpSync(join(shell, file), join(staged, file));
+    }
+    const result = await build({
+      absWorkingDir: staged,
+      entryPoints: ['vite.config.ts'],
+      bundle: true,
+      packages: 'external',
+      platform: 'node',
+      format: 'esm',
+      write: false,
+      metafile: true,
+      logLevel: 'silent',
+    });
+    for (const file of [
+      'tools/kit-config.ts',
+      'tools/manifest-guard.ts',
+      'src/lib/import-limits.ts',
+    ]) {
+      assert.ok(file in result.metafile.inputs, `${file} bundled from staged tree`);
+    }
+    assert.equal(existsSync(join(staged, 'tools/publish-manifest.mjs')), false);
+    assert.equal(existsSync(join(staged, 'src/lib/server/smrt-register.ts')), false);
+  } finally {
+    rmSync(staged, { recursive: true, force: true });
+  }
 });
 
 test('the Tricia product configuration names the routes the shell mounts', () => {
