@@ -1,8 +1,5 @@
 # @happyvertical/smrt-app-runtime
 
-Application infrastructure composition for the validated runtime profiles in
-`@happyvertical/smrt-config`.
-
 ## Local profile
 
 - `validateApplicationId()` is the canonical strict validator for explicit app
@@ -346,10 +343,7 @@ pnpm --filter @happyvertical/smrt-app-runtime test
 pnpm --filter @happyvertical/smrt-app-runtime typecheck
 ```
 
-## Application permissions
-
-Installation-wide authorization uses `hasApplicationPermission`, never tenant
-roles alone. Contract and test matrix: [agents/application-permissions.md](agents/application-permissions.md).
+Application authorization: [contract and tests](agents/application-permissions.md).
 
 ## Owner tool approvals
 
