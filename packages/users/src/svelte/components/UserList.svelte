@@ -27,29 +27,34 @@ export interface Props {
   empty?: Snippet;
   /** Shows a loading spinner while users are being fetched. */
   loading?: boolean;
+  /** A failed fetch; hosts keep technical errors out of the interface. */
+  failed?: boolean;
 }
 
 const {
   users,
   selectedId = null,
   onselect,
-  emptyMessage = 'No users found',
+  emptyMessage,
   empty,
   loading = false,
+  failed = false,
 }: Props = $props();
 </script>
 
 <div class="smrt-user-list__root" data-smrt-component="UserList">
   {#if loading}
-    <div class="smrt-user-list__progress" data-smrt-part="progress">
+    <div class="smrt-user-list__progress" data-smrt-part="progress" role="status">
       <div class="smrt-user-list__spinner" data-smrt-part="spinner"></div>
       <span>{t(M['users.user_list.loading_users'])}</span>
     </div>
+  {:else if failed}
+    <p role="alert">{t(M['users.management.load_failed'])}</p>
   {:else if users.length === 0}
     {#if empty}
       {@render empty()}
     {:else}
-      <div class="smrt-user-list__empty" data-smrt-part="empty">{emptyMessage}</div>
+      <div class="smrt-user-list__empty" data-smrt-part="empty">{emptyMessage ?? t(M['users.management.empty'])}</div>
     {/if}
   {:else}
     {#each users as { user, profile, role } (user.id)}

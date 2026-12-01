@@ -2,7 +2,7 @@
  * Component tests for CurrencyDisplay (Sweep S11, #1416).
  *
  * CurrencyDisplay formats a numeric amount (cents or dollars) into a currency
- * string via Intl.NumberFormat('en-CA'). Expected strings are derived with the
+ * string via Intl.NumberFormat('en'). Expected strings are derived with the
  * SAME formatter the component uses so assertions stay locale-robust. Tests
  * assert the real API from CurrencyDisplay.svelte — unit conversion, currency
  * code, sign handling (negative/zero/showSign), highlight classes, size
@@ -35,7 +35,7 @@ function money(
   currency = 'CAD',
   minorUnitDigits?: number,
 ): string {
-  return new Intl.NumberFormat('en-CA', {
+  return new Intl.NumberFormat('en', {
     style: 'currency',
     currency,
     currencyDisplay:
@@ -376,4 +376,12 @@ describe('CurrencyDisplay', () => {
       await vite.close();
     }
   });
+});
+
+it('uses a neutral fallback for malformed explicit formatting locale', () => {
+  const { container } = render(CurrencyDisplay, {
+    props: { amount: 12345, currency: 'USD', locale: 'bad_locale' },
+  });
+  expect(container.textContent).toContain('–');
+  expect(container.textContent).not.toContain('Invalid currency code');
 });
