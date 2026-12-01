@@ -862,7 +862,7 @@ describe('ObjectForm generated source acceptance', () => {
     });
     await vi.waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        /Invalid ObjectForm source response/,
+        /Unable to load this form/,
       ),
     );
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -873,7 +873,9 @@ describe('ObjectForm generated source acceptance', () => {
       props: { source: createSource(), objectRef: '@test/missing:Missing' },
     });
     await vi.waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/has no definition/),
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Unable to load this form/,
+      ),
     );
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });

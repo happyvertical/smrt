@@ -11,7 +11,9 @@
 
 import type { SegmentedControlOption } from '@happyvertical/smrt-ui/forms';
 import { SegmentedControl } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { getFieldPolicyContext } from '../context.svelte.js';
+import { M } from '../i18n.js';
 
 export interface Props {
   /** Accessible label for the segmented control. */
@@ -20,14 +22,15 @@ export interface Props {
   class?: string;
 }
 
-let { label = 'View mode', class: className = '' }: Props = $props();
+const { t } = useI18n();
+let { label, class: className = '' }: Props = $props();
 
 const context = getFieldPolicyContext();
 
-const options: SegmentedControlOption[] = [
-  { value: 'basic', label: 'Basic' },
-  { value: 'advanced', label: 'Advanced' },
-];
+const options: SegmentedControlOption[] = $derived([
+  { value: 'basic', label: t(M['fields.mode.basic']) },
+  { value: 'advanced', label: t(M['fields.mode.advanced']) },
+]);
 
 function onValueChange(value: string | number): void {
   // Validate before setting — SegmentedControl hands back `string | number`,
@@ -40,7 +43,7 @@ function onValueChange(value: string | number): void {
 
 <SegmentedControl
   {options}
-  {label}
+  label={label ?? t(M['fields.mode.label'])}
   value={context.mode.current}
   onvaluechange={onValueChange}
   class={className}

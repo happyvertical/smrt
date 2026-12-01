@@ -15,6 +15,9 @@
  *
  * Must be used inside a FieldPolicyProvider.
  */
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { pluralMessageKey } from '@happyvertical/smrt-ui/i18n/catalog';
+import '../i18n.js';
 import { Disclosure } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import { getFieldPolicyContext } from '../context.svelte.js';
@@ -34,11 +37,19 @@ export interface Props {
 
 let { title, open = false, children, class: className = '' }: Props = $props();
 
+const i18n = useI18n();
 const context = getFieldPolicyContext();
 
 const resolvedTitle = $derived(
   title ??
-    `Advanced · ${context.advancedFieldCount} field${context.advancedFieldCount === 1 ? '' : 's'}`,
+    i18n.t(
+      pluralMessageKey(
+        'fields.advanced',
+        context.advancedFieldCount,
+        i18n.locale,
+      ),
+      { count: context.advancedFieldCount },
+    ),
 );
 </script>
 
