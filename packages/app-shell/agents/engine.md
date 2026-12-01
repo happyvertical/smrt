@@ -93,8 +93,12 @@ inputJson}` in, reply JSON text out, untrusted, no limits on the wire).
 | `refused` | nowhere: every check and run is refused with `method_runner_not_configured`, before anything is queued, looked up or parsed | a PostgreSQL SERVER host given no executor; there is NO fallback to in-process |
 | `remote` | an executor outside this process; it owns `MethodSlots` | none yet (the remote executor and runner are a later train) |
 
+- **Saving code** (a change, an undo that restores code, a draft publish, a
+  template import) is refused on a `refused` host by `requireMethodCodeFor`,
+  after the entitlement check, whenever the change introduces method code.
 - **Replies** are read by `parseMethodReply` (`method-bounds.ts`): exactly
-  `{ok:true,result,writes}` or `{ok:false,error}`, 2 MiB cap, bounded as above;
+  `{ok:true,result,writes}` or `{ok:false,error}`, 2 MiB cap (or the caller's
+  own `maxOutputBytes` when larger, for `runMethod`), bounded as above;
   from a remote executor also no own `__proto__` key (`forbidProto`). Then
   `validateWrites` (`method-writes.ts`, which keeps the definition-dependent
   checks) as before.
@@ -120,7 +124,8 @@ inputJson}` in, reply JSON text out, untrusted, no limits on the wire).
   module graph, and that no `Function` constructor sees a refused method's text).
 - **Worker environment.** An app worker thread gets `workerEnv()`, an allow-list
   of runtime variables (`NODE_ENV`, `TZ`, locale, core's diagnostic switches,
-  `SMRT_TEST_*`), never `process.env`: the thread holds no database login, and a
+  `SMRT_TEST_PGLITE`; never a `SMRT_TEST_` prefix, which also names database
+  URLs), never `process.env`: the thread holds no database login, and a
   copy of the environment would hand an escape the database URL and master key.
 
 ## Database (#5186)

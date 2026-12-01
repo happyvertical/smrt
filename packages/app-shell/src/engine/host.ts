@@ -3189,9 +3189,12 @@ export class AppHost extends EventEmitter {
     from: AppDefinition,
     to: AppDefinition,
   ): Promise<void> {
-    if (!this.methodCode) return;
     const added = introducedCode(from, to);
-    if (added.length) await this.requireMethodCode(added.join(', '));
+    if (!added.length) return;
+    // Entitlement first, as everywhere; then nowhere-to-run: a host with no
+    // executor never saves method code by any route (change, undo, publish).
+    if (this.methodCode) await this.requireMethodCode(added.join(', '));
+    if (this.methods.kind === 'refused') throw methodRunnerNotConfigured();
   }
 
   private async onApp<T>(

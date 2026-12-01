@@ -96,24 +96,19 @@ export const WORKER_ENV_ALLOW: readonly string[] = [
   'SMRT_APP_SHELL_DB',
   'SMRT_VITEST_AUTO_SCHEMA',
   '__SMRT_TEST_MANIFEST_PATHS__',
+  // Test harness: PGlite. Named, never a `SMRT_TEST_` prefix: that prefix also
+  // carries database URLs (`SMRT_TEST_POSTGRES_URL`) that no app thread may see.
+  'SMRT_TEST_PGLITE',
   'VITEST',
   'JEST_WORKER_ID',
 ];
-/** Test harness switches (`SMRT_TEST_*`: PGlite, manifest, generator baselines). */
-const WORKER_ENV_PREFIXES = ['SMRT_TEST_'] as const;
-
 /** `source` reduced to what an app worker thread may see (see {@link WORKER_ENV_ALLOW}). */
 export function workerEnv(
   source: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(source))
-    if (
-      v !== undefined &&
-      (WORKER_ENV_ALLOW.includes(k) ||
-        WORKER_ENV_PREFIXES.some((p) => k.startsWith(p)))
-    )
-      out[k] = v;
+    if (v !== undefined && WORKER_ENV_ALLOW.includes(k)) out[k] = v;
   return out;
 }
 

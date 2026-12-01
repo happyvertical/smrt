@@ -136,6 +136,17 @@ describe('a host with a refusing executor', () => {
     expect(await host.list(hostOwner(host), 'Note')).toHaveLength(1);
   });
 
+  it('refuses to undo back to method code, though nothing asked to run it', async () => {
+    const s = await seeded();
+    const first = await reopen(s, inProcessMethodExecutor);
+    await first.run({ type: 'removeModel', model: 'Note' } as Command);
+    await closeHost(first.host);
+    const { run } = await reopen(s, refusedMethodExecutor);
+    await expect(run({ type: 'undo' } as Command)).rejects.toMatchObject({
+      details: { code: METHOD_RUNNER_NOT_CONFIGURED },
+    });
+  });
+
   it('inherits into a draft', async () => {
     const s = await seeded();
     const { host } = await reopen(s, refusedMethodExecutor);
