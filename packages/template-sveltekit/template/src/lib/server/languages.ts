@@ -35,3 +35,33 @@ export async function languageSettings(locals: App.Locals, appScope: boolean) {
         (operation === 'read' || session.can('languages.customize')),
   });
 }
+
+import { createLanguageOperationExecutor } from '@happyvertical/smrt-languages';
+import { LanguageFillCoordinator } from '@happyvertical/smrt-languages/jobs';
+import { applicationCatalog } from '$lib/i18n/catalog';
+
+/** One request, one verified actor and current runtime transaction. Never cache this executor. */
+export function languageOperations(locals: App.Locals) {
+  if (typeof locals.sessionId !== 'string' || !locals.sessionId) error(401, 'Sign in required');
+  const session = requireSettingsSession(locals);
+  return createLanguageOperationExecutor({
+    reviewerId: session.userId,
+    authorize: async (operation, scope) => {
+      if (scope === 'app') {
+        if (!await applicationLanguagePermission(locals)) error(403, 'Language settings access denied');
+      } else if (operation !== 'inventory' && !session.can('languages.customize')) {
+        error(403, 'Language settings access denied');
+      }
+    },
+    settings: (scope) => languageSettings(locals, scope === 'app'),
+    fill: (service) => new LanguageFillCoordinator(service, service.getDbOptions(), service.getScope(),
+      applicationCatalog.messages.filter((message) => message.locale === 'en')),
+  });
+}
+
+/** Safe transport error: internal storage/provider diagnostics never leave the server. */
+export function languageOperationFailure(cause: unknown) {
+  const status = (cause as { status?: number } | null)?.status;
+  return { status: status === 401 ? 401 : status === 403 ? 403 : 400,
+    error: status === 401 ? 'Sign in required' : status === 403 ? 'Language settings access denied' : 'Invalid language settings request' };
+}

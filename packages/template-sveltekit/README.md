@@ -196,3 +196,50 @@ import fail closed while a writer is alive; logical export reads every model
 table from one transaction snapshot and reports that uploaded assets are
 excluded. The production image retains the generated manifest and operator CLI
 required by doctor/export/import.
+
+### Language API and MCP action parity
+
+The settings page, `/api/settings/languages` and session-only
+`/api/languages/mcp` use the languages package's shared strict operation executor.
+The old `/settings/languages` JSON POST remains an alias (scope selected in its
+URL). The explicit API takes scope in JSON, defaults GET inventory to tenant,
+and rejects unknown/duplicate query options. GET requires `locale`.
+
+| Action | HTTP | MCP tool |
+| --- | --- | --- |
+| Inventory, coverage, filters, effective preview and scope/locale selection | GET `/api/settings/languages?scope=tenant&locale=es` (optional search/packageName) | `languages_inventory` |
+| Validate a draft's placeholders | POST operation `preview` | `languages_preview` |
+| Save / reset / review override | POST operation `save` / `reset` / `review` | `languages_save` / `languages_reset` / `languages_review` |
+| Default/enabled locales | POST operation `preferences` | `languages_preferences` |
+| Exact-gap AI preview / enqueue / retry / progress | POST operation `fillPreview` / `fillEnqueue` / `fillRetry` / `fillProgress` | `languages_fill_preview` / `languages_fill_enqueue` / `languages_fill_retry` / `languages_fill_progress` |
+| Persist active browser locale | POST `/language` (native form or strict JSON) | Remote MCP and root WebMCP `languages_locale_set` |
+
+All POST API operations include `scope: 'tenant' | 'app'`. API callers use the
+same-origin session. Remote MCP accepts only a verified human session cookie;
+**any** Authorization header is rejected even with a valid cookie. It retains
+the mount's default origin check and uses `legacy: 'stateless'` for client
+initialize/list/call compatibility. `models: []` closes generated CRUD and
+`requiredScopes: []` allows authenticated tool discovery only: the shared executor
+still authorizes each invocation, requiring `languages.customize` for tenant
+operations except inventory, and live `hasApplicationPermission(sessionId,
+'languages.customize_app')` for every app operation. Tenant permission slugs
+cannot grant application authority. Scope uses the verified active tenant,
+review uses the session user, and AI source/glossary/job inputs are server bound.
+Reset and external AI enqueue/retry advertise confirmation requirements; callers
+supply `confirm: true` in MCP arguments. Revoked permission after discovery denies
+execution. No real AI runs during tests.
+
+`languages_locale_set` has an explicit root-owned write policy and is disposed
+on layout teardown. It posts with same-origin credentials and reloads the safe
+returned URL with `lang` removed. The HTTP-only SameSite cookie belongs to the
+browser performing that POST; a remote HTTP client's cookies cannot change a
+different browser's preference. Generated WebMCP stays read-only.
+
+Remote `languages_locale_set` uses the same enabled-locale operation as `/language`,
+sets this request client's HTTP-only cookie, and returns
+`{ locale, preferenceTarget: 'request-client' }`. It needs no language management
+permission. The session-only MCP transport still requires a verified session and
+rejects Authorization headers. Set-Cookie is carried on the real MCP HTTP response.
+The language MCP route opts into the public `awaitResponseCompletion` mount
+option: its finite operation finishes before SvelteKit finalizes cookie headers
+or releases the request context. Other MCP routes retain default streaming.

@@ -1,6 +1,7 @@
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
 import { enqueueTranslationJob } from './jobs/translation-job.js';
+import { LanguageSettingsAuthorizationError } from './language-authorization.js';
 import type { LanguageMutationScope } from './language-mutations.js';
 import { normalizeLocale } from './utils.js';
 
@@ -203,6 +204,14 @@ export class LanguageFillCoordinator {
       },
       limit: 1000,
     });
+    if (
+      rows.length !== new Set(ids).size ||
+      rows.some(
+        (job) => JSON.stringify(job.args?.scope) !== JSON.stringify(this.scope),
+      )
+    ) {
+      throw new LanguageSettingsAuthorizationError();
+    }
     return rows
       .filter(
         (job) => JSON.stringify(job.args?.scope) === JSON.stringify(this.scope),

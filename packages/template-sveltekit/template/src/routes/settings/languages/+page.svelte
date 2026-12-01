@@ -9,8 +9,8 @@
   let { data }: PageProps = $props();
   const { t } = useI18n();
   async function command(payload: unknown) {
-    const response = await fetch(page.url.pathname + page.url.search, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+    const response = await fetch('/api/settings/languages', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(payload as Record<string, unknown>), scope: data.appScope ? 'app' : 'tenant' }),
     });
     if (!response.ok) throw new Error(t(M['app.settings.languageSaveFailed']));
     return response.status === 204 ? undefined : response.json();

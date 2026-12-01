@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { registerLocaleTool } from '$lib/i18n/locale-tool';
   import { page } from '$app/state';
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
@@ -18,6 +20,13 @@
   $effect(() => {
     document.documentElement.lang = data.i18n.locale;
     document.documentElement.dir = data.direction;
+  });
+
+  $effect(() => {
+    const dispose = registerLocaleTool(async (location) => {
+      await goto(location, { invalidateAll: true });
+    });
+    return dispose;
   });
 
   // Generated read-only WebMCP tools, only in browsers that expose WebMCP.

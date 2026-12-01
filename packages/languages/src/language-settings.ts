@@ -4,6 +4,7 @@ import {
   SmrtCollection,
 } from '@happyvertical/smrt-core';
 import { LanguageOverrideCollection } from './collections/LanguageOverrideCollection.js';
+import { LanguageSettingsAuthorizationError } from './language-authorization.js';
 import { withLanguageMutation } from './language-mutations.js';
 import type { LanguageOverride } from './models/LanguageOverride.js';
 import { LanguagePreferences } from './models/LanguagePreferences.js';
@@ -19,12 +20,7 @@ import type {
 import type { LanguagesPackageConfig } from './types.js';
 import { buildLocaleFallbackChain, normalizeLocale } from './utils.js';
 
-export class LanguageSettingsAuthorizationError extends Error {
-  readonly status = 403;
-  constructor() {
-    super('Language settings access denied');
-  }
-}
+export { LanguageSettingsAuthorizationError } from './language-authorization.js';
 
 function locale(value: string): string {
   if (typeof value !== 'string' || !value || value !== value.trim())

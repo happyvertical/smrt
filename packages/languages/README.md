@@ -302,3 +302,15 @@ the fallback chain it preserves tenant → app → file config → shipped code 
 Runtime overrides, interpolation, strict misses and empty templates match the
 single-key resolver. The existing `resolveLanguageString` worker/enqueue behavior
 is unchanged. Pass explicit `codeDefaults` for application/version isolation.
+
+### Authorized management transports
+
+`createLanguageOperationExecutor` and `languageOperationDefinitions` provide the
+closed, transport-neutral management contract. The host supplies authorization,
+request-bound `LanguageSettingsService`/`LanguageFillCoordinator` factories and
+the verified reviewer. Inputs select `scope: 'tenant' | 'app'`; they never carry
+tenant IDs, session IDs, source templates, glossaries, or review actors. Unknown
+fields (including nested preference fields), invalid locales and oversized
+selections are refused before service creation. Progress rejects any unknown or
+foreign job ID, including a mixed selection. Importing the root keeps jobs/AI off
+the runtime import graph; only the host imports the `/jobs` coordinator.

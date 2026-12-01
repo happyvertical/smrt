@@ -62,6 +62,7 @@
     "@happyvertical/smrt-reports": "^0.74.5",
     "@happyvertical/smrt-secrets": "^0.74.5",
     "@happyvertical/smrt-template-sveltekit": "^0.74.5",
-    "@happyvertical/smrt-languages": "^0.74.5"
+    "@happyvertical/smrt-languages": "^0.74.5",
+    "@happyvertical/smrt-app-mcp": "^0.74.5"
   }
 }

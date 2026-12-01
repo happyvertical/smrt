@@ -185,8 +185,15 @@ for (const dialect of ['sqlite', 'duckdb', 'pglite'] as const) {
       });
       const other = await b.enqueue(selection);
       expect(other.jobs[0].id).not.toBe(first.jobs[0].id);
-      expect(await b.progress([first.jobs[0].id])).toEqual([]);
-      expect(await coordinator(app).progress([first.jobs[0].id])).toEqual([]);
+      await expect(b.progress([first.jobs[0].id])).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(
+        coordinator(app).progress([first.jobs[0].id]),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        a.progress([first.jobs[0].id, other.jobs[0].id]),
+      ).rejects.toMatchObject({ status: 403 });
       expect(await a.progress([first.jobs[0].id])).toMatchObject([
         { status: 'pending', key: 'test.greeting' },
       ]);
