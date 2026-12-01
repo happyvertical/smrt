@@ -362,7 +362,9 @@ export class Supervisor {
     this.draining = true;
     clearTimeout(this.age);
     this.log('fatal', { reason });
-    this.server.close();
+    // The listener lasts as long as the process (see `drain`), which `onStop`
+    // ends now: the container's teardown, not this process, ends any child
+    // that SIGKILL did not.
     for (const socket of this.sockets) socket.destroy();
     for (const slot of this.slots) slot.kill();
     this.o.onStop(1, reason);
@@ -374,7 +376,9 @@ export class Supervisor {
     this.draining = true;
     clearTimeout(this.age);
     this.log('draining', { reason });
-    this.server.close();
+    // The listener stays (it answers 503) until no child is left: a port that
+    // is free while one lives could be taken by it, and the requests meant for
+    // this runner with it.
     if (this.inFlight) {
       let timer: NodeJS.Timeout | undefined;
       await Promise.race([
@@ -387,6 +391,7 @@ export class Supervisor {
     }
     await Promise.all(this.slots.map((s) => s.stop()));
     if (this.stopped) return;
+    this.server.close();
     // Replies already handed over get their time; nothing else keeps us.
     await Promise.all(
       [...this.sockets].map(
