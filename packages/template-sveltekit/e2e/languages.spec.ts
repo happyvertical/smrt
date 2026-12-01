@@ -109,3 +109,35 @@ test('renders enabled RTL and expanded wording without phone overflow or blocked
     await ownerPage.request.post('/language', { headers: { origin: referenceApp.baseURL }, form: { locale: 'en' } });
   }
 });
+
+test('client goto tracks locale-only URL changes without reloading the document', async ({ ownerPage, referenceApp }) => {
+  const policy = async (enabledLocales: string[]) => {
+    const response = await ownerPage.request.post('/settings/languages?scope=app', {
+      headers: { origin: referenceApp.baseURL },
+      data: { operation: 'preferences', value: { defaultLocale: 'en', enabledLocales } },
+    });
+    expect(response.status()).toBe(204);
+  };
+  try {
+    await policy(['en', 'es', 'ar']);
+    await ownerPage.goto('/_test/i18n?lang=en');
+    const document = await ownerPage.evaluateHandle(() => window.document);
+    const sameDocument = () => ownerPage.evaluate((original) => window.document === original, document);
+    await ownerPage.getByRole('button', { name: 'Español', exact: true }).click();
+    await expect(ownerPage).toHaveURL(/lang=es$/);
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(ownerPage.getByText('Todavía no hay nada aquí', { exact: true })).toBeVisible();
+    await expect(ownerPage.getByRole('link', { name: /Configuración/ }).first()).toBeVisible();
+    expect(await sameDocument()).toBe(true);
+    await ownerPage.getByRole('button', { name: 'العربية', exact: true }).click();
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(ownerPage.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(await sameDocument()).toBe(true);
+    await ownerPage.getByRole('button', { name: 'English', exact: true }).click();
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(ownerPage.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(ownerPage.getByText('Nothing here yet', { exact: true })).toBeVisible();
+    expect(await sameDocument()).toBe(true);
+    await document.dispose();
+  } finally { await policy(['en', 'es']); }
+});

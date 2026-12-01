@@ -11,6 +11,9 @@ auto-translation for missing locales.
 - `resolveLanguageString(key, options)` walks the 5-layer chain (code → file
   config → app override → tenant override → runtime override) and falls back
   through the locale chain (`fr-CA` → `fr` → default) before giving up.
+- `resolveLanguageStrings(keys, options)` is read-only bulk resolution: one app
+  list and at most one supplied-tenant list, request-local maps, no shared cache
+  or jobs. It preserves the single-key fallback order and caller DB/transaction.
 - `LanguageOverride` stores app-level and tenant-level overrides in
   `_smrt_language_overrides`. `auto_generated`, `source_hash`, `ai_model`,
   `reviewed_at`, `reviewed_by` fields support the AI auto-translation pipeline

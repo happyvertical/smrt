@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { canonicalLocale, enabledLocale, languageCookie, localeDirection, resolveRequestLocale } from '../template/src/lib/i18n/locales';
 import { POST } from '../template/src/routes/language/+server';
 
+vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
+
 const configuration = { defaultLocale: 'en', enabledLocales: ['en', 'es'] };
 describe('starter language policy', () => {
   it('uses explicit > cookie > browser > default with regional fallback', () => {

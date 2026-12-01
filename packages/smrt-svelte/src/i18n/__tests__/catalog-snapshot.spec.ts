@@ -6,7 +6,7 @@ const { resolve, register } = vi.hoisted(() => ({
   register: vi.fn(),
 }));
 vi.mock('@happyvertical/smrt-languages', () => ({
-  resolveLanguageString: resolve,
+  resolveLanguageStrings: resolve,
   defineLanguageString: register,
   LanguageRegistry: { has: vi.fn(() => false) },
 }));
@@ -23,7 +23,11 @@ const catalog: ApplicationMessageCatalog = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resolve.mockResolvedValue({ template: 'Administrator wording' });
+  resolve.mockImplementation(async (keys: string[]) =>
+    Object.fromEntries(
+      keys.map((key) => [key, { template: 'Administrator wording' }]),
+    ),
+  );
 });
 
 describe('request-local application snapshot', () => {
@@ -38,7 +42,7 @@ describe('request-local application snapshot', () => {
       locale: 'es-MX',
       messages: { 'app.lazy.title': 'Administrator wording' },
     });
-    expect(resolve).toHaveBeenCalledExactlyOnceWith('app.lazy.title', {
+    expect(resolve).toHaveBeenCalledExactlyOnceWith(['app.lazy.title'], {
       locale: 'es-MX',
       tenantId: 'tenant-one',
       db: undefined,
@@ -47,7 +51,6 @@ describe('request-local application snapshot', () => {
         packageName: 'app',
       })),
       defaultLocale: 'es',
-      suppressAutoTranslate: true,
     });
     expect(register).not.toHaveBeenCalled();
   });
@@ -82,9 +85,11 @@ describe('request-local application snapshot', () => {
         { key: 'app.lazy.title', locale: 'en', template: 'Other app' },
       ],
     };
-    resolve.mockImplementation(async (_key, options) => ({
-      template: options.tenantId,
-    }));
+    resolve.mockImplementation(async (keys: string[], options) =>
+      Object.fromEntries(
+        keys.map((key) => [key, { template: options.tenantId }]),
+      ),
+    );
     const [one, two] = await Promise.all([
       buildI18nSnapshot({ catalog, locale: 'es', tenantId: 'tenant-one' }),
       buildI18nSnapshot({

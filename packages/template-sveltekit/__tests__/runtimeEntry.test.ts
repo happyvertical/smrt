@@ -11,7 +11,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
+vi.mock('@happyvertical/smrt-svelte/i18n/server', () => ({ buildI18nSnapshot: async ({ locale }: { locale: string }) => ({ locale, messages: {} }) }));
+
+vi.mock('$lib/server/smrt', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../template/src/lib/server/smrt.js')>();
+  // The runtime proxy exposes nonconfigurable storage methods. Delegate through
+  // a test facade rather than redefining or initializing application storage.
+  return { runtime: new Proxy({}, { get: (_target, key) => key === 'classOptions'
+    ? () => ({ db: { type: 'sqlite', url: ':memory:' } })
+    : Reflect.get(actual.runtime, key) }) };
+});
 
 import templateConfig from '../template/smrt.config.js';
 import * as hooks from '../template/src/hooks.server.js';
@@ -69,6 +80,10 @@ describe('template runtime entry', () => {
   it('keeps the selected URL tenant out of the authorized session summary', async () => {
     expect(
       await layoutLoad({
+        url: new URL('https://app.test/'),
+        request: new Request('https://app.test/'),
+        cookies: { get: () => undefined } as never,
+        depends: () => {},
         locals: {
           ...anonymousLocals,
           selectedTenantId: 'tenant-from-hostname',

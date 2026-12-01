@@ -19,7 +19,7 @@ import {
   defineLanguageString,
   LanguageRegistry,
   type ResolveLanguageStringOptions,
-  resolveLanguageString,
+  resolveLanguageStrings,
 } from '@happyvertical/smrt-languages';
 import {
   type ApplicationMessageCatalog,
@@ -46,8 +46,8 @@ export interface BuildI18nSnapshotOptions {
   /** Tenant scope for tenant-level overrides. */
   tenantId?: ResolveLanguageStringOptions['tenantId'];
   /**
-   * DB handle for app/tenant overrides and auto-translation. Omit to resolve
-   * code defaults only (no overrides, no translation jobs).
+   * DB handle for scoped overrides. Omit for code defaults only. Snapshot
+   * resolution is read-only and never enqueues translation jobs.
    */
   db?: ResolveLanguageStringOptions['db'];
   /**
@@ -80,19 +80,15 @@ export async function buildI18nSnapshot(
       if (!inventory.has(key))
         throw new Error(`Key ${key} is not in the application catalog`);
     }
-    const messages: Record<string, string> = {};
-    await Promise.all(
-      targetKeys.map(async (key) => {
-        const resolved = await resolveLanguageString(key, {
-          db,
-          tenantId,
-          locale,
-          codeDefaults: catalog.messages,
-          defaultLocale: options.defaultLocale,
-          suppressAutoTranslate: true,
-        });
-        messages[key] = resolved.template;
-      }),
+    const resolved = await resolveLanguageStrings(targetKeys, {
+      db,
+      tenantId,
+      locale,
+      codeDefaults: catalog.messages,
+      defaultLocale: options.defaultLocale,
+    });
+    const messages = Object.fromEntries(
+      Object.entries(resolved).map(([key, value]) => [key, value.template]),
     );
     return { locale, messages };
   }
@@ -115,16 +111,14 @@ export async function buildI18nSnapshot(
   }
 
   const targetKeys = keys ?? Object.keys(defaults);
-  const messages: Record<string, string> = {};
-  await Promise.all(
-    targetKeys.map(async (key) => {
-      const resolved = await resolveLanguageString(key, {
-        db,
-        tenantId,
-        locale,
-      });
-      messages[key] = resolved.template;
-    }),
+  const resolved = await resolveLanguageStrings(targetKeys, {
+    db,
+    tenantId,
+    locale,
+    defaultLocale: options.defaultLocale,
+  });
+  const messages = Object.fromEntries(
+    Object.entries(resolved).map(([key, value]) => [key, value.template]),
   );
 
   return { locale, messages };

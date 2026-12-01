@@ -11,9 +11,9 @@ declare global {
     // Session user, permissions, the authorized `tenantId`/`tenantContext`,
     // and the URL-selected tenant candidate (never authorization).
     interface Locals extends SmrtRuntimeLocals {
-      i18n: I18nSnapshot;
-      direction: 'ltr' | 'rtl';
-      languageConfiguration: LanguageConfiguration;
+      i18n?: I18nSnapshot;
+      direction?: 'ltr' | 'rtl';
+      languageConfiguration?: LanguageConfiguration;
     }
     // interface PageData {}
     // interface PageState {}

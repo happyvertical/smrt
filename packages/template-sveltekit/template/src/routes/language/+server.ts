@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { languagePreferences } from '$lib/server/languages';
 import { enabledLocale, languageCookie } from '$lib/i18n/locales';
 
 /** Native POST works before hydration and reloads a newly resolved SSR snapshot. */
@@ -7,7 +8,9 @@ export const POST: RequestHandler = async ({ request, url, cookies, locals }) =>
     return new Response('Forbidden', { status: 403 });
   }
   const form = await request.formData();
-  const locale = enabledLocale(String(form.get('locale') ?? ''), locals.languageConfiguration);
+  const preferences = await languagePreferences(locals.tenantId ?? null);
+  const configuration = await preferences.getPreferences();
+  const locale = enabledLocale(String(form.get('locale') ?? ''), configuration);
   if (!locale) return new Response('Unsupported language', { status: 400 });
   cookies.set(languageCookie, locale, {
     path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:',

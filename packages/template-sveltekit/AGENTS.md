@@ -84,7 +84,7 @@
 ## Application patterns
 
 - `src/hooks.server.ts` mounts the runtime's `init` and wraps its authorized
-  resolve callback with request-local locale negotiation and snapshots. URL tenant
+  resolve callback with document attribute substitution after page loads. URL tenant
   selection stays a separate candidate and only the verified session
   establishes tenant context. Never turn an untrusted header into authority.
 - Commerce is optional and never a template dependency.
@@ -130,9 +130,11 @@
   `masterKeyProvider` is `runtime.secretMasterKey()` (local: created; env wins).
 - Interface locales: `src/lib/i18n/messages.catalog.ts` is pure English/Spanish
   starter data; `catalog.ts` explicitly composes every shipped package, including
-  lazy settings routes. The hook reads persisted public language policy, selects
+  lazy settings routes. The root server load explicitly tracks `lang` URL changes,
+  reads persisted public language policy, and selects
   enabled URL → cookie → weighted browser → default locale, and fills document
-  `lang`/`dir` during SSR. `/language` persists native POST switches in an HTTP-only
+  `lang`/`dir` during SSR. Nonpage/API requests do not build snapshots; SvelteKit
+  data navigation invokes the tracked layout load. `/language` persists native POST switches in an HTTP-only
   cookie. AppShell receives `data.i18n`; the root layout synchronizes document
   attributes after navigation. `/settings/languages` mounts the languages package
   panels with verified tenant scope; all app-scope inventory and mutations require

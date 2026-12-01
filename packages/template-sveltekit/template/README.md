@@ -488,7 +488,7 @@ closed before MCP dispatch.
 
 ### Interface languages
 
-The starter ships English and Spanish. Its server hook resolves the active
+The starter ships English and Spanish. Its root server load resolves the active
 language after the runtime verifies the session: an enabled `?lang=` preference,
 then the `smrt-locale` cookie, then weighted `Accept-Language`, then the stored
 application/workspace default. Regional preferences fall back to an enabled base
@@ -507,7 +507,10 @@ handle at module scope. The shell and child stock components read the same
 snapshot synchronously during SSR and hydration.
 
 `app.html` language/direction placeholders are filled during SSR; the root
-layout keeps document `lang` and script-aware `dir` synchronized after navigation.
+layout keeps document `lang` and script-aware `dir` synchronized after navigation. The load explicitly tracks the `lang` query parameter, so
+client `goto` language changes refresh the snapshot without reloading. API and
+other nonpage requests perform no snapshot resolution. Bulk scoped override reads
+are bounded to one app and one tenant list regardless of catalog size.
 English and Spanish are LTR. Enabling an RTL language also sets document RTL;
 provide reviewed translations for that language before advertising support.
 

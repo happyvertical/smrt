@@ -291,3 +291,14 @@ claims it and inserts the generated override in one transaction. A human change
 made during the AI call wins; stale or duplicate work skips persistence. Revision
 tombstones must survive RESET. Run migrations for `LanguageMutationRevision`
 before enabling language management; the worker never creates application tables.
+
+### Read-only bulk interface resolution
+
+`resolveLanguageStrings(keys, options)` resolves a request's interface dictionary
+with one public app-override list read and at most one list read for its supplied
+tenant. It uses the caller's database/transaction, builds maps only for that call,
+and never queues jobs or shares a catalog/locale/tenant cache. At each locale in
+the fallback chain it preserves tenant → app → file config → shipped code order.
+Runtime overrides, interpolation, strict misses and empty templates match the
+single-key resolver. The existing `resolveLanguageString` worker/enqueue behavior
+is unchanged. Pass explicit `codeDefaults` for application/version isolation.
