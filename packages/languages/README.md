@@ -274,6 +274,21 @@ failures. `retry(selection)` uses the same eligibility checks. `progress(ids)`
 queries only jobs in the bound scope and returns sanitized errors. Use the
 settings service's review action to approve generated overrides.
 
+An APP owner can fill installation-wide strings while a tenant is active. The
+coordinator completes authorization in that original request context, then uses
+public `withSystemContext` only for APP job persistence; native job ownership
+stays `tenantId: null`. Tenant operations and callers without an active tenant
+keep their existing context. Preparation, feature checks, revisions and tenant
+glossary reads remain outside elevation, and the original context is restored
+on success or failure. Progress retains its explicit ownership, queue, task,
+method and payload-scope filters.
+
+The enqueuer's optional `runJobPersistence` callback is a trusted in-process
+boundary supplied by this already-authorized APP coordinator. It is not a
+request/JSON option or a caller-controlled bypass flag, and is never persisted
+in job arguments, options or deduplication identity. Direct enqueuer callers keep
+the normal Job tenant guards unless their trusted host supplies a context.
+
 An inherited regional fallback is still an exact-locale gap. Existing exact
 translations, including human overrides, are excluded. The translation feature
 flag and supported locale allowlist apply at enqueue and execution. Active jobs

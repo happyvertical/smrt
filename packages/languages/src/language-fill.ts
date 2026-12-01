@@ -1,5 +1,6 @@
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import { getTenantId, withSystemContext } from '@happyvertical/smrt-tenancy';
 import { enqueueTranslationJob } from './jobs/translation-job.js';
 import { LanguageSettingsAuthorizationError } from './language-authorization.js';
 import type { LanguageMutationScope } from './language-mutations.js';
@@ -78,6 +79,13 @@ export class LanguageFillCoordinator {
         { locale, template },
       ]),
     );
+  }
+
+  /** Only already-authorized APP job persistence may leave the active tenant. */
+  private runJobPersistence<T>(persist: () => Promise<T>): Promise<T> {
+    return this.scope.type === 'app' && getTenantId()
+      ? withSystemContext(persist)
+      : persist();
   }
 
   private selection(input: LanguageFillSelection): LanguageFillSelection {
@@ -160,6 +168,10 @@ export class LanguageFillCoordinator {
       try {
         const result = await enqueueTranslationJob({
           db: this.options.db,
+          runJobPersistence:
+            this.scope.type === 'app'
+              ? (persist) => this.runJobPersistence(persist)
+              : undefined,
           key,
           targetLocale: preview.locale,
           sourceLocale: source.locale,
@@ -192,17 +204,19 @@ export class LanguageFillCoordinator {
     )
       throw new TypeError('Invalid translation job IDs');
     if (!ids.length) return [];
-    const jobs = await SmrtJobCollection.create(this.options);
-    // Scope belongs in SQL, before any model/payload can reach this response.
-    const rows = await jobs.list({
-      where: {
-        id: [...new Set(ids)],
-        tenantId: this.scope.type === 'tenant' ? this.scope.tenantId : null,
-        queue: 'languages',
-        objectType: 'LanguageTranslationTask',
-        method: 'execute',
-      },
-      limit: 1000,
+    const rows = await this.runJobPersistence(async () => {
+      const jobs = await SmrtJobCollection.create(this.options);
+      // Scope belongs in SQL, before any model/payload can reach this response.
+      return jobs.list({
+        where: {
+          id: [...new Set(ids)],
+          tenantId: this.scope.type === 'tenant' ? this.scope.tenantId : null,
+          queue: 'languages',
+          objectType: 'LanguageTranslationTask',
+          method: 'execute',
+        },
+        limit: 1000,
+      });
     });
     if (
       rows.length !== new Set(ids).size ||
