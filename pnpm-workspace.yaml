@@ -9,6 +9,9 @@ overrides:
   'decode-uri-component@<=0.5.0': 0.5.1
   # GHSA-mrwp-f3q8-3g9p: follow-redirects 1.16.0-1.16.1 (via axios); fixed in 1.16.2.
   'follow-redirects@>=1.16.0 <=1.16.1': 1.16.2
+  # GHSA-ghv9-86vm-4v8m: cross-spawn >=7.0.0 <7.1.0 (critical, Windows batch-file
+  # command injection; transitive on 44 paths); fixed in 7.1.0 (2026-11-28).
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
   '@types/node': 24.13.2
   '@happyvertical/smrt-types': 'workspace:*'
   '@happyvertical/smrt-config': 'workspace:*'
