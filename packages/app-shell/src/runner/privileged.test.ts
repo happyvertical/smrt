@@ -266,6 +266,7 @@ describe.skipIf(!enabled)('method runner with real privileges', () => {
     ['writable-root', {}, 'self_test_failed'],
     ['used-shared-folder', {}, 'self_test_failed'],
     ['used-nested-folder', {}, 'self_test_failed'],
+    ['open-nested-folder', {}, 'self_test_failed'],
     ['writable-file', {}, 'self_test_failed'],
     ['good', { SMRT_METHOD_RUNNER_REQUIRE_GVISOR: '1' }, 'self_test_failed'],
   ])('starts but never serves: %s %o', async (setup, env, event) => {

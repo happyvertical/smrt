@@ -96,9 +96,10 @@ groups; no capability; no environment; no inherited descriptor; the rlimits
 hold; supervisor, init and a waiting sibling child: memory, environment, descriptors
 unreadable, no signal to any of them; no way to another uid; no file content can be written
 anywhere. Every folder of every writable mount is tried: those where an empty
-file can be made (a shared `/dev/shm`) must be root's and empty, and are swept after every
-child; a file others may write is refused, unless it is a mount of its own (a
-platform's termination log), where a child can change metadata only. With the
+file can be made (a shared `/dev/shm`) must be root's, sticky and empty, and
+are swept after every child (an entry of no live child ends the runner); a file
+others may write is refused, unless it is an empty mount of its own (a platform's
+termination log), of which a child can change metadata only. With the
 child's own flags: files, spawn, workers, inspector, `eval`, network refused
 by Node. Last, a child leaves a process in a session of its own: it must be
 seen, killed and reported.

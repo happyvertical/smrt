@@ -19,18 +19,19 @@ done
 mount -t tmpfs -o nosuid,nodev,mode=1777 tmpfs /dev/shm
 if [ "$setup" = used-shared-folder ]; then : > /dev/shm/left-over; fi
 case $setup in
-  nested-folder | used-nested-folder | writable-file)
+  nested-folder | used-nested-folder | open-nested-folder | writable-file)
     mount -t tmpfs -o nosuid,nodev,mode=0755 tmpfs /run
     mkdir -p /run/a/shared
     chmod 0755 /run/a
     ;;
 esac
 case $setup in
-  nested-folder) chmod 0777 /run/a/shared ;;
+  nested-folder) chmod 1777 /run/a/shared ;;
   used-nested-folder)
-    chmod 0777 /run/a/shared
+    chmod 1777 /run/a/shared
     : > /run/a/shared/left-over
     ;;
+  open-nested-folder) chmod 0777 /run/a/shared ;;
   writable-file)
     : > /run/a/open
     chmod 0666 /run/a/open
