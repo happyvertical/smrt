@@ -41,6 +41,16 @@ describe('workerEnv', () => {
     });
   });
 
+  it('drops a SMRT_TEST_ database URL: only named switches pass', () => {
+    expect(
+      workerEnv({
+        SMRT_TEST_POSTGRES_URL: 'postgres://u:p@h/db',
+        SMRT_TEST_POSTGRES_ADMIN_URL: 'postgres://a:p@h/db',
+        SMRT_TEST_PGLITE: '1',
+      }),
+    ).toEqual({ SMRT_TEST_PGLITE: '1' });
+  });
+
   it('allows no name that looks like a credential', () => {
     for (const k of WORKER_ENV_ALLOW)
       expect(k, k).not.toMatch(/KEY|SECRET|TOKEN|PASSWORD|URL|DATABASE/);

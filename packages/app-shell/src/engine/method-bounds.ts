@@ -130,9 +130,12 @@ export const MAX_REPLY_TEXT = 2 * 1024 * 1024;
  */
 export function parseMethodReply(
   text: string,
-  opts: { forbidProto?: boolean } = {},
+  opts: { forbidProto?: boolean; maxText?: number } = {},
 ): MethodOutput {
-  if (typeof text !== 'string' || text.length > MAX_REPLY_TEXT)
+  if (
+    typeof text !== 'string' ||
+    text.length > Math.max(MAX_REPLY_TEXT, opts.maxText ?? 0)
+  )
     throw new SandboxError('method returned too much');
   let v: unknown;
   try {

@@ -215,7 +215,10 @@ export async function runMethodText(
       if (result && typeof result.then === 'function')
         throw new Error('a method must return a value, not a promise');
       if (tooDeep(result)) throw new Error('the result is nested too deeply');
-      const out = stringify({ result: result === undefined ? null : result, writes });
+      // A result JSON cannot hold (a function, a symbol, a toJSON that returns
+      // nothing) is null, as it always was; the key must never go missing.
+      const rs = stringify(result === undefined ? null : result);
+      const out = '{"result":' + (rs === undefined ? 'null' : rs) + ',"writes":' + stringify(writes) + '}';
       if (typeof out !== 'string' || out.length > ${lim.maxOutputBytes})
         throw new Error('the method returned too much');
       return out;
@@ -255,5 +258,9 @@ export async function runMethod(
   limits: Partial<SandboxLimits> = {},
 ): Promise<MethodOutput> {
   const text = await runMethodText(code, JSON.stringify(input), limits);
-  return parseMethodReply(okReply(text));
+  // The caller's own output cap rules; the fixed reply ceiling only bounds
+  // an executor whose caps are not known here.
+  return parseMethodReply(okReply(text), {
+    maxText: (limits.maxOutputBytes ?? SANDBOX_LIMITS.maxOutputBytes) + 64,
+  });
 }
