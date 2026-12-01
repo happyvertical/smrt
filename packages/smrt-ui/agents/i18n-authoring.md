@@ -16,18 +16,17 @@ routeCatalog, appCatalog])`. Never discover inventory by loading components or
 reading the process-global `defineMessages` registry. The assembler canonicalizes
 BCP-47 locale tags, copies and sorts entries, deduplicates identical definitions,
 and rejects conflicting defaults or translated placeholder mismatches. Add the
-same key and locale twice only when templates match. The `packageName` on each
-input catalog identifies the owning package for inventory filtering; retain the
-original package array alongside the assembled catalog for that provenance.
+same key and locale twice only when templates match. The assembler preserves the owning package on each entry as optional
+`message.packageName` for inventory filtering across nested app composition.
+Raw catalog entries inherit their source catalog packageName.
 
-Pass the assembled catalog to `buildI18nSnapshot({ locale, catalog, tenantId,
-db })` from `@happyvertical/smrt-svelte/i18n/server`. The explicit path uses
-request-local code defaults and never registers them globally or queues AI jobs.
-Database and file overrides remain higher precedence than shipped defaults.
-Catalog browsing and package upgrades do not create database rows. New shipped
+Server adapters consume the assembled inventory as request-local shipped defaults,
+then apply configured, application and tenant overrides. Catalog browsing and
+package upgrades must not create database rows or queue translations. New shipped
 keys appear immediately; administrator overrides remain intact. Pass a fresh
 request snapshot through Provider/AppShell and avoid caching it across tenants.
-The old `defineMessages` snapshot path remains for compatibility.
+The request-local snapshot adapter is integrated by the bilingual scaffold work
+(#5807); the existing `defineMessages` snapshot path remains compatible.
 
 ## Stable keys and complete messages
 

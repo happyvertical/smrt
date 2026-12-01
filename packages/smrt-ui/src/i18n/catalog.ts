@@ -1,5 +1,7 @@
 /** Pure-data i18n contract. Safe to import in Node without a Svelte loader. */
 export interface ApplicationMessage {
+  /** Owning package, retained when catalogs are composed. */
+  packageName?: string;
   /** Stable namespaced key, e.g. `ui.modal.close`. */
   key: string;
   /** Canonical BCP-47 locale. */
@@ -58,7 +60,12 @@ export function assembleApplicationCatalog(
       if (existing && existing.template !== message.template) {
         throw new Error(`Conflicting message ${message.key} (${locale})`);
       }
-      entries.set(identity, { ...message, locale });
+      const owner = message.packageName ?? catalog.packageName;
+      const packageName =
+        existing?.packageName && existing.packageName < owner
+          ? existing.packageName
+          : owner;
+      entries.set(identity, { ...message, locale, packageName });
     }
   }
   const messages = [...entries.values()].sort((a, b) =>

@@ -29,6 +29,13 @@ describe('explicit application catalogs', () => {
         ?.template,
     ).toBe('Hello {name}');
     expect(messageCatalog).toEqual(before);
+    expect(
+      first.messages.find((entry) => entry.key === 'ui.data_table.empty')
+        ?.packageName,
+    ).toBe('@happyvertical/smrt-ui');
+    expect(assembleApplicationCatalog([first]).messages).toEqual(
+      first.messages,
+    );
   });
   it('rejects conflicting definitions and malformed external values', () => {
     expect(() => assembleApplicationCatalog([app(), app('Different')])).toThrow(
