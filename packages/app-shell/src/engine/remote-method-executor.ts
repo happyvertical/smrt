@@ -59,7 +59,10 @@ const RETRY_CAP_MS = 800;
  * runner that stays full is asked about eight times in a 4 s budget, not
  * dozens, and engine processes do not retry in step.
  */
-export function retryDelay(attempt: number, random = randomInt): number {
+export function retryDelay(
+  attempt: number,
+  random: (min: number, max: number) => number = randomInt,
+): number {
   const step = Math.min(
     RETRY_CAP_MS,
     RETRY_FIRST_MS * 2 ** Math.min(attempt, 8),
