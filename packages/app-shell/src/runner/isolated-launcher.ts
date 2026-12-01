@@ -30,6 +30,8 @@ export class IsolatedLauncher implements Launcher {
    */
   sweep: readonly string[] = [];
   private readonly proc: string;
+  /** uids of the children not yet confirmed gone. */
+  private readonly live = new Set<number>();
 
   constructor(o: IsolatedLauncherOptions) {
     this.dir = o.dir;
@@ -50,6 +52,7 @@ export class IsolatedLauncher implements Launcher {
     args: readonly string[],
   ): LaunchedChild {
     const uid = this.uids.next();
+    this.live.add(uid);
     const child = spawn(
       this.prlimit,
       [
@@ -107,21 +110,30 @@ export class IsolatedLauncher implements Launcher {
     // running, and is checked at its own end.
     if (hasSysvObjects(mine, this.proc))
       throw new Error('a child left shared memory behind');
-    for (const dir of this.sweep) if (sweepFolder(dir, mine)) found = true;
+    const others = (u: number) => u !== uid && this.live.has(u);
+    for (const dir of this.sweep)
+      if (sweepFolder(dir, mine, others)) found = true;
+    this.live.delete(uid);
     return found ? 'survivors' : 'clean';
   }
 }
 
-/** Remove what a uid left in a folder; throws when some of it stays. */
+/**
+ * Remove what a uid left in a folder that was empty at boot. Throws when some
+ * of it stays, or when an entry is neither this uid's nor another live
+ * child's: a hard link has the owner of the file it names.
+ */
 export function sweepFolder(
   dir: string,
   mine: (uid: number) => boolean,
+  others: (uid: number) => boolean,
 ): boolean {
   let found = false;
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     const owner = lstatSync(path, { throwIfNoEntry: false })?.uid;
-    if (owner === undefined || !mine(owner)) continue;
+    if (owner === undefined || others(owner)) continue;
+    if (!mine(owner)) throw new Error('a file of no child in a shared folder');
     found = true;
     rmSync(path, { recursive: true, force: true });
     if (lstatSync(path, { throwIfNoEntry: false }))

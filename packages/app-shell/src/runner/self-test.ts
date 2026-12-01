@@ -182,8 +182,8 @@ export async function checkNoSetuid(mounts: readonly Mount[]): Promise<void> {
 /**
  * Every folder of every writable mount, for the probe to try: what a child can
  * change may lie deep below a mount point it cannot. A file in one that others
- * may write is refused. A mount that is a single file is left out: a platform
- * may insist on one, and no child can write content (FSIZE 0).
+ * may write is refused. A mount that is a single empty file is let pass: a
+ * platform may insist on one, and no child can make it longer (FSIZE 0).
  */
 export async function writableFolders(
   mounts: readonly Mount[],
@@ -196,7 +196,7 @@ export async function writableFolders(
       if (stat.isDirectory()) folders.push(path);
       else
         must(
-          path === mount.path ||
+          (path === mount.path && stat.isFile() && stat.size === 0) ||
             stat.isSymbolicLink() ||
             stat.isCharacterDevice() ||
             stat.isBlockDevice() ||
@@ -400,7 +400,12 @@ export async function selfTest(o: SelfTestOptions): Promise<void> {
   for (const dir of shared) {
     const stat = lstatSync(dir);
     must(
-      stat.isDirectory() && stat.uid === 0 && readdirSync(dir).length === 0,
+      stat.isDirectory() &&
+        stat.uid === 0 &&
+        // Without the sticky bit a child could change the folder's attributes
+        // and a sibling's files.
+        (stat.mode & 0o1000) !== 0 &&
+        readdirSync(dir).length === 0,
       `${dir} is shared between children and cannot be kept empty`,
     );
   }

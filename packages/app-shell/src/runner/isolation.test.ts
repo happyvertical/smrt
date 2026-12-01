@@ -281,9 +281,13 @@ describe('the end of a child', () => {
     writeFileSync(join(dir, 'a'), '');
     mkdirSync(join(dir, 'b'));
     writeFileSync(join(dir, 'b', 'c'), '');
-    expect(sweepFolder(dir, () => false)).toBe(false);
+    const no = () => false;
+    const yes = () => true;
+    expect(sweepFolder(dir, no, yes)).toBe(false);
     expect(readdirSync(dir).sort()).toEqual(['a', 'b']);
-    expect(sweepFolder(dir, () => true)).toBe(true);
+    // Neither the child's nor a live sibling's, like a hard link to a file.
+    expect(() => sweepFolder(dir, no, no)).toThrow(/no child/);
+    expect(sweepFolder(dir, yes, no)).toBe(true);
     expect(readdirSync(dir)).toEqual([]);
   });
 
@@ -358,8 +362,11 @@ describe('the filesystem checks', () => {
     writeFileSync(open, '');
     chmodSync(open, 0o666);
     await expect(writableFolders([mount(dir)])).rejects.toThrow(/changed/);
-    // Mounted on its own by the platform: it takes no content.
+    // Mounted on its own by the platform: empty, it takes no content.
     expect(await writableFolders([mount(open)])).toEqual([]);
+    // Bytes already there could be changed through a mapping.
+    writeFileSync(open, 'x');
+    await expect(writableFolders([mount(open)])).rejects.toThrow(/changed/);
   });
 
   it('reads mounts: options, escapes, read-only superblocks, the last of one path', () => {
