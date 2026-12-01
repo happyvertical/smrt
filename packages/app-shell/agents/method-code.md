@@ -1,9 +1,11 @@
 # Method-code entitlement (#5194, decision on #5597)
 
-A hosted app runs app-authored method code (QuickJS, in the host process) only
-for a tenant whose plan grants the standard feature `app.methods`
-(`FEATURE_APP_METHODS`, smrt-features). The desktop and every non-cloud profile
-always run it, with no lookup. Formulas are expression trees the database
+A hosted app runs app-authored method code only for a tenant whose plan grants
+the standard feature `app.methods` (`FEATURE_APP_METHODS`, smrt-features), AND
+only where an executor outside the credential-holding process exists: a cloud
+tenant's method code is never run by the in-process QuickJS sandbox (see
+"Where it runs" below and engine.md "Method executors"). The desktop and every
+non-cloud profile always run it in-process, with no lookup. Formulas are expression trees the database
 evaluates; they never need the key.
 
 Source: engine `src/engine/method-code.ts` (`MethodCodeGate`, `methodCodeTarget`,
@@ -64,5 +66,16 @@ shell `src/lib/server/method-code.ts` (`installMethodCodeGate`,
 - **Startup.** Cloud `init` builds the check (`installMethodCodeGate`) over the
   deployment database, or the server does not start. The desktop imports
   nothing.
-- **Open.** Hosts that grant it still share one process; whether that needs a
-  process boundary is decided before the key is first granted (#5597).
+- **Where it runs (#5780, #5597).** The entitlement is necessary, not
+  sufficient. A cloud holder passes `methods` from `ShellContext.methodExecutor`;
+  absent, `refusedMethodExecutor`: `runMethod`, a method tool, a method REST
+  route, `addMethod` and a template import carrying code all answer
+  `EngineError('refused')` with `details.code = 'method_runner_not_configured'`,
+  after the entitlement check and before anything is queued or parsed. Stored
+  code stays inert; records, reports and formulas are unaffected. A PostgreSQL
+  host in the engine refuses on its own, whatever the shell passes. At startup
+  (`installMethodRunner`, `lib/server/method-runner.ts`) the cloud profile logs
+  one structured warning when nothing is configured, and the server does NOT
+  start when `SMRT_APP_SHELL_METHOD_RUNNER_URL` is set (this build has no remote
+  executor to honour it; it must never quietly become "no runner"). No setting
+  selects the in-process sandbox on cloud.

@@ -17,7 +17,7 @@ Starting the published server, graceful shutdown (SIGTERM/SIGINT drain), embeddi
 
 Hosted inference (gate at startup, entitlement, caps): [hosted inference](agents/hosted-inference.md).
 
-Method code (QuickJS) in the cloud profile runs only with the `app.methods` entitlement, checked on the host, per call: [method code](agents/method-code.md).
+Method code in the cloud profile runs only with the `app.methods` entitlement (checked on the host, per call) and only in an executor outside the engine process, never in-process: [method code](agents/method-code.md), [executors](agents/engine.md).
 
 Per-tenant storage metering (`storage.bytes` gauge, wake/idle-close samples, one read, request-count seam for #5195): [storage metering](agents/storage-metering.md).
 

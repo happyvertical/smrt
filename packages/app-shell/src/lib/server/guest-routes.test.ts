@@ -23,6 +23,7 @@ import { importPGlite } from '@happyvertical/sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DatabaseConfig } from '../../engine/db/index.ts';
 import { appRoles, provisionAppRoles } from '../../engine/db/roles.ts';
+import { inProcessMethodExecutor } from '../../engine/index.ts';
 import {
   DELETE as appDELETE,
   GET as appGET,
@@ -205,6 +206,8 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
   let catalogItemId = '';
 
   const buildShellContext = () => ({
+    // This suite's apps carry method code: it runs in the process under test.
+    methodExecutor: () => inProcessMethodExecutor,
     appDatabase: {
       config: (appSchema: string): DatabaseConfig => ({
         kind: 'pglite',
