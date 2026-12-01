@@ -27,6 +27,9 @@ import {
 import { POST as confirmReport } from '../template/src/routes/api/_reports/runtime/confirm/+server.js';
 
 const anonymousLocals = {
+  i18n: { locale: 'en', messages: {} },
+  direction: 'ltr' as const,
+  languageConfiguration: { defaultLocale: 'en', enabledLocales: ['en', 'es'] },
   user: null,
   membership: null,
   permissions: [],
@@ -55,21 +58,24 @@ describe('template runtime entry', () => {
   });
 
   it('mounts the shared runtime handle and startup gate', () => {
-    expect(hooks.handle).toBe(runtime.handle);
+    expect(typeof hooks.handle).toBe('function');
+    // The locale wrapper resolves only after runtime authorization.
+    const source = readFileSync(join(process.cwd(), 'template/src/hooks.server.ts'), 'utf8');
+    expect(source).toContain('runtime.handle({');
     expect(hooks.init).toBe(runtime.init);
     expect(Object.keys(hooks).sort()).toEqual(['handle', 'init']);
   });
 
-  it('keeps the selected URL tenant out of the authorized session summary', () => {
+  it('keeps the selected URL tenant out of the authorized session summary', async () => {
     expect(
-      layoutLoad({
+      await layoutLoad({
         locals: {
           ...anonymousLocals,
           selectedTenantId: 'tenant-from-hostname',
           selectedTenantSlug: 'acme',
         },
       }),
-    ).toEqual({
+    ).toMatchObject({
       session: {
         authenticated: false,
         activeTenantId: null,

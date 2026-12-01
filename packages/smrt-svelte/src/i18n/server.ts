@@ -25,6 +25,10 @@ import {
   getRegisteredDefaults,
   type I18nSnapshot,
 } from '@happyvertical/smrt-ui/i18n';
+import {
+  type ApplicationMessageCatalog,
+  assembleApplicationCatalog,
+} from '@happyvertical/smrt-ui/i18n/catalog';
 // Side-effect: register ALL of smrt-svelte's own UI catalogs (ui.*) so they are
 // in every snapshot even when a consumer imports only `buildI18nSnapshot` from
 // this subpath and never the components themselves. Add any new smrt-svelte
@@ -62,6 +66,10 @@ export interface BuildI18nSnapshotOptions {
    * `defineMessages` (the catalogs imported on the server so far).
    */
   keys?: string[];
+  /** Explicit app/package inventory, including lazy routes. Defaults stay request-local. */
+  catalog?: ApplicationMessageCatalog;
+  /** Persisted app default used at the end of the request locale fallback chain. */
+  defaultLocale?: string;
 }
 
 /**
@@ -75,6 +83,30 @@ export async function buildI18nSnapshot(
   options: BuildI18nSnapshotOptions,
 ): Promise<I18nSnapshot> {
   const { locale, tenantId = null, db, keys } = options;
+  if (options.catalog) {
+    const catalog = assembleApplicationCatalog([options.catalog]);
+    const inventory = new Set(catalog.messages.map((message) => message.key));
+    const targetKeys = keys ?? [...inventory];
+    for (const key of targetKeys) {
+      if (!inventory.has(key))
+        throw new Error(`Key ${key} is not in the application catalog`);
+    }
+    const messages: Record<string, string> = {};
+    await Promise.all(
+      targetKeys.map(async (key) => {
+        const resolved = await resolveLanguageString(key, {
+          db,
+          tenantId,
+          locale,
+          codeDefaults: catalog.messages,
+          defaultLocale: options.defaultLocale,
+          suppressAutoTranslate: true,
+        });
+        messages[key] = resolved.template;
+      }),
+    );
+    return { locale, messages };
+  }
 
   // Seed the languages registry with smrt-svelte's English code defaults so the
   // resolver's code layer can serve them. Idempotent — skip keys already

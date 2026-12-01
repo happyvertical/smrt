@@ -1,23 +1,27 @@
 <script lang="ts">
+  import { useI18n } from '@happyvertical/smrt-ui/i18n';
+  import { M } from '$lib/i18n/messages';
+  const { t } = useI18n();
   import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
 
   // Host sections, each its own route under /settings.
-  const extraSections = [
+  const extraSections = $derived([
     {
       id: 'inference',
-      label: 'Inference',
-      description: 'Provider, model tiers, aliases, fusions and usage.',
+      label: t(M['app.settings.inference']),
+      description: t(M['app.settings.inferenceDescription']),
     },
     {
       id: 'prompts',
-      label: 'Prompts',
-      description: 'Review and override the prompt text the app uses.',
+      label: t(M['app.settings.prompts']),
+      description: t(M['app.settings.promptsDescription']),
     },
-  ];
+    { id: 'languages', label: t(M['app.settings.languages']), description: t(M['app.settings.languagesDescription']) },
+  ]);
 </script>
 
 <svelte:head>
-  <title>Settings · s-m-r-t app</title>
+  <title>{t(M['app.nav.settings'])} · s-m-r-t app</title>
 </svelte:head>
 
 <!-- The section menu; each section is its own page under /settings. -->

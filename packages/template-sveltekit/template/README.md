@@ -485,3 +485,37 @@ identities are denied. To use a different lookup, pass the route an explicit
 `auth` built with `createHostedMcpResourceAuth({ ..., resolvePrincipal })`. The route never derives tenant authority from
 JWT claims, request headers, or tool arguments. Missing configuration fails
 closed before MCP dispatch.
+
+### Interface languages
+
+The starter ships English and Spanish. Its server hook resolves the active
+language after the runtime verifies the session: an enabled `?lang=` preference,
+then the `smrt-locale` cookie, then weighted `Accept-Language`, then the stored
+application/workspace default. Regional preferences fall back to an enabled base
+language (`es-MX` → `es`). Invalid or disabled languages are ignored. The native
+language form posts to `/language`, stores an HTTP-only, same-site cookie for one
+year, and reloads the current page with a new server snapshot. Disabling a locale
+does not delete its translations.
+
+`src/lib/i18n/messages.catalog.ts` contains the starter's reviewed English/Spanish wording; `messages.ts` registers its keys for component fallbacks.
+`catalog.ts` explicitly assembles shipped package and app catalogs; add catalogs
+for every feature, including lazy routes, here. Preserve `applicationCatalogs`
+when calling the settings service so inventory retains package attribution.
+Pass the merged catalog to `buildI18nSnapshot` and the resulting request-local
+snapshot to `AppShell i18n`. Never retain a tenant snapshot or a request database
+handle at module scope. The shell and child stock components read the same
+snapshot synchronously during SSR and hydration.
+
+`app.html` language/direction placeholders are filled during SSR; the root
+layout keeps document `lang` and script-aware `dir` synchronized after navigation.
+English and Spanish are LTR. Enabling an RTL language also sets document RTL;
+provide reviewed translations for that language before advertising support.
+
+Settings → Languages mounts the reusable languages package panel. Its explicit
+app/workspace views use server-bound scope; workspace identity comes only from
+the verified session. `languages.customize` permits workspace writes;
+`languages.customize_app` permits writes across the application. The service
+validates placeholders. Local application-wide authority is the installation
+owner identity checked against a persisted session. Hosted apps deny it until a
+trusted `applicationPermissionAuthorizer` is configured in the server runtime;
+tenant roles do not establish this authority. Browsing the catalog does not enqueue translations.

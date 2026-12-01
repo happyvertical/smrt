@@ -2048,6 +2048,9 @@ importers:
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
       '@happyvertical/smrt-users':
         specifier: workspace:*
         version: link:../users
@@ -4499,6 +4502,9 @@ importers:
       '@happyvertical/smrt-jobs':
         specifier: workspace:*
         version: link:../jobs
+      '@happyvertical/smrt-languages':
+        specifier: workspace:*
+        version: link:../languages
       '@happyvertical/smrt-mcp-openai':
         specifier: workspace:*
         version: link:../mcp-openai

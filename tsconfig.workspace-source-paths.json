@@ -496,6 +496,9 @@
       "@happyvertical/smrt-inference/gate": [
         "./packages/inference/src/gate.ts"
       ],
+      "@happyvertical/smrt-inference/i18n/catalog": [
+        "./packages/inference/src/i18n/catalog.ts"
+      ],
       "@happyvertical/smrt-inference/models": [
         "./packages/inference/src/models.ts"
       ],
@@ -565,8 +568,17 @@
       "@happyvertical/smrt-languages/cli": [
         "./packages/languages/src/cli.ts"
       ],
+      "@happyvertical/smrt-languages/fill-catalog": [
+        "./packages/languages/src/fill-catalog.ts"
+      ],
+      "@happyvertical/smrt-languages/i18n/catalog": [
+        "./packages/languages/src/i18n/catalog.ts"
+      ],
       "@happyvertical/smrt-languages/jobs": [
         "./packages/languages/src/jobs.ts"
+      ],
+      "@happyvertical/smrt-languages/svelte": [
+        "./packages/languages/src/svelte/index.ts"
       ],
       "@happyvertical/smrt-ledgers": [
         "./packages/ledgers/src/index.ts"
@@ -762,6 +774,9 @@
       ],
       "@happyvertical/smrt-prompts": [
         "./packages/prompts/src/index.ts"
+      ],
+      "@happyvertical/smrt-prompts/i18n/catalog": [
+        "./packages/prompts/src/i18n/catalog.ts"
       ],
       "@happyvertical/smrt-prompts/svelte": [
         "./packages/prompts/src/svelte/index.ts"

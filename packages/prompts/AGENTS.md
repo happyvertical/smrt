@@ -157,3 +157,7 @@ additionally by locale. `smrt-playbooks` has the generation but not the floor
 
 - `@happyvertical/smrt-languages` — parallel package for language strings (uses the same architecture pattern)
 - `@happyvertical/smrt-features` — parallel package for feature flags
+
+`./i18n/catalog` is a pure-data inventory of registered interface strings, generated
+with `node scripts/generate-message-catalogs.mjs prompts`. It may be empty until
+the package's interface strings are adopted; it never imports components.
