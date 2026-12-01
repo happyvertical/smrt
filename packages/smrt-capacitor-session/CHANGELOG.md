@@ -1,5 +1,9 @@
 # @happyvertical/smrt-capacitor-session
 
+## 0.74.4
+
+No changes in this release.
+
 ## 0.74.3
 
 No changes in this release.
