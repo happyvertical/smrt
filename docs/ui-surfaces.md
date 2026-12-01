@@ -67,3 +67,15 @@ Even if we later expose `./routes`, the consuming app would still own:
 - app-specific route extensions
 
 Package route modules provide the canonical page surface. The consuming app decides where and how to mount it.
+
+## Parity: UI, API and MCP
+
+Anything a user can do in a UI must also be possible through the REST API and MCP. This is a framework imperative, not a preference.
+
+- A UI action with no API and MCP equivalent is a defect.
+- New UI work is not done until the API route and MCP tool exist.
+- UI code should call the surfaces smrt generates from `@smrt()` objects (generated REST routes, MCP tools, and the collections behind them) rather than private code paths.
+- A hand-written UI-only server action or form handler is the exception. It must ship with a matching API route and MCP tool.
+- The UI, the API route and the MCP tool apply the same permission checks, for example through `assertOperationPermission()`; a surface must never be more permissive than another.
+
+Agents cannot complete a workflow that only exists behind a signed-in page, so a missing counterpart blocks automation as well as being a gap in the product.
