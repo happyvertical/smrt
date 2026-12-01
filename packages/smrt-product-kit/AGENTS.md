@@ -21,7 +21,10 @@ bindings provide, and a feature whose variables are unset is disabled.
   `resolveMatomoSettings`, `publicAnalyticsVariables`), a thin mapping of the
   `analytics` binding onto `@happyvertical/smrt-analytics/browser`.
 
-Planned subpaths (svelte, desktop) are added as new entries in
+- `./svelte`: Svelte 5 `ReportProblem` and `MyRequests` components plus
+  `createSupportApi`, a browser client for the `/api/support/*` routes.
+
+Planned subpaths (desktop) are added as new entries in
 `vite.config.ts` and `package.json` `exports`; do not restructure existing ones.
 
 ## Support rules (secret and signing boundary)
@@ -70,6 +73,19 @@ Planned subpaths (svelte, desktop) are added as new entries in
   inputs are refused.
 - Development reports nothing unless `PUBLIC_ANALYTICS_ALLOW_DEVELOPMENT=true`.
 - Tests use a fake `fetch` standing in for Matomo; no network.
+
+## Svelte rules (secret boundary)
+
+- Source lives in `src/svelte/`, built by `svelte-package` after `vite build`
+  (the `svelte` vite option externalises it). Props use a named `Props`
+  interface with `$props()`; `pnpm typecheck` runs `svelte-check`.
+- The browser code never references `WORK_SUPPORT_*`, signing headers or the
+  secret, and imports the contract as types only (its runtime pulls Node
+  `crypto`). `SUPPORT_CATEGORY_VALUES` mirrors the contract's categories; a test
+  pins them together. `support-client.test.ts` runs the components against the
+  real kit handler over a fake Work (injected fetch, no network); keep it green.
+- Diagnostics are small and non-identifying (no cookies, storage, query string);
+  do not widen them without the same review as the errors payload.
 
 ## Commands
 

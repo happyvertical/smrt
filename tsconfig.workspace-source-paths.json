@@ -700,6 +700,9 @@
       "@happyvertical/smrt-product-kit/errors/browser": [
         "./packages/smrt-product-kit/src/errors-browser.ts"
       ],
+      "@happyvertical/smrt-product-kit/svelte": [
+        "./packages/smrt-product-kit/src/svelte/index.ts"
+      ],
       "@happyvertical/smrt-product-kit/support": [
         "./packages/smrt-product-kit/src/support.ts"
       ],

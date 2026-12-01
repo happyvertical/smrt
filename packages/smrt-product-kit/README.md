@@ -147,3 +147,38 @@ visitor's path, query string or fragment, and no cookies are used. Absolute,
 off-origin, query-bearing and fragment URLs are refused. Development reports
 nothing unless `PUBLIC_ANALYTICS_ALLOW_DEVELOPMENT=true`. For tests pass a fake
 `fetch` in place of Matomo.
+
+## Svelte client (`/svelte`)
+
+Svelte 5 components for web apps. They talk only to the kit's `/api/support/*`
+routes (mount `createSupportHandler` from `/support` first) and never hold the
+product secret: identity is your session cookie, or a guest token the kit
+mints. `svelte` is an optional peer dependency (`^5.57`).
+
+```svelte
+<script lang="ts">
+  import { ReportProblem, MyRequests, createSupportApi }
+    from '@happyvertical/smrt-product-kit/svelte';
+
+  // One client shared by both; basePath matches the handler's (default /api/support).
+  const api = createSupportApi({ basePath: '/api/support' });
+</script>
+
+<ReportProblem {api} clientInfo={{ version: '1.2.3', platform: 'web' }} />
+<MyRequests {api} />
+```
+
+- `ReportProblem`: category (the contract's categories: bug, feature request,
+  question, account, other; narrow with `categories`), a description, an
+  optional PNG/JPEG/WebP screenshot, and auto-gathered diagnostics (user agent,
+  language, time zone, viewport, page path; no cookies, storage or query
+  string) shown to the person before sending and switchable off. Add product
+  fields with `diagnosticsExtra`. `onsubmitted` receives the case number.
+- `MyRequests`: the person's cases with status, the conversation, and a reply
+  box. There is no unread marker: the contract carries no read state, only
+  "Support replied" from `lastOutboundAt`.
+- Not signed in (401), the client starts a guest session and retries once; pass
+  `allowGuest: false` to require sign-in. The guest token lives in
+  `localStorage` (or pass `tokenStore`). Pass `fetch` to inject one in tests.
+- Voice notes are out of scope here; the server route exists.
+

@@ -5,5 +5,6 @@ import { createPackageConfig } from '../../vite.config.base.js';
  * features it enables. Add a subpath here and in `package.json` `exports`.
  */
 export default createPackageConfig('smrt-product-kit', {
+  svelte: 'svelte',
   entries: ['support', 'support-testing', 'errors', 'errors-browser', 'analytics'],
 });

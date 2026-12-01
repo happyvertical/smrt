@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM"]
   },
   "include": ["src/**/*"],
-  "exclude": ["**/*.test.ts", "**/*.spec.ts", "src/__tests__/**"]
+  "exclude": ["**/*.test.ts", "**/*.spec.ts", "src/__tests__/**", "src/svelte/**"]
 }

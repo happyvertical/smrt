@@ -2081,6 +2081,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./svelte",
+    "issue": 5772,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Svelte 5 report-a-problem and my-requests components that talk only to the kit's support routes; the browser never holds the product secret."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#.",
     "grandfathered": true
   },
