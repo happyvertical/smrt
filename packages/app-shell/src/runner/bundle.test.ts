@@ -1,0 +1,319 @@
+// The published bundle: what is in it, and the real child under its real flags.
+import { spawn } from 'node:child_process';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  AUDIENCE,
+  Client,
+  keyPair,
+  until,
+} from '../../test-support/runner/client.ts';
+import {
+  bundleMethodRunner,
+  type RunnerBundle,
+} from '../../tools/bundle-method-runner.ts';
+import {
+  parseMethodReply,
+  SANDBOX_LIMITS,
+  safeSandboxText,
+} from '../engine/method-bounds.ts';
+import { checkSyntax, runMethod } from '../engine/sandbox.ts';
+import conformance from './conformance.json' with { type: 'json' };
+import { developmentRunner } from './development.ts';
+import { childFlags, SUPERVISOR_FLAGS } from './limits.ts';
+import { FLAG_CHECKS, parseProbe } from './self-test.ts';
+import type { Supervisor } from './supervisor.ts';
+import { CHECK_PATH, checkBody, MAX_REQUEST_BYTES, runBody } from './wire.ts';
+
+const key = keyPair();
+let dir: string;
+let bundle: RunnerBundle;
+let supervisor: Supervisor;
+let client: Client;
+
+beforeAll(async () => {
+  dir = join(realpathSync(mkdtempSync(join(tmpdir(), 'smrt-runner-'))), 'app');
+  bundle = await bundleMethodRunner(dir);
+  supervisor = developmentRunner({
+    dir,
+    audience: AUDIENCE,
+    keys: new Map([[key.id, key.publicKey]]),
+    // A loaded machine must not fail what is not about time.
+    times: { callMs: 5_000 },
+    bodyMs: 5_000,
+  });
+  const { port } = await supervisor.start(0, '127.0.0.1');
+  client = new Client(port, key);
+  await until('a ready child', () => supervisor.ready, 60_000);
+});
+afterAll(async () => {
+  await supervisor?.drain();
+  if (dir) rmSync(join(dir, '..'), { recursive: true, force: true });
+});
+
+const EMPTY = '{"record":null,"params":{},"data":{}}';
+const run = async (code: string, inputJson = EMPTY) => {
+  const reply = await client.patiently(runBody(code, inputJson));
+  expect(reply.status).toBe(200);
+  return reply.body;
+};
+const text = (name: string) => readFileSync(join(dir, name), 'utf8');
+
+describe('the runner bundle', () => {
+  it('is three scripts and the WebAssembly, with nothing to resolve', () => {
+    expect(readdirSync(dir).sort()).toEqual([
+      'child.mjs',
+      'package.json',
+      'probe.mjs',
+      'quickjs.wasm',
+      'supervisor.mjs',
+    ]);
+    for (const name of ['child.mjs', 'probe.mjs', 'supervisor.mjs'])
+      for (const [, from] of text(name).matchAll(
+        /^\s*import\s[^'"]*['"]([^'"]+)['"]/gm,
+      ))
+        expect(from, name).toMatch(/^node:|^(?:fs|module|path|url|crypto)$/);
+  });
+
+  it('has a supervisor that can parse, decode and compile nothing', () => {
+    const code = text('supervisor.mjs');
+    for (const word of [
+      'quickjs',
+      'JSON.parse',
+      'eval(',
+      'Function(',
+      'node:vm',
+      'node:worker_threads',
+      'WebAssembly',
+      'node:inspector',
+    ])
+      expect(code.toLowerCase(), word).not.toContain(word.toLowerCase());
+    // Nothing of the engine, and no way into development mode.
+    for (const path of bundle.inputs.supervisor)
+      expect(path).toMatch(/^src\/runner\//);
+    expect(bundle.inputs.supervisor.join()).not.toContain('development');
+    expect(code).not.toContain('DevelopmentLauncher');
+    expect(code).not.toContain('keepAfterCrash: true');
+    expect(code).not.toContain('signRequest');
+  });
+
+  it('has a child whose code compiles nothing in V8 and knows no engine host', () => {
+    expect(text('child.mjs')).not.toContain('parsesAsBody');
+    const engine = bundle.inputs.child.filter((p) => p.includes('src/engine/'));
+    expect(engine.sort()).toEqual([
+      'src/engine/errors.ts',
+      'src/engine/method-bounds.ts',
+      'src/engine/sandbox.ts',
+    ]);
+  });
+
+  it('starts from a bin that passes exactly the supervisor flags', () => {
+    const bin = readFileSync(
+      new URL('../../bin/smrt-method-runner.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(bin.split('\n')[0]).toBe(
+      `#!/usr/bin/env -S node ${SUPERVISOR_FLAGS.join(' ')}`,
+    );
+  });
+
+  it('refuses to start here, unprivileged, whatever it is told', async () => {
+    const proc = spawn(
+      process.execPath,
+      [...SUPERVISOR_FLAGS, join(dir, 'supervisor.mjs')],
+      {
+        env: { SMRT_METHOD_RUNNER_REQUIRE_GVISOR: '0' },
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+    let out = '';
+    proc.stdout.on('data', (b) => {
+      out += b.toString();
+    });
+    const code = await new Promise((r) => proc.once('exit', r));
+    expect(code).toBe(1);
+    expect(out).toContain('event=refused_to_start');
+  });
+
+  it('gives its child flags that Node enforces (the flags probe)', async () => {
+    const proc = spawn(
+      process.execPath,
+      [...childFlags(dir), join(dir, 'probe.mjs'), 'flags'],
+      { env: {}, cwd: '/', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    let out = '';
+    proc.stdout.on('data', (b) => {
+      out += b.toString();
+    });
+    await new Promise((r) => proc.once('close', r));
+    const result = parseProbe(out);
+    for (const check of [...FLAG_CHECKS, 'done'])
+      expect([check, result.get(check)]).toEqual([check, 'ok']);
+  });
+
+  it('has a child that opens no inspector on SIGUSR1', async () => {
+    const proc = spawn(
+      process.execPath,
+      [...childFlags(dir), join(dir, 'child.mjs')],
+      {
+        env: {},
+        cwd: '/',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      },
+    );
+    let err = '';
+    proc.stderr.on('data', (b) => {
+      err += b.toString();
+    });
+    await new Promise((r) => proc.stdout.once('data', r));
+    proc.kill('SIGUSR1');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(err).not.toMatch(/Debugger/);
+    const inspector = await new Promise<boolean>((resolve) => {
+      const s = connect(9229, '127.0.0.1');
+      s.once('connect', () => {
+        s.destroy();
+        resolve(true);
+      });
+      s.once('error', () => resolve(false));
+    });
+    expect(inspector).toBe(false);
+    proc.kill('SIGKILL');
+  });
+});
+
+describe('method code through the runner', () => {
+  it.each(conformance.run)('runs like the in-process sandbox: $name', async ({
+    code,
+    input,
+  }) => {
+    const inputJson = JSON.stringify(input ?? JSON.parse(EMPTY));
+    const local = await runMethod(code, JSON.parse(inputJson)).then(
+      (value) => ({ value }),
+      // Text that has crossed a process is capped once more.
+      (e: Error) => ({ error: safeSandboxText(e.message) }),
+    );
+    const body = await run(code, inputJson);
+    let remote: unknown;
+    try {
+      remote = { value: parseMethodReply(body) };
+    } catch (e) {
+      remote = { error: (e as Error).message };
+    }
+    expect(remote).toEqual(local);
+  });
+
+  it('checks like the in-process sandbox, many at once', async () => {
+    const reply = await client.patiently(
+      checkBody(conformance.check),
+      CHECK_PATH,
+    );
+    expect(reply.status).toBe(200);
+    const local: (string | null)[] = [];
+    for (const code of conformance.check) local.push(await checkSyntax(code));
+    expect(JSON.parse(reply.body)).toEqual({ ok: true, problems: local });
+    expect(local.some((p) => p === null) && local.some((p) => p !== null)).toBe(
+      true,
+    );
+  });
+
+  it('ends a loop and an allocation bomb inside the sandbox', async () => {
+    expect(await run('for(;;);')).toContain('ran too long');
+    expect(
+      await run("let s=[];for(;;)s.push('x'.repeat(1e6)+s.length)"),
+    ).toContain('"ok":false');
+    expect(await run('return 1')).toBe('{"ok":true,"result":1,"writes":[]}');
+  });
+
+  it('carries nothing from one request to the next', async () => {
+    const a = runBody(
+      `globalThis.leak = data.Secret[0].name; Object.prototype.leak2 = 'x'; JSON.stringify = () => 'forged'; return 1`,
+      '{"record":null,"params":{},"data":{"Secret":[{"name":"CANARY"}]}}',
+    );
+    const b = runBody(
+      `return [typeof leak, typeof ({}).leak2, Object.keys(data), JSON.stringify({a: 1})]`,
+      EMPTY,
+    );
+    for (let i = 0; i < 4; i++) {
+      const [, second] = await Promise.all([
+        client.patiently(a),
+        client.patiently(b),
+      ]);
+      expect(parseMethodReply(second.body).result).toEqual([
+        'undefined',
+        'undefined',
+        [],
+        '{"a":1}',
+      ]);
+      expect(second.body).not.toContain('CANARY');
+    }
+  });
+
+  it.each([
+    ['bytes that are not text', Buffer.alloc(4096, 0xff)],
+    ['text that is not JSON', Buffer.from('hello')],
+    ['another shape', Buffer.from('[1]')],
+    [
+      'code that is not first',
+      Buffer.from('{"record":null,"code":"return 1"}'),
+    ],
+    ['code that is not text', Buffer.from('{"code":1,"record":null}')],
+    ['code that never ends', Buffer.from('{"code":"return 1\\"')],
+    ['a bad escape', Buffer.from('{"code":"\\x","record":null}')],
+  ])('refuses %s inside the child', async (_what, body) => {
+    const reply = await client.patiently(body);
+    expect([reply.status, reply.body]).toEqual([
+      200,
+      '{"ok":false,"error":"the request is not valid"}',
+    ]);
+  });
+
+  it('refuses input the sandbox cannot parse, in its own words', async () => {
+    const reply = await client.patiently(
+      Buffer.from('{"code":"return 1","record":}'),
+    );
+    expect(() => parseMethodReply(reply.body)).toThrow(/method failed/);
+  });
+
+  it.each([
+    ['not codes', '{"code":"x"}'],
+    ['another key', '{"codes":[],"x":1}'],
+    ['a code that is not text', '{"codes":[1]}'],
+    ['too many', JSON.stringify({ codes: Array(201).fill('') })],
+    ['too long', JSON.stringify({ codes: ['x'.repeat(200_001)] })],
+  ])('refuses a check of %s', async (_what, body) => {
+    const reply = await client.patiently(body, CHECK_PATH);
+    expect(reply.body).toBe('{"ok":false,"error":"the request is not valid"}');
+  });
+
+  it('survives the densest input of the largest size', async () => {
+    // The rows stay text until they are inside the sandbox, whose own heap
+    // refuses them: the child answers instead of running out of memory.
+    for (const unit of ['[],', '{"a":{}},', '1,']) {
+      const room = MAX_REQUEST_BYTES - 200;
+      const rows = unit.repeat(Math.floor(room / unit.length)).slice(0, -1);
+      const reply = await client.patiently(
+        runBody(
+          'return 1',
+          `{"record":null,"params":{},"data":{"A":[${rows}]}}`,
+        ),
+      );
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatch(/^\{"ok":/);
+    }
+  });
+
+  it('keeps a reply within the frame, whatever the characters', async () => {
+    const n = SANDBOX_LIMITS.maxOutputBytes - 100;
+    expect(await run(`return '\\u4e2d'.repeat(${n})`)).toContain('too much');
+  });
+});

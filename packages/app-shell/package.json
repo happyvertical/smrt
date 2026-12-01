@@ -7,7 +7,8 @@
     "node": ">=26.0.0"
   },
   "bin": {
-    "smrt-app-shell": "./bin/smrt-app-shell.mjs"
+    "smrt-app-shell": "./bin/smrt-app-shell.mjs",
+    "smrt-method-runner": "./bin/smrt-method-runner.mjs"
   },
   "exports": {
     ".": {
@@ -20,6 +21,10 @@
     },
     "./engine/worker": {
       "import": "./dist/engine/app-worker.js"
+    },
+    "./runner": {
+      "types": "./dist/runner/wire.d.ts",
+      "import": "./dist/runner/wire.js"
     },
     "./shutdown": {
       "types": "./dist/lib/server/shutdown.d.ts",
@@ -44,7 +49,8 @@
   ],
   "scripts": {
     "dev": "svelte-kit sync && vite dev",
-    "build": "tsc -p tsconfig.lib.json && node tools/bundle-worker.mjs && svelte-kit sync && vite build && node tools/publish-manifest.mjs",
+    "build": "tsc -p tsconfig.lib.json && node tools/bundle-worker.mjs && node tools/bundle-method-runner.ts && svelte-kit sync && vite build && node tools/publish-manifest.mjs",
+    "dev:method-runner": "node tools/dev-method-runner.ts",
     "preview": "vite preview",
     "start": "node build",
     "clean": "rm -rf dist build .svelte-kit",
@@ -104,11 +110,13 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
     "@happyvertical/smrt-vitest": "workspace:*",
+    "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
     "@sveltejs/adapter-node": "^5.5.7",
     "@sveltejs/kit": "2.70.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "esbuild": "0.28.2",
+    "quickjs-emscripten-core": "0.31.0",
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",

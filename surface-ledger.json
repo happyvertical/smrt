@@ -706,6 +706,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./runner",
+    "issue": 5781,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./engine",
+      "@happyvertical/smrt-app-shell#./shutdown"
+    ],
+    "reason": "The method runner's wire format: signing, verification and request bodies, over node:crypto alone. A client or a smoke test of a deployed runner must sign requests without loading the engine, and ./engine would pull the engine in; ./shutdown is the server's process lifecycle."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./shutdown",
     "issue": 5494,
     "nearest": [
