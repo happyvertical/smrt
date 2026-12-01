@@ -49,7 +49,23 @@ export const DEFAULT_TOTAL_MS = 4000;
 /** The most codes, and characters, one check may carry (the import cap). */
 export const MAX_CHECK_CODES = 200;
 export const MAX_CHECK_CHARS = 200_000;
-const RETRY_JITTER_MS: readonly [number, number] = [50, 200];
+/** The first retry waits 50-100 ms; each next one doubles, to at most 400-800 ms. */
+const RETRY_FIRST_MS = 100;
+const RETRY_CAP_MS = 800;
+
+/**
+ * How long to wait before retry number `attempt` (0 first) after a 429: capped
+ * exponential backoff with jitter between half the step and the step, so a
+ * runner that stays full is asked about eight times in a 4 s budget, not
+ * dozens, and engine processes do not retry in step.
+ */
+export function retryDelay(attempt: number, random = randomInt): number {
+  const step = Math.min(
+    RETRY_CAP_MS,
+    RETRY_FIRST_MS * 2 ** Math.min(attempt, 8),
+  );
+  return random(Math.ceil(step / 2), step + 1);
+}
 
 export interface RemoteMethodExecutorOptions {
   /** The runner's base URL: `http(s)://host[:port]`. */
@@ -213,9 +229,7 @@ export class RemoteMethodExecutor implements MethodExecutor {
     this.slots =
       o.slots instanceof MethodSlots ? o.slots : new MethodSlots(o.slots);
     this.now = o.now ?? Date.now;
-    this.retryDelay =
-      o.retryDelayMs ??
-      (() => randomInt(RETRY_JITTER_MS[0], RETRY_JITTER_MS[1] + 1));
+    this.retryDelay = o.retryDelayMs ?? ((attempt) => retryDelay(attempt));
     this.breaker = new CircuitBreaker({
       ...o.breaker,
       now: this.now,

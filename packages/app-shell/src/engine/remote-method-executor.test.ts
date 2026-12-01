@@ -397,6 +397,27 @@ describe('429: the one status that is retried', () => {
     });
   });
 
+  it('paces retries with a capped backoff: a runner that stays full is asked about 8 times, not dozens', async () => {
+    const { retryDelay } = await import('./remote-method-executor.ts');
+    const lo = (n: number) => retryDelay(n, (a) => a);
+    const hi = (n: number) => retryDelay(n, (_a, b) => b - 1);
+    expect([0, 1, 2, 3, 4, 20].map(lo)).toEqual([50, 100, 200, 400, 400, 400]);
+    expect([0, 1, 2, 3, 4, 20].map(hi)).toEqual([100, 200, 400, 800, 800, 800]);
+    // End to end with the real pacing: a full runner over a 2 s budget.
+    const { runner, executor } = await setup({
+      totalMs: 2000,
+      retryDelayMs: undefined,
+    });
+    runner.busyFirst = 1e9;
+    await expect(executor.run(CALL)).rejects.toBeInstanceOf(
+      MethodRunnerBusyError,
+    );
+    const asked = runner.refused.length;
+    expect(asked).toBeGreaterThanOrEqual(3);
+    expect(asked).toBeLessThanOrEqual(8);
+    expect(executor.metrics().retries).toBe(asked);
+  });
+
   it('a 429 with an endless body is closed on its headers, not read', async () => {
     // `bytesSent` counts what the SERVER wrote into socket buffers (the kernel
     // takes several MiB per connection before it blocks), so it says nothing
