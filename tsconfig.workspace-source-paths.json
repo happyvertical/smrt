@@ -706,14 +706,14 @@
       "@happyvertical/smrt-product-kit/errors/browser": [
         "./packages/smrt-product-kit/src/errors-browser.ts"
       ],
-      "@happyvertical/smrt-product-kit/svelte": [
-        "./packages/smrt-product-kit/src/svelte/index.ts"
-      ],
       "@happyvertical/smrt-product-kit/support": [
         "./packages/smrt-product-kit/src/support.ts"
       ],
       "@happyvertical/smrt-product-kit/support/testing": [
         "./packages/smrt-product-kit/src/support-testing.ts"
+      ],
+      "@happyvertical/smrt-product-kit/svelte": [
+        "./packages/smrt-product-kit/src/svelte/index.ts"
       ],
       "@happyvertical/smrt-products": [
         "./packages/products/src/lib/index.ts"
@@ -949,6 +949,9 @@
       "@happyvertical/smrt-svelte/forms": [
         "./packages/smrt-svelte/src/components/forms/index.ts"
       ],
+      "@happyvertical/smrt-svelte/i18n/catalog": [
+        "./packages/smrt-svelte/src/i18n/catalog.ts"
+      ],
       "@happyvertical/smrt-svelte/i18n/server": [
         "./packages/smrt-svelte/src/i18n/server.ts"
       ],
@@ -1113,6 +1116,9 @@
       ],
       "@happyvertical/smrt-ui/i18n": [
         "./packages/smrt-ui/src/i18n/index.ts"
+      ],
+      "@happyvertical/smrt-ui/i18n/catalog": [
+        "./packages/smrt-ui/src/i18n/catalog.ts"
       ],
       "@happyvertical/smrt-ui/layout": [
         "./packages/smrt-ui/src/components/layout/index.ts"
