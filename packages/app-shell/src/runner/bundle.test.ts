@@ -21,7 +21,11 @@ import {
   bundleMethodRunner,
   type RunnerBundle,
 } from '../../tools/bundle-method-runner.ts';
-import { parseMethodReply, SANDBOX_LIMITS } from '../engine/method-bounds.ts';
+import {
+  parseMethodReply,
+  SANDBOX_LIMITS,
+  safeSandboxText,
+} from '../engine/method-bounds.ts';
 import { checkSyntax, runMethod } from '../engine/sandbox.ts';
 import conformance from './conformance.json' with { type: 'json' };
 import { developmentRunner } from './development.ts';
@@ -195,7 +199,8 @@ describe('method code through the runner', () => {
     const inputJson = JSON.stringify(input ?? JSON.parse(EMPTY));
     const local = await runMethod(code, JSON.parse(inputJson)).then(
       (value) => ({ value }),
-      (e: Error) => ({ error: e.message }),
+      // Text that has crossed a process is capped once more.
+      (e: Error) => ({ error: safeSandboxText(e.message) }),
     );
     const body = await run(code, inputJson);
     let remote: unknown;

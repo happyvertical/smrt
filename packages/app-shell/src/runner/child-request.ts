@@ -2,7 +2,7 @@
 // or check it in the engine's QuickJS sandbox, make the reply. The rows of a
 // run are never parsed here, only inside the sandbox; what comes back is the
 // sandbox's own text, which the client reads as untrusted.
-import { MAX_ERROR_TEXT, SandboxError } from '../engine/method-bounds.ts';
+import { SandboxError, safeSandboxText } from '../engine/method-bounds.ts';
 import { checkSyntax, okReply, runMethodText } from '../engine/sandbox.ts';
 import { KIND_CHECK, KIND_RUN } from './frame.ts';
 import { MAX_CHECK_CHARS, MAX_CHECK_CODES } from './limits.ts';
@@ -17,7 +17,7 @@ class BadRequest extends Error {
 const failure = (error: string) =>
   JSON.stringify({
     ok: false,
-    error: error.slice(0, MAX_ERROR_TEXT),
+    error: safeSandboxText(error),
   });
 
 /** `{"code":"...",<the rest of the run's input>}`: the code, and `{<rest>}`. */
