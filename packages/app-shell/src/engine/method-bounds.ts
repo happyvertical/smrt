@@ -18,10 +18,12 @@ export class SandboxError extends EngineError {
 
 /**
  * A reply that is not a well-formed answer at all (not JSON, wrong shape, too
- * big, too deep, forbidden key, non-finite number). From an executor outside
- * the process this is the executor's fault, not the method's: it maps to
- * `method_runner_unavailable`. A well-formed `{ok:false,error}` stays a plain
- * `SandboxError`, the method's own failure.
+ * big). From an executor outside the process this is the executor's fault, not
+ * the method's: it maps to `method_runner_unavailable`. Everything the METHOD
+ * can cause stays a plain `SandboxError`, an app error: its own `{ok:false}`,
+ * and a result or write that breaks the value bounds (too deep, too many
+ * values, `__proto__`, non-finite), which an honest runner passes through
+ * unchanged. A forged reply fails closed either way.
  */
 export class MalformedReplyError extends SandboxError {
   constructor(message: string) {
@@ -55,26 +57,22 @@ export function assertBoundedJson(
     while (todo.length) {
       const [v, depth] = todo.pop() as [unknown, number];
       if (++nodes > MAX_REPLY_NODES)
-        throw new MalformedReplyError(`${what} holds too many values`);
+        throw new SandboxError(`${what} holds too many values`);
       if (typeof v === 'number') {
         if (!Number.isFinite(v))
-          throw new MalformedReplyError(
-            `${what} holds a number that is not finite`,
-          );
+          throw new SandboxError(`${what} holds a number that is not finite`);
         continue;
       }
       if (v === null || typeof v !== 'object') continue;
       if (depth >= MAX_REPLY_DEPTH)
-        throw new MalformedReplyError(`${what} is nested too deeply`);
+        throw new SandboxError(`${what} is nested too deeply`);
       if (Array.isArray(v)) {
         for (const item of v) todo.push([item, depth + 1]);
         continue;
       }
       for (const k of Object.keys(v)) {
         if (opts.forbidProto && k === '__proto__')
-          throw new MalformedReplyError(
-            `${what} holds a key that is not allowed`,
-          );
+          throw new SandboxError(`${what} holds a key that is not allowed`);
         todo.push([(v as Record<string, unknown>)[k], depth + 1]);
       }
     }

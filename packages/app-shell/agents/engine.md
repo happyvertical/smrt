@@ -155,9 +155,11 @@ may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
   `details.code = 'method_runner_unavailable'` (a 503), thrown before the
   snapshot and before any write; the operation's transaction rolls back and
   the next call is a new request. A reply that is no answer at all (not JSON,
-  wrong shape, too deep, `__proto__`, non-finite: `MalformedReplyError`) is
-  the same `unavailable`; `{ok:false,error}` and bad writes are the method's own
-  failure (an `AppError`), not an outage.
+  wrong shape, over 2 MiB: `MalformedReplyError`) is the same `unavailable`.
+  What the METHOD can cause is its own failure (an `AppError`, 'invalid'), not
+  an outage: its `{ok:false,error}`, bad writes, and a result that breaks the
+  value bounds (too deep, too many values, `__proto__`, non-finite), which an
+  honest runner passes through unchanged (`remote-method-runner.test.ts`).
 - **Only 429 is retried** (nothing ran): capped exponential backoff with jitter (first wait 50-100 ms, doubling to 400-800 ms, so a full runner is asked about 8 times in 4 s), new id and
   signature, inside the call's budget. 429 never counts toward the breaker;
   budget spent on 429s alone is `MethodRunnerBusyError` (a `DatabaseBusyError`,

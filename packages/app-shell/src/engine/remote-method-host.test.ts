@@ -284,21 +284,18 @@ describe('the generated tool and REST with a runner that is down', () => {
 
 describe('a hostile reply that is well-formed enough to reach the runtime', () => {
   const nest = (n: number) => `${'['.repeat(n)}${']'.repeat(n)}`;
-  // [name, reply, what the caller sees]: an unusable reply is the runner's
-  // failure (unavailable); a well-formed refusal or bad writes are the
-  // method's (an app error, 'invalid').
+  // [name, reply, what the caller sees]: a reply that is no answer at all is
+  // the runner's failure (unavailable); a well-formed refusal, bad writes or a
+  // result that breaks the value bounds (which the method itself can produce
+  // through an honest runner) are the method's (an app error, 'invalid').
   const cases: [string, string, 'unavailable' | 'invalid'][] = [
-    [
-      '2,500 deep',
-      `{"ok":true,"result":${nest(2500)},"writes":[]}`,
-      'unavailable',
-    ],
+    ['2,500 deep', `{"ok":true,"result":${nest(2500)},"writes":[]}`, 'invalid'],
     [
       '__proto__',
       '{"ok":true,"result":{"__proto__":{"a":1}},"writes":[]}',
-      'unavailable',
+      'invalid',
     ],
-    ['1e400', '{"ok":true,"result":1e400,"writes":[]}', 'unavailable'],
+    ['1e400', '{"ok":true,"result":1e400,"writes":[]}', 'invalid'],
     [
       'an unknown model',
       '{"ok":true,"result":1,"writes":[{"op":"create","model":"Nope","data":{}}]}',

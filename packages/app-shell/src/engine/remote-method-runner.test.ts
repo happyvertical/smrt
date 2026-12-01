@@ -171,6 +171,30 @@ describe('a host on the real runner', () => {
     ).rejects.toThrow();
   }, 60_000);
 
+  it("a result that breaks the value bounds is the method's error, not an outage", async () => {
+    const a = await app();
+    const cases: [string, string][] = [
+      ['proto', 'return JSON.parse(\'{"__proto__": {"x": 1}, "y": 2}\');'],
+      [
+        'deep',
+        'Object.keys = () => []; let o = {}; for (let i = 0; i < 3000; i++) o = { o }; return o;',
+      ],
+    ];
+    for (const [name, code] of cases) {
+      await a.run({
+        type: 'addMethod',
+        model: 'Note',
+        name,
+        method: { description: 'x', code },
+      } as Command);
+      const e = await a.host.runMethod(a.owner(), 'Note', name).catch((x) => x);
+      expect(e, name).toBeInstanceOf(Error);
+      expect(e.code, name).toBe('invalid');
+    }
+    // The runner answered both times: nothing to alert on.
+    expect(await a.host.list(a.owner(), 'Note')).toHaveLength(0);
+  }, 60_000);
+
   it('a runner that stops mid-call: the call ends, nothing is written, a change is not wedged', async () => {
     const second = developmentRunner({
       dir: bundle,
