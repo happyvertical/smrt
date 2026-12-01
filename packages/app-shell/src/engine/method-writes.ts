@@ -1,75 +1,76 @@
-// Hostile-input bounds for what a method hands back. The method's code is
-// untrusted and runs in a sandbox; what it returns is parsed here, in the
-// credential-holding process, and later cloned across a worker thread
-// boundary. A structure nested a few thousand deep serializes in the thread
-// but cannot be deserialized on the other side (a `messageerror`), so every
-// reply is walked iteratively and refused before any clone, whatever
-// produced it. The checks here never recurse.
-import { EngineError } from './errors.ts';
+// What a method may change: the writes it proposes, checked against the app's
+// definition before anything is applied. The bounds, limits, reply parsing and
+// types it builds on are in method-bounds.ts (re-exported here).
+import { coerceValue, type FieldDef } from './definition.ts';
+import {
+  isPlain,
+  SANDBOX_LIMITS,
+  SandboxError,
+  type Write,
+} from './method-bounds.ts';
 
-/** A method failed or broke a limit. */
-export class SandboxError extends EngineError {
-  constructor(message: string) {
-    super(message, 'refused');
-    this.name = 'SandboxError';
-  }
+export * from './method-bounds.ts';
+
+/** Longest record id a write may name. */
+const MAX_RECORD_ID_LENGTH = 200;
+
+export interface WritableModel {
+  /** Fields a write may set: visible fields, built-in ones included. */
+  fields: Record<string, FieldDef>;
 }
 
-/** Deepest nesting a method's result, or one write, may have. */
-export const MAX_REPLY_DEPTH = 64;
-/** Most values (objects, arrays, scalars) one reply may hold in total. */
-export const MAX_REPLY_NODES = 200_000;
-/** Longest error text taken from a sandbox, in characters. */
-export const MAX_ERROR_TEXT = 500;
-
 /**
- * Walk `roots` without recursion: depth at most `MAX_REPLY_DEPTH` below each
- * root, at most `MAX_REPLY_NODES` values over all roots, every number finite
- * (`1e400` parses to `Infinity`), with `forbidProto`, no own key `__proto__` at any level
- * (refused, never stripped; the in-process sandbox keeps it as inert data, as
- * its tests pin, while a reply from outside the process must not carry it). Throws a `SandboxError` naming the problem.
+ * Check the writes a method proposed before anything is applied: bounded in
+ * number, known operations, known models, known fields, values of the right
+ * type. Returns clean copies; throws on the first problem.
  */
-export function assertBoundedJson(
-  roots: readonly unknown[],
-  what: string,
-  opts: { forbidProto?: boolean } = {},
-) {
-  let nodes = 0;
-  for (const root of roots) {
-    const todo: [unknown, number][] = [[root, 0]];
-    while (todo.length) {
-      const [v, depth] = todo.pop() as [unknown, number];
-      if (++nodes > MAX_REPLY_NODES)
-        throw new SandboxError(`${what} holds too many values`);
-      if (typeof v === 'number') {
-        if (!Number.isFinite(v))
-          throw new SandboxError(`${what} holds a number that is not finite`);
-        continue;
-      }
-      if (v === null || typeof v !== 'object') continue;
-      if (depth >= MAX_REPLY_DEPTH)
-        throw new SandboxError(`${what} is nested too deeply`);
-      if (Array.isArray(v)) {
-        for (const item of v) todo.push([item, depth + 1]);
-        continue;
-      }
-      for (const k of Object.keys(v)) {
-        if (opts.forbidProto && k === '__proto__')
-          throw new SandboxError(`${what} holds a key that is not allowed`);
-        todo.push([(v as Record<string, unknown>)[k], depth + 1]);
-      }
+export function validateWrites(
+  writes: unknown,
+  models: Record<string, WritableModel>,
+  maxWrites = SANDBOX_LIMITS.maxWrites,
+): Write[] {
+  if (!Array.isArray(writes)) throw new SandboxError('writes must be a list');
+  if (writes.length > maxWrites)
+    throw new SandboxError(`too many writes (limit ${maxWrites})`);
+  const out: Write[] = [];
+  writes.forEach((w, i) => {
+    const at = `write ${i + 1}`;
+    if (!isPlain(w)) throw new SandboxError(`${at}: not an object`);
+    for (const k of Object.keys(w))
+      if (!['op', 'model', 'id', 'data'].includes(k))
+        throw new SandboxError(`${at}: unknown key '${k}'`);
+    if (w.op !== 'create' && w.op !== 'update' && w.op !== 'delete')
+      throw new SandboxError(`${at}: unknown operation '${String(w.op)}'`);
+    if (typeof w.model !== 'string' || !Object.hasOwn(models, w.model))
+      throw new SandboxError(`${at}: no model '${String(w.model)}'`);
+    const clean: Write = { op: w.op, model: w.model };
+    if (w.op !== 'create') {
+      if (typeof w.id !== 'string' || !w.id)
+        throw new SandboxError(`${at}: ${w.op} needs a record id`);
+      if (w.id.length > MAX_RECORD_ID_LENGTH)
+        throw new SandboxError(`${at}: the record id is too long`);
+      clean.id = w.id;
     }
-  }
-}
-
-/**
- * Text that came from the sandbox, made safe to show: control characters
- * become spaces and it is cut to `MAX_ERROR_TEXT` characters.
- */
-export function safeSandboxText(text: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point
-  const clean = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ');
-  return clean.length > MAX_ERROR_TEXT
-    ? `${clean.slice(0, MAX_ERROR_TEXT)}...`
-    : clean;
+    if (w.op === 'delete') {
+      if (w.data !== undefined)
+        throw new SandboxError(`${at}: delete takes no data`);
+    } else {
+      if (!isPlain(w.data)) throw new SandboxError(`${at}: ${w.op} needs data`);
+      const fields = models[w.model].fields;
+      const data: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(w.data)) {
+        if (!Object.hasOwn(fields, k))
+          throw new SandboxError(`${at}: ${w.model} has no field '${k}'`);
+        const c = coerceValue(fields[k], v);
+        if (!c.ok)
+          throw new SandboxError(
+            `${at}: ${w.model}.${k} ${c.error}${w.id ? ` (record ${String(w.id)})` : ''}`,
+          );
+        data[k] = v;
+      }
+      clean.data = data;
+    }
+    out.push(clean);
+  });
+  return out;
 }

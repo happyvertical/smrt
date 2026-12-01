@@ -1,12 +1,20 @@
 // The worker entry: runs one AppRuntime in its own thread. The host's handle
 // on it is in worker-handle.ts. Messages are plain JSON-safe values.
 
-import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import {
+  isMainThread,
+  type MessagePort,
+  parentPort,
+  workerData,
+} from 'node:worker_threads';
 import type { AppLimits } from './app-limits.ts';
 import type { WorkerDatabaseConfig } from './db/types.ts';
 import type { AppDefinition, Migration } from './definition.ts';
 import type {
   LimitInfo,
+  MethodMode,
+  MethodReply,
+  MethodRequest,
   WorkerCall,
   WorkerOp,
   WorkerReply,
@@ -33,6 +41,7 @@ if (!isMainThread && workerData?.appWorker) {
     await import('./errors.ts');
   const { AppLimitError } = await import('./app-limits.ts');
   const { CallQueue } = await import('./call-queue.ts');
+  const { opIdScope } = await import('./op-context.ts');
   const { authorizeOp } = await import('./authorize.ts');
   const { readPrincipal, runAsPrincipal } = await import('./principal.ts');
   const {
@@ -46,7 +55,13 @@ if (!isMainThread && workerData?.appWorker) {
     appLimits,
     tenantId,
     bootPrincipal,
+    methods: methodMode = 'refused',
+    methodPort,
   } = workerData as {
+    /** Where method code runs; absent means nowhere. */
+    methods?: MethodMode;
+    /** `host` mode: the port to the host's executor. */
+    methodPort?: MessagePort;
     dataDir: string;
     /** The app's tenant; every call's principal must belong to it (#5188). */
     tenantId: string;
@@ -79,7 +94,41 @@ if (!isMainThread && workerData?.appWorker) {
     // Boot is the engine's own work: refuse to start without its principal.
     if (readPrincipal(bootPrincipal, tenantId).kind !== 'system')
       throw new Error('the app can only be started by the engine');
-    rt = new AppRuntime(dataDir, def, version, database, appLimits, tenantId);
+    // `host` mode: method code runs in the host's executor, never here.
+    const pendingRuns = new Map<
+      number,
+      { resolve: (text: string) => void; reject: (e: Error) => void }
+    >();
+    let nextRun = 1;
+    if (methodMode === 'host' && methodPort)
+      methodPort.on('message', (r: MethodReply) => {
+        const p = pendingRuns.get(r?.reqId);
+        if (!p) return;
+        pendingRuns.delete(r.reqId);
+        if (r.ok) p.resolve(r.text);
+        else p.reject(new Error(r.error));
+      });
+    const hostRun =
+      methodMode === 'host' && methodPort
+        ? ({ code, inputJson }: { code: string; inputJson: string }) =>
+            new Promise<string>((resolve, reject) => {
+              const opId = opIdScope.getStore();
+              if (opId === undefined)
+                return reject(new Error('a method can only run inside a call'));
+              const reqId = nextRun++;
+              pendingRuns.set(reqId, { resolve, reject });
+              methodPort.postMessage({
+                reqId,
+                opId,
+                code,
+                inputJson,
+              } satisfies MethodRequest);
+            })
+        : undefined;
+    rt = new AppRuntime(dataDir, def, version, database, appLimits, tenantId, {
+      mode: methodMode,
+      ...(hostRun ? { run: hostRun } : {}),
+    });
     const t0 = performance.now();
     const booted = await rt.boot(migration, readOnly, validateOnly);
     ok = true;
@@ -145,14 +194,16 @@ if (!isMainThread && workerData?.appWorker) {
       reply = {
         id,
         ok: true,
-        value: await rt.runOp(id, OP_LANES[op as WorkerOp], () =>
-          runAsPrincipal(caller, () =>
-            (
-              rt as unknown as Record<
-                string,
-                (...a: unknown[]) => Promise<unknown>
-              >
-            )[op](...args),
+        value: await opIdScope.run(id, () =>
+          rt.runOp(id, OP_LANES[op as WorkerOp], () =>
+            runAsPrincipal(caller, () =>
+              (
+                rt as unknown as Record<
+                  string,
+                  (...a: unknown[]) => Promise<unknown>
+                >
+              )[op](...args),
+            ),
           ),
         ),
       };

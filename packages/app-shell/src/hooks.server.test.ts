@@ -37,6 +37,9 @@ vi.mock('$lib/server/request-cap', () => ({
 vi.mock('$lib/server/method-code', () => ({
   installMethodCodeGate: mocks.methodCode,
 }));
+vi.mock('$lib/server/method-runner', () => ({
+  installMethodRunner: vi.fn(async () => undefined),
+}));
 vi.mock('$lib/server/hosted-provisioning', () => ({
   installHostedProvisioning: mocks.provisioning,
   stopHostedProvisioning: mocks.stopProvisioning,
