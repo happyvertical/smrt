@@ -244,8 +244,13 @@ migration.
 the bound scope. A tenant reset reveals app wording; an app reset reveals shipped
 wording. Saving validates named placeholder parity and marks the value as a human
 edit. `reviewOverride` only approves a generated row in that scope; derive its
-reviewer ID from the authenticated session. Human changes and reset use a durable
-transaction revision shared with AI writeback so a stale job cannot undo them.
+reviewer ID from the authenticated session. Human changes and reset increment durable
+transaction revisions. **This settings-only release slice is nondeployable until
+#5809's AI worker integration lands and its concurrent save/reset tests pass.**
+That integration must capture the revision before AI work and use
+`commitGeneratedLanguage()` at writeback. The legacy worker without that wiring
+can overwrite human edits or recreate reset entries; deploy the panel only with
+the integrated multilingual release that includes those worker guards.
 
 The service is tested with in-process SQLite, DuckDB and PostgreSQL through
 PGlite. Preferences write both fields in one row and respect the supplied
