@@ -1,9 +1,19 @@
 // Child process for method-loads.test.ts: a host with the given method
 // executor adds (or fails to add) a method, serves records and exits. Prints
 // how many times the `Function` constructor was handed the method's text.
-//   argv: <refused|in-process> <dataDir>
+//   argv: <refused|in-process|remote> <dataDir>
+// `remote` is the real remote executor against a fake runner in this process
+// (no sandbox there either: the runner is a script).
+import {
+  AUDIENCE,
+  FakeRunner,
+  okReply,
+  signingKey,
+} from './runner/fake-runner.ts';
 import {
   AppHost,
+  type MethodExecutor,
+  RemoteMethodExecutor,
   type Command,
   inProcessMethodExecutor,
   MemoryVersionStore,
@@ -22,9 +32,25 @@ globalThis.Function = new Proxy(RealFunction, {
   },
 }) as FunctionConstructor;
 
+let methods: MethodExecutor =
+  mode === 'refused' ? refusedMethodExecutor : inProcessMethodExecutor;
+let fake: FakeRunner | undefined;
+if (mode === 'remote') {
+  const key = signingKey('k');
+  fake = new FakeRunner(new Map([['k', key.publicKey]]));
+  fake.script = (s) =>
+    s.path === '/v1/check'
+      ? { reply: JSON.stringify({ ok: true, problems: [null] }) }
+      : { reply: okReply('from the runner') };
+  methods = new RemoteMethodExecutor({
+    url: await fake.start(),
+    audience: AUDIENCE,
+    keys: new Map([['k', key.privateKey]]),
+  });
+}
 const host = await AppHost.open(dataDir, {
   store: new MemoryVersionStore(),
-  methods: mode === 'refused' ? refusedMethodExecutor : inProcessMethodExecutor,
+  methods,
 });
 const owner = () =>
   enginePrincipal({
@@ -51,8 +77,13 @@ try {
 } catch (e) {
   outcome = `refused:${(e as Error).message.slice(0, 40)}`;
 }
+if (mode === 'remote') {
+  const ran = await host.runMethod(owner(), 'Note', 'go');
+  outcome = `${outcome}:${String(ran.result)}`;
+}
 await host.create(owner(), 'Note', { t: 'ok' });
 await host.list(owner(), 'Note');
 await host.close();
+await fake?.stop();
 process.stdout.write(`RESULT ${JSON.stringify({ hits, outcome })}\n`);
 process.exit(0);

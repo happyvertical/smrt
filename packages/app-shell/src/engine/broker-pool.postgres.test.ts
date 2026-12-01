@@ -11,11 +11,18 @@
 // sees under load, a deadline cancelling a real statement, and the caps lock
 // serialising two connections.
 
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDatabase } from '@happyvertical/sql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  FakeRunner,
+  okReply,
+  AUDIENCE as RUNNER_AUDIENCE,
+  signingKey,
+} from '../../test-support/runner/fake-runner.ts';
 import { hostOwner } from '../test/engine-principal.ts';
 import { AppCaps, AppLimitError } from './app-limits.ts';
 import { Broker, pooledBackend } from './db/broker.ts';
@@ -26,14 +33,17 @@ import { DatabaseBusyError } from './errors.ts';
 import {
   AppHost,
   appPermissionSlugs,
+  type Command,
   enginePrincipal,
   MemoryVersionStore,
+  RemoteMethodExecutor,
 } from './index.ts';
 import { slugFor } from './permissions.ts';
 import { sqlstate, sqlstateOf, urlAs } from './pg-test-support.ts';
 import { mintSystemPrincipal } from './principal.ts';
 
 const serverUrl = process.env.SMRT_TEST_POSTGRES_URL;
+const runnerKey = signingKey('k');
 
 describe.skipIf(!serverUrl)('the shared pool on a PostgreSQL server', () => {
   const suffix = Math.random().toString(36).slice(2, 8);
@@ -442,4 +452,113 @@ describe.skipIf(!serverUrl)('the shared pool on a PostgreSQL server', () => {
       await admin.query(`DROP ROLE IF EXISTS "${roles.owner}"`).catch(() => {});
     }
   }, 60_000);
+  it('ten tenants stalled in method runs hold at most the method slots, and an 11th does records in normal time (S3, #5784)', async () => {
+    const fake = new FakeRunner(new Map([['k', runnerKey.publicKey]]));
+    await fake.start();
+    const hang = { value: false };
+    fake.script = (seen) =>
+      seen.path === '/v1/check'
+        ? { reply: JSON.stringify({ ok: true, problems: [null] }) }
+        : hang.value
+          ? { hang: true }
+          : { reply: okReply(7) };
+    const methods = new RemoteMethodExecutor({
+      url: fake.url,
+      audience: RUNNER_AUDIENCE,
+      keys: new Map([['k', runnerKey.privateKey]]),
+      slots: { total: 2, waitMs: 1500 },
+      callTimeoutMs: 1500,
+      totalMs: 3000,
+      retryDelayMs: () => 5,
+    });
+    const pool = new BrokerPool(
+      postgresPoolDriver(
+        { connection: { url: runtimeUrl }, admin: { url: serverUrl } },
+        4,
+      ),
+      { max: 4, perApp: 3, maxQueued: 8, acquireTimeoutMs: 5000 },
+    );
+    pools.push(pool);
+    const made: { host: AppHost; schema: string }[] = [];
+    try {
+      for (let i = 0; i < 11; i++) {
+        const schema = `app_bp_m${i}_${suffix}`;
+        await admin.query(`CREATE SCHEMA "${schema}"`);
+        await provisionAppRoles(admin, schema, login, undefined, {
+          ownerLogin: adminLogin,
+        });
+        const dir = mkdtempSync(join(tmpdir(), 'broker-pool-pg-m-'));
+        dirs.push(dir);
+        const host = await AppHost.open(dir, {
+          store: new MemoryVersionStore(),
+          allowUnfencedStore: true,
+          tenantId: randomUUID(),
+          methods,
+          workerLimits: {
+            opDeadlineMs: 20_000,
+            connections: {
+              poolSize: 2,
+              take: () => () => {},
+              pool: () => pool,
+            },
+          },
+          database: {
+            kind: 'postgres',
+            schema,
+            connection: { url: runtimeUrl },
+            admin: { url: serverUrl as string },
+            roles: appRoles(schema),
+          },
+        });
+        made.push({ host, schema });
+        for (const command of [
+          {
+            type: 'defineModel',
+            name: 'Chore',
+            fields: { title: { type: 'text' } },
+          },
+          {
+            type: 'addMethod',
+            model: 'Chore',
+            name: 'go',
+            method: { description: 'x', code: 'return 7;' },
+          },
+        ] as Command[])
+          await host.execute(hostOwner(host), command, {
+            author: 't',
+            approved: true,
+          });
+      }
+      hang.value = true;
+      const stalled = made
+        .slice(0, 10)
+        .map(({ host }) =>
+          host
+            .runMethod(hostOwner(host), 'Chore', 'go')
+            .catch((e: unknown) => e),
+        );
+      await new Promise((r) => setTimeout(r, 500));
+      // Two hold a slot, and with it one connection each; eight wait holding none.
+      expect(methods.slots?.stats.inFlight).toBe(2);
+      expect(pool.stats.inUse).toBeLessThanOrEqual(2);
+      const eleventh = made[10].host;
+      const t0 = Date.now();
+      await eleventh.create(hostOwner(eleventh), 'Chore', { title: 'normal' });
+      expect(await eleventh.list(hostOwner(eleventh), 'Chore')).toHaveLength(1);
+      expect(Date.now() - t0).toBeLessThan(2000);
+      const results = await Promise.all(stalled);
+      expect(results.every((e) => e instanceof Error)).toBe(true);
+      expect(pool.stats.inUse).toBe(0);
+    } finally {
+      hang.value = false;
+      for (const { host, schema } of made) {
+        await host.close().catch(() => {});
+        await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+        const r = appRoles(schema);
+        await admin.query(`DROP ROLE IF EXISTS "${r.app}"`).catch(() => {});
+        await admin.query(`DROP ROLE IF EXISTS "${r.owner}"`).catch(() => {});
+      }
+      await fake.stop();
+    }
+  }, 120_000);
 });
