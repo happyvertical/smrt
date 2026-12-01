@@ -191,3 +191,78 @@ negotiation HTTP middleware, XLIFF/PO TM-tool integration, and richer quality
 scoring of AI translations are all v1.1+ concerns. v1 sticks to plain
 `{var}` substitution and the resolution chain above so adoption stays a
 mechanical refactor across consumer packages.
+
+## Settings → Languages
+
+Import `LanguageSettingsService` from the package root and
+`LanguageSettingsPanel` from `@happyvertical/smrt-languages/svelte`. The panel is
+presentation only: bind its callbacks to authenticated server endpoints and
+refresh `inventory` after each successful mutation. `children` accepts a snippet
+for an AI-fill control, receiving `{ keys, search, packageName }` for the currently
+visible filtered inventory so the host can preview or enqueue exactly that subset. Never expose the model collection directly over HTTP.
+
+```ts
+const settings = await LanguageSettingsService.create({ db }, {
+  // Derive this from verified server session context, never a posted tenant ID.
+  scope: { type: 'tenant', tenantId: session.tenantId },
+  catalogs: applicationCatalogs, // explicit package and lazy-route catalogs
+  authorize: ({ operation, scope }) => permissions.allow(session, operation, scope),
+  defaults: { defaultLocale: 'en', enabledLocales: ['en', 'es'] },
+});
+const inventory = await settings.list({ locale: 'es', search: 'invoice' });
+await settings.saveOverride('commerce.invoice.dueText', 'es', 'Vence {date}');
+await settings.resetOverride('commerce.invoice.dueText', 'es');
+```
+
+Every method checks the host's authorizer before accessing scoped data, including
+reads, previews and review. Missing, throwing and false authorizers deny access.
+Bind a service to exactly one trusted scope per request. An app administrator may
+create an app-scoped service; tenant administrators should only receive their
+active, verified tenant scope. Public SSR may explicitly authorize `read` for
+`getPreferences()`; this does not authorize any mutation. Generated override
+HTTP/CLI/MCP CRUD is closed because it cannot enforce these scope decisions.
+`LanguageSettingsAuthorizationError.status` is 403; invalid input throws before
+writing. The host should map input errors to its 400 response convention.
+
+Default/enabled locale preferences are a single atomic document in
+`_smrt_language_preferences`, inherited app → tenant. `setPreferences()` requires
+the default locale to be enabled. `resetPreferences()` removes only the bound
+scope's preferences. Disabling a locale never deletes wording. Include the new
+model in the application's migration discovery and run normal migrations before
+serving the panel; runtime reads never create schema.
+
+Inventory enumerates explicit catalogs without registering strings, resolving
+strings, creating overrides, or enqueueing jobs. It includes lazy route keys,
+shipped and effective wording, the supplying scope and locale, the value revealed
+by reset, exact coverage, and generated text awaiting review. Regional fallback
+counts as missing an exact translation. Search matches key, package, shipped and
+effective text. Package upgrades replace shipped catalogs while persisted keys
+retain administrator wording. Keys are durable identifiers; renaming requires a
+migration.
+
+`preview`, `saveOverride`, `resetOverride` and `reviewOverride` operate on only
+the bound scope. A tenant reset reveals app wording; an app reset reveals shipped
+wording. Saving validates named placeholder parity and marks the value as a human
+edit. `reviewOverride` only approves a generated row in that scope; derive its
+reviewer ID from the authenticated session. Human changes and reset increment durable
+transaction revisions. **This settings-only release slice is nondeployable until
+#5809's AI worker integration lands and its concurrent save/reset tests pass.**
+That integration must capture the revision before AI work and use
+`commitGeneratedLanguage()` at writeback. The legacy worker without that wiring
+can overwrite human edits or recreate reset entries; deploy the panel only with
+the integrated multilingual release that includes those worker guards.
+
+The service is tested with in-process SQLite, DuckDB and PostgreSQL through
+PGlite. Preferences write both fields in one row and respect the supplied
+transaction executor, including rollback. AI/human mutation coordination requires
+a transaction-capable database. Pass `codeDefaults` and `suppressAutoTranslate`
+to `resolveLanguageString` for request-local explicit snapshots; these do not
+mutate the global registry or enqueue jobs.
+
+The Languages panel uses registered `languages.settings.*` messages throughout,
+including accessible names, coverage and error states. Compose the pure
+`messageCatalog` from `@happyvertical/smrt-languages/i18n/catalog` into the app's
+explicit catalog before its first request; it includes reviewed English and
+Spanish. Standalone components fall back to registered English. Regenerate the
+English snapshot with `node scripts/generate-message-catalogs.mjs languages`
+after changing `src/svelte/messages.ts`.

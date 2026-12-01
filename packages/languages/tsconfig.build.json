@@ -3,7 +3,8 @@
   "compilerOptions": {
     "outDir": "./dist",
     "tsBuildInfoFile": "./dist/.tsbuildinfo",
-    "lib": ["ES2023"]
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "svelte"]
   },
   "exclude": ["**/*.test.ts", "**/*.spec.ts", "node_modules", "dist"]
 }
