@@ -50,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import {
   boundedTail,
   installIsolatedHome,
+  REMOVE,
   redactSecrets,
 } from './smoke-support.mjs';
 
@@ -411,7 +412,7 @@ export async function smokeSidecar(options) {
     failure = error;
   } finally {
     if (child) await stopMeasuredProcess(child, seams, 10000);
-    if (!options.keep) rmSync(scratch, { recursive: true, force: true });
+    if (!options.keep) rmSync(scratch, REMOVE);
   }
   if (failure) throw failure;
   const result = { target: options.triple, runs: results, cleanShutdown: true, persistedRecord: Boolean(recordId), firstWindowMs: null };
@@ -601,9 +602,9 @@ async function main() {
       child.kill('SIGKILL');
     }
     if (!options.keep) {
-      rmSync(stage, { recursive: true, force: true });
-      rmSync(dataRoot, { recursive: true, force: true });
-      rmSync(logRoot, { recursive: true, force: true });
+      rmSync(stage, REMOVE);
+      rmSync(dataRoot, REMOVE);
+      rmSync(logRoot, REMOVE);
     }
   }
   if (failure) {
