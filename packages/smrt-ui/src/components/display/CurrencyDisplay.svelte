@@ -83,6 +83,8 @@ export interface Props {
   amount: number;
   /** ISO 4217 currency code. Whitespace is trimmed and letters are uppercased. */
   currency?: string;
+  /** Explicit formatting locale; otherwise follows the interface locale. */
+  locale?: string;
   /** Whether amount is a safe integer of ISO minor units or a major-unit number */
   unit?: 'cents' | 'dollars';
   /** Show +/- sign for non-zero values */
@@ -100,6 +102,7 @@ export interface Props {
 const {
   amount,
   currency = 'CAD',
+  locale,
   unit = 'cents',
   showSign = false,
   size = 'md',
@@ -108,7 +111,8 @@ const {
   class: className = '',
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface FormattedCurrency {
   text: string;
@@ -143,14 +147,10 @@ const formatted = $derived.by((): FormattedCurrency => {
 
   let formatter: Intl.NumberFormat;
   try {
-    formatter = new Intl.NumberFormat('en-CA', formatOptions);
+    formatter = new Intl.NumberFormat(locale ?? i18n.locale, formatOptions);
   } catch {
-    return {
-      text: t(M['ui.currency_display.invalid_code'], {
-        code: normalizedCurrency.code,
-      }),
-      invalidCode: normalizedCurrency.code,
-    };
+    // Locale/settings errors must not misreport a valid currency as invalid.
+    return { text: '–', invalidCode: null };
   }
 
   let majorAmount: number | bigint | Intl.StringNumericLiteral =

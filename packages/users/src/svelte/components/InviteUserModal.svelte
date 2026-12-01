@@ -1,7 +1,6 @@
 <script lang="ts">
-import { RoleSelector } from '@happyvertical/smrt-ui';
 import { Modal } from '@happyvertical/smrt-ui/feedback';
-import { Form, Input } from '@happyvertical/smrt-ui/forms';
+import { Form, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Role, Tenant } from '@happyvertical/smrt-users';
@@ -21,7 +20,7 @@ export interface Props {
     email: string;
     roleId: string;
     sendEmail: boolean;
-  }) => void;
+  }) => void | Promise<void>;
   /** Callback invoked to close the invitation modal. */
   onclose: () => void;
   /** Blocks form submission while invitation is being processed. */
@@ -52,20 +51,24 @@ $effect(() => {
   }
 });
 
-function handleSubmit() {
+async function handleSubmit() {
   error = '';
 
   if (!email) {
-    error = 'Email is required';
+    error = M['users.management.email_required'];
     return;
   }
 
   if (!roleId) {
-    error = 'Please select a role';
+    error = M['users.management.role_required'];
     return;
   }
 
-  onsubmit({ email, roleId, sendEmail });
+  try {
+    await onsubmit({ email, roleId, sendEmail });
+  } catch {
+    error = M['users.management.invite_failed'];
+  }
 }
 
 function handleClose() {
@@ -94,13 +97,13 @@ function handleClose() {
   <div class="smrt-invite-user-modal__root" data-smrt-part="body">
     <Form id={formId} class="invite-form" onsubmit={handleSubmit}>
       {#if error}
-        <div class="smrt-invite-user-modal__error" data-smrt-part="error">{error}</div>
+        <div class="smrt-invite-user-modal__error" data-smrt-part="error" role="alert">{t(error)}</div>
       {/if}
 
       <div class="smrt-invite-user-modal__field" data-smrt-part="field">
-        <label for="invite-email">{t(M['users.invite_user_modal.email_address'])}</label>
+        <label for={`${formId}-email`}>{t(M['users.invite_user_modal.email_address'])}</label>
         <Input
-          id="invite-email"
+          id={`${formId}-email`}
           type="email"
           bind:value={email}
           placeholder={t(M['users.invite_user_modal.email_placeholder'])}
@@ -110,20 +113,19 @@ function handleClose() {
       </div>
 
       <div class="smrt-invite-user-modal__field" data-smrt-part="field">
-        <label for="invite-role">Role</label>
-        <RoleSelector
-          {roles}
-          value={roleId}
-          onchange={(id: string) => (roleId = id)}
-          disabled={loading}
-          showDescription
-        />
+        <label for={`${formId}-role`}>{t(M['users.management.role'])}</label>
+        <Select id={`${formId}-role`} bind:value={roleId} disabled={loading} aria-describedby={`${formId}-role-help`}>
+          {#each roles as role (role.id)}
+            <option value={role.id}>{role.name}</option>
+          {/each}
+        </Select>
+        <p id={`${formId}-role-help`} class="smrt-invite-user-modal__hint">{roles.find((role) => role.id === roleId)?.description ?? ''}</p>
       </div>
 
       <div class="smrt-invite-user-modal__checkbox-field" data-smrt-part="control">
         <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
-        <input id="send-email" type="checkbox" bind:checked={sendEmail} disabled={loading} />
-        <label for="send-email">{t(M['users.invite_user_modal.send_invitation_email'])}</label>
+        <input id={`${formId}-send-email`} type="checkbox" bind:checked={sendEmail} disabled={loading} />
+        <label for={`${formId}-send-email`}>{t(M['users.invite_user_modal.send_invitation_email'])}</label>
       </div>
 
       {#if !sendEmail}
@@ -136,7 +138,7 @@ function handleClose() {
 
   {#snippet footer()}
     <Button variant="secondary" type="button" onclick={handleClose} disabled={loading}>
-      Cancel
+      {t(M['users.management.cancel'])}
     </Button>
     <Button variant="primary" type="submit" form={formId} disabled={loading}>
       {#if loading}

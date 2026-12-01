@@ -5,8 +5,18 @@
  */
 import type { Profile } from '@happyvertical/smrt-profiles';
 import { ripple } from '@happyvertical/smrt-ui';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { User } from '@happyvertical/smrt-users';
+import { M } from '../i18n.js';
 import UserAvatar from './UserAvatar.svelte';
+
+const { t } = useI18n();
+const statusKeys = new Map([
+  ['active', M['users.management.active']],
+  ['pending', M['users.management.pending']],
+  ['suspended', M['users.management.suspended']],
+  ['inactive', M['users.management.inactive']],
+]);
 
 export interface Props {
   /** User account containing email and identification. */
@@ -71,7 +81,7 @@ const statusClass = $derived.by(() => {
       <span class="smrt-user-card__role" data-smrt-part="badge">{role}</span>
     {/if}
     {#if status}
-      <span class="smrt-user-card__status {statusClass}" data-smrt-part="status">{status}</span>
+      <span class="smrt-user-card__status {statusClass}" data-smrt-part="status">{t(statusKeys.get(status) ?? M['users.management.unknown_status'])}</span>
     {/if}
   </div>
 </button>
@@ -81,6 +91,7 @@ const statusClass = $derived.by(() => {
 @layer smrt.structure {
   .smrt-user-card__root {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--smrt-spacing-4);
     padding: var(--smrt-spacing-3) var(--smrt-spacing-4);
@@ -110,17 +121,21 @@ const statusClass = $derived.by(() => {
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-2);
-    flex-shrink: 0;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
   }
   .smrt-user-card__role {
     padding: 0 var(--smrt-spacing-2);
-    height: 20px;
+    min-height: 20px;
     display: inline-flex;
     align-items: center;
   }
   .smrt-user-card__status {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     padding: 0 var(--smrt-spacing-2);
-    height: 20px;
+    min-height: 20px;
     display: inline-flex;
     align-items: center;
   }
@@ -130,7 +145,7 @@ const statusClass = $derived.by(() => {
   .smrt-user-card__root {
     background-color: var(--smrt-color-surface-container-low);
     border-radius: var(--smrt-radius-lg);
-    text-align: left;
+    text-align: start;
     border: none;
     transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
     color: var(--smrt-color-on-surface);

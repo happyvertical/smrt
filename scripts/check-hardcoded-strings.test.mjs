@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { findViolations } from './check-hardcoded-strings.mjs';
+import { applyBaseline, findingKey, findViolations } from './check-hardcoded-strings.mjs';
 
 for (const expression of [
   '{#each [{ key: "first" }, { key: "second", nested: { value: 1 } }] as field}',
@@ -102,7 +102,8 @@ for (const externalAcorn of [false, true]) {
           'dir',
         );
       }
-      const fixture = join(root, 'packages/commerce/src/Fixture.svelte');
+      writeFileSync(join(root, 'scripts/hardcoded-strings-baseline.json'), '{}');
+      const fixture = join(root, 'packages/commerce/src/+page.svelte');
       const expression =
         '{#each [{key: "a"}, {key: "b"}] as field}{field.key}{/each}';
       writeFileSync(fixture, expression + '<p>Actual visible prose</p>');
@@ -155,10 +156,58 @@ for (const externalAcorn of [false, true]) {
       for (const invocationRoot of [canonicalRoot, aliasRoot]) {
         const result = run(invocationRoot);
         assert.equal(result.status, 0, invocationRoot);
-        assert.match(result.stdout, /no hardcoded UI strings found/);
+        assert.match(result.stdout, /no new hardcoded UI strings found/);
       }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
 }
+
+
+test('detects single-word actions, Unicode text and both accessible-attribute quotes', () => {
+  assert.deepEqual(findViolations(`<button>Save</button><p>Guardar</p><span>保存</span><input aria-label='Nombre' ariaLabel="Nombre completo" title="Hola > aquí">`), [
+    { line: 1, kind: 'text', text: 'Save' },
+    { line: 1, kind: 'text', text: 'Guardar' },
+    { line: 1, kind: 'text', text: '保存' },
+    { line: 1, kind: 'title', text: 'Hola > aquí' },
+    { line: 1, kind: 'aria-label', text: 'Nombre' },
+    { line: 1, kind: 'ariaLabel', text: 'Nombre completo' },
+  ]);
+  assert.deepEqual(findViolations('<input data-title="internal" aria-labelledby="name"><span>{t(M.save)}</span>'), []);
+});
+
+test('legacy budget cannot hide new copy, new files or additional occurrences', () => {
+  const old = { rel: 'packages/users/src/old.svelte', kind: 'text', text: 'Legacy' };
+  const baseline = { [findingKey(old)]: 1 };
+  const fresh = [{ ...old, text: 'New' }, { ...old, rel: 'packages/users/src/+page.svelte' }, old];
+  assert.deepEqual(applyBaseline([old, ...fresh], baseline), { fresh, stale: [] });
+  assert.deepEqual(applyBaseline([], baseline).stale, [findingKey(old)]);
+});
+
+test('attribute delimiters preserve apostrophes and opposite quotes', () => {
+  assert.deepEqual(findViolations(`<input title="L'utilisateur" aria-label='Say "hello"'>`), [
+    { line: 1, kind: 'title', text: "L'utilisateur" },
+    { line: 1, kind: 'aria-label', text: 'Say "hello"' },
+  ]);
+});
+
+test('moving or reformatting markup never gives an extra legacy allowance', () => {
+  const rel = 'packages/example/src/+page.svelte';
+  const original = findViolations('<button>Legacy action</button>').map((hit) => ({ rel, ...hit }));
+  const baseline = { [findingKey(original[0])]: 1 };
+  const duplicated = findViolations('\n\n<button>Legacy action</button>\n<button>Legacy action</button>').map((hit) => ({ rel, ...hit }));
+  assert.equal(applyBaseline(duplicated, baseline).fresh.length, 1);
+  const edited = findViolations('<button>Legacy   action</button>').map((hit) => ({ rel, ...hit }));
+  assert.equal(applyBaseline(edited, baseline).fresh.length, 1);
+  assert.equal(applyBaseline(edited, baseline).stale.length, 1);
+  assert.deepEqual(applyBaseline(original, { ...baseline, unknown: 1 }).stale, ['unknown']);
+});
+
+test('checks component label, empty-state and accessible-description props', () => {
+  assert.deepEqual(findViolations('<Input label="Nombre" emptyMessage="Vacío" ariaDescription="Ayuda">'), [
+    { line: 1, kind: 'ariaDescription', text: 'Ayuda' },
+    { line: 1, kind: 'label', text: 'Nombre' },
+    { line: 1, kind: 'emptyMessage', text: 'Vacío' },
+  ]);
+});
