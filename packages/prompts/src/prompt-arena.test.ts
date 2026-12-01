@@ -24,7 +24,7 @@ import {
   PromptArenaService,
 } from './prompt-arena.js';
 import { definePrompt, PromptRegistry } from './prompt-registry.js';
-import { resolvePrompt } from './prompt-resolver.js';
+import { resolvePrompt, withPromptOverrides } from './prompt-resolver.js';
 import { PromptSettingsService } from './prompt-settings.js';
 import { promptMessageOptions, trackedPromptCall } from './utils.js';
 
@@ -161,6 +161,149 @@ function pairOf(view: PromptArenaExperimentView) {
 function draftSide(view: PromptArenaExperimentView) {
   return pairOf(view).outputs.find(({ text }) => text?.includes('Draft'))!.side;
 }
+
+it.each([
+  'sqlite',
+  'duckdb',
+  'pglite',
+] as const)('preserves code-default tier provenance with a restrictive allow-list (%s)', async (engine) => {
+  setConfig({
+    packages: {
+      prompts: { allowScopedOverrides: true, allowedProfileNames: ['deep'] },
+    },
+  });
+  const { service, execute, db } = await setup(engine);
+  await context(caller, async () => {
+    const before = await resolvePrompt(KEY, { db, tenantId: caller.tenantId });
+    expect(before.ai.tier).toBe('good');
+    expect(await service.list(caller)).toHaveLength(1);
+    const view = await execute();
+    expect(pairOf(view).status).toBe('complete');
+    expect(
+      sent.map(({ model, temperature, maxTokens }) => ({
+        model,
+        temperature,
+        maxTokens,
+      })),
+    ).toEqual([
+      { model: 'gpt-4o', temperature: 0.2, maxTokens: 50 },
+      { model: 'gpt-4o', temperature: 0.2, maxTokens: 50 },
+    ]);
+    const after = await resolvePrompt(KEY, { db, tenantId: caller.tenantId });
+    expect(after.template).toBe(before.template);
+    expect(after.ai.tier).toBe('good');
+    expect(
+      rows(
+        await db.query(
+          'SELECT model, tier_requested, tier_resolved FROM _smrt_ai_usage',
+        ),
+      ),
+    ).toEqual([
+      { model: 'gpt-4o', tier_requested: null, tier_resolved: null },
+      { model: 'gpt-4o', tier_requested: null, tier_resolved: null },
+    ]);
+  });
+});
+
+it.each([
+  'config',
+  'runtime',
+] as const)('still denies an explicitly selected profile excluded by the allow-list (%s)', async (layer) => {
+  setConfig({
+    packages: {
+      prompts: {
+        allowScopedOverrides: true,
+        allowedProfileNames: ['deep'],
+        ...(layer === 'config'
+          ? { prompts: { [KEY]: { profile: 'good' } } }
+          : {}),
+      },
+    },
+  });
+  const { execute } = await setup();
+  await context(caller, async () => {
+    const run = () =>
+      layer === 'runtime'
+        ? withPromptOverrides({ [KEY]: { profile: 'good' } }, () => execute())
+        : execute();
+    await expect(run()).rejects.toThrow('not in the allowed profile list');
+    expect(sent).toHaveLength(0);
+  });
+});
+
+it('keeps captured client settings and tier attribution when inherited profiles change between variants', async () => {
+  const { execute, db } = await setup();
+  const provider = ai as {
+    chat: (messages: any[], options?: any) => Promise<any>;
+  };
+  const original = provider.chat;
+  const spy = vi
+    .spyOn(provider, 'chat')
+    .mockImplementationOnce(async (messages, options) => {
+      setConfig({
+        packages: {
+          prompts: {
+            allowScopedOverrides: true,
+            allowedProfileNames: ['deep'],
+            profiles: {
+              deep: {
+                provider: 'openai',
+                model: 'changed-profile-model',
+                params: { topP: 0.99, temperature: 0.9 },
+              },
+            },
+            prompts: {
+              [KEY]: { profile: 'deep', model: 'changed-profile-model' },
+            },
+          },
+        },
+      });
+      config({
+        inference: {
+          tiers: {
+            good: { provider: 'anthropic', model: 'changed-tier-model' },
+          },
+        },
+      });
+      clearPromptCache();
+      return original(messages, options);
+    });
+  try {
+    const view = await execute();
+    expect(pairOf(view).status).toBe('complete');
+    expect(
+      sent.map(({ model, temperature, maxTokens }) => ({
+        model,
+        temperature,
+        maxTokens,
+      })),
+    ).toEqual([
+      { model: 'gpt-4o', temperature: 0.2, maxTokens: 50 },
+      { model: 'gpt-4o', temperature: 0.2, maxTokens: 50 },
+    ]);
+    expect(
+      sent.every((call) => call.topP === undefined && call.tier === undefined),
+    ).toBe(true);
+    expect(
+      rows(
+        await db.query(
+          'SELECT model, tier_requested, tier_resolved FROM _smrt_ai_usage',
+        ),
+      ),
+    ).toEqual([
+      { model: 'gpt-4o', tier_requested: null, tier_resolved: null },
+      { model: 'gpt-4o', tier_requested: null, tier_resolved: null },
+    ]);
+    const ordinary = await context(caller, () =>
+      resolvePrompt(KEY, { db, tenantId: caller.tenantId }),
+    );
+    expect(ordinary.ai.profile).toBe('deep');
+    expect(ordinary.ai.model).toBe('changed-profile-model');
+    expect(ordinary.template).toBe('Current {text}');
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 // Real SQLite/DuckDB/PostgreSQL semantics (PGlite), no network services.
 describe.each([

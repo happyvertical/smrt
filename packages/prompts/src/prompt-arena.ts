@@ -294,8 +294,10 @@ export class PromptArenaService {
       pairs: [],
     };
     // Capture before awaiting or invoking a runner; callers cannot mutate a request mid-run.
+    // Keep the profile inherited: re-supplying a default tier turns it into
+    // an explicit selection governed by allowedProfileNames. The injected
+    // client below still freezes the actual call settings.
     const fixed = {
-      profile: baseline.ai.profile ?? null,
       model: baseline.ai.model ?? null,
       effort: baseline.ai.effort ?? null,
       params: structuredClone(baseline.ai.params),
