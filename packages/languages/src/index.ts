@@ -64,3 +64,23 @@ export {
 
 /** @internal */
 export const PACKAGE_VERSION_INITIALIZED = true;
+
+export type {
+  GeneratedLanguageMutation,
+  LanguageMutationScope,
+} from './language-mutations.js';
+export {
+  captureLanguageRevision,
+  commitGeneratedLanguage,
+  withLanguageMutation,
+} from './language-mutations.js';
+export type { LanguageSettingsServiceOptions } from './language-settings.js';
+export {
+  LanguageSettingsAuthorizationError,
+  LanguageSettingsService,
+  validateLanguagePlaceholders,
+} from './language-settings.js';
+
+export { LanguageMutationRevision } from './models/LanguageMutationRevision.js';
+export { LanguagePreferences } from './models/LanguagePreferences.js';
+export type * from './settings-types.js';

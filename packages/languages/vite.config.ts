@@ -6,4 +6,5 @@ export default createPackageConfig('languages', {
   // jobs/features/prompts/AI into every consumer bundle. See README and
   // `index.ts` for the contract.
   entries: ['jobs', 'cli'],
+  svelte: 'svelte',
 });
