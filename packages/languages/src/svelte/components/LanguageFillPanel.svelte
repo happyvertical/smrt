@@ -206,7 +206,7 @@ async function refresh() {
 }
 </script>
 
-<section aria-label={text.title} aria-busy={busy}>
+<section aria-label={text.title} aria-busy={busy} data-smrt-component="LanguageFillPanel">
   <h3>{text.title}</h3>
   <p>{t(M['languages.fill.scope'], { scope: visiblePreview?.context.scopeLabel ?? scopeLabel, locale: visiblePreview?.context.selection.locale ?? locale })}</p>
   {#if disabled}<p role="status">{text.disabled}</p>{/if}
