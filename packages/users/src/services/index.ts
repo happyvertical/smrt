@@ -36,6 +36,8 @@ export {
   type NormalizedAncestorReadPolicy,
   normalizeAncestorReadPolicy,
 } from './AncestorReadPolicy.js';
+export * from './CredentialDelegationService.js';
+export type * from './credential-delegation-types.js';
 export {
   type ClearPinInput,
   DEFAULT_DEVICE_PERSON_IDLE_SECONDS,

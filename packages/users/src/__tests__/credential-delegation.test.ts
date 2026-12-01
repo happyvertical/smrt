@@ -1,0 +1,787 @@
+import { randomUUID } from 'node:crypto';
+import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
+import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
+import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CredentialDelegationBindingCollection } from '../collections/CredentialDelegationBindingCollection.js';
+import { CredentialIssuerAppointmentCollection } from '../collections/CredentialIssuerAppointmentCollection.js';
+import { MembershipCollection } from '../collections/MembershipCollection.js';
+import { RoleCollection } from '../collections/RoleCollection.js';
+import { TenantCollection } from '../collections/TenantCollection.js';
+import { UserCollection } from '../collections/UserCollection.js';
+import { CredentialDelegationBinding } from '../models/CredentialDelegationBinding.js';
+import { CredentialIssuerAppointment } from '../models/CredentialIssuerAppointment.js';
+import { CredentialDelegationService } from '../services/CredentialDelegationService.js';
+import type {
+  CredentialDelegationActor,
+  CredentialDelegationBounds,
+  CredentialDelegationCredential,
+  CredentialDelegationPolicy,
+} from '../services/credential-delegation-types.js';
+import { ServicePrincipalService } from '../services/ServicePrincipalService.js';
+
+describe('CredentialDelegationService (#5788)', () => {
+  let db: DatabaseInterface;
+  let admin: DatabaseInterface | undefined;
+  let schema: string | undefined;
+  let tenantId: string;
+  let foreignTenantId: string;
+  let human: CredentialDelegationActor;
+  let issuer: CredentialDelegationActor;
+  let child: CredentialDelegationActor;
+  let authority: CredentialDelegationBounds;
+  let parent: CredentialDelegationCredential;
+  let childCredential: CredentialDelegationCredential;
+  let auditFails: boolean;
+  let ownerEligible: boolean;
+  let resourceAllowed: boolean;
+  let contextAllowed: boolean;
+  const dimensions = [
+    'projectIds',
+    'portfolioIds',
+    'repositoryIds',
+    'workItemIds',
+    'mailAccountIds',
+  ];
+  const ceiling = (): CredentialDelegationBounds => ({
+    capabilities: ['read', 'write'],
+    resources: Object.fromEntries(dimensions.map((key) => [key, ['a', 'b']])),
+    expiresAt: new Date(Date.now() + 86400000).toISOString(),
+    maxLeaseSeconds: 3600,
+  });
+  const requested = (): CredentialDelegationBounds => ({
+    ...structuredClone(authority),
+    capabilities: ['read'],
+    maxLeaseSeconds: 300,
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    resources: Object.fromEntries(dimensions.map((key) => [key, ['a']])),
+  });
+  beforeEach(async () => {
+    if (process.env.TEST_DB_ADAPTER === 'postgres') {
+      if (!process.env.DATABASE_URL)
+        throw new Error('Explicit isolated DATABASE_URL required');
+      admin = await getDatabase({
+        type: 'postgres',
+        url: process.env.DATABASE_URL,
+        dbid: randomUUID(),
+      });
+      schema = `delegation_${randomUUID().replaceAll('-', '')}`;
+      await admin.query(`CREATE SCHEMA "${schema}"`);
+      const url = new URL(process.env.DATABASE_URL);
+      url.searchParams.set('options', `-c search_path=${schema},public`);
+      db = await getDatabase({
+        type: 'postgres',
+        url: url.toString(),
+        dbid: randomUUID(),
+      });
+      await getTestDatabase({ db });
+    } else
+      db = await getTestDatabase(
+        process.env.SMRT_DELEGATION_DIALECT === 'duckdb'
+          ? { type: 'duckdb', url: ':memory:', omitForeignKeyConstraints: true }
+          : process.env.SMRT_TEST_PGLITE
+            ? { type: 'pglite' }
+            : {},
+      );
+    auditFails = false;
+    ownerEligible = true;
+    resourceAllowed = true;
+    contextAllowed = true;
+    tenantId = (
+      await (
+        await TenantCollection.create({ db })
+      ).create({ name: 'Delegation', slug: randomUUID() })
+    ).id as string;
+    foreignTenantId = (
+      await (
+        await TenantCollection.create({ db })
+      ).create({ name: 'Foreign', slug: randomUUID() })
+    ).id as string;
+    await (await RoleCollection.create({ db })).seedSystemRoles({
+      seedPermissions: false,
+    });
+    const type = await withSystemContext(async () =>
+      (await ProfileTypeCollection.create({ db })).getOrCreateGlobalBySlug(
+        'person',
+        { name: 'Person' },
+      ),
+    );
+    const email = `${randomUUID()}@example.com`;
+    const person = new Person({
+      db,
+      tenantId: null,
+      typeId: type.id as string,
+      name: 'Owner',
+      email,
+      slug: randomUUID(),
+    });
+    await person.initialize();
+    await person.save();
+    const user = await (await UserCollection.create({ db })).create({
+      email,
+      profileId: person.id as string,
+    });
+    human = {
+      kind: 'human',
+      tenantId,
+      userId: user.id as string,
+      profileId: person.id as string,
+      credentialId: null,
+    };
+    const ownerRole = await (await RoleCollection.create({ db })).get({
+      slug: 'owner',
+      isSystem: true,
+    });
+    await (await MembershipCollection.create({ db })).create({
+      tenantId,
+      userId: human.userId,
+      roleId: ownerRole?.id as string,
+    });
+    const principals = await ServicePrincipalService.create({
+      db,
+      transaction: 'caller',
+    });
+    const issuerUser = await principals.createServicePrincipal({
+      tenantId,
+      key: 'issuer',
+      roleSlug: 'member',
+    });
+    const childUser = await principals.createServicePrincipal({
+      tenantId,
+      key: 'child',
+      roleSlug: 'member',
+    });
+    issuer = {
+      kind: 'service',
+      tenantId,
+      userId: issuerUser.userId,
+      profileId: issuerUser.profileId,
+      credentialId: 'host:parent',
+    };
+    child = {
+      kind: 'service',
+      tenantId,
+      userId: childUser.userId,
+      profileId: childUser.profileId,
+      credentialId: 'host:child',
+    };
+    authority = ceiling();
+    parent = {
+      id: issuer.credentialId as string,
+      tenantId,
+      userId: issuer.userId,
+      profileId: issuer.profileId,
+      kind: 'service',
+      issuer: true,
+      state: 'issued',
+      custodyPolicyId: 'signed-policy-v1',
+      bounds: structuredClone(authority),
+    };
+    childCredential = {
+      id: child.credentialId as string,
+      tenantId,
+      userId: child.userId,
+      profileId: child.profileId,
+      kind: 'service',
+      issuer: false,
+      state: 'issued',
+      custodyPolicyId: parent.custodyPolicyId,
+      bounds: requested(),
+    };
+    await db.query(
+      'CREATE TABLE delegation_test_credentials (id TEXT PRIMARY KEY, payload TEXT NOT NULL)',
+    );
+    await db.query(
+      'CREATE TABLE delegation_test_audit (id TEXT PRIMARY KEY, payload TEXT NOT NULL)',
+    );
+    await store(db, parent);
+  });
+  afterEach(async () => {
+    await db?.close?.();
+    if (admin && schema) {
+      await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
+      await admin.close?.();
+    }
+    admin = undefined;
+    schema = undefined;
+  });
+  async function store(
+    tx: DatabaseInterface,
+    credential: CredentialDelegationCredential,
+  ) {
+    const old = await tx.query(
+      'SELECT id FROM delegation_test_credentials WHERE id = ?',
+      credential.id,
+    );
+    if (old.rows.length)
+      await tx.query(
+        'UPDATE delegation_test_credentials SET payload = ? WHERE id = ?',
+        JSON.stringify(credential),
+        credential.id,
+      );
+    else
+      await tx.query(
+        'INSERT INTO delegation_test_credentials (id, payload) VALUES (?, ?)',
+        credential.id,
+        JSON.stringify(credential),
+      );
+  }
+  function policy(
+    tx: DatabaseInterface,
+    actor: CredentialDelegationActor | null,
+  ): CredentialDelegationPolicy {
+    return {
+      version: '1',
+      resourceDimensions: dimensions,
+      delegableCapabilities: ['read', 'write'],
+      authenticate: async (executor) => {
+        expect(executor).toBe(tx);
+        return actor;
+      },
+      isHumanOwner: async ({ db: executor, actor: owner }) => {
+        expect(executor).toBe(tx);
+        const { rows } = await executor.query(
+          'SELECT m.id FROM memberships m JOIN roles r ON r.id = m.role_id WHERE m.tenant_id = ? AND m.user_id = ? AND m.status = ? AND r.slug = ?',
+          owner.tenantId,
+          owner.userId,
+          'active',
+          'owner',
+        );
+        return ownerEligible && rows.length === 1;
+      },
+      resolveCredential: async ({ db: executor, credentialId, lock }) => {
+        expect(executor).toBe(tx);
+        expect(lock).toBe(true);
+        await executor.query(
+          'UPDATE delegation_test_credentials SET id = id WHERE id = ?',
+          credentialId,
+        );
+        const { rows } = await executor.query(
+          'SELECT payload FROM delegation_test_credentials WHERE id = ?',
+          credentialId,
+        );
+        return rows[0] ? JSON.parse(rows[0].payload) : null;
+      },
+      resolveIssuerBounds: async ({ db: executor }) => {
+        expect(executor).toBe(tx);
+        return structuredClone(authority);
+      },
+      validateResources: async ({ db: executor, tenantId: tenant, bounds }) => {
+        expect(executor).toBe(tx);
+        return (
+          resourceAllowed &&
+          tenant === tenantId &&
+          Object.values(bounds.resources).every(
+            (ids) => ids === null || ids.every((id) => ['a', 'b'].includes(id)),
+          )
+        );
+      },
+      authorizeContext: async ({ db: executor }) => {
+        expect(executor).toBe(tx);
+        return contextAllowed;
+      },
+      audit: async ({ db: executor, event }) => {
+        expect(executor).toBe(tx);
+        expect(Object.isFrozen(event.actor)).toBe(true);
+        await executor.query(
+          'INSERT INTO delegation_test_audit (id,payload) VALUES (?,?)',
+          randomUUID(),
+          JSON.stringify(event),
+        );
+        if (auditFails) throw new Error('Audit failure');
+      },
+    };
+  }
+  function run<T>(
+    fn: (
+      service: CredentialDelegationService,
+      tx: DatabaseInterface,
+    ) => Promise<T>,
+    actor: CredentialDelegationActor | null = human,
+  ) {
+    return db.transaction(async (tx) =>
+      fn(
+        await CredentialDelegationService.create({
+          db: tx,
+          transaction: 'caller',
+          policy: policy(tx, actor),
+        }),
+        tx,
+      ),
+    );
+  }
+  const appointmentInput = () => ({
+    humanActor: human,
+    tenantId,
+    issuerUserId: issuer.userId,
+    bounds: structuredClone(authority),
+    custodyPolicyId: parent.custodyPolicyId,
+    idempotencyKey: 'appointment-key',
+  });
+  const appoint = () => run((service) => service.appoint(appointmentInput()));
+  const bindingInput = (appointmentId: string) => ({
+    authenticatedIssuer: issuer,
+    appointmentId,
+    parentCredentialId: parent.id,
+    childCredentialId: childCredential.id,
+    requestedBounds: structuredClone(childCredential.bounds),
+    idempotencyKey: 'binding-key',
+  });
+  async function bind(appointmentId: string) {
+    return run(async (service, tx) => {
+      await store(tx, childCredential);
+      return service.bindChild(bindingInput(appointmentId));
+    }, issuer);
+  }
+  const validate = () =>
+    run(
+      (service) =>
+        service.validateBinding({
+          childCredentialId: childCredential.id,
+          authenticatedChild: child,
+        }),
+      child,
+    );
+
+  it('creates/replays immutable owner appointment and child with distinct actor/provenance on exact executor', async () => {
+    const first = await appoint();
+    expect(await appoint()).toEqual(first);
+    expect(Object.isFrozen(first.bounds.resources)).toBe(true);
+    const bound = await withTenant({ tenantId: foreignTenantId }, () =>
+      bind(first.id),
+    );
+    expect(bound).toMatchObject({
+      issuerUserId: issuer.userId,
+      childUserId: child.userId,
+      executionCredentialId: parent.id,
+      approvingHumanUserId: human.userId,
+      approvingHumanProfileId: human.profileId,
+    });
+    expect(await bind(first.id)).toEqual(bound);
+    expect(await validate()).toEqual(bound);
+    expect(
+      (await db.query('SELECT id FROM delegation_test_audit')).rows,
+    ).toHaveLength(2);
+  });
+  it('requires current authenticated human owner, exact tenant/profile, active human and active issuer', async () => {
+    await expect(
+      run((s) => s.appoint(appointmentInput()), null),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      run((s) => s.appoint(appointmentInput()), issuer),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      run((s) =>
+        s.appoint({
+          ...appointmentInput(),
+          humanActor: { ...human, profileId: randomUUID() },
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    ownerEligible = false;
+    await expect(appoint()).rejects.toMatchObject({ status: 403 });
+    ownerEligible = true;
+    await db.query(
+      'UPDATE users SET status = ? WHERE id = ?',
+      'suspended',
+      human.userId,
+    );
+    await expect(appoint()).rejects.toMatchObject({ status: 403 });
+    await db.query(
+      'UPDATE users SET status = ? WHERE id = ?',
+      'active',
+      human.userId,
+    );
+    await expect(
+      run((s) =>
+        s.appoint({ ...appointmentInput(), tenantId: foreignTenantId }),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    await (
+      await ServicePrincipalService.create({ db, transaction: 'caller' })
+    ).retireServicePrincipal({ tenantId, userId: issuer.userId });
+    await expect(appoint()).rejects.toMatchObject({ status: 403 });
+  });
+  it.each(
+    dimensions,
+  )('attenuates %s: subset, finite/null, empty, tenant ownership and explicit dimensions', async (dimension) => {
+    const a = await appoint();
+    childCredential.bounds.resources[dimension] = ['b'];
+    expect(await bind(a.id)).toBeDefined();
+    // Each new issuance is independent; an identical retry cannot change its ceilings.
+    childCredential.id = `child:${dimension}:wide`;
+    childCredential.bounds.resources[dimension] = null;
+    await expect(bind(a.id)).rejects.toThrow(/ceiling/u);
+    childCredential.bounds.resources[dimension] = ['foreign'];
+    await expect(bind(a.id)).rejects.toThrow();
+    childCredential.bounds.resources[dimension] = [];
+    await expect(bind(a.id)).rejects.toThrow(/replay/u);
+    const input = bindingInput(a.id);
+    delete input.requestedBounds.resources[dimension];
+    await expect(run((s) => s.bindChild(input), issuer)).rejects.toThrow(
+      /explicit/u,
+    );
+  });
+  it('supports explicit workspace bounds and empty resources without widening finite parents', async () => {
+    authority.resources = Object.fromEntries(dimensions.map((k) => [k, null]));
+    parent.bounds = structuredClone(authority);
+    await store(db, parent);
+    childCredential.bounds.resources = Object.fromEntries(
+      dimensions.map((k) => [k, []]),
+    );
+    const a = await appoint();
+    const b = await bind(a.id);
+    expect(b.bounds.resources.projectIds).toEqual([]);
+    childCredential.id = 'host:second';
+    childCredential.bounds.resources.projectIds = null;
+    await expect(
+      run(async (s, tx) => {
+        await store(tx, childCredential);
+        return s.bindChild({ ...bindingInput(a.id), idempotencyKey: 'second' });
+      }, issuer),
+    ).resolves.toMatchObject({ bounds: { resources: { projectIds: null } } });
+  });
+  it('denies unknown fields/capabilities, malformed time/lease, expiry and capability widening', async () => {
+    await expect(
+      run((s) =>
+        s.appoint({ ...appointmentInput(), extra: true } as Parameters<
+          typeof s.appoint
+        >[0]),
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    const a = await appoint();
+    for (const patch of [
+      { capabilities: ['issuer'] },
+      { capabilities: ['*'] },
+      { resources: { ...childCredential.bounds.resources, unknownIds: [] } },
+      { expiresAt: null },
+      { expiresAt: 'yesterday' },
+      { maxLeaseSeconds: 0 },
+      { maxLeaseSeconds: 0.5 },
+      { maxLeaseSeconds: Number.NaN },
+      { maxLeaseSeconds: 7200 },
+      { expiresAt: new Date(Date.now() + 172800000).toISOString() },
+    ]) {
+      const changed = {
+        ...bindingInput(a.id),
+        requestedBounds: { ...childCredential.bounds, ...patch },
+      };
+      await expect(run((s) => s.bindChild(changed), issuer)).rejects.toThrow();
+    }
+    parent.bounds.capabilities = ['write'];
+    await store(db, parent);
+    await expect(bind(a.id)).rejects.toThrow(/ceiling/u);
+  });
+  it('refuses owner/issuer/human/self targets, mismatched authentication, custody and issuer chaining', async () => {
+    const a = await appoint();
+    const impersonated = { ...issuer, profileId: human.profileId };
+    await expect(
+      run(
+        (s) =>
+          s.bindChild({
+            ...bindingInput(a.id),
+            authenticatedIssuer: impersonated,
+          }),
+        impersonated,
+      ),
+    ).rejects.toThrow(/profile/u);
+    await expect(
+      run((s) => s.bindChild(bindingInput(a.id)), child),
+    ).rejects.toMatchObject({ status: 403 });
+    for (const patch of [
+      { kind: 'owner' as const },
+      { issuer: true },
+      { userId: issuer.userId, profileId: issuer.profileId },
+      { userId: human.userId, profileId: human.profileId },
+      { custodyPolicyId: 'other' },
+    ]) {
+      const original = structuredClone(childCredential);
+      Object.assign(childCredential, patch);
+      await expect(bind(a.id)).rejects.toMatchObject({ status: 403 });
+      childCredential = original;
+    }
+    await expect(
+      run(
+        (s) =>
+          s.bindChild({ ...bindingInput(a.id), childCredentialId: parent.id }),
+        issuer,
+      ),
+    ).rejects.toThrow(/Self/u);
+    await bind(a.id);
+    const childAppointment = await run((s) =>
+      s.appoint({
+        ...appointmentInput(),
+        issuerUserId: child.userId,
+        idempotencyKey: 'child-appointment',
+      }),
+    );
+    const original = structuredClone(childCredential);
+    childCredential.issuer = true;
+    await store(db, childCredential);
+    await expect(
+      run(
+        (s) =>
+          s.bindChild({
+            ...bindingInput(childAppointment.id),
+            authenticatedIssuer: child,
+            parentCredentialId: child.credentialId as string,
+            childCredentialId: 'third',
+          }),
+        child,
+      ),
+    ).rejects.toThrow(/delegated/u);
+    childCredential = original;
+  });
+  it('rolls back appointment, binding, host child and audit on sink or caller failure; replay changes deny', async () => {
+    auditFails = true;
+    await expect(appoint()).rejects.toThrow('Audit failure');
+    expect(
+      (
+        await (
+          await CredentialIssuerAppointmentCollection.create({ db })
+        ).list()
+      ).length,
+    ).toBe(0);
+    auditFails = false;
+    const a = await appoint();
+    auditFails = true;
+    await expect(bind(a.id)).rejects.toThrow('Audit failure');
+    expect(
+      (
+        await db.query(
+          'SELECT id FROM delegation_test_credentials WHERE id = ?',
+          childCredential.id,
+        )
+      ).rows,
+    ).toHaveLength(0);
+    expect(
+      (
+        await (
+          await CredentialDelegationBindingCollection.create({ db })
+        ).list()
+      ).length,
+    ).toBe(0);
+    auditFails = false;
+    await expect(
+      run(async (s, tx) => {
+        await store(tx, childCredential);
+        await s.bindChild(bindingInput(a.id));
+        throw new Error('Caller abort');
+      }, issuer),
+    ).rejects.toThrow('Caller abort');
+    expect(
+      (
+        await db.query(
+          'SELECT id FROM delegation_test_credentials WHERE id = ?',
+          childCredential.id,
+        )
+      ).rows,
+    ).toHaveLength(0);
+    await bind(a.id);
+    await expect(
+      run((s) =>
+        s.appoint({ ...appointmentInput(), custodyPolicyId: 'changed' }),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      run(
+        (s) => s.bindChild({ ...bindingInput(a.id), idempotencyKey: 'other' }),
+        issuer,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+  it.each([
+    'parent-revoked',
+    'parent-orphaned',
+    'parent-expired',
+    'child-pending',
+    'child-revoked',
+    'owner-loss',
+    'owner-suspended',
+    'issuer-retired',
+    'tenant-inactive',
+    'appointment-revoked',
+    'context-deny',
+    'resource-deny',
+    'outage',
+  ])('fresh validation fails closed on %s', async (failure) => {
+    const a = await appoint();
+    await bind(a.id);
+    expect(await validate()).toBeDefined();
+    if (failure === 'parent-revoked') parent.state = 'revoked';
+    if (failure === 'parent-orphaned') parent.state = 'orphaned';
+    if (failure === 'parent-expired')
+      parent.bounds.expiresAt = new Date(0).toISOString();
+    if (failure.startsWith('parent-')) await store(db, parent);
+    if (failure === 'child-pending') childCredential.state = 'pending';
+    if (failure === 'child-revoked') childCredential.state = 'revoked';
+    if (failure.startsWith('child-')) await store(db, childCredential);
+    if (failure === 'owner-loss') ownerEligible = false;
+    if (failure === 'owner-suspended')
+      await db.query(
+        'UPDATE users SET status = ? WHERE id = ?',
+        'suspended',
+        human.userId,
+      );
+    if (failure === 'issuer-retired')
+      await (
+        await ServicePrincipalService.create({ db, transaction: 'caller' })
+      ).retireServicePrincipal({ tenantId, userId: issuer.userId });
+    if (failure === 'tenant-inactive')
+      await db.query(
+        'UPDATE tenants SET status = ? WHERE id = ?',
+        'suspended',
+        tenantId,
+      );
+    if (failure === 'appointment-revoked')
+      await run((s) =>
+        s.revokeAppointment({
+          humanActor: human,
+          appointmentId: a.id,
+          reason: 'Owner withdrew',
+        }),
+      );
+    if (failure === 'context-deny') contextAllowed = false;
+    if (failure === 'resource-deny') resourceAllowed = false;
+    if (failure === 'outage')
+      await db.query('DROP TABLE delegation_test_credentials');
+    await expect(validate()).rejects.toThrow();
+    if (failure === 'appointment-revoked')
+      await expect(bind(a.id)).rejects.toMatchObject({ status: 403 });
+  });
+  it('requires human owner to revoke and serializes tenant before credential resolution, with terminal replay', async () => {
+    const a = await appoint();
+    await expect(
+      run(
+        (s) =>
+          s.revokeAppointment({
+            humanActor: human,
+            appointmentId: a.id,
+            reason: 'x',
+          }),
+        issuer,
+      ),
+    ).rejects.toThrow();
+    await run((s) =>
+      s.revokeAppointment({
+        humanActor: human,
+        appointmentId: a.id,
+        reason: 'x',
+      }),
+    );
+    await run((s) =>
+      s.revokeAppointment({
+        humanActor: human,
+        appointmentId: a.id,
+        reason: 'x',
+      }),
+    );
+    await expect(bind(a.id)).rejects.toMatchObject({ status: 403 });
+  });
+  it('rejects authority shrinkage, parent rotation, child tampering and stale clock revival', async () => {
+    const a = await appoint();
+    await bind(a.id);
+    const original = structuredClone(authority);
+    authority.resources.projectIds = [];
+    await expect(validate()).rejects.toThrow(/ceiling/u);
+    authority = original;
+    childCredential.bounds.capabilities = ['write'];
+    await store(db, childCredential);
+    await expect(validate()).rejects.toThrow(/bounds/u);
+    childCredential.bounds.capabilities = ['read'];
+    await store(db, childCredential);
+    // A future effective clock may deny earlier; a stale one cannot revive authority.
+    await expect(
+      run(
+        (s) =>
+          s.validateBinding({
+            childCredentialId: childCredential.id,
+            authenticatedChild: child,
+            now: new Date(
+              Date.parse(childCredential.bounds.expiresAt as string) - 1,
+            ),
+          }),
+        child,
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      run(
+        (s) =>
+          s.validateBinding({
+            childCredentialId: childCredential.id,
+            authenticatedChild: child,
+            now: new Date(
+              Date.parse(childCredential.bounds.expiresAt as string) + 1,
+            ),
+          }),
+        child,
+      ),
+    ).rejects.toThrow(/expiry/u);
+    parent.id = 'host:rotated-parent';
+    await store(db, parent);
+    await db.query(
+      'DELETE FROM delegation_test_credentials WHERE id = ?',
+      issuer.credentialId,
+    );
+    await expect(validate()).rejects.toThrow(/unavailable/u);
+  });
+  it('has no generated write surface and no transaction creation in the service', () => {
+    expect(CredentialIssuerAppointment).toBeDefined();
+    expect(CredentialDelegationBinding).toBeDefined();
+    for (const model of [
+      'CredentialIssuerAppointment',
+      'CredentialDelegationBinding',
+    ]) {
+      const registration = ObjectRegistry.getClassInPackage(
+        '@happyvertical/smrt-users',
+        model,
+      );
+      expect(registration?.config).toMatchObject({
+        api: { include: [] },
+        mcp: { include: [] },
+        cli: false,
+      });
+    }
+    expect(CredentialDelegationService.prototype).not.toHaveProperty(
+      'updateAppointment',
+    );
+  });
+  it('serializes issuance versus revocation and invalidates children without cleanup', async () => {
+    const a = await appoint();
+    const results = await Promise.allSettled([
+      bind(a.id),
+      run((s) =>
+        s.revokeAppointment({
+          humanActor: human,
+          appointmentId: a.id,
+          reason: 'Concurrent revoke',
+        }),
+      ),
+    ]);
+    // Embedded single-connection adapters may refuse a competing transaction.
+    // Retry only after both transactions have settled/rolled back.
+    expect(results.some((result) => result.status === 'fulfilled')).toBe(true);
+    await run((s) =>
+      s.revokeAppointment({
+        humanActor: human,
+        appointmentId: a.id,
+        reason: 'Concurrent revoke',
+      }),
+    );
+    await expect(bind(a.id)).rejects.toThrow();
+    await expect(validate()).rejects.toThrow();
+  });
+  it('arbitrates concurrent idempotent issuance without duplicate binding/audit', async () => {
+    const a = await appoint();
+    const results = await Promise.allSettled([bind(a.id), bind(a.id)]);
+    expect(results.some((result) => result.status === 'fulfilled')).toBe(true);
+    await bind(a.id);
+    expect(
+      await (await CredentialDelegationBindingCollection.create({ db })).list(),
+    ).toHaveLength(1);
+    expect(
+      (await db.query('SELECT id FROM delegation_test_audit')).rows,
+    ).toHaveLength(2);
+  });
+});
