@@ -134,8 +134,9 @@ inputJson}` in, reply JSON text out, untrusted, no limits on the wire).
 
 `src/engine/remote-method-executor.ts` (+ `method-breaker.ts`). Method code runs
 in a method runner outside the credential-holding process; the executor is the
-engine's side of the wire in `src/runner/wire.ts` (shared with the runner, so a
-request is built and checked by one piece of code). Config and cloud wiring:
+engine's side of the wire: `method-wire.ts` builds and signs requests (the engine
+may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
+`method-wire.test.ts` signs in one and verifies in the other so they cannot drift. Config and cloud wiring:
 [cloud profile](cloud-profile.md) and [deploy](deploy.md); the runner:
 [method runner](method-runner.md).
 

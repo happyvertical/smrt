@@ -20,17 +20,6 @@ import type { KeyObject } from 'node:crypto';
 import { randomInt } from 'node:crypto';
 import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
-import {
-  CHECK_PATH,
-  checkBody,
-  MAX_REPLY_BYTES,
-  MAX_REQUEST_BYTES,
-  RUN_PATH,
-  RUNNER_PROTOCOL,
-  type RunnerPath,
-  runBody,
-  signRequest,
-} from '../runner/wire.ts';
 import { AppError, EngineError } from './errors.ts';
 import { safeSandboxText } from './method-bounds.ts';
 import { type BreakerState, CircuitBreaker } from './method-breaker.ts';
@@ -41,6 +30,17 @@ import {
   methodRunnerUnavailable,
 } from './method-executor.ts';
 import { type MethodSlotOptions, MethodSlots } from './method-slots.ts';
+import {
+  CHECK_PATH,
+  checkBody,
+  MAX_REPLY_BYTES,
+  MAX_REQUEST_BYTES,
+  RUN_PATH,
+  RUNNER_PROTOCOL,
+  type RunnerPath,
+  runBody,
+  signRequest,
+} from './method-wire.ts';
 
 /** Longest one request to the runner may take (ms). */
 export const DEFAULT_CALL_TIMEOUT_MS = 1500;
