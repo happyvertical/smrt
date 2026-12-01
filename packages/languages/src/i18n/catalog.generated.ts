@@ -4,6 +4,107 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-languages',
   messages: [
     {
+      key: 'languages.fill.cancelled',
+      locale: 'en',
+      template: 'Cancelled',
+    },
+    {
+      key: 'languages.fill.completed',
+      locale: 'en',
+      template: 'Complete',
+    },
+    {
+      key: 'languages.fill.disabled',
+      locale: 'en',
+      template: 'AI translation is disabled.',
+    },
+    {
+      key: 'languages.fill.eligible',
+      locale: 'en',
+      template: 'Eligible strings: {count}',
+    },
+    {
+      key: 'languages.fill.empty',
+      locale: 'en',
+      template: 'No exact-locale gaps in this selection.',
+    },
+    {
+      key: 'languages.fill.enqueue',
+      locale: 'en',
+      template: 'Translate selected gaps',
+    },
+    {
+      key: 'languages.fill.enqueueError',
+      locale: 'en',
+      template: '{key}: {error}',
+    },
+    {
+      key: 'languages.fill.entry',
+      locale: 'en',
+      template: '{key}: {status}',
+    },
+    {
+      key: 'languages.fill.entryError',
+      locale: 'en',
+      template: '{key}: {status} — {error}',
+    },
+    {
+      key: 'languages.fill.failed',
+      locale: 'en',
+      template: 'Failed',
+    },
+    {
+      key: 'languages.fill.failure',
+      locale: 'en',
+      template: 'Translation request failed. Try again.',
+    },
+    {
+      key: 'languages.fill.pending',
+      locale: 'en',
+      template: 'Queued',
+    },
+    {
+      key: 'languages.fill.preview',
+      locale: 'en',
+      template: 'Preview eligible strings',
+    },
+    {
+      key: 'languages.fill.refresh',
+      locale: 'en',
+      template: 'Refresh progress',
+    },
+    {
+      key: 'languages.fill.retry',
+      locale: 'en',
+      template: 'Retry missing strings',
+    },
+    {
+      key: 'languages.fill.review',
+      locale: 'en',
+      template: 'Review generated translations',
+    },
+    {
+      key: 'languages.fill.running',
+      locale: 'en',
+      template: 'Translating',
+    },
+    {
+      key: 'languages.fill.scope',
+      locale: 'en',
+      template: '{scope} · {locale}',
+    },
+    {
+      key: 'languages.fill.skipped',
+      locale: 'en',
+      template:
+        'Translation was skipped. Check supported languages and AI settings.',
+    },
+    {
+      key: 'languages.fill.title',
+      locale: 'en',
+      template: 'Fill missing translations',
+    },
+    {
       key: 'languages.settings.after_reset',
       locale: 'en',
       template: 'After reset',

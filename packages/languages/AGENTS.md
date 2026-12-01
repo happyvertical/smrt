@@ -30,22 +30,27 @@ When `resolveLanguageString` cannot find an exact `(key, locale, tenantId)`:
 2. Return the first hit — same call returns immediately with
    `source: 'fallback'`.
 3. Fire-and-forget `enqueueTranslationJob` for the missing target, scoped to
-   the current tenant for glossary purposes. App-level translations are
-   reusable across tenants, so the resulting `LanguageOverride` row is written
-   with `tenantId: null`.
-4. Subsequent requests hit the new app-level row and resolve at the requested
+   the current tenant. Tenant glossary, prompt bindings, billing and output
+   remain in that tenant; app jobs use app inputs and write `tenantId: null`.
+4. Subsequent requests hit the new scoped row and resolve at the requested
    locale.
 
 The translation job:
 
 - Honors the `smrt-languages.auto_translate` feature flag (kill switch).
 - Skips locales outside `supportedLocales` when configured.
-- Skips when `LanguageOverride` already exists with a matching `source_hash`
-  (re-translation is hash-gated, never time-based).
+- Fills exact-locale gaps only; an existing override remains intact. The source
+  hash records which shipped template produced generated wording.
 - Never overwrites a row with `auto_generated: false` — human edits win
   permanently.
-- Pulls the tenant's existing overrides and renders them as a glossary so
-  auto-translations match tenant voice.
+- Captures the tenant's glossary with a digest at enqueue, so auto-translations
+  match tenant voice without crossing scopes.
+- Captures durable key/scope mutation revisions. Human saves, reviews and RESET
+  invalidate queued output; generated writeback claims revisions atomically.
+  Language management also checks inherited app revisions for tenant jobs.
+- `LanguageFillCoordinator` (`/jobs`) binds authenticated settings scope to
+  exact-gap preview, enqueue/retry, and sanitized scoped progress. The callback
+  `LanguageFillPanel` lives under `src/svelte/components/`.
 
 ## Conventions
 
