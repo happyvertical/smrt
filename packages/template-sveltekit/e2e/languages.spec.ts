@@ -21,6 +21,10 @@ test('serves Spanish first HTML, hydrates it, switches and persists on reload', 
   expect(await english.text()).toContain('<html lang="en" dir="ltr">');
 
   const hydrationErrors: string[] = [];
+  const networkFailures: string[] = [];
+  const fontResponses = new Map<string, number>();
+  ownerPage.on('response', (response) => { const name = new URL(response.url()).pathname.split('/').at(-1); if (name === 'inter-latin.woff2' || name === 'space-grotesk-latin.woff2') fontResponses.set(name, response.status()); });
+  ownerPage.on('response', (response) => { if (response.status() >= 400) networkFailures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
   ownerPage.on('console', (message) => { if (message.type() === 'error' || message.text().includes('hydration_mismatch')) hydrationErrors.push(message.text()); });
   await ownerPage.goto('/?lang=es-MX');
   await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'es');
@@ -35,7 +39,9 @@ test('serves Spanish first HTML, hydrates it, switches and persists on reload', 
   await expect(ownerPage.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue('en');
   const cookie = (await ownerPage.context().cookies()).find((item) => item.name === 'smrt-locale');
   expect(cookie).toMatchObject({ value: 'en', path: '/', httpOnly: true, sameSite: 'Lax' });
-  expect(hydrationErrors).toEqual([]);
+  expect(hydrationErrors, networkFailures.join('; ')).toEqual([]);
+  expect(fontResponses.get('inter-latin.woff2')).toBe(200);
+  expect(fontResponses.get('space-grotesk-latin.woff2')).toBe(200);
 });
 
 test('opens the reusable inventory before lazy routes and applies then resets app/workspace wording', async ({ ownerPage, referenceApp }) => {

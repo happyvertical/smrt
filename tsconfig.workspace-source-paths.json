@@ -454,6 +454,9 @@
       "@happyvertical/smrt-fields": [
         "./packages/fields/src/index.ts"
       ],
+      "@happyvertical/smrt-fields/i18n/catalog": [
+        "./packages/fields/src/i18n/catalog.ts"
+      ],
       "@happyvertical/smrt-fields/playground": [
         "./packages/fields/src/playground.ts"
       ],
@@ -1135,6 +1138,12 @@
       "@happyvertical/smrt-ui/i18n/catalog": [
         "./packages/smrt-ui/src/i18n/catalog.ts"
       ],
+      "@happyvertical/smrt-ui/i18n/format": [
+        "./packages/smrt-ui/src/i18n/format.ts"
+      ],
+      "@happyvertical/smrt-ui/i18n/server": [
+        "./packages/smrt-ui/src/i18n/server.ts"
+      ],
       "@happyvertical/smrt-ui/layout": [
         "./packages/smrt-ui/src/components/layout/index.ts"
       ],
@@ -1182,6 +1191,9 @@
       ],
       "@happyvertical/smrt-users/app-contract": [
         "./packages/users/src/app-contract.ts"
+      ],
+      "@happyvertical/smrt-users/i18n/catalog": [
+        "./packages/users/src/i18n/catalog.ts"
       ],
       "@happyvertical/smrt-users/operator": [
         "./packages/users/src/operator.ts"

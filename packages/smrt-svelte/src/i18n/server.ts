@@ -22,34 +22,23 @@ import {
   resolveLanguageString,
 } from '@happyvertical/smrt-languages';
 import {
-  getRegisteredDefaults,
-  type I18nSnapshot,
-} from '@happyvertical/smrt-ui/i18n';
-import {
   type ApplicationMessageCatalog,
   assembleApplicationCatalog,
+  messageCatalog as uiCatalog,
 } from '@happyvertical/smrt-ui/i18n/catalog';
-// Side-effect: register ALL of smrt-svelte's own UI catalogs (ui.*) so they are
-// in every snapshot even when a consumer imports only `buildI18nSnapshot` from
-// this subpath and never the components themselves. Add any new smrt-svelte
-// catalog here so its keys are server-resolvable. The smrt-ui i18n barrel
-// registers the leaf's own primitive catalogs (`strings.ts` + `strings.ui.ts`).
-import '@happyvertical/smrt-ui/i18n';
-import './strings.forms.js';
-import './strings.onboarding.js';
-import './strings.board.js';
-import './strings.sortable.js';
-import './strings.audit.js';
-import './strings.notifications.js';
-import './strings.import-export.js';
-import './strings.workspace.js';
-import './strings.screens.js';
-import './strings.palette.js';
-import './strings.overview.js';
-import './strings.settings.js';
-import './strings.connect-ai.js';
-import './strings.browser-ai.js';
-import '../mcp-apps/strings.js';
+import {
+  getRegisteredDefaults,
+  type I18nSnapshot,
+} from '@happyvertical/smrt-ui/i18n/server';
+import { messageCatalog as shellCatalog } from './catalog.js';
+
+// Legacy calls still receive every shipped English default, without importing
+// browser barrels or Svelte components into Node's module loader.
+const shippedEnglish = Object.fromEntries(
+  assembleApplicationCatalog([uiCatalog, shellCatalog])
+    .messages.filter((message) => message.locale === 'en')
+    .map(({ key, template }) => [key, template]),
+);
 
 export interface BuildI18nSnapshotOptions {
   /** Target locale (BCP-47-ish, e.g. `fr-CA`). */
@@ -112,7 +101,13 @@ export async function buildI18nSnapshot(
   // resolver's code layer can serve them. Idempotent — skip keys already
   // registered (a different template for the same key would have thrown at
   // `defineMessages` time).
-  const defaults = getRegisteredDefaults();
+  const defaults = { ...shippedEnglish };
+  for (const [key, template] of Object.entries(getRegisteredDefaults())) {
+    if (defaults[key] !== undefined && defaults[key] !== template) {
+      throw new Error(`Conflicting registered message default: ${key}`);
+    }
+    defaults[key] = template;
+  }
   for (const [key, template] of Object.entries(defaults)) {
     if (!LanguageRegistry.has(key, 'en')) {
       defineLanguageString({ key, locale: 'en', template });

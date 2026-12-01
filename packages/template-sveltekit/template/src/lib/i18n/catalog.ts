@@ -4,12 +4,14 @@ import { messageCatalog as shell } from '@happyvertical/smrt-svelte/i18n/catalog
 import { messageCatalog as inference } from '@happyvertical/smrt-inference/i18n/catalog';
 import { messageCatalog as prompts } from '@happyvertical/smrt-prompts/i18n/catalog';
 import { messageCatalog as languages } from '@happyvertical/smrt-languages/i18n/catalog';
+import { messageCatalog as users } from '@happyvertical/smrt-users/i18n/catalog';
 import { english, spanish } from './messages.catalog';
 import { shellSpanish } from './shell-spanish';
 
 export const applicationCatalogs = [
   ui,
   languages,
+  users,
   inference,
   prompts,
   shell,

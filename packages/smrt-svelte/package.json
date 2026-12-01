@@ -224,7 +224,7 @@
     "agents"
   ],
   "scripts": {
-    "build": "svelte-package -i src --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
+    "build": "svelte-package -i src --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist && node scripts/check-node-i18n.mjs",
     "dev": "svelte-package -i src --watch",
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.typecheck.json",
     "prepack": "node ../../scripts/prepack-package.js",

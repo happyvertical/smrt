@@ -21,7 +21,7 @@
 </script>
 
 <svelte:head>
-  <title>{t(M['app.nav.settings'])} · s-m-r-t app</title>
+  <title>{t(M['app.settings.title'], { application: 's-m-r-t app' })}</title>
 </svelte:head>
 
 <!-- The section menu; each section is its own page under /settings. -->

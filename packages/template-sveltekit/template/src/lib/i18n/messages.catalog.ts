@@ -1,5 +1,6 @@
 /** Pure starter defaults: safe to inventory without a Svelte loader. */
 export const english = {
+  'app.settings.title': 'Settings · {application}',
   'app.settings.languageSaveFailed': 'Unable to save language settings.',
   'app.settings.allWorkspaces': 'All workspaces',
   'app.settings.thisWorkspace': 'This workspace',
@@ -18,6 +19,7 @@ export const english = {
   'app.settings.languagesDescription': 'Manage languages and interface translations.',
 };
 export const spanish: Record<keyof typeof english, string> = {
+  'app.settings.title': 'Configuración · {application}',
   'app.settings.languageSaveFailed': 'No se ha podido guardar la configuración de idiomas.',
   'app.settings.allWorkspaces': 'Todos los espacios de trabajo',
   'app.settings.thisWorkspace': 'Este espacio de trabajo',
