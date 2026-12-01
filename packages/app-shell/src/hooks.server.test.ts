@@ -39,6 +39,7 @@ vi.mock('$lib/server/method-code', () => ({
 }));
 vi.mock('$lib/server/method-runner', () => ({
   installMethodRunner: vi.fn(async () => undefined),
+  drainMethodRunner: vi.fn(async () => 0),
 }));
 vi.mock('$lib/server/hosted-provisioning', () => ({
   installHostedProvisioning: mocks.provisioning,
