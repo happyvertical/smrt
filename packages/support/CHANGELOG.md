@@ -1,5 +1,20 @@
 # @happyvertical/smrt-support
 
+## 0.74.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.5
+  - @happyvertical/smrt-chat@0.74.5
+  - @happyvertical/smrt-jobs@0.74.5
+  - @happyvertical/smrt-messages@0.74.5
+  - @happyvertical/smrt-projects@0.74.5
+  - @happyvertical/smrt-tenancy@0.74.5
+  - @happyvertical/smrt-timesheets@0.74.5
+  - @happyvertical/smrt-users@0.74.5
+  - @happyvertical/smrt-ui@0.74.5
+
 ## 0.74.4
 
 ### Patch Changes

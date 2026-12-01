@@ -1,5 +1,19 @@
 # @happyvertical/smrt-core
 
+## 0.74.5
+
+### Patch Changes
+
+- ### Features
+  
+  - add bounded credential delegation authority (#5799) (users)
+  - method runner — supervisor and single-use sandbox child (#5782) (app-shell)
+  - method executor seam, bounded results, no hosted fallback (#5783) (app-shell)
+  - support, error reporting and analytics kit (#5785) (product-kit)
+- @happyvertical/smrt-config@0.74.5
+  - @happyvertical/smrt-scanner@0.74.5
+  - @happyvertical/smrt-types@0.74.5
+
 ## 0.74.4
 
 ### Patch Changes
