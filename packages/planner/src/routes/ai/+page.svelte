@@ -1,6 +1,6 @@
 <script lang="ts">
-import AiModelsPage from '$lib/components/AiModelsPage.svelte';
-import { appHref } from '$lib/planner/app.svelte.ts';
+import AiModelsPage from '#lib/components/AiModelsPage.svelte';
+import { appHref } from '#lib/planner/app.svelte.ts';
 </script>
 
 <svelte:head>

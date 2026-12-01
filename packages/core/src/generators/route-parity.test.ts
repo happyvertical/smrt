@@ -46,7 +46,7 @@ import {
 import { configureRouteLimits } from './route-limits.js';
 
 // The routes import the app's own modules by names that are not packages
-// (`$lib/...`, the models' package). They are answered by the temporary
+// (`#lib/...`, the models' package). They are answered by the temporary
 // project the fixture scans and generates; core and SvelteKit are packages in
 // that project (see the harness).
 const projectModule = async (file: string) =>
@@ -54,8 +54,8 @@ const projectModule = async (file: string) =>
     await import('../__tests__/fixtures/route-parity-harness.js')
   ).importFromProject(file);
 vi.mock('@fixture/parity-app', () => projectModule('src/objects.ts'));
-vi.mock('$lib/server/smrt', () => projectModule('src/lib/server/smrt.ts'));
-vi.mock('$lib/server/smrt-register', () =>
+vi.mock('#lib/server/smrt.js', () => projectModule('src/lib/server/smrt.ts'));
+vi.mock('#lib/server/smrt-register.js', () =>
   projectModule('src/lib/server/smrt-register.ts'),
 );
 

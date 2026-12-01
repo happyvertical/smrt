@@ -19,7 +19,7 @@ import {
   ObjectRegistry,
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface RecordedScope {

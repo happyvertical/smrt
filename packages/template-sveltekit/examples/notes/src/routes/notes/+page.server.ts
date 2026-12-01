@@ -1,8 +1,8 @@
 import { assertOperationPermission } from '@happyvertical/smrt-users';
 import { fail } from '@sveltejs/kit';
 
-import type { Note } from '$lib/objects/Note';
-import { runtime } from '$lib/server/smrt';
+import type { Note } from '#lib/objects/Note.js';
+import { runtime } from '#lib/server/smrt.js';
 import type { Actions, PageServerLoad } from './$types';
 
 const READ_PERMISSION = 'notes.read';

@@ -20,10 +20,10 @@ import {
 } from '@happyvertical/smrt-core/schema/utils';
 import { createSessionHandler } from '@happyvertical/smrt-users/sveltekit';
 import { getDatabase } from '@happyvertical/sql';
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
-import { seedContents } from '$lib/server/seed-contents';
-import { runtime } from '$lib/server/smrt';
+import { seedContents } from '#lib/server/seed-contents.js';
+import { runtime } from '#lib/server/smrt.js';
 import { workspacePackageRoots } from '../workspace-aliases.js';
 
 const logger = createLogger({ level: 'info' });

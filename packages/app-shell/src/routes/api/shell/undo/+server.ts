@@ -8,9 +8,9 @@
  *    `{ status: 'pending_approval', approvalId, summary, preview }`.
  */
 
-import { isPending, runCommand } from '$lib/server/builder';
-import { guarded, json, ownerOf } from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+import { isPending, runCommand } from '#lib/server/builder.js';
+import { guarded, json, ownerOf } from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

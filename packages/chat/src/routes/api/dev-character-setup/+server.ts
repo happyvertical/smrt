@@ -9,7 +9,7 @@ import {
   photoCutoutSetupPrompt,
 } from '@happyvertical/smrt-images';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { resolveDevAIConfig } from '../dev-ai.js';
 import { isLocalDevCharacterRequest } from '../dev-character-persistence/config.js';
 

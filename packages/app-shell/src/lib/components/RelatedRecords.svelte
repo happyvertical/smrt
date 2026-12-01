@@ -1,7 +1,7 @@
 <script lang="ts">
-import { cellText, indexReferences, orderRows } from '$lib/ui/columns';
-import { recordLabel, singularLabel } from '$lib/ui/fields';
-import { modelHref } from '$lib/ui/menu';
+import { cellText, indexReferences, orderRows } from '#lib/ui/columns.js';
+import { recordLabel, singularLabel } from '#lib/ui/fields.js';
+import { modelHref } from '#lib/ui/menu.js';
 import {
   arrangeTabs,
   countLabel,
@@ -11,8 +11,8 @@ import {
   type RelatedData,
   relatedColumns,
   reverseRelations,
-} from '$lib/ui/related';
-import type { Description, RecordRow } from '$lib/ui/types';
+} from '#lib/ui/related.js';
+import type { Description, RecordRow } from '#lib/ui/types.js';
 
 interface Props {
   /** The model of the record being shown. */

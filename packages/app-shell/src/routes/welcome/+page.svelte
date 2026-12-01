@@ -2,15 +2,15 @@
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
 import { tick } from 'svelte';
-import { goto, invalidateAll } from '$app/navigation';
-import { page } from '$app/state';
-import ConnectAi from '$lib/components/ConnectAi.svelte';
-import { ASSISTANT_OPEN_EVENT } from '$lib/ui/layout';
+import ConnectAi from '#lib/components/ConnectAi.svelte';
+import { ASSISTANT_OPEN_EVENT } from '#lib/ui/layout.js';
 import {
   completeFresh,
   OnboardingError,
   skipOnboarding,
-} from '$lib/ui/onboarding-client';
+} from '#lib/ui/onboarding-client.js';
+import { goto, invalidateAll } from '$app/navigation';
+import { page } from '$app/state';
 
 // Hosted (cloud): your own API key only, and no spreadsheet start (the
 // desktop's workbook import is refused there).

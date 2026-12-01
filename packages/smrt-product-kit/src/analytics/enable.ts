@@ -86,7 +86,7 @@ const NOOP: KitAnalytics = {
  *   import { afterNavigate } from '$app/navigation';
  *   import { page } from '$app/state';
  *   import { env } from '$env/dynamic/public';
- *   import { dev } from '$app/environment';
+ *   import { dev } from '$app/env';
  *   import { enableAnalytics } from '@happyvertical/smrt-product-kit/analytics';
  *   enableAnalytics({ env, afterNavigate, routeId: () => page.route.id, development: dev });
  * </script>

@@ -491,15 +491,18 @@ export const initCommands: Record<string, CLICommand> = {
         console.log('   Run your package manager install command.\n');
       }
 
-      console.log('2. Update your vite.config.ts to add smrtPlugin:');
+      console.log(
+        '2. Update your SvelteKit 3 vite.config.ts to add smrtPlugin:',
+      );
       console.log(`
+   import adapter from '@sveltejs/adapter-node';
    import { sveltekit } from '@sveltejs/kit/vite';
    import { smrtPlugin } from '@happyvertical/smrt-core/vite-plugin';
    import { defineConfig } from 'vite';
 
    export default defineConfig({
      plugins: [
-       sveltekit(),
+       sveltekit({ adapter: adapter() }),
        smrtPlugin({
          include: ['src/lib/objects/**/*.ts'],
          exclude: ['**/*.test.ts'],

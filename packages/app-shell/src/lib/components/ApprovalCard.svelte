@@ -6,14 +6,14 @@ import {
   describeApproval,
   failureText,
   statusLabel,
-} from '$lib/ui/approvals';
+} from '#lib/ui/approvals.js';
 import {
   authorName,
   fullTime,
   type OwnerProfile,
   timeAgo,
-} from '$lib/ui/format';
-import type { ApprovalView } from '$lib/ui/types';
+} from '#lib/ui/format.js';
+import type { ApprovalView } from '#lib/ui/types.js';
 
 interface Props {
   approval: ApprovalView;

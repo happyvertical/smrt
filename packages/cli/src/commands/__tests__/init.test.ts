@@ -64,7 +64,7 @@ describe('init command', () => {
   it('scaffolds SMRT files for a SvelteKit project', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
 
     await init([], { database: 'sqlite' });
@@ -98,7 +98,7 @@ describe('init command', () => {
   it('uses the postgres database type and url when requested', async () => {
     writePackageJson({
       name: 'demo',
-      dependencies: { '@sveltejs/kit': '^2.0.0' },
+      dependencies: { '@sveltejs/kit': '^3.4.1' },
     });
 
     await init([], { database: 'postgres' });
@@ -113,7 +113,7 @@ describe('init command', () => {
   it('skips the example object when skipExample is set', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
 
     await init([], { database: 'sqlite', skipExample: true });
@@ -136,7 +136,7 @@ describe('init command', () => {
   it('appends SMRT patterns to an existing gitignore', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
     writeFileSync(join(tempDir, '.gitignore'), 'node_modules\n', 'utf-8');
 
@@ -150,7 +150,7 @@ describe('init command', () => {
   it('does not duplicate gitignore patterns on re-run', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
     writeFileSync(
       join(tempDir, '.gitignore'),
@@ -168,7 +168,7 @@ describe('init command', () => {
   it('skips existing files unless force is passed', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
     writeFileSync(join(tempDir, 'smrt.config.ts'), 'EXISTING', 'utf-8');
 
@@ -222,7 +222,7 @@ describe('init command', () => {
     writePackageJson({
       name: 'demo',
       devDependencies: {
-        '@sveltejs/kit': '^2.0.0',
+        '@sveltejs/kit': '^3.4.1',
         '@happyvertical/smrt-core': '^1.0.0',
         '@happyvertical/smrt-cli': '^1.0.0',
       },
@@ -262,7 +262,7 @@ describe('init command', () => {
         '@modelcontextprotocol/server': '^3.0.0',
       },
       devDependencies: {
-        '@sveltejs/kit': '^2.0.0',
+        '@sveltejs/kit': '^3.4.1',
         '@happyvertical/smrt-core': '^1.0.0',
         '@happyvertical/smrt-config': '^1.0.0',
         '@modelcontextprotocol/server': '^3.0.0',
@@ -281,7 +281,7 @@ describe('init command', () => {
       '@modelcontextprotocol/server': '^3.0.0',
     });
     expect(packageJson.devDependencies).toEqual({
-      '@sveltejs/kit': '^2.0.0',
+      '@sveltejs/kit': '^3.4.1',
       '@happyvertical/smrt-cli': '^1.0.0',
     });
     const printed = logSpy.mock.calls.map((c) => c[0]).join('\n');
@@ -297,7 +297,7 @@ describe('init command', () => {
         '@modelcontextprotocol/server': '^3.0.0',
       },
       devDependencies: {
-        '@sveltejs/kit': '^2.0.0',
+        '@sveltejs/kit': '^3.4.1',
         '@happyvertical/smrt-cli': '^1.0.0',
       },
     };
@@ -312,7 +312,7 @@ describe('init command', () => {
   });
 
   it('refreshes agent docs at the project after writing (#4878)', async () => {
-    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^2' } });
+    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^3' } });
     const refresh = vi
       .spyOn(scaffoldAgentDocs, 'refresh')
       .mockResolvedValue({ status: 'written', root: tempDir, warnings: [] });
@@ -326,7 +326,7 @@ describe('init command', () => {
   });
 
   it('a throwing refresh does not fail init', async () => {
-    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^2' } });
+    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^3' } });
     vi.spyOn(scaffoldAgentDocs, 'refresh').mockRejectedValue(new Error('boom'));
     const exit = vi.spyOn(process, 'exit');
     await init([], { database: 'sqlite' });
@@ -358,7 +358,7 @@ describe('init src/lib/server/smrt.ts (#3446)', () => {
       join(projectDir, 'package.json'),
       JSON.stringify({
         name: 'demo',
-        devDependencies: { '@sveltejs/kit': '^2.0.0' },
+        devDependencies: { '@sveltejs/kit': '^3.4.1' },
       }),
     );
   });

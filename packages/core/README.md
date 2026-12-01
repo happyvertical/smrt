@@ -398,7 +398,7 @@ your application uses a different route root.
 
 Generated routes do not need a hand-written `getCollection`. Each route embeds
 a prelude that imports the generated `smrt-register` module and the app's
-config module (`svelteKit.configPath`/`configFileName`, `$lib/server/smrt` by
+config module (`svelteKit.configPath`/`configFileName`, `#lib/server/smrt.js` by
 default), then resolves collections through that module's exported `runtime`
 (`createSmrtSvelteKitRuntime()` from `@happyvertical/smrt-app-runtime/sveltekit`,
 whose `getCollection()` is request-scoped). A `getCollection`/`getSmrtConfig`

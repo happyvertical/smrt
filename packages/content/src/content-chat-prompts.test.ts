@@ -34,7 +34,7 @@ vi.mock('@happyvertical/ai', () => ({
   getAI: (...args: any[]) => getAIMock(...args),
 }));
 
-vi.mock('$lib/server/smrt', () => {
+vi.mock('#lib/server/smrt.js', () => {
   return {
     runtime: {
       getCollection: async () => {

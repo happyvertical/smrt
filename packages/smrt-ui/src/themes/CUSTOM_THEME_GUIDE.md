@@ -90,13 +90,13 @@ export { brandTheme } from './brand.js';
 <!-- src/routes/+layout.svelte -->
 <script>
   // Import to register the theme
-  import '$lib/themes';
+  import '#lib/themes/index.js';
   
   // Import base CSS
   import '@happyvertical/smrt-ui/themes/styles/all.css';
   
   // Your custom theme CSS (optional overrides)
-  import '$lib/themes/brand.css';
+  import '#lib/themes/brand.css';
   
   import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
 </script>
@@ -299,8 +299,8 @@ npm install ./packages/my-brand-theme
   import { getThemeContext, ThemeSwitcher } from '@happyvertical/smrt-ui/themes';
   
   // Import your custom themes to register them
-  import '$lib/themes/brand';
-  import '$lib/themes/corporate';
+  import '#lib/themes/brand.js';
+  import '#lib/themes/corporate.js';
   
   const theme = getThemeContext();
   

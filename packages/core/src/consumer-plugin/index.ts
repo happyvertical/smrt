@@ -383,7 +383,7 @@ export interface SmrtConsumerOptions {
   generateTypes?: boolean;
   /** Output directory for generated types */
   typesDir?: string;
-  /** Project root path (defaults to the current working directory) */
+  /** Project root path (defaults to Vite root, then the current working directory). */
   projectRoot?: string;
   /**
    * Reuse an immutable, verified aggregated manifest instead of discovering
@@ -789,11 +789,11 @@ export function smrtConsumer(
     packages = [],
     generateTypes = true,
     typesDir = 'src/types/smrt-generated',
-    projectRoot = process.cwd(),
     generationSnapshot,
     disableScanning = false,
     kebabRoutes = false,
   } = options;
+  let projectRoot = options.projectRoot ?? process.cwd();
   const consumerSvelteKit = consumerRouteOptions(options.svelteKit);
   // Hosted routes, the generated client, and web tool definitions must expose
   // the same custom-action URLs. Nested consumer SvelteKit hosting owns this
@@ -1058,6 +1058,9 @@ export function smrtConsumer(
     config: {
       order: 'pre',
       async handler(userConfig, env) {
+        projectRoot =
+          options.projectRoot ??
+          path.resolve(process.cwd(), userConfig.root ?? '.');
         const routeLifecycle = env ?? userConfig;
         routeLifecycleConfig = routeLifecycle;
         const consumerPackages = await resolveConsumerPackages();

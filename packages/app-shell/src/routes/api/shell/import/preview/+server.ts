@@ -5,13 +5,13 @@
  * resolved only for returned links. Query input never names engine identifiers.
  */
 
-import { getDraftSlot, hostFor } from '$lib/server/host';
-import { guarded, HttpError, json, ownerOf } from '$lib/server/http';
-import { shellImports } from '$lib/server/import-runtime';
-import { principalFor } from '$lib/server/owner';
-import { recordLabel } from '$lib/ui/fields';
-import { IMPORT_PREVIEW_MAX, IMPORT_PREVIEW_ROWS } from '$lib/ui/import';
-import type { RecordRow } from '$lib/ui/types';
+import { getDraftSlot, hostFor } from '#lib/server/host.js';
+import { guarded, HttpError, json, ownerOf } from '#lib/server/http.js';
+import { shellImports } from '#lib/server/import-runtime.js';
+import { principalFor } from '#lib/server/owner.js';
+import { recordLabel } from '#lib/ui/fields.js';
+import { IMPORT_PREVIEW_MAX, IMPORT_PREVIEW_ROWS } from '#lib/ui/import.js';
+import type { RecordRow } from '#lib/ui/types.js';
 import {
   WORKBOOK_LOOKUP,
   WORKBOOK_ROW,

@@ -18,9 +18,9 @@ SvelteKit session locals populated by `createSessionHandler`
 ```ts
 // src/routes/api/mcp/+server.ts
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { Item } from '$lib/objects/Item';
+import { Item } from '#lib/objects/Item.js';
 // The app's `createSmrtSvelteKitRuntime()` (@happyvertical/smrt-app-runtime/sveltekit).
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 export const POST = mountMcpAppRoute({
   runtime,
@@ -245,7 +245,7 @@ agents and an ordered agent-ready app checklist.
 ```ts
 // src/lib/server/mcp.ts
 import { createMcpAppServer, McpAccessError } from '@happyvertical/smrt-app-mcp';
-import { adminResources } from '$lib/admin/resources';
+import { adminResources } from '#lib/admin/resources.js';
 import { getDbConfig } from './db';
 
 export const mcpServer = createMcpAppServer({
@@ -439,7 +439,7 @@ loads a resource nor grants an application permission.
 ```ts
 // src/routes/api/mcp/+server.ts
 import { mountMcpRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { mcpServer } from '$lib/server/mcp';
+import { mcpServer } from '#lib/server/mcp.js';
 export const POST = mountMcpRoute(mcpServer);
 ```
 
@@ -505,14 +505,14 @@ agent user) gets the same live-role-filtered list and the same refusals.
 ```ts
 // src/routes/api/mcp/tools/+server.ts
 import { mountMcpToolsRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { mcpServer } from '$lib/server/mcp';
+import { mcpServer } from '#lib/server/mcp.js';
 export const GET = mountMcpToolsRoute(mcpServer);
 ```
 
 ```ts
 // src/routes/api/mcp/call/+server.ts
 import { mountMcpCallRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { mcpServer } from '$lib/server/mcp';
+import { mcpServer } from '#lib/server/mcp.js';
 export const POST = mountMcpCallRoute(mcpServer);
 ```
 

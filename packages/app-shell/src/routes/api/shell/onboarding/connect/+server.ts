@@ -4,7 +4,7 @@
  * CLI already on this computer; when signed out it starts the CLI's OWN
  * sign-in. Owner only.
  */
-import { onboardingRoutes } from '$lib/server/onboarding';
+import { onboardingRoutes } from '#lib/server/onboarding.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = (event) =>

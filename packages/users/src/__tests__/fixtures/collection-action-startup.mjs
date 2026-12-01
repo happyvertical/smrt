@@ -26,7 +26,7 @@ try {
   mkdirSync(join(root, 'src/lib/server'), { recursive: true });
   mkdirSync(join(root, 'node_modules/@happyvertical'), { recursive: true });
   for (const [name, path] of [['smrt-core', coreRoot], ['smrt-tenancy', tenancyRoot]]) symlinkSync(path, join(root, 'node_modules/@happyvertical', name));
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'startup4171', type: 'module' }));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'startup4171', type: 'module', imports: { '#lib/*': './src/lib/*' } }));
   const source = (name, code) => { const path = join(root, 'src/lib/objects', `${name}.ts`); writeFileSync(path, code); return path; };
   const modelFile = source('DomainBoot4171', `import {SmrtObject,smrt} from '${core}'; export class DomainBoot4171 extends SmrtObject { static inspect(){ return {receiver:this.name}; } } smrt({packageName:'${pkg}',tableName:'domain_boot4171',collection:'domainboot4171',api:${modelVisible ? "{include:['inspect'],principalContext:true}" : 'false'},cli:${modelVisible ? "{include:['inspect']}" : 'false'},mcp:false})(DomainBoot4171);`);
   // Deliberately undecorated: the inherited domain behavior must survive without
@@ -50,7 +50,7 @@ try {
   assert.equal(ObjectRegistry.getClass(`${pkg}:FacadeBoot4171`), undefined, 'no preregistration may hide startup failures');
   const kit = join(root, 'kit.ts');
   writeFileSync(kit, `export function error(status,message){throw Object.assign(new Error(message),{status});} export function json(value,init={}){return new Response(JSON.stringify(value),init);}`);
-  const bundle = async (entryFile, name) => { const outfile = join(root, name); await build({ entryPoints: [entryFile], outfile, bundle: true, platform: 'node', format: 'esm', packages: 'external', external: [core, tenancy], plugins: [{ name: 'fixture-aliases', setup(builder) { builder.onResolve({ filter: /^@sveltejs\/kit$/ }, () => ({ path: kit })); builder.onResolve({ filter: /^\$lib\/server\/smrt(-register)?$/ }, ({ path }) => ({ path: join(root, 'src/lib/server', `${path.slice(12)}.ts`) })); } }] }); return await import(pathToFileURL(outfile).href); };
+  const bundle = async (entryFile, name) => { const outfile = join(root, name); await build({ entryPoints: [entryFile], outfile, bundle: true, platform: 'node', format: 'esm', packages: 'external', external: [core, tenancy], plugins: [{ name: 'fixture-aliases', setup(builder) { builder.onResolve({ filter: /^@sveltejs\/kit$/ }, () => ({ path: kit })); builder.onResolve({ filter: /^#lib\/server\/smrt(-register)?\.js$/ }, ({ path }) => ({ path: join(root, 'src/lib/server', path.slice(12).replace(/\.js$/, '.ts')) })); } }] }); return await import(pathToFileURL(outfile).href); };
   await bundle(join(root, 'src/lib/server/smrt-register.ts'), 'startup.mjs');
   assert.equal(ObjectRegistry.isCollectionClass(`${pkg}:FacadeBoot4171`), true);
   actual = await ObjectRegistry.getCollection(`${pkg}:DomainBoot4171`, { db: { type: 'sqlite', url: ':memory:' } });

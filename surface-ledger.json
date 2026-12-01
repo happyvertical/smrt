@@ -2563,6 +2563,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./app/settings-sections",
+    "issue": 5038,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./app",
+      "@happyvertical/smrt-svelte#./workspace"
+    ],
+    "reason": "Kit 3 loads src/params.ts in native Node during production builds. The existing app/workspace component barrels load .svelte files and cannot serve this boundary. This subpath exposes the existing canonical settings list, predicate and type directly from their owning pure module without copying rules or loading UI components."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./board",
     "grandfathered": true
   },

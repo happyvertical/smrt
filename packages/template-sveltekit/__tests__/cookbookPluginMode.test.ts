@@ -824,8 +824,10 @@ it.each([
     {
       fetch: async (input, init) => {
         const url = new URL(String(input), origin);
-        const e = event(url.pathname + url.search);
-        e.request = new Request(url, init);
+        const e: RequestEvent = {
+          ...event(url.pathname + url.search),
+          request: new Request(url, init),
+        };
         return host!.handle({ event: e, resolve: (e) => rest(e.request) });
       },
     },

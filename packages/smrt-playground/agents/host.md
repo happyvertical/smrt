@@ -15,9 +15,9 @@ Paths are relative to `host/`.
 - `src/routes/+page.svelte` — the single route; renders `PlaygroundHost` from the
   parent package against every discovered `./playground` module
 - `src/app.html` — SvelteKit document shell
-- `svelte.config.js` — `adapter-static` with `strict: false`, because the
+- `vite.config.ts` — wires the parent package's playground Vite plugin and
+  passes `adapter-static` with `strict: false` to `sveltekit({...})`, because
   playground routes are discovered at build time rather than prerendered
-- `vite.config.ts` — wires the parent package's playground vite plugin
 - `src/routes/theme-gallery/+page.svelte` — theme identity page (`?theme=&scheme=`); `e2e/theme-gallery.spec.ts` holds its visual baselines
 - `e2e/shared-playground.spec.ts` — asserts the host boots and that no page or
   console errors surface from any discovered playground entry

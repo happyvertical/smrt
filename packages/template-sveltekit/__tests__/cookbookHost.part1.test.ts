@@ -151,11 +151,14 @@ async function turn(
 ) {
   const controller = new AbortController();
   const pending = (async () => {
-    const e = event(`/api/assistant/threads/${id}/messages`, 'POST', {
+    const original = event(`/api/assistant/threads/${id}/messages`, 'POST', {
       content,
       clientRequestId: randomUUID(),
     });
-    e.request = new Request(e.request, { signal: controller.signal });
+    const e: RequestEvent = {
+      ...original,
+      request: new Request(original.request, { signal: controller.signal }),
+    };
     const r = await request(e, host.assistant.handle);
     expect(r.status, JSON.stringify(errors)).toBe(200);
     const events: Array<Record<string, unknown>> = [];

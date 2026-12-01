@@ -2,12 +2,12 @@
 import { renderAssistantMarkdown } from '@happyvertical/smrt-chat/svelte';
 import { ReportResult } from '@happyvertical/smrt-reports/svelte';
 import { onDestroy, onMount, tick, untrack } from 'svelte';
-import ApprovalCard from '$lib/components/ApprovalCard.svelte';
-import { planReplyBlock, plural } from '$lib/ui/changes';
-import type { OwnerProfile } from '$lib/ui/format';
-import { ASSISTANT_STATUS_EVENT } from '$lib/ui/layout';
-import { keyColumns, reportCell, reportCellHref } from '$lib/ui/reports';
-import type { ApprovalView, ChangesState } from '$lib/ui/types';
+import ApprovalCard from '#lib/components/ApprovalCard.svelte';
+import { planReplyBlock, plural } from '#lib/ui/changes.js';
+import type { OwnerProfile } from '#lib/ui/format.js';
+import { ASSISTANT_STATUS_EVENT } from '#lib/ui/layout.js';
+import { keyColumns, reportCell, reportCellHref } from '#lib/ui/reports.js';
+import type { ApprovalView, ChangesState } from '#lib/ui/types.js';
 import {
   AssistantRequestError,
   answerApproval,

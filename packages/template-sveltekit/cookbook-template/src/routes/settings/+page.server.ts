@@ -1,6 +1,6 @@
 import type { AssistantApprovalView } from '@happyvertical/smrt-chat/assistant-turn';
 import { redirect } from '@sveltejs/kit';
-import { host } from '$lib/server/smrt';
+import { host } from '#lib/server/smrt.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

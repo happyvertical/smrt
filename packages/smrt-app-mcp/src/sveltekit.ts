@@ -9,8 +9,8 @@
  * ```ts
  * // src/routes/api/mcp/+server.ts — one call with the app defaults
  * import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { Item } from '$lib/objects/Item';
- * import { runtime } from '$lib/server/smrt';
+ * import { Item } from '#lib/objects/Item.js';
+ * import { runtime } from '#lib/server/smrt.js';
  * export const POST = mountMcpAppRoute({
  *   runtime,
  *   models: [Item],
@@ -23,7 +23,7 @@
  * ```ts
  * // src/routes/api/mcp/+server.ts — a custom server core
  * import { mountMcpRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { mcpServer } from '$lib/server/mcp';
+ * import { mcpServer } from '#lib/server/mcp.js';
  * export const POST = mountMcpRoute(mcpServer);
  * ```
  */
@@ -842,8 +842,8 @@ export type McpAppSvelteKitHandler = McpSvelteKitHandler & {
  * ```ts
  * // src/routes/api/mcp/+server.ts
  * import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { Item } from '$lib/objects/Item';
- * import { runtime } from '$lib/server/smrt';
+ * import { Item } from '#lib/objects/Item.js';
+ * import { runtime } from '#lib/server/smrt.js';
  *
  * export const POST = mountMcpAppRoute({
  *   runtime,
@@ -937,7 +937,7 @@ export interface MountMcpProtectedResourceMetadataRouteOptions {
  * ```ts
  * // src/routes/.well-known/oauth-protected-resource/api/mcp/+server.ts
  * import { mountMcpProtectedResourceMetadataRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { runtime } from '$lib/server/smrt';
+ * import { runtime } from '#lib/server/smrt.js';
  * export const GET = mountMcpProtectedResourceMetadataRoute({ runtime });
  * ```
  */

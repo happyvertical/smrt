@@ -167,12 +167,12 @@ describe('generateResourcesRoute (#2663)', () => {
     expect(content).toContain(
       "import { createResourceListHandler } from '@happyvertical/smrt-users/sveltekit';",
     );
-    expect(content).toContain("import '$lib/server/smrt';");
+    expect(content).toContain("import '#lib/server/smrt.js';");
     // #3416: registration no longer depends on the app's config module.
-    expect(content.indexOf("import '$lib/server/smrt-register';")).toBeLessThan(
-      content.indexOf("import '$lib/server/smrt';"),
-    );
-    expect(content).toContain("import '$lib/server/smrt-register';");
+    expect(
+      content.indexOf("import '#lib/server/smrt-register.js';"),
+    ).toBeLessThan(content.indexOf("import '#lib/server/smrt.js';"));
+    expect(content).toContain("import '#lib/server/smrt-register.js';");
     expect(content).toContain('export const GET = createResourceListHandler({');
     expect(content).toContain('ensureRegistry: async () => {');
   });

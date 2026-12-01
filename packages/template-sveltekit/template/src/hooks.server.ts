@@ -7,11 +7,11 @@
  *
  * Membership-gated tenant switching belongs in an explicit action using
  * `switchSessionTenant()` from `@happyvertical/smrt-users/sveltekit`.
- * Configure the runtime in `$lib/server/smrt`.
+ * Configure the runtime in `#lib/server/smrt`.
  */
 
-import { installInferenceOverrides } from '$lib/server/settings';
-import { runtime } from '$lib/server/smrt';
+import { installInferenceOverrides } from '#lib/server/settings.js';
+import { runtime } from '#lib/server/smrt.js';
 
 export const { handle, init } = runtime;
 

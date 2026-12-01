@@ -1,9 +1,6 @@
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import config from './svelte.config.js';
 
-// CSS checks over sibling source must not start the Vite runtime plugins that
-// generate manifests for application builds.
+// Compiler-only configuration: never load runtime Vite plugins for source checks.
 export default {
-  ...config,
   preprocess: vitePreprocess({ style: { configFile: false } }),
 };

@@ -13,6 +13,7 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createWorkerRegistrationExternal,
+  projectImportAliases,
   projectSourceAliases,
   WORKER_REGISTRATION_PATH,
 } from './worker-registration.js';
@@ -24,7 +25,7 @@ describe('worker registration externals (#3117)', () => {
 
   it('keeps only aliases that point into the project sources', () => {
     const aliases = projectSourceAliases(root, [
-      { find: '$lib', replacement: '/app/src/lib' },
+      { find: '#lib', replacement: '/app/src/lib' },
       {
         find: '@happyvertical/smrt-core',
         replacement: '/repo/core/src/index.ts',
@@ -32,19 +33,49 @@ describe('worker registration externals (#3117)', () => {
       { find: 'dep', replacement: '/app/node_modules/dep/index.js' },
       { find: /^virtual:x$/, replacement: 'virtual:y' },
     ]);
-    expect(aliases.map((alias) => alias.find)).toEqual(['$lib']);
+    expect(aliases.map((alias) => alias.find)).toEqual(['#lib']);
+  });
+
+  it('bundles only local import-map targets and leaves unsupported or external targets alone', () => {
+    const aliases = projectImportAliases(root, {
+      '#lib/*': './src/lib/*',
+      '#entry': './src/entry.ts',
+      '#outside/*': './../outside/*',
+      '#installed': './node_modules/pkg/index.js',
+      '#package': '@happyvertical/smrt-core',
+      '#conditional': { node: './src/node.ts' },
+      '#malformed': null,
+      '#partial/*': './src/lib.ts',
+    });
+    expect(aliases).toHaveLength(2);
+    const external = createWorkerRegistrationExternal(aliases);
+    expect(external('#lib/objects/retention.js')).toBe(false);
+    expect(external('#entry')).toBe(false);
+    for (const name of [
+      '#entry/extra',
+      '#outside/file',
+      '#installed',
+      '#package',
+      '#conditional',
+      '#malformed',
+      '#partial/file',
+    ]) {
+      expect(external(name)).toBe(true);
+    }
+    expect(projectImportAliases(root, null)).toEqual([]);
+    expect(projectImportAliases(root, [])).toEqual([]);
   });
 
   it('bundles project code and Oxc decorator helpers; externalizes packages', () => {
     const external = createWorkerRegistrationExternal([
-      { find: '$lib', replacement: '/app/src/lib' },
+      { find: '#lib', replacement: '/app/src/lib' },
     ]);
     expect(external('./objects/task')).toBe(false);
     expect(external('../../.smrt/register.js')).toBe(false);
     expect(external('/app/src/lib/objects/task.ts')).toBe(false);
     expect(external('\0virtual')).toBe(false);
-    expect(external('$lib/objects/helpers')).toBe(false);
-    expect(external('$libx')).toBe(true);
+    expect(external('#lib/objects/helpers.js')).toBe(false);
+    expect(external('#libx')).toBe(true);
     expect(external('@oxc-project/runtime')).toBe(false);
     expect(external('@oxc-project/runtime/helpers/esm/decorate')).toBe(false);
     expect(external('@happyvertical/smrt-core')).toBe(true);
@@ -82,15 +113,12 @@ describe('SvelteKit build compiles the app registration for workers (#3117)', ()
         name: '@test/worker-app',
         private: true,
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
       }),
     );
     writeFileSync(
-      join(projectRoot, 'svelte.config.js'),
-      'export default {};\n',
-    );
-    writeFileSync(
       join(projectRoot, 'tsconfig.json'),
-      JSON.stringify({ extends: './.svelte-kit/tsconfig.json' }),
+      JSON.stringify({ extends: '$app/tsconfig' }),
     );
     writeFileSync(
       join(projectRoot, 'src/app.html'),
@@ -108,7 +136,7 @@ describe('SvelteKit build compiles the app registration for workers (#3117)', ()
       join(projectRoot, 'src/lib/objects/ShopScheduledTask.ts'),
       [
         "import { SmrtObject, smrt } from '@happyvertical/smrt-core';",
-        "import { RETENTION_DAYS } from '$lib/objects/retention';",
+        "import { RETENTION_DAYS } from '#lib/objects/retention.js';",
         "@smrt({ api: { include: ['list', 'get'] } })",
         'export class ShopScheduledTask extends SmrtObject {',
         "  label = '';",

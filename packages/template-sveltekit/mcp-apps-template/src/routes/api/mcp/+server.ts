@@ -2,8 +2,8 @@ import type { McpWorkflowToolDefinition } from '@happyvertical/smrt-app-mcp';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
 import { openAiDisplayMetadata, withOpenAiEntrypoints } from '@happyvertical/smrt-mcp-openai';
 
-import { Note } from '$lib/objects/Note';
-import { runtime } from '$lib/server/smrt';
+import { Note } from '#lib/objects/Note.js';
+import { runtime } from '#lib/server/smrt.js';
 
 const NOTE_RESOURCE_URI = 'ui://smrt-app/v1/notes.html';
 const noteResourceHtml = `<!doctype html><html lang="en"><head><title>Notes</title></head><body><main tabindex="-1"><h1>Notes</h1><p>Use the host controls to review your authorized notes.</p></main></body></html>`;

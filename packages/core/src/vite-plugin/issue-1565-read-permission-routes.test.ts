@@ -121,7 +121,7 @@ describe('Issue #1565: generated route read permissions', () => {
       serializers: {
         item: {
           exportName: 'serializeProduct',
-          importPath: '$lib/serializers',
+          importPath: '#lib/serializers.js',
         },
       },
     });

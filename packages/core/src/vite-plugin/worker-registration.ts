@@ -21,6 +21,7 @@
  * and `@happyvertical/smrt-core` share one registry.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { importProjectVite } from '../utils/import-project-vite.js';
 import type { SmrtAlias, SmrtResolvedConfig } from './plugin-contract.js';
@@ -43,7 +44,7 @@ function isProjectSource(projectRoot: string, child: string): boolean {
 
 /**
  * The resolved aliases that point at the application's own sources (e.g.
- * SvelteKit's `$lib` → `src/lib`). Aliases that map a package name elsewhere
+ * SvelteKit's `#lib` → `src/lib`). Aliases that map a package name elsewhere
  * are dropped: the compiled registration must import packages exactly as the
  * deployed process resolves them, from `node_modules`.
  */
@@ -57,6 +58,39 @@ export function projectSourceAliases(
       isAbsolute(alias.replacement) &&
       isProjectSource(projectRoot, alias.replacement),
   );
+}
+
+/** Local string import-map targets supported by the standalone worker bundle. */
+export function projectImportAliases(
+  projectRoot: string,
+  imports: unknown,
+): SmrtAlias[] {
+  if (!imports || typeof imports !== 'object' || Array.isArray(imports))
+    return [];
+  const aliases: SmrtAlias[] = [];
+  for (const [specifier, target] of Object.entries(imports)) {
+    if (
+      !specifier.startsWith('#') ||
+      typeof target !== 'string' ||
+      !target.startsWith('./')
+    )
+      continue;
+    const wildcard = specifier.endsWith('/*') && target.endsWith('/*');
+    if ((specifier.includes('*') || target.includes('*')) && !wildcard)
+      continue;
+    const replacement = resolve(
+      projectRoot,
+      wildcard ? target.slice(0, -2) : target,
+    );
+    if (!isProjectSource(projectRoot, replacement)) continue;
+    aliases.push({
+      find: wildcard
+        ? specifier.slice(0, -2)
+        : new RegExp(`^${specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+      replacement,
+    });
+  }
+  return aliases;
 }
 
 function matchesAlias(id: string, alias: SmrtAlias): boolean {
@@ -114,6 +148,15 @@ export async function buildWorkerRegistration(
     projectRoot,
     resolvedConfig.resolve.alias,
   );
+  const packageFile = join(projectRoot, 'package.json');
+  if (existsSync(packageFile)) {
+    aliases.push(
+      ...projectImportAliases(
+        projectRoot,
+        JSON.parse(readFileSync(packageFile, 'utf8')).imports,
+      ),
+    );
+  }
   const { build } = await importProjectVite(projectRoot, 'Worker registration');
   await build({
     configFile: false,

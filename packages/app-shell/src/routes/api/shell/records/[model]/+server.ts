@@ -23,8 +23,8 @@ import {
   guestPreflight,
   runGuestCreate,
   runGuestRead,
-} from '$lib/server/guest-access';
-import { hostFor } from '$lib/server/host';
+} from '#lib/server/guest-access.js';
+import { hostFor } from '#lib/server/host.js';
 import {
   callerOf,
   guarded,
@@ -32,9 +32,9 @@ import {
   json,
   principalOfCaller,
   readJson,
-} from '$lib/server/http';
-import { orderRows } from '$lib/ui/columns';
-import { FILTER_SCAN_LIMIT, matchLink } from '$lib/ui/related';
+} from '#lib/server/http.js';
+import { orderRows } from '#lib/ui/columns.js';
+import { FILTER_SCAN_LIMIT, matchLink } from '#lib/ui/related.js';
 import type { RequestHandler } from './$types';
 
 export const OPTIONS: RequestHandler = (event) => guestPreflight(event);

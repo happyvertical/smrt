@@ -3,7 +3,7 @@
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
   import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
-  import { signOut } from '$lib/sign-out';
+  import { signOut } from '#lib/sign-out.js';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();

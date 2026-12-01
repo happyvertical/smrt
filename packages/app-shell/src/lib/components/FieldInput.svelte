@@ -1,8 +1,8 @@
 <script lang="ts">
-import type { FieldSpec, FormValue } from '$lib/ui/fields';
-import { recordLabel, sortByLabel } from '$lib/ui/fields';
-import { minorToInput } from '$lib/ui/money';
-import type { ModelInfo, RecordRow } from '$lib/ui/types';
+import type { FieldSpec, FormValue } from '#lib/ui/fields.js';
+import { recordLabel, sortByLabel } from '#lib/ui/fields.js';
+import { minorToInput } from '#lib/ui/money.js';
+import type { ModelInfo, RecordRow } from '#lib/ui/types.js';
 
 interface Props {
   id: string;

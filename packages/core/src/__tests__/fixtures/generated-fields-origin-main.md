@@ -200,3 +200,16 @@ route's own qualified model name (`GUEST_QUALIFIED_MODEL`), because a slug is
 admitted for exactly one model. Four digests were replaced by hand
 (`compat_plain` and `compatroots`, collection and `[id]` routes); nothing
 else moved.
+
+### Kit 3 concrete import specifiers (#5038)
+
+Only the five emitted route hashes per case changed: list, item, sync/apply,
+_changes and _events. Their imports move from `$lib/...` to `#lib/....js`, as
+required by Kit 3 and the application package import map. Before updating these
+ten hashes, the current artifacts were independently reversed by replacing
+only quoted `#lib/<path>.js` specifiers with `$lib/<path>`; all twenty hashes
+per case then matched the prior fixture exactly. The manifest, schemas, DDL,
+migration diff, OpenAPI, MCP output, config/registration files, and deployment
+SQL remain unchanged. The permanent test still hashes unmodified output bytes;
+no capture gate or normalization was added. Executable emitted-route policy
+suites and real packed production SSR additionally validate the new imports.

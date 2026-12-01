@@ -54,7 +54,7 @@ CREATE INDEX IF NOT EXISTS content_versions_id_idx ON content_versions (id);
 CREATE UNIQUE INDEX IF NOT EXISTS content_versions_content_id_version_idx ON content_versions (content_id, version);
 `;
 
-vi.mock('$lib/server/smrt', () => {
+vi.mock('#lib/server/smrt.js', () => {
   return {
     // Defined but absent, as in the real module: generated routes probe the
     // deprecated accessors before falling back to `runtime`.
@@ -73,11 +73,11 @@ vi.mock('$lib/server/smrt', () => {
   };
 });
 
-vi.mock('$lib/server/seed-contents', () => ({
+vi.mock('#lib/server/seed-contents.js', () => ({
   seedContents: async () => {},
 }));
 
-vi.mock('$lib/server/seed-images', () => ({
+vi.mock('#lib/server/seed-images.js', () => ({
   seedImages: async () => {},
 }));
 

@@ -5,7 +5,7 @@
  * This file is never imported or executed — `tsc --noEmit` compiling it as
  * part of the package is the whole point: a doc example that does not
  * type-check here means the guide is wrong. Keep every snippet here in sync
- * with the prose. Real apps do not have `$lib`/SvelteKit-generated types
+ * with the prose. Real apps do not have `#lib`/SvelteKit-generated types
  * available to this package, so the two SvelteKit-specific route files are
  * represented with the same `(request: Request) => Promise<Response>` shape
  * SvelteKit's generated `RequestHandler` collapses to for a POST-only route —

@@ -2273,7 +2273,7 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
   it.each([
     ['producer first', ['producer', 'consumer']],
     ['consumer first', ['consumer', 'producer']],
-  ] as const)('keeps default consumer artifacts at launch cwd while revoking stale hosted routes when Vite root differs (%s)', async (_name, order) => {
+  ] as const)('keeps default consumer artifacts at configured Vite root while revoking its stale hosted routes (%s)', async (_name, order) => {
     const launchRoot = process.cwd();
     const viteRoot = join(projectRoot, 'configured-vite-root');
     mkdirSync(join(viteRoot, 'src/lib/objects'), { recursive: true });
@@ -2294,12 +2294,12 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         generateTypes: false,
         svelteKit: { objects: ['@acme/widgets:Widget'] },
       });
-      const initialConfig = { root: projectRoot, plugins: [initialConsumer] };
+      const initialConfig = { root: viteRoot, plugins: [initialConsumer] };
       await runConfigHook(initialConsumer, initialConfig, {
         command: 'build',
         mode: 'test',
       });
-      const staleRoute = join(projectRoot, 'src/routes/api/widgets/+server.ts');
+      const staleRoute = join(viteRoot, 'src/routes/api/widgets/+server.ts');
       expect(existsSync(staleRoute)).toBe(true);
 
       const producer = smrtPlugin({
@@ -2325,7 +2325,7 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         existsSync(join(viteRoot, 'src/routes/api/localwidgets/+server.ts')),
       ).toBe(true);
       expect(
-        existsSync(join(projectRoot, '.smrt/consumer-sveltekit-routes.json')),
+        existsSync(join(viteRoot, '.smrt/consumer-sveltekit-routes.json')),
       ).toBe(false);
     } finally {
       process.chdir(launchRoot);

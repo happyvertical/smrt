@@ -8,8 +8,8 @@ import {
 export default defineConfig({
   plugins: [smrtVitestPlugin({ setupFile: smrtVitestSetupPath })],
   resolve: {
-    // SvelteKit's `$lib`, for the route modules under test.
-    alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) },
+    // SvelteKit's `#lib`, for the route modules under test.
+    alias: { '#lib': fileURLToPath(new URL('./src/lib', import.meta.url)) },
   },
   test: {
     globals: true,

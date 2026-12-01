@@ -148,9 +148,9 @@ describe('SvelteKit config module name reservation', () => {
       join(projectRoot, 'src/routes/api/widgets/+server.ts'),
       'utf-8',
     );
-    expect(route).toContain("import '$lib/server/smrt-register';");
+    expect(route).toContain("import '#lib/server/smrt-register.js';");
     expect(route).toContain(
-      "import * as smrtApplication from '$lib/server/app-smrt';",
+      "import * as smrtApplication from '#lib/server/app-smrt.js';",
     );
   });
 });

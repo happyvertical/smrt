@@ -5,9 +5,9 @@
  * preview }`; 404 nothing waiting.
  */
 
-import { previewChanges } from '$lib/server/changes';
-import { guarded, json, ownerOf } from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+import { previewChanges } from '#lib/server/changes.js';
+import { guarded, json, ownerOf } from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {

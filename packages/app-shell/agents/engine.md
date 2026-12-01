@@ -5,7 +5,7 @@ Runs a person's own smrt app from a versioned JSON definition. The host
 directory; the app itself runs in a worker thread with its own registry and
 `app.db`. Every definition change starts a fresh worker (the registry only
 adds) and swaps it in once it is ready. The engine must not import SvelteKit,
-`$lib`, or anything under `src/lib`.
+`#lib`, or anything under `src/lib`.
 
 ## Rules
 

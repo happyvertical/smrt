@@ -15,7 +15,7 @@ let returnTo: string | null = null;
 let wasEditing = false;
 
 const onSectionPage = () => page.route.id?.startsWith('/s/') === true;
-const plannerPath = $derived(new URL(appHref('/'), page.url).pathname);
+const plannerPath = $derived(new URL(appHref('/'), page.url.href).pathname);
 
 $effect(() => {
   const editing = layout.editing;

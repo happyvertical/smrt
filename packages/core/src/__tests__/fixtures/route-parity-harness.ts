@@ -14,7 +14,7 @@
  * A {@link ParityPrincipal} carries both spellings of one caller, so a test
  * names the caller once. The harness stands in for SvelteKit and the app only
  * at the module boundary: `@sveltejs/kit` (`error`, `json`, `isHttpError`),
- * the `$lib` aliases and the model package are mocked by the test file with
+ * the `#lib` aliases and the model package are mocked by the test file with
  * the factories below; the core the routes import is the real one.
  */
 

@@ -134,7 +134,7 @@ function relativeImportIsModel(specifier, name, fromFile) {
  */
 function isModelSpecifier(specifier, name, file) {
   if (specifier.startsWith('.')) return relativeImportIsModel(specifier, name, file);
-  return /^\$lib\/|^@happyvertical\/smrt-/.test(specifier);
+  return /^(?:\$lib|#lib)\/|^@happyvertical\/smrt-/.test(specifier);
 }
 
 function importsOrDeclares(text, name, file) {

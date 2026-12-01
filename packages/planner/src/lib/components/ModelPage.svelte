@@ -1,6 +1,6 @@
 <script lang="ts">
 import { useShellLayout } from '@happyvertical/smrt-svelte/workspace';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { catalog, getModel } from '../catalog/index.ts';
@@ -88,7 +88,7 @@ interface Crumb {
 }
 const shellCrumb = $derived.by((): Crumb | undefined => {
   const here = page.url.pathname;
-  const path = (href: string) => new URL(href, page.url).pathname;
+  const path = (href: string) => new URL(href, page.url.href).pathname;
   for (const group of shellLayout.applied.groups) {
     const item = group.items.find((i) => path(i.href) === here);
     if (item) {

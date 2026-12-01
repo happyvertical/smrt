@@ -44,7 +44,7 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const LOCAL = resolveApplicationRuntime({ profile: 'local' });

@@ -2,42 +2,42 @@
  * Request foundation from `@happyvertical/smrt-app-runtime/sveltekit`: the
  * fail-closed startup gate (`init`) and the signed session that supplies the
  * owner's identity and tenant context. Configure the runtime in
- * `$lib/server/smrt`. The builder operations' generated REST routes are served
+ * `#lib/server/smrt`. The builder operations' generated REST routes are served
  * by `appsRestHandle` (approval gate, logged errors) after the session is set.
  */
 
 import { sequence } from '@sveltejs/kit/hooks';
-import { building, dev } from '$app/environment';
-import { appsRestHandle } from '$lib/server/apps-rest';
-import { installChangeReview } from '$lib/server/change-review';
-import { registerEmbeddedDrain } from '$lib/server/embed-slot';
-import { closeAllStreams } from '$lib/server/events';
-import { drainShell, shellProfile } from '$lib/server/host';
-import { installHostedInferenceGate } from '$lib/server/hosted-inference';
+import { appsRestHandle } from '#lib/server/apps-rest.js';
+import { installChangeReview } from '#lib/server/change-review.js';
+import { registerEmbeddedDrain } from '#lib/server/embed-slot.js';
+import { closeAllStreams } from '#lib/server/events.js';
+import { drainShell, shellProfile } from '#lib/server/host.js';
+import { installHostedInferenceGate } from '#lib/server/hosted-inference.js';
 import {
   installHostedProvisioning,
   settleHostedProvisioning,
   stopHostedProvisioning,
-} from '$lib/server/hosted-provisioning';
-import { shellImports, stopShellImports } from '$lib/server/import-runtime';
-import { installMethodCodeGate } from '$lib/server/method-code';
+} from '#lib/server/hosted-provisioning.js';
+import { shellImports, stopShellImports } from '#lib/server/import-runtime.js';
+import { installMethodCodeGate } from '#lib/server/method-code.js';
 import {
   drainMethodRunner,
   installMethodRunner,
-} from '$lib/server/method-runner';
+} from '#lib/server/method-runner.js';
 import {
   migrateOnlyRequested,
   runMigrateSchemaCommand,
-} from '$lib/server/migrate-schema';
-import { runOperatorCommand } from '$lib/server/operator';
+} from '#lib/server/migrate-schema.js';
+import { runOperatorCommand } from '#lib/server/operator.js';
 import {
   ensureOwnerHandoff,
   keepOwnerHandoffFresh,
-} from '$lib/server/owner-handoff';
-import { installRequestCapGate } from '$lib/server/request-cap';
-import { createDrain } from '$lib/server/shutdown';
-import { runtime } from '$lib/server/smrt';
-import { storageMeteringHandle } from '$lib/server/storage-metering-handle';
+} from '#lib/server/owner-handoff.js';
+import { installRequestCapGate } from '#lib/server/request-cap.js';
+import { createDrain } from '#lib/server/shutdown.js';
+import { runtime } from '#lib/server/smrt.js';
+import { storageMeteringHandle } from '#lib/server/storage-metering-handle.js';
+import { building, dev } from '$app/env';
 
 export const init = async () => {
   // `smrt-app-shell migrate-schema` (#5767, `build/migrate.js`): the one place
