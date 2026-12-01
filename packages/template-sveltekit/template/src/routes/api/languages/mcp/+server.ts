@@ -9,7 +9,9 @@ import type { RequestHandler } from './$types';
 /** Session-only management endpoint. A bearer must NEVER inherit an accompanying cookie. */
 export const POST: RequestHandler = async (event) => {
   if (event.request.headers.has('authorization')) return new Response(null, { status: 401 });
-  if (!event.locals.sessionId || !principalFromSessionLocals(event)) return new Response(null, { status: 401 });
+  // Adapt SvelteKit's typed Locals interface to the public minimal event shape.
+  const mcpEvent = { request: event.request, url: event.url, locals: { ...event.locals } };
+  if (!event.locals.sessionId || !principalFromSessionLocals(mcpEvent)) return new Response(null, { status: 401 });
   try {
     const execute = languageOperations(event.locals);
     const workflowTools: McpWorkflowToolDefinition[] = languageOperationDefinitions.map((definition) => ({
@@ -49,7 +51,7 @@ export const POST: RequestHandler = async (event) => {
     });
     // No generated model tools. [] permits authenticated discovery; domain authorization
     // still checks every call against the verified session and live application gate.
-    return await mountMcpAppRoute({ runtime, auth: null, models: [], requiredScopes: [], workflowTools, legacy: 'stateless', awaitResponseCompletion: true })(event);
+    return await mountMcpAppRoute({ runtime, auth: null, models: [], requiredScopes: [], workflowTools, legacy: 'stateless', awaitResponseCompletion: true })(mcpEvent);
   } catch (cause) {
     const { status, error } = languageOperationFailure(cause);
     return Response.json({ error }, { status });
