@@ -488,7 +488,8 @@ describe('method runner supervisor', () => {
     );
     const drained = supervisor.drain();
     expect(supervisor.ready).toBe(false);
-    await expect(client.call('{"mode":"echo"}')).rejects.toThrow();
+    // Still listening: no child may find the port free.
+    expect((await client.call('{"mode":"echo"}')).status).toBe(503);
     expect((await running).status).toBe(504);
     await drained;
     expect(stops).toEqual([[0, 'signal']]);
@@ -568,6 +569,9 @@ describe('method runner supervisor', () => {
     );
     expect(launched.length).toBe(s.slots.length);
     for (const slot of s.slots) await slot.stop();
+    // The listener lasts as long as the process, which `onStop` ends.
+    expect(s.server.listening).toBe(true);
+    s.server.close();
   });
 
   it('logs nothing of a body', async () => {
