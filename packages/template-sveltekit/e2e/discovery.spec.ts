@@ -5,6 +5,7 @@
  * cross-profile inventory helpers (#2578), which read the same public
  * generator output the parity snapshots compare. This spec proves that what
  * a real browser receives at runtime equals what those snapshots describe.
+ * The two authored root tools are checked against their explicit contracts.
  */
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -12,13 +13,18 @@ import { join } from 'node:path';
 
 import { expect, test } from './fixtures.js';
 import {
+  LOCALE_PREFERENCE_ANNOTATIONS,
+  LOCALE_PREFERENCE_SCHEMA,
+  LOCALE_PREFERENCE_TOOL_NAME,
+} from './support/localeToolContract.js';
+import {
   type ExpectedInventory,
   resolveExpectedInventory,
 } from './support/parityInventory.js';
 
 test.describe.configure({ mode: 'serial' });
 
-test('registers the bounded domain inventory plus exactly one diagnostic tool', async ({
+test('registers the bounded domain inventory plus one diagnostic and one locale tool', async ({
   referenceApp,
   ownerPage,
 }) => {
@@ -46,8 +52,17 @@ test('registers the bounded domain inventory plus exactly one diagnostic tool', 
     [
       ...expected.exposedDomainToolNames,
       expected.operationalDiagnosticToolName,
+      LOCALE_PREFERENCE_TOOL_NAME,
     ].sort(),
   );
+
+  expect(new Set(names).size).toBe(names.length);
+  const localeTools = live.filter(
+    (entry) => entry.name === LOCALE_PREFERENCE_TOOL_NAME,
+  );
+  expect(localeTools).toHaveLength(1);
+  expect(localeTools[0]!.inputSchema).toEqual(LOCALE_PREFERENCE_SCHEMA);
+  expect(localeTools[0]!.annotations).toEqual(LOCALE_PREFERENCE_ANNOTATIONS);
 
   // Exactly one operational entry, and it is the authenticated read-only
   // diagnostic — not a second, differently-named diagnostic surface.
