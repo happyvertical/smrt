@@ -54,6 +54,7 @@ import {
   MembershipCollection,
   type PasswordPolicyOptions,
   PermissionResolver,
+  type SessionContext,
   SessionService,
   type SessionServiceOptions,
   UserCollection,
@@ -224,6 +225,14 @@ export type SmrtRuntimeSessionOptions = Omit<
 
 /** App-specific options for {@link createSmrtSvelteKitRuntime}. */
 export interface SmrtSvelteKitRuntimeOptions {
+  /** Trusted server policy for hosted application authority. Default deny.
+   * Called only for a validated session and within its persisted permission
+   * ceiling. Tenant roles and request payloads do not supply this policy.
+   */
+  readonly applicationPermissionAuthorizer?: (
+    session: SessionContext,
+    permission: string,
+  ) => boolean | Promise<boolean>;
   /** MCP resource-auth options (see {@link SmrtRuntimeMcpOptions}). */
   readonly mcp?: SmrtRuntimeMcpOptions;
   /**
@@ -591,6 +600,13 @@ export interface SmrtSvelteKitRuntime {
    * close it, and never keep a request-scoped one beyond the request.
    */
   database(): Promise<DatabaseInterface>;
+  /** Installation authority locally; explicit trusted server policy when hosted.
+   * Always restores the session and respects its persisted permission ceiling.
+   */
+  hasApplicationPermission(
+    sessionId: string,
+    permission: string,
+  ): Promise<boolean>;
   /** The local runtime. Rejects outside the `local` profile. */
   localRuntime(): Promise<LocalApplicationRuntime>;
   /**
@@ -1707,6 +1723,35 @@ export function composeSmrtSvelteKitRuntime(
     maxAgeSeconds: options.sessionTtlSeconds ?? DEFAULT_SESSION_TTL_SECONDS,
   });
 
+  const hasApplicationPermission = async (
+    sessionId: string,
+    permission: string,
+  ): Promise<boolean> => {
+    if (!sessionId || !permission) return false;
+    await ready();
+    if ((await resolvedRuntime()).profile === 'local') {
+      return (await localRuntime()).hasApplicationPermission(
+        sessionId,
+        permission,
+      );
+    }
+    const authorizer = options.applicationPermissionAuthorizer;
+    if (!authorizer) return false;
+    return withSystemContext(async () => {
+      const session = await (await sessionService()).loadSessionContext(
+        sessionId,
+      );
+      if (
+        !session ||
+        (session.permissionCeiling &&
+          !session.permissionCeiling.includes(permission))
+      ) {
+        return false;
+      }
+      return (await authorizer(session, permission)) === true;
+    });
+  };
+
   const init: ServerInit = () => ready();
 
   return Object.freeze({
@@ -1737,6 +1782,7 @@ export function composeSmrtSvelteKitRuntime(
     ...(mcpSelfIssuer ? { mcpSelfIssuer } : {}),
     database,
     localRuntime,
+    hasApplicationPermission,
     secretMasterKey,
     ownerSetupLocation,
     signInLocalOwner,
