@@ -26,7 +26,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <div class="layout">
   <div class="weather-header">
     <Container>
-      <WeatherHeader forecast={weather} />
+      <WeatherHeader forecast={weather?.[0]?.periods[0] ? { location: siteConfig.location.name, summary: weather[0].periods[0].conditions, temperatureC: weather[0].periods[0].temperature } : null} />
     </Container>
   </div>
 

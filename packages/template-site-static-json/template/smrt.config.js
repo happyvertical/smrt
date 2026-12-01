@@ -19,13 +19,12 @@ export default {
     },
     navigation: {
       primary: [
-        { label: 'Politics', href: '/politics' },
-        { label: 'Weather', href: '/weather' },
+        { label: 'Home', href: '/' },
+        { label: 'About', href: '/about' },
       ],
       footer: [
         { label: 'About', href: '/about' },
         { label: 'Contact', href: '/contact' },
-        { label: 'RSS', href: '/rss.xml' },
       ],
     },
     theme: {
