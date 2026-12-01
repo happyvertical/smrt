@@ -74,7 +74,7 @@ import {
   USER_PKG,
   visible,
 } from './definition.ts';
-import { AppError, PermissionDeniedError } from './errors.ts';
+import { AppError, EngineError, PermissionDeniedError } from './errors.ts';
 import {
   applyExtract,
   assertCanUndoRows,
@@ -1978,6 +1978,9 @@ export class AppRuntime {
       try {
         out = await this.runCode(md.code, { record, params, data });
       } catch (e) {
+        // The executor could not run it at all (a 503, nothing ran): keep its
+        // own error. Anything else is the method's failure.
+        if (e instanceof EngineError && e.code === 'unavailable') throw e;
         throw new AppError((e as Error).message);
       }
       let writes: Write[];

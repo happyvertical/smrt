@@ -18,7 +18,13 @@ import {
   WorkerCrashedError,
 } from './errors.ts';
 import { safeSandboxText } from './method-bounds.ts';
-import type { MethodExecutor } from './method-executor.ts';
+import {
+  METHOD_RUNNER_UNAVAILABLE,
+  type MethodExecutor,
+  MethodRunnerBusyError,
+  methodRunnerUnavailable,
+  unavailableError,
+} from './method-executor.ts';
 import type { MethodLease } from './method-slots.ts';
 import {
   type EnginePrincipal,
@@ -230,7 +236,13 @@ export class AppWorker {
   /** Calls holding a method slot, by operation id; a run for any other is refused. */
   private leases = new Map<
     number,
-    { lease: MethodLease; abort: AbortController }
+    {
+      lease: MethodLease;
+      abort: AbortController;
+      /** Ends the call's method budget (the executor's `totalMs`). */
+      timer?: ReturnType<typeof setTimeout>;
+      expired?: true;
+    }
   >();
   private pending = new Map<
     number,
@@ -508,6 +520,7 @@ export class AppWorker {
     this.dropLease(r.id);
     if (r.ok) p.resolve(r.value);
     else if (r.busy) p.reject(new DatabaseBusyError(r.error));
+    else if (r.unavailable) p.reject(unavailableError(r.error));
     else if (r.reportError) {
       // Loaded on the first report error only (#5214).
       const { code, path, reason } = r.reportError;
@@ -543,6 +556,7 @@ export class AppWorker {
     const held = this.leases.get(id);
     if (!held) return;
     this.leases.delete(id);
+    if (held.timer) clearTimeout(held.timer);
     held.abort.abort();
   }
 
@@ -560,6 +574,15 @@ export class AppWorker {
       }
     };
     const held = this.leases.get(m?.opId);
+    if (held?.expired) {
+      reply({
+        reqId: m.reqId,
+        ok: false,
+        error: methodRunnerUnavailable('the call ran out of time').message,
+        status: 'unavailable',
+      });
+      return;
+    }
     if (!held || !this.methodExecutor || typeof m.code !== 'string') {
       reply({
         reqId: m?.reqId,
@@ -579,6 +602,12 @@ export class AppWorker {
         reqId: m.reqId,
         ok: false,
         error: safeSandboxText(String((e as Error)?.message ?? e)),
+        ...(e instanceof MethodRunnerBusyError
+          ? { status: 'busy' as const }
+          : e instanceof EngineError &&
+              e.details?.code === METHOD_RUNNER_UNAVAILABLE
+            ? { status: 'unavailable' as const }
+            : {}),
       });
     }
   }
@@ -619,7 +648,29 @@ export class AppWorker {
         resolve: resolve as (v: unknown) => void,
         reject,
       });
-      if (lease) this.leases.set(id, { lease, abort: new AbortController() });
+      if (lease) {
+        const held: {
+          lease: MethodLease;
+          abort: AbortController;
+          timer?: ReturnType<typeof setTimeout>;
+          expired?: true;
+        } = { lease, abort: new AbortController() };
+        // The call's whole method budget runs from the slot's reservation: a
+        // run still going when it ends is cancelled, and a later request in
+        // this call is refused (nothing runs once the budget is spent).
+        const total = this.methodExecutor?.totalMs;
+        if (total) {
+          held.timer = setTimeout(
+            () => {
+              held.expired = true;
+              held.abort.abort();
+            },
+            Math.max(0, total - (Date.now() - lease.at)),
+          );
+          held.timer.unref?.();
+        }
+        this.leases.set(id, held);
+      }
       // Named to the broker before the worker may use the database.
       this.broker?.register(id, { principal, lane: OP_LANES[op] });
       this.worker.postMessage({ id, op, args, principal });

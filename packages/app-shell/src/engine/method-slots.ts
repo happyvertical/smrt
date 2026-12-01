@@ -24,6 +24,8 @@ export interface MethodSlotOptions {
 /** A reserved slot. `release` is idempotent. */
 export interface MethodLease {
   readonly tenantId: string;
+  /** When it was reserved (ms since the epoch). */
+  readonly at: number;
   release(): void;
 }
 
@@ -89,6 +91,7 @@ export class MethodSlots {
     let done = false;
     return {
       tenantId,
+      at: Date.now(),
       release: () => {
         if (done) return;
         done = true;

@@ -37,9 +37,16 @@ const settleStartupJobs = async () => {
 
 if (!isMainThread && workerData?.appWorker) {
   const { AppRuntime } = await import('./app-runtime.ts');
-  const { AppError, NoPrincipalError, PermissionDeniedError, isStaleFence } =
-    await import('./errors.ts');
+  const {
+    AppError,
+    EngineError,
+    NoPrincipalError,
+    PermissionDeniedError,
+    isStaleFence,
+  } = await import('./errors.ts');
   const { AppLimitError } = await import('./app-limits.ts');
+  const { METHOD_RUNNER_UNAVAILABLE, MethodRunnerBusyError, unavailableError } =
+    await import('./method-executor.ts');
   const { CallQueue } = await import('./call-queue.ts');
   const { opIdScope } = await import('./op-context.ts');
   const { authorizeOp } = await import('./authorize.ts');
@@ -106,6 +113,10 @@ if (!isMainThread && workerData?.appWorker) {
         if (!p) return;
         pendingRuns.delete(r.reqId);
         if (r.ok) p.resolve(r.text);
+        else if (r.status === 'busy')
+          p.reject(new MethodRunnerBusyError(r.error));
+        else if (r.status === 'unavailable')
+          p.reject(unavailableError(r.error));
         else p.reject(new Error(r.error));
       });
     const hostRun =
@@ -219,6 +230,11 @@ if (!isMainThread && workerData?.appWorker) {
         ok: false,
         error: (e as Error).message,
         user: e instanceof AppError,
+        ...(e instanceof MethodRunnerBusyError ? { busy: true as const } : {}),
+        ...(e instanceof EngineError &&
+        e.details?.code === METHOD_RUNNER_UNAVAILABLE
+          ? { unavailable: true as const }
+          : {}),
         ...(isStaleFence(e) ? { stale: true } : {}),
         ...(e instanceof NoPrincipalError
           ? { code: 'unauthorized' as const }

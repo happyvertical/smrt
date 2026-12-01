@@ -50,7 +50,13 @@ export interface MethodRequest {
 }
 export type MethodReply =
   | { reqId: number; ok: true; text: string }
-  | { reqId: number; ok: false; error: string };
+  | {
+      reqId: number;
+      ok: false;
+      error: string;
+      /** The executor could not run it at all (`unavailable`), or had no free slot (`busy`). */
+      status?: 'unavailable' | 'busy';
+    };
 
 /** The operation id of boot: registered by the host before the thread starts. */
 export const BOOT_OP = 0;
@@ -128,6 +134,8 @@ export type WorkerReply =
       code?: 'unauthorized' | 'forbidden';
       /** The worker's call queue was full (#5188): retry later; nothing ran. */
       busy?: true;
+      /** The executor outside the process could not run the method: nothing ran or was written. */
+      unavailable?: true;
       /** Set only on a cap refusal (#5198). */
       limit?: LimitInfo;
       reportError?: {
