@@ -126,6 +126,6 @@ async function run(action: () => void | Promise<void>) {
   dd { margin-inline-start: 0; margin-block-end: .6rem; }
 }
 @layer smrt.theme {
-  article { border: 1px solid currentColor; border-radius: .4rem; }
+  article { border: var(--smrt-hairline); border-color: currentColor; border-radius: .4rem; }
 }
 </style>
