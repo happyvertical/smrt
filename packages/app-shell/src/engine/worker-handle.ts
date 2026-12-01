@@ -63,6 +63,58 @@ export class AppCallError extends Error {
   }
 }
 
+/**
+ * The environment an app worker thread gets: named variables only, never the
+ * process's whole environment. A thread started without `env` receives a copy
+ * of `process.env`, so method code that escaped into the thread would read the
+ * deployment's database URL, the master key and every other secret (the
+ * thread itself holds no database login: its operations go through the host's
+ * broker). What the worker legitimately reads is runtime behaviour, not
+ * credentials: Node's mode and locale, core's registry/diagnostic switches,
+ * the shell's worker-mode flags and the test harness's manifest paths. Anything
+ * else needs to be added here by name, on purpose.
+ */
+export const WORKER_ENV_ALLOW: readonly string[] = [
+  'NODE_ENV',
+  'TZ',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'SMRT_STRICT_REGISTRY',
+  'SMRT_VERBOSE',
+  'SMRT_DISABLE_DISCOVERY_CACHE',
+  'SMRT_CAPTURE_ORIGIN_MAIN',
+  'SMRT_BUILD_MANIFEST',
+  'SMRT_APP_SHELL_WORKER',
+  'SMRT_APP_SHELL_DB',
+  'SMRT_VITEST_AUTO_SCHEMA',
+  '__SMRT_TEST_MANIFEST_PATHS__',
+  'VITEST',
+  'JEST_WORKER_ID',
+];
+/** Test harness switches (`SMRT_TEST_*`: PGlite, manifest, generator baselines). */
+const WORKER_ENV_PREFIXES = ['SMRT_TEST_'] as const;
+
+/** `source` reduced to what an app worker thread may see (see {@link WORKER_ENV_ALLOW}). */
+export function workerEnv(
+  source: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(source))
+    if (
+      v !== undefined &&
+      (WORKER_ENV_ALLOW.includes(k) ||
+        WORKER_ENV_PREFIXES.some((p) => k.startsWith(p)))
+    )
+      out[k] = v;
+  return out;
+}
+
 /** The app's heap is bounded; a runaway app cannot starve the host. */
 export const WORKER_HEAP_MB = 512;
 
@@ -324,6 +376,8 @@ export class AppWorker {
         },
         transferList: [...db.transfer, ...(channel ? [channel.port2] : [])],
         resourceLimits: resourceLimitsFor(limits),
+        // Not the process's environment (see `workerEnv`).
+        env: workerEnv(),
       });
     } catch (e) {
       giveBack();
