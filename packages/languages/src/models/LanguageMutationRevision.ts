@@ -14,13 +14,13 @@ import {
   mcp: false,
 })
 export class LanguageMutationRevision extends SmrtObject {
-  @field({ required: true })
+  @field({ required: true, requiredFor: 'identity' })
   key: string = '';
 
-  @field({ required: true })
+  @field({ required: true, requiredFor: 'identity' })
   locale: string = '';
 
-  @field({ required: true })
+  @field({ required: true, requiredFor: 'idempotency' })
   revision: string = '';
 }
 

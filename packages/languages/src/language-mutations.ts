@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { invalidateLanguageCache } from './cache.js';
 import { LanguageOverrideCollection } from './collections/LanguageOverrideCollection.js';
 import { LanguageMutationRevisionCollection } from './models/LanguageMutationRevision.js';
 import { normalizeLocale } from './utils.js';
@@ -80,7 +81,7 @@ export async function withLanguageMutation<T>(
   const db = await database(options);
   if (!db.transaction)
     throw new Error('Language mutations require transactions');
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     await ensureRevision(tx, scope, key, locale);
     await tx.query(
       'UPDATE _smrt_language_mutation_revisions SET revision = ?, updated_at = ? WHERE key = ? AND locale = ? AND context = ?',
@@ -92,6 +93,13 @@ export async function withLanguageMutation<T>(
     );
     return fn(tx);
   });
+  invalidateLanguageCache(
+    key,
+    normalizeLocale(locale),
+    scope.type === 'tenant' ? scope.tenantId : null,
+    db,
+  );
+  return result;
 }
 
 export interface GeneratedLanguageMutation {
@@ -113,7 +121,7 @@ export async function commitGeneratedLanguage(
   const db = await database(options);
   if (!db.transaction)
     throw new Error('Language mutations require transactions');
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     if (scope.type === 'tenant') {
       if (!input.expectedAppRevision) return false;
       const app = await tx.query(
@@ -165,4 +173,12 @@ export async function commitGeneratedLanguage(
     });
     return true;
   });
+  if (result)
+    invalidateLanguageCache(
+      input.key,
+      normalizeLocale(input.locale),
+      scope.type === 'tenant' ? scope.tenantId : null,
+      db,
+    );
+  return result;
 }

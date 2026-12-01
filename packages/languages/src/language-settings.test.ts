@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LanguageOverrideCollection } from './collections/LanguageOverrideCollection.js';
 import { LanguageSettingsService } from './language-settings.js';
 import './models/LanguagePreferences.js';
+import { defineLanguageString } from './language-registry.js';
+import { resolveLanguageString } from './language-resolver.js';
 import type {
   LanguageCatalog,
   LanguageScope,
@@ -122,6 +124,35 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
         exact: false,
         resolvedFromLocale: 'es',
       });
+    });
+    it('invalidates the original executor cache only after scoped mutations commit', async () => {
+      await setup();
+      defineLanguageString({
+        key: 'test.cache',
+        locale: 'es',
+        template: 'Original',
+      });
+      const source = [
+        {
+          packageName: 'test',
+          messages: [{ key: 'test.cache', locale: 'es', template: 'Original' }],
+        },
+      ];
+      const a = await service(scopes[1], true, source);
+      const read = (tenantId: string) =>
+        resolveLanguageString('test.cache', {
+          db,
+          tenantId,
+          locale: 'es',
+          suppressAutoTranslate: true,
+        });
+      expect((await read(A)).text).toBe('Original');
+      expect((await read(B)).text).toBe('Original');
+      await a.saveOverride('test.cache', 'es', 'Updated');
+      expect((await read(A)).text).toBe('Updated');
+      expect((await read(B)).text).toBe('Original');
+      await a.resetOverride('test.cache', 'es');
+      expect((await read(A)).text).toBe('Original');
     });
     it('validates preferences and placeholders and preserves disabled translations', async () => {
       await setup();
