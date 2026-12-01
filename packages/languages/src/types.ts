@@ -37,6 +37,12 @@ export interface LanguagesPackageConfig {
 export type LanguageVariables = Record<string, unknown>;
 
 export interface ResolveLanguageStringOptions {
+  /** Request-local persisted default locale, without global configuration mutation. */
+  defaultLocale?: string;
+  /** Explicit request-local shipped defaults; never mutates the process registry. */
+  codeDefaults?: readonly LanguageStringDefinitionInput[];
+  /** Disable implicit translation queueing for SSR snapshots and catalog browsing. */
+  suppressAutoTranslate?: boolean;
   db?: SmrtClassOptions['db'];
   tenantId?: string | null;
   locale?: string;

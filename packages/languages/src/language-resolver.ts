@@ -51,8 +51,10 @@ async function resolveBaseForLocale(
     });
   }
 
-  const cacheDb = collection?.db ?? options.db;
-  const cached = getCachedLanguage(key, locale, tenantId, cacheDb);
+  const cacheDb = options.codeDefaults ?? collection?.db ?? options.db;
+  const cached = options.codeDefaults
+    ? undefined
+    : getCachedLanguage(key, locale, tenantId, cacheDb);
   if (cached) {
     return {
       template: cached.template,
@@ -130,7 +132,12 @@ async function resolveBaseForLocale(
   }
 
   // 4. Code default.
-  const definition = LanguageRegistry.get(key, locale);
+  const definition = options.codeDefaults
+    ? options.codeDefaults.find(
+        (entry) =>
+          entry.key === key && normalizeLocale(entry.locale) === locale,
+      )
+    : LanguageRegistry.get(key, locale);
   if (definition) {
     return finalize({
       key,
@@ -205,7 +212,9 @@ export async function resolveLanguageString(
   }
 
   const config = getLanguagesConfig();
-  const defaultLocale = normalizeLocale(config.defaultLocale ?? DEFAULT_LOCALE);
+  const defaultLocale = normalizeLocale(
+    options.defaultLocale ?? config.defaultLocale ?? DEFAULT_LOCALE,
+  );
   const requested = normalizeLocale(options.locale ?? defaultLocale);
 
   // Runtime override always wins, regardless of locale chain.
@@ -302,7 +311,11 @@ async function tryEnqueueTranslation(args: {
   defaultLocale: string;
   options: ResolveLanguageStringOptions;
 }): Promise<void> {
-  if (!args.options.db) {
+  if (
+    args.options.suppressAutoTranslate ||
+    args.options.codeDefaults ||
+    !args.options.db
+  ) {
     // Without a DB we cannot persist a job; skip silently — resolver still
     // returns a fallback to the caller.
     return;

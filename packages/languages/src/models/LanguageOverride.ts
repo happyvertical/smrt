@@ -23,14 +23,10 @@ export interface LanguageOverrideCtorOptions
 @smrt({
   tableName: '_smrt_language_overrides',
   conflictColumns: ['key', 'locale', 'context'],
-  api: { include: ['list', 'get', 'create', 'update', 'delete'] },
-  cli: {
-    include: ['list', 'get', 'create', 'update', 'delete', 'approve'],
-    // approve is an admin review action invoked in-process via the CLI;
-    // it intentionally isn't exposed over HTTP today.
-    skipApiCheck: true,
-  },
-  mcp: { include: [] },
+  // Scope-bound LanguageSettingsService is the server management boundary.
+  api: false,
+  cli: false,
+  mcp: false,
 })
 export class LanguageOverride extends SmrtObject {
   @field({ required: true, requiredFor: 'identity' })
@@ -250,7 +246,12 @@ export class LanguageOverride extends SmrtObject {
       return null;
     }
 
-    const existing = await this.db.get(this.tableName, { id: this.id });
+    // Raw DuckDB UUID values are native wrappers; compare canonical text.
+    const { rows } = await this.db.query(
+      `SELECT key, locale, CAST(tenant_id AS VARCHAR) AS tenant_id FROM ${this.tableName} WHERE id = ?`,
+      this.id,
+    );
+    const existing = rows[0];
     if (!existing) {
       return null;
     }
