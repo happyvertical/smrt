@@ -1,6 +1,7 @@
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { LanguageSettingsInventory } from '../settings-types.js';
+import LocaleRacePanel from './__tests__/LocaleRacePanel.svelte';
 import SpanishPanel from './__tests__/SpanishPanel.svelte';
 import LanguageSettingsPanel from './LanguageSettingsPanel.svelte';
 
@@ -107,4 +108,78 @@ it('renders reviewed Spanish headings, accessible names, statuses and coverage',
     'Personalización de organización',
   );
   expect(document.body.textContent).toContain('Aprobar traducción');
+});
+
+it('blocks stale locale mutations during delayed and out-of-order inventory loads', async () => {
+  const onsave = vi.fn();
+  const onreset = vi.fn();
+  const onreview = vi.fn();
+  const harness = mount(LocaleRacePanel, {
+    target: document.body,
+    props: { initial: structuredClone(inventory), onsave, onreset, onreview },
+  });
+  component = harness;
+  await tick();
+  const textarea = document.querySelector('textarea');
+  if (!textarea) throw new Error('Expected override editor');
+  textarea.value = 'Spanish draft';
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  const localeInput = [...document.querySelectorAll('input')].find(
+    (input) => input.value === 'es',
+  );
+  if (!localeInput) throw new Error('Expected locale selector');
+  localeInput.value = 'fr';
+  localeInput.dispatchEvent(new Event('change', { bubbles: true }));
+  await tick();
+  const button = (text: string) => {
+    const found = [...document.querySelectorAll('button')].find(
+      (item) => item.textContent === text,
+    );
+    if (!found) throw new Error(`Expected ${text} button`);
+    return found;
+  };
+  expect(textarea.disabled).toBe(true);
+  for (const text of [
+    'Save override',
+    'Reset override',
+    'Approve translation',
+  ]) {
+    expect(button(text).disabled).toBe(true);
+    button(text).click();
+  }
+  await tick();
+  expect(onsave).not.toHaveBeenCalled();
+  expect(onreset).not.toHaveBeenCalled();
+  expect(onreview).not.toHaveBeenCalled();
+
+  // A response for another previously selected language must stay read-only.
+  harness.loadRows([
+    { ...inventory.rows[0], locale: 'de', effectiveTemplate: 'Deutsch' },
+  ]);
+  await tick();
+  expect(button('Save override').disabled).toBe(true);
+  harness.loadRows([
+    {
+      ...inventory.rows[0],
+      locale: 'fr',
+      effectiveTemplate: 'Français',
+      overrideTemplate: 'Français',
+    },
+  ]);
+  await tick();
+  const currentEditor = document.querySelector('textarea');
+  expect(currentEditor?.value).toBe('Français');
+  expect(currentEditor?.disabled).toBe(false);
+  button('Save override').click();
+  await tick();
+  await tick();
+  button('Reset override').click();
+  await tick();
+  await tick();
+  button('Approve translation').click();
+  await tick();
+  await tick();
+  expect(onsave).toHaveBeenCalledWith('test.lazy', 'fr', 'Français');
+  expect(onreset).toHaveBeenCalledWith('test.lazy', 'fr');
+  expect(onreview).toHaveBeenCalledWith('test.lazy', 'fr');
 });

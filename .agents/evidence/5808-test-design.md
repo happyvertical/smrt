@@ -15,3 +15,10 @@ name, source status, coverage message and failure message uses registered
 `languages.settings.*` keys. Explicit `/i18n/catalog` exports matching reviewed
 English and Spanish sets without registration. Panel test mounts an actual
 Spanish request snapshot and checks translated accessible title and controls.
+
+Review round1 accepted batch: delayed locale selection keeps stale and out-of-order
+rows read-only; save/reset/review bind to displayed row.locale and drafts are
+keyed by key+locale. Regression mounts a real host whose locale changes before
+its inventory response, and updates rows without changing preference identity.
+AI worker concurrency protection remains a nondeployable release prerequisite
+until #5809's capture/commit integration and concurrent save/reset tests land.

@@ -59,6 +59,19 @@ const rows = $derived(
       ),
   ),
 );
+function canonicalLocale(value: string): string {
+  try {
+    return Intl.getCanonicalLocales(value)[0] ?? '';
+  } catch {
+    return '';
+  }
+}
+function isSelectedLocale(rowLocale: string): boolean {
+  return canonicalLocale(rowLocale) === canonicalLocale(locale);
+}
+const inventoryIsCurrent = $derived(
+  inventory.rows.every((row) => isSelectedLocale(row.locale)),
+);
 async function run(action: () => void | Promise<void>) {
   busy = true;
   error = '';
@@ -85,18 +98,19 @@ async function run(action: () => void | Promise<void>) {
   <label>{t(M['languages.settings.package'])} <select bind:value={packageName}><option value="">{t(M['languages.settings.all_packages'])}</option>{#each packages as name}<option value={name}>{name}</option>{/each}</select></label>
   <p aria-live="polite">{t(M['languages.settings.coverage'], inventory.coverage)}</p>
   {#if error}<p role="alert">{error}</p>{/if}
-  {#if children}{@render children({keys: rows.map(row => row.key), search, packageName})}{/if}
+  {#if children && inventoryIsCurrent}{@render children({keys: rows.map(row => row.key), search, packageName})}{/if}
   {#each rows as row (`${row.key}:${row.locale}`)}
+    {@const identity = `${row.key}:${row.locale}`}
     <article>
       <h3>{row.key}</h3>
       <p>{row.packageName} · {t(M[`languages.settings.source_${row.source}`])} · {row.resolvedFromLocale ?? t(M['languages.settings.missing'])}{#if !row.exact} · {t(M['languages.settings.fallback'])}{/if}</p>
       <dl><dt>{t(M['languages.settings.shipped'])}</dt><dd>{row.shippedTemplate ?? t(M['languages.settings.no_shipped'])}</dd><dt>{t(M['languages.settings.effective'])}</dt><dd>{row.effectiveTemplate ?? t(M['languages.settings.missing'])}</dd><dt>{t(M['languages.settings.after_reset'])}</dt><dd>{row.inheritedTemplate ?? t(M['languages.settings.missing'])}</dd></dl>
-      <label>{t(M['languages.settings.override'], {key:row.key})}<textarea value={drafts[row.key] ?? row.overrideTemplate ?? row.effectiveTemplate ?? ''} oninput={event => drafts[row.key] = event.currentTarget.value}></textarea></label>
-      <button disabled={busy} onclick={() => preview = preview === row.key ? null : row.key}>{t(M['languages.settings.preview'])}</button>
-      {#if preview === row.key}<p>{drafts[row.key] ?? row.overrideTemplate ?? row.effectiveTemplate}</p>{/if}
-      <button disabled={busy} onclick={() => run(() => onsave(row.key, locale, drafts[row.key] ?? row.overrideTemplate ?? row.effectiveTemplate ?? ''))}>{t(M['languages.settings.save'])}</button>
-      <button disabled={busy || row.overrideTemplate === null} onclick={() => run(() => onreset(row.key, locale))}>{t(M['languages.settings.reset'])}</button>
-      {#if row.pendingReview && row.overrideTemplate !== null && row.exact}<button disabled={busy} onclick={() => run(() => onreview(row.key, locale))}>{t(M['languages.settings.approve'])}</button>{/if}
+      <label>{t(M['languages.settings.override'], {key:row.key})}<textarea disabled={busy || !isSelectedLocale(row.locale)} value={drafts[identity] ?? row.overrideTemplate ?? row.effectiveTemplate ?? ''} oninput={event => drafts[identity] = event.currentTarget.value}></textarea></label>
+      <button disabled={busy || !isSelectedLocale(row.locale)} onclick={() => preview = preview === identity ? null : identity}>{t(M['languages.settings.preview'])}</button>
+      {#if preview === identity}<p>{drafts[identity] ?? row.overrideTemplate ?? row.effectiveTemplate}</p>{/if}
+      <button disabled={busy || !isSelectedLocale(row.locale)} onclick={() => run(() => onsave(row.key, row.locale, drafts[identity] ?? row.overrideTemplate ?? row.effectiveTemplate ?? ''))}>{t(M['languages.settings.save'])}</button>
+      <button disabled={busy || !isSelectedLocale(row.locale) || row.overrideTemplate === null} onclick={() => run(() => onreset(row.key, row.locale))}>{t(M['languages.settings.reset'])}</button>
+      {#if row.pendingReview && row.overrideTemplate !== null && row.exact}<button disabled={busy || !isSelectedLocale(row.locale)} onclick={() => run(() => onreview(row.key, row.locale))}>{t(M['languages.settings.approve'])}</button>{/if}
     </article>
   {:else}<p>{t(M['languages.settings.empty'])}</p>{/each}
 </section>
