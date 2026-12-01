@@ -121,6 +121,8 @@ export function hasSysvObjects(
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
       throw e;
     }
+    // No header and no rows: nothing is there to misread.
+    if (!text.trim()) continue;
     const [head, ...rows] = text.trim().split('\n');
     const names = head.trim().split(/\s+/);
     const columns = ['uid', 'cuid'].map((n) => names.indexOf(n));
