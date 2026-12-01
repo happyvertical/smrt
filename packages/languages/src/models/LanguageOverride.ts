@@ -246,7 +246,12 @@ export class LanguageOverride extends SmrtObject {
       return null;
     }
 
-    const existing = await this.db.get(this.tableName, { id: this.id });
+    // Raw DuckDB UUID values are native wrappers; compare canonical text.
+    const { rows } = await this.db.query(
+      `SELECT key, locale, CAST(tenant_id AS VARCHAR) AS tenant_id FROM ${this.tableName} WHERE id = ?`,
+      this.id,
+    );
+    const existing = rows[0];
     if (!existing) {
       return null;
     }
