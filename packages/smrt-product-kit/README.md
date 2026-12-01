@@ -112,3 +112,38 @@ export const handleError = createHandleClientError(reporter);
 Release and environment come from `SENTRY_RELEASE` / `SENTRY_ENVIRONMENT`
 (`PUBLIC_` forms in the browser) or the `release` / `environment` options.
 Tests pass a fake `transport` so nothing leaves the process.
+
+## Analytics (`/analytics`)
+
+Page views to Matomo, built on `@happyvertical/smrt-analytics/browser`.
+Variables (provided by the `analytics` binding; nothing else drives it):
+
+| Variable | Meaning |
+|---|---|
+| `MATOMO_URL` | Matomo base URL |
+| `MATOMO_SITE_ID` | Matomo site id (positive integer) |
+
+With both set the kit reports page views; with either unset it does nothing at
+all. The browser only sees public variables, so either pass them as page data
+(`publicAnalyticsVariables(env)` in a server `load`) or expose them as
+`PUBLIC_MATOMO_URL` / `PUBLIC_MATOMO_SITE_ID`; both forms are read.
+
+One call in the root layout, no per-app tracker code:
+
+```svelte
+<script>
+  import { dev } from '$app/environment';
+  import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
+  import { env } from '$env/dynamic/public';
+  import { enableAnalytics } from '@happyvertical/smrt-product-kit/analytics';
+
+  enableAnalytics({ env, afterNavigate, routeId: () => page.route.id, development: dev });
+</script>
+```
+
+Only static route templates such as `/blog/[slug]` are reported, never the
+visitor's path, query string or fragment, and no cookies are used. Absolute,
+off-origin, query-bearing and fragment URLs are refused. Development reports
+nothing unless `PUBLIC_ANALYTICS_ALLOW_DEVELOPMENT=true`. For tests pass a fake
+`fetch` in place of Matomo.

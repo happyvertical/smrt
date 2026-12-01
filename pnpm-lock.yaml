@@ -3845,6 +3845,9 @@ importers:
 
   packages/smrt-product-kit:
     dependencies:
+      '@happyvertical/smrt-analytics':
+        specifier: workspace:*
+        version: link:../analytics
       '@happyvertical/smrt-support-contract':
         specifier: workspace:*
         version: link:../smrt-support-contract

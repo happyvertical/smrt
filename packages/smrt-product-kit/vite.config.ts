@@ -5,5 +5,5 @@ import { createPackageConfig } from '../../vite.config.base.js';
  * features it enables. Add a subpath here and in `package.json` `exports`.
  */
 export default createPackageConfig('smrt-product-kit', {
-  entries: ['support', 'support-testing', 'errors', 'errors-browser'],
+  entries: ['support', 'support-testing', 'errors', 'errors-browser', 'analytics'],
 });

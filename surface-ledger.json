@@ -2072,6 +2072,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./analytics",
+    "issue": 5771,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Page-view analytics from the analytics binding's MATOMO_URL and MATOMO_SITE_ID, built on smrt-analytics/browser: static route templates only, no-op when unset."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#.",
     "grandfathered": true
   },

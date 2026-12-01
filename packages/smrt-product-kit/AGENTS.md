@@ -17,7 +17,11 @@ bindings provide, and a feature whose variables are unset is disabled.
   `createHandleServerError`, redaction). `./errors/browser`: browser setup
   (`initBrowserErrorReporting`, `createHandleClientError`).
 
-Planned subpaths (analytics, svelte, desktop) are added as new entries in
+- `./analytics`: page-view analytics (`enableAnalytics`,
+  `resolveMatomoSettings`, `publicAnalyticsVariables`), a thin mapping of the
+  `analytics` binding onto `@happyvertical/smrt-analytics/browser`.
+
+Planned subpaths (svelte, desktop) are added as new entries in
 `vite.config.ts` and `package.json` `exports`; do not restructure existing ones.
 
 ## Support rules (secret and signing boundary)
@@ -53,6 +57,19 @@ Planned subpaths (analytics, svelte, desktop) are added as new entries in
 - The SDK is injected (`sdk` option), never imported, so the kit has no SDK
   dependency. Tests use `@sentry/node` with a fake `transport`; no network.
 - Desktop reporting is a separate, later subpath with its own consent rules.
+
+## Analytics rules (privacy boundary)
+
+- Reads `MATOMO_URL` and `MATOMO_SITE_ID` (or the `PUBLIC_` forms the browser
+  can see). Both set turns it on; either unset, blank or malformed is a no-op
+  that registers no navigation hook.
+- Reuses `resolveBrowserAnalyticsConfig`, `createBrowserAnalytics`,
+  `createMatomoProvider` and `safeRoutePath`; do not reimplement them. Pages
+  are static route templates (`page.route.id`) only: the visitor's path, query
+  and fragment are never read, and absolute, off-origin, query or fragment
+  inputs are refused.
+- Development reports nothing unless `PUBLIC_ANALYTICS_ALLOW_DEVELOPMENT=true`.
+- Tests use a fake `fetch` standing in for Matomo; no network.
 
 ## Commands
 

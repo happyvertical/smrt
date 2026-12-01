@@ -691,6 +691,9 @@
       "@happyvertical/smrt-product-kit": [
         "./packages/smrt-product-kit/src/index.ts"
       ],
+      "@happyvertical/smrt-product-kit/analytics": [
+        "./packages/smrt-product-kit/src/analytics.ts"
+      ],
       "@happyvertical/smrt-product-kit/errors": [
         "./packages/smrt-product-kit/src/errors.ts"
       ],
