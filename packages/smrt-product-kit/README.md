@@ -182,3 +182,44 @@ mints. `svelte` is an optional peer dependency (`^5.57`).
   `localStorage` (or pass `tokenStore`). Pass `fetch` to inject one in tests.
 - Voice notes are out of scope here; the server route exists.
 
+## Desktop client (`/desktop`)
+
+For installed apps (Electron, Tauri, anything with a JS runtime).
+
+```ts
+import {
+  createDesktopErrorReporter,
+  createDesktopSupport,
+  createUpdateAwareness,
+} from '@happyvertical/smrt-product-kit/desktop';
+
+const update = createUpdateAwareness({
+  currentVersion: app.getVersion(),
+  platform: process.platform,
+  getLatestVersion: () => myUpdateSource(), // injected; the kit has none
+});
+const support = createDesktopSupport({ relayUrl: 'https://relay.example.test', update });
+await support.report({ category: 'bug', description: 'It broke' });
+
+const errors = createDesktopErrorReporter({
+  optIn: { isEnabled: () => settings.get('sendErrorReports') === true },
+  sink: (report) => deliver(report), // your DSN delivery; the kit holds no DSN
+});
+await errors.captureException(error);
+```
+
+- Report a problem goes to a hosted relay: a product backend (a `HostedApp`)
+  that mounts this kit's `./support` routes and holds the Work secret. The
+  desktop piece has no option for a secret, signing key or product key and
+  sends none; the binary holds only the relay URL.
+- Error reporting is off until the person opts in, checked on every capture
+  (opting out stops it at once). The payload is the redacted exception only,
+  reusing `./errors` redaction, with file names reduced to base names: no
+  request data, user identity, breadcrumbs, release or app state.
+- Update awareness compares the running version with an injected latest-version
+  source and adds app version, platform and update status to report diagnostics.
+
+Still open (not decided by the kit): how a build obtains the error DSN and
+where the sink delivers; the relay `HostedApp` and its `support` binding
+(operator); the update source; and each product's privacy terms must say that
+reports are sent only after opt-in.

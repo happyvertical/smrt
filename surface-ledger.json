@@ -2090,6 +2090,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./desktop",
+    "issue": 5773,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Framework-neutral desktop client piece: report a problem through a hosted relay, opt-in redacted error reporter with a caller-supplied sink, update awareness; holds no secret."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#.",
     "grandfathered": true
   },

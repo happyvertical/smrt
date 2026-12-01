@@ -59,7 +59,7 @@ Planned subpaths (desktop) are added as new entries in
   `sanitizeErrorEvent`; the golden-payload tests must stay green.
 - The SDK is injected (`sdk` option), never imported, so the kit has no SDK
   dependency. Tests use `@sentry/node` with a fake `transport`; no network.
-- Desktop reporting is a separate, later subpath with its own consent rules.
+- Desktop reporting is the separate `./desktop` subpath with its own consent rules (below).
 
 ## Analytics rules (privacy boundary)
 
@@ -86,6 +86,24 @@ Planned subpaths (desktop) are added as new entries in
   real kit handler over a fake Work (injected fetch, no network); keep it green.
 - Diagnostics are small and non-identifying (no cookies, storage, query string);
   do not widen them without the same review as the errors payload.
+
+## Desktop rules (secret and privacy boundary)
+
+- Owner decision: a desktop app reports nothing until the person opts in. The
+  opt-in is an injected `ErrorOptInStore` read on every capture; no store or no
+  sink means off. The payload is the redacted exception only (reuse
+  `sanitizeErrorEvent`, file names reduced to base names); do not add release,
+  version, request, user or breadcrumb data.
+- Report a problem goes to a configured relay URL (https, or localhost) that
+  mounts `./support` and holds the secret. The piece has no secret, signing or
+  product-key option; `desktop.test.ts` asserts no such headers are sent and
+  that its sources never mention them. It reuses `createSupportApi` from
+  `src/svelte/api.ts` (plain TypeScript, no Svelte).
+- Stay framework-neutral: no Electron or Tauri import, and nothing under
+  `packages/app-shell`, `packages/cli` or `packages/smrt-desktop`.
+- Open (issue #5773 stays open): DSN delivery to builds, the relay `HostedApp`
+  and its `support` binding (operator), the update source, and product privacy
+  terms matching opt-in only reporting.
 
 ## Commands
 
