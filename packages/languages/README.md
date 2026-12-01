@@ -244,13 +244,8 @@ migration.
 the bound scope. A tenant reset reveals app wording; an app reset reveals shipped
 wording. Saving validates named placeholder parity and marks the value as a human
 edit. `reviewOverride` only approves a generated row in that scope; derive its
-reviewer ID from the authenticated session. Human changes and reset increment durable
-transaction revisions. **This settings-only release slice is nondeployable until
-#5809's AI worker integration lands and its concurrent save/reset tests pass.**
-That integration must capture the revision before AI work and use
-`commitGeneratedLanguage()` at writeback. The legacy worker without that wiring
-can overwrite human edits or recreate reset entries; deploy the panel only with
-the integrated multilingual release that includes those worker guards.
+reviewer ID from the authenticated session. Human changes and reset use a durable
+transaction revision shared with AI writeback so a stale job cannot undo them.
 
 The service is tested with in-process SQLite, DuckDB and PostgreSQL through
 PGlite. Preferences write both fields in one row and respect the supplied
@@ -296,3 +291,14 @@ claims it and inserts the generated override in one transaction. A human change
 made during the AI call wins; stale or duplicate work skips persistence. Revision
 tombstones must survive RESET. Run migrations for `LanguageMutationRevision`
 before enabling language management; the worker never creates application tables.
+
+### Read-only bulk interface resolution
+
+`resolveLanguageStrings(keys, options)` resolves a request's interface dictionary
+with one public app-override list read and at most one list read for its supplied
+tenant. It uses the caller's database/transaction, builds maps only for that call,
+and never queues jobs or shares a catalog/locale/tenant cache. At each locale in
+the fallback chain it preserves tenant → app → file config → shipped code order.
+Runtime overrides, interpolation, strict misses and empty templates match the
+single-key resolver. The existing `resolveLanguageString` worker/enqueue behavior
+is unchanged. Pass explicit `codeDefaults` for application/version isolation.

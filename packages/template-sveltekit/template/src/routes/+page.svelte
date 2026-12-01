@@ -1,16 +1,19 @@
 <script lang="ts">
+  import { useI18n } from '@happyvertical/smrt-ui/i18n';
+  import { M } from '$lib/i18n/messages';
+  const { t } = useI18n();
   import { EmptyState } from '@happyvertical/smrt-ui/layout';
 </script>
 
 <svelte:head>
-  <title>Home</title>
+  <title>{t(M['app.home.title'])}</title>
 </svelte:head>
 
 <main class="smrt-template-home__root">
-  <h1>Home</h1>
+  <h1>{t(M['app.home.title'])}</h1>
   <EmptyState
-    title="Nothing here yet"
-    description="Add your first object in src/lib/objects, then build pages for it here."
+    title={t(M['app.home.empty'])}
+    description={t(M['app.home.description'])}
   />
 </main>
 

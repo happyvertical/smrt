@@ -19,33 +19,26 @@ import {
   defineLanguageString,
   LanguageRegistry,
   type ResolveLanguageStringOptions,
-  resolveLanguageString,
+  resolveLanguageStrings,
 } from '@happyvertical/smrt-languages';
+import {
+  type ApplicationMessageCatalog,
+  assembleApplicationCatalog,
+  messageCatalog as uiCatalog,
+} from '@happyvertical/smrt-ui/i18n/catalog';
 import {
   getRegisteredDefaults,
   type I18nSnapshot,
-} from '@happyvertical/smrt-ui/i18n';
-// Side-effect: register ALL of smrt-svelte's own UI catalogs (ui.*) so they are
-// in every snapshot even when a consumer imports only `buildI18nSnapshot` from
-// this subpath and never the components themselves. Add any new smrt-svelte
-// catalog here so its keys are server-resolvable. The smrt-ui i18n barrel
-// registers the leaf's own primitive catalogs (`strings.ts` + `strings.ui.ts`).
-import '@happyvertical/smrt-ui/i18n';
-import './strings.forms.js';
-import './strings.onboarding.js';
-import './strings.board.js';
-import './strings.sortable.js';
-import './strings.audit.js';
-import './strings.notifications.js';
-import './strings.import-export.js';
-import './strings.workspace.js';
-import './strings.screens.js';
-import './strings.palette.js';
-import './strings.overview.js';
-import './strings.settings.js';
-import './strings.connect-ai.js';
-import './strings.browser-ai.js';
-import '../mcp-apps/strings.js';
+} from '@happyvertical/smrt-ui/i18n/server';
+import { messageCatalog as shellCatalog } from './catalog.js';
+
+// Legacy calls still receive every shipped English default, without importing
+// browser barrels or Svelte components into Node's module loader.
+const shippedEnglish = Object.fromEntries(
+  assembleApplicationCatalog([uiCatalog, shellCatalog])
+    .messages.filter((message) => message.locale === 'en')
+    .map(({ key, template }) => [key, template]),
+);
 
 export interface BuildI18nSnapshotOptions {
   /** Target locale (BCP-47-ish, e.g. `fr-CA`). */
@@ -53,8 +46,8 @@ export interface BuildI18nSnapshotOptions {
   /** Tenant scope for tenant-level overrides. */
   tenantId?: ResolveLanguageStringOptions['tenantId'];
   /**
-   * DB handle for app/tenant overrides and auto-translation. Omit to resolve
-   * code defaults only (no overrides, no translation jobs).
+   * DB handle for scoped overrides. Omit for code defaults only. Snapshot
+   * resolution is read-only and never enqueues translation jobs.
    */
   db?: ResolveLanguageStringOptions['db'];
   /**
@@ -62,6 +55,10 @@ export interface BuildI18nSnapshotOptions {
    * `defineMessages` (the catalogs imported on the server so far).
    */
   keys?: string[];
+  /** Explicit app/package inventory, including lazy routes. Defaults stay request-local. */
+  catalog?: ApplicationMessageCatalog;
+  /** Persisted app default used at the end of the request locale fallback chain. */
+  defaultLocale?: string;
 }
 
 /**
@@ -75,12 +72,38 @@ export async function buildI18nSnapshot(
   options: BuildI18nSnapshotOptions,
 ): Promise<I18nSnapshot> {
   const { locale, tenantId = null, db, keys } = options;
+  if (options.catalog) {
+    const catalog = assembleApplicationCatalog([options.catalog]);
+    const inventory = new Set(catalog.messages.map((message) => message.key));
+    const targetKeys = keys ?? [...inventory];
+    for (const key of targetKeys) {
+      if (!inventory.has(key))
+        throw new Error(`Key ${key} is not in the application catalog`);
+    }
+    const resolved = await resolveLanguageStrings(targetKeys, {
+      db,
+      tenantId,
+      locale,
+      codeDefaults: catalog.messages,
+      defaultLocale: options.defaultLocale,
+    });
+    const messages = Object.fromEntries(
+      Object.entries(resolved).map(([key, value]) => [key, value.template]),
+    );
+    return { locale, messages };
+  }
 
   // Seed the languages registry with smrt-svelte's English code defaults so the
   // resolver's code layer can serve them. Idempotent — skip keys already
   // registered (a different template for the same key would have thrown at
   // `defineMessages` time).
-  const defaults = getRegisteredDefaults();
+  const defaults = { ...shippedEnglish };
+  for (const [key, template] of Object.entries(getRegisteredDefaults())) {
+    if (defaults[key] !== undefined && defaults[key] !== template) {
+      throw new Error(`Conflicting registered message default: ${key}`);
+    }
+    defaults[key] = template;
+  }
   for (const [key, template] of Object.entries(defaults)) {
     if (!LanguageRegistry.has(key, 'en')) {
       defineLanguageString({ key, locale: 'en', template });
@@ -88,16 +111,14 @@ export async function buildI18nSnapshot(
   }
 
   const targetKeys = keys ?? Object.keys(defaults);
-  const messages: Record<string, string> = {};
-  await Promise.all(
-    targetKeys.map(async (key) => {
-      const resolved = await resolveLanguageString(key, {
-        db,
-        tenantId,
-        locale,
-      });
-      messages[key] = resolved.template;
-    }),
+  const resolved = await resolveLanguageStrings(targetKeys, {
+    db,
+    tenantId,
+    locale,
+    defaultLocale: options.defaultLocale,
+  });
+  const messages = Object.fromEntries(
+    Object.entries(resolved).map(([key, value]) => [key, value.template]),
   );
 
   return { locale, messages };

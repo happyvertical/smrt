@@ -157,6 +157,10 @@
     "./i18n/format": {
       "types": "./dist/i18n/format.d.ts",
       "import": "./dist/i18n/format.js"
+    },
+    "./i18n/server": {
+      "types": "./dist/i18n/server.d.ts",
+      "import": "./dist/i18n/server.js"
     }
   },
   "files": [

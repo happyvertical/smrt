@@ -46,6 +46,10 @@
     "./test-support": {
       "types": "./dist/agent-cli/test-support.d.ts",
       "import": "./dist/agent-cli/test-support.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js"
     }
   },
   "scripts": {
@@ -69,7 +73,8 @@
     "@happyvertical/smrt-secrets": "workspace:*",
     "@happyvertical/smrt-tenancy": "workspace:*",
     "@happyvertical/smrt-users": "workspace:*",
-    "@happyvertical/sql": "catalog:"
+    "@happyvertical/sql": "catalog:",
+    "@happyvertical/smrt-ui": "workspace:*"
   },
   "devDependencies": {
     "@happyvertical/smrt-vitest": "workspace:*",

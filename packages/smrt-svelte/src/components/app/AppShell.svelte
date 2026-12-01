@@ -10,7 +10,10 @@ import '@happyvertical/smrt-ui/themes/styles/all.css';
 import '@happyvertical/smrt-ui/themes/styles/base.css';
 import '@happyvertical/smrt-ui/themes/styles/fonts.css';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  createI18nContext,
+  type I18nSnapshot,
+} from '@happyvertical/smrt-ui/i18n';
 import { type Component, type Snippet, tick, untrack } from 'svelte';
 import { M as SORTABLE_STRINGS } from '../../i18n/strings.sortable.js';
 import { M } from '../../i18n/strings.workspace.js';
@@ -90,6 +93,8 @@ import type {
 import { runViewTransition } from './view-transition.js';
 
 interface Props {
+  /** Request-scoped locale and resolved messages; forwarded to Provider unchanged. */
+  i18n?: I18nSnapshot;
   /** Application name shown in the shell brand and app panel. */
   title?: string;
   /** Secondary line under the application name in the shell brand. */
@@ -341,6 +346,7 @@ interface Props {
 }
 
 let {
+  i18n,
   title = 'SMRT',
   subtitle,
   logoSrc,
@@ -412,7 +418,13 @@ const layoutFloating = $derived(
   typeof layoutEditing === 'object' && layoutEditing.floating === true,
 );
 const SHELL_LAYOUT_EDIT_ITEM_ID = 'item:layout-edit';
-const { t } = useI18n();
+// The shell itself sits above its Provider: seed its own request-local reader
+// synchronously as well, so shell labels translate on the first SSR render.
+const shellI18n = untrack(() => createI18nContext(i18n));
+$effect(() => {
+  shellI18n.snapshot = i18n ?? { locale: 'en', messages: {} };
+});
+const t = shellI18n.t;
 // Every movable item, in default order: legacy `slots` snippets, `slotItems`,
 // then dock toggles. Ids are stable (`slot:<slot>`, the host's id,
 // `dock:<tool>`); the first of a duplicated id wins.
@@ -1180,7 +1192,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
   />
 {/snippet}
 
-<Provider {webmcp} user={providerUser} {permissions}>
+<Provider {i18n} {webmcp} user={providerUser} {permissions}>
   <RuntimeDiagnosticsWebMcp enabled={runtimeDiagnostics} />
   <ThemeProvider
     {preset}

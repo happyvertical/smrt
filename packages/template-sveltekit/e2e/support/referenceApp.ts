@@ -253,6 +253,14 @@ async function provisionReferenceApp(
   mkdirSync(artifactRoot, { recursive: true, mode: 0o700 });
 
   copyRuntimeProfileReference(appRoot);
+  // Linked workspace font assets sit outside this copied application's root.
+  // Keep Vite's strict boundary; allow only the fixture root and shipped fonts.
+  const viteConfigPath = join(appRoot, 'vite.config.ts');
+  const viteConfig = readFileSync(viteConfigPath, 'utf8');
+  const viteAnchor = 'export default defineConfig({';
+  if (!viteConfig.includes(viteAnchor)) throw new Error('Reference fixture requires the template Vite config');
+  const fontAssets = join(repositoryRoot, 'packages/smrt-ui/dist/themes/fonts');
+  writeFileSync(viteConfigPath, viteConfig.replace(viteAnchor, `${viteAnchor}\n  server: ${JSON.stringify({ fs: { strict: true, allow: [appRoot, fontAssets] } })},`));
   // The fixture host explicitly exposes its tenant-scoped Note model to reports.
   // The public template keeps an empty source allow-list until its host configures it.
   const reportConfigPath = join(appRoot, 'smrt.config.ts');
@@ -493,6 +501,19 @@ async function provisionReferenceApp(
     { ...environment, SMRT_PROCESS_INSTANCE: instance },
   );
 
+  const failureOutput = () =>
+    summarizeFailureOutput(
+      (outputTruncated
+        ? serverOutput.includes('\n')
+          ? serverOutput.slice(serverOutput.indexOf('\n') + 1)
+          : ''
+        : serverOutput
+      )
+        .replaceAll(bootstrapToken, '[redacted]')
+        .replaceAll(/https?:\/\/[^\s"'<>]+/g, '[url]'),
+      temporaryRoot,
+    );
+
   const identity = await waitForProcessIdentity(
     baseURL,
     application,
@@ -500,7 +521,10 @@ async function provisionReferenceApp(
     configuration,
     () => exited,
     stop,
-  );
+  ).catch((cause: unknown) => {
+    const message = cause instanceof Error ? cause.message : 'Reference app readiness failed';
+    throw new Error(`${message}\n${failureOutput()}`);
+  });
 
   // The server is live by now, so `stop()` — not the caller's cleanup — owns
   // the child process and the temporary root from here on.
@@ -525,18 +549,7 @@ async function provisionReferenceApp(
     onboardingUrl,
     bootstrapToken,
     manifest,
-    failureOutput: () =>
-      summarizeFailureOutput(
-        (outputTruncated
-          ? serverOutput.includes('\n')
-            ? serverOutput.slice(serverOutput.indexOf('\n') + 1)
-            : ''
-          : serverOutput
-        )
-          .replaceAll(bootstrapToken, '[redacted]')
-          .replaceAll(/https?:\/\/[^\s"'<>]+/g, '[url]'),
-        temporaryRoot,
-      ),
+    failureOutput,
     stop,
   };
 }

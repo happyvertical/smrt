@@ -18,6 +18,7 @@
     }
   },
   "include": [
+    "template/src/app.d.ts",
     "__tests__/commerceBootstrap.test.ts",
     "__tests__/cookbookApply.*.test.ts",
     "__tests__/cookbookHost.part*.test.ts",

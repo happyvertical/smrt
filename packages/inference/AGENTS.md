@@ -240,3 +240,7 @@ pnpm --filter @happyvertical/smrt-inference test:postgres   # hosted provisionin
 pnpm --filter @happyvertical/smrt-inference typecheck
 pnpm --filter @happyvertical/smrt-inference build
 ```
+
+`./i18n/catalog` is a pure-data inventory of registered interface strings, generated
+with `node scripts/generate-message-catalogs.mjs inference`. It may be empty until
+the package's interface strings are adopted; it never imports components.

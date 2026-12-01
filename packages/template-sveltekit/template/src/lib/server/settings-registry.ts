@@ -20,6 +20,8 @@ export const PROMPTS_CUSTOMIZE_PERMISSION = 'prompts.customize';
 registerPreferenceKind(inferencePreferenceKind, { replace: true });
 registerPermissionDefinitions([
   ...INFERENCE_PERMISSION_DEFINITIONS,
+  { slug: 'languages.customize_app', category: 'languages', name: 'Customize App Languages', description: 'Manage interface languages and wording for all workspaces' },
+  { slug: 'languages.customize', category: 'languages', name: 'Customize Languages', description: 'Manage application and workspace interface languages' },
   {
     slug: PROMPTS_CUSTOMIZE_PERMISSION,
     category: 'prompts',

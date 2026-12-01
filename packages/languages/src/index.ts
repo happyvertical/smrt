@@ -36,6 +36,7 @@ export {
 export {
   invalidateResolvedLanguageCache,
   resolveLanguageString,
+  resolveLanguageStrings,
 } from './language-resolver.js';
 
 export {
@@ -52,6 +53,7 @@ export type {
   LanguageVariables,
   ResolvedLanguageString,
   ResolveLanguageStringOptions,
+  ResolveLanguageStringsOptions,
 } from './types.js';
 
 export {

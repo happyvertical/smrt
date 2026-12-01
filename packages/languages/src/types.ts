@@ -58,6 +58,16 @@ export interface ResolveLanguageStringOptions {
   strict?: boolean;
 }
 
+/** Read-only bulk resolution; never enqueues work, including fallback/missing entries. */
+export interface ResolveLanguageStringsOptions
+  extends Omit<
+    ResolveLanguageStringOptions,
+    'strict' | 'suppressAutoTranslate'
+  > {
+  /** Throw on a missing key; otherwise return the key itself. */
+  strict?: boolean;
+}
+
 export interface ResolvedLanguageString {
   key: string;
   locale: string;

@@ -10,10 +10,29 @@
  * Configure the runtime in `$lib/server/smrt`.
  */
 
+import type { Handle } from '@sveltejs/kit';
 import { installInferenceOverrides } from '$lib/server/settings';
 import { runtime } from '$lib/server/smrt';
 
-export const { handle, init } = runtime;
+export const { init } = runtime;
+
+// Page loads resolve locale/snapshots inside the verified runtime context.
+// This hook only fills HTML attributes after those loads; APIs do no i18n reads.
+export const handle: Handle = ({ event, resolve }) => runtime.handle({
+  event,
+  resolve: async (authorizedEvent, options) => {
+    return resolve(authorizedEvent, {
+      ...options,
+      transformPageChunk: async (chunk) => {
+        const html = options?.transformPageChunk
+          ? (await options.transformPageChunk(chunk)) ?? chunk.html
+          : chunk.html;
+        return html.replaceAll('%smrt.locale%', authorizedEvent.locals.i18n?.locale ?? 'en')
+          .replaceAll('%smrt.direction%', authorizedEvent.locals.direction ?? 'ltr');
+      },
+    });
+  },
+});
 
 // Tier bindings, aliases and fusions saved on the Inference settings page
 // apply to every inference call (lazy: the database resolves in `init`).
