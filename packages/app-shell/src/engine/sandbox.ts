@@ -8,58 +8,32 @@
 import {
   newQuickJSWASMModuleFromVariant,
   newVariant,
+  type QuickJSContext,
   type QuickJSWASMModule,
   RELEASE_SYNC,
   shouldInterruptAfterDeadline,
 } from 'quickjs-emscripten';
-import { coerceValue, type FieldDef } from './definition.ts';
-import { EngineError } from './errors.ts';
+import {
+  type MethodInput,
+  type MethodOutput,
+  parseMethodReply,
+  SANDBOX_LIMITS,
+  SandboxError,
+  type SandboxLimits,
+  safeSandboxText,
+} from './method-bounds.ts';
 
-export interface MethodInput {
-  record: Record<string, unknown> | null;
-  params: Record<string, unknown>;
-  data: Record<string, Record<string, unknown>[]>;
-}
-export interface Write {
-  op: 'create' | 'update' | 'delete';
-  model: string;
-  id?: string;
-  data?: Record<string, unknown>;
-}
-export interface MethodOutput {
-  result: unknown;
-  writes: Write[];
-}
-
-export interface SandboxLimits {
-  timeoutMs: number;
-  memoryBytes: number;
-  stackBytes: number;
-  maxWrites: number;
-  /** Largest JSON the method may return, result and writes together. */
-  maxOutputBytes: number;
-  /** Largest JSON of data a method may be handed. */
-  maxInputBytes: number;
-}
-
-export const SANDBOX_LIMITS: SandboxLimits = {
-  timeoutMs: 500,
-  memoryBytes: 64 * 1024 * 1024,
-  // Small on purpose: past what the host's own stack can hold, V8 throws
-  // out of WebAssembly and QuickJS cannot recover (see AGENTS.md).
-  stackBytes: 128 * 1024,
-  maxWrites: 1000,
-  maxOutputBytes: 1024 * 1024,
-  maxInputBytes: 8 * 1024 * 1024,
+// The pure half (types, limits, reply parsing) is in method-bounds.ts, which
+// depends on nothing but the engine's errors; re-exported so this module's
+// entry stays what it was. Write validation (which needs the app definition)
+// is in method-writes.ts.
+export {
+  type MethodInput,
+  type MethodOutput,
+  SANDBOX_LIMITS,
+  SandboxError,
+  type SandboxLimits,
 };
-
-/** A method failed or broke a limit. */
-export class SandboxError extends EngineError {
-  constructor(message: string) {
-    super(message, 'refused');
-    this.name = 'SandboxError';
-  }
-}
 
 /**
  * The WebAssembly heap every method runs in, capped at 128 MB (64 KiB pages).
@@ -103,77 +77,102 @@ function disposeAll(vm: { dispose(): void }, runtime: { dispose(): void }) {
 }
 
 const describeThrown = (e: unknown): string =>
-  typeof e === 'object' && e
-    ? `${(e as { name?: string }).name ?? 'Error'}: ${(e as { message?: string }).message ?? ''}`
-    : String(e);
-
-/** The body is compiled as a function body on its own, so it cannot close the wrapper. */
-const COMPILE = `new Function('record', 'params', 'data', 'app', "'use strict';\\n" + globalThis.__code)`;
+  safeSandboxText(
+    typeof e === 'object' && e
+      ? `${String((e as { name?: string }).name ?? 'Error')}: ${String((e as { message?: string }).message ?? '')}`
+      : String(e),
+  );
 
 /**
- * Does `code` parse as a function body, and nothing more? V8 parses the body
- * on its own (it never runs), so a body such as `}); evil(); (function(){`
- * cannot close the wrapper: QuickJS's own Function constructor would accept it.
+ * How the body is compiled at run time (QuickJS builds
+ * `(function anonymous(record,params,data,app\n) {\n<body>\n})` and EVALUATES
+ * it, so a body that closes the wrapper runs code at compile time).
  */
-function parsesAsBody(code: string): string | null {
-  try {
-    // Constructed, never called: parse only.
-    new Function('record', 'params', 'data', 'app', `'use strict';\n${code}`);
-    return null;
-  } catch (e) {
-    return describeThrown(e);
-  }
-}
+const COMPILE = `new Function('record', 'params', 'data', 'app', "'use strict';\\n" + globalThis.__code)`;
 
-/** Compile-check only: does the method body parse? Returns the problem, or null. */
-export async function checkSyntax(code: string): Promise<string | null> {
-  const structural = parsesAsBody(code);
-  if (structural) return structural;
-  const runtime = (await quickjs()).newRuntime();
-  runtime.setMemoryLimit(SANDBOX_LIMITS.memoryBytes);
-  runtime.setMaxStackSize(SANDBOX_LIMITS.stackBytes);
-  runtime.setInterruptHandler(
-    shouldInterruptAfterDeadline(Date.now() + SANDBOX_LIMITS.timeoutMs),
-  );
-  const vm = runtime.newContext();
-  try {
-    const src = vm.newString(code);
-    vm.setProp(vm.global, '__code', src);
-    src.dispose();
-    const r = vm.evalCode(COMPILE);
+const PARAMS = 'record,params,data,app';
+/**
+ * Three different nestings around one function. The body is only a function
+ * body when it compiles inside every one: closing the function early needs the
+ * next token to be `)` in the first, `]` in the second and `}` in the third,
+ * and one body cannot supply all three.
+ */
+const NESTINGS: ((body: string) => string)[] = [
+  (b) => `(function anonymous(${PARAMS}\n) {\n'use strict';\n${b}\n})`,
+  (b) => `[function anonymous(${PARAMS}\n) {\n'use strict';\n${b}\n}]`,
+  (b) => `({k: function anonymous(${PARAMS}\n) {\n'use strict';\n${b}\n}})`,
+];
+
+/**
+ * Compile-only (never evaluated): does `code` compile as a function body and
+ * nothing more, in this VM? Returns the problem, or null. This is the check
+ * that keeps a body from closing its wrapper, and it needs no parser outside
+ * the sandbox.
+ */
+export function bodyShapeProblem(
+  vm: QuickJSContext,
+  code: string,
+): string | null {
+  for (let i = 0; i < NESTINGS.length; i++) {
+    const r = vm.evalCode(NESTINGS[i](code), 'check.js', { compileOnly: true });
     if (r.error) {
       const e = vm.dump(r.error);
       r.error.dispose();
-      return describeThrown(e);
+      return i === 0
+        ? describeThrown(e)
+        : 'SyntaxError: the code does not stay inside its function';
     }
     r.value.dispose();
-    return null;
+  }
+  return null;
+}
+
+const newVm = (lim: SandboxLimits, deadline: number) => {
+  return quickjs().then((m) => {
+    const runtime = m.newRuntime();
+    runtime.setMemoryLimit(lim.memoryBytes);
+    runtime.setMaxStackSize(lim.stackBytes);
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
+    return { runtime, vm: runtime.newContext() };
+  });
+};
+
+/** Compile-check only: does the method body parse? Returns the problem, or null. */
+export async function checkSyntax(code: string): Promise<string | null> {
+  const { runtime, vm } = await newVm(
+    SANDBOX_LIMITS,
+    Date.now() + SANDBOX_LIMITS.timeoutMs,
+  );
+  try {
+    return bodyShapeProblem(vm, code);
   } finally {
     disposeAll(vm, runtime);
   }
 }
 
-export async function runMethod(
+/**
+ * Run `code` over `inputJson` (the JSON of `{record, params, data}`) and
+ * return the VM's output text, `{"result":...,"writes":[...]}`. The text is
+ * the sandbox's own claim, bounded by size only: read it with
+ * `parseMethodReply` (after wrapping it as an ok reply, see `runMethod`).
+ */
+export async function runMethodText(
   code: string,
-  input: MethodInput,
+  inputJson: string,
   limits: Partial<SandboxLimits> = {},
-): Promise<MethodOutput> {
+): Promise<string> {
   const lim = { ...SANDBOX_LIMITS, ...limits };
-  const structural = parsesAsBody(code);
-  if (structural)
-    throw new SandboxError(`method does not parse: ${structural}`);
-  const json = JSON.stringify(input);
-  if (json.length > lim.maxInputBytes)
+  if (inputJson.length > lim.maxInputBytes)
     throw new SandboxError('there is too much data for a method to read');
   const deadline = Date.now() + lim.timeoutMs;
-  const runtime = (await quickjs()).newRuntime();
-  runtime.setMemoryLimit(lim.memoryBytes);
-  runtime.setMaxStackSize(lim.stackBytes);
-  runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
-  const vm = runtime.newContext();
+  const { runtime, vm } = await newVm(lim, deadline);
   try {
+    // The shape check first, compile-only: a body that closes its wrapper is
+    // refused before anything of it can run.
+    const shape = bodyShapeProblem(vm, code);
+    if (shape) throw new SandboxError(`method does not parse: ${shape}`);
     for (const [k, v] of [
-      ['__input', json],
+      ['__input', inputJson],
       ['__code', code],
     ]) {
       const h = vm.newString(v);
@@ -216,7 +215,10 @@ export async function runMethod(
       if (result && typeof result.then === 'function')
         throw new Error('a method must return a value, not a promise');
       if (tooDeep(result)) throw new Error('the result is nested too deeply');
-      const out = stringify({ result: result === undefined ? null : result, writes });
+      // A result JSON cannot hold (a function, a symbol, a toJSON that returns
+      // nothing) is null, as it always was; the key must never go missing.
+      const rs = stringify(result === undefined ? null : result);
+      const out = '{"result":' + (rs === undefined ? 'null' : rs) + ',"writes":' + stringify(writes) + '}';
       if (typeof out !== 'string' || out.length > ${lim.maxOutputBytes})
         throw new Error('the method returned too much');
       return out;
@@ -234,85 +236,31 @@ export async function runMethod(
     }
     const text = vm.getString(r.value);
     r.value.dispose();
-    let out: unknown;
-    try {
-      out = JSON.parse(text);
-    } catch {
-      throw new SandboxError('method returned something that is not JSON');
-    }
-    const o = out as MethodOutput;
-    if (!o || typeof o !== 'object' || !Array.isArray(o.writes))
-      throw new SandboxError('method returned an unexpected shape');
-    return { result: o.result ?? null, writes: o.writes };
+    return text;
   } catch (e) {
     if (e instanceof SandboxError) throw e;
     poison();
     throw new SandboxError(
-      `method crashed the sandbox: ${(e as Error).message}`,
+      `method crashed the sandbox: ${safeSandboxText((e as Error).message)}`,
     );
   } finally {
     disposeAll(vm, runtime);
   }
 }
 
-export interface WritableModel {
-  /** Fields a write may set: visible fields, built-in ones included. */
-  fields: Record<string, FieldDef>;
-}
+/** The text of an ok reply (`parseMethodReply`'s grammar) from the VM's output text. */
+export const okReply = (vmText: string): string =>
+  vmText.startsWith('{') ? `{"ok":true,${vmText.slice(1)}` : vmText;
 
-const isPlain = (v: unknown): v is Record<string, unknown> =>
-  !!v && typeof v === 'object' && !Array.isArray(v);
-
-/**
- * Check the writes a method proposed before anything is applied: bounded in
- * number, known operations, known models, known fields, values of the right
- * type. Returns clean copies; throws on the first problem.
- */
-export function validateWrites(
-  writes: unknown,
-  models: Record<string, WritableModel>,
-  maxWrites = SANDBOX_LIMITS.maxWrites,
-): Write[] {
-  if (!Array.isArray(writes)) throw new SandboxError('writes must be a list');
-  if (writes.length > maxWrites)
-    throw new SandboxError(`too many writes (limit ${maxWrites})`);
-  const out: Write[] = [];
-  writes.forEach((w, i) => {
-    const at = `write ${i + 1}`;
-    if (!isPlain(w)) throw new SandboxError(`${at}: not an object`);
-    for (const k of Object.keys(w))
-      if (!['op', 'model', 'id', 'data'].includes(k))
-        throw new SandboxError(`${at}: unknown key '${k}'`);
-    if (w.op !== 'create' && w.op !== 'update' && w.op !== 'delete')
-      throw new SandboxError(`${at}: unknown operation '${String(w.op)}'`);
-    if (typeof w.model !== 'string' || !Object.hasOwn(models, w.model))
-      throw new SandboxError(`${at}: no model '${String(w.model)}'`);
-    const clean: Write = { op: w.op, model: w.model };
-    if (w.op !== 'create') {
-      if (typeof w.id !== 'string' || !w.id)
-        throw new SandboxError(`${at}: ${w.op} needs a record id`);
-      clean.id = w.id;
-    }
-    if (w.op === 'delete') {
-      if (w.data !== undefined)
-        throw new SandboxError(`${at}: delete takes no data`);
-    } else {
-      if (!isPlain(w.data)) throw new SandboxError(`${at}: ${w.op} needs data`);
-      const fields = models[w.model].fields;
-      const data: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(w.data)) {
-        if (!Object.hasOwn(fields, k))
-          throw new SandboxError(`${at}: ${w.model} has no field '${k}'`);
-        const c = coerceValue(fields[k], v);
-        if (!c.ok)
-          throw new SandboxError(
-            `${at}: ${w.model}.${k} ${c.error}${w.id ? ` (record ${String(w.id)})` : ''}`,
-          );
-        data[k] = v;
-      }
-      clean.data = data;
-    }
-    out.push(clean);
+export async function runMethod(
+  code: string,
+  input: MethodInput,
+  limits: Partial<SandboxLimits> = {},
+): Promise<MethodOutput> {
+  const text = await runMethodText(code, JSON.stringify(input), limits);
+  // The caller's own output cap rules; the fixed reply ceiling only bounds
+  // an executor whose caps are not known here.
+  return parseMethodReply(okReply(text), {
+    maxText: (limits.maxOutputBytes ?? SANDBOX_LIMITS.maxOutputBytes) + 64,
   });
-  return out;
 }

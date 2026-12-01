@@ -21,6 +21,7 @@ import {
 } from '$lib/server/hosted-provisioning';
 import { shellImports, stopShellImports } from '$lib/server/import-runtime';
 import { installMethodCodeGate } from '$lib/server/method-code';
+import { installMethodRunner } from '$lib/server/method-runner';
 import {
   migrateOnlyRequested,
   runMigrateSchemaCommand,
@@ -97,6 +98,10 @@ export const init = async () => {
   await installMethodCodeGate({
     db: async () => (await runtime.deployedRuntime()).db,
   });
+  // Hosted: method code never runs in this process. No runner configured
+  // means every run is refused (logged once); a runner setting this build
+  // cannot honour stops the server (#5597).
+  await installMethodRunner();
   // Hosted: the plan's request cap per billing period (#5198), read from the
   // plan's `api.requests` threshold. Inert on the desktop.
   await installRequestCapGate({

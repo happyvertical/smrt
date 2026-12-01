@@ -33,6 +33,25 @@ export const WORKER_OPS = [
 ] as const;
 export type WorkerOp = (typeof WORKER_OPS)[number];
 
+/**
+ * Where an app worker's methods run: `in-process` (the sandbox in the worker
+ * thread), `host` (the host's executor, over a dedicated port: the worker holds
+ * no code runner), `refused` (nowhere: the worker never runs method code).
+ */
+export type MethodMode = 'in-process' | 'host' | 'refused';
+
+/** A worker asks the host's executor to run a method (mode `host`). */
+export interface MethodRequest {
+  reqId: number;
+  /** The operation the method runs in: the host answers only for one holding a method slot. */
+  opId: number;
+  code: string;
+  inputJson: string;
+}
+export type MethodReply =
+  | { reqId: number; ok: true; text: string }
+  | { reqId: number; ok: false; error: string };
+
 /** The operation id of boot: registered by the host before the thread starts. */
 export const BOOT_OP = 0;
 

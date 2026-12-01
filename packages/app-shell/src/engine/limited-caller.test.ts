@@ -36,7 +36,9 @@ describe('reference resolution and the caller', () => {
 
   beforeAll(async () => {
     const { AppRuntime } = await import('./app-runtime.ts');
-    rt = new AppRuntime(dir, def as never, 1);
+    rt = new AppRuntime(dir, def as never, 1, undefined, undefined, undefined, {
+      mode: 'in-process',
+    });
     await rt.boot();
     targetId = (await rt.create('Target', { name: 't' })).id as string;
   });

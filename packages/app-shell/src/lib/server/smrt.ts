@@ -39,6 +39,7 @@ import {
 import { lifecycleFromEnv } from './host-lifecycle.ts';
 import { installShellInference } from './inference.ts';
 import { isMethodCodeEntitled } from './method-code.ts';
+import { cloudMethodExecutor } from './method-runner.ts';
 import { prepareShellSchema } from './schema.ts';
 import { protectShellTables } from './shell-tenancy.ts';
 
@@ -124,6 +125,8 @@ configureShell({
   // Cloud only (a holder with no tenant never asks): app-authored method code
   // needs the tenant's `app.methods` entitlement (#5194).
   methodCode: (tenantId) => isMethodCodeEntitled(tenantId),
+  // Cloud only: where that method code runs (never in this process).
+  methodExecutor: () => cloudMethodExecutor(),
   // Cloud only (a local owner's app is a file in the data root).
   appDatabase: cloudAppDatabase(),
   tenantBaseDomain: () => process.env.TENANT_BASE_DOMAIN,

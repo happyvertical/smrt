@@ -46,9 +46,20 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   `person` `ProfileType`.
 - **Sandbox** (`sandbox.ts`): QuickJS, pure function over a copy of the data.
   Everything crossing the boundary is JSON text. Limits: time, memory, a small
-  stack (128 KB), 1000 writes, 1 MB output, 8 MB input. The body is checked as a
-  function body by V8 first (QuickJS's own `Function` accepts a body that closes
-  the wrapper). Writes are validated and a `VACUUM INTO` snapshot is taken before
+  stack (128 KB), 1000 writes, 1 MB output, 8 MB input. QuickJS's own `Function`
+  accepts a body that closes the wrapper, so the sandbox compiles the body
+  (compile-only, never run) inside three different nestings and refuses one that
+  does not stay inside its function (`bodyShapeProblem`; fuzz-tested in
+  `sandbox-shape.test.ts`). The desktop's in-process executor and the public
+  `checkSyntax`/`runMethod` also ask V8 to parse the body (`v8BodyProblem`, in
+  `method-executor.ts`); the sandbox itself and every hosted path never hand
+  user text to V8. What a run returns is hostile input (S1, #5779): the result
+  and writes are walked iteratively (depth 64, 200,000 values, finite numbers)
+  before anything clones them across a thread, error text is cut to 500
+  characters and cleaned, and an app worker's reply the host cannot read
+  (`messageerror`) fails every pending call and stops the thread rather than
+  leave the call, and the app's changes behind it, waiting for ever.
+  Writes are validated and a `VACUUM INTO` snapshot is taken before
   they are applied (#5185; a dump file on PostgreSQL, #5187). Method runs are atomic and serialized per app
   (`AppRuntime.runMethod`): one method at a time; the sandbox reads each
   model (at most 1000 rows; more fails the call naming the model, never
@@ -68,6 +79,54 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   interrupt handler is polled only every ~10,000 operations, so the WebAssembly
   heap itself is capped (`SANDBOX_HEAP_PAGES`, 128 MB): a memory bomb stops in
   ~0.2 s instead of allocating 2 GB.
+
+## Method executors (#5780, decision on #5597)
+
+`src/engine/method-executor.ts`. The engine never imports QuickJS: `AppHost`
+asks a `MethodExecutor` (`HostOptions.methods`) to check method code in a batch
+(`check`: `addMethod`, template import) and to run it (`run`: `{code,
+inputJson}` in, reply JSON text out, untrusted, no limits on the wire).
+
+| kind | where | default for |
+|---|---|---|
+| `in-process` | the QuickJS sandbox, loaded on first use, in the app worker thread | SQLite, PGlite (desktop, local, tests) |
+| `refused` | nowhere: every check and run is refused with `method_runner_not_configured`, before anything is queued, looked up or parsed | a PostgreSQL SERVER host given no executor; there is NO fallback to in-process |
+| `remote` | an executor outside this process; it owns `MethodSlots` | none yet (the remote executor and runner are a later train) |
+
+- **Saving code** (a change, an undo that restores code, a draft publish, a
+  template import) is refused on a `refused` host by `requireMethodCodeFor`,
+  after the entitlement check, whenever the change introduces method code.
+- **Replies** are read by `parseMethodReply` (`method-bounds.ts`): exactly
+  `{ok:true,result,writes}` or `{ok:false,error}`, 2 MiB cap (or the caller's
+  own `maxOutputBytes` when larger, for `runMethod`), bounded as above;
+  from a remote executor also no own `__proto__` key (`forbidProto`). Then
+  `validateWrites` (`method-writes.ts`, which keeps the definition-dependent
+  checks) as before.
+- **Where the worker runs it** (`workerData.methods`): `in-process`, `host`
+  (a remote executor: the worker posts `{opId, code, inputJson}` on a dedicated
+  port and the HOST's `AppWorker` runs it) or `refused`. The host answers a
+  request only for an operation holding a method slot (`callLeased`), so a
+  worker cannot reach the executor on its own. Rehearsal, report and validation
+  workers get no executor: they never run method code.
+- **Slots before connections.** In `onApp`, after the entitlement check and
+  before the worker call, a `remote` executor's `slots.reserve(tenant)` is
+  awaited, so a caller waiting for a slot holds no pooled connection, broker
+  transaction or worker queue place. `MethodSlots`: total (default 2), one per
+  tenant (live and draft share it), 4 waiting per tenant, round-robin across
+  tenants, 2 s wait then `DatabaseBusyError` (a 503). If the change queue moved
+  while it waited, the slot is released and the loop starts again. The target
+  (`methodCodeTarget`) is computed even with no entitlement gate. Deadlines,
+  breaker and signing belong to the remote executor, not here.
+- A draft forked from a host inherits its executor.
+- `engine/index.ts` loads the sandbox lazily: `checkSyntax` and `runMethod` keep
+  their signatures and the desktop's V8 check, and importing the engine loads
+  neither QuickJS nor `sandbox.ts` (`method-loads.test.ts` proves it through the
+  module graph, and that no `Function` constructor sees a refused method's text).
+- **Worker environment.** An app worker thread gets `workerEnv()`, an allow-list
+  of runtime variables (`NODE_ENV`, `TZ`, locale, core's diagnostic switches,
+  `SMRT_TEST_PGLITE`; never a `SMRT_TEST_` prefix, which also names database
+  URLs), never `process.env`: the thread holds no database login, and a
+  copy of the environment would hand an escape the database URL and master key.
 
 ## Database (#5186)
 

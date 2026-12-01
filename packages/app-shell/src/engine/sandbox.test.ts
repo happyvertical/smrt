@@ -29,6 +29,26 @@ describe('sandbox (pure)', () => {
     expect(out.writes.map((w) => w.op)).toEqual(['create', 'update', 'delete']);
   });
 
+  it('a result JSON cannot hold is null, and its writes stay', async () => {
+    for (const body of [
+      'return () => 1;',
+      'return Symbol("x");',
+      'return { toJSON() {} };',
+    ]) {
+      const out = await run(`app.create('Chore', { title: 'a' }); ${body}`);
+      expect(out.result).toBeNull();
+      expect(out.writes).toHaveLength(1);
+    }
+  });
+
+  it('honours an output cap above the executors fixed reply ceiling', async () => {
+    const out = await run(`return 'x'.repeat(3 * 1024 * 1024);`, {
+      maxOutputBytes: 4 * 1024 * 1024,
+      memoryBytes: 128 * 1024 * 1024,
+    });
+    expect((out.result as string).length).toBe(3 * 1024 * 1024);
+  });
+
   it('interrupts an infinite loop quickly', async () => {
     const t0 = Date.now();
     await expect(run('while (true) {}')).rejects.toThrow(/ran too long/);
@@ -386,7 +406,9 @@ describe('method atomicity (#5185)', () => {
 
   beforeAll(async () => {
     const { AppRuntime } = await import('./app-runtime.ts');
-    rt = new AppRuntime(dir, def as never, 1);
+    rt = new AppRuntime(dir, def as never, 1, undefined, undefined, undefined, {
+      mode: 'in-process',
+    });
     await rt.boot();
   });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));

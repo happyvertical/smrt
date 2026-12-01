@@ -1,6 +1,6 @@
 // The host's handle on one app runtime thread.
 
-import { Worker } from 'node:worker_threads';
+import { MessageChannel, type MessagePort, Worker } from 'node:worker_threads';
 import type { AppLimits } from './app-limits.ts';
 import {
   type Broker,
@@ -17,6 +17,9 @@ import {
   StaleFenceError,
   WorkerCrashedError,
 } from './errors.ts';
+import { safeSandboxText } from './method-bounds.ts';
+import type { MethodExecutor } from './method-executor.ts';
+import type { MethodLease } from './method-slots.ts';
 import {
   type EnginePrincipal,
   mintSystemPrincipal,
@@ -28,6 +31,8 @@ import {
   type BootInfo,
   type LimitInfo,
   limitDetails,
+  type MethodReply,
+  type MethodRequest,
   OP_LANES,
   type WorkerOp,
   type WorkerReply,
@@ -56,6 +61,55 @@ export class AppCallError extends Error {
     this.user = user;
     this.stale = stale;
   }
+}
+
+/**
+ * The environment an app worker thread gets: named variables only, never the
+ * process's whole environment. A thread started without `env` receives a copy
+ * of `process.env`, so method code that escaped into the thread would read the
+ * deployment's database URL, the master key and every other secret (the
+ * thread itself holds no database login: its operations go through the host's
+ * broker). What the worker legitimately reads is runtime behaviour, not
+ * credentials: Node's mode and locale, core's registry/diagnostic switches,
+ * the shell's worker-mode flags and the test harness's manifest paths. Anything
+ * else needs to be added here by name, on purpose.
+ */
+export const WORKER_ENV_ALLOW: readonly string[] = [
+  'NODE_ENV',
+  'TZ',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'SMRT_STRICT_REGISTRY',
+  'SMRT_VERBOSE',
+  'SMRT_DISABLE_DISCOVERY_CACHE',
+  'SMRT_CAPTURE_ORIGIN_MAIN',
+  'SMRT_BUILD_MANIFEST',
+  // Test harness: the module-load recorder names its log by this variable.
+  'SMRT_LOAD_LOG',
+  'SMRT_APP_SHELL_WORKER',
+  'SMRT_APP_SHELL_DB',
+  'SMRT_VITEST_AUTO_SCHEMA',
+  '__SMRT_TEST_MANIFEST_PATHS__',
+  // Test harness: PGlite. Named, never a `SMRT_TEST_` prefix: that prefix also
+  // carries database URLs (`SMRT_TEST_POSTGRES_URL`) that no app thread may see.
+  'SMRT_TEST_PGLITE',
+  'VITEST',
+  'JEST_WORKER_ID',
+];
+/** `source` reduced to what an app worker thread may see (see {@link WORKER_ENV_ALLOW}). */
+export function workerEnv(
+  source: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(source))
+    if (v !== undefined && WORKER_ENV_ALLOW.includes(k)) out[k] = v;
+  return out;
 }
 
 /** The app's heap is bounded; a runaway app cannot starve the host. */
@@ -170,6 +224,14 @@ export class AppWorker {
   /** A handed-over reservation is the host's until `ready` settles: a thread that dies first leaves it parked. */
   private adopting = false;
   private exited = false;
+  private readonly methodExecutor?: MethodExecutor;
+  /** The host's end of the port a `host`-mode worker asks for method runs on. */
+  private readonly methodPort?: MessagePort;
+  /** Calls holding a method slot, by operation id; a run for any other is refused. */
+  private leases = new Map<
+    number,
+    { lease: MethodLease; abort: AbortController }
+  >();
   private pending = new Map<
     number,
     { resolve: (v: unknown) => void; reject: (e: Error) => void }
@@ -217,6 +279,13 @@ export class AppWorker {
       /** Longest a schema dump waits for table locks (ms); the host's lock timeout. */
       lockTimeoutMs?: number;
       /**
+       * Where this worker's methods run. Absent: nowhere (rehearsal, report
+       * and validation workers never run method code). An in-process executor
+       * runs them in the thread; a remote one runs them through this handle,
+       * only for a call that holds a method slot (`callLeased`).
+       */
+      methodExecutor?: MethodExecutor;
+      /**
        * A reservation of this pool's size the caller took over from a retired
        * worker (`surrenderBudget`) and still owns on a failed construction.
        */
@@ -225,7 +294,19 @@ export class AppWorker {
   ) {
     this.version = init.version;
     this.tenantId = tenantFor(init.tenantId, init.database?.kind);
-    const { limits, database, lockTimeoutMs, reservation, ...data } = init;
+    const {
+      limits,
+      database,
+      lockTimeoutMs,
+      reservation,
+      methodExecutor,
+      ...data
+    } = init;
+    // A remote executor is reached through a port the host serves.
+    const channel =
+      methodExecutor?.kind === 'remote' ? new MessageChannel() : null;
+    this.methodExecutor = methodExecutor;
+    this.methodPort = channel?.port1;
     const bootPrincipal = mintSystemPrincipal(this.tenantId);
     // A PGlite instance cannot cross into the thread: the worker gets one end
     // of a port, this thread serves the other (db/pglite-bridge.ts).
@@ -282,9 +363,18 @@ export class AppWorker {
           // Boot runs as the engine itself, handed in at thread start.
           bootPrincipal,
           database: config,
+          methods:
+            methodExecutor?.kind === 'in-process'
+              ? 'in-process'
+              : channel
+                ? 'host'
+                : 'refused',
+          ...(channel ? { methodPort: channel.port2 } : {}),
         },
-        transferList: db.transfer,
+        transferList: [...db.transfer, ...(channel ? [channel.port2] : [])],
         resourceLimits: resourceLimitsFor(limits),
+        // Not the process's environment (see `workerEnv`).
+        env: workerEnv(),
       });
     } catch (e) {
       giveBack();
@@ -306,8 +396,25 @@ export class AppWorker {
       this.dead ??= e;
       for (const p of this.pending.values()) p.reject(this.dead);
       this.pending.clear();
+      for (const id of [...this.leases.keys()]) this.dropLease(id);
+      this.methodPort?.close();
+    };
+    this.methodPort?.on('message', (m: MethodRequest) => void this.serveRun(m));
+    // A reply the host cannot deserialize (a structure the thread could clone
+    // but this side cannot) arrives as `messageerror` with no id: the call it
+    // answered can never be told apart, and it would never settle. Fail every
+    // pending call with a clear error, release the host's wait on it, and
+    // stop the thread, whose state after such a reply is not known.
+    const unreadable = (e: Error) => {
+      const err = new WorkerCrashedError(
+        `the app sent a reply that could not be read, so it was stopped; restart it to continue (${safeSandboxText(String(e?.message ?? e))})`,
+      );
+      die(err);
+      void this.worker.terminate().catch(() => {});
+      return err;
     };
     this.ready = new Promise((resolve, reject) => {
+      this.worker.on('messageerror', (e) => reject(unreadable(e)));
       this.worker.once(
         'message',
         (
@@ -386,8 +493,10 @@ export class AppWorker {
         this.pending.delete(r.id);
         // A failed reply keeps its own error; only a success turns into this
         // one, and a saturated pool is always the caller's error (a 503).
-        if (r.ok || e instanceof CapacityError) p.reject(e as Error);
-        else this.deliver(p, r);
+        if (r.ok || e instanceof CapacityError) {
+          this.dropLease(r.id);
+          p.reject(e as Error);
+        } else this.deliver(p, r);
       },
     );
   }
@@ -396,6 +505,7 @@ export class AppWorker {
     p: { resolve: (v: unknown) => void; reject: (e: Error) => void },
     r: WorkerReply,
   ) {
+    this.dropLease(r.id);
     if (r.ok) p.resolve(r.value);
     else if (r.busy) p.reject(new DatabaseBusyError(r.error));
     else if (r.reportError) {
@@ -425,11 +535,74 @@ export class AppWorker {
   }
 
   /**
+   * The call ended (or the thread did): its method slot no longer authorizes a
+   * run, and a run still going is cancelled. The slot itself is the host's to
+   * release (idempotent), after the call's transaction has ended.
+   */
+  private dropLease(id: number) {
+    const held = this.leases.get(id);
+    if (!held) return;
+    this.leases.delete(id);
+    held.abort.abort();
+  }
+
+  /**
+   * Answer a `host`-mode worker's request to run a method: only for a call
+   * that holds a method slot, and the code runs in the host's executor, never
+   * in the thread. A failure is the call's error, nothing more.
+   */
+  private async serveRun(m: MethodRequest) {
+    const reply = (r: MethodReply) => {
+      try {
+        this.methodPort?.postMessage(r);
+      } catch {
+        /* the port closed with the thread */
+      }
+    };
+    const held = this.leases.get(m?.opId);
+    if (!held || !this.methodExecutor || typeof m.code !== 'string') {
+      reply({
+        reqId: m?.reqId,
+        ok: false,
+        error: 'no method slot is reserved for this call; nothing ran',
+      });
+      return;
+    }
+    try {
+      const text = await this.methodExecutor.run(
+        { code: m.code, inputJson: m.inputJson },
+        held.abort.signal,
+      );
+      reply({ reqId: m.reqId, ok: true, text });
+    } catch (e) {
+      reply({
+        reqId: m.reqId,
+        ok: false,
+        error: safeSandboxText(String((e as Error)?.message ?? e)),
+      });
+    }
+  }
+
+  /**
    * Call the app for `principal`, the first argument of every call (#5188).
    * Refused before anything is posted unless it is a principal built by
    * `enginePrincipal()` (or the engine's own) for this app's tenant.
    */
   call<T = unknown>(
+    op: WorkerOp,
+    principal: EnginePrincipal,
+    ...args: unknown[]
+  ): Promise<T> {
+    return this.callLeased<T>(null, op, principal, ...args);
+  }
+
+  /**
+   * {@link call}, holding `lease` (a method slot the host reserved before this
+   * call): while it is pending, the worker may ask the host's executor to run
+   * a method in this call, and only then.
+   */
+  callLeased<T = unknown>(
+    lease: MethodLease | null,
     op: WorkerOp,
     principal: EnginePrincipal,
     ...args: unknown[]
@@ -446,6 +619,7 @@ export class AppWorker {
         resolve: resolve as (v: unknown) => void,
         reject,
       });
+      if (lease) this.leases.set(id, { lease, abort: new AbortController() });
       // Named to the broker before the worker may use the database.
       this.broker?.register(id, { principal, lane: OP_LANES[op] });
       this.worker.postMessage({ id, op, args, principal });

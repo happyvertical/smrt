@@ -123,7 +123,19 @@ describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
       } as never);
       close = async () => {
         await db.close?.();
-        await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+        // End only this role's own client backends (a connection the suite
+        // left behind), then drop without FORCE. FORCE signals EVERY backend
+        // of the database, and a role without pg_signal_backend is refused
+        // (42501) the moment the server's autovacuum worker has opened the
+        // freshly filled database; a plain DROP signals that worker itself.
+        // A backend of any other role still fails the drop, loudly.
+        await admin.query(
+          `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+            WHERE datname = ? AND usename = current_user
+              AND backend_type = 'client backend' AND pid <> pg_backend_pid()`,
+          [name],
+        );
+        await admin.query(`DROP DATABASE IF EXISTS ${name}`);
         await admin.close?.();
       };
     } else {
