@@ -170,18 +170,51 @@ export type {
   PublishMethod,
 } from './publish.ts';
 export type { AppReportResult, ReportDef, ReportOptions } from './reports.ts';
+
+import { v8BodyProblem } from './method-executor.ts';
+import { SandboxError } from './method-writes.ts';
+
 export {
-  checkSyntax,
-  type MethodInput,
+  defaultMethodExecutor,
+  inProcessMethodExecutor,
+  METHOD_RUNNER_NOT_CONFIGURED,
+  METHOD_RUNNER_UNAVAILABLE,
+  type MethodExecutor,
+  type MethodExecutorKind,
+  type MethodRunRequest,
+  methodRunnerNotConfigured,
+  refusedMethodExecutor,
+  v8BodyProblem,
+} from './method-executor.ts';
+export {
+  type MethodLease,
+  type MethodSlotOptions,
+  MethodSlots,
+} from './method-slots.ts';
+export {
   type MethodOutput,
-  runMethod,
+  parseMethodReply,
   SANDBOX_LIMITS,
   SandboxError,
   type SandboxLimits,
   validateWrites,
   type WritableModel,
   type Write,
-} from './sandbox.ts';
+} from './method-writes.ts';
+export type { MethodInput } from './sandbox.ts';
+
+// The sandbox itself (QuickJS) loads on first call, so importing the engine
+// never loads it: a host that runs no method code does not carry it. Same
+// signatures as `./sandbox.ts`; these two keep the desktop's V8 body check.
+export const checkSyntax = async (code: string) =>
+  v8BodyProblem(code) ?? (await import('./sandbox.ts')).checkSyntax(code);
+export const runMethod = async (
+  ...a: Parameters<typeof import('./sandbox.ts').runMethod>
+) => {
+  const parse = v8BodyProblem(a[0]);
+  if (parse) throw new SandboxError(`method does not parse: ${parse}`);
+  return (await import('./sandbox.ts')).runMethod(...a);
+};
 export {
   type DowngradeToSqliteOptions,
   type DowngradeToSqliteResult,

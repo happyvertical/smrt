@@ -116,6 +116,12 @@ import {
   methodCodeTarget,
 } from './method-code.ts';
 import {
+  defaultMethodExecutor,
+  type MethodExecutor,
+  methodRunnerNotConfigured,
+} from './method-executor.ts';
+import type { MethodLease } from './method-slots.ts';
+import {
   type EnginePrincipal,
   mintSystemPrincipal,
   requireOwnerPrincipal,
@@ -149,7 +155,6 @@ import {
   type ReportOptions,
   titleField,
 } from './reports.ts';
-import { checkSyntax } from './sandbox.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
 import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
@@ -205,6 +210,14 @@ export interface HostOptions {
    * with no lookup (the desktop). A draft forked from this host inherits it.
    */
   methodCode?: MethodCodeGate;
+  /**
+   * Where method code runs (see `method-executor.ts`). Default: the sandbox in
+   * this process for SQLite and PGlite; for a PostgreSQL server NOTHING, so a
+   * host that holds database credentials never runs user code unless it was
+   * given an executor outside this process. A draft forked from this host
+   * inherits it.
+   */
+  methods?: MethodExecutor;
   /**
    * Start frozen: every structural command is refused (see
    * {@link AppHost.setFrozen}). Records, reports, the app's own tools and REST
@@ -579,6 +592,8 @@ export class AppHost extends EventEmitter {
   #onRequest: ((request: RestMeter) => void) | undefined;
   #requestCap: HostOptions['requestCap'];
   private methodCode: MethodCodeGate | undefined;
+  /** Where method code runs; never the sandbox on a PostgreSQL server unless given. */
+  private methods: MethodExecutor;
   private database: DatabaseConfig;
   private dialect: EngineDialect;
   private releaseDatabase?: () => Promise<void>;
@@ -647,6 +662,7 @@ export class AppHost extends EventEmitter {
       methodRunState: new Float64Array(new SharedArrayBuffer(16)),
     };
     this.methodCode = opts.methodCode;
+    this.methods = opts.methods ?? defaultMethodExecutor(opts.database?.kind);
     this.#onRequest = opts.onRequest;
     this.#requestCap = opts.requestCap;
     this.frozenNow = opts.frozen === true;
@@ -961,6 +977,7 @@ export class AppHost extends EventEmitter {
       appLimits: this.appLimits,
       database: this.database,
       lockTimeoutMs: this.lockTimeoutMs,
+      methodExecutor: this.methods,
       ...(this.spare ? { reservation: this.spare } : {}),
     });
     this.spare = null; // taken over: the new worker returns it when it exits
@@ -1968,14 +1985,16 @@ export class AppHost extends EventEmitter {
         // Before the parser: unentitled code never reaches QuickJS here.
         if (this.methodCode)
           await this.requireMethodCode(`${cmd.model}.${cmd.name}()`);
-        const problem = await checkSyntax(cmd.method?.code ?? '');
-        if (problem) throw new EngineError(`method does not parse: ${problem}`);
         const d = this.clone();
         const existed = !!d.models[cmd.model].methods?.[cmd.name];
         d.models[cmd.model].methods ??= {};
         (d.models[cmd.model].methods as Record<string, MethodDef>)[cmd.name] =
           cmd.method;
+        // The definition's own checks (the code length cap among them) come
+        // first: oversized text never reaches a parser.
         this.assertValid(d);
+        const [problem] = await this.methods.check([cmd.method?.code ?? '']);
+        if (problem) throw new EngineError(`method does not parse: ${problem}`);
         return change(
           `${existed ? 'replace' : 'add'} method ${cmd.model}.${cmd.name}()`,
           d,
@@ -2543,9 +2562,6 @@ export class AppHost extends EventEmitter {
     await this.requireMethodCodeFor(EMPTY_APP, def);
     for (const [m, md] of Object.entries(def.models))
       for (const [n, meth] of Object.entries(md.methods ?? {})) {
-        const problem = await checkSyntax(meth.code);
-        if (problem)
-          throw new EngineError(`${m}.${n}() does not parse: ${problem}`);
         codeChars += meth.code.length;
         methods.push({
           model: m,
@@ -2555,11 +2571,23 @@ export class AppHost extends EventEmitter {
           code: meth.code,
         });
       }
+    // The size cap first: oversized code never reaches a parser.
     if (codeChars > MAX_REVIEW_CODE_CHARS)
       throw new EngineError(
         `the template carries too much code to review (${codeChars} characters, at most ${MAX_REVIEW_CODE_CHARS}); import it in smaller parts`,
         'refused',
       );
+    // One batch: a remote executor is asked once, and a refusing one before
+    // any code is looked at.
+    if (methods.length) {
+      const problems = await this.methods.check(methods.map((x) => x.code));
+      problems.forEach((problem, i) => {
+        if (problem)
+          throw new EngineError(
+            `${methods[i].model}.${methods[i].name}() does not parse: ${problem}`,
+          );
+      });
+    }
     let records: Record<string, Row[]> | undefined;
     let total = 0;
     if (data.records !== undefined) {
@@ -3089,17 +3117,18 @@ export class AppHost extends EventEmitter {
    * those go through `onApp` with the caller's principal.
    */
   private callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
-    return this.callAs<T>(this.#system, op, ...args);
+    return this.callAs<T>(null, this.#system, op, ...args);
   }
 
   /** Talk to the app as `principal` (already checked by the caller of this). */
   private async callAs<T>(
+    lease: MethodLease | null,
     principal: EnginePrincipal,
     op: WorkerOp,
     ...args: unknown[]
   ): Promise<T> {
     try {
-      return await this.app.call<T>(op, principal, ...args);
+      return await this.app.callLeased<T>(lease, op, principal, ...args);
     } catch (e) {
       // A call in flight when the claim was lost sees the loss, not the
       // retired worker's crash. The worker commits on its own connection, so
@@ -3181,37 +3210,64 @@ export class AppHost extends EventEmitter {
     // run in one synchronous step, so no change can start in between.
     // A call that would run method code is also checked against the tenant's
     // entitlement (#5194); the check awaits, so the queue is looked at again.
+    // On an executor outside this process it also reserves a method slot, and
+    // it does so HERE, before the worker call: a caller waiting for a slot holds
+    // no connection, transaction or worker queue place (a slow executor must
+    // never become a database outage for other tenants). The target is
+    // computed even with no entitlement gate.
     let entitled = false;
-    for (;;) {
-      const q = this.queue;
-      await q;
-      if (q !== this.queue) continue;
-      const target =
-        entitled || !this.methodCode
-          ? null
-          : methodCodeTarget(this.def, op, args);
-      if (!target) break;
-      await this.requireMethodCode(`${target.model}.${target.method}()`);
-      entitled = true;
-    }
-    if (this.closed) throw new EngineError('the host is closed', 'refused');
-    if (this.claimLost) throw this.claimLost;
-    if (
-      principal.expectedVersion !== undefined &&
-      this.version !== principal.expectedVersion
-    )
-      throw new PermissionDeniedError(
-        'permission denied: app version changed before operation ran',
-      );
-    this.inflight++;
+    let lease: MethodLease | null = null;
     try {
-      return await this.callAs<T>(principal, op, ...args);
-    } finally {
-      if (--this.inflight === 0) {
-        const waiters = this.idleWaiters;
-        this.idleWaiters = [];
-        for (const w of waiters) w();
+      for (;;) {
+        const q = this.queue;
+        await q;
+        if (q !== this.queue) continue;
+        const target =
+          this.methods.kind === 'in-process' && !this.methodCode
+            ? null
+            : methodCodeTarget(this.def, op, args);
+        if (!target) break;
+        // Nowhere to run it: refused before anything is queued or looked up.
+        if (this.methods.kind === 'refused') throw methodRunnerNotConfigured();
+        if (this.methodCode && !entitled) {
+          await this.requireMethodCode(`${target.model}.${target.method}()`);
+          entitled = true;
+          continue;
+        }
+        if (this.methods.kind === 'remote' && !lease) {
+          const slots = this.methods.slots;
+          if (!slots) throw methodRunnerNotConfigured();
+          lease = await slots.reserve(this.tenantId);
+          // The wait yielded: if a change was queued meanwhile, give the slot
+          // back and start again rather than hold it behind the change.
+          if (q === this.queue) break;
+          lease.release();
+          lease = null;
+          continue;
+        }
+        break;
       }
+      if (this.closed) throw new EngineError('the host is closed', 'refused');
+      if (this.claimLost) throw this.claimLost;
+      if (
+        principal.expectedVersion !== undefined &&
+        this.version !== principal.expectedVersion
+      )
+        throw new PermissionDeniedError(
+          'permission denied: app version changed before operation ran',
+        );
+      this.inflight++;
+      try {
+        return await this.callAs<T>(lease, principal, op, ...args);
+      } finally {
+        if (--this.inflight === 0) {
+          const waiters = this.idleWaiters;
+          this.idleWaiters = [];
+          for (const w of waiters) w();
+        }
+      }
+    } finally {
+      lease?.release();
     }
   }
 
@@ -3300,6 +3356,7 @@ export class AppHost extends EventEmitter {
           workerLimits: this.workerLimits,
           appLimits: this.appLimits,
           methodCode: this.methodCode,
+          methods: this.methods,
           autoApprove: true,
           database: schema ? this.database : undefined,
           swapLockTimeoutMs: this.lockTimeoutMs,

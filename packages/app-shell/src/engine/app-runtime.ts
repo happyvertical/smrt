@@ -88,6 +88,18 @@ import {
   prepareMerge,
   undoMerge,
 } from './merge-records.ts';
+import {
+  type MethodOutput,
+  parseMethodReply,
+  SANDBOX_LIMITS,
+  type Write,
+} from './method-bounds.ts';
+import {
+  inProcessMethodExecutor,
+  type MethodRunRequest,
+  methodRunnerNotConfigured,
+} from './method-executor.ts';
+import { validateWrites } from './method-writes.ts';
 import { appPermissionSlugs, slugFor, toolTarget } from './permissions.ts';
 import {
   currentOpPrincipal,
@@ -97,15 +109,8 @@ import {
   OWNER_SLUG,
 } from './principal.ts';
 import { compileReport, type ReportOptions, runAppReport } from './reports.ts';
-import {
-  type MethodOutput,
-  runMethod,
-  SANDBOX_LIMITS,
-  validateWrites,
-  type Write,
-} from './sandbox.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
-import { BOOT_OP, type OpLane } from './worker-protocol.ts';
+import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
 type Handle = any;
@@ -149,6 +154,10 @@ export class AppRuntime {
   private snapshots = 0;
   private skipped = 0;
   private methodQueue: Promise<void> = Promise.resolve();
+  private readonly methods: {
+    mode: MethodMode;
+    run?: (call: MethodRunRequest) => Promise<string>;
+  };
 
   private readonly tenantId: string;
   private database: WorkerDatabaseConfig;
@@ -164,8 +173,16 @@ export class AppRuntime {
     limits?: AppLimits,
     /** The app's tenant: PostgreSQL rows carry it (their policies read it). */
     tenantId: string = DESKTOP_TENANT,
+    /** Where method code runs (default: nowhere; the worker entry says). */
+    methods: {
+      mode: MethodMode;
+      run?: (call: MethodRunRequest) => Promise<string>;
+    } = {
+      mode: 'refused',
+    },
   ) {
     this.tenantId = tenantId;
+    this.methods = methods;
     // Route limits live in this worker's process-wide limiter, read by every
     // `APIGenerator` it builds per request (core: `configureRouteLimits`).
     if (limits?.routeLimits) configureRouteLimits(limits.routeLimits);
@@ -1918,6 +1935,35 @@ export class AppRuntime {
     return data;
   }
 
+  /**
+   * Run method code where this worker's mode says, and read the reply as
+   * hostile input. `in-process` loads the sandbox on first use; `host` asks
+   * the host's executor; `refused` runs nothing.
+   */
+  private async runCode(
+    code: string,
+    input: {
+      record: Row | null;
+      params: Row;
+      data: Record<string, Row[]>;
+    },
+  ): Promise<MethodOutput> {
+    const { mode, run } = this.methods;
+    if (mode === 'refused') throw methodRunnerNotConfigured();
+    const inputJson = JSON.stringify(input);
+    if (mode === 'in-process')
+      return parseMethodReply(
+        await inProcessMethodExecutor.run({ code, inputJson }),
+      );
+    if (!run) throw methodRunnerNotConfigured();
+    if (inputJson.length > SANDBOX_LIMITS.maxInputBytes)
+      throw new AppError('there is too much data for a method to read');
+    // From outside this thread: nothing in it is trusted, not even `__proto__`.
+    return parseMethodReply(await run({ code, inputJson }), {
+      forbidProto: true,
+    });
+  }
+
   private async runMethodLocked(
     model: string,
     method: string,
@@ -1930,7 +1976,7 @@ export class AppRuntime {
       const record = id ? await this.get(model, id) : null;
       let out: MethodOutput;
       try {
-        out = await runMethod(md.code, { record, params, data });
+        out = await this.runCode(md.code, { record, params, data });
       } catch (e) {
         throw new AppError((e as Error).message);
       }

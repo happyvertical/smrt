@@ -386,7 +386,9 @@ describe('method atomicity (#5185)', () => {
 
   beforeAll(async () => {
     const { AppRuntime } = await import('./app-runtime.ts');
-    rt = new AppRuntime(dir, def as never, 1);
+    rt = new AppRuntime(dir, def as never, 1, undefined, undefined, undefined, {
+      mode: 'in-process',
+    });
     await rt.boot();
   });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));

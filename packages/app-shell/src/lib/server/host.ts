@@ -43,8 +43,10 @@ import {
   isMigratedToPostgres,
   type LimitNotice,
   type MethodCodeGate,
+  type MethodExecutor,
   type MigrateToPostgresResult,
   migrateUserAppToPostgres,
+  refusedMethodExecutor,
   type WorkerLimits,
   wantsBundledWorker,
 } from '../../engine/index.ts';
@@ -127,6 +129,13 @@ export interface ShellContext {
    * desktop never has one.
    */
   methodCode?: MethodCodeGate;
+  /**
+   * Cloud only: where a tenant's method code runs. Absent: nowhere, so a cloud
+   * tenant's app NEVER runs method code in this process, whatever its database
+   * (the engine's own default covers PostgreSQL; this covers a cloud app on
+   * SQLite too). The desktop never has one: it keeps the in-process sandbox.
+   */
+  methodExecutor?: () => MethodExecutor | undefined;
   /**
    * How many apps one process keeps open (#5192): idle eviction, a cap on
    * open apps, a cap on concurrent wakes. Honoured by the `cloud` profile only;
@@ -602,6 +611,7 @@ export function openDraftHost(
   /** The live host's claim, lent for the draft's store writes (#5486); never released by the draft. */
   claim?: AppClaim,
   methodCode?: MethodCodeGate,
+  methods?: MethodExecutor,
 ): Promise<AppHost> {
   return withConnections(database, 'draft', () =>
     AppHost.open(dir, {
@@ -613,6 +623,7 @@ export function openDraftHost(
       workerLimits: budgetedLimits(),
       ...(appLimits ? { appLimits } : {}),
       ...(methodCode ? { methodCode } : {}),
+      ...(methods ? { methods } : {}),
       // A draft on PostgreSQL reopens with the LIVE app's config; its own
       // schema comes from the marker in `dir`.
       ...(database ? { database } : {}),
@@ -737,6 +748,7 @@ async function adoptDraft(
       await appLimitsOf(holder),
       live.lendableClaim,
       methodCodeOf(holder),
+      methodsOf(holder),
     );
     wireHostEvents(draft, 'draft', holder.tenantId);
     slot.host = lifecycleOn() ? leased(holder, draft) : draft;
@@ -1029,6 +1041,17 @@ function methodCodeOf(holder: Holder): MethodCodeGate | undefined {
   return holder.tenantId ? requireContext().methodCode : undefined;
 }
 
+/**
+ * Where a cloud tenant's method code runs (decision on #5597): never in this
+ * process. The configured executor, or none (every method run is refused);
+ * the desktop's holder gets nothing here and keeps the in-process sandbox.
+ */
+function methodsOf(holder: Holder): MethodExecutor | undefined {
+  return holder.tenantId
+    ? (requireContext().methodExecutor?.() ?? refusedMethodExecutor)
+    : undefined;
+}
+
 /** Open one holder's live host: the app, its draft, the freeze. */
 async function openLive(holder: Holder): Promise<AppHost> {
   const openStarted = lifecycle.now();
@@ -1053,6 +1076,7 @@ async function openLive(holder: Holder): Promise<AppHost> {
           }
         : {}),
       ...(methodCodeOf(holder) ? { methodCode: methodCodeOf(holder) } : {}),
+      ...(methodsOf(holder) ? { methods: methodsOf(holder) } : {}),
       ...(database ? { database } : {}),
     }),
   );

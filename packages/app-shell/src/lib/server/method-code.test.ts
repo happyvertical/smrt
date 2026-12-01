@@ -13,7 +13,11 @@ import {
 } from '@happyvertical/smrt-subscriptions';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { METHOD_CODE_DENIED } from '../../engine/index.ts';
+import {
+  inProcessMethodExecutor,
+  METHOD_CODE_DENIED,
+  METHOD_RUNNER_NOT_CONFIGURED,
+} from '../../engine/index.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
 import { getHost } from './host.ts';
@@ -64,8 +68,13 @@ async function subscribe(
   });
 }
 
-async function openCloud() {
-  cloud = await openCloudShell({ methodCode: isMethodCodeEntitled });
+async function openCloud(withRunner = true) {
+  // `withRunner` stands in for a configured executor; without it the cloud
+  // shell has none, and no tenant's method code runs in this process.
+  cloud = await openCloudShell({
+    methodCode: isMethodCodeEntitled,
+    ...(withRunner ? { methodExecutor: () => inProcessMethodExecutor } : {}),
+  });
   const h = cloud;
   await installMethodCodeGate({ db: async () => h.db });
   return h;
@@ -136,6 +145,20 @@ describe('method code in the cloud shell', () => {
       qty: 5,
     });
     expect(row.double).toBe(10);
+  });
+
+  it('an entitled tenant still never runs method code here without a runner', async () => {
+    const h = await openCloud(false);
+    await subscribe(h, h.a.tenantId, [FEATURE_APP_METHODS]);
+    const { host, owner, run } = await app(h.a, false);
+    // Adding is refused before any code is looked at; records and formulas work.
+    await expect(
+      run({ type: 'addMethod', model: 'Chore', name: 'go', method: METHOD }),
+    ).rejects.toMatchObject({
+      details: { code: METHOD_RUNNER_NOT_CONFIGURED },
+    });
+    const row = await host.create(owner, 'Chore', { title: 'x', qty: 2 });
+    expect(row.double).toBe(4);
   });
 
   it('a plan that grants only another key does not grant it', async () => {
