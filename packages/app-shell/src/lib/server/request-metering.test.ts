@@ -183,6 +183,14 @@ describe('request metering', () => {
       now: () => decStart,
     });
     meters.push(m);
+    const readWindow = (d: Date) =>
+      runAs(h.b, () =>
+        new StorageMeter({ db: async () => h.db }).read(monthWindow(d)),
+      );
+    // December may already hold requests of its own (the suite runs on the
+    // real clock), so compare against what it held before the flush.
+    const decBefore = (await readWindow(new Date(Date.UTC(2026, 11, 15))))
+      .requests.count;
     // Completed and flushed in December, but admitted in November (`at: novEnd`).
     m.note({
       tenantId: h.b.tenantId,
@@ -193,13 +201,9 @@ describe('request metering', () => {
     });
     await m.flush();
 
-    const readWindow = (d: Date) =>
-      runAs(h.b, () =>
-        new StorageMeter({ db: async () => h.db }).read(monthWindow(d)),
-      );
     const nov = await readWindow(new Date(Date.UTC(2026, 10, 15)));
     const dec = await readWindow(new Date(Date.UTC(2026, 11, 15)));
     expect(nov.requests.count).toBeGreaterThanOrEqual(1);
-    expect(dec.requests.count).toBe(0);
+    expect(dec.requests.count).toBe(decBefore);
   });
 });

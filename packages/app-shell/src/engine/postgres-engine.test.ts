@@ -16,6 +16,7 @@ import {
   ApprovalRequiredError,
   type Command,
   EngineError,
+  inProcessMethodExecutor,
   MemoryVersionStore,
 } from './index.ts';
 

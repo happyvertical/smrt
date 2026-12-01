@@ -17,7 +17,7 @@ Starting the published server, graceful shutdown (SIGTERM/SIGINT drain), embeddi
 
 Hosted inference (gate at startup, entitlement, caps): [hosted inference](agents/hosted-inference.md).
 
-Method code (QuickJS) in the cloud profile runs only with the `app.methods` entitlement, checked on the host, per call: [method code](agents/method-code.md).
+Method code in the cloud profile runs only with the `app.methods` entitlement (checked on the host, per call) and only in an executor outside the engine process, never in-process: [method code](agents/method-code.md), [executors](agents/engine.md).
 
 Method runner (`smrt-method-runner`, `src/runner/`): the separate process that runs method code for a hosted engine, one signed request per single-use child; start, wire, guarantees, self-test, tests: [method runner](agents/method-runner.md).
 

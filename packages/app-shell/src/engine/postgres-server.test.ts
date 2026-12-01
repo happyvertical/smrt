@@ -21,6 +21,7 @@ import {
   AppHost,
   type Command,
   EngineError,
+  inProcessMethodExecutor,
   MemoryVersionStore,
 } from './index.ts';
 import { asEngine } from './pg-test-support.ts';
@@ -73,6 +74,8 @@ describe.each(backends)('app engine on PostgreSQL (%s)', (backend) => {
       stores.set(schema, new MemoryVersionStore());
     }
     const host = await AppHost.open(dir, {
+      // These suites run method code in the process under test.
+      methods: inProcessMethodExecutor,
       allowUnfencedStore: true,
       store: stores.get(schema) as MemoryVersionStore,
       database: config(schema),
@@ -228,6 +231,8 @@ describe.each(backends)('app engine on PostgreSQL (%s)', (backend) => {
       await first.create(hostOwner(first), 'Chore', { title: 'kept' });
       const dir = dirOf.get(schema) as string;
       const err = await AppHost.open(dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: stores.get(schema) as MemoryVersionStore,
         database: config(schema),

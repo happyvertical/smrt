@@ -57,6 +57,7 @@ import {
   discardDraftDirectory,
   discardOrphanDraft,
   EngineError,
+  inProcessMethodExecutor,
   MemoryVersionStore,
   type PublishStage,
   StaleFenceError,
@@ -143,6 +144,8 @@ describe.each(
     const dir = tmp();
     const store = new MemoryVersionStore();
     const host = await AppHost.open(dir, {
+      // These suites run method code in the process under test.
+      methods: inProcessMethodExecutor,
       allowUnfencedStore: true,
       store,
       database: config(schema),
@@ -531,6 +534,8 @@ describe.each(
       await draft.close();
       hosts.splice(hosts.indexOf(draft), 1);
       const again = await AppHost.open(dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store,
         autoApprove: true,
@@ -581,6 +586,8 @@ describe.each(
       );
       await expect(
         AppHost.open(dir, {
+          // These suites run method code in the process under test.
+          methods: inProcessMethodExecutor,
           allowUnfencedStore: true,
           store: new MemoryVersionStore(),
           autoApprove: true,
@@ -732,6 +739,8 @@ describe.each(
       const schema = await newSchema('badlock');
       await expect(
         AppHost.open(tmp(), {
+          // These suites run method code in the process under test.
+          methods: inProcessMethodExecutor,
           store: new MemoryVersionStore(),
           database: config(schema),
           swapLockTimeoutMs: bad,
@@ -994,6 +1003,8 @@ describe.each(
       await live.host.close();
       hosts.splice(hosts.indexOf(live.host), 1);
       const again = await AppHost.open(live.dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: live.store,
         database: config(live.schema),
@@ -1048,6 +1059,8 @@ describe.each(
       hosts.splice(hosts.indexOf(live.host), 1);
       rmSync(join(live.dir, `${JOURNAL_FILE}.tmp`), { recursive: true });
       const again = await AppHost.open(live.dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: live.store,
         database: config(live.schema),
@@ -1127,6 +1140,8 @@ describe.each(
       const dir = tmp();
       const store = new FailingStore();
       const host = await AppHost.open(dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store,
         database: config(schema),
@@ -1190,6 +1205,8 @@ describe.each(
       const dir = tmp();
       const store = new MemoryVersionStore();
       const first = await AppHost.open(dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store,
         database: config(schema),
@@ -1258,6 +1275,8 @@ describe.each(
     };
     const reopen = async (c: Awaited<ReturnType<typeof crashedAfterSwap>>) => {
       const host = await AppHost.open(c.dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: c.store,
         database: config(c.schema),
@@ -1388,6 +1407,8 @@ describe.each(
       await live.host.close();
       hosts.splice(hosts.indexOf(live.host), 1);
       const again = await AppHost.open(dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: live.store,
         database: config(live.schema),
@@ -1403,6 +1424,8 @@ describe.each(
       const other = await newSchema('crash_other_app');
       await expect(
         AppHost.open(c.dir, {
+          // These suites run method code in the process under test.
+          methods: inProcessMethodExecutor,
           allowUnfencedStore: true,
           store: c.store,
           database: config(other),
@@ -1712,6 +1735,8 @@ describe.each(
       await draft.close();
       hosts.splice(hosts.indexOf(draft), 1);
       const again = await AppHost.open(dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store,
         autoApprove: true,
@@ -1734,6 +1759,8 @@ describe.each(
       await live.host.close();
       hosts.splice(hosts.indexOf(live.host), 1);
       const restarted = await AppHost.open(live.dir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: live.store,
         database: config(schema),
@@ -1852,6 +1879,8 @@ describe.each(
       hosts.splice(hosts.indexOf(A.host), 1);
       hosts.push(
         await AppHost.open(A.dir, {
+          // These suites run method code in the process under test.
+          methods: inProcessMethodExecutor,
           allowUnfencedStore: true,
           store: A.store,
           database: config(a),
@@ -1868,6 +1897,8 @@ describe.each(
       expect(() => assertAppSchema(looks)).toThrow(/looks like a draft/);
       await expect(
         AppHost.open(tmp(), {
+          // These suites run method code in the process under test.
+          methods: inProcessMethodExecutor,
           allowUnfencedStore: true,
           store: new MemoryVersionStore(),
           database: config(looks),
@@ -2073,6 +2104,8 @@ describe.each(
         // A real server: the claim refuses the second host outright.
         await expect(
           AppHost.open(tmp(), {
+            // These suites run method code in the process under test.
+            methods: inProcessMethodExecutor,
             allowUnfencedStore: true,
             store: a.store,
             database: config(a.schema),
@@ -2086,6 +2119,8 @@ describe.each(
       }
       // PGlite has no session lock to claim: the generation alone decides.
       const b = await AppHost.open(tmp(), {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store: a.store,
         database: config(a.schema),
@@ -2221,6 +2256,8 @@ describe.each(
       const { draft, store } = await fork(live);
       const before = draft.fence as number;
       const other = await AppHost.open(draft.dataDir, {
+        // These suites run method code in the process under test.
+        methods: inProcessMethodExecutor,
         allowUnfencedStore: true,
         store,
         database: config(live.schema),
