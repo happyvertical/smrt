@@ -1,0 +1,100 @@
+{
+  "name": "@happyvertical/smrt-product-kit",
+  "version": "0.74.4",
+  "description": "Product kit for apps built on SMRT: in-app support (server half), error reporting, analytics and a desktop client piece delivered by configuration, with independent subpaths for each feature",
+  "author": "HappyVertical",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "CLAUDE.md",
+    "dist",
+    "AGENTS.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./support": {
+      "types": "./dist/support.d.ts",
+      "import": "./dist/support.js"
+    },
+    "./support/testing": {
+      "types": "./dist/support-testing.d.ts",
+      "import": "./dist/support-testing.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js"
+    },
+    "./errors/browser": {
+      "types": "./dist/errors-browser.d.ts",
+      "import": "./dist/errors-browser.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js"
+    },
+    "./desktop": {
+      "types": "./dist/desktop.d.ts",
+      "import": "./dist/desktop.js"
+    },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "import": "./dist/svelte/index.js"
+    }
+  },
+  "scripts": {
+    "build": "vite build --mode library && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
+    "build:watch": "vite build --watch",
+    "dev": "npm run build:watch & npm run test:watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json",
+    "clean": "rm -rf dist",
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
+    "build:fresh": "npm run clean && npm run build && npm run verify:pack",
+    "prepack": "node ../../scripts/prepack-package.js",
+    "check": "node ../../scripts/svelte-check-workspace.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json"
+  },
+  "dependencies": {
+    "@happyvertical/smrt-analytics": "workspace:*",
+    "@happyvertical/smrt-support-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@happyvertical/smrt-core": "workspace:*",
+    "@happyvertical/smrt-vitest": "workspace:*",
+    "@sentry/node": "catalog:",
+    "@sveltejs/package": "^2.5.8",
+    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "@types/node": "24.13.6",
+    "svelte": "^5.57.1",
+    "svelte-check": "^4.7.6",
+    "typescript": "6.0.3",
+    "vite": "8.1.6",
+    "vitest": "4.1.10"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/happyvertical/smrt.git",
+    "directory": "packages/smrt-product-kit"
+  },
+  "peerDependencies": {
+    "svelte": "^5.57.0"
+  },
+  "peerDependenciesMeta": {
+    "svelte": {
+      "optional": true
+    }
+  }
+}

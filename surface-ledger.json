@@ -281,6 +281,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-product-kit",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-support",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Product-side half of Work's support intake, delivered by configuration to any product. smrt-support is Work's case-side model (cases, lifecycle, routing) and must not gain a product-facing proxy, session or signing layer; the product kit sits on the other side of the same wire contract and depends on the contract package, not on smrt-support."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-products",
     "grandfathered": true
   },
@@ -353,6 +363,16 @@
     "kind": "package",
     "name": "@happyvertical/smrt-support",
     "grandfathered": true
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrt-support-contract",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-support",
+      "@happyvertical/smrt-mobile-contract"
+    ],
+    "reason": "The public wire contract, signing and fetch client shared by Work's server and every product, resolvable from the public registry without credentials. smrt-support owns the case-side data model, not the product wire contract, and a copy of the contract in each product (as happens today) is what this package replaces."
   },
   {
     "kind": "package",
@@ -2006,6 +2026,79 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#.",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Shared environment helpers every kit subpath uses."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-product-kit",
+      "@happyvertical/smrt-support"
+    ],
+    "reason": "Server half of in-app support: routes handler, config, guest session, signing glue."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/testing",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./support"
+    ],
+    "reason": "In-memory Work client for tests of products using the support subpath; kept off the production entry."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./errors",
+    "issue": 5770,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Server error reporting from the errors binding's GLITCHTIP_DSN: redacted exception only, 5xx handleError helper, no-op when unset."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./errors/browser",
+    "issue": 5770,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./errors"
+    ],
+    "reason": "Browser error reporting from PUBLIC_<envPrefix>GLITCHTIP_DSN, kept off the server entry so browser bundles carry no server code."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./analytics",
+    "issue": 5771,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Page-view analytics from the analytics binding's MATOMO_URL and MATOMO_SITE_ID, built on smrt-analytics/browser: static route templates only, no-op when unset."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./svelte",
+    "issue": 5772,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Svelte 5 report-a-problem and my-requests components that talk only to the kit's support routes; the browser never holds the product secret."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./desktop",
+    "issue": 5773,
+    "nearest": [
+      "@happyvertical/smrt-product-kit"
+    ],
+    "reason": "Framework-neutral desktop client piece: report a problem through a hosted relay, opt-in redacted error reporter with a caller-supplied sink, update awareness; holds no secret."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#.",
     "grandfathered": true
   },
@@ -2433,6 +2526,15 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-support#./svelte",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-support-contract#.",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-support-contract"
+    ],
+    "reason": "Single root export of the new contract package."
   },
   {
     "kind": "entry-point",
@@ -2966,16 +3068,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-users#./postgres-settings",
-    "issue": 5188,
-    "nearest": [
-      "@happyvertical/smrt-users#./permission-registry",
-      "@happyvertical/smrt-users#."
-    ],
-    "reason": "A brokering host must write the six transaction-local RLS settings without loading the package root (models, sessions, the Svelte layer) or the permission registry; the module is pure and dependency-free, so a root or registry export would pull in what a broker must not load."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-users#./postgres-policies",
     "issue": 5189,
     "nearest": [
@@ -2983,6 +3075,16 @@
       "@happyvertical/smrt-users#."
     ],
     "reason": "An app worker thread generates and applies the row-level-security policies of its run-time models and must not load the package root (sessions, the Svelte layer, the UI) to do it; the subpath re-exports only the policy generator."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./postgres-settings",
+    "issue": 5188,
+    "nearest": [
+      "@happyvertical/smrt-users#./permission-registry",
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "A brokering host must write the six transaction-local RLS settings without loading the package root (models, sessions, the Svelte layer) or the permission registry; the module is pure and dependency-free, so a root or registry export would pull in what a broker must not load."
   },
   {
     "kind": "entry-point",
