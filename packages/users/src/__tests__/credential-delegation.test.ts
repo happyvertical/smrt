@@ -442,6 +442,58 @@ describe('CredentialDelegationService (#5788)', () => {
       }, issuer),
     ).resolves.toMatchObject({ bounds: { resources: { projectIds: null } } });
   });
+  it('validates the root without a child, keeping root workspace approval separate from finite child ceilings', async () => {
+    // Host root credential has its own explicit workspace approval; appointment
+    // only permits children in project a. No fake parent binding or human role.
+    parent.bounds.resources = Object.fromEntries(
+      dimensions.map((key) => [key, null]),
+    );
+    authority.resources = Object.fromEntries(
+      dimensions.map((key) => [key, null]),
+    );
+    await store(db, parent);
+    const a = await run((s) =>
+      s.appoint({
+        ...appointmentInput(),
+        bounds: {
+          ...structuredClone(authority),
+          resources: Object.fromEntries(dimensions.map((key) => [key, ['a']])),
+        },
+      }),
+    );
+    const proof = await run(
+      (s) =>
+        s.validateIssuer({
+          appointmentId: a.id,
+          authenticatedIssuer: issuer,
+          parentCredentialId: parent.id,
+        }),
+      issuer,
+    );
+    expect(proof.parentBounds.resources.projectIds).toBeNull();
+    expect(proof.issuerBounds.resources.projectIds).toBeNull();
+    expect(proof.appointment.bounds.resources.projectIds).toEqual(['a']);
+    expect(proof.issuer.userId).toBe(issuer.userId);
+    expect(proof.appointment.approvingHumanUserId).toBe(human.userId);
+    expect(Object.isFrozen(proof)).toBe(true);
+    expect(
+      await (await CredentialDelegationBindingCollection.create({ db })).list(),
+    ).toHaveLength(0);
+    childCredential.bounds.resources.projectIds = ['b'];
+    await expect(bind(a.id)).rejects.toThrow(/ceiling/u);
+    ownerEligible = false;
+    await expect(
+      run(
+        (s) =>
+          s.validateIssuer({
+            appointmentId: a.id,
+            authenticatedIssuer: issuer,
+            parentCredentialId: parent.id,
+          }),
+        issuer,
+      ),
+    ).rejects.toThrow(/owner/u);
+  });
   it('denies unknown fields/capabilities, malformed time/lease, expiry and capability widening', async () => {
     await expect(
       run((s) =>
@@ -519,6 +571,17 @@ describe('CredentialDelegationService (#5788)', () => {
     const original = structuredClone(childCredential);
     childCredential.issuer = true;
     await store(db, childCredential);
+    await expect(
+      run(
+        (s) =>
+          s.validateIssuer({
+            appointmentId: childAppointment.id,
+            authenticatedIssuer: child,
+            parentCredentialId: child.credentialId as string,
+          }),
+        child,
+      ),
+    ).rejects.toThrow(/delegated/u);
     await expect(
       run(
         (s) =>
@@ -647,6 +710,30 @@ describe('CredentialDelegationService (#5788)', () => {
     if (failure === 'outage')
       await db.query('DROP TABLE delegation_test_credentials');
     await expect(validate()).rejects.toThrow();
+    if (!failure.startsWith('child-'))
+      await expect(
+        run(
+          (s) =>
+            s.validateIssuer({
+              appointmentId: a.id,
+              authenticatedIssuer: issuer,
+              parentCredentialId: parent.id,
+            }),
+          issuer,
+        ),
+      ).rejects.toThrow();
+    else
+      await expect(
+        run(
+          (s) =>
+            s.validateIssuer({
+              appointmentId: a.id,
+              authenticatedIssuer: issuer,
+              parentCredentialId: parent.id,
+            }),
+          issuer,
+        ),
+      ).resolves.toBeDefined();
     if (failure === 'appointment-revoked')
       await expect(bind(a.id)).rejects.toMatchObject({ status: 403 });
   });

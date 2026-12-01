@@ -94,7 +94,7 @@ export interface CredentialDelegationPolicy {
     db: DatabaseInterface;
     actor: CredentialDelegationActor;
     bounds: CredentialDelegationBounds;
-    operation: 'appoint' | 'bindChild' | 'validateBinding';
+    operation: 'appoint' | 'bindChild' | 'validateBinding' | 'validateIssuer';
   }): Promise<boolean>;
   audit(input: {
     db: DatabaseInterface;

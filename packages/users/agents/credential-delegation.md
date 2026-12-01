@@ -51,6 +51,13 @@ explicit finite allowlist. Unknown request keys/capabilities/dimensions deny.
 - `appoint` requires an authenticated active human owner and active exact-tenant
   service principal. Bounds/custody policy/provenance are immutable; changes revoke
   and replace. `revokeAppointment` is terminal, human-owner-only and idempotent.
+- `validateIssuer({appointmentId,authenticatedIssuer,parentCredentialId})` returns
+  fresh ROOT proof without creating a child. `parentBounds` and `issuerBounds`
+  describe the separately approved root credential and live service authority;
+  `appointment.bounds` remains the distinct CHILD-issuance ceiling. The host
+  intersects root/live bounds for ordinary actions under its explicit root
+  approval, never approving-human permissions. A workspace-wide root may have a
+  project-bounded child ceiling. A bound child cannot validate as a root issuer.
 - `bindChild` requires the authenticated issuer's exact presenting parent credential,
   active appointment, live approver and issuer. The host-inserted child must be a
   different service principal, never owner-kind or another issuer. A bound child

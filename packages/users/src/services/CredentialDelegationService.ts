@@ -44,6 +44,18 @@ export interface CredentialIssuerAppointmentSnapshot {
   bounds: CredentialDelegationBounds;
   revokedAt: string | null;
 }
+/**
+ * Fresh root proof, not a child binding or an elevated principal. Root ordinary
+ * bounds come from its separately approved credential and live service grants;
+ * appointment.bounds is the distinct ceiling for CHILD issuance.
+ */
+export interface CredentialIssuerAuthority {
+  issuer: CredentialDelegationActor;
+  parentCredentialId: string;
+  parentBounds: CredentialDelegationBounds;
+  issuerBounds: CredentialDelegationBounds;
+  appointment: CredentialIssuerAppointmentSnapshot;
+}
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -256,6 +268,51 @@ export class CredentialDelegationService {
       appointment.revokedReason = reason;
       await appointment.save();
       await this.audit('revokeAppointment', appointment, actor, reason);
+    });
+  }
+
+  /** Validate a human-appointed ROOT without making it a child or broadening its grant. */
+  async validateIssuer(input: {
+    appointmentId: string;
+    authenticatedIssuer: CredentialDelegationActor;
+    parentCredentialId: string;
+  }): Promise<CredentialIssuerAuthority> {
+    exact(input, [
+      'appointmentId',
+      'authenticatedIssuer',
+      'parentCredentialId',
+    ]);
+    uuid(input.appointmentId);
+    text(input.parentCredentialId);
+    const id = input.appointmentId;
+    const parentId = input.parentCredentialId;
+    const claimed = this.actorInput(input.authenticatedIssuer);
+    return withSystemContext(async () => {
+      await this.lockTenant(claimed.tenantId);
+      const actor = await this.authenticate(
+        claimed,
+        claimed.tenantId,
+        'service',
+      );
+      if (actor.credentialId !== parentId) fail('Issuer credential mismatch');
+      const appointment = await this.loadAppointment(id, actor.tenantId);
+      if (appointment.issuerUserId !== actor.userId)
+        fail('Issuer appointment mismatch');
+      const { parent, ceiling } = await this.liveAuthority(
+        appointment,
+        parentId,
+      );
+      if (actor.profileId !== parent.profileId)
+        fail('Issuer profile does not match credential identity');
+      const parentBounds = this.bounds(parent.bounds, false);
+      await this.context(actor, parentBounds, 'validateIssuer');
+      return frozen({
+        issuer: actor,
+        parentCredentialId: parentId,
+        parentBounds,
+        issuerBounds: ceiling,
+        appointment: this.appointmentSnapshot(appointment),
+      });
     });
   }
 
@@ -731,7 +788,7 @@ export class CredentialDelegationService {
   private async context(
     actor: CredentialDelegationActor,
     bounds: CredentialDelegationBounds,
-    operation: 'appoint' | 'bindChild' | 'validateBinding',
+    operation: 'appoint' | 'bindChild' | 'validateBinding' | 'validateIssuer',
   ) {
     if (
       !(await this.policy.validateResources({

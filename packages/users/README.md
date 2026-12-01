@@ -2182,8 +2182,9 @@ conflicts; database/audit errors retain their original identity.
 ### Bounded credential issuers
 
 `CredentialDelegationService.create({db: tx, transaction: 'caller', policy})`
-provides human-owner issuer appointment/revocation, atomic `bindChild` and fresh
-`validateBinding`. It returns immutable bounds/lineage, never a token or human
+provides human-owner issuer appointment/revocation, fresh root `validateIssuer`,
+atomic `bindChild` and fresh child `validateBinding`. Root proof keeps separately
+approved parent/live authority bounds distinct from the appointment child ceiling. It returns immutable bounds/lineage, never a token or human
 permission context. The trusted construction-time policy authenticates the actual
 actor, locks/verifies app credential and custody lifecycle on `tx`, resolves live
 issuer authority, verifies resource/context ACL and persists atomic audit.
