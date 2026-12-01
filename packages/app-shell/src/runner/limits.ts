@@ -39,7 +39,9 @@ export const CHILD_RLIMITS = [
   ['--nproc=64', 'Max processes', 64],
   ['--fsize=0', 'Max file size', 0],
   ['--nofile=32', 'Max open files', 32],
-  ['--core=0', 'Max core file size', 0],
+  // One byte, not none: Linux still feeds a core to a piped handler at 0, and
+  // dumps nothing anywhere at 1. A core would hold a tenant's rows.
+  ['--core=1', 'Max core file size', 1],
   ['--data=1073741824', 'Max data size', 1_073_741_824],
 ] as const;
 export const PRLIMIT = '/usr/bin/prlimit';

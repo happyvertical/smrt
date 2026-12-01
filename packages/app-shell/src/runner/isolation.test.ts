@@ -186,7 +186,7 @@ describe('the child command', () => {
       '--nproc=64',
       '--fsize=0',
       '--nofile=32',
-      '--core=0',
+      '--core=1',
     ]);
   });
 });

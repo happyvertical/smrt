@@ -8,6 +8,7 @@ import {
   existsSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
 } from 'node:fs';
@@ -55,6 +56,7 @@ const freePort = () =>
     });
   });
 
+let bundle = '';
 const running: { stop(): Promise<void> }[] = [];
 
 async function start(setup = 'good', env: Record<string, string> = {}) {
@@ -68,10 +70,17 @@ async function start(setup = 'good', env: Record<string, string> = {}) {
     SMRT_METHOD_RUNNER_READY_DELAY_MS: '0',
     ...env,
   };
+  const pidfile = join(bundle, `pid-${port}`);
   const proc = spawn(
     'sudo',
     [
       '-n',
+      'sh',
+      '-c',
+      // The outer pid of `unshare`, whose one child is the supervisor.
+      'echo $$ > "$1"; shift; exec "$@"',
+      'sh',
+      pidfile,
       'unshare',
       '--mount',
       '--propagation',
@@ -104,8 +113,16 @@ async function start(setup = 'good', env: Record<string, string> = {}) {
     log: () => log,
     code: () => code,
     async stop() {
-      if (code === undefined) sudo('kill', '-TERM', String(proc.pid));
-      await until('the runner to end', () => code !== undefined);
+      if (code === undefined) {
+        const outer = readFileSync(pidfile, 'utf8').trim();
+        const children = `/proc/${outer}/task/${outer}/children`;
+        // SIGTERM to the supervisor itself: the end is its own drain.
+        for (const pid of readFileSync(children, 'utf8').trim().split(' '))
+          sudo('kill', '-TERM', pid);
+        await until('the drain', () => code !== undefined);
+        expect(code).toBe(0);
+        expect(log).toContain('event=stopped reason=signal');
+      }
     },
   };
   running.push(runner);
@@ -139,8 +156,6 @@ const ready = async (r: Awaited<ReturnType<typeof start>>) => {
 };
 
 describe.skipIf(!enabled)('method runner with real privileges', () => {
-  let bundle: string;
-
   beforeAll(async () => {
     bundle = realpathSync(mkdtempSync(join(tmpdir(), 'smrt-runner-priv-')));
     await bundleMethodRunner(join(bundle, 'app'));

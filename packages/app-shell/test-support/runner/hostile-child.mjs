@@ -30,7 +30,9 @@ const modes = {
   hang,
   early: () => process.exit(7),
   silent: () => process.exit(0),
-  abort: () => process.abort(),
+  // A signal that ends a process without a core dump, which takes seconds on
+  // some hosts (the real child's limits allow none).
+  signal: () => process.kill(process.pid, 'SIGALRM'),
   kill: () => process.kill(process.pid, 'SIGKILL'),
   partial: () => {
     writeSync(1, frame('x'.repeat(100)).subarray(0, 50));

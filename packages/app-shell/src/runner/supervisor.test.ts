@@ -330,7 +330,7 @@ describe('method runner supervisor', () => {
     ['writes an empty frame', 'empty', 502],
     ['announces and floods an oversized frame', 'huge', 502],
     ['floods junk', 'flood', 502],
-    ['dies by a signal', 'abort', 502],
+    ['dies by a signal', 'signal', 502],
     ['is killed', 'kill', 502],
   ])('a child that %s (%s) costs that request alone: %i', async (_w, mode, status) => {
     const { supervisor, client } = await runner({
@@ -387,7 +387,7 @@ describe('method runner supervisor', () => {
       'echo',
       'extra',
       'echo',
-      'abort',
+      'signal',
       'echo',
       'partial',
       'echo',
@@ -512,7 +512,7 @@ describe('method runner supervisor', () => {
 
     const crash = await runner({ keepAfterCrash: false });
     await ready(crash.supervisor);
-    expect((await crash.client.call('{"mode":"abort"}')).status).toBe(502);
+    expect((await crash.client.call('{"mode":"signal"}')).status).toBe(502);
     await until('the stop', () => crash.stops.length > 0);
     expect(crash.stops).toEqual([[1, 'child_crash']]);
     expect(crash.events.some(([e]) => e === 'runner_child_crash')).toBe(true);
@@ -552,7 +552,7 @@ describe('method runner supervisor', () => {
     });
     await ready(supervisor);
     const canary = 'CANARY-5781';
-    for (const mode of ['echo', 'abort', 'hang', 'partial'])
+    for (const mode of ['echo', 'signal', 'hang', 'partial'])
       await client.patiently(JSON.stringify({ mode, canary }));
     expect(JSON.stringify(events)).not.toContain(canary);
   });

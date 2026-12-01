@@ -65,7 +65,7 @@ inside, uids separate the calls; the sandboxed kernel protects the node.
   with `parseMethodReply(text, { forbidProto: true })`.
 - **One child, one request, one uid.** uid = gid from 20000..59999, never
   reused (`uids.ts`); empty environment, cwd `/`, only stdio, own session,
-  rlimits by `prlimit`, Node's permission model. Killed at 750 ms from the last
+  rlimits by `prlimit` (core 1 byte: at 0 Linux still feeds a piped core handler), Node's permission model. Killed at 750 ms from the last
   input byte, or after its reply; its slot is free only when no process of its
   uid, no System V object and no file in a shared folder is left. If that
   cannot be confirmed the runner exits.

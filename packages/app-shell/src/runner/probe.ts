@@ -162,7 +162,9 @@ function os([supervisor, bundle, kernel, limits, ...folders]: string[]) {
       try {
         writeFileSync(path, '', { flag: 'wx' });
       } catch (e) {
-        if ([...refused, 'EROFS', 'EINVAL'].includes(code(e))) continue;
+        // ENOENT: the folder cannot hold it (an automount, a kernel folder).
+        if ([...refused, 'EROFS', 'EINVAL', 'ENOENT'].includes(code(e)))
+          continue;
         return `${dir} answered ${code(e)}`;
       }
       let grew = true;
