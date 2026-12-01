@@ -11,11 +11,13 @@ import type { AppLimits } from './app-limits.ts';
 import type { WorkerDatabaseConfig } from './db/types.ts';
 import type { AppDefinition, Migration } from './definition.ts';
 import type {
+  CancelAck,
   LimitInfo,
   MethodMode,
   MethodReply,
   MethodRequest,
   WorkerCall,
+  WorkerCancel,
   WorkerOp,
   WorkerReply,
 } from './worker-protocol.ts';
@@ -168,13 +170,25 @@ if (!isMainThread && workerData?.appWorker) {
   // a call that finds it full is answered at once with a busy reply, never
   // held, so a flood cannot grow an unbounded backlog behind one operation.
   const queue = new CallQueue();
+  // Calls the host withdrew before they started: handle() skips them.
+  const withdrawn = new Set<number>();
+  // Calls run in the order they were posted (ids rise): one at or below this
+  // has begun or finished, one above it has not yet started.
+  let lastStarted = 0;
   if (ok)
-    port.on('message', (call: WorkerCall) => {
+    port.on('message', (call: WorkerCall | WorkerCancel) => {
+      if (typeof (call as WorkerCancel)?.cancel === 'number') {
+        const id = (call as WorkerCancel).cancel;
+        const skipped = id > lastStarted;
+        if (skipped) withdrawn.add(id);
+        port.postMessage({ cancelAck: id, skipped } satisfies CancelAck);
+        return;
+      }
       try {
-        void queue.push(() => handle(call));
+        void queue.push(() => handle(call as WorkerCall));
       } catch (e) {
         port.postMessage({
-          id: call?.id,
+          id: (call as WorkerCall)?.id,
           ok: false,
           error: (e as Error).message,
           user: false,
@@ -183,6 +197,11 @@ if (!isMainThread && workerData?.appWorker) {
       }
     });
   async function handle({ id, op, args, principal }: WorkerCall) {
+    if (withdrawn.delete(id)) {
+      lastStarted = Math.max(lastStarted, id);
+      return; // the host gave up on it while it waited
+    }
+    lastStarted = Math.max(lastStarted, id);
     let reply: WorkerReply;
     try {
       if (!(WORKER_OPS as readonly string[]).includes(op))

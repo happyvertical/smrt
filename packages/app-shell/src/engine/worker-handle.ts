@@ -35,6 +35,7 @@ import {
 import {
   BOOT_OP,
   type BootInfo,
+  type CancelAck,
   type LimitInfo,
   limitDetails,
   type MethodReply,
@@ -456,7 +457,9 @@ export class AppWorker {
                 m.limit ? limitDetails(m.limit) : undefined,
               ),
             );
-          this.worker.on('message', (r: WorkerReply) => this.settle(r));
+          this.worker.on('message', (r: WorkerReply | CancelAck) =>
+            'cancelAck' in r ? this.cancelled(r) : this.settle(r),
+          );
         },
       );
       this.worker.once('error', (e) => {
@@ -613,6 +616,27 @@ export class AppWorker {
   }
 
   /**
+   * The worker answered a cancel: when the call never started, it is over for
+   * the caller (a 503, nothing ran, nothing written) and its method slot goes
+   * back with it. When it had already begun the real reply settles it, and
+   * only that: `unavailable` is never said once writes may have started.
+   */
+  private cancelled(a: CancelAck) {
+    if (!a.skipped) return;
+    const p = this.pending.get(a.cancelAck);
+    if (!p) return;
+    this.pending.delete(a.cancelAck);
+    this.dropLease(a.cancelAck);
+    // Nothing used the database, so the broker has nothing to commit or undo.
+    void this.broker?.end(a.cancelAck, false).catch(() => {});
+    p.reject(
+      methodRunnerUnavailable(
+        'the call waited too long behind another operation',
+      ),
+    );
+  }
+
+  /**
    * Call the app for `principal`, the first argument of every call (#5188).
    * Refused before anything is posted unless it is a principal built by
    * `enginePrincipal()` (or the engine's own) for this app's tenant.
@@ -664,6 +688,10 @@ export class AppWorker {
             () => {
               held.expired = true;
               held.abort.abort();
+              // Still waiting in the worker's queue behind another operation?
+              // Then it holds a slot and nothing else: ask the worker to drop
+              // it, so a slow operation cannot park method slots for long.
+              if (this.pending.has(id)) this.worker.postMessage({ cancel: id });
             },
             Math.max(0, total - (Date.now() - lease.at)),
           );

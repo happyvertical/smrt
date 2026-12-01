@@ -2,7 +2,7 @@
 // runner (S3, refs #5597): the failures that must leave nothing behind, the
 // fairness that must keep one tenant's slow method away from everyone else's
 // records, and the budgets. SQLite and in-process PGlite only; the pool-level
-// version of the stalled-tenants test is method-pool.postgres.test.ts.
+// version of the stalled-tenants test is broker-pool.postgres.test.ts.
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,7 @@ import {
   type Command,
   METHOD_RUNNER_UNAVAILABLE,
   MemoryVersionStore,
+  type MethodExecutor,
   MethodSlots,
 } from './index.ts';
 import { onPglite } from './pglite-env.ts';
@@ -283,29 +284,50 @@ describe('the generated tool and REST with a runner that is down', () => {
 
 describe('a hostile reply that is well-formed enough to reach the runtime', () => {
   const nest = (n: number) => `${'['.repeat(n)}${']'.repeat(n)}`;
-  const cases: [string, string][] = [
-    ['2,500 deep', `{"ok":true,"result":${nest(2500)},"writes":[]}`],
-    ['__proto__', '{"ok":true,"result":{"__proto__":{"a":1}},"writes":[]}'],
-    ['1e400', '{"ok":true,"result":1e400,"writes":[]}'],
+  // [name, reply, what the caller sees]: an unusable reply is the runner's
+  // failure (unavailable); a well-formed refusal or bad writes are the
+  // method's (an app error, 'invalid').
+  const cases: [string, string, 'unavailable' | 'invalid'][] = [
+    [
+      '2,500 deep',
+      `{"ok":true,"result":${nest(2500)},"writes":[]}`,
+      'unavailable',
+    ],
+    [
+      '__proto__',
+      '{"ok":true,"result":{"__proto__":{"a":1}},"writes":[]}',
+      'unavailable',
+    ],
+    ['1e400', '{"ok":true,"result":1e400,"writes":[]}', 'unavailable'],
     [
       'an unknown model',
       '{"ok":true,"result":1,"writes":[{"op":"create","model":"Nope","data":{}}]}',
+      'invalid',
     ],
     [
       'an unknown field',
       '{"ok":true,"result":1,"writes":[{"op":"create","model":"Note","data":{"zz":1}}]}',
+      'invalid',
     ],
-    ['an extra key', '{"ok":true,"result":1,"writes":[],"x":1}'],
-    ['a 20 KB error', `{"ok":false,"error":"${'e'.repeat(20_000)}"}`],
+    ['an extra key', '{"ok":true,"result":1,"writes":[],"x":1}', 'unavailable'],
+    ['not JSON', '{"ok":tru', 'unavailable'],
+    [
+      'a 20 KB error',
+      `{"ok":false,"error":"${'e'.repeat(20_000)}"}`,
+      'invalid',
+    ],
   ];
-  for (const [name, reply] of cases)
-    it(`${name}: refused, nothing written, the call settles, the app is not wedged`, async () => {
+  for (const [name, reply, kind] of cases)
+    it(`${name}: ${kind}, nothing written, nothing written, the call settles, the app is not wedged`, async () => {
       const { fake, executor } = await runner();
       const a = await app(executor());
       const good = fake.script;
       fake.script = (s) => (s.path === '/v1/check' ? good(s, 0) : { reply });
       const e = await a.go().catch((x) => x);
       expect(e).toBeInstanceOf(Error);
+      expect(e.code).toBe(kind);
+      if (kind === 'unavailable')
+        expect(e.details).toMatchObject({ code: METHOD_RUNNER_UNAVAILABLE });
       expect(String(e.message).length).toBeLessThan(1200);
       expect(await a.rows()).toHaveLength(0);
       expect(a.snapshots()).toBe(0);
@@ -475,6 +497,64 @@ describe('fairness across tenants', () => {
     expect(r.filter((x) => x === 'busy').length).toBeGreaterThanOrEqual(3);
     expect(r).not.toContain('other');
   }, 30_000);
+});
+
+describe('a call queued behind a slow operation', () => {
+  it('gives its slot back at its budget and fails unavailable, having run nothing', async () => {
+    const { fake, executor } = await runner();
+    const a = await app(executor());
+    const def = structuredClone(a.host.def);
+    const { tenantId, version } = a.host;
+    const owner = a.owner();
+    await a.host.close();
+    hosts.splice(hosts.indexOf(a.host), 1);
+    const slots = new MethodSlots({ total: 2, perTenant: 1 });
+    let runs = 0;
+    // Takes 1.5 s whatever it is told: the slow operation the next call waits behind.
+    const stub: MethodExecutor = {
+      kind: 'remote',
+      slots,
+      totalMs: 300,
+      check: async (codes) => codes.map(() => null),
+      run: async () => {
+        runs++;
+        await new Promise((r) => setTimeout(r, 1500));
+        return okReply(1);
+      },
+    };
+    const { AppWorker } = await import('./worker-handle.ts');
+    const dir = mkdtempSync(join(tmpdir(), 'remote-method-queued-'));
+    dirs.push(dir);
+    const worker = new AppWorker(new URL('./app-worker.ts', import.meta.url), {
+      dataDir: dir,
+      tenantId,
+      def,
+      version,
+      methodExecutor: stub,
+    });
+    await worker.ready;
+    const first = await slots.reserve('one');
+    const second = await slots.reserve('two');
+    const slow = worker
+      .callLeased(first, 'runMethod', owner, 'Note', 'go', null, {})
+      .catch((e: unknown) => e);
+    await eventually('the slow run', () => runs === 1);
+    const t0 = Date.now();
+    const queued = await worker
+      .callLeased(second, 'runMethod', owner, 'Note', 'go', null, {})
+      .catch((e: unknown) => e);
+    expect(Date.now() - t0).toBeLessThan(1300); // not after the slow one ended
+    expect(queued).toMatchObject(unavailable);
+    expect(runs).toBe(1); // it never reached the executor
+    second.release(); // the host does this when the call settles
+    expect(slots.stats.inFlight).toBe(1);
+    // The call that had begun is untouched by the cancel: it gets its own reply.
+    expect(await slow).toBeDefined();
+    first.release();
+    expect(slots.stats.inFlight).toBe(0);
+    fake.kill();
+    await worker.terminate();
+  }, 60_000);
 });
 
 describe('drain', () => {

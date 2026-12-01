@@ -121,6 +121,20 @@ export type WorkerCall = {
   args: unknown[];
   principal: unknown;
 };
+/**
+ * The host asks the worker to drop a call it has not started (it waited in the
+ * worker's queue past its method budget). The worker answers `CancelAck`:
+ * `skipped` true means the call will never run, false that it already began
+ * (and so the host must wait for its real reply).
+ */
+export interface WorkerCancel {
+  cancel: number;
+}
+export interface CancelAck {
+  cancelAck: number;
+  skipped: boolean;
+}
+
 export type WorkerReply =
   | { id: number; ok: true; value: unknown }
   | {

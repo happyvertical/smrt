@@ -16,6 +16,20 @@ export class SandboxError extends EngineError {
   }
 }
 
+/**
+ * A reply that is not a well-formed answer at all (not JSON, wrong shape, too
+ * big, too deep, forbidden key, non-finite number). From an executor outside
+ * the process this is the executor's fault, not the method's: it maps to
+ * `method_runner_unavailable`. A well-formed `{ok:false,error}` stays a plain
+ * `SandboxError`, the method's own failure.
+ */
+export class MalformedReplyError extends SandboxError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MalformedReplyError';
+  }
+}
+
 /** Deepest nesting a method's result, or one write, may have. */
 export const MAX_REPLY_DEPTH = 64;
 /** Most values (objects, arrays, scalars) one reply may hold in total. */
@@ -41,22 +55,26 @@ export function assertBoundedJson(
     while (todo.length) {
       const [v, depth] = todo.pop() as [unknown, number];
       if (++nodes > MAX_REPLY_NODES)
-        throw new SandboxError(`${what} holds too many values`);
+        throw new MalformedReplyError(`${what} holds too many values`);
       if (typeof v === 'number') {
         if (!Number.isFinite(v))
-          throw new SandboxError(`${what} holds a number that is not finite`);
+          throw new MalformedReplyError(
+            `${what} holds a number that is not finite`,
+          );
         continue;
       }
       if (v === null || typeof v !== 'object') continue;
       if (depth >= MAX_REPLY_DEPTH)
-        throw new SandboxError(`${what} is nested too deeply`);
+        throw new MalformedReplyError(`${what} is nested too deeply`);
       if (Array.isArray(v)) {
         for (const item of v) todo.push([item, depth + 1]);
         continue;
       }
       for (const k of Object.keys(v)) {
         if (opts.forbidProto && k === '__proto__')
-          throw new SandboxError(`${what} holds a key that is not allowed`);
+          throw new MalformedReplyError(
+            `${what} holds a key that is not allowed`,
+          );
         todo.push([(v as Record<string, unknown>)[k], depth + 1]);
       }
     }
@@ -136,22 +154,22 @@ export function parseMethodReply(
     typeof text !== 'string' ||
     text.length > Math.max(MAX_REPLY_TEXT, opts.maxText ?? 0)
   )
-    throw new SandboxError('method returned too much');
+    throw new MalformedReplyError('method returned too much');
   let v: unknown;
   try {
     v = JSON.parse(text);
   } catch {
-    throw new SandboxError('method returned something that is not JSON');
+    throw new MalformedReplyError('method returned something that is not JSON');
   }
   if (!isPlain(v))
-    throw new SandboxError('method returned an unexpected shape');
+    throw new MalformedReplyError('method returned an unexpected shape');
   const keys = Object.keys(v).sort().join(',');
   if (v.ok === false && keys === 'error,ok')
     throw new SandboxError(
       safeSandboxText(typeof v.error === 'string' ? v.error : 'method failed'),
     );
   if (v.ok !== true || keys !== 'ok,result,writes' || !Array.isArray(v.writes))
-    throw new SandboxError('method returned an unexpected shape');
+    throw new MalformedReplyError('method returned an unexpected shape');
   assertBoundedJson([v.result ?? null], 'the result', opts);
   assertBoundedJson(v.writes, 'a write', opts);
   return { result: v.result ?? null, writes: v.writes as Write[] };

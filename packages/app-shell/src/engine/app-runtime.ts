@@ -89,6 +89,7 @@ import {
   undoMerge,
 } from './merge-records.ts';
 import {
+  MalformedReplyError,
   type MethodOutput,
   parseMethodReply,
   SANDBOX_LIMITS,
@@ -98,6 +99,7 @@ import {
   inProcessMethodExecutor,
   type MethodRunRequest,
   methodRunnerNotConfigured,
+  methodRunnerUnavailable,
 } from './method-executor.ts';
 import { validateWrites } from './method-writes.ts';
 import { appPermissionSlugs, slugFor, toolTarget } from './permissions.ts';
@@ -1959,9 +1961,19 @@ export class AppRuntime {
     if (inputJson.length > SANDBOX_LIMITS.maxInputBytes)
       throw new AppError('there is too much data for a method to read');
     // From outside this thread: nothing in it is trusted, not even `__proto__`.
-    return parseMethodReply(await run({ code, inputJson }), {
-      forbidProto: true,
-    });
+    const text = await run({ code, inputJson });
+    try {
+      return parseMethodReply(text, { forbidProto: true });
+    } catch (e) {
+      // A reply that is no answer at all is the executor's failure (a 503,
+      // nothing ran as far as we can tell), never the method's own: a
+      // well-formed `{ok:false}` stays the method's error below.
+      if (e instanceof MalformedReplyError)
+        throw methodRunnerUnavailable(
+          'the method runner sent an unusable reply',
+        );
+      throw e;
+    }
   }
 
   private async runMethodLocked(

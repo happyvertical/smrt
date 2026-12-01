@@ -154,7 +154,9 @@ may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
   checks happen. Anything else is `EngineError('unavailable')`,
   `details.code = 'method_runner_unavailable'` (a 503), thrown before the
   snapshot and before any write; the operation's transaction rolls back and
-  the next call is a new request. `{ok:false,error}` is the method's own
+  the next call is a new request. A reply that is no answer at all (not JSON,
+  wrong shape, too deep, `__proto__`, non-finite: `MalformedReplyError`) is
+  the same `unavailable`; `{ok:false,error}` and bad writes are the method's own
   failure (an `AppError`), not an outage.
 - **Only 429 is retried** (nothing ran): capped exponential backoff with jitter (first wait 50-100 ms, doubling to 400-800 ms, so a full runner is asked about 8 times in 4 s), new id and
   signature, inside the call's budget. 429 never counts toward the breaker;
@@ -166,7 +168,11 @@ may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
   arms the total from `lease.at` (`AppWorker.callLeased`): at expiry the run in
   flight is aborted (the socket closes) and a later request in that call is
   refused (`unavailable`), so a late worker request after the budget cannot
-  reach the runner. A slow-drip reply is cut by the per-request timer.
+  reach the runner. A call still QUEUED in the worker behind a slow operation
+  at expiry is withdrawn (`cancel` / `cancelAck` on the worker port): if the
+  worker had not started it, it fails `unavailable`, its broker registration is
+  ended and its slot goes back; if it had begun, only its real reply settles
+  it (never `unavailable` once writes may have started). A slow-drip reply is cut by the per-request timer.
 - **Breaker** (`CircuitBreaker`): 5 failures in a row open it for 5 s, then ONE
   probe call; a good answer closes it. Counted: connect/reset/timeout, bad
   status (401, 426, 5xx but 502/504), bad echo, content type, size,
