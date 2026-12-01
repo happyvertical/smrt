@@ -197,3 +197,88 @@ key as immutable once shipped. A rename needs a data migration that rewrites
 - See [`AGENTS.md`](./AGENTS.md) for package-internal patterns
 - See [`docs/content/standards.md`](../../docs/content/standards.md) for monorepo conventions
 - See related: [`@happyvertical/smrt-languages`](../languages) (mirrors this package for language strings), [`@happyvertical/smrt-features`](../features) (feature flags — same management-UI treatment, #3052)
+
+## Developer prompt arena
+
+`PromptArenaService` runs one current resolved template and one edited draft
+through a host-registered **in-process application operation**. It is opt-in:
+construct it with `enabled: true` only on a development deployment and enable
+`packages.prompts.allowScopedOverrides` in configuration. Keep one instance per
+host database. There are no generated arena HTTP, CLI or MCP endpoints.
+
+The [server integration example](examples/arena-host.ts) shows registration,
+fixtures, input validation, request-local authorization and handler adapters.
+The host authenticates requests, establishes the active tenant, protects writes
+against CSRF, and bounds request bodies. Actor/tenant values come from the host
+session; never accept them from request JSON. Every operation calls the host
+`authorize` function and fails closed; reads and writes also enforce the active
+tenant and the experiment's tenant. App/global scope is explicit `null`, never
+an omitted tenant filter. Promotion additionally passes through the existing
+`PromptSettingsService` authorizer and editable-template guard.
+
+The registered runner validates JSON input, then invokes the **same application
+method** used by ordinary traffic with the supplied tracked AI client. That
+method resolves its prompt normally. The arena opens a scoped override per
+variant and injects a client with one fixed host provider configuration and the
+baseline resolved model/parameters/effort. It deliberately bypasses inference
+tier routing, so a live binding or tier fallback cannot change the comparison's
+model. Model options (including tool/schema options, when needed) must live in
+the prompt's AI params: the injected client replaces call-site options with
+this snapshot, preserving only cancellation signals. A supplied client can set
+`label` for correct provider/model cost attribution, as in core's tracked client.
+Runners must await their model calls and use the injected client; detached
+work, job queues and runners that secretly call another client are unsupported.
+The two variants receive independent copies of equivalent JSON input. The host
+runner is trusted server code and must not embed template identity in outputs.
+
+Each pair retains its exact original JSON input, and each input/variant gets
+its own service-owned tracked run. Usage is read through
+core's public `listAiUsage` with that exact run id and explicit tenant; another
+experiment or ordinary call with the same prompt/model/hash never enters the
+scoreboard. An execution failure is visible and an incomplete pair cannot be
+judged. Blind responses expose only opaque pair ids, sides A/B and output text;
+run ids, usage ids and current/draft identities are revealed only after judgement.
+`results()` returns an empty array until every completed pair has been judged:
+per-variant token totals could otherwise reveal identity from output length.
+After judging it reports wins, judged-pair count, win rate, summed usage duration,
+tokens and estimated USD cost per variant, with an explicit uncosted-call count.
+Ties count as judged pairs and award neither variant a win. Promotion requires
+a strict winner by wins and can target the app or the experiment's tenant.
+
+Judging uses core's current `recordAiEvaluation` API (the successor to
+`recordAiUsageOutcome`), targeting each exact run with the metric
+`prompt-arena.preference`. Both evaluations commit on the same transaction
+executor. Duplicate/concurrent votes replay the first decision; conflicting
+votes return 409. A failed second write rolls back the first and permits retry.
+The service requires a **root connection outside caller-owned transactions**;
+registered transaction handles and active embedded root transactions are refused.
+Hosts using raw SDK transactions register bound handles with core's
+`withCallerOwnedDatabaseTransaction`; opaque unregistered handles cannot be
+inspected portably and must never be supplied to the arena.
+
+Experiments, outputs, metrics snapshots and idempotency are **process-local**.
+Restarting the host loses them; persisted usage/evaluations remain. This first
+release is a single-process developer tool: it provides no shared sessions,
+retention policy or cross-worker routing. Hosts should restrict fixture size and
+restart/discard the service when finished. Transcript replay, job runners,
+model-setting variants and more than two variants are deferred.
+
+The optional `PromptArenaPanel` from `@happyvertical/smrt-prompts/svelte` is
+presentational. Pass the result of `list()` as `runners`, a user/tenant identity
+as `contextKey`, and callbacks backed by the authorized handlers:
+
+```svelte
+<PromptArenaPanel
+  {runners}
+  contextKey={`${session.actorId}:${session.tenantId}`}
+  promotionScopes={['tenant']}
+  onExecute={api.execute}
+  onJudge={api.judge}
+  onPromote={api.promote}
+/>
+```
+
+The execute callback returns an experiment; judge returns
+`{ experiment, metrics }`. The panel clears drafts and results when context
+changes and ignores responses from the previous context. The host chooses which
+promotion buttons to render; server authorization remains mandatory.

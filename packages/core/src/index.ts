@@ -284,6 +284,7 @@ export {
   isRuntimeModelClass,
 } from './effective-sensitivity';
 export {
+  isDatabaseTransactionActive,
   isEmbeddedDatabase,
   isPostgresDatabase,
   usesEmbeddedRevisionFallback,

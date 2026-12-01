@@ -10,7 +10,8 @@ SMRT prompt registry and tenant-aware prompt override package. Code defines defa
 - `PromptOverrideCollection` — collection API, plus `setTemplateOverride()` / `removeOverride()` / `findByScope()` / `getOverrideMapForKeys()` for the write and enumeration paths below
 - `PromptOverrideService` — the only write path a host should use directly; asks a host-supplied authorizer before every write and fails closed (mirrors `FeatureOverrideService`, #3013); before authorizing it rejects any scope the resolver never reads (`InvalidPromptScopeError`: unknown type, app id other than `__app__`, blank/untrimmed/`__app__` tenant id), so a malformed tenant write cannot reach the app-wide row
 - `PromptSettingsService` — read/write helper for a management screen: `listPromptSettings()` returns one `PromptSettingsRow` per registered key (the effective template, `appTemplate`/`tenantTemplate` for the raw override at each scope, `appDefaultTemplate`/`inheritedTemplate` for what reverting each scope produces, and `supplyingLevel`); `setPromptOverride()` refuses unknown keys and fields the definition marks not editable, then delegates to `PromptOverrideService` (#3053)
-- `./svelte` subpath — `PromptSettingsPanel`, the presentational management panel (#3053)
+- `PromptArenaService` — opt-in process-local developer comparison runner; registered real host operations, scoped templates, fixed injected model settings, exact tracked run ids, blind pair judgements, transaction-bound evaluations, per-experiment metrics, and authorized winner promotion. Server integration: [README](README.md#developer-prompt-arena), [example](examples/arena-host.ts). Requires root DB outside transactions; host authentication and request-local tenant context.
+- `./svelte` subpath — `PromptSettingsPanel` and `PromptArenaPanel`, presentational management/arena panels (#3053)
 
 ## Resolution layers (priority low → high)
 

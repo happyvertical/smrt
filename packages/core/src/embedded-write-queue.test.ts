@@ -29,6 +29,8 @@ import {
 } from '@happyvertical/sql';
 import { describe, expect, it } from 'vitest';
 import {
+  isDatabaseTransactionActive,
+  withCallerOwnedDatabaseTransaction,
   withEmbeddedWriteQueue,
   withEmbeddedWriteTransaction,
 } from './embedded-write-queue';
@@ -168,5 +170,51 @@ describe('batch reuse of no-savepoint transactions', () => {
       }),
     ).rejects.toThrow('no savepoint');
     expect(calls).toBe(0);
+  });
+});
+
+describe('isDatabaseTransactionActive', () => {
+  it.each([
+    'file:/tmp/arena-guard.db',
+    'postgres://localhost/arena',
+  ])('tracks bound handles and embedded roots (%s)', async (url) => {
+    const bound = {} as DatabaseInterface;
+    const root = {
+      url,
+      transaction: async (work: (tx: DatabaseInterface) => Promise<unknown>) =>
+        work(bound),
+    } as DatabaseInterface;
+    expect(isDatabaseTransactionActive(root)).toBe(false);
+    await expect(
+      withEmbeddedWriteTransaction(
+        root,
+        !url.startsWith('postgres:'),
+        async (tx) => {
+          await Promise.resolve();
+          expect(isDatabaseTransactionActive(tx)).toBe(true);
+          expect(isDatabaseTransactionActive(root)).toBe(
+            !url.startsWith('postgres:'),
+          );
+          expect(isDatabaseTransactionActive({} as DatabaseInterface)).toBe(
+            false,
+          );
+          throw new Error('rollback');
+        },
+      ),
+    ).rejects.toThrow('rollback');
+    expect(isDatabaseTransactionActive(root)).toBe(false);
+    expect(isDatabaseTransactionActive(bound)).toBe(false);
+  });
+
+  it('recognizes registered SDK transactions independently of async context and clears on rejection', async () => {
+    const bound = {} as DatabaseInterface;
+    await expect(
+      withCallerOwnedDatabaseTransaction(bound, async () => {
+        expect(isDatabaseTransactionActive(bound)).toBe(true);
+        await Promise.resolve();
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    expect(isDatabaseTransactionActive(bound)).toBe(false);
   });
 });

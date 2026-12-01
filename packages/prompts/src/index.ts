@@ -18,6 +18,7 @@ export {
   PromptOverride,
   type PromptOverrideOptions,
 } from './models/PromptOverride.js';
+export * from './prompt-arena.js';
 export {
   InvalidPromptScopeError,
   PromptOverrideAuthorizationError,

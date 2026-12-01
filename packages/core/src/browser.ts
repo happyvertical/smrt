@@ -289,6 +289,7 @@ export {
   isRuntimeModelClass,
 } from './effective-sensitivity.js';
 export {
+  isDatabaseTransactionActive,
   isEmbeddedDatabase,
   isPostgresDatabase,
   usesEmbeddedRevisionFallback,

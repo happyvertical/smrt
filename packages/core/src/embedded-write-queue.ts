@@ -235,6 +235,27 @@ export function isKnownDatabaseTransaction(db: DatabaseInterface): boolean {
   return isFrameworkTransactionHandle(db) || callerTransactions.has(db);
 }
 
+/**
+ * Whether this handle participates in a registered caller-owned or framework
+ * transaction. Also detects the root connection inside an embedded transaction.
+ * Hosts opening raw SDK transactions must register their bound handle through
+ * `withCallerOwnedDatabaseTransaction`; opaque unregistered handles cannot be
+ * inspected portably across adapters.
+ */
+export function isDatabaseTransactionActive(db: DatabaseInterface): boolean {
+  return (
+    isKnownDatabaseTransaction(db) ||
+    commitFrames
+      .getStore()
+      ?.some(
+        (frame) =>
+          frame.active &&
+          (frame.handle === db ||
+            (frame.rootSharesTransaction && frame.root === db)),
+      ) === true
+  );
+}
+
 interface QueueableDatabase {
   url?: string;
   client?: unknown;

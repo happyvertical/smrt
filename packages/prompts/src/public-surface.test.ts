@@ -16,6 +16,7 @@ import * as entry from './index.js';
 describe('package entry', () => {
   it('exports every error the documented consumer recipe catches', () => {
     for (const name of [
+      'PromptArenaError',
       'UnknownPromptKeyError',
       'InvalidPromptScopeError',
       'PromptFieldNotEditableError',
@@ -27,6 +28,7 @@ describe('package entry', () => {
 
   it('exports the management surface the recipe builds on', () => {
     for (const name of [
+      'PromptArenaService',
       'PromptSettingsService',
       'PromptOverrideService',
       'PromptOverrideCollection',
