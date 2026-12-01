@@ -22,8 +22,8 @@ test('serves Spanish first HTML, hydrates it, switches and persists on reload', 
 
   const hydrationErrors: string[] = [];
   const networkFailures: string[] = [];
-  const fontResponses = new Map<string, number>();
-  ownerPage.on('response', (response) => { const name = new URL(response.url()).pathname.split('/').at(-1); if (name === 'inter-latin.woff2' || name === 'space-grotesk-latin.woff2') fontResponses.set(name, response.status()); });
+  const fontResponses = new Map<string, number[]>();
+  ownerPage.on('response', (response) => { const name = new URL(response.url()).pathname.split('/').at(-1); if (name === 'inter-latin.woff2' || name === 'space-grotesk-latin.woff2') fontResponses.set(name, [...(fontResponses.get(name) ?? []), response.status()]); });
   ownerPage.on('response', (response) => { if (response.status() >= 400) networkFailures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
   ownerPage.on('console', (message) => { if (message.type() === 'error' || message.text().includes('hydration_mismatch')) hydrationErrors.push(message.text()); });
   await ownerPage.goto('/?lang=es-MX');
@@ -40,8 +40,9 @@ test('serves Spanish first HTML, hydrates it, switches and persists on reload', 
   const cookie = (await ownerPage.context().cookies()).find((item) => item.name === 'smrt-locale');
   expect(cookie).toMatchObject({ value: 'en', path: '/', httpOnly: true, sameSite: 'Lax' });
   expect(hydrationErrors, networkFailures.join('; ')).toEqual([]);
-  expect(fontResponses.get('inter-latin.woff2')).toBe(200);
-  expect(fontResponses.get('space-grotesk-latin.woff2')).toBe(200);
+  expect(fontResponses.get('inter-latin.woff2')).toContain(200);
+  expect(fontResponses.get('space-grotesk-latin.woff2')).toContain(200);
+  expect([...fontResponses.values()].flat().every((status) => status === 200 || status === 304)).toBe(true);
 });
 
 test('opens the reusable inventory before lazy routes and applies then resets app/workspace wording', async ({ ownerPage, referenceApp }) => {
@@ -70,5 +71,41 @@ test('opens the reusable inventory before lazy routes and applies then resets ap
   } finally {
     await change('', 'reset');
     await change('?scope=app', 'reset');
+  }
+});
+
+test('renders enabled RTL and expanded wording without phone overflow or blocked navigation', async ({ ownerPage, referenceApp }) => {
+  const longLabel = 'إعدادات التطبيق وإدارة الحساب ومساحة العمل وتفضيلات العرض واللغة';
+  async function setting(payload: unknown) {
+    const response = await ownerPage.request.post('/settings/languages?scope=app', {
+      headers: { origin: referenceApp.baseURL }, data: payload,
+    });
+    expect(response.status()).toBe(204);
+  }
+  try {
+    await setting({ operation: 'preferences', value: { defaultLocale: 'en', enabledLocales: ['en', 'es', 'ar'] } });
+    await setting({ operation: 'save', key: 'app.nav.settings', locale: 'ar', template: longLabel });
+    const switched = await ownerPage.request.post('/language', { headers: { origin: referenceApp.baseURL }, form: { locale: 'ar' } });
+    expect(switched.ok()).toBe(true);
+    const response = await ownerPage.request.get('/?lang=ar-EG');
+    const html = await response.text();
+    expect(html).toContain('<html lang="ar" dir="rtl">');
+    expect(html).toContain(longLabel);
+    await ownerPage.setViewportSize({ width: 390, height: 844 });
+    await ownerPage.goto('/?lang=ar-EG');
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(ownerPage.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(await ownerPage.evaluate(() => getComputedStyle(document.documentElement).direction)).toBe('rtl');
+    expect(await ownerPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    const navigation = ownerPage.getByRole('link', { name: longLabel, exact: true }).first();
+    await expect(navigation).toBeVisible();
+    await navigation.click();
+    await expect(ownerPage).toHaveURL(/\/settings$/);
+    await expect(ownerPage.locator('html')).toHaveAttribute('dir', 'rtl');
+    expect(await ownerPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  } finally {
+    await setting({ operation: 'reset', key: 'app.nav.settings', locale: 'ar' });
+    await setting({ operation: 'preferences', value: { defaultLocale: 'en', enabledLocales: ['en', 'es'] } });
+    await ownerPage.request.post('/language', { headers: { origin: referenceApp.baseURL }, form: { locale: 'en' } });
   }
 });
