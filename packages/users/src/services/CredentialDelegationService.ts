@@ -1,7 +1,15 @@
 /** Bounded issuer appointments and transaction-affine child lineage. @packageDocumentation */
 import { createHash, randomUUID } from 'node:crypto';
-import type { SmrtClassOptions } from '@happyvertical/smrt-core';
-import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  createAsyncContext,
+  type SmrtClassOptions,
+} from '@happyvertical/smrt-core';
+import {
+  getCurrentTenant,
+  type TenantContextData,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { CredentialDelegationBindingCollection } from '../collections/CredentialDelegationBindingCollection.js';
 import { CredentialIssuerAppointmentCollection } from '../collections/CredentialIssuerAppointmentCollection.js';
@@ -20,6 +28,7 @@ import type {
   CredentialDelegationServiceOptions,
 } from './credential-delegation-types.js';
 import { ServicePrincipalService } from './ServicePrincipalService.js';
+import { getCurrentSessionPermissionContext } from './SessionPermissionContext.js';
 
 /** A refused delegation; database, authentication and audit outages retain their errors. */
 export class CredentialDelegationError extends Error {
@@ -106,6 +115,10 @@ function frozen<T>(value: T): T {
  */
 export class CredentialDelegationService {
   private readonly options: SmrtClassOptions;
+  private readonly callerScopes = createAsyncContext<
+    | Pick<TenantContextData, 'tenantId' | 'userId' | 'user' | 'permissions'>
+    | undefined
+  >();
   private constructor(
     private readonly db: DatabaseInterface,
     private readonly policy: CredentialDelegationPolicy,
@@ -202,7 +215,7 @@ export class CredentialDelegationService {
     const key = input.idempotencyKey;
     const bounds = this.bounds(input.bounds, true);
     const claimed = this.actorInput(input.humanActor);
-    return withSystemContext(async () => {
+    return this.internal(async () => {
       await this.lockTenant(tenantId);
       const actor = await this.authenticate(claimed, tenantId, 'human');
       await this.humanOwner(actor);
@@ -258,7 +271,7 @@ export class CredentialDelegationService {
     const id = input.appointmentId;
     const reason = input.reason;
     const claimed = this.actorInput(input.humanActor);
-    return withSystemContext(async () => {
+    return this.internal(async () => {
       await this.lockTenant(claimed.tenantId);
       const actor = await this.authenticate(claimed, claimed.tenantId, 'human');
       await this.humanOwner(actor);
@@ -287,7 +300,7 @@ export class CredentialDelegationService {
     const id = input.appointmentId;
     const parentId = input.parentCredentialId;
     const claimed = this.actorInput(input.authenticatedIssuer);
-    return withSystemContext(async () => {
+    return this.internal(async () => {
       await this.lockTenant(claimed.tenantId);
       const actor = await this.authenticate(
         claimed,
@@ -343,8 +356,8 @@ export class CredentialDelegationService {
     const key = input.idempotencyKey;
     if (parentId === childId) fail('Self-target issuance forbidden');
     const claimed = this.actorInput(input.authenticatedIssuer);
-    const bounds = this.bounds(input.requestedBounds, true, Date.now(), true);
-    return withSystemContext(async () => {
+    const bounds = this.bounds(input.requestedBounds, true);
+    return this.internal(async () => {
       await this.lockTenant(claimed.tenantId);
       const actor = await this.authenticate(
         claimed,
@@ -413,6 +426,9 @@ export class CredentialDelegationService {
           fail('Child replay conflicts', 409);
         return this.lineage(byKey, appointment);
       }
+      // Exact still-live replay already returned above. Only a NEW issuance
+      // must fit its original maximum lease into the remaining lifetime.
+      this.bounds(bounds, true, Date.now(), true);
       const binding = await collection.create({
         tenantId: actor.tenantId,
         issuerUserId: actor.userId,
@@ -457,7 +473,7 @@ export class CredentialDelegationService {
       input.now === undefined ? 0 : input.now.getTime(),
     );
     if (!Number.isFinite(now)) fail('Invalid clock', 400);
-    return withSystemContext(async () => {
+    return this.internal(async () => {
       await this.lockTenant(claimed.tenantId);
       const actor = await this.authenticate(
         claimed,
@@ -793,13 +809,53 @@ export class CredentialDelegationService {
     );
     return { parent, ceiling };
   }
+  /** Capture only real caller fields per invocation, including concurrent/nested calls. */
+  private internal<T>(callback: () => Promise<T>): Promise<T> {
+    if (!this.callerScopes.propagatesAcrossAwait)
+      fail('Asynchronous caller context unavailable');
+    const principal = getCurrentSessionPermissionContext();
+    // An existing canonical permission context is authoritative, even when it
+    // has no user/tenant. Never replace it with a foreign ambient identity.
+    const actual = principal
+      ? principal.tenantId
+        ? {
+            tenantId: principal.tenantId,
+            userId: principal.userId ?? undefined,
+            user: principal.user ?? undefined,
+            permissions: new Set(principal.permissions),
+          }
+        : undefined
+      : getCurrentTenant();
+    const captured = actual
+      ? {
+          tenantId: actual.tenantId,
+          userId: actual.userId,
+          user: actual.user,
+          permissions: new Set(actual.permissions),
+        }
+      : undefined;
+    return this.callerScopes.run(captured, () => withSystemContext(callback));
+  }
   /** Policy code never inherits the internal persistence bypass or a synthetic human identity. */
   private hostPolicy<T>(
     tenantId: string,
     callback: () => Promise<T>,
   ): Promise<T> {
+    const captured = this.callerScopes.getStore();
+    const actual = captured?.tenantId === tenantId ? captured : undefined;
     return withTenant(
-      { tenantId, database: this.db, superAdminBypass: false },
+      {
+        tenantId,
+        database: this.db,
+        superAdminBypass: false,
+        ...(actual
+          ? {
+              userId: actual.userId,
+              user: actual.user,
+              permissions: new Set(actual.permissions),
+            }
+          : {}),
+      },
       callback,
     );
   }

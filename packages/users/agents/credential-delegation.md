@@ -18,7 +18,11 @@ and finite vocabularies are captured when the service is created. EVERY policy
 callback (including authentication, owner/custody lookup and audit) runs under
 `withTenant` for the exact operation tenant, with system context cleared and
 super-admin bypass false. Only internal persistence uses system context. The
-same database executor and actual caller permission/principal context are retained;
+same database executor and actual caller permission/principal context are retained.
+Each invocation captures the actual caller before internal system scope; existing
+SessionPermissionContext is authoritative, otherwise the traditional Tenancy
+user/permissions are preserved only for that exact tenant. Foreign identities and
+bypass flags are never copied. Concurrent and nested invocations remain isolated;
 no approving-human identity or session is installed. Nested ambient tenancy is
 restored even when a callback throws. Normal tenancy-aware collections/permission
 gates therefore remain active inside host resource and authorization callbacks:
@@ -85,7 +89,9 @@ expiry: downstream leases must still expire by the credential's absolute expiry.
 Tenant no-op writes serialize appointment/revocation/issuance before reads and
 version repeatable-read snapshots; user no-op writes reserve lifecycle rows.
 Busy/serialization failures require whole-transaction rollback and retry. An
-identical request/key replays without duplicate audit; changed actor, parent,
+identical still-live request/key replays without duplicate audit after fresh
+lineage/context checks. Creation-only lease-versus-remaining-lifetime validation
+applies only to new bindings, not to the original stored lease on a retry; changed actor, parent,
 child, bounds, custody policy or revision denies. Parent rotation does not reparent
 children; revoke/expiry/orphaning/retirement/owner loss denies next use without
 waiting for cleanup. Trusted lifecycle cleanup may mark a binding revoked; there
