@@ -198,12 +198,12 @@ function startOver() {
 @layer smrt.structure {
   .smrt-support-report__root {
     display: grid;
-    gap: var(--smrt-report-problem-gap, 0.75rem);
+    gap: 0.75rem;
     max-width: 36rem;
   }
   form {
     display: grid;
-    gap: var(--smrt-report-problem-gap, 0.75rem);
+    gap: 0.75rem;
   }
   label {
     display: grid;
