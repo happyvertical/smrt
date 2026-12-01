@@ -245,7 +245,9 @@ describe('an executor outside the process', () => {
     const def = structuredClone(first.host.def);
     await first.host.close();
     const worker = new AppWorker(new URL('./app-worker.ts', import.meta.url), {
-      dataDir: s.dir,
+      // A fresh app on its own file: only the tenant matters here.
+      dataDir: mkdtempSync(join(tmpdir(), 'method-executor-worker-')),
+      tenantId: first.host.tenantId,
       def,
       version: first.host.version,
       methodExecutor: executor,
