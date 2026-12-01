@@ -90,6 +90,8 @@ export const WORKER_ENV_ALLOW: readonly string[] = [
   'SMRT_DISABLE_DISCOVERY_CACHE',
   'SMRT_CAPTURE_ORIGIN_MAIN',
   'SMRT_BUILD_MANIFEST',
+  // Test harness: the module-load recorder names its log by this variable.
+  'SMRT_LOAD_LOG',
   'SMRT_APP_SHELL_WORKER',
   'SMRT_APP_SHELL_DB',
   'SMRT_VITEST_AUTO_SCHEMA',
