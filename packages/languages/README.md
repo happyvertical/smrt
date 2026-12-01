@@ -261,3 +261,33 @@ explicit catalog before its first request; it includes reviewed English and
 Spanish. Standalone components fall back to registered English. Regenerate the
 English snapshot with `node scripts/generate-message-catalogs.mjs languages`
 after changing `src/svelte/messages.ts`.
+
+### Scoped AI fill
+
+Import `LanguageFillCoordinator` from `@happyvertical/smrt-languages/jobs` on
+servers only. Construct it with the authenticated `LanguageSettingsService`, its
+DB options and immutable scope, and trusted source-locale catalog definitions.
+Never accept a scope or source template from the browser. `preview(selection)`
+returns the scope and eligible count; `enqueue(selection)` rechecks authorization
+and exact coverage, queues eligible entries, and reports per-entry enqueue
+failures. `retry(selection)` uses the same eligibility checks. `progress(ids)`
+queries only jobs in the bound scope and returns sanitized errors. Use the
+settings service's review action to approve generated overrides.
+
+An inherited regional fallback is still an exact-locale gap. Existing exact
+translations, including human overrides, are excluded. The translation feature
+flag and supported locale allowlist apply at enqueue and execution. Active jobs
+share a durable tenant/scope/key/locale dedup slot; a completed or failed job can
+be retried. Generated rows stay pending review. The callback-only
+`LanguageFillPanel` uses registered `languages.fill.*` messages from the full
+`@happyvertical/smrt-languages/i18n/catalog` (English and Spanish). It previews the selected count and scope before enqueueing and
+exposes progress refresh, failures, retry preview, and review navigation.
+
+Resolver jobs now keep tenant glossary, prompt bindings, billing, dedup identity
+and output in that tenant. App jobs use app inputs and write app overrides.
+Queued work captures a durable mutation revision: administrator save, review,
+and RESET (even when there is no override) invalidate that revision. The worker
+claims it and inserts the generated override in one transaction. A human change
+made during the AI call wins; stale or duplicate work skips persistence. Revision
+tombstones must survive RESET. Run migrations for `LanguageMutationRevision`
+before enabling language management; the worker never creates application tables.

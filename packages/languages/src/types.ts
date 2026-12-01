@@ -109,6 +109,14 @@ export interface TranslationJobPayload {
   sourceHash: string;
   targetLocale: string;
   tenantId?: string | null;
+  /** Immutable server-authorized scope, repeated to validate tenant identity. */
+  scope?: { type: 'app' } | { type: 'tenant'; tenantId: string };
+  /** Durable edit/reset tombstones captured when queued. */
+  expectedRevision?: string;
+  expectedAppRevision?: string;
+  /** Scope-local glossary snapshot and digest captured when queued. */
+  glossarySnapshot?: string;
+  glossaryHash?: string;
   /** Optional model override; defaults to config / @happyvertical/ai default. */
   model?: string;
   [key: string]: unknown;

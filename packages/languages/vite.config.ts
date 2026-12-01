@@ -5,6 +5,6 @@ export default createPackageConfig('languages', {
   // root for `defineLanguageString` / `resolveLanguageString` does not drag
   // jobs/features/prompts/AI into every consumer bundle. See README and
   // `index.ts` for the contract.
-  entries: ['jobs', 'cli', 'i18n/catalog'],
+  entries: ['jobs', 'cli', 'i18n/catalog', 'fill-catalog'],
   svelte: 'svelte',
 });

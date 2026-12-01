@@ -88,7 +88,13 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
     });
 
     db = await getTestDatabase({
-      classes: ['LanguageOverride', 'SmrtJob', 'LanguageTranslationTask'],
+      classes: [
+        'LanguageOverride',
+        'LanguageMutationRevision',
+        'SmrtJob',
+        'SmrtJobDedupeSlot',
+        'LanguageTranslationTask',
+      ],
     });
   });
 
