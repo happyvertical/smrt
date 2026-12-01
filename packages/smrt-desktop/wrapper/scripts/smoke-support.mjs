@@ -118,17 +118,6 @@ export function boundedTail(text, maxBytes) {
 }
 
 /**
- * Options for removing a directory a just-killed process may still hold: on
- * Windows that is EPERM/EBUSY until the handles close, so retry briefly.
- */
-export const REMOVE = {
-  recursive: true,
-  force: true,
-  maxRetries: 10,
-  retryDelay: 200,
-};
-
-/**
  * Point HOME and the OS data and log locations at a throwaway directory for
  * this process (the wrapper derives its data and log directories from them),
  * and return a function that restores them and removes the directory. The
@@ -163,7 +152,7 @@ export function installIsolatedHome() {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
-    rmSync(home, REMOVE);
+    rmSync(home, { recursive: true, force: true });
   };
   process.once('exit', dispose);
   return dispose;
