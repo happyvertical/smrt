@@ -56,6 +56,7 @@ and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-
 - Numeric defaults define schema: `= 0` is integer, `= 0.0` decimal. Money is
   integer minor units; rates/confidence are decimals. PostgreSQL/DuckDB integers
   materialize as BIGINT, but hydrated values must remain JavaScript-safe integers.
+- UI/API/MCP parity is mandatory: [rule](agents/ui-api-mcp-parity.md).
 - Extend serialization via `transformJSON()`, never `toJSON()`.
 - Use `@foreignKey(Target)` within a package and qualified `@crossPackageRef`
   across packages. STI discriminators are `@scope/pkg:Class` (apps scoped).
@@ -80,9 +81,8 @@ and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-
 ## Documentation and skills
 
 `AGENTS.md` is canonical; `CLAUDE.md` stays exactly `@AGENTS.md`. Keep to
-locations, invariants, validation, and links; move detailed contracts into
-linked `agents/<module>.md`. No nested AGENTS (ancestry is additive);
-`pnpm check:agents-chain` enforces the 32 KB cap.
+locations, invariants, validation, and links; move details into
+linked `agents/<module>.md`. No nested AGENTS (ancestry is additive).
 
 [WORKFLOW.md](WORKFLOW.md) routes to the lifecycle skills (`implement`, `claim-issue`,
 `review-cycle`, `ship`, `resolve`); Work/buzz variants need an explicit Work tracker.

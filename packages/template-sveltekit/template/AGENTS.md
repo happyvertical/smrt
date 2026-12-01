@@ -54,6 +54,16 @@ tools, WebMCP definitions, and agent/developer knowledge artifacts.
   identity; it must never contain or hash provider credentials. Deployed
   health responses expose only generic status and profile.
 
+## UI, API and MCP parity
+
+- Anything a user can do in this app's UI must also be possible through the
+  API and MCP. A UI action with no API and MCP equivalent is a defect; new UI
+  work is not done until both exist.
+- UI code calls the REST routes and MCP tools smrt generates from `@smrt()`
+  objects. A hand-written UI-only server action or form handler is the
+  exception and needs a matching API route and MCP tool.
+- Apply the same permission checks on the UI, API and MCP paths.
+
 ## Data and authorization
 
 - Load initial page data in `+page.server.ts`, return plain serializable rows,
