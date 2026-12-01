@@ -42,7 +42,7 @@ const sudo = (...args: string[]) => {
   return r.stdout;
 };
 const key = keyPair();
-const installed = `/opt/smrt-method-runner-test-${process.pid}`;
+const installed = `/var/lib/smrt-method-runner-test-${process.pid}`;
 const node = `${installed}/node`;
 const dir = `${installed}/app`;
 
