@@ -17,6 +17,7 @@ import {
   StaleFenceError,
   WorkerCrashedError,
 } from './errors.ts';
+import { safeSandboxText } from './method-writes.ts';
 import {
   type EnginePrincipal,
   mintSystemPrincipal,
@@ -307,7 +308,21 @@ export class AppWorker {
       for (const p of this.pending.values()) p.reject(this.dead);
       this.pending.clear();
     };
+    // A reply the host cannot deserialize (a structure the thread could clone
+    // but this side cannot) arrives as `messageerror` with no id: the call it
+    // answered can never be told apart, and it would never settle. Fail every
+    // pending call with a clear error, release the host's wait on it, and
+    // stop the thread, whose state after such a reply is not known.
+    const unreadable = (e: Error) => {
+      const err = new WorkerCrashedError(
+        `the app sent a reply that could not be read, so it was stopped; restart it to continue (${safeSandboxText(String(e?.message ?? e))})`,
+      );
+      die(err);
+      void this.worker.terminate().catch(() => {});
+      return err;
+    };
     this.ready = new Promise((resolve, reject) => {
+      this.worker.on('messageerror', (e) => reject(unreadable(e)));
       this.worker.once(
         'message',
         (

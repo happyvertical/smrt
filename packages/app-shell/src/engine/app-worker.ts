@@ -193,6 +193,17 @@ if (!isMainThread && workerData?.appWorker) {
           : {}),
       };
     }
-    port.postMessage(reply);
+    try {
+      port.postMessage(reply);
+    } catch (e) {
+      // A reply that cannot be cloned (DataCloneError) must still answer the
+      // call, or it never settles.
+      port.postMessage({
+        id,
+        ok: false,
+        error: `the reply could not be sent: ${(e as Error).message}`,
+        user: false,
+      } satisfies WorkerReply);
+    }
   }
 }

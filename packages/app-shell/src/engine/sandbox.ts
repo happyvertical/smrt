@@ -13,7 +13,11 @@ import {
   shouldInterruptAfterDeadline,
 } from 'quickjs-emscripten';
 import { coerceValue, type FieldDef } from './definition.ts';
-import { EngineError } from './errors.ts';
+import {
+  assertBoundedJson,
+  SandboxError,
+  safeSandboxText,
+} from './method-writes.ts';
 
 export interface MethodInput {
   record: Record<string, unknown> | null;
@@ -53,13 +57,7 @@ export const SANDBOX_LIMITS: SandboxLimits = {
   maxInputBytes: 8 * 1024 * 1024,
 };
 
-/** A method failed or broke a limit. */
-export class SandboxError extends EngineError {
-  constructor(message: string) {
-    super(message, 'refused');
-    this.name = 'SandboxError';
-  }
-}
+export { SandboxError };
 
 /**
  * The WebAssembly heap every method runs in, capped at 128 MB (64 KiB pages).
@@ -103,9 +101,11 @@ function disposeAll(vm: { dispose(): void }, runtime: { dispose(): void }) {
 }
 
 const describeThrown = (e: unknown): string =>
-  typeof e === 'object' && e
-    ? `${(e as { name?: string }).name ?? 'Error'}: ${(e as { message?: string }).message ?? ''}`
-    : String(e);
+  safeSandboxText(
+    typeof e === 'object' && e
+      ? `${String((e as { name?: string }).name ?? 'Error')}: ${String((e as { message?: string }).message ?? '')}`
+      : String(e),
+  );
 
 /** The body is compiled as a function body on its own, so it cannot close the wrapper. */
 const COMPILE = `new Function('record', 'params', 'data', 'app', "'use strict';\\n" + globalThis.__code)`;
@@ -243,6 +243,10 @@ export async function runMethod(
     const o = out as MethodOutput;
     if (!o || typeof o !== 'object' || !Array.isArray(o.writes))
       throw new SandboxError('method returned an unexpected shape');
+    // Never trust the in-VM check (method code can defeat it): bound the
+    // parsed reply here, before anything clones it across a thread.
+    assertBoundedJson([o.result ?? null], 'the result');
+    assertBoundedJson(o.writes, 'a write');
     return { result: o.result ?? null, writes: o.writes };
   } catch (e) {
     if (e instanceof SandboxError) throw e;

@@ -1968,14 +1968,16 @@ export class AppHost extends EventEmitter {
         // Before the parser: unentitled code never reaches QuickJS here.
         if (this.methodCode)
           await this.requireMethodCode(`${cmd.model}.${cmd.name}()`);
-        const problem = await checkSyntax(cmd.method?.code ?? '');
-        if (problem) throw new EngineError(`method does not parse: ${problem}`);
         const d = this.clone();
         const existed = !!d.models[cmd.model].methods?.[cmd.name];
         d.models[cmd.model].methods ??= {};
         (d.models[cmd.model].methods as Record<string, MethodDef>)[cmd.name] =
           cmd.method;
+        // The definition's own checks (the code length cap among them) come
+        // first: oversized text never reaches a parser.
         this.assertValid(d);
+        const problem = await checkSyntax(cmd.method?.code ?? '');
+        if (problem) throw new EngineError(`method does not parse: ${problem}`);
         return change(
           `${existed ? 'replace' : 'add'} method ${cmd.model}.${cmd.name}()`,
           d,
