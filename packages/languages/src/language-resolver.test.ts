@@ -449,4 +449,45 @@ describe('@happyvertical/smrt-languages — resolver', () => {
     expect(resolved.text).toBe('Bonjour');
     expect(resolved.source).toBe('config');
   });
+  it('isolates explicit app catalogs, upgrades defaults, and honors request-local fallback', async () => {
+    defineLanguageString({
+      key: 'isolated.key',
+      locale: 'en',
+      template: 'Global',
+    });
+    const first = [{ key: 'isolated.key', locale: 'es', template: 'Primero' }];
+    const second = [
+      { key: 'isolated.key', locale: 'es', template: 'Segundo' },
+      { key: 'isolated.new', locale: 'es', template: 'Nuevo' },
+    ];
+    const read = (key: string, codeDefaults = first) =>
+      resolveLanguageString(key, {
+        db,
+        locale: 'fr',
+        defaultLocale: 'es',
+        codeDefaults,
+        suppressAutoTranslate: true,
+      });
+    expect((await read('isolated.key')).text).toBe('Primero');
+    expect((await read('isolated.key', second)).text).toBe('Segundo');
+    expect((await read('isolated.key')).text).toBe('Primero');
+    expect((await read('isolated.new', second)).text).toBe('Nuevo');
+    await overrides.create({
+      key: 'isolated.key',
+      locale: 'es',
+      tenantId: null,
+      template: 'Human',
+    });
+    expect((await read('isolated.key', second)).text).toBe('Human');
+    expect(LanguageRegistry.get('isolated.new', 'es')).toBeUndefined();
+    expect(
+      (
+        await resolveLanguageString('isolated.key', {
+          locale: 'en',
+          codeDefaults: [],
+          suppressAutoTranslate: true,
+        })
+      ).source,
+    ).toBe('missing');
+  });
 });
