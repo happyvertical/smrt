@@ -27,6 +27,14 @@ artifacts are generated in `.smrt/smrt-knowledge.json`.
 - Use `knowledge: { tags, summary, risks }` on domain objects that need
   package-specific review guidance.
 
+## UI, API and MCP parity
+
+- Anything a user can do in this site's UI must also be possible through the
+  API and MCP; a UI action without both is a defect. If SMRT objects are added,
+  UI code calls the surfaces generated from them, and any hand-written UI-only
+  handler needs a matching API route and MCP tool with the same permission
+  checks.
+
 ## Safety
 
 - Do not expose `/__smrt/knowledge` HTTP routes in production without explicit
