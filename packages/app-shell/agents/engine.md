@@ -91,7 +91,7 @@ inputJson}` in, reply JSON text out, untrusted, no limits on the wire).
 |---|---|---|
 | `in-process` | the QuickJS sandbox, loaded on first use, in the app worker thread | SQLite, PGlite (desktop, local, tests) |
 | `refused` | nowhere: every check and run is refused with `method_runner_not_configured`, before anything is queued, looked up or parsed | a PostgreSQL SERVER host given no executor; there is NO fallback to in-process |
-| `remote` | an executor outside this process; it owns `MethodSlots` | none yet (the remote executor and runner are a later train) |
+| `remote` | an executor outside this process; it owns `MethodSlots` | none by default; the cloud profile installs `RemoteMethodExecutor` when a runner is configured ([remote executor](#remote-method-executor-5784)) |
 
 - **Saving code** (a change, an undo that restores code, a draft publish, a
   template import) is refused on a `refused` host by `requireMethodCodeFor`,
@@ -122,11 +122,96 @@ inputJson}` in, reply JSON text out, untrusted, no limits on the wire).
   their signatures and the desktop's V8 check, and importing the engine loads
   neither QuickJS nor `sandbox.ts` (`method-loads.test.ts` proves it through the
   module graph, and that no `Function` constructor sees a refused method's text).
+- **Remote method executor (#5784)** below: the engine's side of the method
+  runner's wire ([method runner](method-runner.md)).
 - **Worker environment.** An app worker thread gets `workerEnv()`, an allow-list
   of runtime variables (`NODE_ENV`, `TZ`, locale, core's diagnostic switches,
   `SMRT_TEST_PGLITE`; never a `SMRT_TEST_` prefix, which also names database
   URLs), never `process.env`: the thread holds no database login, and a
   copy of the environment would hand an escape the database URL and master key.
+
+## Remote method executor (#5784)
+
+`src/engine/remote-method-executor.ts` (+ `method-breaker.ts`). Method code runs
+in a method runner outside the credential-holding process; the executor is the
+engine's side of the wire: `method-wire.ts` builds and signs requests (the engine
+may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
+`method-wire.test.ts` signs in one and verifies in the other so they cannot drift. Config and cloud wiring:
+[cloud profile](cloud-profile.md) and [deploy](deploy.md); the runner:
+[method runner](method-runner.md).
+
+- **Request.** `POST /v1/run` or `/v1/check`, `Connection: close`, one request per
+  connection, a fresh 128-bit id and an Ed25519 signature (key id, audience,
+  path, id, expiry, length, body digest) every attempt. No tenant, app or
+  model name is on the wire. The body is the code and the JSON of `{record,
+  params, data}` (`runBody`); limits are the runner's own constants.
+- **Reply = hostile.** Only status 200 with `x-runner-protocol`, `x-runner-id`
+  (our request id) and `x-runner-digest` (our body digest) echoed, content type
+  exactly `application/json`, no content-encoding, no redirect, UTF-8, non-empty.
+  It is streamed and cut at 2 MiB (`content-length` ignored) BEFORE any parse.
+  The text then goes to `parseMethodReply(..., { forbidProto: true })` in the
+  worker, which is also where `validateWrites` and the slug and permission
+  checks happen. Anything else is `EngineError('unavailable')`,
+  `details.code = 'method_runner_unavailable'` (a 503), thrown before the
+  snapshot and before any write; the operation's transaction rolls back and
+  the next call is a new request. A reply that is no answer at all (not JSON,
+  wrong shape, over 2 MiB: `MalformedReplyError`) is the same `unavailable`.
+  What the METHOD can cause is its own failure (an `AppError`, 'invalid'), not
+  an outage: its `{ok:false,error}`, bad writes, and a result that breaks the
+  value bounds (too deep, too many values, `__proto__`, non-finite), which an
+  honest runner passes through unchanged (`remote-method-runner.test.ts`).
+- **Only 429 is retried** (nothing ran): capped exponential backoff with jitter (first wait 50-100 ms, doubling to 400-800 ms, so a full runner is asked about 8 times in 4 s), new id and
+  signature, inside the call's budget. 429 never counts toward the breaker;
+  budget spent on 429s alone is `MethodRunnerBusyError` (a `DatabaseBusyError`,
+  a 503 "busy"), not "unavailable".
+- **Deadlines.** 1.5 s per request (`callTimeoutMs`), 4 s per call from the
+  moment its slot was reserved (`totalMs`), across every run the call makes
+  (the host's retry loop runs the method again after a data change). The host
+  arms the total from `lease.at` (`AppWorker.callLeased`): at expiry the run in
+  flight is aborted (the socket closes) and a later request in that call is
+  refused (`unavailable`), so a late worker request after the budget cannot
+  reach the runner. A call still QUEUED in the worker behind a slow operation
+  at expiry is withdrawn (`cancel` / `cancelAck` on the worker port): if the
+  worker had not started it, it fails `unavailable`, its broker registration is
+  ended and its slot goes back; if it had begun, only its real reply settles
+  it (never `unavailable` once writes may have started). A slow-drip reply is cut by the per-request timer.
+- **Breaker** (`CircuitBreaker`): 5 failures in a row open it for 5 s, then ONE
+  probe call; a good answer closes it. Counted: connect/reset/timeout, bad
+  status (401, 426, 5xx but 502/504), bad echo, content type, size,
+  truncation, empty or non-text body. Not counted: 429, our own cancellation or
+  budget, and **502/504** (one call's child failed or hit its kill deadline:
+  one tenant's code must not open the circuit for the others). When open,
+  `preflight()` (called by `onApp` before `slots.reserve`) refuses at once, so
+  no slot, connection or transaction is spent.
+- **Slots and fairness** are S2's `MethodSlots` (per tenant 1, queue 4, round
+  robin, 2 s wait), unchanged; `RemoteMethodExecutor.slots` is that pool
+  (default total 2; cloud `..._SLOTS`, clamped to half the shared pool,
+  `brokerPoolSlots()`).
+  `check` (no tenant) shares a 1-wide, 4-deep gate in the executor, so a burst
+  of template imports cannot fill the runner.
+- **Keys.** The executor holds Ed25519 PRIVATE keys by id (at most two) and signs
+  with the active one; the runner holds up to two PUBLIC keys. Rotation: add the
+  new public key to the runner, deploy the new key to the engine, then drop
+  the old public key; a call signed with a key the runner no longer holds is
+  `unavailable`. See [deploy](deploy.md) "Method runner settings".
+- **Drain** (`drain(ms)`): stop taking calls (`preflight` and `run` refuse),
+  wait up to `ms` for those in flight, abort the rest, return how many were
+  aborted. The shell calls it in `stopWork` of the shutdown, before apps close.
+- **Metrics** (`metrics()`; the shell's `methodRunnerMetrics()`): calls,
+  answered, unavailable, busy, retries (429s), rejected replies, short-circuited
+  calls, breaker state and opens, in flight, a latency histogram
+  (<50 ms, <250 ms, <1 s, more). The breaker logs `method_runner_circuit` on
+  every change. Runner outage is a metric, never readiness.
+- **Never** in-process: nothing here, and no shell setting, falls back to the
+  sandbox. The module graph test (`method-loads.test.ts`, mode `remote`) proves
+  a host on this executor loads neither `sandbox.ts` nor QuickJS and hands no
+  method text to `Function`.
+- Tests: `remote-method-executor.test.ts` (fake runner with the real wire
+  verification: statuses, echoes, drip, endless stream, fuzz, breaker, drain),
+  `remote-method-host.test.ts` (hosts: nothing written or snapshotted, fairness),
+  `remote-method-runner.test.ts` (the real supervisor and child in development
+  mode), and in the PostgreSQL lane `broker-pool.postgres.test.ts` (ten stalled
+  tenants hold at most the slots; an eleventh does records normally).
 
 ## Database (#5186)
 

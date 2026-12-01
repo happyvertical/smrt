@@ -75,7 +75,14 @@ shell `src/lib/server/method-code.ts` (`installMethodCodeGate`,
   code stays inert; records, reports and formulas are unaffected. A PostgreSQL
   host in the engine refuses on its own, whatever the shell passes. At startup
   (`installMethodRunner`, `lib/server/method-runner.ts`) the cloud profile logs
-  one structured warning when nothing is configured, and the server does NOT
-  start when `SMRT_APP_SHELL_METHOD_RUNNER_URL` is set (this build has no remote
-  executor to honour it; it must never quietly become "no runner"). No setting
-  selects the in-process sandbox on cloud.
+  one structured warning when nothing is configured. With
+  `SMRT_APP_SHELL_METHOD_RUNNER_URL` set it builds the remote executor
+  (engine.md "Remote method executor") from the audience and signing keys, or
+  the server does NOT start (a half-configured runner must never quietly become
+  "no runner"); settings are in [cloud profile](cloud-profile.md) and
+  [deploy](deploy.md). No setting selects the in-process sandbox on cloud.
+- **Runner failure.** A runner that cannot be reached, answers wrongly or is
+  out of time is `method_runner_unavailable` (503), before any snapshot or
+  write, the operation rolled back; every runner slot busy for the whole
+  budget is a 503 "busy". Records, reports, formulas and publishing keep
+  working, and the engine's readiness does not depend on the runner.

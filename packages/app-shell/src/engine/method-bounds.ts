@@ -16,6 +16,22 @@ export class SandboxError extends EngineError {
   }
 }
 
+/**
+ * A reply that is not a well-formed answer at all (not JSON, wrong shape, too
+ * big). From an executor outside the process this is the executor's fault, not
+ * the method's: it maps to `method_runner_unavailable`. Everything the METHOD
+ * can cause stays a plain `SandboxError`, an app error: its own `{ok:false}`,
+ * and a result or write that breaks the value bounds (too deep, too many
+ * values, `__proto__`, non-finite), which an honest runner passes through
+ * unchanged. A forged reply fails closed either way.
+ */
+export class MalformedReplyError extends SandboxError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MalformedReplyError';
+  }
+}
+
 /** Deepest nesting a method's result, or one write, may have. */
 export const MAX_REPLY_DEPTH = 64;
 /** Most values (objects, arrays, scalars) one reply may hold in total. */
@@ -136,22 +152,22 @@ export function parseMethodReply(
     typeof text !== 'string' ||
     text.length > Math.max(MAX_REPLY_TEXT, opts.maxText ?? 0)
   )
-    throw new SandboxError('method returned too much');
+    throw new MalformedReplyError('method returned too much');
   let v: unknown;
   try {
     v = JSON.parse(text);
   } catch {
-    throw new SandboxError('method returned something that is not JSON');
+    throw new MalformedReplyError('method returned something that is not JSON');
   }
   if (!isPlain(v))
-    throw new SandboxError('method returned an unexpected shape');
+    throw new MalformedReplyError('method returned an unexpected shape');
   const keys = Object.keys(v).sort().join(',');
   if (v.ok === false && keys === 'error,ok')
     throw new SandboxError(
       safeSandboxText(typeof v.error === 'string' ? v.error : 'method failed'),
     );
   if (v.ok !== true || keys !== 'ok,result,writes' || !Array.isArray(v.writes))
-    throw new SandboxError('method returned an unexpected shape');
+    throw new MalformedReplyError('method returned an unexpected shape');
   assertBoundedJson([v.result ?? null], 'the result', opts);
   assertBoundedJson(v.writes, 'a write', opts);
   return { result: v.result ?? null, writes: v.writes as Write[] };

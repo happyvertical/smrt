@@ -237,7 +237,7 @@ export class HostLifecycle {
    * With no cap on open apps, room is kept for one app's hosts (`HOST_OVERHEAD`
    * is taken before a worker opens), so the first app can always open.
    */
-  private brokerSlots(): number {
+  brokerSlots(): number {
     const p = this.policy;
     if (p?.brokerPoolSize !== undefined) return Math.floor(p.brokerPoolSize);
     if (p?.maxAppConnections !== undefined)

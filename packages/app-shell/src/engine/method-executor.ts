@@ -15,13 +15,42 @@
 // `run` takes the code and the JSON of `{record, params, data}` and returns the
 // reply text, UNTRUSTED, which `parseMethodReply` reads; limits are the
 // executor's own constants, never sent.
-import { EngineError } from './errors.ts';
+import { DatabaseBusyError, EngineError } from './errors.ts';
 import type { MethodSlots } from './method-slots.ts';
 
 /** What `EngineError.details.code` carries when methods have no executor. */
 export const METHOD_RUNNER_NOT_CONFIGURED = 'method_runner_not_configured';
 /** `EngineError.details.code` when a remote executor cannot be reached or answered wrongly. */
 export const METHOD_RUNNER_UNAVAILABLE = 'method_runner_unavailable';
+
+/** A remote executor could not run the call: nothing ran, nothing was written (a 503). */
+export function methodRunnerUnavailable(
+  detail = 'the method runner did not answer',
+): EngineError {
+  return unavailableError(
+    `method code is temporarily unavailable (${detail}); nothing ran and nothing was saved, try again shortly`,
+  );
+}
+
+/** The same error from its message, where it crossed a thread boundary as text. */
+export function unavailableError(message: string): EngineError {
+  return new EngineError(message, 'unavailable', {
+    code: METHOD_RUNNER_UNAVAILABLE,
+  });
+}
+
+/**
+ * Every run slot of the runner was taken for the whole call budget, so the
+ * call was refused with nothing run (a 503). The breaker does not count it.
+ */
+export class MethodRunnerBusyError extends DatabaseBusyError {
+  constructor(
+    message = 'method code is busy (the runner had no free slot); nothing ran, try again shortly',
+  ) {
+    super(message);
+    this.name = 'MethodRunnerBusyError';
+  }
+}
 
 export type MethodExecutorKind = 'in-process' | 'remote' | 'refused';
 
@@ -35,6 +64,18 @@ export interface MethodExecutor {
   readonly kind: MethodExecutorKind;
   /** Remote executors only: the slots the host reserves from before a call. */
   readonly slots?: MethodSlots;
+  /**
+   * Remote executors only: the most a call may take in all, from the moment
+   * its slot was reserved, across every run it makes (ms). The host cancels
+   * the call's runs when it expires.
+   */
+  readonly totalMs?: number;
+  /**
+   * Remote executors only: throws `unavailable` at once when the executor
+   * knows it cannot answer (an open circuit), so the host refuses before it
+   * reserves a slot, a connection or a transaction.
+   */
+  preflight?(): void;
   /**
    * Compile-check method bodies (one batch, e.g. a template import): for each
    * code, the problem or null. Never runs the code.

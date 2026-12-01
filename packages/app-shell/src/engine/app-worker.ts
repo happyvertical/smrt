@@ -11,11 +11,13 @@ import type { AppLimits } from './app-limits.ts';
 import type { WorkerDatabaseConfig } from './db/types.ts';
 import type { AppDefinition, Migration } from './definition.ts';
 import type {
+  CancelAck,
   LimitInfo,
   MethodMode,
   MethodReply,
   MethodRequest,
   WorkerCall,
+  WorkerCancel,
   WorkerOp,
   WorkerReply,
 } from './worker-protocol.ts';
@@ -37,9 +39,16 @@ const settleStartupJobs = async () => {
 
 if (!isMainThread && workerData?.appWorker) {
   const { AppRuntime } = await import('./app-runtime.ts');
-  const { AppError, NoPrincipalError, PermissionDeniedError, isStaleFence } =
-    await import('./errors.ts');
+  const {
+    AppError,
+    EngineError,
+    NoPrincipalError,
+    PermissionDeniedError,
+    isStaleFence,
+  } = await import('./errors.ts');
   const { AppLimitError } = await import('./app-limits.ts');
+  const { METHOD_RUNNER_UNAVAILABLE, MethodRunnerBusyError, unavailableError } =
+    await import('./method-executor.ts');
   const { CallQueue } = await import('./call-queue.ts');
   const { opIdScope } = await import('./op-context.ts');
   const { authorizeOp } = await import('./authorize.ts');
@@ -106,6 +115,10 @@ if (!isMainThread && workerData?.appWorker) {
         if (!p) return;
         pendingRuns.delete(r.reqId);
         if (r.ok) p.resolve(r.text);
+        else if (r.status === 'busy')
+          p.reject(new MethodRunnerBusyError(r.error));
+        else if (r.status === 'unavailable')
+          p.reject(unavailableError(r.error));
         else p.reject(new Error(r.error));
       });
     const hostRun =
@@ -157,13 +170,25 @@ if (!isMainThread && workerData?.appWorker) {
   // a call that finds it full is answered at once with a busy reply, never
   // held, so a flood cannot grow an unbounded backlog behind one operation.
   const queue = new CallQueue();
+  // Calls the host withdrew before they started: handle() skips them.
+  const withdrawn = new Set<number>();
+  // Calls run in the order they were posted (ids rise): one at or below this
+  // has begun or finished, one above it has not yet started.
+  let lastStarted = 0;
   if (ok)
-    port.on('message', (call: WorkerCall) => {
+    port.on('message', (call: WorkerCall | WorkerCancel) => {
+      if (typeof (call as WorkerCancel)?.cancel === 'number') {
+        const id = (call as WorkerCancel).cancel;
+        const skipped = id > lastStarted;
+        if (skipped) withdrawn.add(id);
+        port.postMessage({ cancelAck: id, skipped } satisfies CancelAck);
+        return;
+      }
       try {
-        void queue.push(() => handle(call));
+        void queue.push(() => handle(call as WorkerCall));
       } catch (e) {
         port.postMessage({
-          id: call?.id,
+          id: (call as WorkerCall)?.id,
           ok: false,
           error: (e as Error).message,
           user: false,
@@ -172,6 +197,11 @@ if (!isMainThread && workerData?.appWorker) {
       }
     });
   async function handle({ id, op, args, principal }: WorkerCall) {
+    if (withdrawn.delete(id)) {
+      lastStarted = Math.max(lastStarted, id);
+      return; // the host gave up on it while it waited
+    }
+    lastStarted = Math.max(lastStarted, id);
     let reply: WorkerReply;
     try {
       if (!(WORKER_OPS as readonly string[]).includes(op))
@@ -219,6 +249,11 @@ if (!isMainThread && workerData?.appWorker) {
         ok: false,
         error: (e as Error).message,
         user: e instanceof AppError,
+        ...(e instanceof MethodRunnerBusyError ? { busy: true as const } : {}),
+        ...(e instanceof EngineError &&
+        e.details?.code === METHOD_RUNNER_UNAVAILABLE
+          ? { unavailable: true as const }
+          : {}),
         ...(isStaleFence(e) ? { stale: true } : {}),
         ...(e instanceof NoPrincipalError
           ? { code: 'unauthorized' as const }

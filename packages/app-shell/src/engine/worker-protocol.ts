@@ -50,7 +50,13 @@ export interface MethodRequest {
 }
 export type MethodReply =
   | { reqId: number; ok: true; text: string }
-  | { reqId: number; ok: false; error: string };
+  | {
+      reqId: number;
+      ok: false;
+      error: string;
+      /** The executor could not run it at all (`unavailable`), or had no free slot (`busy`). */
+      status?: 'unavailable' | 'busy';
+    };
 
 /** The operation id of boot: registered by the host before the thread starts. */
 export const BOOT_OP = 0;
@@ -115,6 +121,20 @@ export type WorkerCall = {
   args: unknown[];
   principal: unknown;
 };
+/**
+ * The host asks the worker to drop a call it has not started (it waited in the
+ * worker's queue past its method budget). The worker answers `CancelAck`:
+ * `skipped` true means the call will never run, false that it already began
+ * (and so the host must wait for its real reply).
+ */
+export interface WorkerCancel {
+  cancel: number;
+}
+export interface CancelAck {
+  cancelAck: number;
+  skipped: boolean;
+}
+
 export type WorkerReply =
   | { id: number; ok: true; value: unknown }
   | {
@@ -128,6 +148,8 @@ export type WorkerReply =
       code?: 'unauthorized' | 'forbidden';
       /** The worker's call queue was full (#5188): retry later; nothing ran. */
       busy?: true;
+      /** The executor outside the process could not run the method: nothing ran or was written. */
+      unavailable?: true;
       /** Set only on a cap refusal (#5198). */
       limit?: LimitInfo;
       reportError?: {

@@ -21,7 +21,10 @@ import {
 } from '$lib/server/hosted-provisioning';
 import { shellImports, stopShellImports } from '$lib/server/import-runtime';
 import { installMethodCodeGate } from '$lib/server/method-code';
-import { installMethodRunner } from '$lib/server/method-runner';
+import {
+  drainMethodRunner,
+  installMethodRunner,
+} from '$lib/server/method-runner';
 import {
   migrateOnlyRequested,
   runMigrateSchemaCommand,
@@ -68,7 +71,12 @@ export const init = async () => {
         endStreams: closeAllStreams,
         stopWork: async () => {
           stopHostedProvisioning();
-          await Promise.all([settleHostedProvisioning(), stopShellImports()]);
+          await Promise.all([
+            settleHostedProvisioning(),
+            stopShellImports(),
+            // Method runs in flight finish (at most 5 s); no new one starts.
+            drainMethodRunner(),
+          ]);
         },
       }),
       // One-shot operator commands (`smrt-app-shell migrate-to-postgres`,
