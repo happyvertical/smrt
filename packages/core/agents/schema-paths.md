@@ -2107,6 +2107,18 @@ nonempty stored failure details, including text that resembles a current closed
 reason, because stored messages have no trusted provenance. Reporting leaves
 the historical rows intact.
 
+PostgreSQL tracking-table bootstrap runs its table and three indexes in one
+`DO` statement, taking `pg_advisory_xact_lock(hashtext('smrt'),
+hashtext('system-tables'))` before any history DDL (#5895).
+This stable key is shared with every system-table initializer, separate from
+the CLI migration lock, so cross-entry acquisition cannot invert two keys. The
+statement
+pins standalone pooled initialization; in a caller-owned transaction the lock
+lasts until commit or rollback, including explicit `initialize()` before
+`applyAll()`. Taking it before index `ShareLock` avoids competing history
+writes upgrading those locks in opposite order. Timestamp compatibility stays
+a read-only, closed validation after bootstrap; SQLite and DuckDB are unchanged.
+
 `MigrationTracker.applyAll({ atomic: true })` sets local lock/statement timeouts
 before any DDL. `postgresSafe: true` commits non-index DDL atomically, then runs
 indexes CONCURRENTLY on `db.acquireSession()` so settings and DDL share a
