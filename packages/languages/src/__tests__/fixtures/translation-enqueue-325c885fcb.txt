@@ -1,0 +1,62 @@
+export async function enqueueTranslationJob(
+  options: EnqueueTranslationOptions,
+): Promise<{ id: string; status: 'enqueued' | 'duplicate' | 'skipped' }> {
+  const targetLocale = normalizeLocale(options.targetLocale);
+  const sourceLocale = normalizeLocale(options.sourceLocale ?? 'en');
+  const dedupId = buildTranslationJobId(options.key, targetLocale);
+
+  const definition = LanguageRegistry.get(options.key, sourceLocale);
+  if (!definition) {
+    return { id: dedupId, status: 'skipped' };
+  }
+
+  const config = getLanguagesConfig();
+  if (
+    Array.isArray(config.supportedLocales) &&
+    config.supportedLocales.length > 0 &&
+    !config.supportedLocales.map(normalizeLocale).includes(targetLocale)
+  ) {
+    return { id: dedupId, status: 'skipped' };
+  }
+
+  const jobs = await SmrtJobCollection.create({ db: options.db });
+
+  if (!options.force) {
+    const existing = await findPendingTranslationJob(
+      jobs,
+      options.key,
+      targetLocale,
+    );
+    if (existing) {
+      return { id: dedupId, status: 'duplicate' };
+    }
+  }
+
+  const payload: TranslationJobPayload = {
+    key: options.key,
+    sourceLocale,
+    sourceTemplate: definition.template,
+    sourceHash: definition.sourceHash,
+    targetLocale,
+    tenantId: options.tenantId ?? null,
+  };
+
+  // Stamp tenantId on the SmrtJob row so the per-tenant daily budget query
+  // (which filters by `tenantId`) actually counts this job. SmrtJob.save()
+  // will fall back to `getTenantId()` from AsyncLocalStorage when undefined,
+  // but we may be enqueueing from outside a tenant context (e.g. resolver
+  // miss with an explicit tenantId option), so set it explicitly here.
+  const job = await jobs.create({
+    queue: 'languages',
+    objectType: 'LanguageTranslationTask',
+    objectId: null,
+    method: 'execute',
+    tenantId: options.tenantId ?? null,
+    args: { ...payload, _dedupId: dedupId },
+    runAt: new Date(),
+    priority: 25,
+  });
+  await job.save();
+
+  return { id: dedupId, status: 'enqueued' };
+}

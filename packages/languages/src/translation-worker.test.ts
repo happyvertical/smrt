@@ -1,15 +1,21 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { clearCache, setConfig } from '@happyvertical/smrt-config';
+import {
+  clearCache,
+  getPackageConfig,
+  setConfig,
+} from '@happyvertical/smrt-config';
 import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
-import { SmrtJobCollection, type TaskRunner } from '@happyvertical/smrt-jobs';
+import { SmrtJobCollection, TaskRunner } from '@happyvertical/smrt-jobs';
 import {
   resetTenancy,
   setupTestTenancy,
   withSystemContext,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import ts from 'typescript';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ai = vi.hoisted(() => ({ message: vi.fn() }));
 vi.mock('@happyvertical/ai', async (original) => ({
@@ -208,3 +214,525 @@ it('explicit custom queues dispatch new scoped jobs there and leave default lang
     (await overrides.getTenantOverride('worker.custom', 'es', A))?.template,
   ).toBe('Hola {name}');
 });
+
+import { scopedTranslationJobId } from './jobs/translation-job.js';
+import { captureLanguageRevision } from './language-mutations.js';
+import { LanguageSettingsService } from './language-settings.js';
+import type { LanguageScope } from './settings-types.js';
+import type { TranslationJobPayload } from './types.js';
+import { buildTranslationJobId, normalizeLocale } from './utils.js';
+
+/** Exact baseline producer, executed against the real public SQL collection. */
+async function persistedBaseline(key: string, tenantId: string | null) {
+  defineLanguageString({ key, locale: 'en', template: 'Hello {name}' });
+  const original = readFileSync(
+    resolve('src/__tests__/fixtures/translation-enqueue-325c885fcb.txt'),
+    'utf8',
+  );
+  expect(createHash('sha256').update(original).digest('hex')).toBe(
+    '3c63a76f6ff80221d209afcb392a305c77deb6008820144d639fd98e7bd2d6b9',
+  );
+  const code = ts.transpileModule(original, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const exports: {
+    enqueueTranslationJob?: (
+      options: Record<string, unknown>,
+    ) => Promise<unknown>;
+  } = {};
+  new Function(
+    'exports',
+    'normalizeLocale',
+    'buildTranslationJobId',
+    'LanguageRegistry',
+    'getLanguagesConfig',
+    'SmrtJobCollection',
+    code,
+  )(
+    exports,
+    normalizeLocale,
+    buildTranslationJobId,
+    LanguageRegistry,
+    () => getPackageConfig('languages') ?? {},
+    SmrtJobCollection,
+  );
+  const producer = exports.enqueueTranslationJob;
+  if (!producer) throw new Error('Missing archived producer');
+  // force:true is a supported baseline option; it skips only the old global
+  // dedup scan, keeping fixtures independent while retaining exact old writes.
+  await withSystemContext(() =>
+    producer({
+      db,
+      key,
+      targetLocale: 'es',
+      tenantId,
+      force: true,
+    }),
+  );
+  const jobs = await SmrtJobCollection.create({ db });
+  const rows = await withSystemContext(() =>
+    jobs.list({
+      where: {
+        queue: 'languages',
+        objectType: 'LanguageTranslationTask',
+        method: 'execute',
+        tenantId,
+      },
+      limit: 100,
+    }),
+  );
+  const job = rows.find((row) => row.args?.key === key);
+  if (!job) throw new Error('Baseline job not persisted');
+  expect(job.tenantId).toBe(tenantId);
+  expect(job.args).toEqual({
+    key,
+    sourceLocale: 'en',
+    sourceTemplate: 'Hello {name}',
+    sourceHash: LanguageRegistry.get(key, 'en')?.sourceHash,
+    targetLocale: 'es',
+    tenantId,
+    _dedupId: buildTranslationJobId(key, 'es'),
+  });
+  return job;
+}
+async function runLegacyWorker(queues = ['languages']) {
+  runner = new TaskRunner({
+    queues,
+    pollInterval: 10,
+    concurrency: 1,
+    retention: false,
+  });
+  await runner.initialize(db);
+  await runner.start();
+}
+async function status(id: string, status: string) {
+  const jobs = await SmrtJobCollection.create({ db });
+  await vi.waitFor(
+    async () =>
+      expect((await withSystemContext(() => jobs.get({ id })))?.status).toBe(
+        status,
+      ),
+    { timeout: 15000 },
+  );
+  const job = await withSystemContext(() => jobs.get({ id }));
+  if (!job) throw new Error('Missing persisted job');
+  return job;
+}
+for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
+  describe(`baseline persisted translation jobs (${type})`, () => {
+    beforeEach(async () => {
+      db = await getTestDatabase({
+        type,
+        classes: [
+          'LanguageOverride',
+          'LanguagePreferences',
+          'LanguageMutationRevision',
+          'LanguageTranslationTask',
+          'SmrtJob',
+          'SmrtJobDedupeSlot',
+          'SmrtJobEvent',
+          'SmrtWorker',
+        ],
+      });
+    });
+    it('executes real baseline APP/null and tenantA/B rows without rewriting their old identity', async () => {
+      const jobs = [];
+      for (const [index, owner] of [null, A, B].entries())
+        jobs.push(await persistedBaseline(`legacy.execute.${index}`, owner));
+      await runLegacyWorker();
+      const overrides = await LanguageOverrideCollection.create({ db });
+      for (const [index, job] of jobs.entries()) {
+        const completed = await status(String(job.id), 'completed');
+        expect(completed.args).toEqual(job.args);
+        const key = `legacy.execute.${index}`;
+        const row = job.tenantId
+          ? await overrides.getTenantOverride(key, 'es', job.tenantId)
+          : await overrides.getAppOverride(key, 'es');
+        expect(row?.template).toBe('Hola {name}');
+        if (job.tenantId)
+          expect(await overrides.getAppOverride(key, 'es')).toBeNull();
+      }
+      expect(ai.message).toHaveBeenCalledTimes(3);
+    });
+    for (const [index, { label, owner, humanScope }] of (
+      [
+        { label: 'APP', owner: null, humanScope: { type: 'app' } },
+        {
+          label: 'tenant',
+          owner: A,
+          humanScope: { type: 'tenant', tenantId: A },
+        },
+        { label: 'inherited APP', owner: A, humanScope: { type: 'app' } },
+      ] satisfies {
+        label: string;
+        owner: string | null;
+        humanScope: LanguageScope;
+      }[]
+    ).entries()) {
+      for (const saveFirst of [false, true]) {
+        it(`does not resurrect prestart ${label} ${saveFirst ? 'save-reset' : 'absent-reset'}`, async () => {
+          const key = `legacy.prestart.${index}.${saveFirst}`;
+          const job = await persistedBaseline(key, owner);
+          const service = await LanguageSettingsService.create(
+            { db },
+            {
+              scope: humanScope,
+              authorize: () => true,
+              catalogs: [
+                {
+                  packageName: 'test',
+                  messages: [{ key, locale: 'en', template: 'Hello {name}' }],
+                },
+              ],
+            },
+          );
+          await withSystemContext(async () => {
+            if (saveFirst)
+              await service.saveOverride(key, 'es', 'Human {name}');
+            await service.resetOverride(key, 'es');
+          });
+          await runLegacyWorker();
+          await status(String(job.id), 'completed');
+          const overrides = await LanguageOverrideCollection.create({ db });
+          expect(await overrides.getAppOverride(key, 'es')).toBeNull();
+          expect(await overrides.getTenantOverride(key, 'es', A)).toBeNull();
+          expect(ai.message).not.toHaveBeenCalled();
+        });
+      }
+    }
+    it('allows untouched baseline tenants to share a pristine inherited APP revision', async () => {
+      const key = 'legacy.shared-pristine';
+      const first = await persistedBaseline(key, A);
+      const second = await persistedBaseline(key, B);
+      await runLegacyWorker();
+      await status(String(first.id), 'completed');
+      await status(String(second.id), 'completed');
+      const overrides = await LanguageOverrideCollection.create({ db });
+      expect((await overrides.getTenantOverride(key, 'es', A))?.template).toBe(
+        'Hola {name}',
+      );
+      expect((await overrides.getTenantOverride(key, 'es', B))?.template).toBe(
+        'Hola {name}',
+      );
+      expect(await overrides.getAppOverride(key, 'es')).toBeNull();
+      expect(ai.message).toHaveBeenCalledTimes(2);
+    });
+    it('skips unknown UUID history for legacy work but preserves explicit scoped UUID snapshots', async () => {
+      const cases: { owner: string | null; historyScope: LanguageScope }[] = [
+        { owner: null, historyScope: { type: 'app' } },
+        { owner: A, historyScope: { type: 'tenant', tenantId: A } },
+        { owner: A, historyScope: { type: 'app' } },
+      ];
+      for (const [index, { owner, historyScope }] of cases.entries()) {
+        ai.message.mockClear();
+        const key = `legacy.unknown-history.${index}`;
+        const old = await persistedBaseline(key, owner);
+        await captureLanguageRevision({ db }, historyScope, key, 'es');
+        const token = randomUUID();
+        const context =
+          historyScope.type === 'app' ? '__app__' : historyScope.tenantId;
+        // Model an opaque UUID token persisted before pristine markers existed.
+        // No timestamp is interpreted or rewritten to assert freshness.
+        await db.query(
+          'UPDATE _smrt_language_mutation_revisions SET revision = ? WHERE key = ? AND locale = ? AND context = ?',
+          token,
+          key,
+          'es',
+          context,
+        );
+        await runLegacyWorker();
+        await status(String(old.id), 'completed');
+        expect(ai.message).not.toHaveBeenCalled();
+        const revisions = await db.query(
+          'SELECT revision FROM _smrt_language_mutation_revisions WHERE key = ? AND locale = ? AND context = ?',
+          key,
+          'es',
+          context,
+        );
+        expect(revisions.rows[0]?.revision).toBe(token);
+        const fresh = await withSystemContext(() =>
+          enqueueTranslationJob({
+            db,
+            key,
+            targetLocale: 'es',
+            tenantId: owner,
+          }),
+        );
+        const jobs = await SmrtJobCollection.create({ db });
+        const queued = await withSystemContext(() =>
+          jobs.get({ id: fresh.id }),
+        );
+        const snapshot =
+          owner && historyScope.type === 'app'
+            ? queued?.args?.expectedAppRevision
+            : queued?.args?.expectedRevision;
+        expect(snapshot).toBe(token);
+        await status(fresh.id, 'completed');
+        expect(ai.message).toHaveBeenCalledOnce();
+        const overrides = await LanguageOverrideCollection.create({ db });
+        const output = owner
+          ? await overrides.getTenantOverride(key, 'es', owner)
+          : await overrides.getAppOverride(key, 'es');
+        expect(output?.template).toBe('Hola {name}');
+        await runner?.stop();
+        runner = undefined;
+      }
+    });
+    it('retries failed real baseline rows with unchanged identity and native ownership', async () => {
+      for (const [index, owner] of [null, A].entries()) {
+        ai.message.mockRejectedValueOnce(
+          Object.assign(new Error('Offline transient'), { retryable: false }),
+        );
+        const job = await persistedBaseline(`legacy.retry.${index}`, owner);
+        await runLegacyWorker();
+        const failed = await status(String(job.id), 'failed');
+        expect(failed.args).toEqual(job.args);
+        await withSystemContext(() => failed.retry());
+        const completed = await status(String(job.id), 'completed');
+        expect(completed.args).toEqual(job.args);
+        expect(completed.tenantId).toBe(owner);
+        await runner?.stop();
+        runner = undefined;
+      }
+      expect(ai.message).toHaveBeenCalledTimes(4);
+    });
+    it('rejects malformed, mixed, foreign-owner and wrong-queue payloads before AI', async () => {
+      const patches: {
+        owner: string | null;
+        patch: (args: Record<string, unknown>) => Record<string, unknown>;
+        queue?: string;
+      }[] = [
+        { owner: null, patch: (a) => ({ ...a, _dedupId: 'wrong' }) },
+        {
+          owner: null,
+          patch: (a) => {
+            const { _dedupId: _missing, ...rest } = a;
+            return rest;
+          },
+        },
+        {
+          owner: null,
+          patch: (a) => ({
+            ...a,
+            _dedupId: scopedTranslationJobId(String(a.key), 'es', {
+              type: 'app',
+            }),
+          }),
+        },
+        { owner: null, patch: (a) => ({ ...a, scope: { type: 'app' } }) },
+        { owner: null, patch: (a) => ({ ...a, enqueueToken: 'new-marker' }) },
+        {
+          owner: null,
+          patch: (a) => ({ ...a, expectedRevision: 'new-marker' }),
+        },
+        {
+          owner: null,
+          patch: (a) => ({
+            ...a,
+            glossarySnapshot: '',
+            glossaryHash: 'new-marker',
+          }),
+        },
+        { owner: null, patch: (a) => ({ ...a, model: 'manual' }) },
+        { owner: null, patch: (a) => ({ ...a, unknown: true }) },
+        { owner: null, patch: (a) => ({ ...a, _agentConfig: {} }) },
+        {
+          owner: null,
+          patch: (a) => ({ ...a, _scheduleId: 'stripped-marker' }),
+        },
+        {
+          owner: null,
+          patch: (a) => {
+            const { tenantId: _omitted, ...rest } = a;
+            return rest;
+          },
+        },
+        { owner: A, patch: (a) => ({ ...a, tenantId: B }) },
+        { owner: A, patch: (a) => ({ ...a, tenantId: null }) },
+        { owner: null, patch: (a) => ({ ...a, tenantId: A }) },
+        { owner: null, patch: (a) => ({ ...a, sourceHash: 'invalid' }) },
+        { owner: null, patch: (a) => a, queue: 'custom-only' },
+      ];
+      const jobs = [];
+      for (const [index, entry] of patches.entries()) {
+        const job = await persistedBaseline(
+          `legacy.reject.${index}`,
+          entry.owner,
+        );
+        job.args = entry.patch(job.args ?? {});
+        job.maxAttempts = 1;
+        if (entry.queue) job.queue = entry.queue;
+        await withSystemContext(() => job.save());
+        jobs.push(job);
+      }
+      // A consistent new-format scope+dedup still cannot override native ownership.
+      defineLanguageString({
+        key: 'new.foreign',
+        locale: 'en',
+        template: 'Hello {name}',
+      });
+      const native = await withSystemContext(() =>
+        enqueueTranslationJob({
+          db,
+          key: 'new.foreign',
+          targetLocale: 'es',
+          tenantId: A,
+        }),
+      );
+      const other = await withSystemContext(() =>
+        enqueueTranslationJob({
+          db,
+          key: 'new.foreign',
+          targetLocale: 'es',
+          tenantId: B,
+        }),
+      );
+      const collection = await SmrtJobCollection.create({ db });
+      const forged = await withSystemContext(() =>
+        collection.get({ id: native.id }),
+      );
+      const donor = await withSystemContext(() =>
+        collection.get({ id: other.id }),
+      );
+      if (!forged || !donor) throw new Error('Missing new fixtures');
+      forged.args = donor.args;
+      forged.maxAttempts = 1;
+      await withSystemContext(() => forged.save());
+      await withSystemContext(() => donor.delete());
+      jobs.push(forged);
+      defineLanguageString({
+        key: 'new.downgrade',
+        locale: 'en',
+        template: 'Hello {name}',
+      });
+      const modern = await withSystemContext(() =>
+        enqueueTranslationJob({
+          db,
+          key: 'new.downgrade',
+          targetLocale: 'es',
+          tenantId: null,
+        }),
+      );
+      const downgraded = await withSystemContext(() =>
+        collection.get({ id: modern.id }),
+      );
+      if (!downgraded) throw new Error('Missing downgrade fixture');
+      const {
+        key,
+        sourceLocale,
+        sourceTemplate,
+        sourceHash,
+        targetLocale,
+        tenantId,
+      } = downgraded.args ?? {};
+      downgraded.args = {
+        key,
+        sourceLocale,
+        sourceTemplate,
+        sourceHash,
+        targetLocale,
+        tenantId,
+        _dedupId: buildTranslationJobId(String(key), 'es'),
+      };
+      downgraded.maxAttempts = 1;
+      await withSystemContext(() => downgraded.save());
+      jobs.push(downgraded);
+      await runLegacyWorker(['languages', 'custom-only']);
+      for (const job of jobs) await status(String(job.id), 'failed');
+      expect(ai.message).not.toHaveBeenCalled();
+      const overrides = await LanguageOverrideCollection.create({ db });
+      for (const tenantId of [null, A, B])
+        expect(
+          await overrides.list({ where: { locale: 'es', tenantId } }),
+        ).toHaveLength(0);
+    });
+    it('keeps existing exact human wording without consulting AI', async () => {
+      const jobs = [];
+      const overrides = await LanguageOverrideCollection.create({ db });
+      for (const [index, tenantId] of [null, A].entries()) {
+        const key = `legacy.exact.${index}`;
+        jobs.push(await persistedBaseline(key, tenantId));
+        await withSystemContext(() =>
+          overrides.create({
+            key,
+            locale: 'es',
+            tenantId,
+            template: 'Human {name}',
+            auto_generated: false,
+          }),
+        );
+      }
+      await runLegacyWorker();
+      for (const job of jobs) await status(String(job.id), 'completed');
+      expect(ai.message).not.toHaveBeenCalled();
+      expect(
+        (await overrides.getAppOverride('legacy.exact.0', 'es'))?.template,
+      ).toBe('Human {name}');
+      expect(
+        (await overrides.getTenantOverride('legacy.exact.1', 'es', A))
+          ?.template,
+      ).toBe('Human {name}');
+    });
+    it('requires authentic dispatch for legacy identity even when supplied an otherwise correct persisted payload', async () => {
+      const job = await persistedBaseline('legacy.direct', null);
+      const task = new LanguageTranslationTask({ db });
+      await task.initialize();
+      await expect(
+        task.execute(job.args as unknown as TranslationJobPayload),
+      ).rejects.toThrow('identity');
+      expect(ai.message).not.toHaveBeenCalled();
+    });
+    it('preserves exact human wording and save/absent-RESET races for APP, tenant and inherited APP revisions', async () => {
+      const races: { owner: string | null; humanScope: LanguageScope }[] = [
+        { owner: null, humanScope: { type: 'app' } },
+        { owner: A, humanScope: { type: 'tenant', tenantId: A } },
+        { owner: A, humanScope: { type: 'app' } },
+      ];
+      for (const [index, { owner, humanScope }] of races.entries()) {
+        for (const operation of ['save', 'reset'] as const) {
+          const key = `legacy.race.${index}.${operation}`;
+          const service = await LanguageSettingsService.create(
+            { db },
+            {
+              scope: humanScope,
+              authorize: () => true,
+              catalogs: [
+                {
+                  packageName: 'test',
+                  messages: [{ key, locale: 'en', template: 'Hello {name}' }],
+                },
+              ],
+            },
+          );
+          ai.message.mockImplementationOnce(async () => {
+            await withSystemContext(() =>
+              operation === 'save'
+                ? service.saveOverride(key, 'es', 'Human {name}')
+                : service.resetOverride(key, 'es'),
+            );
+            return '{"translation":"Hola {name}"}';
+          });
+          const job = await persistedBaseline(key, owner);
+          // The archived producer predates collection auto-save and saves twice.
+          // Persist fully before the upgraded worker starts, as in a real upgrade.
+          await runLegacyWorker();
+          await status(String(job.id), 'completed');
+          const overrides = await LanguageOverrideCollection.create({ db });
+          const app = await overrides.getAppOverride(key, 'es');
+          const tenant = await overrides.getTenantOverride(key, 'es', A);
+          if (operation === 'save')
+            expect(
+              humanScope.type === 'app' ? app?.template : tenant?.template,
+            ).toBe('Human {name}');
+          else {
+            expect(app).toBeNull();
+            expect(tenant).toBeNull();
+          }
+          if (owner === A && humanScope.type === 'app')
+            expect(tenant).toBeNull();
+          await runner?.stop();
+          runner = undefined;
+        }
+      }
+    });
+  });
