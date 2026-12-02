@@ -187,6 +187,24 @@ test('the Tricia manifest has registry ranges only and depends on the shell pack
   }
 });
 
+test('the Tricia manifest preserves native import patterns, conditions and exclusions', () => {
+  const { packages, shell, catalog } = shellFixture();
+  const imports = {
+    '#lib/*': './src/lib/*',
+    '#exact': { node: './src/server.ts', default: './src/browser.ts' },
+    '#blocked/*': null,
+  };
+  const manifest = shellAppManifest(
+    { ...shell, json: { ...shell.json, imports } },
+    packages,
+    catalog,
+    { packageName: APPS.tricia.packageName, packageManager: 'pnpm@0.0.0' },
+  );
+  assert.deepEqual(manifest.imports, imports);
+  assert.deepEqual(imports['#exact'], { node: './src/server.ts', default: './src/browser.ts' });
+  assert.equal(imports['#blocked/*'], null);
+});
+
 test('an unresolvable catalog range fails loudly', () => {
   const { packages, shell } = shellFixture();
   assert.throws(
@@ -263,6 +281,44 @@ test('the staged Tricia Vite config bundles all of its local imports', async () 
     }
     assert.equal(existsSync(join(staged, 'tools/publish-manifest.mjs')), false);
     assert.equal(existsSync(join(staged, 'src/lib/server/smrt-register.ts')), false);
+  } finally {
+    rmSync(staged, { recursive: true, force: true });
+  }
+});
+
+test('the staged Tricia owner-link route resolves native #lib imports to TypeScript sources', async () => {
+  const staged = mkdtempSync(join(tmpdir(), 'tricia-native-imports-'));
+  const { packages, shell, catalog } = shellFixture();
+  try {
+    for (const file of listShellFiles(shell.dir)) {
+      mkdirSync(dirname(join(staged, file)), { recursive: true });
+      cpSync(join(shell.dir, file), join(staged, file));
+    }
+    writeFileSync(join(staged, 'package.json'), JSON.stringify(shellAppManifest(
+      shell, packages, catalog,
+      { packageName: APPS.tricia.packageName, packageManager: 'pnpm@0.0.0' },
+    )));
+    const result = await build({
+      absWorkingDir: staged,
+      entryPoints: ['src/routes/api/_runtime/owner-link/+server.ts'],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      write: false,
+      metafile: true,
+      logLevel: 'silent',
+      tsconfigRaw: { compilerOptions: { experimentalDecorators: true } },
+      plugins: [{
+        name: 'external-package-dependencies',
+        setup(builder) {
+          // Keep real native #lib paths internal; only package dependencies
+          // are external at this source-resolution boundary.
+          builder.onResolve({ filter: /^[^./#]/ }, ({ path }) => ({ path, external: true }));
+        },
+      }],
+    });
+    assert.ok('src/lib/server/host.ts' in result.metafile.inputs);
+    assert.ok('src/lib/server/smrt.ts' in result.metafile.inputs);
   } finally {
     rmSync(staged, { recursive: true, force: true });
   }

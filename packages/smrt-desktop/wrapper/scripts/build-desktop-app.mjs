@@ -237,6 +237,8 @@ export function shellAppManifest(shell, packages, catalog, { packageName, packag
     type: 'module',
     packageManager,
     engines: shell.json.engines,
+    // Native #lib paths resolve from the copied app's package boundary.
+    imports: shell.json.imports,
     scripts: {
       build: 'svelte-kit sync && vite build',
       start: 'node build',
