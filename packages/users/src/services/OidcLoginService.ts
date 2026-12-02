@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import { createLogger } from '@happyvertical/logger';
 import { getPackageConfig } from '@happyvertical/smrt-config';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import {
@@ -32,6 +33,7 @@ import {
   type OidcIdentityResult,
   type OidcProfileOwnerAuthorizer,
   type OidcProfileResolver,
+  type OidcProfileResolverContext,
   UserCollection,
 } from '../collections/UserCollection.js';
 import type { User } from '../models/User.js';
@@ -41,6 +43,12 @@ import {
   STEP_UP_MAX_AGE_CEILING_SECONDS,
   StepUpRequiredError,
 } from '../step-up.js';
+import {
+  DurableLoginAuditSink,
+  type LoginAuditSink,
+} from './LoginAttemptLimiter.js';
+
+const logger = createLogger({ level: 'info' });
 
 const DEFAULT_SCOPES = ['openid', 'profile', 'email'] as const;
 const DEFAULT_CLOCK_TOLERANCE_SECONDS = 15;
@@ -183,6 +191,46 @@ export interface OidcLoginResult extends OidcIdentityResult {
   tokens: OidcTokenSet;
 }
 
+/**
+ * Whether the provider owns the address in a verified claim (#5849). Called
+ * only after the framework has required `email_verified === true` and a
+ * present `email`; return `true` only when this provider is the authority for
+ * the address's domain, so that nobody else can hold a verified claim for it.
+ */
+export type OidcEmailAuthority = (
+  claims: OidcClaims,
+  provider: { issuer: string; providerName: string },
+) => boolean;
+
+/** Google's issuer, the only provider with built-in email authority. */
+export const GOOGLE_OIDC_ISSUER = 'https://accounts.google.com';
+
+const GOOGLE_OWNED_MAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
+
+/**
+ * Built-in email authority for Google (#5849). The issuer must be exactly
+ * {@link GOOGLE_OIDC_ISSUER} and `email_verified` exactly `true`. Google owns
+ * `gmail.com`/`googlemail.com` addresses; for any other domain the ID token's
+ * `hd` (hosted domain, a Workspace tenant) must equal the address's domain,
+ * so a consumer account that merely registered an address elsewhere is never
+ * authoritative.
+ */
+export function isGoogleEmailAuthority(claims: OidcClaims): boolean {
+  if (claims.iss !== GOOGLE_OIDC_ISSUER) return false;
+  if (claims.email_verified !== true || typeof claims.email !== 'string') {
+    return false;
+  }
+  const email = claims.email.trim().toLowerCase();
+  const at = email.lastIndexOf('@');
+  if (at <= 0 || at !== email.indexOf('@')) return false;
+  const domain = email.slice(at + 1);
+  if (!domain) return false;
+  if (GOOGLE_OWNED_MAIL_DOMAINS.has(domain)) return true;
+  const hostedDomain =
+    typeof claims.hd === 'string' ? claims.hd.trim().toLowerCase() : '';
+  return hostedDomain !== '' && hostedDomain === domain;
+}
+
 export interface OidcLoginServiceOptions extends SmrtClassOptions {
   /** Provider key, e.g. kanidm or dex */
   providerName: string;
@@ -224,6 +272,26 @@ export interface OidcLoginServiceOptions extends SmrtClassOptions {
    * only narrow the result.
    */
   provisioning?: 'open' | 'existing-only';
+  /**
+   * Under `provisioning: 'existing-only'`, sign in an identity that has no
+   * stored binding by linking it to the one existing account whose email the
+   * provider owns (#5849). Default `'provider-authoritative'`: built in for
+   * Google only ({@link isGoogleEmailAuthority}); every other provider is
+   * refused. `false` restores strict exact-binding sign-in. A function names
+   * the providers and domains this app trusts instead; it runs only for a
+   * verified email. Whatever decides authority, the link still needs exactly
+   * one active person User owning the unique global Person for the address,
+   * no other binding of that issuer on it, and the app's `resolveProfile`
+   * hook (the one `completeLink` applies) to agree, all before any write.
+   * Ignored unless `provisioning` is `'existing-only'`.
+   */
+  emailAuthority?: 'provider-authoritative' | false | OidcEmailAuthority;
+  /**
+   * Where an email-authority link is reported (a
+   * {@link LoginAuditSink}; default a durable `UsersLoginAuditEvent`).
+   * `false` disables it. A sink failure never blocks sign-in.
+   */
+  audit?: LoginAuditSink | false;
 }
 
 /** How long a started account link stays open (10 minutes), in seconds. */
@@ -420,6 +488,11 @@ function normalizeClaims(
     email_verified: asBoolean(payload.email_verified),
     name: asString(payload.name),
     preferred_username: asString(payload.preferred_username),
+    // The hosted domain counts only from the signed ID token; userinfo never
+    // supplies it.
+    ...(sourceName === 'OIDC ID token' && asString(payload.hd)
+      ? { hd: asString(payload.hd) }
+      : {}),
   };
 }
 
@@ -581,8 +654,12 @@ export class OidcLoginService {
   private readonly now: () => Date;
   private readonly authorizeProfileOwner?: OidcProfileOwnerAuthorizer;
   private readonly resolveProfile?: OidcProfileResolver;
+  private readonly existingOnly: boolean;
   /** The app's own resolver, kept raw: `completeLink` applies it too. */
   private readonly appResolveProfile?: OidcProfileResolver;
+  /** Email-authority predicate for `existing-only` auto-link; null when off. */
+  private readonly autoLink: OidcEmailAuthority | null;
+  private readonly auditOption?: LoginAuditSink | false;
   private metadataFetchedAt = 0;
   private metadataPromise?: Promise<OidcProviderMetadata>;
   private remoteJwks?: JWTVerifyGetKey;
@@ -599,6 +676,8 @@ export class OidcLoginService {
       providerName,
       stepUpWindowSeconds,
       authorizeProfileOwner,
+      audit,
+      emailAuthority,
       provisioning,
       resolveProfile,
       ...classOptions
@@ -625,15 +704,23 @@ export class OidcLoginService {
         : DEFAULT_STEP_UP_MAX_AGE_SECONDS;
     this.authorizeProfileOwner = authorizeProfileOwner;
     this.appResolveProfile = resolveProfile;
-    this.resolveProfile =
-      provisioning === 'existing-only'
-        ? existingOnlyProfileResolver(resolveProfile)
-        : resolveProfile;
+    this.existingOnly = provisioning === 'existing-only';
+    this.autoLink =
+      provisioning !== 'existing-only' || emailAuthority === false
+        ? null
+        : typeof emailAuthority === 'function'
+          ? emailAuthority
+          : isGoogleEmailAuthority;
+    this.auditOption = audit;
     this.provider = {
       ...provider,
       issuer: normalizeIssuer(provider.issuer),
     };
     this.providerName = providerName;
+    this.resolveProfile =
+      provisioning === 'existing-only'
+        ? existingOnlyProfileResolver(resolveProfile, this.autoLinkContext())
+        : resolveProfile;
   }
 
   createTransaction(returnTo?: string): OidcTransaction {
@@ -1074,7 +1161,7 @@ export class OidcLoginService {
               )
             )
               return null;
-            return { profile, user: owner };
+            return { profile, user: owner, oneIdentityPerIssuer: true };
           },
         },
       );
@@ -1096,16 +1183,90 @@ export class OidcLoginService {
       transaction,
     );
     const users = await UserCollection.create(this.classOptions);
+    // Set by the owner authorizer on the attempt that binds by email
+    // authority; reset on every attempt because a conflict retries the callback.
+    let linkedByEmailAuthority = false;
+    const autoLink = this.autoLinkContext(claims.email);
+    const authorizeProfileOwner: OidcProfileOwnerAuthorizer | undefined =
+      autoLink
+        ? async (context) => {
+            linkedByEmailAuthority = false;
+            const chosen = this.authorizeProfileOwner
+              ? await this.authorizeProfileOwner(context)
+              : undefined;
+            if (chosen !== undefined) return chosen;
+            const candidate = await findEmailAuthorityCandidate(
+              context,
+              autoLink,
+            );
+            if (!candidate) return undefined;
+            linkedByEmailAuthority = true;
+            return {
+              profile: candidate.profile,
+              user: candidate.user,
+              oneIdentityPerIssuer: true,
+            };
+          }
+        : this.authorizeProfileOwner;
     const result = await users.getOrCreateFromOidc(claims, this.providerName, {
-      authorizeProfileOwner: this.authorizeProfileOwner,
-      resolveProfile: this.resolveProfile,
+      authorizeProfileOwner,
+      resolveProfile: this.existingOnly
+        ? existingOnlyProfileResolver(this.appResolveProfile, autoLink)
+        : this.resolveProfile,
     });
+    if (linkedByEmailAuthority) await this.recordEmailAuthorityLink(result);
 
     return {
       ...result,
       claims,
       tokens,
     };
+  }
+
+  private autoLinkContext(rawEmail?: string): EmailAuthorityContext | null {
+    if (!this.autoLink) return null;
+    return {
+      authority: this.autoLink,
+      provider: {
+        issuer: this.provider.issuer,
+        providerName: this.providerName,
+      },
+      appResolveProfile: this.appResolveProfile,
+      ...(rawEmail !== undefined ? { rawEmail } : {}),
+    };
+  }
+
+  /** Report an email-authority link; the sink must never block sign-in. */
+  private async recordEmailAuthorityLink(
+    result: OidcIdentityResult,
+  ): Promise<void> {
+    if (this.auditOption === false) return;
+    try {
+      const sink =
+        this.auditOption ??
+        (await DurableLoginAuditSink.create(this.classOptions));
+      await sink.record({
+        kind: 'oidc',
+        outcome: 'succeeded',
+        subjectKeyHash: null,
+        sourceKeyHash: null,
+        occurredAt: this.now(),
+        metadata: {
+          linkedBy: 'email-authority',
+          provider: this.providerName,
+          issuer: result.oidcIdentity.issuer,
+          oidcIdentityId: result.oidcIdentity.id,
+        },
+      });
+    } catch (error) {
+      // Best effort: the binding is already committed. No address, subject or
+      // claim value goes into the message, only the error class.
+      logger.warn(
+        `OIDC email-authority link was not audited for provider "${this.providerName}" (${
+          error instanceof Error ? error.name : 'unknown error'
+        }).`,
+      );
+    }
   }
 
   private validateCallback(
@@ -1336,6 +1497,7 @@ function parseLinkIntent(
  */
 function existingOnlyProfileResolver(
   inner: OidcProfileResolver | undefined,
+  autoLink: EmailAuthorityContext | null,
 ): OidcProfileResolver {
   return async (context) => {
     const { claims, db } = context;
@@ -1343,7 +1505,14 @@ function existingOnlyProfileResolver(
     const identity = await withSystemContext(() =>
       identities.findBySubject(claims.iss, claims.sub),
     );
-    if (!identity?.profileId) return null;
+    if (!identity) {
+      // Unbound identity: refuse, unless the provider owns the email of
+      // exactly one eligible account (#5849). The owner authorizer binds it.
+      if (!autoLink) return null;
+      const candidate = await findEmailAuthorityCandidate(context, autoLink);
+      return candidate?.profile ?? null;
+    }
+    if (!identity.profileId) return null;
     const owners = await context.users.list({
       where: { profileId: identity.profileId },
       limit: 2,
@@ -1370,4 +1539,89 @@ function existingOnlyProfileResolver(
     }
     return profile;
   };
+}
+
+/** What `existing-only` needs to link an unbound identity by email authority. */
+interface EmailAuthorityContext {
+  authority: OidcEmailAuthority;
+  provider: { issuer: string; providerName: string };
+  /** The app's own resolver, as `completeLink` applies it. */
+  appResolveProfile?: OidcProfileResolver;
+  /** The email exactly as the provider sent it, before canonicalization. */
+  rawEmail?: string;
+}
+
+/**
+ * The one account an unbound identity may be linked to by email authority
+ * (#5849), or null (refuse; nothing is written here). Runs inside the
+ * provisioning transaction, before any write, and again in the owner
+ * authorizer, so it must stay read-only and idempotent. Every rule must hold:
+ * the provider asserts a verified email and owns its domain; the address is the
+ * unique global Person's and exactly one active person User's; the identity is
+ * unbound and the User holds no other identity of this issuer; the app's
+ * resolver (the hook `completeLink` applies) agrees.
+ */
+async function findEmailAuthorityCandidate(
+  context: OidcProfileResolverContext,
+  authority: EmailAuthorityContext,
+): Promise<{ profile: Profile; user: User } | null> {
+  const { claims, db } = context;
+  if (claims.email_verified !== true || !claims.email) return null;
+  // Printable ASCII only, checked on the claim as the provider sent it (the
+  // resolver context already carries the canonical form): no whitespace
+  // padding, and no lookalike that case folding could merge into another
+  // account's key (Kelvin sign, fullwidth forms, ...).
+  if (!/^[\x21-\x7e]+$/u.test(authority.rawEmail ?? claims.email)) return null;
+  try {
+    if (!authority.authority(claims, authority.provider)) return null;
+  } catch {
+    return null;
+  }
+  const email = normalizeIdentityEmail(claims.email);
+
+  const identities = await OidcIdentityCollection.create({ db });
+  const bound = await withSystemContext(() =>
+    identities.findBySubject(claims.iss, claims.sub),
+  );
+  if (bound) return null;
+
+  // Throws for a tenant-scoped, non-Person or duplicate match: all refuse.
+  let profile: Profile | null;
+  try {
+    profile = await (
+      await ProfileCollection.create({ db })
+    ).findUniqueGlobalPersonByEmail(email);
+  } catch {
+    return null;
+  }
+  if (!profile?.id) return null;
+
+  const owners = await context.users.list({
+    where: { profileId: profile.id },
+    limit: 2,
+  });
+  if (owners.length !== 1) return null;
+  const user = owners[0];
+  if (
+    !user.isActive() ||
+    !user.canHoldSession() ||
+    user.retiredAt ||
+    !user.email ||
+    normalizeIdentityEmail(user.email) !== email
+  ) {
+    return null;
+  }
+
+  // One identity per issuer on an account.
+  const held = await withSystemContext(() =>
+    identities.findByProfile(profile.id as string),
+  );
+  if (held.some((identity) => identity.issuer === claims.iss)) return null;
+
+  if (authority.appResolveProfile) {
+    const chosen = await authority.appResolveProfile(context);
+    if (chosen === null) return null;
+    if (chosen !== undefined && chosen.id !== profile.id) return null;
+  }
+  return { profile, user };
 }
