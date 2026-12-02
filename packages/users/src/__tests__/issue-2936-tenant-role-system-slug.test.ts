@@ -55,7 +55,7 @@ describe('tenant Role sharing a system slug (#2936)', () => {
     expect(shopOwner.id).not.toBe(system?.id);
     expect((await roles.findBySlug('owner', tenantId))?.id).toBe(shopOwner.id);
   });
-  it('refuses a global role at an unreserved UUID without granting authority', async () => {
+  it('moves a pre-0.62 global system role at a random UUID to the fixed id', async () => {
     const roles = await RoleCollection.create({ db });
     const oldId = crypto.randomUUID();
     await roles.create({
@@ -66,14 +66,12 @@ describe('tenant Role sharing a system slug (#2936)', () => {
       isSystem: true,
     });
 
-    await expect(
-      roles.seedSystemRoles({ inheritsToDescendants: ['owner'] }),
-    ).rejects.toThrow("System role identity collision for 'owner'");
-    expect((await roles.list()).map(({ id }) => id)).toEqual([oldId]);
-    expect(await roles.findSystemRoleBySlug('owner')).toBeNull();
-    expect(await roles.get(oldId)).toMatchObject({
+    await roles.seedSystemRoles({ inheritsToDescendants: ['owner'] });
+    expect(await roles.get(oldId)).toBeNull();
+    expect(await roles.findSystemRoleBySlug('owner')).toMatchObject({
+      id: DEFAULT_ROLES[0].id,
       name: 'Legacy owner',
-      inheritsToDescendants: false,
+      inheritsToDescendants: true,
     });
   });
 

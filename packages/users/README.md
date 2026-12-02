@@ -1832,6 +1832,7 @@ authority and effective dates, and no posting or balance is copied here.
 | `OidcLoginService` | Generic OIDC authorization-code login with PKCE for Kanidm, Dex, and other standards-compliant providers. |
 | `backfillLegacyUserProfiles` | Transactionally create and link canonical global Person Profiles for legacy Users; never creates OIDC identities or infers ownership. |
 | `backfillUserEmailKeys` | Idempotently populate durable normalized-email keys after migrating legacy Users; fails closed on duplicates. |
+| `migrateLegacySystemRoleIds` | Rewrites system roles created before 0.62 (random ids) to the fixed `DEFAULT_ROLES` ids and every reference to them, in one transaction. Run automatically by `RoleCollection.seedSystemRoles()`; refuses without changes on shapes it does not understand. |
 | `materializeTenantHierarchy` | Idempotently backfill `hierarchy_path`/`hierarchy_level` from `parent_tenant_id` (`{ dryRun }`); refuses a broken chain without writing. CLI: `smrt db:materialize-tenant-hierarchy`. |
 | `planTenantHierarchy` | Pure planner behind the backfill: expected fields, changes, and broken-chain problems for a set of tenant rows. |
 | `OidcProfileResolver` | Transaction-bound pre-provision hook for application identity reconciliation. |
@@ -1957,6 +1958,53 @@ against the new constraint. Apply the remaining application schema migrations,
 run `smrt doctor --db` / `db:status --parity`, deploy the new version to every
 writer, then resume traffic. Do not roll back application writers without also
 restoring the pre-upgrade schema/database backup.
+
+
+### Upgrade legacy system role ids (0.62)
+
+From 0.62 the built-in system roles (`owner`, `admin`, `member`, `viewer`) have
+the fixed ids in `DEFAULT_ROLES`. A database created on an earlier version holds
+the same global roles under random ids, and `seedSystemRoles()` used to refuse
+it with `System role identity collision for 'owner'`.
+
+`RoleCollection.seedSystemRoles()` now repairs this itself, in the transaction
+it already runs (on PostgreSQL, under the same advisory lock), before it checks
+identities. An upgrading application needs no manual step; on a database with
+nothing to repair it costs one read. To repair ahead of time, for example from a
+deploy hook, call it directly:
+
+```typescript
+import { migrateLegacySystemRoleIds } from '@happyvertical/smrt-users';
+
+await migrateLegacySystemRoleIds(db); // idempotent; { rewritten: 0, ... } when current
+```
+
+- Only global roles (`tenant_id` null) with a system slug and a different id are
+  touched; a tenant role that shares a name is never read or changed. A legacy
+  role not flagged `is_system` is migrated and flagged.
+- The new row copies the legacy role (name, description, `inherits_to_descendants`,
+  timestamps), every reference is repointed, and the legacy row is deleted. The
+  references are `memberships.role_id`, `group_roles.role_id` and
+  `role_permissions.role_id`: the only columns in the smrt packages with a
+  foreign key to roles (invitations are pending memberships; access requests
+  and API keys store a role slug or nothing). A related table that does not
+  exist is skipped.
+- If a role with the fixed id already exists (a second seed ran), the legacy role
+  is merged into it: references move over, grants and group roles already
+  present on the fixed role are not duplicated, and the fixed role keeps
+  `inherits_to_descendants` if either had it.
+- It refuses, changing nothing, with `LegacySystemRoleMigrationError`
+  (`ambiguous_legacy_role`, `fixed_id_occupied`, `unsupported_shape`) when two
+  legacy roles share a slug, the fixed id belongs to some other role, a table it
+  must rewrite lacks its columns, or, on PostgreSQL, another table has a foreign
+  key to `roles` (rewrite that table yourself, then rerun).
+- It logs one summary line with counts only. Storage works on text ids (SQLite)
+  and native `uuid` columns (PostgreSQL, PGlite).
+
+Pending invitation links are bound to the invited role id, so a link issued
+before the upgrade stops working for a migrated role; re-issue it. Tables of
+your own that store a role id are not rewritten: repoint them in the same
+release, or the PostgreSQL check above stops the upgrade.
 
 ### Upgrade duplicate overrides and group members (#3375)
 

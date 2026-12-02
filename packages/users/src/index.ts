@@ -172,6 +172,12 @@ export {
   materializeTenantHierarchy,
   TenantHierarchyMaterializationError,
 } from './migrations/materializeTenantHierarchy.js';
+export {
+  LegacySystemRoleMigrationError,
+  type LegacySystemRoleMigrationErrorCode,
+  type MigrateLegacySystemRoleIdsResult,
+  migrateLegacySystemRoleIds,
+} from './migrations/migrateLegacySystemRoleIds.js';
 export { CredentialDelegationBinding } from './models/CredentialDelegationBinding.js';
 export { CredentialIssuerAppointment } from './models/CredentialIssuerAppointment.js';
 // Models
