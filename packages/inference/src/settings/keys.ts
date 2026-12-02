@@ -13,6 +13,7 @@
  * resolver's `write()` (one secret type for every key).
  */
 import { isInferencePresetId } from '@happyvertical/smrt-core';
+import { withInferencePresentation } from '../i18n/presentation.js';
 import { inferenceProbeUrl } from '../node.js';
 
 /** What the host stores in smrt-secrets for one provider key. */
@@ -32,6 +33,7 @@ export class InferenceKeyOriginError extends Error {
   constructor(reason: string) {
     super(`Cannot bind the key: ${reason}`);
     this.name = 'InferenceKeyOriginError';
+    withInferencePresentation(this, 'message');
   }
 }
 

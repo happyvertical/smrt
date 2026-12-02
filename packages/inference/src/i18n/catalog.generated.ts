@@ -577,6 +577,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Test connection',
     },
     {
+      key: 'inference.interface.test_failed',
+      locale: 'en',
+      template: 'Failed',
+    },
+    {
       key: 'inference.interface.testing',
       locale: 'en',
       template: 'Testing…',

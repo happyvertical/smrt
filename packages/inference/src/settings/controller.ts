@@ -1,6 +1,6 @@
 import {
   type InferenceTranslate,
-  translateInferenceText,
+  knownInferenceText,
 } from '../i18n/presentation.js';
 /**
  * What a page that hosts `InferenceSettingsPanel` does on the server, minus
@@ -212,7 +212,7 @@ export function createInferenceSettingsController(
     }
     return {
       ok: true,
-      message: translateInferenceText('Saved.', session.translate),
+      message: knownInferenceText('Saved.', session.translate),
     };
   };
 
@@ -255,11 +255,11 @@ export function createInferenceSettingsController(
             status: result.reason === 'not_allowed' ? 403 : 400,
             error:
               result.reason === 'conflict'
-                ? translateInferenceText(
+                ? knownInferenceText(
                     'These settings changed elsewhere. Reload and try again.',
                     session.translate,
                   )
-                : translateInferenceText(
+                : knownInferenceText(
                     'These choices were refused.',
                     session.translate,
                   ),
@@ -273,7 +273,7 @@ export function createInferenceSettingsController(
       }
       return {
         ok: true,
-        message: translateInferenceText('Saved.', session.translate),
+        message: knownInferenceText('Saved.', session.translate),
       };
     },
 
@@ -283,7 +283,7 @@ export function createInferenceSettingsController(
       if (!session.can(CUSTOMIZE_INFERENCE_PERMISSION)) {
         return {
           ...NOT_ALLOWED_OUTCOME,
-          error: translateInferenceText(
+          error: knownInferenceText(
             NOT_ALLOWED_OUTCOME.error,
             session.translate,
           ),
@@ -307,7 +307,7 @@ export function createInferenceSettingsController(
       }
       return {
         ok: true,
-        message: translateInferenceText('Saved.', session.translate),
+        message: knownInferenceText('Saved.', session.translate),
       };
     },
 

@@ -4,7 +4,7 @@ import type { ChatGPTPlanConnection } from './chatgpt/connection.js';
 import { engineLabel, type InferenceEngineId } from './engine-id.js';
 import {
   type InferenceTranslate,
-  translateInferenceText,
+  knownInferenceText,
 } from './i18n/presentation.js';
 
 export { engineLabel, type InferenceEngineId } from './engine-id.js';
@@ -39,7 +39,7 @@ export async function chatgptEngineStatus(
     ...base,
     configured: false,
     code: 'chatgpt_signed_out',
-    message: translateInferenceText('ChatGPT is not signed in.', translate),
+    message: knownInferenceText('ChatGPT is not signed in.', translate),
     ...(action ? { action } : {}),
   };
 }
@@ -61,7 +61,7 @@ export function cliEngineStatus(
       ...base,
       configured: false,
       code: 'agent_cli_missing',
-      message: translateInferenceText(
+      message: knownInferenceText(
         `${label} is not installed on this computer.`,
         translate,
       ),
@@ -72,7 +72,7 @@ export function cliEngineStatus(
       ...base,
       configured: false,
       code: 'agent_cli_signed_out',
-      message: translateInferenceText(`${label} is not signed in.`, translate),
+      message: knownInferenceText(`${label} is not signed in.`, translate),
       ...(action ? { action } : {}),
     };
   if (found.ready !== true)
@@ -83,21 +83,21 @@ export function cliEngineStatus(
       ...(found.startError ? { startError: found.startError } : {}),
       message:
         found.startError === 'tool_host_policy'
-          ? translateInferenceText(
+          ? knownInferenceText(
               `${label} cannot start the app tool host with this Codex version. Update Codex, then check again in AI settings.`,
               translate,
             )
           : found.startError === 'working_directory'
-            ? translateInferenceText(
+            ? knownInferenceText(
                 `${label} needs a writable temporary directory.`,
                 translate,
               )
             : found.startError === 'runtime_unavailable'
-              ? translateInferenceText(
+              ? knownInferenceText(
                   `${label} cannot start in this app's process environment. Check its executable and Node installation.`,
                   translate,
                 )
-              : translateInferenceText(
+              : knownInferenceText(
                   `${label} does not accept the required locked-down invocation. Update the CLI, then retry.`,
                   translate,
                 ),

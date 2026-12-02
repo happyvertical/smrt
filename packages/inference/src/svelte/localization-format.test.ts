@@ -39,6 +39,15 @@ describe('request locale formatting and generated labels', () => {
   it('uses singular cron messages and preserves unknown expressions as domain syntax', () => {
     expect(formatCronExpression('*/1 * * * *', t)).toBe('Cada 1 minuto');
     expect(formatCronExpression('*/15 * * * *', t)).toBe('Cada 15 minutos');
+    expect(formatCronExpression('0 1 * * *', t)).toBe(
+      'Todos los días a la 1:00',
+    );
+    expect(formatCronExpression('0 12 * * *', t)).toBe(
+      'Todos los días a las 12:00',
+    );
+    expect(formatCronExpression('0 0 * * *', t)).toBe(
+      'Todos los días a las 0:00',
+    );
     expect(formatCronExpression('0 2 * * *', t)).toBe(
       'Todos los días a las 2:00',
     );

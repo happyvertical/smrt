@@ -24,6 +24,7 @@ import {
 } from '../chatgpt/resolver.js';
 import {
   type InferenceTranslate,
+  knownInferenceText,
   translateInferenceText,
 } from '../i18n/presentation.js';
 import { createInferenceResolver } from '../register.js';
@@ -167,7 +168,7 @@ export function inferenceSettingsFailure(
   if (named?.name === 'InferenceOverrideAuthorizationError') {
     return {
       status: 403,
-      error: translateInferenceText(
+      error: knownInferenceText(
         'You are not allowed to change this setting.',
         translate,
       ),
@@ -184,17 +185,17 @@ export function inferenceSettingsFailure(
   ) {
     return {
       status: 400,
-      error: translateInferenceText(
-        `Inference binding refused: ${structured.issues.map((issue) => `${issue.path}: ${translateInferenceText(issue.message, translate)}`).join('; ')}`,
+      error: knownInferenceText(
+        `Inference binding refused: ${structured.issues.map((issue) => `${issue.path}: ${translateInferenceText(issue.message, translate, issue)}`).join('; ')}`,
         translate,
       ),
     };
   }
   return {
     status: typeof named?.status === 'number' ? named.status : 400,
-    error: translateInferenceText(
-      cause instanceof Error ? cause.message : 'The change was refused.',
-      translate,
-    ),
+    error:
+      cause instanceof Error
+        ? translateInferenceText(cause.message, translate, cause)
+        : knownInferenceText('The change was refused.', translate),
   };
 }

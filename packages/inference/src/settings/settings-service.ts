@@ -41,6 +41,7 @@ import {
   findInferenceConfigIssues,
 } from '../config.js';
 import { getFusion, listFusions } from '../fusion.js';
+import { withInferencePresentation } from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
 import {
   InferenceOverrideCollection,
@@ -300,6 +301,7 @@ export class InferenceBindingInUseError extends Error {
     }
     super(`${binding} is still referenced by ${parts.join(', ')}`);
     this.name = 'InferenceBindingInUseError';
+    withInferencePresentation(this, 'message');
   }
 }
 
@@ -922,12 +924,15 @@ export class InferenceSettingsService {
       } catch {
         // keep the generic wording
       }
-      return {
-        reachable: false,
-        durationMs: 0,
-        keySent: false,
-        detail: `the stored key is bound to ${options.key.origin} and is never sent to ${where}; save a key for this endpoint`,
-      };
+      return withInferencePresentation(
+        {
+          reachable: false,
+          durationMs: 0,
+          keySent: false,
+          detail: `the stored key is bound to ${options.key.origin} and is never sent to ${where}; save a key for this endpoint`,
+        },
+        'detail',
+      );
     }
     // The probe refuses a key without its own baseUrl (#4752's pair rule), so
     // a key bound to a provider's default origin travels with that endpoint
@@ -946,11 +951,14 @@ export class InferenceSettingsService {
       fetch: options.fetch,
       timeoutMs: options.timeoutMs,
     });
-    return {
-      ...result,
-      detail: redactInferenceSecret(result.detail, apiKey),
-      keySent: !!apiKey,
-    };
+    return withInferencePresentation(
+      {
+        ...result,
+        detail: redactInferenceSecret(result.detail, apiKey),
+        keySent: !!apiKey,
+      },
+      'detail',
+    );
   }
 
   /**
@@ -983,7 +991,7 @@ export class InferenceSettingsService {
       ...options,
       env: configured ? (options.env ?? process.env) : {},
     });
-    return { ...result, keySent: false };
+    return withInferencePresentation({ ...result, keySent: false }, 'detail');
   }
 
   private async isConfiguredCandidate(

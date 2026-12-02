@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { createChatGPTPlanConnection } from '../chatgpt/connection.js';
 import { chatgptFailureNote } from '../chatgpt/support.js';
+import { findFusionDefinitionIssues } from '../config.js';
 import { engineLabel } from '../engine-id.js';
 import { cliEngineStatus, inferenceEngineStatus } from '../engine-status.js';
+import { probeInferenceCandidate } from '../node.js';
 import { inferenceSettingsFailure } from '../settings/host.js';
 import { InferenceSettingsConfigError } from '../settings/settings-service.js';
 import { messageCatalog } from './catalog.js';
-import { translateInferenceText } from './presentation.js';
+import {
+  knownInferenceText,
+  translateInferenceText,
+  withInferencePresentation,
+} from './presentation.js';
 
 const es = Object.fromEntries(
   messageCatalog.messages
@@ -33,12 +39,75 @@ describe('package-owned inference presentation', () => {
         /\{([A-Za-z]\w*)\}/g,
         (_, name: string) => `value-${name}`,
       );
-      expect(translateInferenceText(text, t), source.key).toBe(expected);
+      expect(knownInferenceText(text, t), source.key).toBe(expected);
       expect(translateInferenceText(text)).toBe(text);
     }
     expect(
       translateInferenceText('Vendor diagnostic {private}: denied', t),
     ).toBe('Vendor diagnostic {private}: denied');
+  });
+  it('requires producer provenance even for exact stock text and preserves JSON', () => {
+    for (const text of [
+      'Bot answered yes',
+      'Customer must be an object',
+      'Ana is not signed in.',
+      'Saved.',
+      'https://local.test/models answered 401 (credential rejected)',
+      '{path} must be an object',
+    ]) {
+      expect(translateInferenceText(text, t)).toBe(text);
+      expect(inferenceSettingsFailure(new Error(text), t).error).toBe(text);
+      const unknown = { detail: text };
+      expect(translateInferenceText(text, t, unknown, 'detail')).toBe(text);
+    }
+    const owned = withInferencePresentation(
+      {
+        detail: 'https://local.test/models answered 401 (credential rejected)',
+      },
+      'detail',
+    );
+    expect(translateInferenceText(owned.detail, t, owned, 'detail')).toBe(
+      'https://local.test/models respondió 401 (credencial rechazada)',
+    );
+    const wire = JSON.parse(JSON.stringify(owned));
+    expect(wire).toEqual({ detail: owned.detail });
+    expect(owned).toEqual({ detail: owned.detail });
+    expect(translateInferenceText(wire.detail, t, wire, 'detail')).toBe(
+      owned.detail,
+    );
+    owned.detail = 'Bot answered yes';
+    expect(translateInferenceText(owned.detail, t, owned, 'detail')).toBe(
+      owned.detail,
+    );
+  });
+  it('carries private presentation from actual package producers', async () => {
+    const result = await probeInferenceCandidate(
+      {
+        provider: 'openai',
+        baseUrl: 'https://local.test',
+        model: 'user-{model}',
+      },
+      { fetch: async () => new Response('', { status: 401 }) },
+    );
+    expect(result.detail).toBe(
+      'https://local.test answered 401 (credential rejected)',
+    );
+    expect(translateInferenceText(result.detail, t, result, 'detail')).toBe(
+      'https://local.test respondió 401 (credencial rechazada)',
+    );
+    const [issue] = findFusionDefinitionIssues(
+      null,
+      'fusions.user-{key}',
+      undefined,
+    );
+    expect(translateInferenceText(issue.message, t, issue)).toBe(
+      'fusions.user-{key} debe ser un objeto con mode y seats',
+    );
+    expect(JSON.parse(JSON.stringify(issue))).toEqual({
+      path: 'fusions.user-{key}',
+      code: 'fusion-invalid',
+      message: 'fusions.user-{key} must be an object with mode and seats',
+    });
   });
   it('keeps protocol defaults while supplying request-local engine and action copy', async () => {
     const found = { installed: false, signedIn: false, ready: false };
@@ -70,17 +139,20 @@ describe('package-owned inference presentation', () => {
     expect(
       chatgptFailureNote(new Error('raw upstream'), '/settings', t),
     ).toBeUndefined();
-    expect(translateInferenceText('Sign in again', t)).toBe(
+    expect(knownInferenceText('Sign in again', t)).toBe(
       'Iniciar sesión de nuevo',
     );
     expect(error.message).toBe('raw upstream');
   });
   it('localizes structured validation without flattening or changing protocol issues', () => {
-    const issue = {
-      path: 'fusions.user',
-      code: 'fusion-invalid' as const,
-      message: 'fusions.user must be an object with mode and seats',
-    };
+    const issue = withInferencePresentation(
+      {
+        path: 'fusions.user',
+        code: 'fusion-invalid' as const,
+        message: 'fusions.user must be an object with mode and seats',
+      },
+      'message',
+    );
     const error = new InferenceSettingsConfigError([issue]);
     expect(inferenceSettingsFailure(error, t).error).toBe(
       'Vinculación de inferencia rechazada: fusions.user: fusions.user debe ser un objeto con mode y seats',

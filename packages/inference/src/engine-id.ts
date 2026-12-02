@@ -1,7 +1,7 @@
 import { AGENT_TOOL_INFO, isAgentTool } from './agent-cli/tools.js';
 import {
   type InferenceTranslate,
-  translateInferenceText,
+  knownInferenceText,
 } from './i18n/presentation.js';
 
 /** Browser-safe engine identity shared by settings and execution adapters. */
@@ -15,5 +15,5 @@ export function engineLabel(
   if (engine === 'chatgpt') return 'ChatGPT';
   return isAgentTool(engine)
     ? AGENT_TOOL_INFO[engine].label
-    : translateInferenceText('your API key', translate);
+    : knownInferenceText('your API key', translate);
 }

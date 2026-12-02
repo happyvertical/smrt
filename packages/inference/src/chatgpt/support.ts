@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import {
   type InferenceTranslate,
-  translateInferenceText,
+  knownInferenceText,
 } from '../i18n/presentation.js';
 import { isChatGPTAuthorizationUrl } from './connection.js';
 import {
@@ -51,7 +51,7 @@ export async function openSystemBrowser(
 ): Promise<boolean> {
   if (!isChatGPTAuthorizationUrl(url))
     throw new Error(
-      translateInferenceText(
+      knownInferenceText(
         'Only the ChatGPT sign-in page can be opened.',
         deps.translate,
       ),
@@ -124,11 +124,11 @@ export function chatgptFailureNote(
   const note = NOTES[kind];
   return {
     ...note,
-    message: translateInferenceText(note.message, translate),
+    message: knownInferenceText(note.message, translate),
     ...(settingsHref && (kind === 'session_revoked' || kind === 'workspace')
       ? {
           action: {
-            label: translateInferenceText('Sign in again', translate),
+            label: knownInferenceText('Sign in again', translate),
             href: settingsHref,
           },
         }

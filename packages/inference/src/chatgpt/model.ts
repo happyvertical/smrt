@@ -16,7 +16,7 @@ import {
 } from '../engine-tiers.js';
 import {
   type InferenceTranslate,
-  translateInferenceText,
+  knownInferenceText,
 } from '../i18n/presentation.js';
 import {
   type EngineExecution,
@@ -84,7 +84,7 @@ export async function createChatGPTModel(
       : undefined);
   if (input.tier && !selectedModel)
     throw new Error(
-      translateInferenceText(
+      knownInferenceText(
         'The connected engine has no available model.',
         input.translate,
       ),

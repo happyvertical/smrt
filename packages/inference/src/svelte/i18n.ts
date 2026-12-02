@@ -22,6 +22,7 @@ export const M = defineMessages({
   'inference.interface.reachable': 'Reachable',
   'inference.interface.not_tested': 'Not tested',
   'inference.interface.failed': 'Failed',
+  'inference.interface.test_failed': 'Failed',
   'inference.interface.revert_to_config': 'Revert to config',
   'inference.interface.remove_alias': 'Remove alias',
   'inference.interface.the_test_could_not_run': 'The test could not run.',

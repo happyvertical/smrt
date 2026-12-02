@@ -1,6 +1,9 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { translateInferenceText } from '../../i18n/presentation.js';
+import {
+  translateInferenceText,
+  withInferencePresentation,
+} from '../../i18n/presentation.js';
 import { M } from '../i18n.js';
 
 const { t } = useI18n();
@@ -93,10 +96,14 @@ async function test(index: number): Promise<void> {
   } catch {
     results = {
       ...results,
-      [index]: {
-        reachable: false,
-        detail: M['inference.interface.the_test_could_not_run'],
-      },
+      [index]: withInferencePresentation(
+        {
+          reachable: false,
+          detail: M['inference.interface.the_test_could_not_run'],
+        },
+        'detail',
+        (t) => t(M['inference.interface.the_test_could_not_run']),
+      ),
     };
   }
 }
@@ -144,7 +151,7 @@ function save(event: SubmitEvent): void {
         {/if}
         {#if result && result !== 'pending'}
           <span class="smrt-inference-alias-editor__label" data-smrt-part="label" role="status">
-            {result.reachable ? t(M["inference.interface.reachable"]) : result.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.failed"])}: {result.detail === M["inference.interface.the_test_could_not_run"] ? t(result.detail) : translateInferenceText(result.detail, t)}
+            {result.reachable ? t(M["inference.interface.reachable"]) : result.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.test_failed"])}: {translateInferenceText(result.detail, t, result, "detail")}
           </span>
         {/if}
       </li>

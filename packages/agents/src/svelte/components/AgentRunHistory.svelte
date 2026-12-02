@@ -89,7 +89,7 @@ function handleEntryKeydown(entry: AgentRunHistoryEntry, event: KeyboardEvent) {
           >
             <td class="smrt-agent-run-history__cell" data-smrt-part="cell">
               <Badge variant={getRunStatusVariant(entry.status)} size="sm">
-                {entry.status === 'success' ? t(M["agents.interface.success"]) : t(M["agents.interface.failed"])}
+                {entry.status === 'success' ? t(M["agents.interface.success"]) : t(M["agents.interface.status_failed"])}
               </Badge>
             </td>
             <td class="smrt-agent-run-history__cell smrt-agent-run-history__cell-agent" data-smrt-part="cell">

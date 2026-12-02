@@ -247,8 +247,10 @@ shipped English and Spanish interface message, including lazy components, and
 never imports components. Spanish messages are authored in
 `src/i18n/catalog.es.ts`; regenerate English inventory after changing defaults.
 
-`src/i18n/presentation.ts` translates known package diagnostics only at display
-boundaries. Probe/config payloads and unknown upstream text stay unchanged.
+`src/i18n/presentation.ts` renders package diagnostics using private producer
+metadata at display boundaries. Metadata is JSON-invisible; host DTOs and text
+without metadata remain literal, including strings equal to stock messages.
+Request-local translators can render stock responses before serialization. Probe/config payloads and unknown upstream text stay unchanged.
 Server engine/ChatGPT helpers and controller sessions accept optional request-local
 translators; omitted translators keep the English protocol defaults. The Svelte
 panels translate known diagnostics using current context, including after mount.

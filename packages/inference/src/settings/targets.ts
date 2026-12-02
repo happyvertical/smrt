@@ -15,6 +15,7 @@ import {
   inferenceTargetKind,
   isInferenceTier,
 } from '@happyvertical/smrt-core';
+import { withInferencePresentation } from '../i18n/presentation.js';
 
 /** How a user or app gets inference. Stored as a user choice, never a binding. */
 export const INFERENCE_MODES = ['byo', 'local', 'hosted', 'off'] as const;
@@ -63,6 +64,7 @@ export class InferenceBindingValueError extends Error {
   ) {
     super(`Invalid inference binding "${binding}": ${reason}`);
     this.name = 'InferenceBindingValueError';
+    withInferencePresentation(this, 'message');
   }
 }
 

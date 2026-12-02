@@ -2,6 +2,12 @@ import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Authored Spanish interface messages; host and user text is never translated. */
 export const spanishMessages: readonly ApplicationMessage[] = [
   {
+    key: 'agents.interface.cron_daily_one',
+    locale: 'es',
+    template: 'Todos los días a la {hour}:00',
+  },
+  { key: 'agents.interface.status_failed', locale: 'es', template: 'Fallido' },
+  {
     key: 'agents.metadata.agent_dashboard',
     locale: 'es',
     template: 'Panel de agentes',

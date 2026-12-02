@@ -67,7 +67,7 @@ function save(event: SubmitEvent, existing?: string): void {
       </div>
       {#if fusion.issues?.length}
         <ul class="smrt-inference-fusion-list__label" data-smrt-part="label" role="alert" data-testid="inference-fusion-issues">
-          {#each fusion.issues as issue (issue.path + issue.message)}<li>{translateInferenceText(issue.message, t)}</li>{/each}
+          {#each fusion.issues as issue (issue.path + issue.message)}<li>{translateInferenceText(issue.message, t, issue)}</li>{/each}
         </ul>
       {/if}
       {#if editable && fusion.editable}

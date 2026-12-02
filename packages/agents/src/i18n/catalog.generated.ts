@@ -84,6 +84,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Daily at {hour}:00',
     },
     {
+      key: 'agents.interface.cron_daily_one',
+      locale: 'en',
+      template: 'Daily at {hour}:00',
+    },
+    {
       key: 'agents.interface.cron_hour',
       locale: 'en',
       template: 'Every {count} hour',
@@ -257,6 +262,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'agents.interface.status_error',
       locale: 'en',
       template: 'Error',
+    },
+    {
+      key: 'agents.interface.status_failed',
+      locale: 'en',
+      template: 'Failed',
     },
     {
       key: 'agents.interface.status_other',

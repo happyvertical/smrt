@@ -17,6 +17,7 @@ import {
 } from '@happyvertical/smrt-core';
 import { InferenceConfigError } from './errors.js';
 import { isPromptRegistered, lookupFusion } from './fusion-store.js';
+import { withInferencePresentation } from './i18n/presentation.js';
 import type { InferenceConfigIssue, InferenceFailureClass } from './types.js';
 
 /** Target kinds this package runs. */
@@ -64,82 +65,127 @@ function checkCandidate(
   issues: InferenceConfigIssue[],
 ): void {
   if (!isRecord(candidate)) {
-    issues.push({
-      path,
-      code: 'candidate-invalid',
-      message: `${path} must be an object`,
-    });
+    issues.push(
+      withInferencePresentation(
+        {
+          path,
+          code: 'candidate-invalid',
+          message: `${path} must be an object`,
+        },
+        'message',
+      ),
+    );
     return;
   }
   const alias = text(candidate.alias);
   if (candidate.alias !== undefined) {
     if (!alias) {
-      issues.push({
-        path,
-        code: 'candidate-invalid',
-        message: `${path}.alias must be a non-empty string`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'candidate-invalid',
+            message: `${path}.alias must be a non-empty string`,
+          },
+          'message',
+        ),
+      );
     } else if (!Object.hasOwn(aliases, alias)) {
-      issues.push({
-        path,
-        code: 'alias-unknown',
-        message: `${path} references unknown alias "${alias}"`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'alias-unknown',
+            message: `${path} references unknown alias "${alias}"`,
+          },
+          'message',
+        ),
+      );
     }
     const extra = ['provider', 'model', 'preset', 'baseUrl', 'apiKeyEnv'].find(
       (key) => candidate[key] !== undefined,
     );
     if (extra) {
-      issues.push({
-        path,
-        code: 'candidate-invalid',
-        message: `${path} names an alias and "${extra}"; an alias candidate takes nothing else`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'candidate-invalid',
+            message: `${path} names an alias and "${extra}"; an alias candidate takes nothing else`,
+          },
+          'message',
+        ),
+      );
     }
     return;
   }
   const preset = text(candidate.preset);
   if (candidate.preset !== undefined) {
     if (!preset || !isInferencePresetId(preset)) {
-      issues.push({
-        path,
-        code: 'preset-unknown',
-        message: `${path} names unknown preset "${String(candidate.preset)}"; expected one of ${Object.keys(INFERENCE_PRESETS).join(', ')}`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'preset-unknown',
+            message: `${path} names unknown preset "${String(candidate.preset)}"; expected one of ${Object.keys(INFERENCE_PRESETS).join(', ')}`,
+          },
+          'message',
+        ),
+      );
     }
     if (!text(candidate.model)) {
-      issues.push({
-        path,
-        code: 'candidate-invalid',
-        message: `${path} names preset "${String(candidate.preset)}" without a model`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'candidate-invalid',
+            message: `${path} names preset "${String(candidate.preset)}" without a model`,
+          },
+          'message',
+        ),
+      );
     }
     if (candidate.provider !== undefined) {
-      issues.push({
-        path,
-        code: 'candidate-invalid',
-        message: `${path} names both a preset and a provider`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'candidate-invalid',
+            message: `${path} names both a preset and a provider`,
+          },
+          'message',
+        ),
+      );
     }
     return;
   }
   if (!text(candidate.provider) && !text(candidate.model)) {
-    issues.push({
-      path,
-      code: 'candidate-invalid',
-      message: `${path} needs an alias, a preset, or a provider and model`,
-    });
+    issues.push(
+      withInferencePresentation(
+        {
+          path,
+          code: 'candidate-invalid',
+          message: `${path} needs an alias, a preset, or a provider and model`,
+        },
+        'message',
+      ),
+    );
     return;
   }
   if (
     (text(candidate.apiKeyEnv) || text(candidate.apiKey)) &&
     !text(candidate.baseUrl)
   ) {
-    issues.push({
-      path,
-      code: 'candidate-key-without-endpoint',
-      message: `${path} brings its own key without a baseUrl; a key travels only with its own endpoint (name the provider's baseUrl, or drop apiKeyEnv to use the provider's own key variable)`,
-    });
+    issues.push(
+      withInferencePresentation(
+        {
+          path,
+          code: 'candidate-key-without-endpoint',
+          message: `${path} brings its own key without a baseUrl; a key travels only with its own endpoint (name the provider's baseUrl, or drop apiKeyEnv to use the provider's own key variable)`,
+        },
+        'message',
+      ),
+    );
   }
 }
 
@@ -150,11 +196,16 @@ function checkCandidateList(
   issues: InferenceConfigIssue[],
 ): void {
   if (!Array.isArray(list) || list.length === 0) {
-    issues.push({
-      path,
-      code: 'alias-empty',
-      message: `${path} has no candidates`,
-    });
+    issues.push(
+      withInferencePresentation(
+        {
+          path,
+          code: 'alias-empty',
+          message: `${path} has no candidates`,
+        },
+        'message',
+      ),
+    );
     return;
   }
   list.forEach((candidate, index) => {
@@ -173,17 +224,27 @@ function checkTarget(
   if (kind === 'alias') {
     const name = text(target.alias);
     if (!name) {
-      issues.push({
-        path,
-        code: 'candidate-invalid',
-        message: `${path} has kind "alias" without an alias name`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'candidate-invalid',
+            message: `${path} has kind "alias" without an alias name`,
+          },
+          'message',
+        ),
+      );
     } else if (!Object.hasOwn(aliases, name)) {
-      issues.push({
-        path,
-        code: 'alias-unknown',
-        message: `${path} points at unknown alias "${name}"`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'alias-unknown',
+            message: `${path} points at unknown alias "${name}"`,
+          },
+          'message',
+        ),
+      );
     }
   } else if (kind === 'candidates') {
     checkCandidateList(
@@ -195,17 +256,27 @@ function checkTarget(
   } else if (kind === 'fusion') {
     const name = text(target.fusion);
     if (!name) {
-      issues.push({
-        path,
-        code: 'fusion-invalid',
-        message: `${path} has kind "fusion" without a fusion key`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'fusion-invalid',
+            message: `${path} has kind "fusion" without a fusion key`,
+          },
+          'message',
+        ),
+      );
     } else if (!lookupFusion(name, config)) {
-      issues.push({
-        path,
-        code: 'fusion-unknown',
-        message: `${path} points at unknown fusion "${name}" (define it with defineFusion() or inference.fusions)`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'fusion-unknown',
+            message: `${path} points at unknown fusion "${name}" (define it with defineFusion() or inference.fusions)`,
+          },
+          'message',
+        ),
+      );
     }
   }
 }
@@ -236,7 +307,12 @@ export function findFusionDefinitionIssues(
 ): InferenceConfigIssue[] {
   const issues: InferenceConfigIssue[] = [];
   const invalid = (at: string, message: string) =>
-    issues.push({ path: at, code: 'fusion-invalid', message });
+    issues.push(
+      withInferencePresentation(
+        { path: at, code: 'fusion-invalid', message },
+        'message',
+      ),
+    );
   if (!isRecord(definition)) {
     invalid(path, `${path} must be an object with mode and seats`);
     return issues;
@@ -329,11 +405,16 @@ export function findFusionDefinitionIssues(
         }
       } else if (isRecord(target)) {
         if (inferenceTargetKind(target as InferenceTarget) === 'fusion') {
-          issues.push({
-            path: `${at}.target`,
-            code: 'fusion-nested',
-            message: `${at}.target names another fusion; seats run a tier, an alias or a model, never a fusion`,
-          });
+          issues.push(
+            withInferencePresentation(
+              {
+                path: `${at}.target`,
+                code: 'fusion-nested',
+                message: `${at}.target names another fusion; seats run a tier, an alias or a model, never a fusion`,
+              },
+              'message',
+            ),
+          );
         } else {
           checkTarget(
             target as InferenceTarget,
@@ -407,11 +488,16 @@ export function findFusionDefinitionPromptIssues(
     const prompt = isRecord(seat) ? text(seat.prompt) : undefined;
     if (prompt && !isPromptRegistered(prompt)) {
       const at = `${path}.seats[${index}].prompt`;
-      issues.push({
-        path: at,
-        code: 'fusion-prompt-unknown',
-        message: `${at} names prompt "${prompt}", which no definePrompt() registered`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path: at,
+            code: 'fusion-prompt-unknown',
+            message: `${at} names prompt "${prompt}", which no definePrompt() registered`,
+          },
+          'message',
+        ),
+      );
     }
   });
   return issues;
@@ -475,11 +561,16 @@ export function findInferenceConfigIssues(
   for (const [name, alias] of Object.entries(aliases)) {
     const path = `inference.aliases.${name}`;
     if (!isRecord(alias)) {
-      issues.push({
-        path,
-        code: 'alias-empty',
-        message: `${path} must be an object with candidates`,
-      });
+      issues.push(
+        withInferencePresentation(
+          {
+            path,
+            code: 'alias-empty',
+            message: `${path} must be an object with candidates`,
+          },
+          'message',
+        ),
+      );
       continue;
     }
     checkCandidateList(alias.candidates, `${path}.candidates`, aliases, issues);
@@ -492,11 +583,16 @@ export function findInferenceConfigIssues(
   }
 
   if (config.fusions !== undefined && !isRecord(config.fusions)) {
-    issues.push({
-      path: 'inference.fusions',
-      code: 'fusion-invalid',
-      message: 'inference.fusions must be an object of named fusions',
-    });
+    issues.push(
+      withInferencePresentation(
+        {
+          path: 'inference.fusions',
+          code: 'fusion-invalid',
+          message: 'inference.fusions must be an object of named fusions',
+        },
+        'message',
+      ),
+    );
   } else {
     for (const [key, definition] of Object.entries(config.fusions ?? {})) {
       issues.push(
@@ -519,11 +615,16 @@ export function findInferenceConfigIssues(
       const key = [...cycle.slice(0, -1)].sort().join('|');
       if (!reported.has(key)) {
         reported.add(key);
-        issues.push({
-          path: `inference.aliases.${name}`,
-          code: 'alias-cycle',
-          message: `inference.aliases has a cycle: ${cycle.join(' -> ')}`,
-        });
+        issues.push(
+          withInferencePresentation(
+            {
+              path: `inference.aliases.${name}`,
+              code: 'alias-cycle',
+              message: `inference.aliases has a cycle: ${cycle.join(' -> ')}`,
+            },
+            'message',
+          ),
+        );
       }
       return;
     }

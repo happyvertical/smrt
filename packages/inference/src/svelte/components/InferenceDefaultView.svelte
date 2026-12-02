@@ -1,6 +1,9 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { translateInferenceText } from '../../i18n/presentation.js';
+import {
+  translateInferenceText,
+  withInferencePresentation,
+} from '../../i18n/presentation.js';
 import { M } from '../i18n.js';
 import { tierLabel } from '../labels.js';
 
@@ -141,10 +144,14 @@ async function testConnection(): Promise<void> {
   try {
     testResult = await onTestConnection(connectionRequest());
   } catch {
-    testResult = {
-      reachable: false,
-      detail: M['inference.interface.the_test_could_not_run'],
-    };
+    testResult = withInferencePresentation(
+      {
+        reachable: false,
+        detail: M['inference.interface.the_test_could_not_run'],
+      },
+      'detail',
+      (t) => t(M['inference.interface.the_test_could_not_run']),
+    );
   } finally {
     testing = false;
   }
@@ -234,8 +241,8 @@ async function testConnection(): Promise<void> {
         role="status"
         data-testid="inference-test-result"
       >
-        {testResult.reachable ? t(M["inference.interface.connected"]) : testResult.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.failed"])}:
-        {testResult.detail === M["inference.interface.the_test_could_not_run"] ? t(testResult.detail) : translateInferenceText(testResult.detail, t)}
+        {testResult.reachable ? t(M["inference.interface.connected"]) : testResult.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.test_failed"])}:
+        {translateInferenceText(testResult.detail, t, testResult, "detail")}
       </p>
     {/if}
   </form>

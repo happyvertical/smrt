@@ -41,12 +41,13 @@ const patterns = messageCatalog.messages
     (a, b) => b.literalLength - a.literalLength || a.key.localeCompare(b.key),
   );
 
-/**
- * Translate only this package's known presentation vocabulary at the display
- * boundary. Raw protocol results and unknown host/upstream text stay unchanged.
- * Captured identifiers, URLs and diagnostic values are never translated.
- */
-export function translateInferenceText(
+/** Private, non-enumerable presentation metadata; never part of a DTO. */
+const presentation = Symbol('inference presentation');
+type Hint = { text: string; render: (translate: InferenceTranslate) => string };
+type Presented = { [presentation]?: Record<string, Hint> };
+
+/** Called only where this package constructs stock diagnostic prose. */
+export function knownInferenceText(
   text: string,
   translate?: InferenceTranslate,
 ): string {
@@ -55,17 +56,7 @@ export function translateInferenceText(
     const match = pattern.expression.exec(text);
     if (!match) continue;
     const variables = Object.fromEntries(
-      pattern.names.map((name, index) => [
-        name,
-        name === 'reason'
-          ? translateInferenceText(match[index + 1], translate)
-          : name === 'references'
-            ? match[index + 1]
-                .split(', ')
-                .map((part) => translateInferenceText(part, translate))
-                .join(', ')
-            : match[index + 1],
-      ]),
+      pattern.names.map((name, index) => [name, match[index + 1]]),
     );
     const rendered = translate(pattern.key, {
       ...pattern.literalVariables,
@@ -74,4 +65,34 @@ export function translateInferenceText(
     return rendered === pattern.key ? text : rendered;
   }
   return text;
+}
+
+/** Attach provenance at the owning producer, never by inspecting host DTOs. */
+export function withInferencePresentation<T extends object>(
+  value: T,
+  field: keyof T & string,
+  render?: (translate: InferenceTranslate) => string,
+): T {
+  const text = String(value[field]);
+  const hints = (value as Presented)[presentation] ?? {};
+  Object.defineProperty(value, presentation, {
+    value: {
+      ...hints,
+      [field]: { text, render: render ?? ((t) => knownInferenceText(text, t)) },
+    },
+    enumerable: false,
+    configurable: true,
+  });
+  return value;
+}
+
+/** Unknown text, even equal to stock copy, stays literal without producer provenance. */
+export function translateInferenceText(
+  text: string,
+  translate?: InferenceTranslate,
+  owner?: object,
+  field = 'message',
+): string {
+  const hint = (owner as Presented | undefined)?.[presentation]?.[field];
+  return translate && hint?.text === text ? hint.render(translate) : text;
 }

@@ -6,6 +6,7 @@
  * stored list, then the host's `tenantTargetPolicy` hook).
  */
 import type { InferenceTier } from '@happyvertical/smrt-core';
+import { withInferencePresentation } from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
 import type {
   InferenceOverrideCollection,
@@ -76,6 +77,7 @@ export class InferenceOverrideAuthorizationError extends Error {
       `Inference override ${request.operation} denied for ${request.scopeType} scope`,
     );
     this.name = 'InferenceOverrideAuthorizationError';
+    withInferencePresentation(this, 'message');
   }
 }
 

@@ -1,7 +1,7 @@
 import { rankOpenAIModels, strongestModel } from '../engine-tiers.js';
 import {
   type InferenceTranslate,
-  translateInferenceText,
+  knownInferenceText,
 } from '../i18n/presentation.js';
 /**
  * "Sign in with ChatGPT" connection service (host-agnostic, Node-only).
@@ -150,7 +150,7 @@ export interface ChatGPTPlanConnection {
 export class ChatGPTSignedOutError extends Error {
   readonly code = 'chatgpt_signed_out';
   constructor(translate?: InferenceTranslate) {
-    super(translateInferenceText('Sign in with ChatGPT first.', translate));
+    super(knownInferenceText('Sign in with ChatGPT first.', translate));
     this.name = 'ChatGPTSignedOutError';
   }
 }
@@ -269,7 +269,7 @@ export function createChatGPTPlanConnection(
         // listener closes on its own timeout.
         begun.callback.catch(() => undefined);
         throw new Error(
-          translateInferenceText(
+          knownInferenceText(
             'The sign-in address was not on OpenAI.',
             options.translate,
           ),
@@ -323,7 +323,7 @@ export function createChatGPTPlanConnection(
               account: {
                 label:
                   session.email?.trim() ||
-                  translateInferenceText('ChatGPT account', options.translate),
+                  knownInferenceText('ChatGPT account', options.translate),
               },
             }
           : {}),
@@ -332,7 +332,7 @@ export function createChatGPTPlanConnection(
           ? {
               error: {
                 ...lastError,
-                message: translateInferenceText(
+                message: knownInferenceText(
                   lastError.message,
                   options.translate,
                 ),
@@ -348,7 +348,7 @@ export function createChatGPTPlanConnection(
       if (!mine.cancel)
         throw Object.assign(
           new Error(
-            translateInferenceText(
+            knownInferenceText(
               'This auth SDK cannot cancel a pending sign-in',
               options.translate,
             ),

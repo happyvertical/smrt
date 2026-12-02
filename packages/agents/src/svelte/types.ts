@@ -193,7 +193,12 @@ export function formatCronExpression(
     dayOfWeek === '*'
   ) {
     return translate
-      ? translate(M['agents.interface.cron_daily'], { hour: hour ?? '' })
+      ? translate(
+          Number(hour) === 1
+            ? M['agents.interface.cron_daily_one']
+            : M['agents.interface.cron_daily'],
+          { hour: hour ?? '' },
+        )
       : `Daily at ${hour}:00`;
   }
 

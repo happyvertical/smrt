@@ -1,6 +1,5 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { translateInferenceText } from '../../i18n/presentation.js';
 import { AUTO_TIER } from '../../tier-request.js';
 import { M } from '../i18n.js';
 import { tierLabel } from '../labels.js';
@@ -215,8 +214,8 @@ function localizedLevel(level: string | undefined): string {
 </script>
 
 <section class="smrt-inference-settings-panel__root" data-testid="inference-settings-panel" data-smrt-component="InferenceSettingsPanel">
-  {#if message}<p class="smrt-inference-settings-panel__flash" data-smrt-part="message" role="status">{translateInferenceText(message, t)}</p>{/if}
-  {#if error}<p class="smrt-inference-settings-panel__flash smrt-inference-settings-panel__flash-error" data-smrt-part="message" role="alert">{translateInferenceText(error, t)}</p>{/if}
+  {#if message}<p class="smrt-inference-settings-panel__flash" data-smrt-part="message" role="status">{message}</p>{/if}
+  {#if error}<p class="smrt-inference-settings-panel__flash smrt-inference-settings-panel__flash-error" data-smrt-part="message" role="alert">{error}</p>{/if}
 
   {#if showUsage}
     <div class="smrt-inference-settings-panel__tabs" data-smrt-part="list" role="tablist">

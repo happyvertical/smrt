@@ -1,6 +1,7 @@
 import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Authored Spanish interface messages; host and user text is never translated. */
 export const spanishMessages: readonly ApplicationMessage[] = [
+  { key: 'inference.interface.test_failed', locale: 'es', template: 'Fallido' },
   {
     key: 'inference.presentation.cancel_unavailable',
     locale: 'es',

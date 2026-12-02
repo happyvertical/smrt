@@ -2,6 +2,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { messageCatalog as agentCatalog } from '../../../../agents/src/i18n/catalog.js';
+import AgentRunHistory from '../../../../agents/src/svelte/components/AgentRunHistory.svelte';
 import AgentScheduleForm from '../../../../agents/src/svelte/components/AgentScheduleForm.svelte';
 import AgentSettingsForm from '../../../../agents/src/svelte/components/AgentSettingsForm.svelte';
 import ScheduleStatusBadge from '../../../../agents/src/svelte/components/ScheduleStatusBadge.svelte';
@@ -11,7 +12,9 @@ import { messageCatalog as personaCatalog } from '../../../../personas/src/i18n/
 import DirectiveReviewQueue from '../../../../personas/src/svelte/components/DirectiveReviewQueue.svelte';
 import { messageCatalog as promptCatalog } from '../../../../prompts/src/i18n/catalog.js';
 import PromptSettingsPanel from '../../../../prompts/src/svelte/components/PromptSettingsPanel.svelte';
+import { findFusionDefinitionIssues } from '../../config.js';
 import { messageCatalog as inferenceCatalog } from '../../i18n/catalog.js';
+import { withInferencePresentation } from '../../i18n/presentation.js';
 import { AUTO_TIER } from '../../tier-request.js';
 import Harness from './__tests__/LocalizationHarness.svelte';
 import InferenceAliasEditor from './InferenceAliasEditor.svelte';
@@ -201,6 +204,7 @@ describe('owned interface localization', () => {
     await Promise.resolve();
     await Promise.resolve();
     flushSync();
+    expect(defaults.target.textContent).toContain('Fallido:');
     expect(defaults.target.textContent).toContain(
       'No se pudo ejecutar la prueba.',
     );
@@ -239,7 +243,8 @@ describe('owned interface localization', () => {
       ],
       discoveredModels: [],
       busy: false,
-      onTestConnection: async () => ({ reachable: false, detail }),
+      onTestConnection: async () =>
+        withInferencePresentation({ reachable: false, detail }, 'detail'),
     });
     [...probe.target.querySelectorAll('button')]
       .find((b) => b.textContent?.includes('Test connection'))!
@@ -254,10 +259,11 @@ describe('owned interface localization', () => {
     );
     probe.switchLocale('en');
     expect(probe.target.textContent).toContain(detail);
-    const issue = {
-      path: 'fusions.user-choice',
-      message: 'fusions.user-choice must be an object with mode and seats',
-    };
+    const issue = findFusionDefinitionIssues(
+      null,
+      'fusions.user-choice',
+      undefined,
+    )[0];
     const view = render(InferenceFusionList, {
       fusions: [
         {
@@ -268,11 +274,16 @@ describe('owned interface localization', () => {
           issues: [
             issue,
             { path: 'user', message: 'User diagnostic {original}' },
-            {
-              path: 'fusions.user-choice.seats[0]',
-              message:
-                'fusions.user-choice.seats[0].target must be a tier name or a target ({ alias }, { candidates } or { provider, model })',
-            },
+            { path: 'unknown', message: 'Customer must be an object' },
+            { path: 'unknown', message: issue.message },
+            withInferencePresentation(
+              {
+                path: 'fusions.user-choice.seats[0]',
+                message:
+                  'fusions.user-choice.seats[0].target must be a tier name or a target ({ alias }, { candidates } or { provider, model })',
+              },
+              'message',
+            ),
           ],
         },
       ],
@@ -284,12 +295,62 @@ describe('owned interface localization', () => {
       'fusions.user-choice debe ser un objeto con mode y seats',
     );
     expect(view.target.textContent).toContain('User diagnostic {original}');
+    expect(view.target.textContent).toContain('Customer must be an object');
+    expect(view.target.textContent).toContain(issue.message);
     expect(view.target.textContent).toContain(
       '({ alias }, { candidates } o { provider, model })',
     );
     expect(issue.message).toBe(
       'fusions.user-choice must be an object with mode and seats',
     );
+  });
+  it('preserves unknown diagnostics and exact stock host messages across locale changes', async () => {
+    const raw = 'The test could not run.';
+    const view = render(InferenceAliasEditor, {
+      alias: {
+        name: 'raw',
+        source: 'app',
+        candidates: [{ provider: 'openai' }],
+      },
+      editable: false,
+      busy: false,
+      onTestCandidate: async () => ({ reachable: false, detail: raw }),
+    });
+    view.target.querySelector('button')!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    flushSync();
+    const panel = render(InferenceSettingsPanel, {
+      message: 'Saved.',
+      error: 'Ana is not signed in.',
+    });
+    for (const locale of ['es', 'en']) {
+      view.switchLocale(locale);
+      panel.switchLocale(locale);
+      expect(view.target.textContent).toContain(raw);
+      expect(view.target.textContent).toContain(
+        locale === 'es' ? 'Fallido:' : 'Failed:',
+      );
+      expect(panel.target.textContent).toContain('Saved.');
+      expect(panel.target.textContent).toContain('Ana is not signed in.');
+    }
+    const history = render(AgentRunHistory, {
+      history: [
+        {
+          id: 'run',
+          agentType: 'Test',
+          status: 'failed',
+          startedAt: null,
+          completedAt: null,
+          durationMs: null,
+        },
+      ],
+    });
+    history.switchLocale('es');
+    expect(history.target.textContent).toContain('Fallido');
+    expect(history.target.textContent).not.toContain('Fallidos');
+    history.switchLocale('en');
+    expect(history.target.textContent).toContain('Failed');
   });
   it('localizes status vocabularies and uses an explicit unknown fallback', () => {
     const job = render(JobStatusBadge, { status: 'running' }, 'es');
