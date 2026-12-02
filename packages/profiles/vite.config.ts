@@ -7,6 +7,5 @@ export default createPackageConfig('profiles', {
     {
       name: 'internal/oidc-provisioning',
       source: 'src/internal/oidc-provisioning.ts',
-    },
-  ],
+    }, 'i18n/catalogs'],
 });
