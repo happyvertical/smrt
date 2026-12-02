@@ -108,7 +108,9 @@ const currency = $derived.by(() => {
     ? value.trim().toUpperCase()
     : DEFAULT_SCREEN_CURRENCY;
 });
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const sourceError = $derived(screenSourceError(definition, policy));
 const heading = $derived(
   title ??

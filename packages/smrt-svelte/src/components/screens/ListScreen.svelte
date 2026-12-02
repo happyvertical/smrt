@@ -70,7 +70,9 @@ const screenI18n = useI18n();
 const { t } = screenI18n;
 const locale = $derived(localeProp ?? screenI18n.locale);
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const heading = $derived(title ?? titles.plural);
 const sourceError = $derived(screenSourceError(definition, policy));
 const idField = $derived(definition.idField ?? 'id');

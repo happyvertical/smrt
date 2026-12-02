@@ -109,18 +109,26 @@ $effect(() => {
   };
 });
 
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
 const referenceSources = $derived(
   references ?? createRecipeScreenReferences(definitions ?? {}),
 );
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const idField = $derived(definition.idField ?? 'id');
 const allowCreate = $derived(can.create !== false && !!source.create);
 const allowUpdate = $derived(can.update !== false && !!source.update);
 const allowDelete = $derived(can.delete !== false && !!source.delete);
 const relations = $derived(
-  definitions ? deriveScreenRelations(definitions, definition.objectRef) : [],
+  definitions
+    ? deriveScreenRelations(definitions, definition.objectRef, {
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
+      })
+    : [],
 );
 
 // Keep immutable transport identities so request-local presentation sidecars survive.

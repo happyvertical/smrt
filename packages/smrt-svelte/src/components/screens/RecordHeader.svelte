@@ -66,8 +66,11 @@ let {
   extraActions,
 }: Props = $props();
 
-const { t } = useI18n();
-const titles = $derived(screenTitles(definition));
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const hasMenu = $derived(Boolean(extraActions || ondelete));
 
 const referenceNames = useScreenReferenceLabels(() => ({

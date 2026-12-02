@@ -114,7 +114,9 @@ const locale = $derived(localeProp ?? screenI18n.locale);
 /** Desktop breakpoint: the edit form sits beside the header from here up. */
 const DESKTOP_QUERY = '(min-width: 48rem)';
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const idField = $derived(definition.idField ?? 'id');
 const recordId = $derived(
   record[idField] === undefined || record[idField] === null
@@ -155,7 +157,7 @@ const header = $derived(
         }
       : record,
     roles,
-    { title },
+    { title, translate: t, hasMessage: screenI18n.hasMessage },
   ),
 );
 const hasItems = $derived(relations.some((r) => r.kind === 'items'));

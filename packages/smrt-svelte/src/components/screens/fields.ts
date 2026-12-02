@@ -10,7 +10,11 @@
  * `basic` markers anywhere => everything basic; any marker => unmarked fields
  * advanced).
  */
-import { fieldLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
+import {
+  fieldLabelMessageKey,
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 import { screenReferenceTarget } from './references.js';
 import { deriveFieldRoles, type FieldRole } from './roles.js';
 import type {
@@ -92,28 +96,44 @@ export function singularScreenLabel(label: string): string {
   return label;
 }
 
-/** Singular and plural display names derived from the class name. */
-export function screenTitles(definition: ScreenCollectionDefinition): {
-  singular: string;
-  plural: string;
-} {
-  if (definition.label) {
-    return {
-      singular:
-        definition.singularLabel ?? singularScreenLabel(definition.label),
-      plural: definition.label,
-    };
-  }
-  const singular = humanizeFieldName(definition.className);
-  const last = singular.slice(-1);
-  const plural = /(s|x|z|ch|sh)$/i.test(singular)
-    ? `${singular}es`
-    : /[^aeiou]y$/i.test(singular)
-      ? `${singular.slice(0, -1)}ies`
+/** Literal captions win; known qualified stock captions use the current translator. */
+export function screenTitles(
+  definition: ScreenCollectionDefinition,
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
+): { singular: string; plural: string } {
+  const fallbackSingular = humanizeFieldName(definition.className);
+  const last = fallbackSingular.slice(-1);
+  const fallbackPlural = /(s|x|z|ch|sh)$/i.test(fallbackSingular)
+    ? `${fallbackSingular}es`
+    : /[^aeiou]y$/i.test(fallbackSingular)
+      ? `${fallbackSingular.slice(0, -1)}ies`
       : last === ''
-        ? singular
-        : `${singular}s`;
-  return { singular, plural };
+        ? fallbackSingular
+        : `${fallbackSingular}s`;
+  const localized = (key: string | undefined, fallback: string) =>
+    key && options.translate && options.hasMessage?.(key)
+      ? options.translate(key)
+      : fallback;
+  const literalPlural =
+    typeof definition.label === 'string' ? definition.label : undefined;
+  return {
+    singular:
+      typeof definition.singularLabel === 'string'
+        ? definition.singularLabel
+        : typeof literalPlural === 'string'
+          ? singularScreenLabel(literalPlural)
+          : localized(
+              modelLabelMessageKey(definition.objectRef),
+              fallbackSingular,
+            ),
+    plural:
+      typeof literalPlural === 'string'
+        ? definition.label!
+        : localized(
+            modelPluralLabelMessageKey(definition.objectRef),
+            fallbackPlural,
+          ),
+  };
 }
 
 /**

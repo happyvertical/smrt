@@ -12,7 +12,11 @@
  */
 import type { RecordListColumn } from '../overview/widgets/data.js';
 import { lineItemColumns, relatedColumns } from './columns.js';
-import { humanizeLabel, screenTitles } from './fields.js';
+import {
+  type DeriveScreenFieldsOptions,
+  humanizeLabel,
+  screenTitles,
+} from './fields.js';
 import { deriveFieldRoles, hasLineItemRoles } from './roles.js';
 import type {
   ScreenCollectionDefinition,
@@ -93,6 +97,7 @@ export function targetOf<
 export function deriveScreenRelations(
   definitions: Readonly<Record<string, ScreenCollectionDefinition>>,
   model: string,
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
 ): ScreenRelation[] {
   const self =
     Object.values(definitions).find((d) => d.objectRef === model) ??
@@ -109,7 +114,7 @@ export function deriveScreenRelations(
         targetOf(definitions, edge.relatedCollection)?.objectRef ===
           self.objectRef,
     );
-    const titles = screenTitles(child);
+    const titles = screenTitles(child, options);
     const roles = edges.length > 0 ? deriveFieldRoles(child) : {};
     const lineLike = hasLineItemRoles(roles);
     const list: ScreenRelation[] = edges.map((edge) => {
