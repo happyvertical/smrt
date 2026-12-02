@@ -27,9 +27,23 @@ describe('concrete field policy presentation defaults', () => {
       const field = fields.get(match[3]);
       if (!field) throw new Error(`Unknown field: ${objectRef}.${match[3]}`);
       if (match[4] === 'description') {
-        expect(field.description ?? field._meta?.description).toBe(source);
-        expect(field.descriptionKey ?? field._meta?.descriptionKey).toBe(key);
+        expect(field.description).toBe(source);
+        expect(field.descriptionKey).toBe(key);
       }
+    }
+  });
+  it('exposes inherited account help through the public concrete registry field', async () => {
+    for (const className of ['EmailAccount', 'SlackAccount']) {
+      const fields = await ObjectRegistry.getAllFields(
+        `@happyvertical/smrt-messages:${className}`,
+      );
+      const field = fields.get('channelType');
+      expect(field?.description).toBe(
+        fieldEnglishMessages['messages.fields.Account.channelType.description'],
+      );
+      expect(field?.descriptionKey).toBe(
+        'messages.fields.Account.channelType.description',
+      );
     }
   });
 });

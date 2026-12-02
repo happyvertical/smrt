@@ -27,8 +27,8 @@ describe('concrete field policy presentation defaults', () => {
       const field = fields.get(match[3]);
       if (!field) throw new Error(`Unknown field: ${objectRef}.${match[3]}`);
       if (match[4] === 'description') {
-        expect(field.description ?? field._meta?.description).toBe(source);
-        expect(field.descriptionKey ?? field._meta?.descriptionKey).toBe(key);
+        expect(field.description).toBe(source);
+        expect(field.descriptionKey).toBe(key);
       }
     }
   });
