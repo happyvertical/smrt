@@ -62,4 +62,8 @@ export const enumSpanishMessages = {
   'messages.fields.Whitelist.type.values.email.label': 'Correo electrónico',
   'messages.fields.Whitelist.type.values.domain.label': 'Dominio',
   'messages.fields.Whitelist.type.values.regex.label': 'Expresión regular',
+  'messages.fields.EmailAttachment.contentDisposition.values.attachment.label':
+    'Adjunto',
+  'messages.fields.EmailAttachment.contentDisposition.values.inline.label':
+    'En línea con el contenido',
 } as const;
