@@ -4466,6 +4466,9 @@ importers:
       '@happyvertical/smrt-app-cli':
         specifier: workspace:*
         version: link:../app-cli
+      '@happyvertical/smrt-chat':
+        specifier: workspace:*
+        version: link:../chat
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -4488,9 +4491,6 @@ importers:
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
-      '@happyvertical/smrt-chat':
-        specifier: workspace:*
-        version: link:../chat
       '@happyvertical/smrt-cli':
         specifier: workspace:*
         version: link:../cli
