@@ -95,6 +95,7 @@ export interface RecipeNavTarget {
 export function recipeNav(
   recipe: Recipe,
   t: PlannerTranslate = english,
+  hasMessage?: (key: string) => boolean,
 ): RecipeNavTarget[] {
   return recipe.nav.flatMap((entry) => {
     const found = getModelByQualifiedName(entry.model);
@@ -103,9 +104,14 @@ export function recipeNav(
           {
             label: entry.label,
             icon: entry.icon ?? FEATURE_ENTRY_ICON,
-            description: entryDescription(entry.description, found.model, t),
+            description: entryDescription(
+              entry.description,
+              found.model,
+              t,
+              hasMessage,
+            ),
             ...(entry.key ? { key: entry.key } : {}),
-            ...(entry.noun ? { noun: entry.noun } : {}),
+            ...(entry.noun !== undefined ? { noun: entry.noun } : {}),
             ...(entry.filter ? { filter: entry.filter } : {}),
             model: found.model,
             packageId: found.pkg.id,

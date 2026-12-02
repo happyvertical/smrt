@@ -1,4 +1,13 @@
 <script lang="ts">
+import {
+  modelDescriptionMessageKey,
+  modelLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
+import { presentModelLabel } from '../i18n/models.js';
+import {
+  presentPackageDescription,
+  presentPackageLabel,
+} from '../i18n/packages.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -44,7 +53,7 @@ import ThemeBridge from '../components/ThemeBridge.svelte';
 import { cookbookStore, SHELL_STORAGE_KEY } from '../cookbook/store.svelte.ts';
 import type { Cookbook } from '../cookbook/types.ts';
 import { provideDataSource, tryUseDataSource } from '../data/context.ts';
-import { humanize, navNoun, pluralize } from '../data/format.ts';
+import { humanize } from '../data/format.ts';
 import { createPlannerDataSource } from '../data/planner-source.ts';
 import { activeForms } from '../forms/active.ts';
 import { cookbookView } from '../library/view.svelte.ts';
@@ -154,6 +163,10 @@ const shellCatalog: ComponentProps<typeof CookbookApp>['catalog'] = $derived({
     pkg.models.map((model) => ({
       id: model.id,
       name: model.name,
+      labelKey: modelLabelMessageKey(model.id),
+      ...(model.description
+        ? { descriptionKey: modelDescriptionMessageKey(model.id) }
+        : {}),
       packageId: pkg.id,
       description: model.description,
       exposed: model.exposed,
@@ -207,6 +220,8 @@ const widgetContext = () => ({
   source,
   href: hashHref,
   entryIndex: sectionEntries,
+  locale: i18n.locale,
+  presentation: i18n,
 });
 // A reset (a cookbook applied, the app reset) swaps the rows underneath the
 // section page; remounting it reloads its widgets.
@@ -276,7 +291,7 @@ const scope = $derived.by(() => {
       modelRoute.view,
       recipeState.ids.flatMap((id) => {
         const recipe = recipes.find((r) => r.id === id);
-        return recipe ? recipeNav(recipe) : [];
+        return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
       }),
     )
   );
@@ -291,7 +306,7 @@ const entryWords = $derived.by(() => {
     modelRoute.view,
     recipeState.ids.flatMap((id) => {
       const recipe = recipes.find((r) => r.id === id);
-      return recipe ? recipeNav(recipe) : [];
+      return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
     }),
     cookbookStore.layout,
     humanize,
@@ -301,15 +316,17 @@ const entryWords = $derived.by(() => {
 // (`CookbookSectionPage` sets its own): set as the route changes, so the
 // previous page's title never lingers.
 const pageTitle = $derived.by(() => {
-  if (model) return entryWords.label ?? pluralize(humanize(model.name));
-  if (packageId) return humanize(packageId);
+  if (model)
+    return entryWords.label ?? presentModelLabel(model, i18n, undefined, true);
+  if (packageId) return presentPackageLabel(packageId, i18n);
   if (pathParts[0] === 'advanced-styles')
     return i18n.t(M['planner.copy.advanced_styles_692f0c']);
   if (pathParts[0] === 'ai') return 'AI models';
   return title;
 });
 const listNoun = $derived(
-  entryWords.label ? navNoun(entryWords.label, entryWords.noun) : undefined,
+  entryWords.noun ??
+    (model ? presentModelLabel(model, i18n).toLowerCase() : undefined),
 );
 // The planner's own pages (`#/configure/`, and any route no page above
 // claims) show the customization controls; the header marks them current.

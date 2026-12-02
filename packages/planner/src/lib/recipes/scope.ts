@@ -72,17 +72,14 @@ export function menuEntryWords(
   layout:
     | { items?: Record<string, { label?: string } | undefined> }
     | undefined,
-  humanize: (name: string) => string,
+  _humanize: (name: string) => string,
 ): { label?: string; heading?: string; noun?: string } {
   const entry = added.find((e) => e.model.id === model.id && e.key === view);
-  const label = layout?.items?.[itemId]?.label?.trim() || entry?.label;
-  if (!label) return {};
+  const label = layout?.items?.[itemId]?.label ?? entry?.label;
+  if (label === undefined) return {};
   return {
     label,
-    heading:
-      label.toLowerCase() === humanize(model.name).toLowerCase()
-        ? undefined
-        : label,
-    ...(entry?.noun ? { noun: entry.noun } : {}),
+    heading: label,
+    ...(entry?.noun !== undefined ? { noun: entry.noun } : {}),
   };
 }

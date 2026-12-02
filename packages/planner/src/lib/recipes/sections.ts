@@ -1,3 +1,6 @@
+import type { CatalogModel } from '../catalog/types.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
+import { presentModelDescription, presentModelLabel } from '../i18n/models.js';
 import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { Recipe, RecipeNavSection } from './types.ts';
 
@@ -106,18 +109,22 @@ export function navItemId(
  */
 export function entryDescription(
   own: string | undefined,
-  model: { description?: string; name: string },
+  model: Pick<
+    CatalogModel,
+    'description' | 'name' | 'descriptionKey' | 'labelKey'
+  > & { id?: string },
   t: PlannerTranslate = english,
+  hasMessage?: (key: string) => boolean,
 ): string {
+  const presentation = hasMessage ? { t, hasMessage } : undefined;
   return (
-    own?.trim() ||
-    model.description?.trim() ||
+    (own?.trim() ? own : own === '' ? '' : undefined) ??
+    presentModelDescription(model as CatalogModel, presentation)?.trim() ??
     t('planner.copy.your_model_records_all_in_one_place_815584', {
-      model: humanizeName(model.name),
+      model: presentModelLabel(
+        { ...model, id: model.id ?? '' },
+        presentation,
+      ).toLowerCase(),
     })
   );
-}
-
-function humanizeName(name: string): string {
-  return name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 }

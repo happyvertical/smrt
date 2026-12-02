@@ -24,6 +24,7 @@ import { useShellLayout } from '@happyvertical/smrt-svelte/workspace';
 import { onDestroy, untrack } from 'svelte';
 import { cookbookStore } from '../cookbook/store.svelte.ts';
 import { useDataSource } from '../data/context.ts';
+import { sectionOverview } from '../overviews/definitions.ts';
 import { createSectionOverview } from '../overviews/page.ts';
 import { overviewRegistry } from '../overviews/registry.ts';
 import { appHref } from '../planner/app.svelte.ts';
@@ -106,8 +107,10 @@ $effect(() => source.onReset?.(() => reloadAll()));
 onDestroy(() => controller.destroy());
 </script>
 
-{#snippet heading(_widget: OverviewWidget, title: string)}
-  <span class="smrt-section-overview__heading" data-smrt-part="header">{title}</span>
+{#snippet heading(widget: OverviewWidget, title: string)}
+  {@const overridden = Object.hasOwn(cookbookStore.overview(definition.id)?.changed?.[widget.id]?.options ?? {}, 'title')}
+  {@const authored = sectionOverview(definition.id, undefined, i18n)?.defaults.find(item => item.id === widget.id)?.options.title}
+  <span class="smrt-section-overview__heading" data-smrt-part="header">{!overridden && typeof authored === 'string' ? authored : title}</span>
 {/snippet}
 
 <!-- Drawn once its widgets' components resolve, so a recipe widget never

@@ -50,7 +50,11 @@ import { EPOCH, isMoneyField } from '../data/fakes.ts';
 import { humanize, labelKey } from '../data/format.ts';
 import { recordLabel, relationLabels } from '../data/labels.ts';
 import type { DataSource, ModelRecord } from '../data/source.ts';
-import type { PlannerFieldTranslator } from '../i18n/fields.js';
+import {
+  type PlannerFieldTranslator,
+  presentFieldLabel,
+  presentViewField,
+} from '../i18n/fields.js';
 import { filteredListPath, modelPath, recordPath } from '../planner/routes.ts';
 import { recipes } from '../recipes/index.ts';
 import { isPlumbing } from '../recipes/plumbing.ts';
@@ -273,8 +277,9 @@ function recordColumns(
   roles: ScreenFieldRoles,
   option: unknown,
   parentField: string | undefined,
+  presentation?: PlannerFieldTranslator,
 ): RecordListColumn[] {
-  const definition = screenDefinition(model);
+  const definition = screenDefinition(model, presentation);
   const exclude = parentField ? [parentField] : [];
   const explicit = parseColumnsOption(option);
   const defaults = explicit.length
@@ -286,6 +291,11 @@ function recordColumns(
             (field) =>
               !exclude.includes(field.name) &&
               !isDiscriminatorField(model, field),
+          )
+          .map((field) =>
+            presentation
+              ? presentViewField(field, model.id, presentation)
+              : field,
           ),
       )
         // The widget cells carry catalog fields, not model-list calculations.
@@ -310,9 +320,11 @@ function recordColumns(
       key,
       label:
         label ??
-        (REF_TYPES.has(field.type)
-          ? humanize(key.replace(/Id$/, ''))
-          : humanize(key)),
+        (presentation
+          ? presentFieldLabel(field, model.id, presentation)
+          : REF_TYPES.has(field.type)
+            ? humanize(key.replace(/Id$/, ''))
+            : humanize(key)),
       ...(role ? { role } : {}),
     };
   });
@@ -390,7 +402,13 @@ async function loadRecords(
     }
   }
   const roles = deriveFieldRoles(screenDefinition(model));
-  const columns = recordColumns(model, roles, options.columns, parent?.field);
+  const columns = recordColumns(
+    model,
+    roles,
+    options.columns,
+    parent?.field,
+    (ctx as WidgetLoadContext & Partial<PlannerWidgetContext>).presentation,
+  );
   const limit = numeric(options.limit) ? options.limit : 5;
   const shown = rows.slice(0, limit);
   const refFields = model.fields.filter(

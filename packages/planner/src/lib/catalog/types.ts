@@ -110,6 +110,10 @@ export interface CatalogMethod {
 }
 
 export interface CatalogModel {
+  /** Creation-only presentation hints from the qualified package manifest. */
+  labelKey?: string;
+  pluralLabelKey?: string;
+  descriptionKey?: string;
   /** `@scope/pkg:Class` qualified name. */
   id: string;
   /** Class name, e.g. `Product`. */
@@ -145,6 +149,9 @@ export interface CatalogModel {
 }
 
 export interface CatalogPackage {
+  /** Presentation hints from original npm package metadata, never display-text matching. */
+  labelKey?: string;
+  descriptionKey?: string;
   /** Short name used in URLs and the selection, e.g. `products`. */
   id: string;
   /** Full npm name, e.g. `@happyvertical/smrt-products`. */

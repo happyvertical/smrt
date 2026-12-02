@@ -22,7 +22,7 @@ import {
   useShellLayout,
 } from '@happyvertical/smrt-svelte/workspace';
 import { page } from '$app/state';
-import { navNoun } from '../data/format.ts';
+import { presentModelLabel } from '../i18n/models.js';
 import { requestCreate } from '../planner/create.ts';
 import { recipesById as authoredRecipesById } from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
@@ -57,7 +57,9 @@ const index = $derived(entryIndex(added, recipeState.features));
 
 const newNoun = (entry: ShellSectionMenuEntry) => {
   const target = index.get(entry.id);
-  return target ? navNoun(entry.label, target.noun) : undefined;
+  return target
+    ? (target.noun ?? presentModelLabel(target.model, i18n).toLowerCase())
+    : undefined;
 };
 
 function startNew(entry: ShellSectionMenuEntry) {

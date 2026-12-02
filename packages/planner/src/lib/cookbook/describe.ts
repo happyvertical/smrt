@@ -3,9 +3,16 @@ import {
   getThemeName,
   isValidPreset,
 } from '@happyvertical/smrt-ui/themes/presets';
+import { getModelByQualifiedName } from '../catalog/index.ts';
 import { humanize } from '../data/format.ts';
+import {
+  type PlannerFieldTranslator,
+  presentFieldLabel,
+} from '../i18n/fields.js';
+import { presentModelLabel } from '../i18n/models.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { english, type PlannerTranslate } from '../i18n/translate.js';
+import { detailOverviewModel } from '../overviews/definitions.ts';
 import { FEATURE_SECTION } from '../recipes/features.ts';
 import { buildNavSections, recipes, recipesById } from '../recipes/index.ts';
 import type { FieldPolicyRow } from '../recipes/policy.ts';
@@ -71,17 +78,33 @@ const plural = (
   );
 
 /** The last segment of a qualified model name, humanized: `@scope/pkg:StockLevel` -> `Stock level`. */
-export function modelLabel(qualified: string): string {
+export function modelLabel(
+  qualified: string,
+  presentation?: PlannerFieldTranslator,
+): string {
+  const model = getModelByQualifiedName(qualified)?.model;
+  if (model) return presentModelLabel(model, presentation);
   return humanize(qualified.slice(qualified.lastIndexOf(':') + 1));
 }
 
 /** Saved options grouped by model: `Customer: payment terms, currency`. */
-export function describeOptions(policies: readonly FieldPolicyRow[]): string[] {
+export function describeOptions(
+  policies: readonly FieldPolicyRow[],
+  presentation?: PlannerFieldTranslator,
+): string[] {
   const byModel = new Map<string, string[]>();
   for (const row of policies) {
-    const model = modelLabel(row.objectRef);
+    const model = modelLabel(row.objectRef, presentation);
     const fields = byModel.get(model) ?? [];
-    const field = humanize(row.fieldName).toLowerCase();
+    const schema = getModelByQualifiedName(row.objectRef)?.model.fields.find(
+      (field) => field.name === row.fieldName,
+    );
+    const field = (
+      row.label ??
+      (schema && presentation
+        ? presentFieldLabel(schema, row.objectRef, presentation)
+        : humanize(row.fieldName))
+    ).toLowerCase();
     if (!fields.includes(field)) fields.push(field);
     byModel.set(model, fields);
   }
@@ -217,6 +240,7 @@ export function pageLabel(
   id: string,
   layout?: ShellLayout,
   t: PlannerTranslate = english,
+  hasMessage?: (key: string) => boolean,
 ): string {
   if (id === `section:${FEATURE_SECTION.id}`)
     return t('planner.copy.more_d47d7c');
@@ -237,8 +261,14 @@ export function pageLabel(
     );
   }
   if (id.startsWith('detail:')) {
-    const model = id.slice(id.lastIndexOf('.') + 1);
-    return t('planner.copy.model_record_854ef3', { model: humanize(model) });
+    const found = detailOverviewModel(id);
+    const model = found
+      ? presentModelLabel(
+          found.model,
+          hasMessage ? { t, hasMessage } : undefined,
+        )
+      : humanize(id.slice(id.lastIndexOf('.') + 1));
+    return t('planner.copy.model_record_854ef3', { model });
   }
   return humanize(id);
 }
@@ -248,7 +278,9 @@ export function describeCookbook(
   cookbook: Cookbook,
   t: PlannerTranslate = english,
   locale?: string,
+  hasMessage?: (key: string) => boolean,
 ): SummaryLine[] {
+  const presentation = hasMessage ? { t, hasMessage } : undefined;
   const lines: SummaryLine[] = [];
   if (cookbook.recipes.length) {
     lines.push({
@@ -266,14 +298,14 @@ export function describeCookbook(
     lines.push({
       id: 'features',
       label: plural(cookbook.features.length, 'feature', t, locale),
-      chips: cookbook.features.map(modelLabel),
+      chips: cookbook.features.map((id) => modelLabel(id, presentation)),
     });
   }
   if (cookbook.policies.length) {
     lines.push({
       id: 'options',
       label: plural(cookbook.policies.length, 'saved option', t, locale),
-      chips: describeOptions(cookbook.policies),
+      chips: describeOptions(cookbook.policies, presentation),
     });
   }
   const narrowed = Object.entries(cookbook.exposure ?? {}).filter(
@@ -284,7 +316,8 @@ export function describeCookbook(
       id: 'exposure',
       label: t('planner.copy.surfaces_switched_off_10b7be'),
       chips: narrowed.map(
-        ([model, surfaces]) => `${modelLabel(model)}: ${surfaces.join(', ')}`,
+        ([model, surfaces]) =>
+          `${modelLabel(model, presentation)}: ${surfaces.join(', ')}`,
       ),
     });
   }
@@ -311,7 +344,7 @@ export function describeCookbook(
     lines.push({
       id: 'pages',
       label: plural(pages.length, 'customised page', t, locale),
-      chips: pages.map((id) => pageLabel(id, cookbook.layout, t)),
+      chips: pages.map((id) => pageLabel(id, cookbook.layout, t, hasMessage)),
     });
   }
   return lines;

@@ -34,8 +34,6 @@ import {
   createNoun,
   fieldLabel,
   formatValue,
-  humanize,
-  pluralize,
   recordCount,
 } from '../data/format.ts';
 import { relationLabels, resolveRelated, shortId } from '../data/labels.ts';
@@ -47,6 +45,7 @@ import {
 import { focusFirstInvalid } from '../fields/invalid.ts';
 import { type ActiveForm, isFieldMap } from '../forms/active.ts';
 import { presentViewField } from '../i18n/fields.js';
+import { presentModelLabel } from '../i18n/models.js';
 import { appHref } from '../planner/app.svelte.ts';
 import { takeCreate } from '../planner/create.ts';
 import { modelPath, recordPath } from '../planner/routes.ts';
@@ -129,8 +128,8 @@ const totalFields = $derived(
       (TOTAL_FIELDS as readonly string[]).includes(f.name),
   ),
 );
-const newNoun = $derived(noun ?? humanize(model.name).toLowerCase());
-const heading = $derived(title ?? pluralize(humanize(model.name)));
+const newNoun = $derived(noun ?? presentModelLabel(model, i18n).toLowerCase());
+const heading = $derived(presentModelLabel(model, i18n, title, true));
 const packageId = $derived(getModelByQualifiedName(model.id)?.pkg.id ?? '');
 /** A row opens its record page (smrt#3718 record view). */
 const viewHref = (row: ModelRecord) =>
@@ -430,6 +429,7 @@ async function remove(row: ModelRecord) {
           fields={child.fields}
           fk={child.fk}
           title={child.title}
+          noun={child.noun}
           parentId={editing}
           onchanged={refreshDerived}
         />

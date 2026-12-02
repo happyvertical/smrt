@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  presentPackageDescription,
+  presentPackageLabel,
+} from '../i18n/packages.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import type { PlannerDisplayMessage } from '../i18n/stock.js';
 import { M } from '../i18n/strings.js';
@@ -37,7 +41,7 @@ import { recipeState } from '../recipes/state.svelte.ts';
 const DATABASE =
   'M12 3C7.58 3 4 4.79 4 7v10c0 2.21 3.59 4 8 4s8-1.79 8-4V7c0-2.21-3.58-4-8-4zm6 14c0 .5-2.13 2-6 2s-6-1.5-6-2v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V17zm0-4.55c-1.3.95-3.58 1.55-6 1.55s-4.7-.6-6-1.55V9.64c1.47.83 3.61 1.36 6 1.36s4.53-.53 6-1.36v2.81zM12 9C8.13 9 6 7.5 6 7s2.13-2 6-2 6 1.5 6 2-2.13 2-6 2z';
 
-const all = $derived(featureEntries(catalog, recipes));
+const all = $derived(featureEntries(catalog, recipes, i18n));
 
 let query = $state('');
 let packageId = $state<string | null>(null);
@@ -102,7 +106,7 @@ function toggle(entry: FeatureEntry, on: boolean) {
           pressed={active === id}
           onclick={() => (packageId = active === id ? null : id)}
         >
-          {humanize(id)}
+          {presentPackageLabel(id, i18n)}
         </ToggleButton>
       {/each}
     </div>
@@ -134,7 +138,7 @@ function toggle(entry: FeatureEntry, on: boolean) {
               <a href={appHref(`/packages/${entry.packageId}/`)}>{entry.label}</a>
               {#if entry.plumbing}<span class="smrt-record-features__tag" data-smrt-part="badge">{i18n.t(M["planner.copy.plumbing_864b24"])}</span>{/if}
             </span>
-            <span class="smrt-record-features__meta" data-smrt-part="meta">{featureSummary(entry, i18n.t, i18n.locale)}</span>
+            <span class="smrt-record-features__meta" data-smrt-part="meta">{featureSummary(entry, i18n.t, i18n.locale, i18n.hasMessage)}</span>
             {#if entry.includes.length}
               <span class="smrt-record-features__includes" data-smrt-part="meta">+ {entry.includes.join(', ')}</span>
             {/if}

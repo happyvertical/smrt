@@ -5,6 +5,7 @@ import {
   translatePlannerStock,
 } from './stock.js';
 import './strings.js';
+import './strings.captions.js';
 import './strings.receipts.js';
 
 /** The host's reactive request-local store, plus fixed planner metadata. */

@@ -123,7 +123,9 @@ const libraryName = $derived(
 );
 
 const current = $derived(cookbookStore.snapshot());
-const summary = $derived(describeCookbook(current, i18n.t, i18n.locale));
+const summary = $derived(
+  describeCookbook(current, i18n.t, i18n.locale, i18n.hasMessage),
+);
 const fileName = $derived(exportFileName(current.name ?? libraryName));
 const fileSize = $derived(
   formatSize(exportFileSize(current), i18n.locale, i18n.t),

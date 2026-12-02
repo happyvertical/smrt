@@ -1,4 +1,5 @@
 <script lang="ts">
+import { presentModelLabel } from '../i18n/models.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
@@ -27,7 +28,7 @@ const exposed = $derived(models.filter((m) => m.exposed));
 
   {#each exposed as model (model.id)}
     <article>
-      <h3>{model.name}</h3>
+      <h3>{presentModelLabel(model, i18n)}</h3>
       <div class="smrt-connect-tools__grid" data-smrt-part="grid">
         <div>
           <h4>{i18n.t(M["planner.copy.rest_routes_66054d"])} <span>{model.rest.length}</span></h4>

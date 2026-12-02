@@ -99,9 +99,9 @@ const added = $derived(
   }),
 );
 const index = $derived(entryIndex(added, recipeState.features));
-const overview = $derived(sectionOverview(sectionId));
+const overview = $derived(sectionOverview(sectionId, undefined, i18n));
 // The option editor offers the app's models: the added recipes' and features'.
-const models = $derived(overviewModelChoices(added, index));
+const models = $derived(overviewModelChoices(added, index, i18n));
 
 let counts = $state(new Map<string, number>());
 let generation = 0;

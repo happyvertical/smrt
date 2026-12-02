@@ -1,4 +1,5 @@
 <script lang="ts">
+import { presentChildCaptions, presentModelLabel } from '../i18n/models.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -51,7 +52,7 @@ import {
 } from '../data/derived.ts';
 import { recordHeading } from '../data/display.ts';
 import type { ModelRecord } from '../data/fakes.ts';
-import { humanize, labelKey, pluralize } from '../data/format.ts';
+import { humanize, labelKey } from '../data/format.ts';
 import {
   isProfileLabelled,
   recordLabel,
@@ -73,7 +74,7 @@ import {
   recipes as authoredRecipes,
   recipesById as authoredRecipesById,
 } from '../recipes/index.ts';
-import { childLinks, childTitle, lineageNames } from '../recipes/plumbing.ts';
+import { childLinks } from '../recipes/plumbing.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { screenDefinition, screenPolicy } from '../screens/definition.ts';
 import { appModels, screenRelations } from '../screens/relations.ts';
@@ -136,21 +137,20 @@ const added = $derived(
 );
 const inApp = $derived(appModels(added, recipeState.features));
 const relations = $derived(
-  catalogModel ? screenRelations(catalog, catalogModel.id, inApp) : [],
+  catalogModel ? screenRelations(catalog, catalogModel.id, inApp, i18n) : [],
 );
 const overviewId = $derived(detailOverviewId(packageId, modelName));
-const overview = $derived(detailOverviewFor(overviewId, inApp));
+const overview = $derived(detailOverviewFor(overviewId, inApp, i18n));
 // Line items and other dependent records are edited under their parent.
 const childTables = $derived.by(() => {
   if (!catalogModel) return [];
-  const parentNames = lineageNames(catalog, catalogModel.id);
   return childLinks(catalog, recipes, catalogModel.id).map((link) => {
     const view = recipeState.apply(link.model);
     return {
       model: view.model,
       fields: view.fields,
       fk: link.fk,
-      title: childTitle(link.model.name, parentNames),
+      ...presentChildCaptions(catalog, link.model, catalogModel.id, i18n),
     };
   });
 });
@@ -234,7 +234,14 @@ $effect(() => {
 $effect(() => source.onReset?.(() => void load()));
 
 const listPath = $derived(modelPath(packageId, modelName));
-const backLabel = $derived(pluralize(humanize(modelName)));
+const backLabel = $derived(
+  presentModelLabel(
+    catalogModel ?? { id: '', name: modelName },
+    i18n,
+    undefined,
+    true,
+  ),
+);
 
 /** The target model of a reference field, through the relations. */
 function targetOf(field: ScreenField): ScreenRelation | undefined {
@@ -346,6 +353,7 @@ const widgetContext = $derived({
       fields={child.fields}
       fk={child.fk}
       title={child.title}
+      noun={child.noun}
       parentId={recordId}
       onchanged={refreshDerived}
     />

@@ -40,6 +40,7 @@ import {
 } from '../data/list-sort.ts';
 import { focusFirstInvalid } from '../fields/invalid.ts';
 import { presentViewField } from '../i18n/fields.js';
+import { presentModelLabel } from '../i18n/models.js';
 import type { ViewField } from '../recipes/policy.ts';
 import '../styles/planner-lists.css';
 import FieldInput from './FieldInput.svelte';
@@ -51,6 +52,7 @@ interface ChildRecordsProps {
   fk: string;
   parentId: string;
   title: string;
+  noun?: string;
   /** Called after a row is added, changed or removed (the parent's totals moved). */
   onchanged?: () => void;
 }
@@ -61,6 +63,7 @@ let {
   fk,
   parentId,
   title,
+  noun,
   onchanged,
 }: ChildRecordsProps = $props();
 
@@ -216,7 +219,7 @@ async function remove(row: ModelRecord) {
       <p class="smrt-child-records__error" data-smrt-part="error" role="alert" data-remove-error>{i18n.message(removeError)}</p>
     {/if}
     <button type="button" class="smrt-child-records__secondary" data-smrt-part="action" onclick={startCreate}>
-      {i18n.t(M["planner.copy.add_9fd728"])} {title.toLowerCase().replace(/s$/, '')}
+      {i18n.t(M["planner.copy.add_9fd728"])} {noun ?? presentModelLabel(model, i18n).toLowerCase()}
     </button>
   </header>
 

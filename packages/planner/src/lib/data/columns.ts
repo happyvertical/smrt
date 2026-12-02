@@ -230,6 +230,7 @@ export interface ChildTable {
   /** The child's field holding the parent record's id. */
   fk: string;
   title: string;
+  noun?: string;
 }
 
 export function columnLabel(

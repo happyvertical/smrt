@@ -1,4 +1,10 @@
-import { enumValueLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
+import {
+  enumValueLabelMessageKey,
+  modelDescriptionMessageKey,
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
+import { packageCaptionMessageKey } from '../../i18n/package-keys.ts';
 import type { Recipe } from '../../recipes/types.ts';
 import type {
   CatalogField,
@@ -474,6 +480,20 @@ export function extractPackage(raw: RawPackage): CatalogPackage {
     }
 
     return {
+      ...(manifest.packageName === packageName &&
+      model.qualifiedName.startsWith(`${packageName}:`)
+        ? {
+            labelKey: modelLabelMessageKey(model.qualifiedName),
+            pluralLabelKey: modelPluralLabelMessageKey(model.qualifiedName),
+            ...(model.description?.trim()
+              ? {
+                  descriptionKey: modelDescriptionMessageKey(
+                    model.qualifiedName,
+                  ),
+                }
+              : {}),
+          }
+        : {}),
       id: model.qualifiedName,
       name: model.className,
       collection: model.collection,
@@ -497,6 +517,14 @@ export function extractPackage(raw: RawPackage): CatalogPackage {
   models.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   return {
+    ...(manifest.packageName === packageName
+      ? {
+          labelKey: packageCaptionMessageKey(packageName),
+          ...(raw.description
+            ? { descriptionKey: packageCaptionMessageKey(packageName, true) }
+            : {}),
+        }
+      : {}),
     id: packageId(packageName),
     packageName,
     version: raw.version,

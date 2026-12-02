@@ -1,4 +1,6 @@
 <script lang="ts">
+import { presentChildCaptions, presentModelLabel } from '../i18n/models.js';
+import { presentPackageLabel } from '../i18n/packages.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -14,7 +16,6 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { catalog, getModel } from '../catalog/index.ts';
 import { cookbookStore } from '../cookbook/store.svelte.ts';
-import { humanize, navNoun, pluralize } from '../data/format.ts';
 import { activeForms } from '../forms/active.ts';
 import { PRODUCT } from '../forms/stock.ts';
 import { appHref } from '../planner/app.svelte.ts';
@@ -29,12 +30,7 @@ import {
   recipeNav,
   sectionId,
 } from '../recipes/index.ts';
-import {
-  childLinks,
-  childTitle,
-  hasNavPage,
-  lineageNames,
-} from '../recipes/plumbing.ts';
+import { childLinks, hasNavPage } from '../recipes/plumbing.ts';
 import { pageScope, scopePreset } from '../recipes/scope.ts';
 import { navSectionOf } from '../recipes/sections.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
@@ -120,19 +116,19 @@ const navCrumb = $derived.by((): Crumb | undefined => {
     const renamed =
       cookbookStore.layout?.sections?.[`section:${FEATURE_SECTION.id}`]?.label;
     return {
-      section: renamed || i18n.t(M['planner.copy.more_d47d7c']),
-      label: humanize(catalogModel.name),
+      section: renamed ?? i18n.t(M['planner.copy.more_d47d7c']),
+      label: presentModelLabel(catalogModel, i18n),
       sectionId: `section:${FEATURE_SECTION.id}`,
     };
   }
   const section = navSectionOf(recipe);
-  const entry = recipeNav(recipe, i18n.t).find(
+  const entry = recipeNav(recipe, i18n.t, i18n.hasMessage).find(
     (e) => e.model.id === catalogModel.id && e.key === view,
   );
   const renamed =
     cookbookStore.layout?.sections?.[`section:${section.id}`]?.label;
   return {
-    section: renamed || section.label,
+    section: renamed ?? section.label,
     label: entry?.label ?? catalogModel.name,
     sectionId: `section:${section.id}`,
   };
@@ -141,14 +137,8 @@ const navCrumb = $derived.by((): Crumb | undefined => {
 /** "Section / Entry" shows the section as a link; one name when both match. */
 const sameName = (crumb: Crumb) =>
   crumb.section.trim().toLowerCase() === crumb.label.trim().toLowerCase();
-// The list heading: the menu entry's label unless it is only the model's name.
-const listTitle = $derived(
-  navCrumb &&
-    catalogModel &&
-    navCrumb.label.toLowerCase() !== humanize(catalogModel.name).toLowerCase()
-    ? navCrumb.label
-    : undefined,
-);
+// An explicit navigation label owns the list heading.
+const listTitle = $derived(navCrumb?.label);
 
 // An open saved report's title (PlannerReports binds it).
 let recordTitle = $state<string | undefined>();
@@ -166,22 +156,34 @@ const pageTitle = $derived.by(() => {
   // Before the cookbook loads (the prerendered page) the recipe's own menu
   // label still names it: "Saved reports", never "Runtime reports".
   const declared = recipesWithModel
-    .flatMap((r) => recipeNav(r, i18n.t))
+    .flatMap((r) => recipeNav(r, i18n.t, i18n.hasMessage))
     .find((e) => e.model.id === catalogModel?.id && !e.key)?.label;
-  const entry = navCrumb?.label ?? declared ?? pluralize(humanize(modelName));
+  const entry =
+    navCrumb?.label ??
+    declared ??
+    presentModelLabel(
+      catalogModel ?? { id: '', name: modelName },
+      i18n,
+      undefined,
+      true,
+    );
   if (recordId) {
-    return `${reportCrumb ?? `${humanize(modelName)} record`} · ${entry}`;
+    return `${reportCrumb ?? i18n.t('planner.copy.model_record_854ef3', { model: presentModelLabel(catalogModel ?? { id: '', name: modelName }, i18n) })} · ${entry}`;
   }
-  return `${entry} · ${navCrumb?.section ?? humanize(packageId)}`;
+  return `${entry} · ${navCrumb?.section ?? presentPackageLabel(packageId, i18n)}`;
 });
 
 // What New creates, from the menu entry: "Sales Orders" -> "sales order".
 // An entry can declare its own noun ("Stock levels" -> "stock entry").
 const declaredNoun = $derived(
   recipesWithModel
-    .flatMap((r) => recipeNav(r, i18n.t))
-    .find((e) => e.model.id === catalogModel?.id && e.key === view && e.noun)
-    ?.noun,
+    .flatMap((r) => recipeNav(r, i18n.t, i18n.hasMessage))
+    .find(
+      (e) =>
+        e.model.id === catalogModel?.id &&
+        e.key === view &&
+        e.noun !== undefined,
+    )?.noun,
 );
 // A filtered entry lists only its rows; the plain entry gives them up. A
 // record's "View all" (`?<fk>=<id>`) narrows the list to that record's rows
@@ -193,7 +195,7 @@ const navScope = $derived(
         view,
         recipeState.ids.flatMap((id) => {
           const recipe = recipes.find((r) => r.id === id);
-          return recipe ? recipeNav(recipe, i18n.t) : [];
+          return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
         }),
       )
     : undefined,
@@ -206,7 +208,10 @@ const queryScope = $derived(
 const scope = $derived(queryScope ?? navScope);
 const preset = $derived(scopePreset(scope));
 const noun = $derived(
-  navCrumb ? navNoun(navCrumb.label, declaredNoun) : undefined,
+  declaredNoun ??
+    (catalogModel
+      ? presentModelLabel(catalogModel, i18n).toLowerCase()
+      : undefined),
 );
 
 // Anchored to this model's fields in the recipe whose Help covers it, when
@@ -235,14 +240,13 @@ const helpAnchor = $derived.by(() => {
 // view, filtered to it; they have no list page of their own.
 const childTables = $derived.by(() => {
   if (!catalogModel) return [];
-  const parentNames = lineageNames(catalog, catalogModel.id);
   return childLinks(catalog, recipes, catalogModel.id).map((link) => {
     const view = recipeState.apply(link.model);
     return {
       model: view.model,
       fields: view.fields,
       fk: link.fk,
-      title: childTitle(link.model.name, parentNames),
+      ...presentChildCaptions(catalog, link.model, catalogModel.id, i18n),
     };
   });
 });
@@ -254,7 +258,7 @@ const embeddedIn = $derived.by(() => {
   if (recipeState.hasFeature(catalogModel.id)) return [];
   if (!recipesWithModel.length) return [];
   return recipes.flatMap((recipe) =>
-    recipeNav(recipe, i18n.t).filter((entry) =>
+    recipeNav(recipe, i18n.t, i18n.hasMessage).filter((entry) =>
       childLinks(catalog, [recipe], entry.model.id).some(
         (link) => link.model.id === catalogModel.id,
       ),
@@ -311,7 +315,7 @@ const inApp = $derived(
       {/key}
     {:else if embeddedIn.length}
       <p>
-        {humanize(model.name)} {i18n.t(M["planner.copy.records_live_inside_their_parent_record_open_one_of_1a6f51"])}
+        {presentModelLabel(model, i18n)} {i18n.t(M["planner.copy.records_live_inside_their_parent_record_open_one_of_1a6f51"])}
         {#each embeddedIn as entry, i (entry.model.id)}
           {i ? ', ' : ''}<a href={appHref(navPath(entry))}>{entry.label}</a>
         {/each}
