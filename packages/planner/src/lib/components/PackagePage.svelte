@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  presentPackageDescription,
+  presentPackageLabel,
+} from '../i18n/packages.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
@@ -9,7 +13,7 @@ const i18n = usePlannerI18n();
 // `#/packages/<id>/` both render this, so a feature's package link resolves
 // in either.
 import { exposedModels, getPackage } from '../catalog/index.ts';
-import { humanize } from '../data/format.ts';
+import { presentModelLabel } from '../i18n/models.js';
 import { appHref } from '../planner/app.svelte.ts';
 import ConnectTools from './ConnectTools.svelte';
 
@@ -28,15 +32,15 @@ const pkg = $derived(getPackage(id));
 {#if pkg}
   <main data-smrt-component="PackagePage">
     <header>
-      <h1>{humanize(pkg.id)}</h1>
+      <h1>{presentPackageLabel(pkg.id, i18n)}</h1>
       <p class="smrt-package-page__meta" data-smrt-part="meta"><code>{pkg.packageName}@{pkg.version}</code></p>
-      <p>{pkg.description}</p>
+      <p>{presentPackageDescription(pkg, i18n)}</p>
       {#if pkg.dependencies.length}
         <p class="smrt-package-page__meta" data-smrt-part="meta">
           {i18n.t(M["planner.copy.needs_771ff6"])}
           {#each pkg.dependencies as dependency, i (dependency)}
             {#if i > 0},
-            {/if}<a href={appHref(`/packages/${dependency}/`)}>{humanize(dependency)}</a>
+            {/if}<a href={appHref(`/packages/${dependency}/`)}>{presentPackageLabel(dependency, i18n)}</a>
           {/each}
         </p>
       {/if}
@@ -47,7 +51,7 @@ const pkg = $derived(getPackage(id));
       <ul>
         {#each exposedModels(pkg) as model (model.id)}
           <li>
-            <a href={appHref(`/m/${pkg.id}/${model.name}/`)}>{model.name}</a>
+            <a href={appHref(`/m/${pkg.id}/${model.name}/`)}>{presentModelLabel(model, i18n)}</a>
             <span class="smrt-package-page__meta" data-smrt-part="meta">{model.fields.filter((f) => !f.system).length} {i18n.t(M["planner.copy.fields_bfe5d6"])}</span>
           </li>
         {/each}

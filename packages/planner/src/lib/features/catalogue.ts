@@ -1,5 +1,7 @@
 import type { CatalogPackage } from '../catalog/types.ts';
 import { humanize } from '../data/format.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
+import { presentPackageLabel } from '../i18n/packages.js';
 import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { withRequirements } from '../recipes/resolve.ts';
 import type {
@@ -220,7 +222,11 @@ export function featureGets(
  * The browse group of a recipe: its declared `group`, else its package (so a
  * feature that declares no group is still found next to its siblings).
  */
-export function groupOf(recipe: Recipe, packageId: string): FeatureGroup {
+export function groupOf(
+  recipe: Recipe,
+  packageId: string,
+  presentation?: PlannerFieldTranslator,
+): FeatureGroup {
   if (recipe.group) {
     return {
       id: `group:${recipe.group.id}`,
@@ -228,7 +234,10 @@ export function groupOf(recipe: Recipe, packageId: string): FeatureGroup {
       ...(recipe.group.summary ? { summary: recipe.group.summary } : {}),
     };
   }
-  return { id: `package:${packageId}`, label: humanize(packageId) };
+  return {
+    id: `package:${packageId}`,
+    label: presentPackageLabel(packageId, presentation),
+  };
 }
 
 /**
@@ -241,6 +250,7 @@ export function buildFeatureCards(
   packages: readonly CatalogPackage[],
   t: PlannerTranslate = english,
   locale?: string,
+  hasMessage?: (key: string) => boolean,
 ): FeatureCard[] {
   const declaredBy = new Map<string, CatalogPackage>();
   for (const pkg of packages) {
@@ -260,7 +270,11 @@ export function buildFeatureCards(
       id: recipe.id,
       label: recipe.label,
       summary: recipe.summary,
-      group: groupOf(recipe, packageId),
+      group: groupOf(
+        recipe,
+        packageId,
+        hasMessage ? { t, hasMessage } : undefined,
+      ),
       packageId,
       demo: badge,
       ownMode:

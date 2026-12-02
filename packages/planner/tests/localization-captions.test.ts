@@ -28,6 +28,10 @@ import { featureEntries } from '../src/lib/recipes/features.ts';
 import { recipeModels, recipes } from '../src/lib/recipes/index.ts';
 import { childLinks, childModels } from '../src/lib/recipes/plumbing.ts';
 import { screenRelations } from '../src/lib/screens/relations.ts';
+import {
+  captionEnglishMessages,
+  captionSpanishMessages,
+} from './caption-fixtures.ts';
 
 const invoice = getModelByQualifiedName(
   '@happyvertical/smrt-commerce:Invoice',
@@ -35,16 +39,10 @@ const invoice = getModelByQualifiedName(
 const line = getModelByQualifiedName(
   '@happyvertical/smrt-commerce:InvoiceLineItem',
 )!.model;
-const spanish = {
-  [invoice.labelKey!]: 'Factura',
-  [invoice.pluralLabelKey!]: 'Facturas',
-  [childCaptionMessageKey(line.id, invoice.id)!]: 'Línea de factura',
-  [childCaptionMessageKey(line.id, invoice.id, true)!]: 'Líneas de factura',
-  ...(invoice.descriptionKey
-    ? { [invoice.descriptionKey]: 'Descripción de factura.' }
-    : {}),
-};
-const es = createI18nContext({ locale: 'es', messages: spanish });
+const es = createI18nContext({
+  locale: 'es',
+  messages: captionSpanishMessages,
+});
 const en = createI18nContext({ locale: 'en', messages: {} });
 const all = catalog.packages.flatMap((p) => p.models);
 
@@ -82,7 +80,9 @@ describe('qualified Planner caption projection', () => {
       presentModelDescription({ ...invoice, description: undefined }, es),
     ).toBeUndefined();
     expect(presentModelDescription(frozen, es)).toBe(
-      invoice.descriptionKey ? 'Descripción de factura.' : invoice.description,
+      invoice.descriptionKey
+        ? es.t(invoice.descriptionKey!)
+        : invoice.description,
     );
     expect(
       presentModelDescription(
@@ -97,6 +97,11 @@ describe('qualified Planner caption projection', () => {
   });
   it('covers actual generated models and both child branches without inflecting translated nouns', () => {
     const before = JSON.stringify(catalog);
+    expect(
+      Object.keys(captionEnglishMessages).filter(
+        (key) => key.endsWith('.plural_label') && !key.includes('.contexts.'),
+      ),
+    ).toHaveLength(287);
     const screens = all.filter(hasScreen),
       ids = new Set(screens.map((m) => m.id));
     let shortened = 0;
@@ -109,10 +114,12 @@ describe('qualified Planner caption projection', () => {
           ].map((m) => [m.id, m]),
         ).values(),
       ];
+      expect(es.hasMessage(parent.pluralLabelKey!)).toBe(true);
       for (const child of children) {
         ids.add(child.id);
         expect(child.labelKey).toBeTruthy();
         expect(child.pluralLabelKey).toBeTruthy();
+        expect(es.hasMessage(child.pluralLabelKey!)).toBe(true);
         const captions = presentChildCaptions(catalog, child, parent.id, es);
         expect(captions.title).toBeTruthy();
         expect(captions.noun).toBeTruthy();
@@ -124,8 +131,8 @@ describe('qualified Planner caption projection', () => {
     expect(ids.size).toBe(280);
     expect(shortened).toBe(48);
     expect(presentChildCaptions(catalog, line, invoice.id, es)).toEqual({
-      title: 'Líneas de factura',
-      noun: 'línea de factura',
+      title: 'Líneas',
+      noun: 'línea',
     });
     expect(modelLabel(invoice.id, es)).toBe('Factura');
     expect(
@@ -144,7 +151,7 @@ describe('qualified Planner caption projection', () => {
     expect(
       relations
         .filter((r) => r.model === line.id)
-        .every((r) => r.label === 'Líneas de factura'),
+        .every((r) => r.label === 'Líneas'),
     ).toBe(true);
     expect(JSON.stringify(catalog)).toBe(before);
   });
@@ -158,16 +165,20 @@ describe('qualified Planner caption projection', () => {
       const before = JSON.stringify(pkg);
       const store = createI18nContext({
         locale: 'es',
-        messages: {
-          [pkg.labelKey!]: `es:${pkg.id}`,
-          [pkg.descriptionKey!]: `es:description:${pkg.id}`,
-        },
+        messages: captionSpanishMessages,
       });
-      expect(presentPackageLabel(pkg, store)).toBe(`es:${pkg.id}`);
-      expect(presentPackageLabel(pkg.id, store)).toBe(`es:${pkg.id}`);
-      expect(presentPackageDescription(pkg, store)).toBe(
-        `es:description:${pkg.id}`,
+      expect(store.hasMessage(pkg.labelKey!)).toBe(true);
+      expect(store.hasMessage(pkg.descriptionKey!)).toBe(true);
+      expect(presentPackageLabel(pkg, store)).toBe(
+        captionSpanishMessages[pkg.labelKey!],
       );
+      expect(presentPackageLabel(pkg.id, store)).toBe(
+        captionSpanishMessages[pkg.labelKey!],
+      );
+      expect(presentPackageDescription(pkg, store)).toBe(
+        captionSpanishMessages[pkg.descriptionKey!],
+      );
+      expect(captionEnglishMessages[pkg.descriptionKey!]).toBe(pkg.description);
       expect(presentPackageLabel(pkg, store, '')).toBe('');
       expect(
         presentPackageDescription({ ...pkg, descriptionKey: undefined }, store),

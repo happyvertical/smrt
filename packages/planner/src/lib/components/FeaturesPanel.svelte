@@ -38,7 +38,13 @@ import FeatureCard from './FeatureCard.svelte';
 import RecordFeatures from './RecordFeatures.svelte';
 
 const all = $derived(
-  buildFeatureCards(recipes, catalog.packages, i18n.t, i18n.locale),
+  buildFeatureCards(
+    recipes,
+    catalog.packages,
+    i18n.t,
+    i18n.locale,
+    i18n.hasMessage,
+  ),
 );
 const groups = $derived(featureGroups(all));
 

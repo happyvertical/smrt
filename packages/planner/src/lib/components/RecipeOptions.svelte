@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  presentPackageDescription,
+  presentPackageLabel,
+} from '../i18n/packages.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
@@ -45,7 +49,7 @@ const requiredHref = (id: string) => {
     <p>{recipe.summary}</p>
     <p class="smrt-recipe-options__meta" data-smrt-part="meta">
       <code>{recipe.id}</code> {i18n.t(M["planner.copy.from_6c534b"])}
-      {recipePackage(recipe) ? humanize(recipePackage(recipe)?.id ?? '') : i18n.t(M["planner.copy.unknown_package_0d5a06"])}
+      {recipePackage(recipe) ? presentPackageLabel(recipePackage(recipe)?.id ?? '', i18n) : i18n.t(M["planner.copy.unknown_package_0d5a06"])}
     </p>
     {#if recipe.requires.length}
       <p class="smrt-recipe-options__meta" data-smrt-part="meta">

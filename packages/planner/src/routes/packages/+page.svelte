@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  presentPackageDescription,
+  presentPackageLabel,
+} from '$lib/i18n/packages.js';
 import type { PlannerDisplayMessage } from '../../lib/i18n/stock.js';
 import { M } from '../../lib/i18n/strings.js';
 import { usePlannerI18n } from '../../lib/i18n/use-planner-i18n.js';
@@ -31,7 +35,7 @@ function toggle(id: string) {
   notice = wasSelected
     ? {
         key: M['planner.copy.removed_value1_fa1912'],
-        vars: { value1: humanize(id) },
+        vars: { value1: presentPackageLabel(id, i18n) },
       }
     : pulled.length
       ? {
@@ -39,13 +43,13 @@ function toggle(id: string) {
             'planner.copy.added_value1_and_the_packages_it_needs_value2_dc719d'
           ],
           vars: {
-            value1: humanize(id),
+            value1: presentPackageLabel(id, i18n),
             value2: pulled.map(humanize).join(', '),
           },
         }
       : {
           key: M['planner.copy.added_value1_069f3d'],
-          vars: { value1: humanize(id) },
+          vars: { value1: presentPackageLabel(id, i18n) },
         };
 }
 </script>
@@ -71,7 +75,7 @@ function toggle(id: string) {
       <ul class="smrt-packages-page__chips" data-smrt-part="list">
         {#each selection.ids as id (id)}
           <li>
-            <a href={appHref(`/packages/${id}/`)}>{humanize(id)}</a>
+            <a href={appHref(`/packages/${id}/`)}>{presentPackageLabel(id, i18n)}</a>
           </li>
         {/each}
       </ul>
@@ -99,9 +103,9 @@ function toggle(id: string) {
         {@const lockedBy = selection.requiredBy(pkg.id)}
         <li class:smrt-packages-page__selected={selected} animate:flip={{ duration: motionDuration('medium2', 300) }} data-smrt-part="item">
           <h3>
-            <a href={appHref(`/packages/${pkg.id}/`)}>{humanize(pkg.id)}</a>
+            <a href={appHref(`/packages/${pkg.id}/`)}>{presentPackageLabel(pkg.id, i18n)}</a>
           </h3>
-          <p class="smrt-packages-page__description" data-smrt-part="description">{pkg.description}</p>
+          <p class="smrt-packages-page__description" data-smrt-part="description">{presentPackageDescription(pkg, i18n)}</p>
           <p class="smrt-packages-page__meta" data-smrt-part="meta">
             {#if exposedModels(pkg).length}
               {exposedModels(pkg).length} {i18n.t(M["planner.copy.models_8abbab"])} {surfaceCount(pkg)} {i18n.t(M["planner.copy.generated_surfaces_c33bbb"])}
@@ -118,7 +122,7 @@ function toggle(id: string) {
             checked={selected}
             disabled={selected && lockedBy.length > 0}
             onchange={() => toggle(pkg.id)}
-            aria-label={i18n.t(M["planner.copy.include_value1_in_my_app_4c7f5d"], { value1: humanize(pkg.id) })}
+            aria-label={i18n.t(M["planner.copy.include_value1_in_my_app_4c7f5d"], { value1: presentPackageLabel(pkg.id, i18n) })}
             label={selected && lockedBy.length > 0
               ? i18n.t(M["planner.copy.in_your_app_needed_by_value1_32530d"], { value1: lockedBy.map(humanize).join(', ') })
               : selected

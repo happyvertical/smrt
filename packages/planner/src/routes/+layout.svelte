@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  presentPackageDescription,
+  presentPackageLabel,
+} from '$lib/i18n/packages.js';
 import { localizePlannerRecipe } from '../lib/i18n/recipes.js';
 import { M } from '../lib/i18n/strings.js';
 import { usePlannerI18n } from '../lib/i18n/use-planner-i18n.js';
@@ -175,7 +179,7 @@ const recipeGroups: ShellNavGroup[] = $derived.by(() => {
         value1: recipe.group?.label ?? recipe.label,
       });
       let main = true;
-      for (const entry of recipeNav(recipe)) {
+      for (const entry of recipeNav(recipe, i18n.t, i18n.hasMessage)) {
         const id = navItemId(entry.packageId, entry.model.name, entry.key);
         if (seen.has(id)) continue;
         seen.add(id);
@@ -238,7 +242,7 @@ const sectionOptionGroups = $derived.by(() => {
 // Added feature models share one suggested section after the recipes'; the
 // layout overrides it like any other. They have no per-recipe options page.
 const featureGroups: ShellNavGroup[] = $derived.by(() => {
-  const items = featureNavItems(recipeState.features).map((item) => ({
+  const items = featureNavItems(recipeState.features, i18n).map((item) => ({
     id: item.id,
     href: appHref(`/m/${item.packageId}/${item.modelName}/`),
     label: item.label,
@@ -265,7 +269,7 @@ const packageGroups: ShellNavGroup[] = $derived(
     return [
       {
         id: `package:${pkg.id}`,
-        heading: humanize(pkg.id),
+        heading: presentPackageLabel(pkg.id, i18n),
         icon: 'layers',
         href: appHref(`/packages/${pkg.id}/`),
         items: [
