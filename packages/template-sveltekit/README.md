@@ -253,3 +253,8 @@ user cookbook names, record text, rich document Markdown and code stay literal.
 Materialized drilldown hosts may additionally supply `selectedMeasure.labelKey`
 and warning `messageKey`/`messageVariables`. The renderer resolves these with the
 active snapshot on every locale change, preserving raw host text as fallback.
+
+Cookbook workflow progress adds `step.nameKey` and `noteKey` for its fixed public
+step names and notes. The assistant resolves these hints against its active
+snapshot; canonical names/notes remain fallbacks, while private model, checkpoint
+and provider-error text stays outside the public progress payload.

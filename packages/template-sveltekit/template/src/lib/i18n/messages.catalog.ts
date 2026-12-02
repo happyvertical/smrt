@@ -1,5 +1,14 @@
 /** Pure starter defaults: safe to inventory without a Svelte loader. */
 export const english = {
+  "template_sveltekit.workflow.step.plan": "Planning your changes",
+  "template_sveltekit.workflow.step.check": "Checking the proposed changes",
+  "template_sveltekit.workflow.note.running": "I’m working through your request.",
+  "template_sveltekit.workflow.note.checking": "I’m checking the proposed changes.",
+  "template_sveltekit.workflow.note.waiting_approval": "Your changes are ready for your review.",
+  "template_sveltekit.workflow.note.stopped": "This work is paused.",
+  "template_sveltekit.workflow.note.failed": "I couldn’t finish this request. Please try again.",
+  "template_sveltekit.workflow.note.done": "This work is complete.",
+  "template_sveltekit.workflow.note.needs_information": "No changes were made. I need a little more information.",
   'template_sveltekit.brand.application_title': 's-m-r-t app',
   'app.settings.title': 'Settings · {application}',
   'app.settings.languageSaveFailed': 'Unable to save language settings.',
@@ -20,6 +29,15 @@ export const english = {
   'app.settings.languagesDescription': 'Manage languages and interface translations.',
 };
 export const spanish: Record<keyof typeof english, string> = {
+  "template_sveltekit.workflow.step.plan": "Planificando tus cambios",
+  "template_sveltekit.workflow.step.check": "Comprobando los cambios propuestos",
+  "template_sveltekit.workflow.note.running": "Estoy trabajando en tu solicitud.",
+  "template_sveltekit.workflow.note.checking": "Estoy comprobando los cambios propuestos.",
+  "template_sveltekit.workflow.note.waiting_approval": "Tus cambios están listos para que los revises.",
+  "template_sveltekit.workflow.note.stopped": "Este trabajo está en pausa.",
+  "template_sveltekit.workflow.note.failed": "No he podido completar esta solicitud. Inténtalo de nuevo.",
+  "template_sveltekit.workflow.note.done": "Este trabajo está terminado.",
+  "template_sveltekit.workflow.note.needs_information": "No se ha realizado ningún cambio. Necesito un poco más de información.",
   'template_sveltekit.brand.application_title': 'Aplicación s-m-r-t',
   'app.settings.title': 'Configuración · {application}',
   'app.settings.languageSaveFailed': 'No se ha podido guardar la configuración de idiomas.',

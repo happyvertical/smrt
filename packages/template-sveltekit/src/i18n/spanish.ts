@@ -1,5 +1,20 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'template_sveltekit.workflow.step.plan': 'Planificando tus cambios',
+  'template_sveltekit.workflow.step.check':
+    'Comprobando los cambios propuestos',
+  'template_sveltekit.workflow.note.running':
+    'Estoy trabajando en tu solicitud.',
+  'template_sveltekit.workflow.note.checking':
+    'Estoy comprobando los cambios propuestos.',
+  'template_sveltekit.workflow.note.waiting_approval':
+    'Tus cambios están listos para que los revises.',
+  'template_sveltekit.workflow.note.stopped': 'Este trabajo está en pausa.',
+  'template_sveltekit.workflow.note.failed':
+    'No he podido completar esta solicitud. Inténtalo de nuevo.',
+  'template_sveltekit.workflow.note.done': 'Este trabajo está terminado.',
+  'template_sveltekit.workflow.note.needs_information':
+    'No se ha realizado ningún cambio. Necesito un poco más de información.',
   'template_sveltekit.brand.application_title': 'Aplicación s-m-r-t',
   'template_sveltekit.layout.my_app': 'Mi aplicación',
   'template_sveltekit.layout.could_not_save_your_layout_preferences':

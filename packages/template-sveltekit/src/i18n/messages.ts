@@ -1,5 +1,19 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'template_sveltekit.workflow.step.plan': 'Planning your changes',
+  'template_sveltekit.workflow.step.check': 'Checking the proposed changes',
+  'template_sveltekit.workflow.note.running':
+    'I’m working through your request.',
+  'template_sveltekit.workflow.note.checking':
+    'I’m checking the proposed changes.',
+  'template_sveltekit.workflow.note.waiting_approval':
+    'Your changes are ready for your review.',
+  'template_sveltekit.workflow.note.stopped': 'This work is paused.',
+  'template_sveltekit.workflow.note.failed':
+    'I couldn’t finish this request. Please try again.',
+  'template_sveltekit.workflow.note.done': 'This work is complete.',
+  'template_sveltekit.workflow.note.needs_information':
+    'No changes were made. I need a little more information.',
   'template_sveltekit.brand.application_title': 's-m-r-t app',
   'template_sveltekit.layout.my_app': 'My app',
   'template_sveltekit.layout.could_not_save_your_layout_preferences':

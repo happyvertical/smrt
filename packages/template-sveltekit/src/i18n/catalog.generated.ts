@@ -296,5 +296,50 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'This workspace',
     },
+    {
+      key: 'template_sveltekit.workflow.note.checking',
+      locale: 'en',
+      template: 'I’m checking the proposed changes.',
+    },
+    {
+      key: 'template_sveltekit.workflow.note.done',
+      locale: 'en',
+      template: 'This work is complete.',
+    },
+    {
+      key: 'template_sveltekit.workflow.note.failed',
+      locale: 'en',
+      template: 'I couldn’t finish this request. Please try again.',
+    },
+    {
+      key: 'template_sveltekit.workflow.note.needs_information',
+      locale: 'en',
+      template: 'No changes were made. I need a little more information.',
+    },
+    {
+      key: 'template_sveltekit.workflow.note.running',
+      locale: 'en',
+      template: 'I’m working through your request.',
+    },
+    {
+      key: 'template_sveltekit.workflow.note.stopped',
+      locale: 'en',
+      template: 'This work is paused.',
+    },
+    {
+      key: 'template_sveltekit.workflow.note.waiting_approval',
+      locale: 'en',
+      template: 'Your changes are ready for your review.',
+    },
+    {
+      key: 'template_sveltekit.workflow.step.check',
+      locale: 'en',
+      template: 'Checking the proposed changes',
+    },
+    {
+      key: 'template_sveltekit.workflow.step.plan',
+      locale: 'en',
+      template: 'Planning your changes',
+    },
   ],
 };
