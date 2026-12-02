@@ -113,3 +113,18 @@ OIDC handlers, or identity migrations. The canonical scenario matrix is
   refusal is one `OidcLinkError`. `unlinkOidcIdentity` requires the app's
   `hasOtherSignInMethod` and runs the check and delete in one locked transaction. The OIDC callback must take its purpose from server
   state (the session's pending link intent), never from the request.
+- **Email-authority link is the `existing-only` default (#5849).** With no
+  stored issuer/subject, `existingOnlyProfileResolver` and the owner authorizer
+  built in `completeLogin` call one read-only `findEmailAuthorityCandidate`
+  inside the provisioning transaction: the `emailAuthority` predicate (built in:
+  `isGoogleEmailAuthority`, exact issuer plus `gmail.com`/`googlemail.com` or
+  `hd` equal to the domain; the framework itself requires
+  `email_verified === true` first), the unique global Person, exactly one
+  active person User with that email, no same-issuer identity already on the
+  Profile, and the app's `resolveProfile` (the link-time hook). The result flows
+  through the existing owner-authorized binding, so identity, email and
+  profile-owner locks and the User/identity unique arbiters apply as for
+  `completeLink`; any refusal leaves no row. `hd` is read from the ID token only.
+  The audit event is written after commit and never blocks sign-in. Never widen
+  the built-in predicate to another issuer; hosts supply their own. `'open'` is
+  untouched.

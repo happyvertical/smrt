@@ -737,8 +737,26 @@ provisioning and binds identities itself:
 - `provisioning: 'existing-only'` (on `OidcLoginService` and the SvelteKit OIDC
   options) signs in only an exact stored issuer/subject whose Profile has one
   active User, and only while the provider still asserts `email_verified: true`
-  for that User's own address. Everything else is rejected before any write.
-  A supplied `resolveProfile` can only narrow the result.
+  for that User's own address. Everything else is rejected before any write,
+  except an email-authority link (below). A supplied `resolveProfile` can only
+  narrow the result.
+- **Email-authority link (#5849, default).** Under `existing-only`, an identity
+  with no stored binding signs in and is bound when the provider *owns* the
+  address: for Google (issuer exactly `https://accounts.google.com`), a verified
+  `gmail.com`/`googlemail.com` address, or a verified address whose domain equals
+  the ID token's `hd`. It also needs exactly one active person User (not a
+  service principal, not retired) owning the unique global Person with that
+  address, no other identity of the same issuer already on that User, and the
+  app's `resolveProfile` (the hook `completeLink` applies, for example to admit
+  guardians and not learners) to agree. It never creates an account; any refusal
+  writes nothing, and a successful link records a login-audit event with
+  `linkedBy: 'email-authority'` (`audit` option; `false` disables). Other
+  providers are never linked unless the app passes its own
+  `emailAuthority: (claims, { issuer, providerName }) => boolean`, called only
+  for a verified email. Pass `emailAuthority: false` to keep strict
+  exact-binding sign-in. **Behaviour change:** before this, `existing-only`
+  refused every unbound identity. `provisioning: 'open'`, `beginLink`,
+  `completeLink` and `unlinkOidcIdentity` are unchanged.
 - `beginOidcLink(event, options, { sessionId })` and
   `completeOidcLink(event, options, { sessionId })` (or
   `OidcLoginService.beginLink` / `completeLink`) connect a provider account to

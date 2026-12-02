@@ -27,6 +27,11 @@ export interface OidcTestServerOptions {
   authorizedParty?: string;
   idTokenEmailVerified?: boolean;
   includeEmailInIdToken?: boolean;
+  /**
+   * Issuer advertised in discovery and stamped as `iss` (default: the local
+   * origin). Endpoints stay local; point the provider's `discoveryUrl` here.
+   */
+  issuerClaim?: string;
   userInfoEmailVerified?: boolean;
 }
 
@@ -41,6 +46,8 @@ export interface OidcTestServer {
   setSubject: (value: string) => void;
   /** `email` of subsequent ID tokens and userinfo (default `dex.user@example.com`). */
   setEmail: (value: string) => void;
+  /** `hd` (hosted domain) of subsequent ID tokens; `undefined` omits it. */
+  setHostedDomain: (value: string | undefined) => void;
   /** Overrides `email_verified` of subsequent ID tokens; `undefined` omits it. */
   setEmailVerified: (value: boolean | undefined) => void;
   tokenRequests: Array<{ authorization?: string; params: URLSearchParams }>;
@@ -238,6 +245,7 @@ export async function startOidcServer(
   let authTime: number | undefined;
   let subject = 'dex-user-123';
   let email = 'dex.user@example.com';
+  let hostedDomain: string | undefined;
   let emailVerifiedOverride: { value: boolean | undefined } | undefined;
   const tokenRequests: Array<{
     authorization?: string;
@@ -264,7 +272,7 @@ export async function startOidcServer(
                 options.authorizationResponseIssuerSupported,
             }),
         authorization_endpoint: `${issuer}/authorize`,
-        issuer,
+        issuer: options.issuerClaim ?? issuer,
         jwks_uri: `${issuer}/jwks`,
         token_endpoint: `${issuer}/token`,
         userinfo_endpoint: `${issuer}/userinfo`,
@@ -314,13 +322,16 @@ export async function startOidcServer(
       if (authTime !== undefined) {
         idTokenClaims.auth_time = authTime;
       }
+      if (hostedDomain !== undefined) {
+        idTokenClaims.hd = hostedDomain;
+      }
 
       const idToken = await new SignJWT(idTokenClaims)
         .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
         .setAudience(options.audience ?? 'smrt-client')
         .setExpirationTime('5m')
         .setIssuedAt()
-        .setIssuer(issuer)
+        .setIssuer(options.issuerClaim ?? issuer)
         .setSubject(codeMatch ? codeMatch[1] : subject)
         .sign(privateKey);
 
@@ -370,6 +381,9 @@ export async function startOidcServer(
     },
     setAuthTime: (value: number | undefined) => {
       authTime = value;
+    },
+    setHostedDomain: (value: string | undefined) => {
+      hostedDomain = value;
     },
     setSubject: (value: string) => {
       subject = value;

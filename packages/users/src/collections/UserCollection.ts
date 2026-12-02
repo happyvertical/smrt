@@ -127,6 +127,12 @@ export interface OidcClaims {
   name?: string;
   /** Preferred username */
   preferred_username?: string;
+  /**
+   * Hosted domain the provider asserts in the ID token (Google's `hd`, set for
+   * Workspace accounts). Read only by the email-authority check (#5849); never
+   * used to provision or select an account.
+   */
+  hd?: string;
 }
 
 /** OIDC claims after the provisioning boundary validates and normalizes email. */
