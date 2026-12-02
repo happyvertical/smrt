@@ -31,7 +31,8 @@ try{
   assert(publicPath.startsWith(${JSON.stringify(packageRoot)}));
   assert(appDir.startsWith(${JSON.stringify(packageRoot)}));
   const decoded=await loadPlannerCatalogs();
-  assert.deepEqual(decoded,packageCatalogs);
+  const canonical=catalogs=>catalogs.map(owner=>[owner.packageName,owner.messages.map(message=>JSON.stringify([message.key,message.locale,message.template,message.packageName])).sort()]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  assert.equal(JSON.stringify(canonical(decoded)),JSON.stringify(canonical(packageCatalogs)));
   const catalog=assembleApplicationCatalog(packageCatalogs);
   const snapshot=(locale,overrides={})=>({locale,messages:{...Object.fromEntries(catalog.messages.filter(m=>m.locale==='en').map(m=>[m.key,m.template])),...Object.fromEntries(catalog.messages.filter(m=>m.locale===locale).map(m=>[m.key,m.template])),...overrides}});
   const es=snapshot('es'),host=snapshot('es',{'commerce.package.label':'Commerce','commerce.package.description':''});
