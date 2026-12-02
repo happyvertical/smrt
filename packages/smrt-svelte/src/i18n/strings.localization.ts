@@ -1,6 +1,10 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const L = defineMessages({
+  'ui.cookbook.brand_colour': 'Brand colour',
+  'ui.screens.name': 'Name',
+  'ui.overview.section_records': '{model} records',
+  'ui.hotkey_input.off': 'Off',
   'ui.localized.model_status_control.downloading_model': 'Downloading model',
   'ui.localized.model_status_control.unload': 'Unload',
   'ui.localized.s_t_t_test.downloading_model': 'Downloading model...',
@@ -233,4 +237,55 @@ export const L = defineMessages({
   'ui.cookbook.features_description': 'Extra records you added one at a time.',
   'ui.module_panel.expected_label': 'Expected: {label}',
   'ui.activity_badge.count': '{label}: {count}',
+  'ui.checkbox_input.description': 'Yes or no for {field}',
+  'ui.form.microphone_monitoring_detail':
+    'Microphone monitoring unavailable: {message}',
+  'ui.form.microphone_access_detail': 'Microphone access failed: {message}',
+  'ui.tools_dock.opened': '{label} tool opened',
+  'ui.command_palette.go_to': 'Go to',
+  'ui.command_palette.create': 'Create',
+  'ui.command_palette.records': 'Records',
+  'ui.command_palette.new_model': 'New {model}',
+  'ui.browser_ai.metadata.ai_loading_overlay.label': 'AI Loading Overlay',
+  'ui.browser_ai.metadata.ai_loading_overlay.description':
+    'Loading overlay for AI operations',
+  'ui.browser_ai.metadata.capability_gate.label': 'Capability Gate',
+  'ui.browser_ai.metadata.capability_gate.description':
+    'Conditionally render content based on AI capabilities',
+  'ui.browser_ai.metadata.download_progress.label': 'Download Progress',
+  'ui.browser_ai.metadata.download_progress.description':
+    'Progress indicator for model downloads',
+  'ui.browser_ai.metadata.stt_test.label': 'STT Test',
+  'ui.browser_ai.metadata.stt_test.description':
+    'Speech-to-text testing component',
+  'ui.browser_ai.metadata.voice_input.label': 'Voice Input',
+  'ui.browser_ai.metadata.voice_input.description':
+    'Voice input component with STT',
+  'ui.browser_ai.metadata.module.label': 'Browser AI',
+  'ui.browser_ai.metadata.module.description':
+    'Browser AI capabilities: STT, TTS, LLM with adapter pattern',
+  'ui.browser_ai.download_cancelled': 'Download cancelled',
+  'ui.browser_ai.speech_not_loaded': 'The speech model is not loaded',
+  'ui.browser_ai.speech_dependencies':
+    '@happyvertical/speech could not be loaded. Install it (and @huggingface/transformers) and pass `loadSpeech: () => import("@happyvertical/speech/local")`.',
+  'ui.cookbook.existing_records': 'Existing {model}',
+  'ui.cookbook.entry_records_description':
+    'Your {model} records, all in one place.',
+  'ui.cookbook.section_overview': '{title} overview',
+  'ui.browser_ai.no_adapter': 'None',
+  'ui.form.staged_one': 'Staged {count} change for review',
+  'ui.form.staged_other': 'Staged {count} changes for review',
+  'ui.form.staged_rejected':
+    'Staged {count} changes for review; {rejected} rejected',
+  'ui.form.propose_changes':
+    'Propose changes to the {form} form for local human review',
+  'ui.form.money_units_description': 'Amount in minor currency units (cents)',
+  'ui.form.money_units_field':
+    '{description}. WebMCP values use integer minor units (cents).',
+  'ui.form_scope.propose_values':
+    'Propose values for the "{form}" form. The person reviews and applies them; nothing is saved or submitted.',
+  'ui.select_input.description_options': '{description}. Options: {options}',
+  'ui.select_input.options_description': 'Options: {options}',
+  'ui.importExport.issue.extraCellsDetail': '{cells} cells, {columns} columns',
+  'ui.importExport.issue.withDetail': '{base} ({detail})',
 });

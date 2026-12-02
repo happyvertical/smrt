@@ -33,6 +33,9 @@ export interface OverviewWidget {
   /** Column span, 1 to 4. */
   span: number;
   options: OverviewOptions;
+  /** Authored presentation provenance; rendered without changing stored title. */
+  titleKey?: string;
+  titleVariables?: Record<string, string | number>;
   version?: number;
 }
 
@@ -43,6 +46,9 @@ export interface OverviewDocument {
 
 /** A change to a widget that exists in the base document. */
 export interface OverviewWidgetPatch {
+  /** Null records an explicit custom title, even when it equals the default. */
+  titleKey?: string | null;
+  titleVariables?: Record<string, string | number> | null;
   span?: number;
   options?: OverviewOptions;
   version?: number;
@@ -269,7 +275,10 @@ export interface WidgetOptionsEditorProps {
   definition: RegisteredWidget;
   initial: OverviewOptions;
   models?: readonly { value: string; label: string }[];
-  onsave: (options: OverviewOptions) => WidgetOptionIssue[] | null;
+  onsave: (
+    options: OverviewOptions,
+    edit?: { changedKeys: readonly string[] },
+  ) => WidgetOptionIssue[] | null;
   oncancel: () => void;
 }
 

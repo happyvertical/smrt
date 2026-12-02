@@ -2,7 +2,15 @@
 import '../../i18n/strings.foundation.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+function localized(
+  text: string | undefined,
+  key?: string,
+  vars?: Record<string, unknown>,
+) {
+  return key && i18n.hasMessage(key) ? t(key, vars) : text;
+}
 
 import Alert from './Alert.svelte';
 import {
@@ -174,16 +182,16 @@ async function runAction(toast: Toast) {
   style:--smrt-toast-viewport-region-width={bounds ? `${bounds.width}px` : undefined} data-smrt-component="ToastViewport"
 >
   {#each toasts as toast (toast.id)}
-    <div role="group" aria-label={toast.title ?? 'Notification'}
+    <div role="group" aria-label={localized(toast.title,toast.titleKey,toast.titleVariables) ?? t('ui.toast.notification')}
       onmouseenter={() => toaster.pause?.(toast.id, hoverReason)}
       onmouseleave={() => toaster.resume?.(toast.id, hoverReason)}
       onfocusin={() => toaster.pause?.(toast.id, focusReason)}
       onfocusout={(event) => handleFocusOut(event, toast.id)}
     >
-    <Alert variant={toast.variant} title={toast.title} dismissible ondismiss={() => toaster.dismiss(toast.id)}>
-      {toast.message}
+    <Alert variant={toast.variant} title={localized(toast.title,toast.titleKey,toast.titleVariables)} dismissible ondismiss={() => toaster.dismiss(toast.id)}>
+      {localized(toast.message,toast.messageKey,toast.messageVariables)}
       {#snippet action()}
-        {#if toast.action}<button type="button" onclick={() => runAction(toast)}>{toast.action.label}</button>{/if}
+        {#if toast.action}<button type="button" onclick={() => runAction(toast)}>{localized(toast.action.label,toast.action.labelKey,toast.action.labelVariables)}</button>{/if}
       {/snippet}
     </Alert>
     </div>

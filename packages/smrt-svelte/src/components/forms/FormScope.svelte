@@ -163,7 +163,9 @@ useWebMcpTool(
       name: options.name ?? controlProposalToolName(currentFormId),
       description:
         options.description ??
-        `Propose values for the "${purpose ?? currentFormId}" form. The person reviews and applies them; nothing is saved or submitted.`,
+        t(L['ui.form_scope.propose_values'], {
+          form: purpose ?? currentFormId,
+        }),
       inputSchema,
       // Stages proposals only: write-class, never destructive.
       annotations: {

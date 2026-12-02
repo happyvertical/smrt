@@ -11,6 +11,7 @@
  */
 import { untrack } from 'svelte';
 import {
+  clearWidgetTitleHints,
   diffOverview,
   isEmptyOverride,
   nextWidgetId,
@@ -392,7 +393,11 @@ export class OverviewController {
   }
 
   /** Replace a widget's options after validating them against its schema. */
-  setOptions(id: string, options: OverviewOptions): OverviewOpResult {
+  setOptions(
+    id: string,
+    options: OverviewOptions,
+    edit: { preserveTitlePresentation?: boolean } = {},
+  ): OverviewOpResult {
     const denied = this.#gate();
     if (denied) return denied;
     const widget = this.#find(id);
@@ -408,7 +413,14 @@ export class OverviewController {
       {
         widgets: this.document.widgets.map((entry) =>
           entry.id === id
-            ? { ...entry, options: checked.options, version: def.version }
+            ? {
+                ...(Object.hasOwn(options, 'title') &&
+                !edit.preserveTitlePresentation
+                  ? clearWidgetTitleHints(entry)
+                  : entry),
+                options: checked.options,
+                version: def.version,
+              }
             : entry,
         ),
       },

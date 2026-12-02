@@ -19,6 +19,8 @@ for (const dir of ['ltr', 'rtl']) {
     await page.screenshot({path:`/tmp/smrt-5813-shared/ui/spanish-${dir}.png`,fullPage:true});
     await page.getByRole('button', {name:'Switch locale'}).click();
     await expect(page.getByRole('group', {name:'Add reaction'})).toBeVisible();
+    await page.getByRole('button',{name:'Switch',exact:true}).click();
+    await expect(page.getByRole('radiogroup',{name:'Toggle color scheme'})).toBeVisible();
   });
 }
 

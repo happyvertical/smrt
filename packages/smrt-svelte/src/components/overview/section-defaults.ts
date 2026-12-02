@@ -39,6 +39,8 @@ export function sectionOverviewDefaults(options: {
     widgets.push({
       id: 'latest',
       type: 'records',
+      titleKey: 'ui.overview.section_records',
+      titleVariables: { model: lead.name },
       span: 4,
       options: {
         title: `${lead.name} records`,

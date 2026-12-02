@@ -1,4 +1,9 @@
 <script lang="ts">
+import { foundationMessages as F } from '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 import { getThemeContext } from '../context.svelte.js';
 import { getThemeOptions } from '../registry.js';
 import type { ThemePreset } from '../types.js';
@@ -15,14 +20,23 @@ interface Props {
 }
 
 let {
-  label = 'Theme',
+  label: suppliedLabel,
   showIcons = true,
   variant = 'select',
   class: className = '',
 }: Props = $props();
 
+const label = $derived(suppliedLabel ?? i18n.t(F['ui.theme_switcher.label']));
 const context = getThemeContext();
-const options = getThemeOptions();
+const options = $derived(
+  getThemeOptions().map((option) => ({
+    ...option,
+    label:
+      option.labelKey && i18n.hasMessage(option.labelKey)
+        ? i18n.t(option.labelKey)
+        : option.label,
+  })),
+);
 
 function handleChange(event: Event) {
   const select = event.target as HTMLSelectElement;
@@ -51,6 +65,7 @@ const themeIcons: Record<ThemePreset, string> = {
   {#if variant === 'select'}
     <select
       class="smrt-theme-switcher__select" data-smrt-part="trigger"
+      aria-label={label || i18n.t(F['ui.theme_switcher.label'])}
       value={context.state.preset}
       onchange={handleChange}
     >
@@ -80,7 +95,7 @@ const themeIcons: Record<ThemePreset, string> = {
     </div>
 
   {:else if variant === 'segmented'}
-    <div class="smrt-theme-switcher__segmented" data-smrt-part="list" role="radiogroup">
+    <div class="smrt-theme-switcher__segmented" data-smrt-part="list" role="radiogroup" aria-label={label || i18n.t(F['ui.theme_switcher.label'])}>
       {#each options as option}
         <button
           class="smrt-theme-switcher__segment" data-smrt-part="trigger"

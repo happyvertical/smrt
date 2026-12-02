@@ -61,7 +61,19 @@ const STATUS_LABEL: Record<InferenceBackendStatus, string> = $derived({
 });
 
 let busy = $state(false);
-let failure = $state<string | null>(null);
+let failure = $state.raw<Error | null>(null);
+const localizedFailure = $derived.by(() => {
+  if (!failure) return '';
+  const key =
+    Object.hasOwn(failure, 'messageKey') &&
+    'messageKey' in failure &&
+    typeof failure.messageKey === 'string'
+      ? failure.messageKey
+      : undefined;
+  if (!key) return failure.message;
+  const text = t(key);
+  return text === key ? failure.message : text;
+});
 
 // `backend.status`/`backend.progress` are plain properties, so nothing tells
 // this component when they change. `revision` is the subscription's pulse: the
@@ -94,7 +106,7 @@ async function run(
     await action();
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
-    failure = err.message;
+    failure = err;
     onerror?.(err);
   } finally {
     busy = false;
@@ -125,7 +137,7 @@ const localizedLabel = $derived(
   {/if}
 
   {#if failure}
-    <p class="smrt-model-status-control__error" data-smrt-part="error" role="alert">{failure}</p>
+    <p class="smrt-model-status-control__error" data-smrt-part="error" role="alert">{localizedFailure}</p>
   {/if}
 
   <div class="smrt-model-status-control__actions" data-smrt-part="actions">

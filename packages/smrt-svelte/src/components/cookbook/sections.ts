@@ -117,10 +117,13 @@ function humanizeName(name: string): string {
 export function entryDescription(
   own: string | undefined,
   model: { description?: string; name: string },
+  translate?: (key: string, variables?: Record<string, unknown>) => string,
 ): string {
-  return (
-    own?.trim() ||
-    model.description?.trim() ||
-    `Your ${humanizeName(model.name)} records, all in one place.`
-  );
+  const authored = own?.trim() || model.description?.trim();
+  if (authored) return authored;
+  const key = 'ui.cookbook.entry_records_description';
+  const translated = translate?.(key, { model: humanizeName(model.name) });
+  return translated && translated !== key
+    ? translated
+    : `Your ${humanizeName(model.name)} records, all in one place.`;
 }

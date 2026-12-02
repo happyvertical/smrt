@@ -281,6 +281,51 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Table',
     },
     {
+      key: 'ui.color_scheme_toggle.dark',
+      locale: 'en',
+      template: 'Dark',
+    },
+    {
+      key: 'ui.color_scheme_toggle.label',
+      locale: 'en',
+      template: 'Toggle color scheme',
+    },
+    {
+      key: 'ui.color_scheme_toggle.light',
+      locale: 'en',
+      template: 'Light',
+    },
+    {
+      key: 'ui.color_scheme_toggle.system',
+      locale: 'en',
+      template: 'System',
+    },
+    {
+      key: 'ui.combobox.choose_option',
+      locale: 'en',
+      template: 'Choose an option from the list.',
+    },
+    {
+      key: 'ui.confidence.high',
+      locale: 'en',
+      template: 'high confidence ({value})',
+    },
+    {
+      key: 'ui.confidence.label',
+      locale: 'en',
+      template: 'Confidence: {value}',
+    },
+    {
+      key: 'ui.confidence.low',
+      locale: 'en',
+      template: 'low confidence ({value})',
+    },
+    {
+      key: 'ui.confidence.medium',
+      locale: 'en',
+      template: 'medium confidence ({value})',
+    },
+    {
       key: 'ui.confirm_dialog.cancel_label',
       locale: 'en',
       template: 'Cancel',
@@ -701,6 +746,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.file_picker.label',
       locale: 'en',
       template: 'Choose files',
+    },
+    {
+      key: 'ui.file_picker.selected_one',
+      locale: 'en',
+      template: '{count} file selected',
+    },
+    {
+      key: 'ui.file_picker.selected_other',
+      locale: 'en',
+      template: '{count} files selected',
     },
     {
       key: 'ui.filter_chips.all_label',
@@ -2601,6 +2656,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Search',
     },
     {
+      key: 'ui.segmented_control.select_option',
+      locale: 'en',
+      template: 'Please select an option.',
+    },
+    {
       key: 'ui.signature_pad.canvas_empty',
       locale: 'en',
       template: 'Signature area, not yet signed',
@@ -2644,6 +2704,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.skeleton.label',
       locale: 'en',
       template: 'Loading…',
+    },
+    {
+      key: 'ui.slider.default_value_label',
+      locale: 'en',
+      template: 'Slider value',
+    },
+    {
+      key: 'ui.slider.value_label',
+      locale: 'en',
+      template: '{label} value',
     },
     {
       key: 'ui.sortable_header.asc',
@@ -2794,6 +2864,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tags_input.remove',
       locale: 'en',
       template: 'Remove {tag}',
+    },
+    {
+      key: 'ui.theme_switcher.label',
+      locale: 'en',
+      template: 'Theme',
+    },
+    {
+      key: 'ui.toast.notification',
+      locale: 'en',
+      template: 'Notification',
     },
     {
       key: 'ui.toast_viewport.notifications',

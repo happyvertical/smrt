@@ -10,6 +10,7 @@
  * `basic` markers anywhere => everything basic; any marker => unmarked fields
  * advanced).
  */
+import { fieldLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
 import { screenReferenceTarget } from './references.js';
 import { deriveFieldRoles, type FieldRole } from './roles.js';
 import type {
@@ -39,6 +40,8 @@ const META_TIMESTAMP_FIELDS: readonly string[] = ['createdAt', 'updatedAt'];
 export const DEFAULT_MAX_LIST_COLUMNS = 6;
 
 export interface DeriveScreenFieldsOptions {
+  translate?: (key: string) => string;
+  hasMessage?: (key: string) => boolean;
   mode: ScreenMode;
   /** Navigable references available in this app; inline prerequisites stay inline. */
   references?: ScreenReferenceSources;
@@ -270,20 +273,42 @@ export function deriveScreenFields(
     if (mode === 'edit' && c.definition.readonly === true) return null;
     const label = policyField?.label?.trim();
     const help = policyField?.help ?? c.definition.description ?? null;
+    const fallbackLabel =
+      label ||
+      c.definition.label ||
+      (c.name === definition.displayLabelField &&
+      definition.displayLabelProjection
+        ? 'Name'
+        : humanizeLabel(c.name, c.definition));
+    const labelKey = label
+      ? policyField?.labelKey
+      : Object.hasOwn(c.definition, 'labelKey')
+        ? (c.definition.labelKey ?? undefined)
+        : !c.definition.label &&
+            c.name === definition.displayLabelField &&
+            definition.displayLabelProjection
+          ? options.hasMessage?.('fields.synthetic.displayLabel.label')
+            ? 'fields.synthetic.displayLabel.label'
+            : 'ui.screens.name'
+          : !c.definition.label
+            ? fieldLabelMessageKey(definition.objectRef, c.name)
+            : undefined;
+    const helpKey =
+      policyField?.help != null
+        ? policyField.helpKey
+        : (c.definition.descriptionKey ?? undefined);
+    const localized = (key: string | undefined, fallback: string | null) =>
+      key && options.translate && options.hasMessage?.(key)
+        ? options.translate(key)
+        : fallback;
     const fieldRoles = roles[c.name] ?? [];
     const kind = inputKindFor(c.definition, fieldRoles);
     return {
       name: c.name,
       readOnly:
         c.definition.readonly === true || policyField?.readOnly === true,
-      label:
-        label ||
-        c.definition.label ||
-        (c.name === definition.displayLabelField &&
-        definition.displayLabelProjection
-          ? 'Name'
-          : humanizeLabel(c.name, c.definition)),
-      help: help && help.trim() !== '' ? help : null,
+      label: localized(labelKey, fallbackLabel) ?? fallbackLabel,
+      help: help && help.trim() !== '' ? localized(helpKey, help) : null,
       type: c.definition.type,
       kind,
       required: isRequired(c.definition, policyField?.required),

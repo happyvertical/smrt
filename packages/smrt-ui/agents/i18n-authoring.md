@@ -119,3 +119,15 @@ reactively. Assigning a child snapshot overrides that child only; assigning
 context. Keep parent stores request-local and never reuse a mutable request store
 across tenants. An explicit child snapshot resolves missing keys through shipped
 English defaults, without borrowing the parent's message dictionary.
+
+`I18nStore.hasMessage(key)` checks exact own-string or registered-default
+membership and follows the same scoped inheritance as `t`. Use it before
+resolving an explicitly keyed metadata fallback; never identify user text by
+comparing it with a translated/default string. Explicit child snapshots do not
+probe their parent's dictionary. Non-string and inherited object properties are
+not messages.
+
+Toasts may carry `titleKey`/`titleVariables`, `messageKey`/`messageVariables`, and
+action `labelKey`/`labelVariables`. The viewport resolves those explicit hints
+reactively while keeping the canonical fallback strings and ordinary caller
+messages unchanged. Unknown keys retain their supplied fallback text.

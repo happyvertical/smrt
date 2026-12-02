@@ -118,8 +118,12 @@ export function buildCookbookShell(
   options: BuildCookbookShellOptions,
 ): CookbookShell {
   const { cookbook, catalog } = options;
-  const translateFallback = (key: string, fallback: string) => {
-    const translated = options.translate?.(key);
+  const translateFallback = (
+    key: string,
+    fallback: string,
+    variables?: Record<string, unknown>,
+  ) => {
+    const translated = options.translate?.(key, variables);
     return !translated || translated === key ? fallback : translated;
   };
   const issues: string[] = [];
@@ -158,10 +162,14 @@ export function buildCookbookShell(
       label: cookbook.layout?.items?.[id]?.label ?? spec.label,
       icon:
         cookbook.layout?.items?.[id]?.icon ?? spec.icon ?? DEFAULT_ENTRY_ICON,
-      description: entryDescription(spec.description, {
-        ...spec.model,
-        name: cookbook.layout?.items?.[id]?.label ?? spec.noun ?? spec.label,
-      }),
+      description: entryDescription(
+        spec.description,
+        {
+          ...spec.model,
+          name: cookbook.layout?.items?.[id]?.label ?? spec.noun ?? spec.label,
+        },
+        options.translate,
+      ),
       model: spec.model,
       path,
       href: href(path),
@@ -388,6 +396,7 @@ export function cookbookScreenDefinition(
   shell: CookbookShell,
   definition: ScreenCollectionDefinition,
   entryId?: string,
+  translate?: (key: string, variables?: Record<string, unknown>) => string,
 ): ScreenCollectionDefinition {
   if (definition.label) return definition;
   const entry = entryId
@@ -447,7 +456,10 @@ export function cookbookScreenDefinition(
         ...field,
         ...(reword(field.label ?? humanizeLabel(name, field)) !==
         (field.label ?? humanizeLabel(name, field))
-          ? { label: reword(field.label ?? humanizeLabel(name, field)) }
+          ? {
+              label: reword(field.label ?? humanizeLabel(name, field)),
+              labelKey: undefined,
+            }
           : {}),
         ...((field.type === 'foreignKey' || field.type === 'crossPackageRef') &&
         /Id$/.test(name)
@@ -467,12 +479,20 @@ export function cookbookScreenDefinition(
           : {}),
         ...(Object.values(definition.fields).some(
           (input) => input.writeThrough === name,
-        )
-          ? { label: `Existing ${singular.toLowerCase()}` }
+        ) && !field.label
+          ? {
+              label:
+                translate?.('ui.cookbook.existing_records', {
+                  model: singular.toLowerCase(),
+                }) ?? `Existing ${singular.toLowerCase()}`,
+            }
           : {}),
         ...(field.description
           ? {
               description: reword(field.description),
+              ...(reword(field.description) !== field.description
+                ? { descriptionKey: undefined }
+                : {}),
             }
           : {}),
       },

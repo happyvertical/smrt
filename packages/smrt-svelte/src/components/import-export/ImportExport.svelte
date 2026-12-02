@@ -10,6 +10,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
 import { onDestroy } from 'svelte';
 import { M } from '../../i18n/strings.import-export.js';
+import { L } from '../../i18n/strings.localization.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import { CsvParseError, parseTable } from './csv.js';
 import { downloadFile } from './download.js';
@@ -79,7 +80,8 @@ const fields = $derived(
     : (suppliedFields ?? []),
 );
 const collectionLabel = $derived(suppliedCollectionLabel ?? definition?.label);
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 const canImport = $derived(mode !== 'export' && createRecord !== undefined);
 const canExport = $derived(mode !== 'import' && loadRows !== undefined);
@@ -107,7 +109,7 @@ let fileName = $state('');
 let files = $state<File[]>([]);
 let table = $state<ParsedTable | null>(null);
 let mapping = $state<(string | null)[]>([]);
-let fileError = $state<string | null>(null);
+let fileError = $state<(() => string) | null>(null);
 let reading = $state(false);
 let running = $state(false);
 let progress = $state({ done: 0, total: 0 });
@@ -187,11 +189,18 @@ async function onFiles(picked: File[]) {
   if (!file) return;
   fileName = file.name;
   if (file.size > maxFileBytes) {
-    fileError = t(M['ui.importExport.import.tooLarge'], {
-      name: file.name,
-      size: (file.size / (1024 * 1024)).toFixed(1),
-      limit: (maxFileBytes / (1024 * 1024)).toFixed(1),
-    });
+    fileError = () =>
+      t(M['ui.importExport.import.tooLarge'], {
+        name: file.name,
+        size: new Intl.NumberFormat(i18n.locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(file.size / (1024 * 1024)),
+        limit: new Intl.NumberFormat(i18n.locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(maxFileBytes / (1024 * 1024)),
+      });
     return;
   }
   reading = true;
@@ -205,7 +214,7 @@ async function onFiles(picked: File[]) {
   } catch (error) {
     if (token !== readToken) return;
     if (error instanceof CsvParseError) {
-      fileError =
+      fileError = () =>
         error.code === 'too-many-rows'
           ? t(M['ui.importExport.import.tooManyRows'], { limit: maxRows })
           : error.code === 'unterminated-quote'
@@ -214,7 +223,7 @@ async function onFiles(picked: File[]) {
               })
             : t(M['ui.importExport.import.empty']);
     } else {
-      fileError = t(M['ui.importExport.import.readFailed']);
+      fileError = () => t(M['ui.importExport.import.readFailed']);
     }
   } finally {
     if (token === readToken) reading = false;
@@ -264,12 +273,33 @@ function downloadReport() {
     ...(validation?.issues ?? []),
     ...(runResult?.failed ?? []),
   ];
-  deliver(buildErrorReport(issues, issueMessages, 'import-errors'));
+  deliver(
+    buildErrorReport(issues, issueMessages, 'import-errors', issueDetail),
+  );
 }
 
+function issueDetail(issue: ImportIssue): string | undefined {
+  if (!issue.detailKey || !i18n.hasMessage(issue.detailKey))
+    return issue.detail;
+  const variables =
+    issue.detailKey === L['ui.importExport.issue.extraCellsDetail']
+      ? Object.fromEntries(
+          Object.entries(issue.detailVariables ?? {}).map(([key, value]) => [
+            key,
+            typeof value === 'number'
+              ? new Intl.NumberFormat(i18n.locale).format(value)
+              : value,
+          ]),
+        )
+      : issue.detailVariables;
+  return t(issue.detailKey, variables);
+}
 function issueText(issue: ImportIssue): string {
   const base = issueMessages[issue.code] ?? issue.code;
-  return issue.detail ? `${base} (${issue.detail})` : base;
+  const detail = issueDetail(issue);
+  return detail
+    ? t(L['ui.importExport.issue.withDetail'], { base, detail })
+    : base;
 }
 
 function fieldLabel(name: string | undefined): string {
@@ -369,7 +399,7 @@ async function startExport() {
         <p role="status" data-smrt-part="status">{t(M['ui.importExport.import.reading'], { name: fileName })}</p>
       {/if}
       {#if fileError}
-        <Alert variant="error">{fileError}</Alert>
+        <Alert variant="error">{fileError()}</Alert>
       {/if}
 
       {#if table && validation}

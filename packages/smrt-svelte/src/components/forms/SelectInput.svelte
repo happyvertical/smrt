@@ -88,8 +88,13 @@ $effect(() => {
       get description() {
         const optionsDescription = options.map((o) => o.label).join(', ');
         return description
-          ? `${description}. Options: ${optionsDescription}`
-          : `Options: ${optionsDescription}`;
+          ? t(L['ui.select_input.description_options'], {
+              description,
+              options: optionsDescription,
+            })
+          : t(L['ui.select_input.options_description'], {
+              options: optionsDescription,
+            });
       },
       setValue: (v: unknown) => {
         const strVal = String(v ?? '');

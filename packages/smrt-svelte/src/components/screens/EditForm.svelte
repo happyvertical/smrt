@@ -89,7 +89,8 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
 
 const isNew = $derived(record === undefined);
 const currency = $derived.by(() => {
@@ -121,6 +122,8 @@ const allFields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'edit',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include,
         references,
       }),

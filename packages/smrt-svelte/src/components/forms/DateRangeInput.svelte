@@ -1,5 +1,11 @@
 <script lang="ts">
 import { L } from '../../i18n/strings.localization.js';
+import {
+  captureFieldError,
+  type FieldMessage,
+  FieldMessageError,
+  resolveFieldMessage,
+} from './field-message.js';
 
 const packageI18n = useI18n();
 const { t } = packageI18n;
@@ -73,7 +79,8 @@ const isSmrt = $derived(app.state.mode === 'smrt');
 
 let isRecording = $state(false);
 let isParsing = $state(false);
-let parseError = $state<string | null>(null);
+let parseError = $state<FieldMessage>(null);
+const visibleError = $derived(resolveFieldMessage(parseError));
 let recordingStartTime = 0;
 let primaryControl = $state<HTMLElement | null>(null);
 
@@ -127,7 +134,10 @@ async function parseNaturalLanguageRange(
   try {
     chrono = await import('chrono-node');
   } catch {
-    throw new Error(t(L['ui.date_input.parsing_dependency']));
+    throw new FieldMessageError(
+      L['ui.date_input.parsing_dependency'],
+      t(L['ui.date_input.parsing_dependency']),
+    );
   }
 
   // Try to parse as a range first (e.g., "January 15th to March 30th")
@@ -345,10 +355,11 @@ async function startRecording() {
     await stt.start({ continuous: true, interimResults: false });
   } catch (err) {
     isRecording = false;
-    parseError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.date_range_input.could_not_start_voice_input']);
+    parseError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.date_range_input.could_not_start_voice_input'],
+    );
     logger.error('DateRangeInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -378,11 +389,12 @@ async function stopRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    parseError = t(
-      L[
-        'ui.localized.date_range_input.no_speech_detected_try_saying_from_january_15th_to_march_30th'
-      ],
-    );
+    parseError = () =>
+      t(
+        L[
+          'ui.localized.date_range_input.no_speech_detected_try_saying_from_january_15th_to_march_30th'
+        ],
+      );
     return;
   }
 
@@ -394,15 +406,17 @@ async function stopRecording() {
     if (parsed) {
       updateValue(parsed.start, parsed.end);
     } else {
-      throw new Error(
+      throw new FieldMessageError(
+        L['ui.localized.date_range_input.could_not_parse_date_range'],
         t(L['ui.localized.date_range_input.could_not_parse_date_range']),
       );
     }
   } catch (err) {
-    parseError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.date_range_input.failed_to_parse_date_range']);
+    parseError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.date_range_input.failed_to_parse_date_range'],
+    );
   } finally {
     isParsing = false;
   }
@@ -572,7 +586,7 @@ const localizedEndPlaceholder = $derived(
   {:else if isParsing}
     <div class="smrt-date-range-input__parsing-indicator" data-smrt-part="status">{t(M['ui.date_range_input.parsing'])}</div>
   {:else if parseError}
-    <div id={`${name}-error`} class="smrt-date-range-input__error-indicator" data-smrt-part="error" role="alert">{parseError}</div>
+    <div id={`${name}-error`} class="smrt-date-range-input__error-indicator" data-smrt-part="error" role="alert">{visibleError}</div>
   {:else if error}
     <div id={`${name}-error`} class="smrt-date-range-input__error-indicator" data-smrt-part="error" role="alert">{error}</div>
   {:else if !isValidRange}

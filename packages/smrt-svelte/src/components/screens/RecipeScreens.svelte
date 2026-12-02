@@ -123,12 +123,13 @@ const relations = $derived(
   definitions ? deriveScreenRelations(definitions, definition.objectRef) : [],
 );
 
-let rows = $state<readonly ScreenRecord[]>([]);
+// Keep immutable transport identities so request-local presentation sidecars survive.
+let rows = $state.raw<readonly ScreenRecord[]>([]);
 let loading = $state(true);
 let loadFailed = $state(false);
 let saving = $state(false);
 let deleting = $state(false);
-let fetched = $state<ScreenRecord | undefined>(undefined);
+let fetched = $state.raw<ScreenRecord | undefined>(undefined);
 let fetchSettled = $state(false);
 
 async function refresh(): Promise<void> {

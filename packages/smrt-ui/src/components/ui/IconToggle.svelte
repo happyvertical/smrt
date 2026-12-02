@@ -1,4 +1,8 @@
 <script lang="ts">
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 /**
  * IconToggle — an icon-only toggle button for dense filter and view-switcher
  * rows. The icon is the `children` snippet (any icon set); `label` is both the
@@ -47,7 +51,14 @@ const {
   ...rest
 }: Props = $props();
 
-const name = $derived(count === undefined ? label : `${label} (${count})`);
+const formattedCount = $derived(
+  count === undefined
+    ? undefined
+    : new Intl.NumberFormat(i18n.locale).format(count),
+);
+const name = $derived(
+  count === undefined ? label : `${label} (${formattedCount})`,
+);
 </script>
 
 <Tooltip text={name} placement={tooltipPlacement}>
@@ -64,7 +75,7 @@ const name = $derived(count === undefined ? label : `${label} (${count})`);
     data-smrt-component="IconToggle"
   >
     <span class="smrt-icon-toggle__icon" data-smrt-part="icon" aria-hidden="true">{@render children()}</span>
-    {#if count !== undefined}<span class="smrt-icon-toggle__count" data-smrt-part="count" aria-hidden="true">{count}</span>{/if}
+    {#if count !== undefined}<span class="smrt-icon-toggle__count" data-smrt-part="count" aria-hidden="true">{formattedCount}</span>{/if}
   </button>
 </Tooltip>
 

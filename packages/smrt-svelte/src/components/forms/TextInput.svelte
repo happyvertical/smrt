@@ -1,5 +1,10 @@
 <script lang="ts">
 import { L } from '../../i18n/strings.localization.js';
+import {
+  captureFieldError,
+  type FieldMessage,
+  resolveFieldMessage,
+} from './field-message.js';
 
 const packageI18n = useI18n();
 const { t } = packageI18n;
@@ -70,7 +75,8 @@ let isHolding = $state(false);
 let isProcessing = $state(false);
 let isFocused = $state(false);
 let valueBeforeRecording = '';
-let processError = $state<string | null>(null);
+let processError = $state<FieldMessage>(null);
+const visibleError = $derived(resolveFieldMessage(processError));
 let recordingStartTime = 0;
 
 // Minimum hold time in ms before processing (prevents accidental clicks)
@@ -160,10 +166,11 @@ async function startHoldRecording() {
     await stt.start({ continuous: true, interimResults: false });
   } catch (err) {
     isHolding = false;
-    processError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.text_input.could_not_start_voice_input']);
+    processError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.text_input.could_not_start_voice_input'],
+    );
     logger.error('TextInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -190,11 +197,12 @@ async function stopHoldRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    processError = t(
-      L[
-        'ui.localized.text_input.no_speech_detected_hold_longer_and_speak_clearly'
-      ],
-    );
+    processError = () =>
+      t(
+        L[
+          'ui.localized.text_input.no_speech_detected_hold_longer_and_speak_clearly'
+        ],
+      );
     return;
   }
 
@@ -213,10 +221,11 @@ async function stopHoldRecording() {
       updateValue(validatedValue);
     }
   } catch (err) {
-    processError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.text_input.failed_to_process_speech']);
+    processError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.text_input.failed_to_process_speech'],
+    );
   } finally {
     isProcessing = false;
   }
@@ -340,7 +349,7 @@ function handleInput(e: Event) {
     {:else if isProcessing}
       <span class="smrt-text-input__info" data-smrt-part="description">{t(L["ui.localized.text_input.processing"])}</span>
     {:else if processError}
-      <span class="smrt-text-input__error" data-smrt-part="error">{processError}</span>
+      <span class="smrt-text-input__error" data-smrt-part="error">{visibleError}</span>
     {:else if showInvalid}
       <span class="smrt-text-input__error" data-smrt-part="error">{t(M['ui.text_input.invalid_email'])}</span>
     {:else if description && isFocused}

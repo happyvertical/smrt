@@ -2,7 +2,8 @@
 import '../../i18n/strings.foundation.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 import {
   emitControlChange,
@@ -188,9 +189,9 @@ useControlRegistration(() => {
   {#if label}<div class="smrt-range-slider__header" data-smrt-part="header"><span>{label}</span><output>{value.min}{unit ?? ''} – {value.max}{unit ?? ''}</output></div>{/if}
   <div class="smrt-range-slider__track" data-smrt-part="track">
     <input bind:this={minEl} id={minId} type="range" name={name ? `${name}[min]` : undefined} {min} max={value.max} {step} {disabled} value={value.min}
-      aria-label={minLabel} aria-valuetext={`${value.min}${unit ?? ''}`} oninput={(event) => setMin(Number(event.currentTarget.value))} />
+      aria-label={minLabel} aria-valuetext={`${new Intl.NumberFormat(i18n.locale).format(value.min)}${unit ?? ''}`} oninput={(event) => setMin(Number(event.currentTarget.value))} />
     <input bind:this={maxEl} id={maxId} type="range" name={name ? `${name}[max]` : undefined} min={value.min} {max} {step} {disabled} value={value.max}
-      aria-label={maxLabel} aria-valuetext={`${value.max}${unit ?? ''}`} oninput={(event) => setMax(Number(event.currentTarget.value))} />
+      aria-label={maxLabel} aria-valuetext={`${new Intl.NumberFormat(i18n.locale).format(value.max)}${unit ?? ''}`} oninput={(event) => setMax(Number(event.currentTarget.value))} />
   </div>
   <div class="smrt-range-slider__inputs" data-smrt-part="control">
     <label for={`${minId}-number`}>{minLabel}<input id={`${minId}-number`} type="number" {min} max={value.max} {step} {disabled} value={value.min} onchange={(event) => setMin(Number(event.currentTarget.value))} /></label>
@@ -233,8 +234,11 @@ useControlRegistration(() => {
     display: grid;
     gap: var(--smrt-spacing-1);
     flex: 1;
+    min-inline-size: 0;
   }
   .smrt-range-slider__inputs input {
+    box-sizing: border-box;
+    min-inline-size: 0;
     width: 100%;
     padding: var(--smrt-spacing-2);
   }

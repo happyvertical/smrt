@@ -54,6 +54,7 @@ export class I18nStore {
 
   /** Exact available-message membership without resolving user text as a key. */
   hasMessage = (key: string): boolean => {
+    if (typeof key !== 'string') return false;
     if (!this.#explicit && this.#inherited)
       return this.#inherited.hasMessage(key);
     return (

@@ -253,7 +253,7 @@ setCookbookContext({
     return fieldPolicies;
   },
   screenDefinition(definition, entryId) {
-    return cookbookScreenDefinition(shell, definition, entryId);
+    return cookbookScreenDefinition(shell, definition, entryId, t);
   },
   get shell() {
     return shell;

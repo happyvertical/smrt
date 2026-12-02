@@ -9,6 +9,7 @@
  * Render it from one route (`s/[slug]/+page.svelte`), inside `CookbookApp`.
  */
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
 import { M } from '../../i18n/strings.overview.js';
 import type { OverviewOverride } from '../overview/types.js';
 import { useShellLayout } from '../workspace/admin-shell/layout-context.js';
@@ -79,7 +80,7 @@ const store = {
           components={cookbook.components}
           models={cookbook.models}
           hostContext={cookbook.widgetContext}
-          label={`${title} overview`}
+          label={t(L['ui.cookbook.section_overview'], {title})}
           {presentation}
         />
       {/key}

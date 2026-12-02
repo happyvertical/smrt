@@ -8,6 +8,7 @@ import {
   unwrapItemResult,
   unwrapListResult,
 } from '@happyvertical/smrt-web';
+import { retainScreenRecordPresentation } from './record-presentation.js';
 import type {
   RecipeScreensSource,
   ScreenCollectionDefinition,
@@ -30,6 +31,24 @@ export function createRecipeScreensSource(
   } = {},
 ): RecipeScreensSource {
   const name = definition.name ?? definition.objectRef;
+  const projectionParams = definition.displayLabelProjection?.fallbackKey
+    ? { presentation: 'displayLabel' as const }
+    : undefined;
+  const readProjection = (payload: ScreenRecord): ScreenRecord => {
+    if (
+      !projectionParams ||
+      !Object.hasOwn(payload, 'data') ||
+      Object.keys(payload).some(
+        (key) => key !== 'data' && key !== 'presentation',
+      )
+    )
+      return payload;
+    const row = unwrapItemResult(payload, `presentation(${name})`);
+    retainScreenRecordPresentation(row, payload);
+    return row;
+  };
+  const readRows = (payload: unknown) =>
+    unwrapListResult(payload, name).map(readProjection);
   const allowed = (action: string) =>
     definition.actions?.includes(action) === true;
   const inScope = (row: ScreenRecord) =>
@@ -42,13 +61,20 @@ export function createRecipeScreensSource(
   const source: RecipeScreensSource = {
     list: async () => {
       if (!options.allPages)
-        return unwrapListResult(await fetchers.list(), name).filter(inScope);
+        return readRows(
+          await (projectionParams
+            ? fetchers.list(projectionParams)
+            : fetchers.list()),
+        ).filter(inScope);
       const rows: ScreenRecord[] = [];
       // A keyed menu entry can have matching rows beyond the first REST page.
       for (let page = 0; page < 40; page++) {
-        const items = unwrapListResult(
-          await fetchers.list({ limit: 500, offset: page * 500 }),
-          name,
+        const items = readRows(
+          await fetchers.list({
+            limit: 500,
+            offset: page * 500,
+            ...projectionParams,
+          }),
         );
         rows.push(...items.filter(inScope));
         if (items.length < 500) break;
@@ -60,8 +86,9 @@ export function createRecipeScreensSource(
   if (label && Object.hasOwn(definition.fields, label) && allowed('list')) {
     source.search = async ({ query, offset, limit }) => {
       // Ask for one extra row to detect the next page without relying on a transport-specific count.
-      const rows = unwrapListResult(
+      const rows = readRows(
         await fetchers.list({
+          ...projectionParams,
           limit: limit + 1,
           offset,
           orderBy: `${label} ASC, ${definition.idField ?? 'id'} ASC`,
@@ -69,7 +96,6 @@ export function createRecipeScreensSource(
             ? { where: { [label]: { op: 'like', value: `%${query.trim()}%` } } }
             : {}),
         }),
-        name,
       );
       return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
     };
@@ -77,10 +103,11 @@ export function createRecipeScreensSource(
   if (fetchers.get && allowed('get')) {
     source.get = async (id) => {
       try {
-        const row = unwrapItemResult(
-          await fetchers.get?.(encodeURIComponent(id)),
-          `get(${name})`,
-        );
+        const payload = projectionParams
+          ? await fetchers.get?.(encodeURIComponent(id), projectionParams)
+          : await fetchers.get?.(encodeURIComponent(id));
+        const row = unwrapItemResult(payload, `get(${name})`);
+        if (projectionParams) retainScreenRecordPresentation(row, payload);
         return row && inScope(row) ? row : undefined;
       } catch (error) {
         if (error instanceof SmrtWebRequestError && error.status === 404)

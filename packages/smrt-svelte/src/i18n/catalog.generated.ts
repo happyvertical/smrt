@@ -506,9 +506,105 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{column} is unavailable.',
     },
     {
+      key: 'ui.browser_ai.download_cancelled',
+      locale: 'en',
+      template: 'Download cancelled',
+    },
+    {
+      key: 'ui.browser_ai.metadata.ai_loading_overlay.description',
+      locale: 'en',
+      template: 'Loading overlay for AI operations',
+    },
+    {
+      key: 'ui.browser_ai.metadata.ai_loading_overlay.label',
+      locale: 'en',
+      template: 'AI Loading Overlay',
+    },
+    {
+      key: 'ui.browser_ai.metadata.capability_gate.description',
+      locale: 'en',
+      template: 'Conditionally render content based on AI capabilities',
+    },
+    {
+      key: 'ui.browser_ai.metadata.capability_gate.label',
+      locale: 'en',
+      template: 'Capability Gate',
+    },
+    {
+      key: 'ui.browser_ai.metadata.download_progress.description',
+      locale: 'en',
+      template: 'Progress indicator for model downloads',
+    },
+    {
+      key: 'ui.browser_ai.metadata.download_progress.label',
+      locale: 'en',
+      template: 'Download Progress',
+    },
+    {
+      key: 'ui.browser_ai.metadata.module.description',
+      locale: 'en',
+      template: 'Browser AI capabilities: STT, TTS, LLM with adapter pattern',
+    },
+    {
+      key: 'ui.browser_ai.metadata.module.label',
+      locale: 'en',
+      template: 'Browser AI',
+    },
+    {
+      key: 'ui.browser_ai.metadata.stt_test.description',
+      locale: 'en',
+      template: 'Speech-to-text testing component',
+    },
+    {
+      key: 'ui.browser_ai.metadata.stt_test.label',
+      locale: 'en',
+      template: 'STT Test',
+    },
+    {
+      key: 'ui.browser_ai.metadata.voice_input.description',
+      locale: 'en',
+      template: 'Voice input component with STT',
+    },
+    {
+      key: 'ui.browser_ai.metadata.voice_input.label',
+      locale: 'en',
+      template: 'Voice Input',
+    },
+    {
+      key: 'ui.browser_ai.no_adapter',
+      locale: 'en',
+      template: 'None',
+    },
+    {
+      key: 'ui.browser_ai.speech_dependencies',
+      locale: 'en',
+      template:
+        '@happyvertical/speech could not be loaded. Install it (and @huggingface/transformers) and pass `loadSpeech: () => import("@happyvertical/speech/local")`.',
+    },
+    {
+      key: 'ui.browser_ai.speech_not_loaded',
+      locale: 'en',
+      template: 'The speech model is not loaded',
+    },
+    {
+      key: 'ui.checkbox_input.description',
+      locale: 'en',
+      template: 'Yes or no for {field}',
+    },
+    {
+      key: 'ui.command_palette.create',
+      locale: 'en',
+      template: 'Create',
+    },
+    {
       key: 'ui.command_palette.empty',
       locale: 'en',
       template: 'No results for "{query}".',
+    },
+    {
+      key: 'ui.command_palette.go_to',
+      locale: 'en',
+      template: 'Go to',
     },
     {
       key: 'ui.command_palette.hint_close',
@@ -531,6 +627,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Search or run a command',
     },
     {
+      key: 'ui.command_palette.new_model',
+      locale: 'en',
+      template: 'New {model}',
+    },
+    {
       key: 'ui.command_palette.nothing',
       locale: 'en',
       template: 'Nothing to show yet.',
@@ -544,6 +645,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.command_palette.placeholder',
       locale: 'en',
       template: 'Search or run a command',
+    },
+    {
+      key: 'ui.command_palette.records',
+      locale: 'en',
+      template: 'Records',
     },
     {
       key: 'ui.command_palette.results',
@@ -672,6 +778,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
         "An API key (saved here, or found in this computer's settings).",
     },
     {
+      key: 'ui.connect_ai.compact_description',
+      locale: 'en',
+      template: 'Use your own ChatGPT plan. A preview for open source apps.',
+    },
+    {
+      key: 'ui.connect_ai.compact_finish',
+      locale: 'en',
+      template: 'Finish signing in in your browser.',
+    },
+    {
+      key: 'ui.connect_ai.compact_install',
+      locale: 'en',
+      template: 'How to install',
+    },
+    {
       key: 'ui.connect_ai.compact_install_context',
       locale: 'en',
       template: 'for {tool} (opens in a new tab)',
@@ -702,6 +823,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.compact_sign_out',
       locale: 'en',
       template: 'Sign out',
+    },
+    {
+      key: 'ui.connect_ai.compact_signed_in_as',
+      locale: 'en',
+      template: 'Signed in as {account}.',
+    },
+    {
+      key: 'ui.connect_ai.compact_use',
+      locale: 'en',
+      template: 'Use {tool}',
     },
     {
       key: 'ui.connect_ai.connected',
@@ -895,6 +1026,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Assistant',
     },
     {
+      key: 'ui.cookbook.brand_colour',
+      locale: 'en',
+      template: 'Brand colour',
+    },
+    {
+      key: 'ui.cookbook.entry_records_description',
+      locale: 'en',
+      template: 'Your {model} records, all in one place.',
+    },
+    {
+      key: 'ui.cookbook.existing_records',
+      locale: 'en',
+      template: 'Existing {model}',
+    },
+    {
       key: 'ui.cookbook.features_description',
       locale: 'en',
       template: 'Extra records you added one at a time.',
@@ -918,6 +1064,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.cookbook.section_not_found_hint',
       locale: 'en',
       template: 'This section is not in your app.',
+    },
+    {
+      key: 'ui.cookbook.section_overview',
+      locale: 'en',
+      template: '{title} overview',
     },
     {
       key: 'ui.date_input.parsing_dependency',
@@ -1053,9 +1204,49 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Listening. Say "done" to finish.',
     },
     {
+      key: 'ui.form.microphone_access_detail',
+      locale: 'en',
+      template: 'Microphone access failed: {message}',
+    },
+    {
+      key: 'ui.form.microphone_monitoring_detail',
+      locale: 'en',
+      template: 'Microphone monitoring unavailable: {message}',
+    },
+    {
+      key: 'ui.form.money_units_description',
+      locale: 'en',
+      template: 'Amount in minor currency units (cents)',
+    },
+    {
+      key: 'ui.form.money_units_field',
+      locale: 'en',
+      template: '{description}. WebMCP values use integer minor units (cents).',
+    },
+    {
+      key: 'ui.form.propose_changes',
+      locale: 'en',
+      template: 'Propose changes to the {form} form for local human review',
+    },
+    {
       key: 'ui.form.speak_all_fields',
       locale: 'en',
       template: 'Speak all fields',
+    },
+    {
+      key: 'ui.form.staged_one',
+      locale: 'en',
+      template: 'Staged {count} change for review',
+    },
+    {
+      key: 'ui.form.staged_other',
+      locale: 'en',
+      template: 'Staged {count} changes for review',
+    },
+    {
+      key: 'ui.form.staged_rejected',
+      locale: 'en',
+      template: 'Staged {count} changes for review; {rejected} rejected',
     },
     {
       key: 'ui.form.you_said',
@@ -1068,6 +1259,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Speak to fill all fields. Click again to stop.',
     },
     {
+      key: 'ui.form_scope.propose_values',
+      locale: 'en',
+      template:
+        'Propose values for the "{form}" form. The person reviews and applies them; nothing is saved or submitted.',
+    },
+    {
       key: 'ui.hotkey_input.capture_title',
       locale: 'en',
       template: 'Press a key to capture it',
@@ -1076,6 +1273,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.hotkey_input.conflicts_with',
       locale: 'en',
       template: 'Conflicts with',
+    },
+    {
+      key: 'ui.hotkey_input.off',
+      locale: 'en',
+      template: 'Off',
     },
     {
       key: 'ui.importExport.check.column',
@@ -1338,6 +1540,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The row has more cells than the header.',
     },
     {
+      key: 'ui.importExport.issue.extraCellsDetail',
+      locale: 'en',
+      template: '{cells} cells, {columns} columns',
+    },
+    {
       key: 'ui.importExport.issue.import-failed',
       locale: 'en',
       template: 'The server rejected this row.',
@@ -1402,6 +1609,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.importExport.issue.unmapped-required',
       locale: 'en',
       template: 'This required field has no column mapped.',
+    },
+    {
+      key: 'ui.importExport.issue.withDetail',
+      locale: 'en',
+      template: '{base} ({detail})',
     },
     {
       key: 'ui.importExport.label',
@@ -3301,6 +3513,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Try again',
     },
     {
+      key: 'ui.overview.section_records',
+      locale: 'en',
+      template: '{model} records',
+    },
+    {
       key: 'ui.overview.shortcuts.empty',
       locale: 'en',
       template: 'No pages to show.',
@@ -3519,6 +3736,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back to {label}',
     },
     {
+      key: 'ui.phone_top_bar.default_back',
+      locale: 'en',
+      template: 'Back',
+    },
+    {
       key: 'ui.screens.advanced_fields',
       locale: 'en',
       template: 'Advanced fields',
@@ -3643,6 +3865,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.screens.more_details',
       locale: 'en',
       template: 'More details',
+    },
+    {
+      key: 'ui.screens.name',
+      locale: 'en',
+      template: 'Name',
     },
     {
       key: 'ui.screens.no',
@@ -3778,6 +4005,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.section_menu.label',
       locale: 'en',
       template: '{label} entries',
+    },
+    {
+      key: 'ui.select_input.description_options',
+      locale: 'en',
+      template: '{description}. Options: {options}',
+    },
+    {
+      key: 'ui.select_input.options_description',
+      locale: 'en',
+      template: 'Options: {options}',
     },
     {
       key: 'ui.settings.owner_approvals',
@@ -4578,6 +4815,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tools_dock.no_tools_context',
       locale: 'en',
       template: 'No tools are available for the current context.',
+    },
+    {
+      key: 'ui.tools_dock.opened',
+      locale: 'en',
+      template: '{label} tool opened',
     },
     {
       key: 'ui.tools_dock.select_tool',

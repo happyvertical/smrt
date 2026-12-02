@@ -1,5 +1,11 @@
 <script lang="ts">
 import { L } from '../../i18n/strings.localization.js';
+import {
+  captureFieldError,
+  type FieldMessage,
+  FieldMessageError,
+  resolveFieldMessage,
+} from './field-message.js';
 
 const packageI18n = useI18n();
 const { t } = packageI18n;
@@ -63,7 +69,8 @@ let inputEl: HTMLInputElement | null = $state(null);
 let displayValue = $state('');
 let isHolding = $state(false);
 let isParsing = $state(false);
-let parseError = $state<string | null>(null);
+let parseError = $state<FieldMessage>(null);
+const visibleError = $derived(resolveFieldMessage(parseError));
 let spokenText = $state('');
 let recordingStartTime = 0;
 
@@ -188,14 +195,18 @@ async function parseNaturalLanguage(text: string): Promise<string> {
   try {
     chrono = await importOptional<typeof import('chrono-node')>('chrono-node');
   } catch {
-    throw new Error(t(L['ui.date_input.parsing_dependency']));
+    throw new FieldMessageError(
+      L['ui.date_input.parsing_dependency'],
+      t(L['ui.date_input.parsing_dependency']),
+    );
   }
 
   // Use chrono-node to parse natural language dates
   const results = chrono.parse(text);
 
   if (results.length === 0) {
-    throw new Error(
+    throw new FieldMessageError(
+      L['ui.localized.date_time_input.could_not_parse_date_from_speech'],
       t(L['ui.localized.date_time_input.could_not_parse_date_from_speech']),
     );
   }
@@ -203,7 +214,10 @@ async function parseNaturalLanguage(text: string): Promise<string> {
   const parsed = results[0].start.date();
 
   if (Number.isNaN(parsed.getTime())) {
-    throw new Error(t(L['ui.localized.date_time_input.invalid_date']));
+    throw new FieldMessageError(
+      L['ui.localized.date_time_input.invalid_date'],
+      t(L['ui.localized.date_time_input.invalid_date']),
+    );
   }
 
   // Format as local date (not UTC) to avoid day-off-by-one issues
@@ -241,10 +255,11 @@ async function startHoldRecording() {
     await stt.start({ continuous: true, interimResults: false });
   } catch (err) {
     isHolding = false;
-    parseError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.date_time_input.could_not_start_voice_input']);
+    parseError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.date_time_input.could_not_start_voice_input'],
+    );
     logger.error('DateTimeInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -281,11 +296,12 @@ async function stopHoldRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    parseError = t(
-      L[
-        'ui.localized.date_time_input.no_speech_detected_hold_longer_and_speak_clearly'
-      ],
-    );
+    parseError = () =>
+      t(
+        L[
+          'ui.localized.date_time_input.no_speech_detected_hold_longer_and_speak_clearly'
+        ],
+      );
     return;
   }
 
@@ -297,10 +313,11 @@ async function stopHoldRecording() {
     const isoDate = await parseNaturalLanguage(finalTranscript);
     updateValue(isoDate);
   } catch (err) {
-    parseError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.date_time_input.failed_to_parse_date']);
+    parseError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.date_time_input.failed_to_parse_date'],
+    );
   } finally {
     isParsing = false;
   }
@@ -471,7 +488,7 @@ const localizedPlaceholder = $derived(
   {:else if isParsing}
     <div class="smrt-date-time-input__parsing-indicator" data-smrt-part="status">{t(M['ui.date_time_input.parsing'])}</div>
   {:else if parseError}
-    <div id={`${name}-error`} class="smrt-date-time-input__error-indicator" data-smrt-part="error" role="alert">{parseError}</div>
+    <div id={`${name}-error`} class="smrt-date-time-input__error-indicator" data-smrt-part="error" role="alert">{visibleError}</div>
   {/if}
 </div>
 

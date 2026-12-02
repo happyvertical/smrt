@@ -35,7 +35,9 @@ let logs = $state<string[]>([]);
 const sttState = $derived(app.state.ai.stt);
 const isInitializing = $derived(sttState.initState === 'initializing');
 const isReady = $derived(sttState.initState === 'ready');
-const currentAdapterType = $derived(sttState.adapter?.type ?? 'none');
+const currentAdapterType = $derived(
+  sttState.adapter?.type ?? t(L['ui.browser_ai.no_adapter']),
+);
 const downloadProgress = $derived(sttState.downloadProgress);
 
 function log(msg: string) {

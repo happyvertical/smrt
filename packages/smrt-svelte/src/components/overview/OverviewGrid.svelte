@@ -54,7 +54,9 @@ let {
   iconComponent,
 }: OverviewGridProps = $props();
 
-const { t, locale } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(i18n.locale);
 const uid = $props.id();
 const LIST = '__smrt-overview__';
 const shellLayout = tryUseShellLayout();
@@ -82,12 +84,19 @@ const rows = $derived<Row[]>(
       typeof widget.options.title === 'string'
         ? widget.options.title.trim()
         : '';
+    const localizedTitle = widget.titleKey
+      ? t(widget.titleKey, widget.titleVariables)
+      : '';
+    const title =
+      widget.titleKey && localizedTitle !== widget.titleKey
+        ? localizedTitle
+        : custom;
     const entry = controller.entry(widget);
     return {
       widget,
       def,
       title:
-        custom || (def ? widgetText(t, def.title, def.titleKey) : widget.type),
+        title || (def ? widgetText(t, def.title, def.titleKey) : widget.type),
       status: entry.status,
       data: entry.data,
       loadedAt: entry.loadedAt,
@@ -310,13 +319,19 @@ function chooseType(type: string): void {
   }
 }
 
-function saveOptions(options: OverviewOptions): WidgetOptionIssue[] | null {
+function saveOptions(
+  options: OverviewOptions,
+  edit?: { changedKeys: readonly string[] },
+): WidgetOptionIssue[] | null {
   const current = configure;
   if (!current) return null;
   const result: OverviewOpResult =
     current.id === null
       ? controller.add(current.type, options)
-      : controller.setOptions(current.id, options);
+      : controller.setOptions(current.id, options, {
+          preserveTitlePresentation:
+            !!edit && !edit.changedKeys.includes('title'),
+        });
   if (result.ok) {
     say(
       t(
@@ -337,6 +352,19 @@ function saveOptions(options: OverviewOptions): WidgetOptionIssue[] | null {
   return null;
 }
 
+const configureWidget = $derived(
+  configure?.id
+    ? controller.document.widgets.find((widget) => widget.id === configure?.id)
+    : undefined,
+);
+const configureTitlePresentation = $derived(
+  configureWidget?.titleKey
+    ? {
+        key: configureWidget.titleKey,
+        variables: configureWidget.titleVariables,
+      }
+    : undefined,
+);
 const configureDef = $derived(
   configure ? registry.get(configure.type) : undefined,
 );
@@ -544,6 +572,7 @@ const headingTag = $derived(`h${headingLevel}`);
         <WidgetOptionsForm
           definition={configureDef}
           initial={configure.initial}
+          titlePresentation={configureTitlePresentation}
           {models}
           optionsEditor={optionEditors?.get(configure.type) ?? configureDef.optionsEditor}
           onsave={saveOptions}

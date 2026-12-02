@@ -195,7 +195,7 @@ const fieldRegistrationOrder = new Map<
 let isFormListening = $state(false);
 let isExtracting = $state(false);
 let spokenText = $state('');
-let extractError = $state<string | null>(null);
+let extractError = $state<string | (() => string) | null>(null);
 let lastSpeechTime = $state(0);
 let silenceTimer: ReturnType<typeof setTimeout> | null = null;
 let audioLevelInterval: ReturnType<typeof setInterval> | null = null;
@@ -783,7 +783,7 @@ function webMcpFieldSchema(field: FieldDefinition): Record<string, unknown> {
       case 'money':
         schema = {
           type: 'integer',
-          description: 'Amount in minor currency units (cents)',
+          description: t(L['ui.form.money_units_description']),
         };
         break;
       case 'checkbox':
@@ -798,7 +798,7 @@ function webMcpFieldSchema(field: FieldDefinition): Record<string, unknown> {
   if (field.description) {
     schema.description =
       field.type === 'money'
-        ? `${field.description}. WebMCP values use integer minor units (cents).`
+        ? t(L['ui.form.money_units_field'], { description: field.description })
         : field.description;
   }
   if (field.options) {
@@ -1041,8 +1041,13 @@ async function stageForWebMcp(args: Record<string, unknown>): Promise<string> {
     batch.results.filter((result) => result.ok).length +
     controlRejected;
   return rejected === 0
-    ? `Staged ${completed} change${completed === 1 ? '' : 's'} for review`
-    : `Staged ${completed} changes for review; ${rejected} rejected`;
+    ? t(completed === 1 ? L['ui.form.staged_one'] : L['ui.form.staged_other'], {
+        count: new Intl.NumberFormat(packageI18n.locale).format(completed),
+      })
+    : t(L['ui.form.staged_rejected'], {
+        count: new Intl.NumberFormat(packageI18n.locale).format(completed),
+        rejected: new Intl.NumberFormat(packageI18n.locale).format(rejected),
+      });
 }
 
 // WebMCP tool names allow [A-Za-z0-9_-]; replace only other characters so
@@ -1060,7 +1065,9 @@ useWebMcpTool(
       name: options.name ?? defaultStageToolName(collection ?? resolvedFormId),
       description:
         options.description ??
-        `Propose changes to the ${collection ?? name ?? resolvedFormId} form for local human review`,
+        t(L['ui.form.propose_changes'], {
+          form: collection ?? name ?? resolvedFormId,
+        }),
       inputSchema: formInputSchema(),
       // This tool only ever stages a proposal into local review state — it
       // never writes or submits data on its own (a human gesture still
@@ -1268,8 +1275,11 @@ async function startAudioLevelMonitoring(stream: MediaStream) {
     // issues the user needs to see (C3).
     extractError =
       err instanceof Error
-        ? `Microphone monitoring unavailable: ${err.message}`
-        : t(L['ui.localized.form.microphone_monitoring_unavailable']);
+        ? () =>
+            t(L['ui.form.microphone_monitoring_detail'], {
+              message: err.message,
+            })
+        : () => t(L['ui.localized.form.microphone_monitoring_unavailable']);
     logger.warn('Form: audio-level monitoring failed to start', { error: err });
   }
 }
@@ -1404,8 +1414,11 @@ async function startFormListening() {
         // why dictation isn't working (C3).
         extractError =
           err instanceof Error
-            ? `Microphone access failed: ${err.message}`
-            : t(L['ui.localized.form.microphone_access_failed']);
+            ? () =>
+                t(L['ui.form.microphone_access_detail'], {
+                  message: err.message,
+                })
+            : () => t(L['ui.localized.form.microphone_access_failed']);
         logger.warn('Form: getUserMedia failed for audio-level monitoring', {
           error: err,
         });
@@ -1425,11 +1438,12 @@ async function startFormListening() {
     extractError =
       err instanceof Error
         ? err.message
-        : t(
-            L[
-              'ui.localized.form.could_not_start_voice_input_check_microphone_permissions'
-            ],
-          );
+        : () =>
+            t(
+              L[
+                'ui.localized.form.could_not_start_voice_input_check_microphone_permissions'
+              ],
+            );
     logger.error('Form: failed to start form listening', { error: err });
   } finally {
     // Clear starting flag now that STT is actually listening (or has failed).
@@ -1480,7 +1494,7 @@ async function stopFormListening() {
       extractError =
         err instanceof Error
           ? err.message
-          : t(L['ui.localized.form.failed_to_extract_fields']);
+          : () => t(L['ui.localized.form.failed_to_extract_fields']);
     } finally {
       isExtracting = false;
       isStopping = false;
@@ -1645,7 +1659,7 @@ export function getInteractionRegistry(): ControlInteractionRegistry {
   {/if}
 
   {#if extractError}
-    <div class="smrt-form__extract-error" data-smrt-part="error" role="alert">{extractError}</div>
+    <div class="smrt-form__extract-error" data-smrt-part="error" role="alert">{typeof extractError === 'function' ? extractError() : extractError}</div>
   {/if}
 
   <div class="smrt-form__fields" data-smrt-part="body">

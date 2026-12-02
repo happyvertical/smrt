@@ -1,3 +1,4 @@
+import { clearWidgetTitleHints } from './model.js';
 import { widgetText } from './presentation.js';
 /**
  * Structured overview operations (#3727 phase 4): the batch an assistant (or
@@ -418,7 +419,9 @@ export function planOverviewOperations(
       return;
     }
     widgets[position] = {
-      ...widget,
+      ...(Object.hasOwn(raw.options, 'title')
+        ? clearWidgetTitleHints(widget)
+        : widget),
       options: checked.options,
       version: def.version,
     };

@@ -13,7 +13,13 @@ let {
   snapshot,
   label,
   showOptions = false,
-}: { snapshot: I18nSnapshot; label?: string; showOptions?: boolean } = $props();
+  loadError,
+}: {
+  snapshot: I18nSnapshot;
+  label?: string;
+  showOptions?: boolean;
+  loadError?: Error;
+} = $props();
 const store = setI18nContext(createI18nContext(untrack(() => snapshot)));
 $effect(() => {
   store.snapshot = snapshot;
@@ -21,7 +27,12 @@ $effect(() => {
 export function changeSnapshot(next: I18nSnapshot) {
   snapshot = next;
 }
-const backend = { status: 'idle', load: async () => {} } as InferenceBackend;
+const backend = {
+  status: 'idle',
+  load: async () => {
+    if (loadError) throw loadError;
+  },
+} as InferenceBackend;
 </script>
 <section lang={snapshot.locale} dir={snapshot.locale === 'ar' ? 'rtl' : 'ltr'}>
   <ModelStatusControl {backend} {label} />

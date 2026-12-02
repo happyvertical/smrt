@@ -102,6 +102,9 @@ export interface ImportIssue {
   value?: string;
   /** Extra context (the server error for `import-failed`, the allowed values for `invalid-enum`). */
   detail?: string;
+  /** Code-owned detail provenance; raw server/user detail stays literal. */
+  detailKey?: string;
+  detailVariables?: Record<string, string | number>;
 }
 
 /** A row that passed validation, ready for `createRecord`. */

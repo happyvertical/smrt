@@ -1,5 +1,10 @@
 <script lang="ts">
 import { L } from '../../i18n/strings.localization.js';
+import {
+  captureFieldError,
+  type FieldMessage,
+  resolveFieldMessage,
+} from './field-message.js';
 
 const packageI18n = useI18n();
 const { t } = packageI18n;
@@ -60,7 +65,8 @@ const formContext = tryGetFormContext();
 let inputEl: HTMLInputElement | null = $state(null);
 let isHolding = $state(false);
 let isProcessing = $state(false);
-let processError = $state<string | null>(null);
+let processError = $state<FieldMessage>(null);
+const visibleError = $derived(resolveFieldMessage(processError));
 let recordingStartTime = 0;
 
 const MIN_HOLD_TIME = 500;
@@ -215,10 +221,11 @@ async function startHoldRecording() {
     await stt.start({ continuous: true, interimResults: false });
   } catch (err) {
     isHolding = false;
-    processError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.phone_input.could_not_start_voice_input']);
+    processError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.phone_input.could_not_start_voice_input'],
+    );
     logger.error('PhoneInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -245,11 +252,12 @@ async function stopHoldRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    processError = t(
-      L[
-        'ui.localized.phone_input.no_speech_detected_hold_longer_and_speak_clearly'
-      ],
-    );
+    processError = () =>
+      t(
+        L[
+          'ui.localized.phone_input.no_speech_detected_hold_longer_and_speak_clearly'
+        ],
+      );
     return;
   }
 
@@ -260,10 +268,11 @@ async function stopHoldRecording() {
     const formatted = parseSpokenPhone(finalTranscript);
     updateValue(formatted);
   } catch (err) {
-    processError =
-      err instanceof Error
-        ? err.message
-        : t(L['ui.localized.phone_input.failed_to_process_speech']);
+    processError = captureFieldError(
+      err,
+      t,
+      L['ui.localized.phone_input.failed_to_process_speech'],
+    );
   } finally {
     isProcessing = false;
   }
@@ -395,7 +404,7 @@ function handleInput(e: Event) {
   {/if}
 
   {#if processError}
-    <div id={`${name}-stt-error`} class="smrt-phone-input__error-message" data-smrt-part="error" role="alert">{processError}</div>
+    <div id={`${name}-stt-error`} class="smrt-phone-input__error-message" data-smrt-part="error" role="alert">{visibleError}</div>
   {/if}
 
   {#if showInvalid}

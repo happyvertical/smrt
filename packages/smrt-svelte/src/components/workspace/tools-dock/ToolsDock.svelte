@@ -71,7 +71,7 @@ const { t } = packageI18n;
   let lastActivatorEl: HTMLButtonElement | null = null;
   const announcement = $derived(
     dock.isOpen && dock.activeTool
-      ? `${labelFor(dock.activeTool)} tool opened`
+      ? t(L['ui.tools_dock.opened'], { label: labelFor(dock.activeTool) })
       : '',
   );
 

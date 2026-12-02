@@ -1,5 +1,16 @@
 /** Complete Spanish templates; pure data, safe on the server. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'ui.cookbook.brand_colour': 'Color de marca',
+  'ui.phone_top_bar.default_back': 'Atrás',
+  'ui.connect_ai.compact_use': 'Usar {tool}',
+  'ui.connect_ai.compact_signed_in_as': 'Sesión iniciada como {account}.',
+  'ui.connect_ai.compact_finish': 'Termina de iniciar sesión en el navegador.',
+  'ui.connect_ai.compact_description':
+    'Usa tu propio plan de ChatGPT. Una versión preliminar para aplicaciones de código abierto.',
+  'ui.connect_ai.compact_install': 'Cómo instalar',
+  'ui.screens.name': 'Nombre',
+  'ui.overview.section_records': 'Registros de {model}',
+  'ui.hotkey_input.off': 'Desactivado',
   'ui.workspace_shell.close_navigation': 'Cerrar navegación',
   'ui.form.extracting': 'Extrayendo campos del formulario…',
   'ui.localized.a_i_loading_overlay.ai_ready': 'IA lista',
@@ -1109,4 +1120,59 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Registros adicionales que añadiste uno a uno.',
   'ui.module_panel.expected_label': 'Se esperaba: {label}',
   'ui.activity_badge.count': '{label}: {count}',
+  'ui.checkbox_input.description': 'Sí o no para {field}',
+  'ui.form.microphone_monitoring_detail':
+    'La supervisión del micrófono no está disponible: {message}',
+  'ui.form.microphone_access_detail':
+    'No se pudo acceder al micrófono: {message}',
+  'ui.tools_dock.opened': 'Herramienta {label} abierta',
+  'ui.command_palette.go_to': 'Ir a',
+  'ui.command_palette.create': 'Crear',
+  'ui.command_palette.records': 'Registros',
+  'ui.command_palette.new_model': 'Nuevo registro de {model}',
+  'ui.browser_ai.metadata.ai_loading_overlay.label':
+    'Superposición de carga de IA',
+  'ui.browser_ai.metadata.ai_loading_overlay.description':
+    'Superposición de carga para operaciones de IA',
+  'ui.browser_ai.metadata.capability_gate.label': 'Control de capacidades',
+  'ui.browser_ai.metadata.capability_gate.description':
+    'Mostrar contenido según las capacidades de IA',
+  'ui.browser_ai.metadata.download_progress.label': 'Progreso de descarga',
+  'ui.browser_ai.metadata.download_progress.description':
+    'Indicador de progreso de descarga de modelos',
+  'ui.browser_ai.metadata.stt_test.label': 'Prueba de reconocimiento de voz',
+  'ui.browser_ai.metadata.stt_test.description':
+    'Componente de prueba de transcripción de voz',
+  'ui.browser_ai.metadata.voice_input.label': 'Entrada por voz',
+  'ui.browser_ai.metadata.voice_input.description':
+    'Componente de entrada por voz con reconocimiento de voz',
+  'ui.browser_ai.metadata.module.label': 'IA del navegador',
+  'ui.browser_ai.metadata.module.description':
+    'Capacidades de IA del navegador: reconocimiento de voz, síntesis de voz y modelos de lenguaje mediante adaptadores',
+  'ui.browser_ai.download_cancelled': 'Descarga cancelada',
+  'ui.browser_ai.speech_not_loaded': 'El modelo de voz no está cargado',
+  'ui.browser_ai.speech_dependencies':
+    'No se pudo cargar @happyvertical/speech. Instálalo junto con @huggingface/transformers y proporciona `loadSpeech: () => import("@happyvertical/speech/local")`.',
+  'ui.cookbook.existing_records': '{model} existentes',
+  'ui.cookbook.entry_records_description':
+    'Tus registros de {model}, en un solo lugar.',
+  'ui.cookbook.section_overview': 'Resumen de {title}',
+  'ui.browser_ai.no_adapter': 'Ninguno',
+  'ui.form.staged_one': '{count} cambio propuesto para revisión',
+  'ui.form.staged_other': '{count} cambios propuestos para revisión',
+  'ui.form.staged_rejected':
+    '{count} cambios propuestos para revisión; {rejected} rechazados',
+  'ui.form.propose_changes':
+    'Proponer cambios en el formulario {form} para que la persona los revise',
+  'ui.form.money_units_description':
+    'Importe en unidades monetarias menores (céntimos)',
+  'ui.form.money_units_field':
+    '{description}. Los valores de WebMCP usan unidades monetarias menores enteras (céntimos).',
+  'ui.form_scope.propose_values':
+    'Proponer valores para el formulario «{form}». La persona los revisa y aplica; no se guarda ni se envía nada.',
+  'ui.select_input.description_options': '{description}. Opciones: {options}',
+  'ui.select_input.options_description': 'Opciones: {options}',
+  'ui.importExport.issue.extraCellsDetail':
+    '{cells} celdas, {columns} columnas',
+  'ui.importExport.issue.withDetail': '{base} ({detail})',
 };

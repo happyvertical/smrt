@@ -2,7 +2,8 @@
 import '../../i18n/strings.foundation.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 import type { HTMLInputAttributes } from 'svelte/elements';
 import { highlightControl, revealControl } from './control-dom.js';
@@ -124,7 +125,7 @@ useControlRegistration(() => {
   ondragenter={(event) => { event.preventDefault(); dragging = true; }}
   ondragover={(event) => event.preventDefault()} ondragleave={() => dragging = false} ondrop={handleDrop} data-smrt-component="FilePicker">
   <input bind:this={inputEl} id={resolvedId} type="file" {name} {accept} {multiple} {disabled} {required} onchange={handleChange} {...rest} />
-  <span class="smrt-file-picker__label" data-smrt-part="label">{label}</span><span class="smrt-file-picker__description" data-smrt-part="description">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : description}</span>
+  <span class="smrt-file-picker__label" data-smrt-part="label">{label}</span><span class="smrt-file-picker__description" data-smrt-part="description">{files.length ? t(new Intl.PluralRules(i18n.locale).select(files.length) === 'one' ? 'ui.file_picker.selected_one' : 'ui.file_picker.selected_other', {count:new Intl.NumberFormat(i18n.locale).format(files.length)}) : description}</span>
 </label>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

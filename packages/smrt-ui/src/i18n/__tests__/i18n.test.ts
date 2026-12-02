@@ -195,6 +195,19 @@ it('reports exact own-string and inherited availability while isolating explicit
     ),
   });
   const child = createI18nContext(undefined, parent);
+  expect(Reflect.apply(child.hasMessage, child, [123])).toBe(false);
+  let coerced = false;
+  expect(
+    Reflect.apply(child.hasMessage, child, [
+      {
+        toString() {
+          coerced = true;
+          return 'app.parent';
+        },
+      },
+    ]),
+  ).toBe(false);
+  expect(coerced).toBe(false);
   expect(child.hasMessage('app.parent')).toBe(true);
   expect(child.hasMessage('__proto__')).toBe(true);
   expect(child.hasMessage('app.default')).toBe(true);
