@@ -1,8 +1,15 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const localized = $derived(
+  createLocalizedOnboardingClient(i18n.t, i18n.locale),
+);
+
 import { ConnectAi } from '@happyvertical/smrt-svelte/connect-ai';
 import { refreshAssistantStatus } from '$lib/ui/layout';
 import {
-  createShellConnectAiClient,
+  createLocalizedOnboardingClient,
   type OnboardingInfo,
 } from '$lib/ui/onboarding-client';
 
@@ -17,16 +24,18 @@ const {
   onchange,
 }: Props = $props();
 let lastStatus = '';
-const client = createShellConnectAiClient({
-  onchange: (info, ready) => {
-    const key = `${info.engine}:${ready}`;
-    if (key !== lastStatus) {
-      lastStatus = key;
-      refreshAssistantStatus();
-    }
-    onchange?.(info, ready);
-  },
-});
+const client = $derived(
+  localized.createShellConnectAiClient({
+    onchange: (info, ready) => {
+      const key = `${info.engine}:${ready}`;
+      if (key !== lastStatus) {
+        lastStatus = key;
+        refreshAssistantStatus();
+      }
+      onchange?.(info, ready);
+    },
+  }),
+);
 </script>
 
 <ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" />

@@ -29,3 +29,14 @@ export default defineWorkbenchModule({
   routeModules: [CONTENT_ROUTE_MODULE],
 });
 ```
+
+Workbench interface defaults ship in the pure `/i18n/catalog` export. A host
+provides its active `smrt-ui` snapshot; mounted labels and authored metadata
+update with that snapshot. Modules may supply `displayNameKey` and
+`descriptionKey`, commands `labelKey`, and examples/documents `titleKey`, keeping
+English fallback strings. `localizeWorkbenchModules` creates presentation copies;
+package IDs, commands, paths, example code and document Markdown remain literal.
+Generated API explanations carry `descriptionKey`/`descriptionVariables`, and
+README example captions carry `titleKey`/`titleVariables`. The immutable
+`localizeWorkbenchProject` projection formats numeric variables for the active
+locale while retaining route paths, flags, model names and example source.

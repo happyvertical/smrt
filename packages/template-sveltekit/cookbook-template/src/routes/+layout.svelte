@@ -1,4 +1,8 @@
 <script lang="ts">
+import {createI18nContext,setI18nContext} from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../lib/i18n/surface.js';
+
+import {localizeRecipeDefinition} from '@happyvertical/smrt-core/cookbook/engine';
 import { CookbookApp } from '@happyvertical/smrt-svelte/cookbook';
 import { createCookbookAssistant } from '@happyvertical/smrt-template-sveltekit/host/client';
 import { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
@@ -8,6 +12,10 @@ import { page } from '$app/state';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
+const shellI18n=setI18nContext(createI18nContext(data.i18n));
+const shellT=shellI18n.t;
+$effect(()=>{shellI18n.snapshot=data.i18n;document.documentElement.lang=data.i18n.locale;document.documentElement.dir=data.direction;});
+const presentationCatalog=$derived(data.cookbookApp?{...data.cookbookApp.catalog,recipes:data.cookbookApp.catalog.recipes.map(recipe=>localizeRecipeDefinition(recipe,shellT))}:null);
 const assistantBase = createCookbookAssistant({ onchange: invalidateAll });
 const assistant = $derived({ ...assistantBase, introduction: data.assistantIntroduction });
 async function saveEdits(next: Cookbook) {
@@ -16,16 +24,17 @@ async function saveEdits(next: Cookbook) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(next),
   });
-  if (!response.ok) throw new Error('Could not save your layout preferences.');
+  if (!response.ok) throw new Error(shellT(ShellM["template_sveltekit.layout.could_not_save_your_layout_preferences"]));
 }
 </script>
 
 {#if data.cookbookApp}
   <CookbookApp
+    i18n={data.i18n}
     cookbook={data.cookbookApp.cookbook}
-    catalog={data.cookbookApp.catalog}
+    catalog={presentationCatalog!}
     href={(path: string) => path.replace(/(.)\/$/, '$1')}
-    title={data.cookbookApp.cookbook.name ?? 'My app'}
+    title={data.cookbookApp.cookbook.name ?? shellT(ShellM["template_sveltekit.layout.my_app"])}
     navMode="sections-with-items"
     currentHref={page.url.pathname}
     settingsHref="/settings"

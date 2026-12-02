@@ -1,11 +1,16 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '@happyvertical/smrt-workbench/i18n/messages';
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import { page } from '$app/state';
 </script>
 
 <main class="workbench-error" data-testid="workbench-error">
-  <p>Workbench Error</p>
+  <p>{shellT(ShellM["workbench.error.workbench_error"])}</p>
   <h1>{page.status}</h1>
-  <pre>{page.error?.message ?? 'Unknown error'}</pre>
+  <pre>{page.error?.message ?? shellT(ShellM["workbench.error.unknown_error"])}</pre>
 </main>
 
 <style>

@@ -11,8 +11,19 @@
     "rewriteRelativeImportExtensions": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": false,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src/engine/**/*.ts", "src/lib/objects/index.ts", "src/lib/server/shutdown.ts", "src/lib/server/embed.ts", "src/runner/wire.ts"],
-  "exclude": ["src/engine/**/*.test.ts"]
+  "include": [
+    "src/engine/**/*.ts",
+    "src/lib/objects/index.ts",
+    "src/lib/server/shutdown.ts",
+    "src/lib/server/embed.ts",
+    "src/runner/wire.ts",
+    "src/i18n/catalog.ts"
+  ],
+  "exclude": [
+    "src/engine/**/*.test.ts"
+  ]
 }

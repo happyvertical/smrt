@@ -1,3 +1,7 @@
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
 // Browser store for `/api/events`: one EventSource, politely reconnected,
 // turning server events into `invalidate()` calls and screen-reader text.
 
@@ -17,6 +21,11 @@ export type LiveStatus = 'connecting' | 'live' | 'reconnecting';
 const BATCH_MS = 150;
 
 export class LiveUpdates {
+  constructor(
+    private readonly translate: InterfaceTranslator = englishTranslate,
+    private readonly locale: () => string = () => 'en',
+  ) {}
+
   status = $state<LiveStatus>('connecting');
   /** The latest thing worth saying aloud (for an aria-live region). */
   announcement = $state('');
@@ -61,7 +70,7 @@ export class LiveUpdates {
     source.addEventListener('shell', (message) => {
       const event = parseShellEvent((message as MessageEvent<string>).data);
       if (!event) return;
-      const say = announcement(event);
+      const say = announcement(event, this.translate, this.locale());
       if (say) this.announcement = say;
       // Draft changes still refresh the bar/count while viewing live. Record
       // events only refresh records of the copy currently on screen.

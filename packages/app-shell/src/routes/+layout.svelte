@@ -2,15 +2,17 @@
 import { AppShell } from '@happyvertical/smrt-svelte/app';
 import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
 import { ToastViewport, toaster } from '@happyvertical/smrt-ui';
+import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { onMount, untrack } from 'svelte';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
+import { M as ShellM } from '../i18n/messages.js';
 import '$lib/ui/ui.css';
 import AssistantPanel from '$lib/assistant/AssistantPanel.svelte';
 import ChangesPill from '$lib/components/ChangesPill.svelte';
 import LimitNotices from '$lib/components/LimitNotices.svelte';
 import { ApiError, isLimitRefusal } from '$lib/ui/api';
-import { changesApi } from '$lib/ui/changes';
+import { createLocalizedChanges } from '$lib/ui/changes';
 import {
   ASSISTANT_OPEN_EVENT,
   assistantOpenKey,
@@ -21,13 +23,28 @@ import {
   writeAssistantOpen,
 } from '$lib/ui/layout';
 import { LiveUpdates } from '$lib/ui/live.svelte';
-import { buildMenu, userMenuItems } from '$lib/ui/menu';
-import { signOut } from '$lib/ui/sign-out';
+import { createLocalizedMenu } from '$lib/ui/menu';
+import { createLocalizedSignOut } from '$lib/ui/sign-out';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
+const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
+const shellT = localeStore.t;
+const { changesApi } = $derived(
+  createLocalizedChanges(shellT, localeStore.locale),
+);
+const { buildMenu, userMenuItems } = $derived(
+  createLocalizedMenu(shellT, localeStore.locale),
+);
+const { signOut } = $derived(createLocalizedSignOut(shellT));
 
-const live = new LiveUpdates();
+$effect(() => {
+  if (data.i18n) localeStore.snapshot = data.i18n;
+  document.documentElement.lang = data.i18n?.locale ?? 'en';
+  document.documentElement.dir = data.direction ?? 'ltr';
+});
+
+const live = new LiveUpdates(shellT, () => localeStore.locale);
 
 /**
  * The chat reply block's Apply: the owner's own click, on the same digest-pinned
@@ -51,13 +68,20 @@ async function applyFromChat(applyNow: boolean): Promise<void> {
           e.message.startsWith("Can't apply yet") ||
           e.message.startsWith('This one needs')
           ? e.message
-          : 'These changes were different when you last looked. Review them, then Apply.',
+          : shellT(
+              ShellM[
+                'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply'
+              ],
+            ),
       );
     throw e;
   }
-  toaster.success('Applied. Your app is live', {
+  toaster.success(shellT(ShellM['app_shell.layout.applied_your_app_is_live']), {
     duration: 8000,
-    action: { label: 'See History', run: () => goto('/history') },
+    action: {
+      label: shellT(ShellM['app_shell.layout.see_history']),
+      run: () => goto('/history'),
+    },
   });
   await invalidateAll();
 }
@@ -150,8 +174,9 @@ onMount(() => {
 {/snippet}
 
 <AppShell
+  i18n={data.i18n}
   storageKey={shellStorageKey(data.session.user?.id)}
-  title={data.description?.name ?? 'My app'}
+  title={data.description?.name ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}
   currentHref={page.url.pathname}
   runtimeDiagnostics={isOwner}
@@ -166,15 +191,15 @@ onMount(() => {
   phoneTabBar
   chrome={!page.route.id?.startsWith('/setup')}
   panelEnabled={plan.chat}
-  panelLabel="Assistant"
+  panelLabel={shellT(ShellM["app_shell.layout.assistant"])}
   panelSide="end"
   panelSize={400}
-  panelToggle={plan.chat ? { label: 'Assistant' } : false}
+  panelToggle={plan.chat ? { label: shellT(ShellM["app_shell.layout.assistant"]) } : false}
   voiceToggle={plan.voice
     ? {
-        label: 'Voice mode',
+        label: shellT(ShellM["app_shell.layout.voice_mode"]),
         state: 'unavailable',
-        unavailableLabel: 'Voice mode is not available yet',
+        unavailableLabel: shellT(ShellM["app_shell.layout.voice_mode_is_not_available_yet"]),
       }
     : false}
   slots={{ 'header.end': headerEnd }}
@@ -188,7 +213,7 @@ onMount(() => {
   <!-- Screen readers hear changes made elsewhere (the assistant, another tab). -->
   <div class="smrt-app-shell-layout__sr-only" aria-live="polite" role="status" data-smrt-part="label">{live.announcement}</div>
   {#if (isOwner || isStaff) && live.status === 'reconnecting'}
-    <p class="smrt-app-shell-layout__live-note" role="status" data-smrt-part="status">Reconnecting to your app…</p>
+    <p class="smrt-app-shell-layout__live-note" role="status" data-smrt-part="status">{shellT(ShellM["app_shell.layout.reconnecting_to_your_app"])}</p>
   {/if}
 </AppShell>
 <ToastViewport anchor={toastAnchor} />

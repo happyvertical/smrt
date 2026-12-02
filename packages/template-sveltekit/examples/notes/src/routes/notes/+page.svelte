@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../lib/i18n/surface.js';
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
   import { enhance } from '$app/forms';
   import { invalidate } from '$app/navigation';
   import { Form, FormGroup, Input, Textarea } from '@happyvertical/smrt-ui/forms';
@@ -42,22 +47,22 @@
 </script>
 
 <svelte:head>
-  <title>Notes</title>
+  <title>{shellT(ShellM["template_sveltekit.page.notes"])}</title>
 </svelte:head>
 
 <main class="smrt-notes-page__root">
-  <h1>Notes</h1>
+  <h1>{shellT(ShellM["template_sveltekit.page.notes"])}</h1>
 
   {#if data.loadError}
     <Card>
       <p role="alert">{data.loadError}</p>
-      <p>Run <code>pnpm db:migrate</code> after changing object fields.</p>
+      <p>{shellT(ShellM["template_sveltekit.page.run"])} <code>pnpm db:migrate</code> {shellT(ShellM["template_sveltekit.page.after_changing_object_fields"])}</p>
     </Card>
   {:else if data.accessMessage}
     <Card>
       <p>{data.accessMessage}</p>
       {#if !data.authenticated}
-        <Button href="/setup">Set up this app</Button>
+        <Button href="/setup">{shellT(ShellM["template_sveltekit.page.set_up_this_app"])}</Button>
       {/if}
     </Card>
   {:else}
@@ -69,16 +74,16 @@
           preventDefault={false}
           {@attach fromAction(enhance, () => submit)}
         >
-          <FormGroup label="Title" required>
+          <FormGroup label={shellT(ShellM["template_sveltekit.page.title"])} required>
             <Input name="title" bind:value={title} required />
           </FormGroup>
-          <FormGroup label="Body">
+          <FormGroup label={shellT(ShellM["template_sveltekit.page.body"])}>
             <Textarea name="body" bind:value={body} rows={4} />
           </FormGroup>
           {#if form?.error}<p role="alert">{form.error}</p>{/if}
           <div>
             <Button type="submit" loading={creating} disabled={creating}>
-              Add note
+              {shellT(ShellM["template_sveltekit.page.add_note"])}
             </Button>
           </div>
         </Form>
@@ -87,11 +92,11 @@
 
     {#if data.notes.length === 0}
       <EmptyState
-        title="Start your first note"
+        title={shellT(ShellM["template_sveltekit.page.start_your_first_note"])}
         description={data.canCreate
-          ? 'Notes you add show up here for everyone in this workspace.'
-          : 'Notes will show up here once someone adds them.'}
-        actionLabel={data.canCreate && !composing ? 'New note' : undefined}
+          ? shellT(ShellM["template_sveltekit.page.notes_you_add_show_up_here_for_everyone_in_this_workspace"])
+          : shellT(ShellM["template_sveltekit.page.notes_will_show_up_here_once_someone_adds_them"])}
+        actionLabel={data.canCreate && !composing ? shellT(ShellM["template_sveltekit.page.new_note"]) : undefined}
         onaction={() => {
           composing = true;
         }}

@@ -1,0 +1,86 @@
+import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+export const M = defineMessages({
+  'template_sveltekit.layout.my_app': 'My app',
+  'template_sveltekit.layout.could_not_save_your_layout_preferences':
+    'Could not save your layout preferences.',
+  'template_sveltekit.page.my_app': '· My app',
+  'template_sveltekit.page.the_setting_could_not_be_saved_refresh_and_try_again':
+    'The setting could not be saved. Refresh and try again.',
+  'template_sveltekit.page.the_setting_could_not_be_saved':
+    'The setting could not be saved.',
+  'template_sveltekit.page.prebuilt_components': 'Pre-built components',
+  'template_sveltekit.page.settings_my_app': 'Settings · My app',
+  'template_sveltekit.page.new_note': 'New note',
+  'template_sveltekit.page.notes_will_show_up_here_once_someone_adds_them':
+    'Notes will show up here once someone adds them.',
+  'template_sveltekit.page.notes_you_add_show_up_here_for_everyone_in_this_workspace':
+    'Notes you add show up here for everyone in this workspace.',
+  'template_sveltekit.page.start_your_first_note': 'Start your first note',
+  'template_sveltekit.page.add_note': 'Add note',
+  'template_sveltekit.page.body': 'Body',
+  'template_sveltekit.page.title': 'Title',
+  'template_sveltekit.page.set_up_this_app': 'Set up this app',
+  'template_sveltekit.page.after_changing_object_fields':
+    'after changing object fields.',
+  'template_sveltekit.page.run': 'Run',
+  'template_sveltekit.page.notes': 'Notes',
+  'template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it':
+    "is not exposed over this app's API, so there are no record screens for it.",
+  'template_sveltekit.inference_settings_page.assistant': 'Assistant',
+  'template_sveltekit.inference_settings_page.assistant_settings':
+    'Assistant · Settings',
+  'template_sveltekit.inference_settings_page.the_probe_failed':
+    'The probe failed.',
+  'template_sveltekit.inference_settings_page.the_change_was_refused':
+    'The change was refused.',
+  'template_sveltekit.inference_settings_page.saved': 'Saved.',
+  'template_sveltekit.materialized_report_drilldown.this_report_returned_a_detail_that_this_application_cannot_display_safely':
+    'This report returned a detail that this application cannot display safely.',
+  'template_sveltekit.materialized_report_drilldown.report_drilldown_unavailable':
+    'Report drilldown unavailable',
+  'template_sveltekit.materialized_report_drilldown.this_report_cannot_establish_the_selected_amount_exactly':
+    'This report cannot establish the selected amount exactly.',
+  'template_sveltekit.materialized_report_drilldown.detail_is_incomplete':
+    'Detail is incomplete',
+  'template_sveltekit.materialized_report_drilldown.source_data_changed':
+    'Source data changed',
+  'template_sveltekit.materialized_report_drilldown.needs_attention':
+    'Needs attention',
+  'template_sveltekit.materialized_report_drilldown.complete': 'Complete',
+  'template_sveltekit.materialized_report_drilldown.selected_measure':
+    'Selected measure',
+  'template_sveltekit.materialized_report_drilldown.report_drilldown':
+    'Report drilldown',
+  'template_sveltekit.materialized_report_drilldown.tax': 'Tax',
+  'template_sveltekit.materialized_report_drilldown.taxable': 'Taxable',
+  'template_sveltekit.materialized_report_drilldown.party': 'Party',
+  'template_sveltekit.materialized_report_drilldown.date': 'Date',
+  'template_sveltekit.materialized_report_drilldown.document_or_source':
+    'Document or source',
+  'template_sveltekit.materialized_report_drilldown.source': 'Source',
+  'template_sveltekit.page.report_drilldown_unavailable':
+    'Report drilldown unavailable',
+  'template_sveltekit.page.loading_the_contributors_for_the_selected_amount':
+    'Loading the contributors for the selected amount.',
+  'template_sveltekit.page.loading_report_details': 'Loading report details',
+  'template_sveltekit.page.settings_smrt_app': 'Settings · s-m-r-t app',
+  'template_sveltekit.page.prompts': 'Prompts',
+  'template_sveltekit.page.prompts_settings_smrt_app':
+    'Prompts · Settings · s-m-r-t app',
+  'template_sveltekit.page.set_up_your_local_application':
+    'Set up your local application',
+  'cookbook.fresh.title': 'What would you like to build?',
+  'cookbook.fresh.description':
+    'Tell your assistant about your work to add your first lists, or choose a template in Settings.',
+  'cookbook.onboarding.title': 'Welcome',
+  'cookbook.onboarding.description':
+    'Your own app for the work and people that matter to you.',
+  'cookbook.settings.template': 'Start over from a template',
+  'cookbook.onboarding.return': 'Back to setup',
+  'template_sveltekit.materialized_report_drilldown.selected_measure_with_colon':
+    'Selected measure:',
+  'template_sveltekit.onboarding.app_name': 'My app',
+  'template_sveltekit.drilldown.caption': 'Report contributors',
+  'template_sveltekit.prompts.workspace': 'This workspace',
+  'template_sveltekit.prompts.all_workspaces': 'All workspaces',
+});

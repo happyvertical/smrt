@@ -1,13 +1,21 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../i18n/messages.js';
+import { localizeStoredMessage } from '../i18n/stored.js';
+import {
+  formatSupportDate,
+  supportCategoryKey,
+  supportError,
+} from './localization.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type {
   SupportSubmissionView,
   SupportUserSubmissionSummary,
 } from '@happyvertical/smrt-support-contract';
-import {
-  createSupportApi,
-  SUPPORT_CATEGORY_LABELS,
-  type SupportApi,
-} from './api.js';
+import { createSupportApi, type SupportApi } from './api.js';
 
 export interface Props {
   /** A shared client. Default: one built from `basePath` and `fetch`. */
@@ -16,21 +24,24 @@ export interface Props {
   basePath?: string;
   fetch?: typeof fetch;
   heading?: string;
+  /** Explicit display time zone; defaults to UTC. */
+  timeZone?: string;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  received: 'Received',
-  in_progress: 'In progress',
-  waiting_on_you: 'Waiting on you',
-  resolved: 'Resolved',
-  closed: 'Closed',
-};
+const STATUS_LABELS: Record<string, string> = $derived({
+  received: shellT(ShellM['product_kit.my_requests.received']),
+  in_progress: shellT(ShellM['product_kit.my_requests.in_progress']),
+  waiting_on_you: shellT(ShellM['product_kit.my_requests.waiting_on_you']),
+  resolved: shellT(ShellM['product_kit.my_requests.resolved']),
+  closed: shellT(ShellM['product_kit.my_requests.closed']),
+});
 
 let {
   api,
   basePath,
   fetch: fetchImpl,
-  heading = 'My requests',
+  heading,
+  timeZone = 'UTC',
 }: Props = $props();
 
 const client: SupportApi = $derived(
@@ -46,7 +57,7 @@ let replyText = $state('');
 let sending = $state(false);
 
 function message(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
+  return supportError(caught, shellT, fallback);
 }
 
 async function load() {
@@ -55,7 +66,10 @@ async function load() {
   try {
     requests = (await client.list()).submissions;
   } catch (caught) {
-    error = message(caught, 'Could not load your requests.');
+    error = message(
+      caught,
+      ShellM['product_kit.my_requests.could_not_load_your_requests'],
+    );
   } finally {
     loading = false;
   }
@@ -73,7 +87,10 @@ async function open(submissionId: string) {
   try {
     detail = await client.get(submissionId);
   } catch (caught) {
-    error = message(caught, 'Could not open this request.');
+    error = message(
+      caught,
+      ShellM['product_kit.my_requests.could_not_open_this_request'],
+    );
   }
 }
 
@@ -89,7 +106,10 @@ async function sendReply(event: SubmitEvent) {
     detail = await client.get(openId);
     await load();
   } catch (caught) {
-    error = message(caught, 'Could not send your reply.');
+    error = message(
+      caught,
+      ShellM['product_kit.my_requests.could_not_send_your_reply'],
+    );
   } finally {
     sending = false;
   }
@@ -100,19 +120,22 @@ $effect(() => {
   void client;
   void load();
 });
+const translatedheading = $derived(
+  heading ?? shellT(ShellM['product_kit.my_requests.my_requests']),
+);
 </script>
 
 <section
-  aria-label={heading}
+  aria-label={translatedheading}
   class="smrt-support-requests__root"
   data-smrt-component="MyRequests"
 >
-  <h2>{heading}</h2>
-  {#if error}<p role="alert">{error}</p>{/if}
+  <h2>{translatedheading}</h2>
+  {#if error}<p role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
   {#if loading}
-    <p role="status">Loading...</p>
+    <p role="status">{shellT(ShellM["product_kit.my_requests.loading"])}</p>
   {:else if requests.length === 0}
-    <p data-smrt-part="empty">You have not sent any requests yet.</p>
+    <p data-smrt-part="empty">{shellT(ShellM["product_kit.my_requests.you_have_not_sent_any_requests_yet"])}</p>
   {:else}
     <ul>
       {#each requests as item (item.submissionId)}
@@ -125,9 +148,9 @@ $effect(() => {
             <span>{item.subject}</span>
             <small>
               {item.caseNumber} ·
-              {SUPPORT_CATEGORY_LABELS[item.category]} ·
-              {STATUS_LABELS[item.status] ?? item.status}
-              {#if item.lastOutboundAt} · Support replied{/if}
+              {shellT(supportCategoryKey(item.category))} ·
+              {STATUS_LABELS[item.status] ?? shellT(ShellM['product_kit.status.unknown'])}
+              {#if item.lastOutboundAt} {shellT(ShellM["product_kit.my_requests.support_replied"])}{/if}
             </small>
           </button>
           {#if openId === item.submissionId}
@@ -136,16 +159,16 @@ $effect(() => {
                 {#each detail.timeline as entry (entry.id)}
                   <li data-direction={entry.direction}>
                     <strong>
-                      {entry.direction === 'outbound' ? 'Support' : 'You'}
+                      {entry.direction === 'outbound' ? shellT(ShellM["product_kit.my_requests.support"]) : shellT(ShellM["product_kit.my_requests.you"])}
                     </strong>
                     <p>{entry.body}</p>
-                    <time datetime={entry.occurredAt}>{entry.occurredAt}</time>
+                    <time datetime={entry.occurredAt}>{formatSupportDate(entry.occurredAt,shellI18n.locale,timeZone,shellT)}</time>
                   </li>
                 {/each}
               </ol>
               <form onsubmit={sendReply}>
                 <label>
-                  Reply
+                  {shellT(ShellM["product_kit.my_requests.reply"])}
                   <textarea
                     bind:value={replyText}
                     rows="3"
@@ -153,11 +176,11 @@ $effect(() => {
                   ></textarea>
                 </label>
                 <button type="submit" disabled={sending || !replyText.trim()}>
-                  {sending ? 'Sending...' : 'Send reply'}
+                  {sending ? shellT(ShellM["product_kit.my_requests.sending"]) : shellT(ShellM["product_kit.my_requests.send_reply"])}
                 </button>
               </form>
             {:else}
-              <p role="status">Loading...</p>
+              <p role="status">{shellT(ShellM["product_kit.my_requests.loading"])}</p>
             {/if}
           {/if}
         </li>

@@ -1,6 +1,16 @@
 <script lang="ts">
-import { greeting } from '$lib/ui/greeting';
-import { modelHref } from '$lib/ui/menu';
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { greeting } = $derived(
+  createLocalizedGreeting(shellT, shellI18n.locale),
+);
+const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
+
+import { createLocalizedGreeting } from '$lib/ui/greeting';
+import { createLocalizedMenu } from '$lib/ui/menu';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -10,43 +20,43 @@ const models = $derived(Object.entries(description?.models ?? {}));
 const hello = $derived(greeting(data.session.user));
 </script>
 
-<svelte:head><title>{description?.name ?? 'My app'}</title></svelte:head>
+<svelte:head><title>{description?.name ?? shellT(ShellM["app_shell.page.my_app"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellHome">
   {#if !data.session.authenticated}
-    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>My app</h1></header>
+    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.my_app"])}</h1></header>
     <div class="smrt-app-shell__card" data-smrt-part="panel">
-      <p><strong>You are signed out.</strong></p>
+      <p><strong>{shellT(ShellM["app_shell.page.you_are_signed_out"])}</strong></p>
       {#if data.hosted}
         {#if data.signInFailed}
           <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">
-            That sign-in did not work. Try again.
+            {shellT(ShellM["app_shell.page.that_signin_did_not_work_try_again"])}
           </p>
         {/if}
         {#if data.signIn}
           <p>
-            <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={data.signIn} data-smrt-part="trigger">Sign in</a>
+            <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={data.signIn} data-smrt-part="trigger">{shellT(ShellM["app_shell.page.sign_in"])}</a>
           </p>
         {:else}
           <p class="smrt-app-shell__muted">
-            Sign-in is not set up for this app yet.
+            {shellT(ShellM["app_shell.page.signin_is_not_set_up_for_this_app_yet"])}
           </p>
         {/if}
       {:else if data.desktop}
         <p class="smrt-app-shell__muted">
-          Quit and reopen the app to sign back in.
+          {shellT(ShellM["app_shell.page.quit_and_reopen_the_app_to_sign_back_in"])}
         </p>
       {:else}
         <p class="smrt-app-shell__muted">
-          Open this app from your desktop app to sign in. On a first run,
-          <a class="smrt-app-shell__link" href="/setup">set up the owner</a> from this computer.
+          {shellT(ShellM["app_shell.page.open_this_app_from_your_desktop_app_to_sign_in_on_a_first_run"])}
+          <a class="smrt-app-shell__link" href="/setup">{shellT(ShellM["app_shell.page.set_up_the_owner"])}</a> {shellT(ShellM["app_shell.page.from_this_computer"])}
         </p>
       {/if}
     </div>
   {:else if !description}
-    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>My app</h1></header>
+    <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.my_app"])}</h1></header>
     <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status" data-smrt-part="status">
-      Only the owner of this app can see its data.
+      {shellT(ShellM["app_shell.page.only_the_owner_of_this_app_can_see_its_data"])}
     </p>
   {:else}
     <header class="smrt-app-shell__head" data-smrt-part="header">
@@ -57,7 +67,7 @@ const hello = $derived(greeting(data.session.user));
       {#if description.pendingApprovals > 0}
         <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/approvals" data-smrt-part="trigger">
           {description.pendingApprovals}
-          {description.pendingApprovals === 1 ? 'change waits' : 'changes wait'} for you
+          {description.pendingApprovals === 1 ? shellT(ShellM["app_shell.page.change_waits"]) : shellT(ShellM["app_shell.page.changes_wait"])} {shellT(ShellM["app_shell.page.for_you"])}
         </a>
       {/if}
     </header>
@@ -65,21 +75,19 @@ const hello = $derived(greeting(data.session.user));
     {#if models.length === 0 && description.staff}
       <div class="smrt-app-shell__empty" data-smrt-part="empty">
         <p class="smrt-app-shell__muted" data-smrt-part="description">
-          Nothing has been shared with you yet.
+          {shellT(ShellM["app_shell.page.nothing_has_been_shared_with_you_yet"])}
         </p>
       </div>
     {:else if models.length === 0}
       <div class="smrt-app-shell__empty" data-smrt-part="empty">
-        <p><strong>Your app is empty</strong></p>
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-smrt-part="trigger">Import a workbook</a>
+        <p><strong>{shellT(ShellM["app_shell.page.your_app_is_empty"])}</strong></p>
+        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</a>
         <p class="smrt-app-shell__muted" data-smrt-part="description">
-          Ask the assistant to build something, for example “track my chores
-          with a due date and who does them”. Your menu and forms appear here as
-          it builds.
+          {shellT(ShellM["app_shell.page.ask_the_assistant_to_build_something_for_example_track_my_chores_with_a_due"])}
         </p>
       </div>
     {:else}
-      <h2 class="smrt-app-shell-home__sr-only" data-smrt-part="label">Your data</h2>
+      <h2 class="smrt-app-shell-home__sr-only" data-smrt-part="label">{shellT(ShellM["app_shell.page.your_data"])}</h2>
       <ul class="smrt-app-shell__tiles" data-smrt-part="list">
         {#each models as [name, model] (name)}
           {@const c = data.counts[name]}
@@ -88,7 +96,7 @@ const hello = $derived(greeting(data.session.user));
               <strong>{c ? `${c.count}${c.capped ? '+' : ''}` : '–'}</strong>
               <span>{model.label || name}</span>
               <span class="smrt-app-shell__muted" data-smrt-part="description">
-                {c?.count === 1 ? 'record' : 'records'}
+                {shellT(ShellM[c?.count===1?'app_shell.home.records_one':'app_shell.home.records_other'])}
               </span>
             </a>
           </li>

@@ -50,6 +50,14 @@
       "types": "./dist/host/plugin-mode.d.ts",
       "import": "./dist/host/plugin-mode.js",
       "default": "./dist/host/plugin-mode.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js"
+    },
+    "./host/i18n": {
+      "types": "./dist/host/i18n.d.ts",
+      "import": "./dist/host/i18n.js"
     }
   },
   "smrt": {
@@ -107,8 +115,8 @@
   },
   "scripts": {
     "prepack": "node ../../scripts/prepack-package.js",
-    "build": "tsc -p tsconfig.host.json && pnpm run typecheck && node --check index.js",
-    "test": "vitest run",
+    "build": "tsc -p tsconfig.catalog.json && tsc -p tsconfig.host.json && pnpm run typecheck && node --check index.js",
+    "test": "vitest run && vitest run -c vitest.dom.config.ts",
     "test:e2e": "pnpm exec playwright test --config playwright.config.ts",
     "test:m5": "node ../../scripts/run-with-ci-postgres.mjs -- node e2e/support/gate.mjs",
     "test:m5:part": "node e2e/support/gate.mjs part",

@@ -36,6 +36,7 @@ export default defineConfig({
     // copied into consumer projects by `copyTemplate()`. They import the
     // template source directly to verify behavior.
     include: ['__tests__/**/*.test.ts'],
+    exclude: ['__tests__/i18n/*.dom.test.ts'],
     // The template's tsconfig extends `./.svelte-kit/tsconfig.json`, which
     // only exists after a consumer runs `svelte-kit sync`. This setup
     // writes a minimal stub before tests run and removes it after.

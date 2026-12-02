@@ -1,14 +1,19 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { fieldSpec, humanize, initialValues, serializeForm } = $derived(
+  createLocalizedFields(shellT, shellI18n.locale),
+);
+
 import { invalidate } from '$app/navigation';
 import { ApiError, runMethodTool } from '$lib/ui/api';
 import { DEPENDS } from '$lib/ui/events';
 import type { FormValues } from '$lib/ui/fields';
-import {
-  fieldSpec,
-  humanize,
-  initialValues,
-  serializeForm,
-} from '$lib/ui/fields';
+import { createLocalizedFields } from '$lib/ui/fields';
 import type { MethodInfo, Target } from '$lib/ui/types';
 import FieldInput from './FieldInput.svelte';
 
@@ -56,7 +61,7 @@ async function run(event: SubmitEvent) {
   try {
     const r = await runMethodTool(className, name, args, fetch, target);
     if (r.isError) {
-      failure = r.text || 'The method failed.';
+      failure = r.text || ShellM['app_shell.method_runner.the_method_failed'];
     } else {
       const shown =
         r.result === undefined ? r.text : JSON.stringify(r.result, null, 2);
@@ -64,7 +69,10 @@ async function run(event: SubmitEvent) {
       await invalidate(DEPENDS.records);
     }
   } catch (e) {
-    failure = e instanceof ApiError ? e.message : 'The method failed.';
+    failure =
+      e instanceof ApiError
+        ? e.message
+        : ShellM['app_shell.method_runner.the_method_failed'];
   } finally {
     busy = false;
   }
@@ -84,14 +92,13 @@ async function run(event: SubmitEvent) {
     />
   {/each}
   <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-small" disabled={busy} data-smrt-part="trigger">
-    {busy ? 'Running…' : `Run ${humanize(name).toLowerCase()}`}
+    {busy ? shellT(ShellM["app_shell.method_runner.running"]) : shellT(ShellM["app_shell.methodrunner.run_a7307d"], { value1: humanize(name).toLowerCase() })}
   </button>
   <div aria-live="polite">
-    {#if failure}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" data-smrt-part="status">{failure}</p>{/if}
+    {#if failure}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" data-smrt-part="status">{localizeStoredMessage(failure,shellT)}</p>{/if}
     {#if outcome}
       <p class="smrt-app-shell__alert smrt-app-shell__alert-ok" data-smrt-part="status">
-        Done{#if outcome.applied} · {outcome.applied}
-          {outcome.applied === 1 ? 'change' : 'changes'} saved{/if}.
+        {outcome.applied ? shellT(ShellM[outcome.applied===1?'app_shell.method.done_one':'app_shell.method.done_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(outcome.applied)}) : shellT(ShellM['app_shell.method_runner.done'])}
       </p>
       {#if outcome.text && outcome.text !== 'null'}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scrolling of long output) -->

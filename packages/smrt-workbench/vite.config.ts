@@ -1,6 +1,6 @@
 import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('smrt-workbench', {
-  entries: ['vite', 'runtime'],
+  entries: ['i18n/catalog', 'i18n/messages', 'vite', 'runtime'],
   svelte: 'svelte',
 });

@@ -1,14 +1,21 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { signOut } = $derived(createLocalizedSignOut(shellT));
+
 import {
   ShellSettingsPage,
   type ShellSettingsSection,
 } from '@happyvertical/smrt-svelte/app';
 import { page } from '$app/state';
-import { signOut } from '$lib/ui/sign-out';
+import { createLocalizedSignOut } from '$lib/ui/sign-out';
 </script>
 
 <svelte:head>
-  <title>Settings</title>
+  <title>{shellT(ShellM["app_shell.page.settings"])}</title>
 </svelte:head>
 
 <!-- One built-in section (appearance, account, layout, shortcuts); the param matcher guarantees it. -->

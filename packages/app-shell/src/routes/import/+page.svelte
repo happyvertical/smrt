@@ -1,13 +1,26 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { applyBlock, changesApi, plural } = $derived(
+  createLocalizedChanges(shellT, shellI18n.locale),
+);
+const { importStages } = $derived(
+  createLocalizedImport(shellT, shellI18n.locale),
+);
+
 import { Button, toaster } from '@happyvertical/smrt-ui';
 import { onMount, untrack } from 'svelte';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
 import ImportReview from '$lib/components/ImportReview.svelte';
 import { IMPORT_MAX_BYTES } from '$lib/import-limits';
 import { ApiError, isLimitRefusal } from '$lib/ui/api';
-import { applyBlock, changesApi, plural } from '$lib/ui/changes';
+import { createLocalizedChanges } from '$lib/ui/changes';
 import { DEPENDS } from '$lib/ui/events';
-import { type ImportState, importStages } from '$lib/ui/import';
+import { createLocalizedImport, type ImportState } from '$lib/ui/import';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -54,20 +67,25 @@ async function apply() {
       error =
         isLimitRefusal(cause) || cause.message.startsWith("Can't apply yet")
           ? cause.message
-          : 'These changes were different when you last looked. Review them again, then Apply.';
+          : ShellM[
+              'app_shell.page.these_changes_were_different_when_you_last_looked_review_them_again_then_ap'
+            ];
       await invalidate(DEPENDS.changes);
     } else
       error =
         cause instanceof ApiError
           ? cause.message
-          : 'The import could not be applied. Try again.';
+          : ShellM['app_shell.page.the_import_could_not_be_applied_try_again'];
     busy = false;
     return;
   }
   busy = false;
-  toaster.success('Applied. Your app is live', {
+  toaster.success(shellT(ShellM['app_shell.page.applied_your_app_is_live']), {
     duration: 8000,
-    action: { label: 'See History', run: () => goto('/history') },
+    action: {
+      label: shellT(ShellM['app_shell.page.see_history']),
+      run: () => goto('/history'),
+    },
   });
   await goto('/', { invalidateAll: true });
   await invalidateAll();
@@ -76,7 +94,10 @@ async function refresh() {
   const response = await fetch('/api/shell/import');
   const body = await response.json();
   if (!response.ok)
-    throw new Error(body.error ?? 'The import status could not be read.');
+    throw new Error(
+      body.error ??
+        shellT(ShellM['app_shell.page.the_import_status_could_not_be_read']),
+    );
   current = body.import;
 }
 onMount(() => {
@@ -91,7 +112,9 @@ onMount(() => {
     } catch {
       if (!stopped)
         error =
-          'The import status could not be read. Check your connection and refresh.';
+          ShellM[
+            'app_shell.page.the_import_status_could_not_be_read_check_your_connection_and_refresh'
+          ];
     }
     if (!stopped) timer = setTimeout(poll, 1000);
   };
@@ -106,12 +129,14 @@ async function upload(file: File | undefined) {
   if (!file || busy) return;
   error = '';
   if (!file.name.toLowerCase().endsWith('.xlsx')) {
-    error = 'Choose an Excel workbook saved as .xlsx.';
+    error = ShellM['app_shell.page.choose_an_excel_workbook_saved_as_xlsx'];
     return;
   }
   if (file.size > IMPORT_MAX_BYTES) {
     error =
-      'This workbook is larger than 25 MB. Save a smaller workbook and try again.';
+      ShellM[
+        'app_shell.page.this_workbook_is_larger_than_25_mb_save_a_smaller_workbook_and_try_again'
+      ];
     return;
   }
   busy = true;
@@ -127,13 +152,16 @@ async function upload(file: File | undefined) {
     });
     const body = await response.json();
     if (!response.ok)
-      throw new Error(body.error ?? 'The import could not start.');
+      throw new Error(
+        body.error ??
+          shellT(ShellM['app_shell.page.the_import_could_not_start']),
+      );
     await refresh();
   } catch (cause) {
     error =
       cause instanceof Error
         ? cause.message
-        : 'The import could not start. Please try again.';
+        : ShellM['app_shell.page.the_import_could_not_start_please_try_again'];
   } finally {
     busy = false;
     reading = false;
@@ -148,60 +176,63 @@ async function action(name: string) {
     });
     const body = await response.json();
     if (!response.ok)
-      throw new Error(body.error ?? 'The import could not be changed.');
+      throw new Error(
+        body.error ??
+          shellT(ShellM['app_shell.page.the_import_could_not_be_changed']),
+      );
     await refresh();
   } catch (cause) {
     error =
       cause instanceof Error
         ? cause.message
-        : 'The import could not be changed.';
+        : ShellM['app_shell.page.the_import_could_not_be_changed'];
   } finally {
     busy = false;
   }
 }
 </script>
-<svelte:head><title>Import a workbook</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.import_a_workbook"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImport">
-  <header class="smrt-app-shell__head" data-smrt-part="header"><h1>Import a workbook</h1></header>
-  <p>Load an Excel workbook. Check the proof, then review and apply it in one step.</p>
-  <p>A large workbook can take about a minute to import. Reviewing and applying a large import can each take a while.</p>
-  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{error}</p>{/if}
-  {#if reading}<p role="status">Reading the workbook</p>{/if}
+  <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_a_workbook"])}</h1></header>
+  <p>{shellT(ShellM["app_shell.page.load_an_excel_workbook_check_the_proof_then_review_and_apply_it_in_one_step"])}</p>
+  <p>{shellT(ShellM["app_shell.page.a_large_workbook_can_take_about_a_minute_to_import_reviewing_and_applying_a"])}</p>
+  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="alert" data-smrt-part="status">{localizeStoredMessage(error,shellT)}</p>{/if}
+  {#if reading}<p role="status">{shellT(ShellM["app_shell.page.reading_the_workbook"])}</p>{/if}
   {#if active || review}
-    <p role="status">{current?.state === 'stopped' ? 'Import paused' : importStages[current?.step ?? ''] ?? 'Preparing the import'}</p>
-    {#if current?.state === 'running' && current.step === 'planning' && planningSince}<p>Still working · {elapsed} {elapsed === 1 ? 'second' : 'seconds'} elapsed</p>{/if}
-    {#if visibleProgress.length}<ol data-smrt-part="list" aria-label="Import progress">{#each visibleProgress as entry, index (index)}<li aria-current={index === visibleProgress.length - 1 && entry.stage === current?.step ? 'step' : undefined}>{importStages[entry.stage]}</li>{/each}</ol>{/if}
-    {#if current?.state === 'stopped'}<p>{current.reason === 'budget' || current.stopReason?.startsWith('max_') ? 'This import reached its time or work limit. Resume to give it more time and continue, or discard it and try a smaller workbook.' : 'Your progress is saved. Resume to continue.'}</p>{/if}
+    <p role="status">{current?.state === 'stopped' ? shellT(ShellM["app_shell.page.import_paused"]) : importStages[current?.step ?? ''] ?? shellT(ShellM["app_shell.page.preparing_the_import"])}</p>
+    {#if current?.state === 'running' && current.step === 'planning' && planningSince}<p>{shellT(ShellM[elapsed===1?'app_shell.import.elapsed_one':'app_shell.import.elapsed_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(elapsed)})}</p>{/if}
+    {#if visibleProgress.length}<ol data-smrt-part="list" aria-label={shellT(ShellM["app_shell.page.import_progress"])}>{#each visibleProgress as entry, index (index)}<li aria-current={index === visibleProgress.length - 1 && entry.stage === current?.step ? 'step' : undefined}>{importStages[entry.stage]}</li>{/each}</ol>{/if}
+    {#if current?.state === 'stopped'}<p>{current.reason === 'budget' || current.stopReason?.startsWith('max_') ? shellT(ShellM["app_shell.page.this_import_reached_its_time_or_work_limit_resume_to_give_it_more_time_and_"]) : shellT(ShellM["app_shell.page.your_progress_is_saved_resume_to_continue"])}</p>{/if}
     {#if review}
-      <p>The workbook passed its proof. Review it, then apply it in one step.</p>
-      <a class="smrt-app-shell__btn" href="/changes" data-smrt-part="trigger">Review</a>
-      <Button disabled={busy || block !== null} onclick={apply}>Apply {changes ? plural(changes.count, 'change') : 'the import'}</Button>
+      <p>{shellT(ShellM["app_shell.page.the_workbook_passed_its_proof_review_it_then_apply_it_in_one_step"])}</p>
+      <a class="smrt-app-shell__btn" href="/changes" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.review"])}</a>
+      <Button disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {changes ? plural(changes.count, 'change') : shellT(ShellM["app_shell.page.the_import"])}</Button>
       {#if changes && block}<p role="status" data-smrt-part="description">{block}</p>{/if}
-      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>Discard import</button>
+      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
     {:else}
-      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action(current?.state === 'stopped' ? 'resume' : 'stop')}>{current?.state === 'stopped' ? 'Resume import' : 'Pause import'}</button>
-      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('cancel')}>Cancel import</button>
+      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action(current?.state === 'stopped' ? 'resume' : 'stop')}>{current?.state === 'stopped' ? shellT(ShellM["app_shell.page.resume_import"]) : shellT(ShellM["app_shell.page.pause_import"])}</button>
+      <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('cancel')}>{shellT(ShellM["app_shell.page.cancel_import"])}</button>
     {/if}
   {:else}
     {#if waiting}
-      <p role="status" data-smrt-part="status">You have {plural(waiting, 'change')} waiting. Apply or discard {waiting === 1 ? 'it' : 'them'} before importing a workbook. <a href="/changes">Review them</a></p>
+      <p role="status" data-smrt-part="status">{shellT(ShellM[waiting===1?'app_shell.import.waiting_one':'app_shell.import.waiting_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(waiting)})} <a href="/changes">{shellT(ShellM["app_shell.page.review_them"])}</a></p>
     {/if}
     {#if current}
-      <p role="status">{importStages[current.status] ?? 'The import could not finish'}</p>
+      <p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>
       {#if current.note}<p>{current.note}</p>{/if}
       {#if current.status === 'failed' && (current.reason === 'engine' || current.reason === 'plan')}
-        {#if !current.note}<p>{current.reason === 'plan' ? 'The assistant could not work out a plan for this workbook. Your workbook is saved.' : `${current.engine ?? 'Your AI engine'} could not plan this import. Your workbook is saved.`}</p>{/if}
-        {#if current.reason === 'engine'}<a href="/settings/assistant">Assistant settings</a>{/if}
-        <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => action('retry')}>Try again</button>
-        <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>Discard import</button>
-      {:else if current.status === 'failed' && current.findings?.length}<p>Correct the workbook using the findings below, then choose the corrected file.</p>{/if}
+        {#if !current.note}<p>{current.reason === 'plan' ? shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"]) : shellT(ShellM["app_shell.page.could_not_plan_this_import_your_workbook_is_saved_64e250"], { value1: current.engine ?? shellT(ShellM["app_shell.page.your_ai_engine"]) })}</p>{/if}
+        {#if current.reason === 'engine'}<a href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
+        <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
+        <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>
+      {:else if current.status === 'failed' && current.findings?.length}<p>{shellT(ShellM["app_shell.page.correct_the_workbook_using_the_findings_below_then_choose_the_corrected_fil"])}</p>{/if}
     {/if}
-    <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label="Workbook drop zone"
+    <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label={shellT(ShellM["app_shell.page.workbook_drop_zone"])}
       ondragover={(event) => { event.preventDefault(); dragging = true; }} ondragleave={() => { dragging = false; }}
       ondrop={(event) => { event.preventDefault(); dragging = false; void upload(event.dataTransfer?.files[0]); }}>
-      <p>{dragging ? 'Drop your workbook here' : 'Drop an .xlsx workbook here, or choose a file.'}</p>
-      <label>Choose a workbook <input aria-label="Choose a workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy || waiting > 0} onchange={(event) => { void upload(event.currentTarget.files?.[0]); }} /></label>
-      <p>Up to 25 MB. Change the cell limit in <a href="/settings/import">Import settings</a>.</p>
+      <p>{dragging ? shellT(ShellM["app_shell.page.drop_your_workbook_here"]) : shellT(ShellM["app_shell.page.drop_an_xlsx_workbook_here_or_choose_a_file"])}</p>
+      <label>{shellT(ShellM["app_shell.page.choose_a_workbook"])} <input aria-label={shellT(ShellM["app_shell.page.choose_a_workbook"])} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy || waiting > 0} onchange={(event) => { void upload(event.currentTarget.files?.[0]); }} /></label>
+      <p>{shellT(ShellM["app_shell.page.up_to_25_mb_change_the_cell_limit_in"])} <a href="/settings/import">{shellT(ShellM["app_shell.page.import_settings"])}</a>.</p>
     </section>
   {/if}
   {#if current}<ImportReview {current} />{/if}

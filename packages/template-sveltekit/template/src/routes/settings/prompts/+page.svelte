@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../lib/i18n/surface.js';
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
   import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
   import { PromptSettingsPanel } from '@happyvertical/smrt-prompts/svelte';
   import type { PageProps } from './$types';
@@ -7,19 +12,19 @@
 </script>
 
 <svelte:head>
-  <title>Prompts · Settings · s-m-r-t app</title>
+  <title>{shellT(ShellM["template_sveltekit.page.prompts_settings_smrt_app"])}</title>
 </svelte:head>
 
-<ShellSettingsPage basePath="/settings" title="Prompts">
+<ShellSettingsPage basePath="/settings" title={shellT(ShellM["template_sveltekit.page.prompts"])}>
   <!-- Each row is a plain form posting to ?/savePrompt, so saving works
        without client code; the page reloads with the stored text. -->
   <PromptSettingsPanel
     prompts={data.prompts}
     contextKey={data.tenantId}
-    tenantLabel="This workspace"
+    tenantLabel={shellT(ShellM['template_sveltekit.prompts.workspace'])}
     showApp={data.canEdit}
     appEditable={data.canEdit}
-    appLabel="All workspaces"
+    appLabel={shellT(ShellM['template_sveltekit.prompts.all_workspaces'])}
     busy={!data.canEdit}
     formAction="?/savePrompt"
     message={form && 'message' in form ? form.message : null}

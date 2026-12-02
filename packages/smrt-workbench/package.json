@@ -38,6 +38,14 @@
       "types": "./dist/svelte/index.d.ts",
       "svelte": "./dist/svelte/index.js",
       "import": "./dist/svelte/index.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js"
+    },
+    "./i18n/messages": {
+      "types": "./dist/i18n/messages.d.ts",
+      "import": "./dist/i18n/messages.js"
     }
   },
   "scripts": {

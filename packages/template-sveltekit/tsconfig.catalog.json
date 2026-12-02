@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "outDir": "dist/i18n",
+    "rootDir": "src/i18n"
+  },
+  "include": [
+    "src/i18n/catalog.ts"
+  ]
+}

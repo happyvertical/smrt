@@ -243,3 +243,13 @@ rejects Authorization headers. Set-Cookie is carried on the real MCP HTTP respon
 The language MCP route opts into the public `awaitResponseCompletion` mount
 option: its finite operation finishes before SvelteKit finalizes cookie headers
 or releases the request context. Other MCP routes retain default streaming.
+
+The `/i18n/catalog` export inventories English and Spanish defaults for the
+starter, cookbook overlay, host pages and Notes example without importing UI.
+Copied apps compose that pure inventory before lazy routes load. Both starter
+and cookbook layouts preserve request locale policy, SSR document attributes,
+and mounted snapshot updates. Shipped presentation keys localize metadata;
+user cookbook names, record text, rich document Markdown and code stay literal.
+Materialized drilldown hosts may additionally supply `selectedMeasure.labelKey`
+and warning `messageKey`/`messageVariables`. The renderer resolves these with the
+active snapshot on every locale change, preserving raw host text as fallback.

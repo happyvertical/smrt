@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { completeFresh, OnboardingError, skipOnboarding } = $derived(
+  createLocalizedOnboardingClient(shellT, shellI18n.locale),
+);
+
 // First-run welcome: 1. connect your AI, 2. how to start. Shown to the owner
 // until it is finished or skipped; reachable any time from Settings.
 import { tick } from 'svelte';
@@ -6,11 +16,7 @@ import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import ConnectAi from '$lib/components/ConnectAi.svelte';
 import { ASSISTANT_OPEN_EVENT } from '$lib/ui/layout';
-import {
-  completeFresh,
-  OnboardingError,
-  skipOnboarding,
-} from '$lib/ui/onboarding-client';
+import { createLocalizedOnboardingClient } from '$lib/ui/onboarding-client';
 
 // Hosted (cloud): your own API key only, and no spreadsheet start (the
 // desktop's workbook import is refused there).
@@ -49,7 +55,10 @@ async function finish() {
     // that choice for this owner).
     window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN_EVENT));
   } catch (e) {
-    error = e instanceof OnboardingError ? e.message : 'Something went wrong.';
+    error =
+      e instanceof OnboardingError
+        ? e.message
+        : ShellM['app_shell.page.something_went_wrong'];
   } finally {
     busy = false;
   }
@@ -62,35 +71,36 @@ async function skip() {
     await invalidateAll();
     await goto('/');
   } catch (e) {
-    error = e instanceof OnboardingError ? e.message : 'Something went wrong.';
+    error =
+      e instanceof OnboardingError
+        ? e.message
+        : ShellM['app_shell.page.something_went_wrong'];
   } finally {
     busy = false;
   }
 }
 </script>
 
-<svelte:head><title>Welcome</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.welcome"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page smrt-app-shell-welcome__welcome">
   <header class="smrt-app-shell__head">
     <div>
-      <p class="smrt-app-shell__sub" id="progress">Step {step} of 2</p>
+      <p class="smrt-app-shell__sub" id="progress">{shellT(ShellM["app_shell.page.step"])} {step} {shellT(ShellM["app_shell.page.of_2"])}</p>
       <h1 tabindex="-1" bind:this={heading} aria-describedby="progress">
-        {step === 1 ? 'Connect your AI' : 'How do you want to start?'}
+        {step === 1 ? shellT(ShellM["app_shell.page.connect_your_ai"]) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
       </h1>
     </div>
-    <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>Skip for now</button>
+    <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
   </header>
 
   {#if step === 1}
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
       <p id="connect-intro">
         {#if hosted}
-          The assistant builds and changes your app for you. It runs on your
-          own API key.
+          {shellT(ShellM["app_shell.page.the_assistant_builds_and_changes_your_app_for_you_it_runs_on_your_own_api_k"])}
         {:else}
-          The assistant builds and changes your app for you. It runs on your own
-          Claude Code, or on your ChatGPT plan.
+          {shellT(ShellM["app_shell.page.the_assistant_builds_and_changes_your_app_for_you_it_runs_on_your_own_claud"])}
         {/if}
       </p>
       <ConnectAi
@@ -101,9 +111,9 @@ async function skip() {
       />
     </section>
     <div class="smrt-app-shell-welcome__actions">
-      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!ready} onclick={() => go(2)}>Next</button>
+      <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!ready} onclick={() => go(2)}>{shellT(ShellM["app_shell.page.next"])}</button>
       {#if !ready}
-        <span class="smrt-app-shell__muted">Connect an AI to continue.</span>
+        <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.connect_an_ai_to_continue"])}</span>
       {/if}
     </div>
   {:else}
@@ -115,34 +125,34 @@ async function skip() {
       }}
     >
       <fieldset>
-        <legend class="smrt-app-shell__sr-only">Starting point</legend>
+        <legend class="smrt-app-shell__sr-only">{shellT(ShellM["app_shell.page.starting_point"])}</legend>
         <label class="smrt-app-shell__choice" class:smrt-app-shell__choice-on={start === 'fresh'}>
           <input type="radio" name="start" value="fresh" bind:group={start} />
           <span>
-            <strong>Fresh</strong>
-            <span class="smrt-app-shell__muted">Start with an empty app. Tell the assistant what to build.</span>
+            <strong>{shellT(ShellM["app_shell.page.fresh"])}</strong>
+            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.start_with_an_empty_app_tell_the_assistant_what_to_build"])}</span>
           </span>
         </label>
         {#if !hosted}
           <label class="smrt-app-shell__choice" class:smrt-app-shell__choice-on={start === 'spreadsheet'}>
             <input type="radio" name="start" value="spreadsheet" bind:group={start} />
             <span>
-              <strong>From a spreadsheet</strong>
-              <span class="smrt-app-shell__muted">Bring an Excel workbook in, then review and apply it.</span>
+              <strong>{shellT(ShellM["app_shell.page.from_a_spreadsheet"])}</strong>
+              <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.bring_an_excel_workbook_in_then_review_and_apply_it"])}</span>
             </span>
           </label>
         {/if}
       </fieldset>
       <div class="smrt-app-shell-welcome__actions">
-        <button type="button" class="smrt-app-shell__btn" onclick={() => go(1)} disabled={busy}>Back</button>
+        <button type="button" class="smrt-app-shell__btn" onclick={() => go(1)} disabled={busy}>{shellT(ShellM["app_shell.page.back"])}</button>
         <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy}>
-          {busy ? 'Starting…' : 'Start'}
+          {busy ? shellT(ShellM["app_shell.page.starting"]) : shellT(ShellM["app_shell.page.start"])}
         </button>
       </div>
     </form>
   {/if}
 
-  <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{error}</p>
+  <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" hidden={!error}>{localizeStoredMessage(error,shellT)}</p>
 </div>
 
 <style>

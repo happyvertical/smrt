@@ -1,12 +1,12 @@
 <script lang="ts">
-import { goto, invalidate } from '$app/navigation';
-import { can } from '$lib/ui/access';
-import { ApiError, isPendingApproval, records } from '$lib/ui/api';
-import { cellText, indexReferences } from '$lib/ui/columns';
-import { DEPENDS } from '$lib/ui/events';
-import {
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const {
   changedFields,
-  type FormValues,
   fieldOfError,
   formFields,
   initialValues,
@@ -14,9 +14,23 @@ import {
   serializeForm,
   singularLabel,
   stripFieldPrefix,
-} from '$lib/ui/fields';
-import { formulaWords } from '$lib/ui/formula';
-import { modelHref } from '$lib/ui/menu';
+} = $derived(createLocalizedFields(shellT, shellI18n.locale));
+const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
+const { formulaWords } = $derived(
+  createLocalizedFormula(shellT, shellI18n.locale),
+);
+const { cellText, indexReferences } = $derived(
+  createLocalizedColumns(shellT, shellI18n.locale),
+);
+
+import { goto, invalidate } from '$app/navigation';
+import { can } from '$lib/ui/access';
+import { ApiError, isPendingApproval, records } from '$lib/ui/api';
+import { createLocalizedColumns } from '$lib/ui/columns';
+import { DEPENDS } from '$lib/ui/events';
+import { createLocalizedFields, type FormValues } from '$lib/ui/fields';
+import { createLocalizedFormula } from '$lib/ui/formula';
+import { createLocalizedMenu } from '$lib/ui/menu';
 import type { Description, PendingApproval, RecordRow } from '$lib/ui/types';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import FieldInput from './FieldInput.svelte';
@@ -100,7 +114,7 @@ async function save(event: SubmitEvent) {
   const { data, errors: found } = serializeForm(info.fields, values, only);
   errors = found;
   if (Object.keys(found).length) {
-    formError = 'Fix the highlighted fields.';
+    formError = ShellM['app_shell.record_form.fix_the_highlighted_fields'];
     return;
   }
   saving = true;
@@ -118,11 +132,14 @@ async function save(event: SubmitEvent) {
       await goto(returnTo ?? modelHref(model));
     }
   } catch (e) {
-    const message = e instanceof ApiError ? e.message : 'Could not save.';
+    const message =
+      e instanceof ApiError
+        ? e.message
+        : shellT(ShellM['app_shell.record_form.could_not_save']);
     const field = fieldOfError(message, model, Object.keys(info.fields));
     if (field) {
       errors = { ...errors, [field]: stripFieldPrefix(message, model) };
-      formError = 'Fix the highlighted fields.';
+      formError = ShellM['app_shell.record_form.fix_the_highlighted_fields'];
     } else {
       formError = message;
     }
@@ -146,7 +163,10 @@ async function confirmDelete() {
       await goto(modelHref(model));
     }
   } catch (e) {
-    deleteError = e instanceof ApiError ? e.message : 'Could not delete.';
+    deleteError =
+      e instanceof ApiError
+        ? e.message
+        : ShellM['app_shell.record_form.could_not_delete'];
   } finally {
     deleting = false;
   }
@@ -169,12 +189,12 @@ function askDelete() {
 
 {#snippet deleteButton()}
   {#if canDelete}
-    <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-danger" onclick={askDelete}>Delete</button>
+    <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-danger" onclick={askDelete}>{shellT(ShellM["app_shell.record_form.delete"])}</button>
   {/if}
 {/snippet}
 
 {#if reading && record}
-  <section class="smrt-record-form__details" aria-label="{info.label} details" data-smrt-part="details">
+  <section class="smrt-record-form__details" aria-label={shellT(ShellM["app_shell.recordform.details_6b07a0"], { value1: info.label })} data-smrt-part="details">
     <dl class="smrt-record-form__grid">
       {#each specs as spec (spec.name)}
         {@const field = info.fields[spec.name]}
@@ -185,7 +205,7 @@ function askDelete() {
       {/each}
     </dl>
     {#if specs.length === 0}
-      <p class="smrt-app-shell__muted">This model has no fields yet. Ask the assistant to add some.</p>
+      <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.this_model_has_no_fields_yet_ask_the_assistant_to_add_some"])}</p>
     {/if}
     <div class="smrt-app-shell__actions">
       {#if canUpdate}
@@ -193,13 +213,13 @@ function askDelete() {
             saved = false;
             changing = true;
           }}>
-          Edit
+          {shellT(ShellM["app_shell.record_form.edit"])}
         </button>
       {/if}
-      <a class="smrt-app-shell__btn" href={modelHref(model)}>Back to list</a>
+      <a class="smrt-app-shell__btn" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.back_to_list"])}</a>
       {@render deleteButton()}
     </div>
-    <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? 'Saved.' : ''}</p>
+    <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? shellT(ShellM["app_shell.record_form.saved"]) : ''}</p>
   </section>
 {:else}
 <form
@@ -208,14 +228,14 @@ function askDelete() {
   onsubmit={save}
   novalidate aria-describedby={formError ? `${uid}-err` : undefined}>
   {#if formError}
-    <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" id="{uid}-err">{formError}</p>
+    <p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" id="{uid}-err">{localizeStoredMessage(formError,shellT)}</p>
   {/if}
   {#each specs as spec (spec.name)}
     {@const field = info.fields[spec.name]}
     {#if field.calculated}
-      <div class="smrt-app-shell__field"><p class="smrt-app-shell__label">{spec.label} <small class="smrt-app-shell__muted">calculated</small></p>
+      <div class="smrt-app-shell__field"><p class="smrt-app-shell__label">{spec.label} <small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.calculated"])}</small></p>
         <output aria-label={spec.label}>{record ? cellText(field, record[spec.name]) : ''}</output>
-        <p class="smrt-app-shell__muted">{formulaWords(field.calculated, info.fields)}{#if !record} · Available after saving.{/if}</p>
+        <p class="smrt-app-shell__muted">{formulaWords(field.calculated, info.fields)}{#if !record} {shellT(ShellM["app_shell.record_form.available_after_saving"])}{/if}</p>
       </div>
     {:else}
     <FieldInput
@@ -230,34 +250,34 @@ function askDelete() {
     {/if}
   {/each}
   {#if specs.length === 0}
-    <p class="smrt-app-shell__muted">This model has no fields yet. Ask the assistant to add some.</p>
+    <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.this_model_has_no_fields_yet_ask_the_assistant_to_add_some"])}</p>
   {/if}
 
   <div class="smrt-app-shell__actions">
     <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={saving || specs.length === 0}>
-      {saving ? 'Saving…' : editing ? 'Save changes' : 'Create'}
+      {saving ? shellT(ShellM["app_shell.record_form.saving"]) : editing ? shellT(ShellM["app_shell.record_form.save_changes"]) : shellT(ShellM["app_shell.record_form.create"])}
     </button>
     {#if editing}
-      <button type="button" class="smrt-app-shell__btn" disabled={saving} onclick={cancelEdit}>Cancel</button>
+      <button type="button" class="smrt-app-shell__btn" disabled={saving} onclick={cancelEdit}>{shellT(ShellM["app_shell.record_form.cancel"])}</button>
       {@render deleteButton()}
     {:else}
-      <a class="smrt-app-shell__btn" href={modelHref(model)}>Cancel</a>
+      <a class="smrt-app-shell__btn" href={modelHref(model)}>{shellT(ShellM["app_shell.record_form.cancel"])}</a>
     {/if}
   </div>
-  <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? 'Saved.' : ''}</p>
+  <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? shellT(ShellM["app_shell.record_form.saved"]) : ''}</p>
 </form>
 {/if}
 
 {#if pending}
   <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status">
-    Waiting for your approval: {pending.summary}. Nothing is deleted yet.
-    <a class="smrt-app-shell__link" href="/approvals">Review it on the Approvals page</a>.
+    {shellT(ShellM["app_shell.record_form.waiting_for_your_approval"])} {pending.summary}{shellT(ShellM["app_shell.record_form.nothing_is_deleted_yet"])}
+    <a class="smrt-app-shell__link" href="/approvals">{shellT(ShellM["app_shell.record_form.review_it_on_the_approvals_page"])}</a>.
   </p>
 {/if}
 
 {#if editing && record && methods.length}
   <section aria-labelledby="{uid}-methods">
-    <h2 id="{uid}-methods">Actions</h2>
+    <h2 id="{uid}-methods">{shellT(ShellM["app_shell.record_form.actions"])}</h2>
     {#each methods as [name, method] (name)}
       <MethodRunner
         className={info.className}
@@ -273,21 +293,19 @@ function askDelete() {
 {#if record}
   <ConfirmDialog
     open={confirming}
-    title="Delete this {singular}?"
-    confirmLabel={description.mode === 'draft' ? 'Delete' : 'Ask to delete'}
+    title={shellT(ShellM["app_shell.recordform.delete_this_41c868"], { singular: singular })}
+    confirmLabel={description.mode === 'draft' ? shellT(ShellM["app_shell.record_form.delete"]) : shellT(ShellM["app_shell.record_form.ask_to_delete"])}
     danger
     busy={deleting}
-    error={deleteError}
+    error={localizeStoredMessage(deleteError,shellT)}
     onconfirm={confirmDelete}
     oncancel={() => (confirming = false)}
   >
     <p>
       {#if description.mode === 'draft'}
-        Delete <strong>{recordLabel(info, record)}</strong> from the draft? Your live record stays unchanged.
+        {shellT(ShellM["app_shell.record_form.delete"])} <strong>{recordLabel(info, record)}</strong> {shellT(ShellM["app_shell.record_form.from_the_draft_your_live_record_stays_unchanged"])}
       {:else}
-        <strong>{recordLabel(info, record)}</strong> will not be deleted right
-        away. The request goes to your Approvals page and the record stays until
-        you approve it.
+        <strong>{recordLabel(info, record)}</strong> {shellT(ShellM["app_shell.record_form.will_not_be_deleted_right_away_the_request_goes_to_your_approvals_page_and_"])}
       {/if}
     </p>
   </ConfirmDialog>

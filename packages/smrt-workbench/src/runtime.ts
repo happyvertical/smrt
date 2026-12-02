@@ -163,3 +163,122 @@ export function mergeWorkbenchModules(
     .map((module) => normalizeWorkbenchModule(module))
     .sort((left, right) => left.displayName.localeCompare(right.displayName));
 }
+
+/** Translate authored presentation keys on fresh projections, preserving identifiers and copyable code. */
+export function localizeWorkbenchModules(
+  modules: readonly SmrtWorkbenchModule[],
+  translate: (key: string) => string,
+): SmrtWorkbenchModule[] {
+  const text = (key: string | undefined, fallback: string | undefined) => {
+    if (!key) return fallback;
+    const value = translate(key);
+    return value === key ? fallback : value;
+  };
+  const routeModule = (
+    module: SmrtWorkbenchRouteModule,
+  ): SmrtWorkbenchRouteModule => ({
+    ...module,
+    displayName: text(module.displayNameKey, module.displayName),
+    description: text(module.descriptionKey, module.description),
+    routes: Object.fromEntries(
+      Object.entries(module.routes).map(([id, route]) => [
+        id,
+        {
+          ...route,
+          title: text(route.titleKey, route.title)!,
+          description: text(route.descriptionKey, route.description),
+          nav: route.nav
+            ? {
+                ...route.nav,
+                label: text(route.nav.labelKey, route.nav.label),
+                description: text(
+                  route.nav.descriptionKey,
+                  route.nav.description,
+                ),
+              }
+            : undefined,
+        },
+      ]),
+    ),
+  });
+  return modules.map((module) => ({
+    ...module,
+    displayName: text(module.displayNameKey, module.displayName),
+    description: text(module.descriptionKey, module.description),
+    routeModule: module.routeModule
+      ? routeModule(module.routeModule)
+      : undefined,
+    routeModules: module.routeModules?.map(routeModule),
+    recommendedCommands: module.recommendedCommands?.map((command) => ({
+      ...command,
+      label: text(command.labelKey, command.label)!,
+      description: text(command.descriptionKey, command.description),
+    })),
+    examples: module.examples?.map((example) => ({
+      ...example,
+      title: text(example.titleKey, example.title)!,
+    })),
+    docs: module.docs?.map((document) => ({
+      ...document,
+      title: text(document.titleKey, document.title)!,
+    })),
+  }));
+}
+
+/** Request-local projection of generated workbench copy; authored schema/docs remain literal. */
+export function localizeWorkbenchProject(
+  project: import('./types.js').SmrtWorkbenchProject,
+  translate: (key: string, variables?: Record<string, unknown>) => string,
+  locale = 'en',
+): import('./types.js').SmrtWorkbenchProject {
+  function presented<T extends object>(value: T): T {
+    const copy = { ...value } as Record<string, unknown>;
+    for (const field of ['label', 'title', 'description']) {
+      const key = copy[field + 'Key'];
+      if (typeof key !== 'string') continue;
+      const variables = copy[field + 'Variables'];
+      const vars =
+        variables && typeof variables === 'object'
+          ? Object.fromEntries(
+              Object.entries(variables).map(([name, value]) => [
+                name,
+                typeof value === 'number'
+                  ? new Intl.NumberFormat(locale).format(value)
+                  : value,
+              ]),
+            )
+          : undefined;
+      const translated = translate(key, vars);
+      if (translated !== key) copy[field] = translated;
+    }
+    return copy as T;
+  }
+  return {
+    ...project,
+    packages: project.packages.map((pkg) => ({
+      ...presented(pkg),
+      docs: pkg.docs.map(presented),
+      examples: pkg.examples.map(presented),
+      recommendedCommands: pkg.recommendedCommands.map(presented),
+      api: {
+        ...pkg.api,
+        objects: pkg.api.objects.map((object) => ({
+          ...presented(object),
+          fields: object.fields.map(presented),
+        })),
+        restEndpoints: pkg.api.restEndpoints.map((endpoint) => ({
+          ...presented(endpoint),
+          parameters: endpoint.parameters.map(presented),
+        })),
+        cliCommands: pkg.api.cliCommands.map((command) => ({
+          ...presented(command),
+          parameters: command.parameters.map(presented),
+        })),
+        mcpTools: pkg.api.mcpTools.map((tool) => ({
+          ...presented(tool),
+          parameters: tool.parameters.map(presented),
+        })),
+      },
+    })),
+  };
+}

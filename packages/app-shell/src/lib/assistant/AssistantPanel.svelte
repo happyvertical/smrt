@@ -1,14 +1,27 @@
 <script lang="ts">
-import { renderAssistantMarkdown } from '@happyvertical/smrt-chat/svelte';
-import { ReportResult } from '@happyvertical/smrt-reports/svelte';
-import { onDestroy, onMount, tick, untrack } from 'svelte';
-import ApprovalCard from '$lib/components/ApprovalCard.svelte';
-import { planReplyBlock, plural } from '$lib/ui/changes';
-import type { OwnerProfile } from '$lib/ui/format';
-import { ASSISTANT_STATUS_EVENT } from '$lib/ui/layout';
-import { keyColumns, reportCell, reportCellHref } from '$lib/ui/reports';
-import type { ApprovalView, ChangesState } from '$lib/ui/types';
-import {
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { planReplyBlock, plural } = $derived(
+  createLocalizedChanges(shellT, shellI18n.locale),
+);
+const { keyColumns, reportCell, reportCellHref } = $derived(
+  createLocalizedReports(shellT, shellI18n.locale),
+);
+const {
+  announcement,
+  foldsReply,
+  groupTurns,
+  initialState,
+  newestReplyId,
+  reduce,
+  stopNote,
+  workingStep,
+} = $derived(createLocalizedReducer(shellT, shellI18n.locale));
+const {
   AssistantRequestError,
   answerApproval,
   fetchPendingApprovals,
@@ -17,20 +30,24 @@ import {
   fetchThreads,
   streamTurn,
   UnavailableError,
-} from './client';
+} = $derived(createLocalizedAssistantClient(shellT));
+
+import { renderAssistantMarkdown } from '@happyvertical/smrt-chat/svelte';
+import { ReportResult } from '@happyvertical/smrt-reports/svelte';
+import { onDestroy, onMount, tick, untrack } from 'svelte';
+import ApprovalCard from '$lib/components/ApprovalCard.svelte';
+import { createLocalizedChanges } from '$lib/ui/changes';
+import type { OwnerProfile } from '$lib/ui/format';
+import { ASSISTANT_STATUS_EVENT } from '$lib/ui/layout';
+import { createLocalizedReports } from '$lib/ui/reports';
+import type { ApprovalView, ChangesState } from '$lib/ui/types';
+import { createLocalizedAssistantClient } from './client';
 import {
   type Action,
-  announcement,
+  createLocalizedReducer,
   type DockState,
-  foldsReply,
-  groupTurns,
   type Item,
-  initialState,
-  newestReplyId,
-  reduce,
   type StepDefinition,
-  stopNote,
-  workingStep,
 } from './reducer';
 
 // The assistant's chat column, docked at the right of the page by the layout
@@ -98,7 +115,9 @@ async function applyFromBlock() {
     await onapply(block.applyNow);
   } catch (error) {
     applyError =
-      error instanceof Error ? error.message : 'Could not apply. Try again.';
+      error instanceof Error
+        ? error.message
+        : shellT(ShellM['app_shell.assistant_panel.could_not_apply_try_again']);
   } finally {
     applying = false;
   }
@@ -223,11 +242,15 @@ async function submit(again?: string) {
         text:
           error instanceof AssistantRequestError
             ? error.message
-            : 'Something went wrong.',
+            : shellT(ShellM['app_shell.assistant_panel.something_went_wrong']),
       });
   } finally {
     if (mine.signal.aborted)
-      send({ type: 'note', tone: 'info', text: 'Stopped.' });
+      send({
+        type: 'note',
+        tone: 'info',
+        text: shellT(ShellM['app_shell.assistant_panel.stopped']),
+      });
     else {
       const note = stopNote(dock.stop);
       if (note && dock.stop !== 'aborted')
@@ -267,7 +290,8 @@ async function decide(
       state: out.status,
       message:
         out.status === 'failed' || out.status === 'unknown'
-          ? (out.error ?? 'It could not be applied.')
+          ? (out.error ??
+            shellT(ShellM['app_shell.assistant_panel.it_could_not_be_applied']))
           : '',
     });
   } catch (error) {
@@ -276,7 +300,11 @@ async function decide(
       approvalId: item.approvalId,
       state: null,
       message:
-        error instanceof Error ? error.message : 'Could not send your answer.',
+        error instanceof Error
+          ? error.message
+          : shellT(
+              ShellM['app_shell.assistant_panel.could_not_send_your_answer'],
+            ),
     });
   }
 }
@@ -312,9 +340,9 @@ onDestroy(() => controller?.abort());
 
 <div id="assistant-panel" class="smrt-assistant-panel__panel">
   <header class="smrt-assistant-panel__bar">
-    <h2>Assistant</h2>
+    <h2>{shellT(ShellM["app_shell.assistant_panel.assistant_label"])}</h2>
     <div class="smrt-assistant-panel__bar-actions">
-      <button type="button" class="smrt-app-shell__btn" onclick={newChat} disabled={dock.items.length === 0 && !dock.running}>New chat</button>
+      <button type="button" class="smrt-app-shell__btn" onclick={newChat} disabled={dock.items.length === 0 && !dock.running}>{shellT(ShellM["app_shell.assistant_panel.new_chat"])}</button>
     </div>
   </header>
 
@@ -323,31 +351,31 @@ onDestroy(() => controller?.abort());
     class="smrt-assistant-panel__log"
     bind:this={log}
     role="log"
-    aria-label="Conversation"
+    aria-label={shellT(ShellM["app_shell.assistant_panel.conversation"])}
     aria-busy={dock.running}
     tabindex="0"
   >
     {#if dock.availability === 'unavailable'}
       <div class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status">
-        <strong>The assistant is off.</strong>
-        {dock.unavailableMessage}
-        <a href={dock.unavailableAction?.href ?? '/settings/inference'}>{dock.unavailableAction?.label ?? 'Open Inference settings'}</a>
+        <strong>{shellT(ShellM["app_shell.assistant_panel.the_assistant_is_off_sentence"])}</strong>
+        {localizeStoredMessage(dock.unavailableMessage,shellT)}
+        <a href={dock.unavailableAction?.href ?? '/settings/inference'}>{localizeStoredMessage(dock.unavailableAction?.label,shellT) || shellT(ShellM["app_shell.assistant_panel.open_inference_settings"])}</a>
       </div>
     {:else if dock.items.length === 0 && dock.availability === 'ready'}
       <p class="smrt-app-shell__muted smrt-assistant-panel__hint">
-        Tell me what you want to keep track of, or what to change in your app.
+        {shellT(ShellM["app_shell.assistant_panel.tell_me_what_you_want_to_keep_track_of_or_what_to_change_in_your_app"])}
       </p>
     {/if}
 
     {#each turns as item (item.id)}
       {#if item.kind === 'user'}
-        <p class="smrt-assistant-panel__msg smrt-assistant-panel__user"><span class="smrt-assistant-panel__sr-only">You: </span>{item.text}</p>
+        <p class="smrt-assistant-panel__msg smrt-assistant-panel__user"><span class="smrt-assistant-panel__sr-only">{shellT(ShellM["app_shell.assistant_panel.you"])} </span>{item.text}</p>
       {:else if item.kind === 'assistant'}
         {@const folds = item.id !== newestReply && foldsReply(item.text)}
         {@const folded = folds && !unfolded[item.id]}
-        <div id={`reply-${item.id}`} class="smrt-assistant-panel__reply smrt-assistant-panel__markdown" class:smrt-assistant-panel__folded={folded} inert={folded}><span class="smrt-assistant-panel__sr-only">Assistant: </span>{@html renderAssistantMarkdown(item.text)}</div>
+        <div id={`reply-${item.id}`} class="smrt-assistant-panel__reply smrt-assistant-panel__markdown" class:smrt-assistant-panel__folded={folded} inert={folded}><span class="smrt-assistant-panel__sr-only">{shellT(ShellM["app_shell.assistant_panel.assistant"])} </span>{@html renderAssistantMarkdown(item.text)}</div>
         {#if folds}
-          <button type="button" class="smrt-assistant-panel__more" aria-expanded={!folded} aria-controls={`reply-${item.id}`} onclick={() => (unfolded = { ...unfolded, [item.id]: folded })}>{folded ? 'Show more' : 'Show less'}</button>
+          <button type="button" class="smrt-assistant-panel__more" aria-expanded={!folded} aria-controls={`reply-${item.id}`} onclick={() => (unfolded = { ...unfolded, [item.id]: folded })}>{folded ? shellT(ShellM["app_shell.assistant_panel.show_more"]) : shellT(ShellM["app_shell.assistant_panel.show_less"])}</button>
         {/if}
       {:else if item.kind === 'steps'}
         {@const open = stepsOpen[item.id] ?? item.failed}
@@ -369,60 +397,60 @@ onDestroy(() => controller?.abort());
             {#each item.rows as row (row.id)}
               <li class:smrt-assistant-panel__err={row.state === 'error'} title={row.state === 'error' ? row.label : undefined}>
                 {#if !row.narration}<span aria-hidden="true">{row.state === 'running' ? '…' : row.state === 'ok' ? '✓' : '!'}</span>{/if}
-                <span>{row.label}{#if row.failures > 1} Tried {row.failures} times.{/if}</span>
-                {#if !row.narration && row.state !== 'ok'}<span class="smrt-assistant-panel__sr-only">{row.state === 'running' ? 'running' : 'did not work'}</span>{/if}
+                <span>{row.label}{#if row.failures > 1} {shellT(ShellM["app_shell.assistant_panel.tried"])} {row.failures} {shellT(ShellM["app_shell.assistant_panel.times"])}{/if}</span>
+                {#if !row.narration && row.state !== 'ok'}<span class="smrt-assistant-panel__sr-only">{row.state === 'running' ? shellT(ShellM['app_shell.assistant.running']) : shellT(ShellM["app_shell.assistant_panel.did_not_work"])}</span>{/if}
               </li>
             {/each}
           </ul>
         {/if}
         {#if item.failed && item.retry && item.id === lastSteps}
           <div class="smrt-assistant-panel__oops" role="alert">
-            <span>{item.rows.findLast((r) => !r.narration)?.label ?? "Something didn't work."}</span>
-            <button type="button" class="smrt-app-shell__btn" disabled={dock.running} onclick={() => void submit(item.retry)}>Try again</button>
+            <span>{item.rows.findLast((r) => !r.narration)?.label ?? shellT(ShellM["app_shell.assistant_panel.something_didnt_work"])}</span>
+            <button type="button" class="smrt-app-shell__btn" disabled={dock.running} onclick={() => void submit(item.retry)}>{shellT(ShellM["app_shell.assistant_panel.try_again"])}</button>
           </div>
         {/if}
       {:else if item.kind === 'report'}
         {#if item.report}
           {@const shown = keyColumns(item.report.result, undefined, item.asked)}
-          <div class="smrt-assistant-panel__result" role="group" aria-label={`Report: ${shown.result.title}`}>
+          <div class="smrt-assistant-panel__result" role="group" aria-label={shellT(ShellM["app_shell.assistantpanel.report_9378d5"], { value1: shown.result.title })}>
             <p class="smrt-assistant-panel__result-h">{shown.result.title}</p>
             <ReportResult result={shown.result} fit formatCell={reportCell} cellHref={reportCellHref} />
             {#if shown.hidden > 0 || item.report.href}
               <p class="smrt-assistant-panel__result-f">
-                {#if shown.hidden > 0}<span class="smrt-app-shell__muted">{plural(shown.hidden, 'more column')}</span>{/if}
-                {#if item.report.href}<a href={item.report.href}>Open report</a>{/if}
+                {#if shown.hidden > 0}<span class="smrt-app-shell__muted">{plural(shown.hidden, shellT(ShellM["app_shell.assistant_panel.more_column"]))}</span>{/if}
+                {#if item.report.href}<a href={item.report.href}>{shellT(ShellM["app_shell.assistant_panel.open_report"])}</a>{/if}
               </p>
             {/if}
           </div>
-        {:else if item.href}<a href={item.href}>Open report</a>{/if}
+        {:else if item.href}<a href={item.href}>{shellT(ShellM["app_shell.assistant_panel.open_report"])}</a>{/if}
       {:else if item.kind === 'changes'}
         {#if item.id === lastBlock && block}
           <div class="smrt-assistant-panel__block" role="group" aria-label={block.label} data-testid="changes-block">
             <p class="smrt-assistant-panel__block-h">
               <span class="smrt-assistant-panel__count" aria-hidden="true">{block.count}</span>
-              <span>{block.count === 1 ? 'change' : 'changes'} waiting</span>
+              <span>{shellT(ShellM[block.count===1?'app_shell.count.waiting_label_one':'app_shell.count.waiting_label_other'])}</span>
               {#if block.questions > 0}<button type="button" class="smrt-assistant-panel__q" aria-expanded={asking} aria-controls="assistant-block-questions" onclick={() => (asking = !asking)}>{plural(block.questions, 'question')}<span aria-hidden="true">{asking ? '▴' : '▾'}</span></button>{/if}
             </p>
             <ul class="smrt-assistant-panel__block-list">
               {#each block.lines as line, i (i)}<li>{line}</li>{/each}
-              {#if block.more > 0}<li class="smrt-app-shell__muted">and {block.more} more</li>{/if}
+              {#if block.more > 0}<li class="smrt-app-shell__muted">{shellT(ShellM["app_shell.assistant_panel.and"])} {block.more} {shellT(ShellM["app_shell.assistant_panel.more"])}</li>{/if}
             </ul>
             {#if block.questions > 0 && asking}
               <div id="assistant-block-questions" class="smrt-assistant-panel__ask">
                 {#each block.questionTexts as text, i (i)}<p>{text}</p>{/each}
-                <a href="/changes">Answer in Review</a>
+                <a href="/changes">{shellT(ShellM["app_shell.assistant_panel.answer_in_review"])}</a>
               </div>
             {/if}
             <div class="smrt-assistant-panel__block-a">
               {#if block.applyNow}
-                <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={applying || !block.canApply} onclick={applyFromBlock}>Apply now</button>
-                <a class="smrt-app-shell__btn" href="/changes">Review</a>
+                <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={applying || !block.canApply} onclick={applyFromBlock}>{shellT(ShellM["app_shell.assistant_panel.apply_now"])}</button>
+                <a class="smrt-app-shell__btn" href="/changes">{shellT(ShellM["app_shell.assistant_panel.review"])}</a>
               {:else if block.lead === 'review'}
-                <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes">Review</a>
-                <button type="button" class="smrt-app-shell__btn" disabled={applying || !block.canApply} onclick={applyFromBlock}>Apply</button>
+                <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/changes">{shellT(ShellM["app_shell.assistant_panel.review"])}</a>
+                <button type="button" class="smrt-app-shell__btn" disabled={applying || !block.canApply} onclick={applyFromBlock}>{shellT(ShellM["app_shell.assistant_panel.apply"])}</button>
               {:else}
-                <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={applying} onclick={applyFromBlock}>Apply</button>
-                <a class="smrt-app-shell__btn" href="/changes">Review</a>
+                <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={applying} onclick={applyFromBlock}>{shellT(ShellM["app_shell.assistant_panel.apply"])}</button>
+                <a class="smrt-app-shell__btn" href="/changes">{shellT(ShellM["app_shell.assistant_panel.review"])}</a>
               {/if}
             </div>
             {#if applyError}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{applyError}</p>{/if}
@@ -440,11 +468,11 @@ onDestroy(() => controller?.abort());
               : undefined}
           />
           {#if item.detached && item.state === 'pending'}
-            <p class="smrt-app-shell__muted">This was asked earlier. Approve it to apply it now.</p>
+            <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.assistant_panel.this_was_asked_earlier_approve_it_to_apply_it_now"])}</p>
           {/if}
         </div>
       {:else}
-        <p class="smrt-app-shell__alert {item.tone === 'error' ? 'smrt-app-shell__alert-error' : ''}" role={item.tone === 'error' ? 'alert' : 'status'}>{item.text}{#if item.action} <a class="smrt-app-shell__link" href={item.action.href}>{item.action.label}</a>{/if}</p>
+        <p class="smrt-app-shell__alert {item.tone === 'error' ? 'smrt-app-shell__alert-error' : ''}" role={item.tone === 'error' ? 'alert' : 'status'}>{localizeStoredMessage(item.text,shellT)}{#if item.action} <a class="smrt-app-shell__link" href={item.action.href}>{localizeStoredMessage(item.action.label,shellT)}</a>{/if}</p>
       {/if}
     {/each}
     {#if dock.running && !turns.some((t) => t.kind === 'steps' && t.live)}
@@ -455,7 +483,7 @@ onDestroy(() => controller?.abort());
   <div class="smrt-assistant-panel__sr-only" aria-live="polite" role="status">{announce}</div>
 
   <form class="smrt-assistant-panel__compose" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-    <label class="smrt-assistant-panel__sr-only" for="assistant-input">Message the assistant</label>
+    <label class="smrt-assistant-panel__sr-only" for="assistant-input">{shellT(ShellM["app_shell.assistant_panel.message_the_assistant"])}</label>
     <textarea
       id="assistant-input"
       class="smrt-app-shell__input"
@@ -463,14 +491,14 @@ onDestroy(() => controller?.abort());
       bind:value={draft}
       rows="2"
       maxlength="8000"
-      placeholder={dock.availability === 'unavailable' ? 'The assistant is off' : 'Ask me to build or change something'}
+      placeholder={dock.availability === 'unavailable' ? shellT(ShellM["app_shell.assistant_panel.the_assistant_is_off"]) : shellT(ShellM["app_shell.assistant_panel.ask_me_to_build_or_change_something"])}
       disabled={dock.availability === 'unavailable'}
       onkeydown={onKey}
     ></textarea>
     {#if dock.running}
-      <button type="button" class="smrt-app-shell__btn" onclick={stop}>Stop</button>
+      <button type="button" class="smrt-app-shell__btn" onclick={stop}>{shellT(ShellM["app_shell.assistant_panel.stop"])}</button>
     {:else}
-      <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!canSend}>Send</button>
+      <button type="submit" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!canSend}>{shellT(ShellM["app_shell.assistant_panel.send"])}</button>
     {/if}
   </form>
 </div>
