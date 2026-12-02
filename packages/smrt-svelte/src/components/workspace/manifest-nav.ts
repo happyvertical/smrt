@@ -609,8 +609,11 @@ export function navTreeFromManifest(
 
     const section = deriveSectionTitle(entry, qualifier, sectionHints);
     const bucket = sectionMap.get(section.title);
-    if (bucket) bucket.items.push(item);
-    else
+    if (bucket) {
+      bucket.items.push(item);
+      // A caller-authored section hint wins over inferred fallback copy.
+      bucket.fallback &&= section.fallback;
+    } else
       sectionMap.set(section.title, {
         items: [item],
         fallback: section.fallback,
