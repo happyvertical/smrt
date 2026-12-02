@@ -35,6 +35,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Start over from a template',
     },
     {
+      key: 'template_sveltekit.brand.application_title',
+      locale: 'en',
+      template: 's-m-r-t app',
+    },
+    {
       key: 'template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it',
       locale: 'en',
       template:

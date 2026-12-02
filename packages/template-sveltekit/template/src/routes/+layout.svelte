@@ -3,6 +3,8 @@
   import { registerLocaleTool } from '$lib/i18n/locale-tool';
   import { page } from '$app/state';
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
+  import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
+  import { M } from '../lib/i18n/surface';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
   import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
   import LanguageSwitcher from '$lib/i18n/LanguageSwitcher.svelte';
@@ -38,7 +40,7 @@
 </script>
 
 <AppShell
-  title="s-m-r-t app"
+  title={data.i18n.messages[M['template_sveltekit.brand.application_title']] ?? getRegisteredDefault(M['template_sveltekit.brand.application_title'])}
   i18n={data.i18n}
   {webmcp}
   {nav}

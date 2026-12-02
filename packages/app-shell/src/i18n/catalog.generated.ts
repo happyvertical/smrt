@@ -636,6 +636,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: ' by ',
     },
     {
+      key: 'app_shell.brand.application_title',
+      locale: 'en',
+      template: 's-m-r-t app',
+    },
+    {
       key: 'app_shell.change_card.a_change_to_your_app',
       locale: 'en',
       template: 'A change to your app',

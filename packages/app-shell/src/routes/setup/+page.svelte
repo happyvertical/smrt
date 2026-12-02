@@ -24,5 +24,5 @@ let { data, form }: PageProps = $props();
     </div>
   </main>
 {:else}
-  <OwnerSetupForm {data} {form} {enhance} title="s-m-r-t app" />
+  <OwnerSetupForm {data} {form} {enhance} title={shellT(ShellM["app_shell.brand.application_title"])} />
 {/if}

@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'app_shell.brand.application_title': 's-m-r-t app',
   'app_shell.approval_card.asked': 'Asked',
   'app_shell.approval_card.code_for': 'Code for',
   'app_shell.approval_card.deny': 'Deny',

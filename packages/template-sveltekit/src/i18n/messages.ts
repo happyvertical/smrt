@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'template_sveltekit.brand.application_title': 's-m-r-t app',
   'template_sveltekit.layout.my_app': 'My app',
   'template_sveltekit.layout.could_not_save_your_layout_preferences':
     'Could not save your layout preferences.',

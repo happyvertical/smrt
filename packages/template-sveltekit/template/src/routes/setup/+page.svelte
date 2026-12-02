@@ -13,4 +13,4 @@ const shellT = shellI18n.t;
 
 <svelte:head><title>{shellT(ShellM["template_sveltekit.page.set_up_your_local_application"])}</title></svelte:head>
 
-<OwnerSetupForm {data} {form} {enhance} title="s-m-r-t app" />
+<OwnerSetupForm {data} {form} {enhance} title={shellT(ShellM["template_sveltekit.brand.application_title"])} />

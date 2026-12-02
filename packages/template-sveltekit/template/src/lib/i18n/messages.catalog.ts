@@ -1,5 +1,6 @@
 /** Pure starter defaults: safe to inventory without a Svelte loader. */
 export const english = {
+  'template_sveltekit.brand.application_title': 's-m-r-t app',
   'app.settings.title': 'Settings · {application}',
   'app.settings.languageSaveFailed': 'Unable to save language settings.',
   'app.settings.allWorkspaces': 'All workspaces',

@@ -1,5 +1,6 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'template_sveltekit.brand.application_title': 'Aplicación s-m-r-t',
   'template_sveltekit.layout.my_app': 'Mi aplicación',
   'template_sveltekit.layout.could_not_save_your_layout_preferences':
     'No se han podido guardar tus preferencias de diseño.',

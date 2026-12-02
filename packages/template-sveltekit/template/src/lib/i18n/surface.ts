@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  "template_sveltekit.brand.application_title": "s-m-r-t app",
   "template_sveltekit.materialized_report_drilldown.complete": "Complete",
   "template_sveltekit.materialized_report_drilldown.date": "Date",
   "template_sveltekit.materialized_report_drilldown.detail_is_incomplete": "Detail is incomplete",
