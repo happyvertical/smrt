@@ -1,4 +1,4 @@
-import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 export const RECEIPT_MESSAGES = defineMessages({
   'cookbook.receipts.named': 'Named the app {name}.',
   'cookbook.receipts.specs': 'Updated the app specs.',

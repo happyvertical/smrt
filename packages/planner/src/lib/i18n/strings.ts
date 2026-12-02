@@ -1,4 +1,4 @@
-import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 export const M = defineMessages({
   'planner.copy.s_models_declare_saving_writes_field_policies_held_in_m_bd6f74':
     "'s models declare. Saving\n        writes field policies, held in memory for now.",

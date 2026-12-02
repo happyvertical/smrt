@@ -2,9 +2,11 @@ import { expect, it, vi } from 'vitest';
 import { messageCatalog } from '../src/lib/i18n/catalog.ts';
 
 const { absent } = vi.hoisted(() => ({ absent: new Set<string>() }));
-vi.mock('@happyvertical/smrt-ui/i18n', async (importOriginal) => {
+vi.mock('@happyvertical/smrt-ui/i18n/registry', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@happyvertical/smrt-ui/i18n')>();
+    await importOriginal<
+      typeof import('@happyvertical/smrt-ui/i18n/registry')
+    >();
   return {
     ...actual,
     getRegisteredDefault: (key: string) =>
@@ -48,7 +50,9 @@ it('preserves all885 public keys/defaults and exact duplicate-template reverse p
 });
 
 it('keeps unknown/custom text, literal braces and explicit request overrides exact', async () => {
-  const { defineMessages } = await import('@happyvertical/smrt-ui/i18n');
+  const { defineMessages } = await import(
+    '@happyvertical/smrt-ui/i18n/registry'
+  );
   const { translatePlannerStock, renderPlannerMessage } = await import(
     '../src/lib/i18n/stock.ts'
   );

@@ -1,4 +1,4 @@
-import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
+import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n/registry';
 import { captionMessages } from './strings.captions.js';
 import { M } from './strings.js';
 import { RECEIPT_MESSAGES } from './strings.receipts.js';
