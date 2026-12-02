@@ -69,19 +69,40 @@ integration train. Browser screenshots: `/tmp/static-template-es.png` and
 
 ## Validation outcome
 
-`node --test tests/catalog.test.js`: 2 passed. Browser fixture: SSR en/es/unknown
+`node --test tests/catalog.test.js tests/ingestion-dependencies.test.js`: 6 passed. Browser fixture: SSR en/es/unknown
 locale, hydration without warnings/errors, post-mount en→es and es→en switch,
 Spanish aria, original weather summary/article/date wire preservation, explicit
 Edmonton date boundary and mobile expansion/RTL passed. Screenshots were inspected.
 
-Fresh generated scaffold `pnpm install` is blocked by #5885: official npmjs
-returns 404 for the declared `@happyvertical/caelus`. Its official repository
-publishes to authenticated GitHub Packages; compatible Caelus versions exist
-there, but smrt-ui is absent there and smrt-core 0.74.5 is absent there, so a
-blanket scope registry switch would break the other declared dependencies. The
-unscoped npm `caelus` is an unrelated astrology SDK and cannot substitute. No
-dependency/version/toolchain replacement or gate waiver was applied. Standalone
-install/check/build must be rerun after the publication/distribution contract is
-resolved; they are not claimed green. A separate workspace-linked diagnostic
-using available installed artifacts found the existing ForecastDay[]/WeatherHeader
-prop mismatch; its owning layout adapter is tracked as a separate drive-by.
+The exact generated public dependency install now passes under Node26/pnpm11
+(#5885): unused optional ingestion SDK requirements were removed after proving
+there are no imports or invocations, and the generated pnpm policy approves only
+esbuild, onnxruntime-node, protobufjs and tesseract.js, matching the repository.
+The two workflow stubs still exit1 with identical messages; JSON data/module
+configuration is preserved. `tests/ingestion-dependencies.test.js` verifies the
+no-import boundary, optional workflow behavior and exact build approvals.
+
+The real CLI generator (`tests/generate-scaffold.mjs`) verifies copied locale/UI/
+pnpm-policy source equality and dependency injection. A fresh public-only check
+and build correctly fail because published smrt-ui0.74.5 lacks the catalog/format
+subpath exports. A separate consumer injects a normally built and packed exact
+workspace smrt-ui artifact through a test-only override (no published declaration
+is changed): install and generated svelte-check pass with zero errors and three
+existing capture warnings. Prerender then exposes an independent missing-route
+contract, #5886: `/politics`, `/weather`, `/rss.xml` are linked in host config but
+not shipped. No navigation removal or prerender suppression is used. #5887 fixes
+the single nonexistent favicon link as a tracked repair, not an extra drive-by.
+Public standalone build is not claimed green: an actual API-bearing UI release
+and #5886 route implementation remain required. `scripts/sync-template-versions.mjs`
+already rewrites smrt-* pins in template.config.js during release synchronization;
+no guessed version bump is added here.
+
+The forecast adapter is a separate six-changed-line drive-by: the server wire stays
+ForecastDay[], and the UI reads the first available period's numeric temperature
+and upstream conditions, or renders no forecast when absent. A copied-template
+compiler diagnostic fails before the adapter and passes after it (zero errors).
+
+The document shell uses the same explicit locale resolver in its server hook,
+including head language, and the provider updates document language after mount.
+English/Spanish are LTR; RTL expansion is a fixture stress case rather than a
+claim of shipping an RTL language catalog. Final narrow units: six tests passed.

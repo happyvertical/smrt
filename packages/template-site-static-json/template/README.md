@@ -23,13 +23,20 @@ Edit `smrt.config.js` to configure:
 - **Data sources**: Council meeting URLs for Praeco
 - **Weather**: Location coordinates for Caelus
 
-## Workflows
+## Optional ingestion
+
+The site reads JSON; it does not ship an ingestion implementation. The commands
+below are placeholders that explain the missing integration and exit 1. To ingest
+weather or council data, implement your own workflow using an explicitly installed
+SDK or another data source and write the expected JSON files. Caelus and Praeco
+configuration is preserved as a starting point; neither SDK is needed to build
+or serve this reader. Their official packages use authenticated GitHub Packages.
 
 ```bash
-# Fetch weather data
+# Placeholder for a publisher-supplied weather workflow
 pnpm workflow:caelus
 
-# Generate articles from council meetings
+# Placeholder for a publisher-supplied council workflow
 pnpm workflow:praeco
 ```
 
@@ -68,3 +75,7 @@ selects the timezone or temperature units. Sample About/Contact pages and site
 navigation are publisher content to customize separately. The homepage shows a
 reader-facing empty state until articles exist; ingestion setup stays in the
 workflow instructions above.
+
+The generated `pnpm-workspace.yaml` explicitly approves the four dependency
+lifecycle scripts needed by pnpm11. Keep it with the copied project. The
+optional SDK workflow placeholders still exit1 until you implement ingestion.

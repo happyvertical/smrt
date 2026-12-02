@@ -60,8 +60,8 @@ Edit `smrt.config.js` to customize. Key sections:
 | `pnpm build` | Build static site to `./build` |
 | `pnpm preview` | Preview the built site |
 | `pnpm run init-data` | Initialize JSON data files |
-| `pnpm run workflow:caelus` | Fetch weather data |
-| `pnpm run workflow:praeco` | Scrape council meetings |
+| `pnpm run workflow:caelus` | Placeholder: reports missing ingestion integration and exits 1 |
+| `pnpm run workflow:praeco` | Placeholder: reports missing ingestion integration and exits 1 |
 | `pnpm run validate:json` | Validate JSON data files |
 | `pnpm run validate:slugs` | Validate content slugs |
 
@@ -113,3 +113,12 @@ pnpm build
 
 - [s-m-r-t Framework](https://github.com/happyvertical/smrt)
 - [SvelteKit](https://kit.svelte.dev/)
+
+## Optional ingestion
+
+The shipped site reads JSON files; it does not import or invoke Caelus or Praeco.
+Their configuration records are starting points for a publisher-supplied ingestion
+integration. Both workflow scripts are explicit placeholders that exit 1. Install
+and integrate the SDKs separately when implementing ingestion; they are not
+required dependencies of the static reader. Their official distributions currently
+use authenticated GitHub Packages, independently of the SMRT npm packages.
