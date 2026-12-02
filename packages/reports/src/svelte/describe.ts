@@ -6,6 +6,7 @@
  * Pure: it formats with the caller's `t`, locale and currency.
  */
 import { formatWidgetValue } from '@happyvertical/smrt-ui/charts';
+import { presentReportCaption } from './presentation.js';
 import { reportCell } from './result.js';
 import type { RuntimeReportResult, RuntimeReportSpec } from './types.js';
 
@@ -13,6 +14,7 @@ import type { RuntimeReportResult, RuntimeReportSpec } from './types.js';
 export interface ReportFieldInfo {
   name: string;
   label: string;
+  labelKey?: string | null;
   /** `datetime`, `integer`, `decimal`, `text`... */
   type?: string;
   /** `money`, `date`... */
@@ -136,6 +138,7 @@ export function describeReport(
   spec: RuntimeReportSpec,
   options: {
     t: Translate;
+    hasMessage?: (key: string) => boolean;
     locale: string;
     currency: string;
     source?: ReportSourceInfo;
@@ -146,7 +149,12 @@ export function describeReport(
   const { t, locale, currency, source, columns } = options;
   const fieldOf = (name: string) =>
     source?.fields?.find((f) => f.name === name);
-  const label = (name: string) => fieldOf(name)?.label ?? humanizeName(name);
+  const label = (name: string) => {
+    const field = fieldOf(name);
+    return field
+      ? presentReportCaption(field, t, options.hasMessage)
+      : humanizeName(name);
+  };
   const sourceLabel = source?.label ?? humanizeName(spec.source);
   const groupings = spec.dimensions
     .map((d) =>
@@ -161,7 +169,12 @@ export function describeReport(
   const period = reportPeriod(spec, { locale, label, t });
   const measures = spec.measures.map(
     (m) =>
-      columns?.find((c) => c.id === m.as)?.label ??
+      (() => {
+        const column = columns?.find((c) => c.id === m.as);
+        return column
+          ? presentReportCaption(column, t, options.hasMessage)
+          : undefined;
+      })() ??
       (m.field
         ? t(`reports.aggregate.${m.fn}`, { field: label(m.field) })
         : t('reports.aggregate.rows', { source: sourceLabel })),
@@ -178,8 +191,12 @@ export function describeReport(
     .map((f) =>
       `${label(f.field)} ${t(`reports.operator.${f.op}`)} ${value(f.field, f.value)}`.trim(),
     );
-  const measureLabel = (alias: string) =>
-    columns?.find((c) => c.id === alias)?.label ?? humanizeName(alias);
+  const measureLabel = (alias: string) => {
+    const column = columns?.find((c) => c.id === alias);
+    return column
+      ? presentReportCaption(column, t, options.hasMessage)
+      : humanizeName(alias);
+  };
   const having = spec.having.map(
     (h) =>
       `${measureLabel(h.measure)} ${t(`reports.operator.${h.op}`)} ${h.value}`,

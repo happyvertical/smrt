@@ -22,6 +22,7 @@ import {
   timeAxis,
 } from './describe.js';
 import { M } from './messages.js';
+import { presentReportCaption } from './presentation.js';
 import { reportCell, validReportResult } from './result.js';
 import type { RuntimeReportResult, RuntimeReportSpec } from './types.js';
 
@@ -60,14 +61,25 @@ let {
   fit = false,
   spec,
   view = $bindable('chart'),
-  locale = 'en',
+  locale: requestedLocale,
   currency = 'USD',
   formatCell,
   cellHref,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(requestedLocale ?? i18n.locale);
 const valid = $derived(validReportResult(result));
-const measures = $derived(valid ? measureColumns(result) : []);
+const columnLabel = (column: Column) =>
+  presentReportCaption(column, t, i18n.hasMessage);
+const measures = $derived(
+  valid
+    ? measureColumns(result).map((column) => ({
+        ...column,
+        label: columnLabel(column),
+      }))
+    : [],
+);
 let picked = $state<string | null>(null);
 const measure = $derived(measures.find((c) => c.id === picked) ?? measures[0]);
 const xColumn = $derived(
@@ -142,7 +154,7 @@ const seriesLabel = $derived(
       : xColumn
         ? t(M['reports.dimension_bucket'], {
             field: measure.label,
-            bucket: xColumn.label.toLowerCase(),
+            bucket: columnLabel(xColumn).toLowerCase(),
           })
         : measure.label
     : '',
@@ -214,7 +226,7 @@ const measureOptions = $derived(
           <thead>
             <tr>
               {#each result.columns as column (column.id)}
-                <th scope="col" class:smrt-report-result__num={numeric(column)} data-smrt-part="cell">{column.label}</th>
+                <th scope="col" class:smrt-report-result__num={numeric(column)} data-smrt-part="cell">{columnLabel(column)}</th>
               {/each}
             </tr>
           </thead>

@@ -236,6 +236,7 @@ describe('report adapter', () => {
     const column = descriptor.columns.find(
       (column) => column.fieldName === 'customerId',
     );
+    if (!column) throw new Error('Customer fixture column missing');
     expect(column).toMatchObject({
       label: 'Customer',
       labelKey: 'fixture.customer',
@@ -246,7 +247,7 @@ describe('report adapter', () => {
       ),
     ).toMatchObject({ label: 'Customer', labelKey: 'fixture.customer' });
     const custom = await buildReportAdapterDescriptor(AdapterReport, {
-      dataTable: { columns: { [column!.id]: { label: 'Customer' } } },
+      dataTable: { columns: { [column.id]: { label: 'Customer' } } },
     });
     expect(
       custom.dataTable.columns.find((candidate) => candidate.id === column?.id)

@@ -80,6 +80,7 @@ const description = $derived(
   valid
     ? describeReport(proposal.spec, {
         t,
+        hasMessage: i18n.hasMessage,
         locale,
         currency,
         source: {

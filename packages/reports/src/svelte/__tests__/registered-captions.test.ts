@@ -54,7 +54,7 @@ it('projects real public registry defaults through runtime metadata into current
   });
   expect(source.fields.find((f) => f.name === 'secret')).toBeUndefined();
   expect(source.fields.find((f) => f.name === 'region')).toMatchObject(
-    captionFields[0]!,
+    captionFields[0],
   );
 });
 it('preserves explicit registry labels, nullable clears, unknown hints and serialized legacy/memory labels', () => {
@@ -102,11 +102,10 @@ it('preserves explicit registry labels, nullable clears, unknown hints and seria
     ],
     'memory',
   );
-  expect(presentReportCaption(memory.fields[0]!, t, has)).toBe(
-    'Geographic region',
-  );
-  expect(presentReportCaption(memory.fields[1]!, t, has)).toBe(
-    'Región geográfica',
-  );
+  const [literalField, hintedField] = memory.fields;
+  if (!literalField || !hintedField)
+    throw new Error('Memory fixture fields missing');
+  expect(presentReportCaption(literalField, t, has)).toBe('Geographic region');
+  expect(presentReportCaption(hintedField, t, has)).toBe('Región geográfica');
   expect(presentReportCaption({ label: '', labelKey: null }, t, has)).toBe('');
 });

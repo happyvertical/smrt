@@ -48,10 +48,12 @@ let {
   authorLabel = () => undefined,
   onreport,
   onedit,
-  locale = 'en',
+  locale: requestedLocale,
   currency = 'USD',
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(requestedLocale ?? i18n.locale);
 let report = $state<SavedRuntimeReport | null>(null);
 let result = $state<RuntimeReportResult | null>(null);
 let error = $state<ReturnType<typeof reportError> | null>(null);
@@ -105,6 +107,7 @@ const description = $derived(
   report
     ? describeReport(report.spec, {
         t,
+        hasMessage: i18n.hasMessage,
         locale,
         currency,
         source,
