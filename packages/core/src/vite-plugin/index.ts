@@ -2706,6 +2706,7 @@ declare module '@happyvertical/smrt-virt-web' {
     /** Developer-authored \`@field({ description })\` (#2046) — end-user help seed. */
     description?: string;
   descriptionKey?: string | null;
+  label?: string;
   labelKey?: string | null;
     /** Static \`@field({ ui })\` hints (#2046). */
     ui?: SmrtWebFieldUIHints;

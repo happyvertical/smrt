@@ -60,6 +60,8 @@ import type {
   SmartObjectManifest,
 } from '../scanner/types.js';
 import {
+  fieldDescriptionMessageKey,
+  fieldLabelMessageKey,
   isFieldUIFormat,
   isFieldUIWidget,
   isRelationshipRole,
@@ -367,6 +369,8 @@ export interface WebFieldDefinition {
    * from emission entirely, so their descriptions never ship to the client.
    */
   description?: string;
+  /** Supplied literal labels remain authoritative over generated defaults. */
+  label?: string;
   /** Code-owned interface keys; policy overrides remain supplied content. */
   descriptionKey?: string | null;
   labelKey?: string | null;
@@ -1273,7 +1277,7 @@ export function buildWebFieldDefinitions(
       )?.[0],
       required: false,
       description: readFieldDescription(field),
-      ...readFieldPresentationKeys(field),
+      ...readFieldPresentationKeys(field, obj.qualifiedName, name),
       ui: sanitizeFieldUIHints(field._meta?.ui),
     };
   }
@@ -1300,7 +1304,7 @@ export function buildWebFieldDefinitions(
       ...(field._meta?.nullable === true ? { nullable: true } : {}),
       ...(field.default !== undefined ? { default: field.default } : {}),
       ...(description !== undefined ? { description } : {}),
-      ...readFieldPresentationKeys(field),
+      ...readFieldPresentationKeys(field, obj.qualifiedName, fieldName),
       ...(ui ? { ui } : {}),
     };
   }
@@ -1310,15 +1314,51 @@ export function buildWebFieldDefinitions(
   return fields;
 }
 
-/** Validate presentation keys from both AOT and runtime-registry manifests. */
+/** Preserve explicit metadata; create only guarded qualified schema-default hints. */
 function readFieldPresentationKeys(
   field: FieldDefinition,
-): Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey'> {
-  const result: Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey'> = {};
+  objectRef?: string,
+  name?: string,
+): Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey' | 'label'> {
+  const result: Pick<
+    WebFieldDefinition,
+    'descriptionKey' | 'labelKey' | 'label'
+  > = {};
+  const literalLabel =
+    'label' in field && typeof field.label === 'string'
+      ? field.label
+      : typeof field._meta?.label === 'string'
+        ? field._meta.label
+        : undefined;
+  if (literalLabel !== undefined) result.label = literalLabel;
   for (const key of ['descriptionKey', 'labelKey'] as const) {
     const value = field[key] !== undefined ? field[key] : field._meta?.[key];
     if (value === null || (typeof value === 'string' && value.trim()))
       result[key] = value;
+  }
+  const labelHint =
+    field.labelKey !== undefined ? field.labelKey : field._meta?.labelKey;
+  if (
+    labelHint === undefined &&
+    literalLabel === undefined &&
+    objectRef &&
+    name
+  ) {
+    const key = fieldLabelMessageKey(objectRef, name);
+    if (key) result.labelKey = key;
+  }
+  const helpHint =
+    field.descriptionKey !== undefined
+      ? field.descriptionKey
+      : field._meta?.descriptionKey;
+  if (
+    helpHint === undefined &&
+    readFieldDescription(field) &&
+    objectRef &&
+    name
+  ) {
+    const key = fieldDescriptionMessageKey(objectRef, name);
+    if (key) result.descriptionKey = key;
   }
   return result;
 }
