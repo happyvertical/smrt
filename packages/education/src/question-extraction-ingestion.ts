@@ -148,6 +148,8 @@ export function educationQuestionExtractionHandler(input: {
     id: QUESTION_EXTRACTION_HANDLER_ID,
     version: '1',
     label: 'Extract questions',
+    labelKey: 'education.handlers.extract_questions.label',
+    descriptionKey: 'education.handlers.extract_questions.description',
     description: DESCRIPTION,
     operation: { model: QUESTION, action: 'create', version: '1' },
     capability: { effect: 'write', idempotent: true, openWorld: false },
