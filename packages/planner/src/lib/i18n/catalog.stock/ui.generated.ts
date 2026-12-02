@@ -1080,6 +1080,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.membership_card.status_inactive',
+      locale: 'en',
+      template: 'Inactive',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.membership_card.status_other',
       locale: 'en',
       template: 'Unknown status',
@@ -1119,6 +1125,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.message_bubble.group',
       locale: 'en',
       template: '{name} ({role})',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.message_bubble.role_agent',
+      locale: 'en',
+      template: 'agent',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.message_bubble.role_system',
+      locale: 'en',
+      template: 'system',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.message_bubble.role_user',
+      locale: 'en',
+      template: 'user',
       packageName: '@happyvertical/smrt-ui',
     },
     {
@@ -3315,6 +3339,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.staged_control_review.custom_provenance',
+      locale: 'en',
+      template: '{proposedBy} {actor} · {stagedAt} {date}',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.staged_control_review.description',
       locale: 'en',
       template: 'Review changes before they update the form.',
@@ -4628,6 +4658,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.membership_card.status_inactive',
+      locale: 'es',
+      template: 'Inactivo',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.membership_card.status_other',
       locale: 'es',
       template: 'Estado desconocido',
@@ -4667,6 +4703,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.message_bubble.group',
       locale: 'es',
       template: '{name} ({role})',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.message_bubble.role_agent',
+      locale: 'es',
+      template: 'agente',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.message_bubble.role_system',
+      locale: 'es',
+      template: 'sistema',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.message_bubble.role_user',
+      locale: 'es',
+      template: 'usuario',
       packageName: '@happyvertical/smrt-ui',
     },
     {
@@ -6868,6 +6922,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.custom_action',
       locale: 'es',
       template: '{action} {field}',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.staged_control_review.custom_provenance',
+      locale: 'es',
+      template: '{proposedBy} {actor} · {stagedAt} {date}',
       packageName: '@happyvertical/smrt-ui',
     },
     {

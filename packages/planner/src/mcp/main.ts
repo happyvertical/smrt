@@ -2,7 +2,7 @@ import '@happyvertical/smrt-ui/styles/tokens.css';
 import '@happyvertical/smrt-ui/themes/styles/all.css';
 import '@happyvertical/smrt-ui/themes/styles/base.css';
 import '@happyvertical/smrt-ui/themes/styles/fonts.css';
-import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
+import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import { mount, unmount } from 'svelte';
 import { loadPlannerCatalogs } from '../lib/i18n/compressed-catalogs.js';
 import { resolveCatalogSnapshot } from '../lib/i18n/snapshot-data.js';

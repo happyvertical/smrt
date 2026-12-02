@@ -2572,6 +2572,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Open navigation',
     },
     {
+      key: 'ui.manifest_nav.resources',
+      locale: 'en',
+      template: 'Resources',
+    },
+    {
       key: 'ui.mcp_apps.connecting',
       locale: 'en',
       template: 'Connecting to the host…',
@@ -6021,7 +6026,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.cookbook.existing_records',
       locale: 'es',
-      template: '{model} existentes',
+      template: 'Registros existentes de {model}',
     },
     {
       key: 'ui.cookbook.features_description',
@@ -6109,8 +6114,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.field_description.measurementinput',
       locale: 'es',
-      template:
-        'Una medida con valor y unidad (p. ej., «12 pies y 6 pulgadas»)',
+      template: 'Una medida con valor y unidad (p. ej., «12 feet 6 inches»)',
     },
     {
       key: 'ui.field_description.min',
@@ -7569,6 +7573,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Abrir navegación',
     },
     {
+      key: 'ui.manifest_nav.resources',
+      locale: 'es',
+      template: 'Recursos',
+    },
+    {
       key: 'ui.mcp_apps.connecting',
       locale: 'es',
       template: 'Conectando con el anfitrión…',
@@ -8766,12 +8775,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.screens.create_action',
       locale: 'es',
-      template: 'Nuevo {name}',
+      template: 'Crear {name}',
     },
     {
       key: 'ui.screens.create_title',
       locale: 'es',
-      template: 'Nuevo {name}',
+      template: 'Crear {name}',
     },
     {
       key: 'ui.screens.delete',
@@ -8792,7 +8801,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.screens.delete_title',
       locale: 'es',
-      template: '¿Eliminar este {name}?',
+      template: '¿Eliminar el registro de {name}?',
     },
     {
       key: 'ui.screens.derived_hint',
