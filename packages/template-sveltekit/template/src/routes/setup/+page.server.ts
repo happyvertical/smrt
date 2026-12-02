@@ -1,4 +1,3 @@
-import type { RequestEvent } from '@sveltejs/kit';
 import { templateText } from '#lib/i18n/messages.js';
 import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { createOwnerSetupPage } from '@happyvertical/smrt-app-runtime/sveltekit';
@@ -31,7 +30,7 @@ export const load = page.load;
 
 /** Native action feedback belongs to this app; the shared SDK defaults stay intact. */
 export const actions = {
-  default: async (event: RequestEvent) => {
+  default: async (event: Parameters<typeof page.actions.default>[0] & Parameters<typeof nativeLanguageSnapshot>[0]) => {
     const i18n = await nativeLanguageSnapshot(event);
     return createOwnerSetupPage(runtime, {
       ...setupOptions,
