@@ -99,7 +99,6 @@ describe.each(backends)('smrt-app-shell migrate-schema (%s)', (backend) => {
       );
     // What the built server bundle imports first (the build's stamp), then its
     // generated registration (every model the shell uses).
-    // @ts-expect-error generated JavaScript module without types
     await import('../../../.smrt/build-schema.js');
     await import('./smrt-register.ts');
     if (backend === 'postgres') {

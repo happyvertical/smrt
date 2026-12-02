@@ -49,12 +49,17 @@ it('ships an exact Spanish translation for every generated and policy-control ke
     (entry) => entry.locale === 'en',
   );
   expect(english.length).toBeGreaterThan(100);
-  expect(Object.keys(spanishMessages).sort()).toEqual(
+  const spanish = new Map(
+    messageCatalog.messages
+      .filter((entry) => entry.locale === 'es')
+      .map((entry) => [entry.key, entry.template]),
+  );
+  expect([...spanish.keys()].sort()).toEqual(
     english.map((entry) => entry.key).sort(),
   );
   for (const source of english) {
     expect(
-      getMessagePlaceholders(spanishMessages[source.key]),
+      getMessagePlaceholders(spanish.get(source.key) ?? ''),
       source.key,
     ).toEqual(getMessagePlaceholders(source.template));
   }

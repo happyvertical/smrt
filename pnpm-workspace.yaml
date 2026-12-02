@@ -83,14 +83,13 @@ overrides:
   # 0.6.0 cleared the earlier advisory but is itself affected by
   # GHSA-7q85-xj36-vmfc (uncontrolled memory allocation); 0.6.1 is the fix.
   'adm-zip@<0.6.1': 0.6.1
-  '@sveltejs/kit@>=2.0.0 <2.57.1': 2.69.1
   'lodash@>=4.0.0 <4.18.0': 4.18.1
   'path-to-regexp@>=8.0.0 <8.4.0': 8.4.2
   'fast-uri@>=3.0.0 <3.1.8': 3.1.8
   'ip-address@<=10.3.0': 10.3.1
   'fast-xml-builder@>=1.0.0 <1.1.7': 1.2.1
   'js-yaml@>=4.0.0 <4.3.2': 4.3.2
-  'svelte@>=5.0.0 <5.54.0': 5.56.4
+  'svelte@>=5.0.0 <5.54.0': 5.57.1
   'brace-expansion@>=4.0.0 <5.0.11': 5.0.11
   'js-yaml@>=3.0.0 <3.15.2': 3.15.2
   # @happyvertical/pdf currently pins pdfjs-dist 6.1.200. The public package
@@ -178,12 +177,9 @@ auditConfig:
   #
   # Previously baselined: GHSA-ch52-4w7c-c8xp (http-cache-semantics) was withdrawn by
   # GitHub on 2026-10-28, so its suppression and record were removed (#4607).
-  # GHSA-3r8g-jcqq-3p5j: SvelteKit remote-function `form` DoS; unreachable (no
-  # remote functions in any package or template). Migration: #5038.
   # GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS via an attacker-chosen glob
   # pattern; no patched release, every tinyglobby pattern is developer-supplied.
   ignoreGhsas:
-    - GHSA-3r8g-jcqq-3p5j
     - GHSA-fc5q-39xc-vjpf
 
 minimumReleaseAgeExclude:

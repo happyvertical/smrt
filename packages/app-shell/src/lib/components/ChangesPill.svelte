@@ -1,11 +1,11 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { createLocalizedChanges } from '$lib/ui/changes';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
 
 const i18n = useI18n();
 const helpers = $derived(createLocalizedChanges(i18n.t, i18n.locale));
 
-import type { ChangesState } from '$lib/ui/types';
+import type { ChangesState } from '#lib/ui/types.js';
 
 /** The header's one "N changes waiting" pill; nothing at all when none wait. */
 let {

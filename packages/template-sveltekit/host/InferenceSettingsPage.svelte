@@ -119,8 +119,7 @@ async function discover(): Promise<void> {
       save('resetAssistant', { revision: data.assistant?.revision ?? null })}
     onUsageGroupBy={(by) =>
       goto(`${page.url.pathname}?by=${by.join(',')}`, {
-        keepFocus: true,
-        noScroll: true,
+        reset: false,
         replaceState: true,
       })}
   />

@@ -8,11 +8,11 @@ const { reportApi, reportHref } = $derived(
   createLocalizedReports(shellT, shellI18n.locale),
 );
 
+import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+import { ApiError, api, isPendingApproval } from '#lib/ui/api.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { createLocalizedReports } from '#lib/ui/reports.js';
 import { invalidate } from '$app/navigation';
-import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-import { ApiError, api, isPendingApproval } from '$lib/ui/api';
-import { DEPENDS } from '$lib/ui/events';
-import { createLocalizedReports } from '$lib/ui/reports';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

@@ -23,23 +23,23 @@ export default {
   // the scaffolder injects the entries below at generation time, so this file is
   // the single source of truth for dependency versions.
   dependencies: {
-    '@happyvertical/smrt-core': '^0.74.5',
-    '@happyvertical/smrt-config': '^0.74.5',
-    '@happyvertical/smrt-ui': '^0.74.5',
-    '@happyvertical/smrt-content': '^0.74.5',
-    '@happyvertical/smrt-events': '^0.74.5',
-    '@happyvertical/smrt-places': '^0.74.5',
-    '@happyvertical/smrt-profiles': '^0.74.5',
+    '@happyvertical/smrt-core': '^0.74.7',
+    '@happyvertical/smrt-config': '^0.74.7',
+    '@happyvertical/smrt-ui': '^0.74.7',
+    '@happyvertical/smrt-content': '^0.74.7',
+    '@happyvertical/smrt-events': '^0.74.7',
+    '@happyvertical/smrt-places': '^0.74.7',
+    '@happyvertical/smrt-profiles': '^0.74.7',
   },
 
   devDependencies: {
-    '@sveltejs/adapter-static': '^3.0.10',
-    '@sveltejs/kit': '^2.55.0',
-    '@sveltejs/vite-plugin-svelte': '^6.2.4',
-    svelte: '^5.18.0',
+    '@sveltejs/adapter-static': '^4.0.1',
+    '@sveltejs/kit': '^3.4.1',
+    '@sveltejs/vite-plugin-svelte': '^7.3.0',
+    svelte: '^5.57.1',
     'svelte-check': '^4.7.6',
     typescript: '6.0.3',
-    vite: '^7.3.1',
+    vite: '^8.3.3',
     tsx: '^4.0.0',
   },
 

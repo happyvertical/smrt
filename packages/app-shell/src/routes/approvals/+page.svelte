@@ -9,11 +9,11 @@ const { approvalHeading, splitApprovals } = $derived(
   createLocalizedApprovals(shellT, shellI18n.locale),
 );
 
+import ApprovalCard from '#lib/components/ApprovalCard.svelte';
+import { ApiError, decideApproval } from '#lib/ui/api.js';
+import { createLocalizedApprovals } from '#lib/ui/approvals.js';
+import { DEPENDS } from '#lib/ui/events.js';
 import { invalidate } from '$app/navigation';
-import ApprovalCard from '$lib/components/ApprovalCard.svelte';
-import { ApiError, decideApproval } from '$lib/ui/api';
-import { createLocalizedApprovals } from '$lib/ui/approvals';
-import { DEPENDS } from '$lib/ui/events';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

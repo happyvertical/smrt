@@ -6,13 +6,13 @@ const i18n = usePlannerI18n();
 
 import { Button } from '@happyvertical/smrt-ui';
 import { getContext } from 'svelte';
-import { aiState } from '$lib/ai/instance.ts';
-import AiSetup from '$lib/components/AiSetup.svelte';
-import { appHref } from '$lib/planner/app.svelte.ts';
-import PlannerControls from '$lib/planner/PlannerControls.svelte';
-import { currentPlannerTitle } from '$lib/planner/title.svelte.ts';
-import type { PlannerProjectPersistence } from '$lib/planner/types.ts';
-import { PROJECT_PERSISTENCE_CONTEXT } from '$lib/planner/workspace.svelte.ts';
+import { aiState } from '#lib/ai/instance.ts';
+import AiSetup from '#lib/components/AiSetup.svelte';
+import { appHref } from '#lib/planner/app.svelte.ts';
+import PlannerControls from '#lib/planner/PlannerControls.svelte';
+import { currentPlannerTitle } from '#lib/planner/title.svelte.ts';
+import type { PlannerProjectPersistence } from '#lib/planner/types.ts';
+import { PROJECT_PERSISTENCE_CONTEXT } from '#lib/planner/workspace.svelte.ts';
 
 const persistenceOwner = getContext<
   { readonly current: PlannerProjectPersistence | null } | undefined

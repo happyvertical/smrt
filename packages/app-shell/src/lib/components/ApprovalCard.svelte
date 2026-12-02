@@ -1,6 +1,6 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
-import type { OwnerProfile } from '$lib/ui/format';
+import type { OwnerProfile } from '#lib/ui/format.js';
 import { M as ShellM } from '../../i18n/messages.js';
 
 const shellI18n = useShellI18n();
@@ -13,9 +13,9 @@ const { authorName, fullTime, timeAgo } = $derived(
 
 import { AssistantApprovalCard } from '@happyvertical/smrt-chat/svelte';
 import { Button } from '@happyvertical/smrt-ui';
-import { createLocalizedApprovals } from '$lib/ui/approvals';
-import { createLocalizedFormat } from '$lib/ui/format';
-import type { ApprovalView } from '$lib/ui/types';
+import { createLocalizedApprovals } from '#lib/ui/approvals.js';
+import { createLocalizedFormat } from '#lib/ui/format.js';
+import type { ApprovalView } from '#lib/ui/types.js';
 
 interface Props {
   approval: ApprovalView;

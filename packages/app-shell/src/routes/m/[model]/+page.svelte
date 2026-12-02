@@ -12,12 +12,12 @@ const { formulaWords } = $derived(
   createLocalizedFormula(shellT, shellI18n.locale),
 );
 
-import RecordList from '$lib/components/RecordList.svelte';
-import { can } from '$lib/ui/access';
-import { createLocalizedFields } from '$lib/ui/fields';
-import { createLocalizedFormula } from '$lib/ui/formula';
-import { createLocalizedMenu } from '$lib/ui/menu';
-import { prefilledNewHref } from '$lib/ui/related';
+import RecordList from '#lib/components/RecordList.svelte';
+import { can } from '#lib/ui/access.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { createLocalizedFormula } from '#lib/ui/formula.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { prefilledNewHref } from '#lib/ui/related.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

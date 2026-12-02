@@ -1225,7 +1225,7 @@ describe('deployed application runtime', () => {
     expect(scheduleInitialize).toHaveBeenCalledWith(db);
   });
 
-  it('task workers poll the schedule queue unless queues are given (#3141)', async () => {
+  it('task workers poll schedule and languages queues unless queues are given (#3141, #5856)', async () => {
     const { db } = databaseFixture();
     vi.spyOn(TaskRunner.prototype, 'initialize').mockResolvedValue(undefined);
     const initialized = await initializeDeployedApplicationRuntime(
@@ -1238,6 +1238,7 @@ describe('deployed application runtime', () => {
     expect(queuesOf(await initialized.createTaskWorker())).toEqual([
       'default',
       SCHEDULED_JOB_QUEUE,
+      'languages',
     ]);
     expect(
       queuesOf(await initialized.createTaskWorker({ queues: ['reports'] })),

@@ -1,7 +1,7 @@
 import { createOwnerLinkHandler } from '@happyvertical/smrt-app-runtime/sveltekit';
 
-import { shellProfile } from '$lib/server/host';
-import { runtime } from '$lib/server/smrt';
+import { shellProfile } from '#lib/server/host.js';
+import { runtime } from '#lib/server/smrt.js';
 import type { RequestHandler } from './$types';
 
 const ownerLink = createOwnerLinkHandler(runtime, { autoClaim: true });

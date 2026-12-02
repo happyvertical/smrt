@@ -175,7 +175,7 @@ describe('emitted routes and the request tenant', () => {
       json: (body: unknown, init: ResponseInit = {}) =>
         new Response(JSON.stringify(body), init),
     }));
-    vi.doMock('$lib/server/smrt', () => ({
+    vi.doMock('#lib/server/smrt.js', () => ({
       getCollection: undefined,
       getSmrtConfig: undefined,
       runtime: {
@@ -187,7 +187,7 @@ describe('emitted routes and the request tenant', () => {
         classOptions: () => ({}),
       },
     }));
-    vi.doMock('$lib/server/smrt-register', () => ({}));
+    vi.doMock('#lib/server/smrt-register.js', () => ({}));
     vi.doMock('@happyvertical/smrt-tenancy', () => import('../index.js'));
 
     for (const path of ['sync/apply', 'emittedtenantledgers']) {
@@ -207,8 +207,8 @@ describe('emitted routes and the request tenant', () => {
 
   afterAll(async () => {
     vi.doUnmock('@sveltejs/kit');
-    vi.doUnmock('$lib/server/smrt');
-    vi.doUnmock('$lib/server/smrt-register');
+    vi.doUnmock('#lib/server/smrt.js');
+    vi.doUnmock('#lib/server/smrt-register.js');
     vi.doUnmock('@happyvertical/smrt-tenancy');
     if (memoName) unregisterTenantScopedClass(memoName);
     disableTenancy();

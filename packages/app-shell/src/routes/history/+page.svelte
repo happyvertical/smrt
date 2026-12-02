@@ -20,22 +20,22 @@ const { authorName, fullTime, timeAgo } = $derived(
 );
 
 import { Button } from '@happyvertical/smrt-ui';
-import { invalidate } from '$app/navigation';
-import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 import {
   ApiError,
   isPendingApproval,
   undoLast,
   undoPublish,
-} from '$lib/ui/api';
-import { createLocalizedChanges } from '$lib/ui/changes';
-import { DEPENDS } from '$lib/ui/events';
-import { createLocalizedFormat } from '$lib/ui/format';
+} from '#lib/ui/api.js';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { createLocalizedFormat } from '#lib/ui/format.js';
 import {
   createLocalizedPublish,
   type HistoryEntry,
   type HistoryGroup,
-} from '$lib/ui/publish';
+} from '#lib/ui/publish.js';
+import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

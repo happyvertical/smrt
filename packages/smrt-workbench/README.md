@@ -40,3 +40,9 @@ Generated API explanations carry `descriptionKey`/`descriptionVariables`, and
 README example captions carry `titleKey`/`titleVariables`. The immutable
 `localizeWorkbenchProject` projection formats numeric variables for the active
 locale while retaining route paths, flags, model names and example source.
+
+## Kit 3 host smoke check
+
+`pnpm test:kit-host` exercises the actual Vite host: loopback route rendering,
+remote-bind rejection, explicit remote opt-in, and environment-file denial.
+The check uses an ephemeral port and closes every server it creates.

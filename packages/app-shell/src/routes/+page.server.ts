@@ -1,8 +1,8 @@
-import { cloudSignInHref } from '$lib/server/cloud-auth';
-import { isDesktopWrapper } from '$lib/server/desktop';
-import { shellProfile } from '$lib/server/host';
-import { DEPENDS } from '$lib/ui/events';
-import { loadRecords } from '$lib/ui/load';
+import { cloudSignInHref } from '#lib/server/cloud-auth.js';
+import { isDesktopWrapper } from '#lib/server/desktop.js';
+import { shellProfile } from '#lib/server/host.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { loadRecords } from '#lib/ui/load.js';
 import type { PageServerLoad } from './$types';
 
 const COUNT_LIMIT = 1000;

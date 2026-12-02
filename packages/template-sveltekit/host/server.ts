@@ -134,8 +134,9 @@ import {
   registerPermissionDefinitions,
   UserCollection,
 } from '@happyvertical/smrt-users';
-import type { Handle, RequestEvent, ServerLoad } from '@sveltejs/kit';
+import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,
@@ -321,7 +322,7 @@ export function createCookbookApplication(
         alwaysOn:
           graph.alwaysOn ??
           Object.keys(graph.manifest.models).filter((id) =>
-            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs):/.test(
+            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
               id,
             ),
           ),

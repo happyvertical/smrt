@@ -27,20 +27,20 @@ vi.mock('@happyvertical/smrt-languages/jobs', () => ({ LanguageFillCoordinator: 
   retry = this.enqueue;
   async progress(ids: string[]) { await this.service.authorizeOperation('fill'); if (ids.some((id) => id !== 'own-job')) throw Object.assign(new Error('Denied'), { status: 403 }); return [{ id: 'own-job', status: 'completed' }]; }
 } }));
-vi.mock('$lib/i18n/catalog', () => ({ applicationCatalogs: [], applicationCatalog: { messages: [{ key: 'app.hello', locale: 'en', template: 'Hello' }] } }));
-vi.mock('$lib/server/smrt', () => ({ runtime: {
+vi.mock('#lib/i18n/catalog.js', () => ({ applicationCatalogs: [], applicationCatalog: { messages: [{ key: 'app.hello', locale: 'en', template: 'Hello' }] } }));
+vi.mock('#lib/server/smrt.js', () => ({ runtime: {
   classOptions: () => ({ db: { type: 'sqlite', url: ':memory:' } }), hasApplicationPermission: fakes.authority,
   databaseConfig: () => ({ type: 'sqlite', url: ':memory:' }), resolvedRuntime: async () => ({ profile: 'local' }),
   verifyLocalMcpToken: async () => null, resolveMcpPrincipal: async () => null, runAsPrincipal: async () => { throw new Error('Bearer must not bind'); },
 } }));
-vi.mock('$lib/server/settings', () => ({ requireSettingsSession: (locals: { user?: { id: string }; tenantId?: string; permissions?: string[] }) => {
+vi.mock('#lib/server/settings.js', () => ({ requireSettingsSession: (locals: { user?: { id: string }; tenantId?: string; permissions?: string[] }) => {
   if (!locals.user?.id || !locals.tenantId) throw Object.assign(new Error('Sign in required'), { status: 401 });
   return { userId: locals.user.id, tenantId: locals.tenantId, can: (permission: string) => locals.permissions?.includes(permission) ?? false };
 } }));
 import { languageOperationDefinitions } from '@happyvertical/smrt-languages';
-import { GET, POST } from '../template/src/routes/api/settings/languages/+server';
-import { POST as alias } from '../template/src/routes/settings/languages/+server';
-import { POST as mcp } from '../template/src/routes/api/languages/mcp/+server';
+import { GET, POST } from '../template/src/routes/api/settings/languages/+server.js';
+import { POST as alias } from '../template/src/routes/settings/languages/+server.js';
+import { POST as mcp } from '../template/src/routes/api/languages/mcp/+server.js';
 const owner = { user: { id: 'verified-user' }, sessionId: 'app-owner', principalKind: 'human', tenantId: 'tenant-a', selectedTenantId: 'tenant-b', permissions: ['languages.customize', 'languages.customize_app'] };
 const inputs = {
   inventory: { locale: 'es' }, preview: { key: 'app.hello', locale: 'es', template: 'Hola' }, save: { key: 'app.hello', locale: 'es', template: 'Hola' },

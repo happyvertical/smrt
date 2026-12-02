@@ -366,13 +366,18 @@ jobs:
           fetch-depth: 0
 
       - name: Setup environment
+        id: setup-environment
         uses: ./.github/actions/setup-environment
         with:
           node-version: '26.12.1'
           install-deps: 'true'
-          setup-playwright: 'false'
+          setup-playwright: ${{ matrix.shard == '5/5' && 'true' || 'false' }}
           registry-url: 'https://npm.pkg.github.com'
           auth-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Playwright system dependencies after a browser cache hit
+        if: ${{ matrix.shard == '5/5' && steps.setup-environment.outputs.playwright-cache-hit == 'true' }}
+        run: pnpm exec playwright install-deps chromium
 
       # Query the same Turbo test-task closure the former serial job ran, then
       # partition its non-core packages deterministically. The dry run is also
@@ -618,16 +623,21 @@ jobs:
         with:
           ref: ${{ env.CHECKOUT_REF }}
 
-      # No PostgreSQL service and no Playwright browser: this part only runs
-      # vitest.
+      # No PostgreSQL service. Only template-1's generated Bakery hydration
+      # test launches Chromium; the other Vitest parts need no browser.
       - name: Setup environment
+        id: setup-environment
         uses: ./.github/actions/setup-environment
         with:
           node-version: '26.12.1'
           install-deps: 'true'
-          setup-playwright: 'false'
+          setup-playwright: ${{ matrix.part == 'template-1' && 'true' || 'false' }}
           registry-url: 'https://npm.pkg.github.com'
           auth-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Playwright system dependencies after a browser cache hit
+        if: ${{ matrix.part == 'template-1' && steps.setup-environment.outputs.playwright-cache-hit == 'true' }}
+        run: pnpm exec playwright install-deps chromium
 
       # The gate provisions a copy of the generated app that resolves its
       # dependencies through this package, so those workspace packages must be
@@ -1243,13 +1253,18 @@ jobs:
           ref: ${{ env.CHECKOUT_REF }}
 
       - name: Setup environment
+        id: setup-environment
         uses: ./.github/actions/setup-environment
         with:
           node-version: '26.12.1'
           install-deps: 'true'
-          setup-playwright: 'false'
+          setup-playwright: ${{ matrix.shard == '5/5' && 'true' || 'false' }}
           registry-url: 'https://npm.pkg.github.com'
           auth-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Playwright system dependencies after a browser cache hit
+        if: ${{ matrix.shard == '5/5' && steps.setup-environment.outputs.playwright-cache-hit == 'true' }}
+        run: pnpm exec playwright install-deps chromium
 
       # Shards 1-4 run a quarter of the non-core packages each, balanced by
       # measured duration; shard 5 runs only smrt-template-sveltekit

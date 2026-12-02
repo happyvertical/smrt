@@ -13,14 +13,14 @@ const { cellText, indexReferences, orderRows, selectColumns } = $derived(
   createLocalizedColumns(shellT, shellI18n.locale),
 );
 
+import { can } from '#lib/ui/access.js';
+import { ApiError, records as api, isPendingApproval } from '#lib/ui/api.js';
+import { createLocalizedColumns } from '#lib/ui/columns.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
+import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
-import { can } from '$lib/ui/access';
-import { ApiError, records as api, isPendingApproval } from '$lib/ui/api';
-import { createLocalizedColumns } from '$lib/ui/columns';
-import { DEPENDS } from '$lib/ui/events';
-import { createLocalizedFields } from '$lib/ui/fields';
-import { createLocalizedMenu } from '$lib/ui/menu';
-import type { Description, PendingApproval, RecordRow } from '$lib/ui/types';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import MethodRunner from './MethodRunner.svelte';
 

@@ -54,7 +54,7 @@ import {
  * ```ts
  * // src/routes/api/assistant/[...path]/+server.ts
  * import { mountAssistantRoutes } from '@happyvertical/smrt-chat/sveltekit';
- * import { runtime } from '$lib/server/smrt';
+ * import { runtime } from '#lib/server/smrt.js';
  * export const { GET, POST } = mountAssistantRoutes({
  *   allowedTools: ['notes.read', 'notes.create'],
  *   runtime,

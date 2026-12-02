@@ -626,7 +626,7 @@ export function generateActivationRegistration(
   const importCache = new Map<string, string[]>();
   function resolveSource(specifier: string, importer: string): string {
     let file: string;
-    if (specifier.startsWith('$lib/'))
+    if (specifier.startsWith('#lib/'))
       file = resolve(options.projectRoot, 'src/lib', specifier.slice(5));
     else {
       const url = resolveImport(specifier, pathToFileURL(importer).href);
@@ -733,7 +733,7 @@ export function generateActivationRegistration(
         }
         if (
           !specifier.startsWith('.') &&
-          !specifier.startsWith('$lib/') &&
+          !specifier.startsWith('#lib/') &&
           !isAbsolute(specifier)
         )
           continue;

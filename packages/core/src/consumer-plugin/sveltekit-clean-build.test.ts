@@ -50,9 +50,8 @@ describe('consumer SvelteKit route hosting clean build (#2850)', () => {
         configFileName?: string;
         kebabRoutes?: boolean;
       } = configOverrides;
-      // SvelteKit deliberately overrides Vite's configured root with the launch
-      // cwd. Use a distinct requested Vite root to prove early SMRT generation
-      // follows that final SvelteKit root when projectRoot is omitted.
+      // Kit 3 respects Vite's root. Launch from a different cwd to prove early
+      // SMRT generation follows that configured root when projectRoot is omitted.
       const configuredViteRoot = join(projectRoot, 'configured-vite-root');
       mkdirSync(configuredViteRoot, { recursive: true });
       mkdirSync(join(projectRoot, 'src/routes'), { recursive: true });
@@ -65,15 +64,12 @@ describe('consumer SvelteKit route hosting clean build (#2850)', () => {
           name: '@test/consumer-clean-build',
           private: true,
           type: 'module',
+          imports: { '#lib/*': './src/lib/*' },
         }),
       );
       writeFileSync(
-        join(projectRoot, 'svelte.config.js'),
-        'export default {};\n',
-      );
-      writeFileSync(
         join(projectRoot, 'tsconfig.json'),
-        JSON.stringify({ extends: './.svelte-kit/tsconfig.json' }),
+        JSON.stringify({ extends: '$app/tsconfig' }),
       );
       writeFileSync(
         join(projectRoot, 'src/app.html'),
@@ -172,7 +168,7 @@ import { smrtPlugin } from ${JSON.stringify(producerPluginUrl)};
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  root: ${JSON.stringify(configuredViteRoot)},
+  root: ${JSON.stringify(projectRoot)},
   // This isolated consumer must not inherit the core package decorator config.
   oxc: { decorator: { legacy: true, emitDecoratorMetadata: true } },
   resolve: { alias: { '@happyvertical/smrt-core': ${JSON.stringify(coreUrl)} } },
@@ -203,7 +199,7 @@ export default defineConfig({
         process.execPath,
         [viteCli, 'build', '--config', join(projectRoot, 'vite.config.ts')],
         {
-          cwd: projectRoot,
+          cwd: configuredViteRoot,
           maxBuffer: 32 * 1024 * 1024,
           timeout: 110_000,
         },
@@ -276,15 +272,12 @@ export default defineConfig({
         name: '@test/consumer-symlink-revocation',
         private: true,
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
       }),
     );
     writeFileSync(
-      join(projectRoot, 'svelte.config.js'),
-      'export default {};\n',
-    );
-    writeFileSync(
       join(projectRoot, 'tsconfig.json'),
-      JSON.stringify({ extends: './.svelte-kit/tsconfig.json' }),
+      JSON.stringify({ extends: '$app/tsconfig' }),
     );
     writeFileSync(
       join(projectRoot, 'src/app.html'),

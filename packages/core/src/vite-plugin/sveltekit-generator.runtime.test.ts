@@ -127,6 +127,7 @@ function writeWorkspaceTenancyShim(projectRoot: string): void {
         exports: { '.': './index.js' },
         name: '@happyvertical/smrt-tenancy',
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
         version: '1.0.0',
       },
       null,
@@ -178,6 +179,7 @@ function writeWorkspaceUsersShim(projectRoot: string): void {
         },
         name: '@happyvertical/smrt-users',
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
         version: '1.0.0',
       },
       null,
@@ -222,6 +224,7 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
         },
         name: '@happyvertical/smrt-core',
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
         version: '1.0.0',
       },
       null,
@@ -456,6 +459,7 @@ describe('generated SvelteKit helper runtime', () => {
         {
           name: 'generated-helper-app',
           type: 'module',
+          imports: { '#lib/*': './src/lib/*' },
           version: '1.0.0',
         },
         null,
@@ -571,11 +575,11 @@ describe('generated SvelteKit helper runtime', () => {
               path: svelteKitShim,
             }));
             pluginBuild.onResolve(
-              { filter: /^\$lib\/server\/smrt(-register)?$/ },
+              { filter: /^#lib\/server\/smrt(-register)?\.js$/ },
               (args) => ({
                 path: join(
                   projectRoot,
-                  `src/lib/server/${args.path.slice(12)}.ts`,
+                  `src/lib/server/${args.path.slice(12).replace(/\.js$/, '.ts')}`,
                 ),
               }),
             );
@@ -1946,6 +1950,7 @@ describe('generated SvelteKit helper runtime', () => {
               name,
               version: '1.0.0',
               type: 'module',
+              imports: { '#lib/*': './src/lib/*' },
               exports: { '.': './index.js' },
             }),
           );
@@ -2907,7 +2912,7 @@ describe('generated SvelteKit helper runtime', () => {
     expect(routeContent).toContain(
       "from '@happyvertical/smrt-users/sveltekit'",
     );
-    expect(routeContent).toContain("import '$lib/server/smrt';");
+    expect(routeContent).toContain("import '#lib/server/smrt.js';");
 
     // Proves the emitted import actually resolves and the handler executes
     // end to end — not merely that a file with the right text was written.

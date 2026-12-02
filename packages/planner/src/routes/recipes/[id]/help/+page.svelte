@@ -1,15 +1,15 @@
 <script lang="ts">
-import { M } from '../../../../lib/i18n/strings.js';
-import { usePlannerI18n } from '../../../../lib/i18n/use-planner-i18n.js';
+import { M } from '#lib/i18n/strings.js';
+import { usePlannerI18n } from '#lib/i18n/use-planner-i18n.js';
 
 const i18n = usePlannerI18n();
 
-import ConnectTools from '$lib/components/ConnectTools.svelte';
-import RecipeHelp from '$lib/components/RecipeHelp.svelte';
-import SectionIcons from '$lib/components/SectionIcons.svelte';
-import { appHref } from '$lib/planner/app.svelte.ts';
-import { getSection, recipeModels } from '$lib/recipes/index.ts';
-import { recipeState } from '$lib/recipes/state.svelte.ts';
+import ConnectTools from '#lib/components/ConnectTools.svelte';
+import RecipeHelp from '#lib/components/RecipeHelp.svelte';
+import SectionIcons from '#lib/components/SectionIcons.svelte';
+import { appHref } from '#lib/planner/app.svelte.ts';
+import { getSection, recipeModels } from '#lib/recipes/index.ts';
+import { recipeState } from '#lib/recipes/state.svelte.ts';
 import type { PageProps } from './$types';
 
 // `id` is the section id: a recipe id, or the group id of several recipes.

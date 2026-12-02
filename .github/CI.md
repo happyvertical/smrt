@@ -548,6 +548,13 @@ carries no paths filter: the gate serves a real generated application, so its
 blast radius is template-sveltekit's whole workspace closure, and a
 hand-maintained list of that closure is a silent-skip generator. It therefore
 runs in `affected` mode as well as in `full`, which is every merge group.
+
+The generated Bakery regression includes a real Chromium hydration pass. Both
+affected and full package-test shard `5/5`, and M5 `template-1`, therefore enable
+the canonical Playwright setup. A cache miss installs Chromium with system
+dependencies; a browser cache hit installs the runner's system dependencies
+before the suite. Other package/template shards do not acquire browsers.
+
 The gate runs template-sveltekit's whole Vitest suite across the parts: files
 named `*.postgres.optional.test.ts` share one disposable database and run one
 at a time in `m5-postgres`; every other file opens its own SQLite database and
@@ -754,7 +761,7 @@ verifies complete package membership and uniform versions. Before publication,
 `planner-release-gate` (`scripts/planner-release-gate.mjs`) runs the planner's
 browser suites, installs its tarball against the release tarballs, validates
 every library cookbook with the built CLI, and runs a real
-`smrt cookbook apply` (from the public smrt-start template, as a user runs it,
+`smrt cookbook apply` (using the CLI's release-bundled canonical template, as a user runs it,
 its smrt packages pinned to the release version by the CLI) whose app must install,
 build and typecheck with every `@happyvertical` package overridden to the
 release tarballs. It also runs the release consumer canary
@@ -773,8 +780,11 @@ annotation say whether the planner or the framework broke, and
 `publish-release` needs it to succeed. When the generated app fails, the gate
 repeats the apply as the published release generates it (the published CLI,
 manifests and packages) as a control; if that fails too, it reports
-upstream drift (the smrt-start template or a third-party release) instead of blaming the
-framework. A control that cannot be built from the published release (a package new in
+upstream drift (the selected template or a third-party release) instead of blaming the
+framework. An explicit `--template` is forwarded unchanged to both applies; without it,
+each CLI selects its own canonical default. The legacy remote `smrt-start` is a Kit 2
+app without Kit 3's native `#lib` imports map and is not the default release consumer.
+A control that cannot be built from the published release (a package new in
 this release, or a cookbook the published CLI cannot apply) is inconclusive
 and the failure stays the framework's. The gate fails either way. The
 merge-group Publish Dry Run runs the same gate on its versioned archive and

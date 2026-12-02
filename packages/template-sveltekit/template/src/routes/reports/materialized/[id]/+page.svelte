@@ -7,7 +7,7 @@ const shellT = shellI18n.t;
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { MaterializedReportTable } from '@happyvertical/smrt-reports/svelte';
-  import MaterializedReportDrilldown from '$lib/components/MaterializedReportDrilldown.svelte';
+  import MaterializedReportDrilldown from '#lib/components/MaterializedReportDrilldown.svelte';
   import { Alert } from '@happyvertical/smrt-ui/feedback';
   import type { PageProps } from './$types';
 
@@ -57,8 +57,7 @@ const shellT = shellI18n.t;
     url.searchParams.set('offset', String(offset));
     url.searchParams.set('limit', String(data.page.limit));
     await goto(`${url.pathname}?${url.searchParams.toString()}`, {
-      keepFocus: true,
-      noScroll: true,
+      reset: false,
     });
   }
 </script>

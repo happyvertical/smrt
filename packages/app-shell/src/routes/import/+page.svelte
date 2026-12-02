@@ -14,13 +14,13 @@ const { importStages } = $derived(
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
 import { onMount, untrack } from 'svelte';
+import ImportReview from '#lib/components/ImportReview.svelte';
+import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
+import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { createLocalizedImport, type ImportState } from '#lib/ui/import.js';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
-import ImportReview from '$lib/components/ImportReview.svelte';
-import { IMPORT_MAX_BYTES } from '$lib/import-limits';
-import { ApiError, isLimitRefusal } from '$lib/ui/api';
-import { createLocalizedChanges } from '$lib/ui/changes';
-import { DEPENDS } from '$lib/ui/events';
-import { createLocalizedImport, type ImportState } from '$lib/ui/import';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

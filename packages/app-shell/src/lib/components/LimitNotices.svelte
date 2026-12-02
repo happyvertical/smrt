@@ -5,8 +5,8 @@ import { M as ShellM } from '../../i18n/messages.js';
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
+import { DEPENDS } from '#lib/ui/events.js';
 import { invalidate } from '$app/navigation';
-import { DEPENDS } from '$lib/ui/events';
 
 /** What a cap or limit refused lately (#5198), as the layout loaded it. */
 interface Notice {

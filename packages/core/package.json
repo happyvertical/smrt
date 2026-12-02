@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-core",
-  "version": "0.74.5",
+  "version": "0.74.7",
   "description": "Core SMRT framework for business objects, persistence, and generated REST, CLI, MCP, and AI interfaces",
   "author": "HappyVertical",
   "type": "module",
@@ -304,7 +304,7 @@
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
     "@huggingface/transformers": "^4.3.0",
-    "@sveltejs/kit": "2.69.3",
+    "@sveltejs/kit": "3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "@types/pluralize": "^0.0.33",

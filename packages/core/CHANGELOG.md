@@ -1,5 +1,39 @@
 # @happyvertical/smrt-core
 
+## 0.74.7
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - migrate legacy random system-role ids to the fixed 0.62 ids (#5859) (users)
+- @happyvertical/smrt-config@0.74.7
+  - @happyvertical/smrt-scanner@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
+## 0.74.6
+
+### Patch Changes
+
+- ### Features
+  
+  - link unbound OIDC identity by provider email authority (#5849) (#5850) (users)
+  - remote method executor for hosted PostgreSQL (signed runner wire) (#5794) (app-shell)
+  
+  ### Bug Fixes
+  
+  - resolve ws and tar high advisories on main (#5851) (#5852) (deps)
+  - runner keeps its listener until no child is left; child has no node:sqlite (#5803) (app-shell)
+  - retry smoke cleanup while a killed process still holds the directory (#5796) (desktop)
+  
+  ### Other Changes
+  
+  - perf: stop shipping ONNX Runtime and model runtimes (#5707) (#5721) (planner)
+  - docs: make UI, API and MCP parity a framework imperative (#5814)
+- @happyvertical/smrt-config@0.74.6
+  - @happyvertical/smrt-scanner@0.74.6
+  - @happyvertical/smrt-types@0.74.6
+
 ## 0.74.5
 
 ### Patch Changes

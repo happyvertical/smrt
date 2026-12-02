@@ -7,9 +7,11 @@ import {
   isEmbeddedDatabase,
   isPostgresDatabase,
   SmrtCollection,
+  usesPostgresDialect,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { migrateLegacySystemRoleIdsInTransaction } from '../migrations/migrateLegacySystemRoleIds.js';
 import { Role } from '../models/Role.js';
 import { DEFAULT_ROLES } from '../types/index.js';
 import type {
@@ -184,6 +186,11 @@ export class RoleCollection extends SmrtCollection<Role> {
         async (db) => {
           // Serialize global identity checks with other PostgreSQL seeders.
           if (postgres) await db.query('SELECT pg_advisory_xact_lock(3329, 1)');
+          // Databases created before 0.62 hold these roles under random ids.
+          await migrateLegacySystemRoleIdsInTransaction(
+            db,
+            usesPostgresDialect(this.db) ? 'postgres' : 'other',
+          );
           await seed(await RoleCollection.create({ ...this.options, db }));
         },
         true,

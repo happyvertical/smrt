@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-product-kit",
-  "version": "0.74.5",
+  "version": "0.74.7",
   "description": "Product kit for apps built on SMRT: in-app support (server half), error reporting, analytics and a desktop client piece delivered by configuration, with independent subpaths for each feature",
   "author": "HappyVertical",
   "license": "MIT",
@@ -100,7 +100,7 @@
     "directory": "packages/smrt-product-kit"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {

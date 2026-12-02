@@ -27,3 +27,23 @@ for (const catalog of [messageCatalog, tenancy, profiles]) {
     });
   });
 }
+
+describe('users management server catalog', () => {
+  it('retains management messages while adding auth messages before components render', () => {
+    const english = messageCatalog.messages.filter(
+      (entry) => entry.locale === 'en',
+    );
+    const supported = english.filter((entry) =>
+      /users\.(management|user_form|user_list|invite_user_modal)\./.test(
+        entry.key,
+      ),
+    );
+    expect(supported.length).toBeGreaterThan(25);
+    expect(messageCatalog.packageName).toBe('@happyvertical/smrt-users');
+    expect(
+      messageCatalog.messages.find(
+        (entry) => entry.key === 'users.auth.sign_in' && entry.locale === 'es',
+      )?.template,
+    ).toBe('Iniciar sesión');
+  });
+});

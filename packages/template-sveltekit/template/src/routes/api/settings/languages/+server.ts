@@ -1,4 +1,4 @@
-import { languageOperationFailure, languageOperations } from '$lib/server/languages';
+import { languageOperationFailure, languageOperations } from '#lib/server/languages.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, url }) => {

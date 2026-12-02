@@ -348,3 +348,25 @@ from the current interface snapshot, including after an interface-only language
 switch. Request diagnostics remain sanitized; translation drafts and catalog
 content stay in their original language. Coverage and eligible-string counts use
 the active interface locale's number formatting.
+
+### Persisted pre-scope translation jobs
+
+Pending or retryable jobs emitted by the baseline producer remain executable.
+Compatibility accepts only its exact seven-field payload and old deterministic
+identity, inside authentic runner dispatch with matching native tenant ownership,
+`languages` queue, task and method. A fresh, bounded native-row read also
+requires null object ID/dedup key and the exact raw payload, including fields
+that dispatch strips. Scoped jobs cannot shed JSON markers to become legacy.
+Mixed/new snapshot, scope, model, token or
+unknown fields cannot downgrade a job into this compatibility path. New scoped
+identities retain their strict checks and may use explicitly configured queues.
+Legacy jobs preserve their stored arguments on retry and adopt missing revision
+snapshots only when both their own scope and inherited APP history are provably
+pristine. Initial captures share a durable pristine marker; human and generated
+mutations rotate it to an opaque UUID. Existing unknown UUID history is never
+rewritten or guessed from timestamps: snapshotless work skips before the provider
+when history cannot be proven. Explicitly queued scoped UUID snapshots remain
+valid. The exact adopted pristine token participates in CAS, so resets racing
+the check still win. Legacy jobs retain source/exact-gap guards and write tenant
+results into that tenant without inventing historical enqueue snapshots. Unknown/malformed jobs fail closed; use
+the authorized fill workflow to enqueue a new scoped job instead.

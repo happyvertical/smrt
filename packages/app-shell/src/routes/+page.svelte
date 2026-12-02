@@ -9,8 +9,8 @@ const { greeting } = $derived(
 );
 const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
 
-import { createLocalizedGreeting } from '$lib/ui/greeting';
-import { createLocalizedMenu } from '$lib/ui/menu';
+import { createLocalizedGreeting } from '#lib/ui/greeting.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

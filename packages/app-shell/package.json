@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.74.5",
+  "version": "0.74.7",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -120,8 +120,8 @@
     "@electric-sql/pglite": "^0.5.16",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
-    "@sveltejs/adapter-node": "^5.5.7",
-    "@sveltejs/kit": "2.70.3",
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "esbuild": "0.28.2",
@@ -147,5 +147,8 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

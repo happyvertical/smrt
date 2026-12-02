@@ -3,7 +3,11 @@
  * One bundled cookbook per `cookbookApply.<name>.test.ts` file, so the four
  * ~2 minute proofs can run in different CI shards.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { chromium } from '@playwright/test';
+import { installModelContext } from '../../e2e/support/modelContext.js';
 import {
   existsSync,
   mkdtempSync,
@@ -34,6 +38,8 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { resolveLocalRuntimePaths } from '@happyvertical/smrt-app-runtime';
 const output = process.stdout.write.bind(process.stdout);
 console.log = console.info = console.warn = () => {};
 const root = process.cwd();
@@ -41,16 +47,27 @@ const { Server } = await import(pathToFileURL(join(root, '.svelte-kit/output/ser
 const { manifest } = await import(pathToFileURL(join(root, '.svelte-kit/output/server/manifest-full.js')).href);
 const server = new Server(manifest);
 await server.init({ env: process.env });
+// Canonical activation must provision framework storage BEFORE any HTTP page.
+const paths = resolveLocalRuntimePaths({ appId: 'cookbook-activation-fixture', sourceRoot: root, dataDirectory: process.env.SMRT_DATA_DIR });
+const schema = new DatabaseSync(paths.database, { readOnly: true });
+try {
+  for (const table of ['_smrt_language_preferences', '_smrt_language_overrides', '_smrt_language_mutation_revisions'])
+    assert.ok(schema.prepare('SELECT name FROM sqlite_master WHERE type = ? AND name = ?').get('table', table), table + ' was provisioned at activation');
+} finally { schema.close(); }
 const origin = 'http://127.0.0.1:4999';
 const request = async (path, cookie, body) => {
   const response = await server.respond(new Request(origin + path, {
     method: body ? 'POST' : 'GET',
-    headers: cookie ? { cookie, origin, 'content-type': 'application/json' } : {},
+    headers: cookie ? { cookie, origin, 'content-type': 'application/json' } : body ? { origin, 'content-type': 'application/json' } : {},
     ...(body ? { body: JSON.stringify(body) } : {}),
   }), { getClientAddress: () => '127.0.0.1' });
-  return response.status === 308
-    ? request(new URL(response.headers.get('location'), origin).pathname, cookie)
-    : response;
+  if (response.status === 308) {
+    // Kit 3 canonical redirects can be relative to the requested URL.
+    const target = new URL(response.headers.get('location'), origin + path);
+    assert.equal(target.origin, origin, 'canonical redirect stays same-origin');
+    return request(target.pathname + target.search, cookie, body);
+  }
+  return response;
 };
 assert.equal((await request('/api/_runtime/health')).status, 200);
 // Generated routes authenticate before the exposure gate: an anonymous caller
@@ -129,6 +146,24 @@ for (const entry of expected.entries) {
   assert.ok(!expected.rawNames.includes(title), title);
 }
 
+// The cookbook overlay must retain the starter's strict locale contract.
+const caption = { operation: 'save', key: 'ui.cookbook.assistant', locale: 'es', template: 'Asistente del espacio' };
+assert.equal((await request('/settings/languages', undefined, caption)).status, 401, 'same-origin anonymous cannot customize');
+assert.equal((await request('/settings/languages', cookie, caption)).status, 204, 'verified workspace owner can customize');
+const spanish = await request('/settings?lang=es', cookie);
+assert.equal(spanish.status, 200);
+const spanishHtml = await spanish.text();
+assert.ok(spanishHtml.includes('<html lang="es" dir="ltr">'));
+assert.ok(spanishHtml.includes('aria-label="Idioma"'), 'actual cookbook Provider uses the Spanish snapshot');
+assert.ok(spanishHtml.includes('Asistente del espacio'), 'CookbookApp itself reads the ancestor locale context');
+assert.equal((await request('/settings/languages?lang=es', cookie)).status, 200);
+const language = await request('/language', cookie, { locale: 'es' });
+assert.equal(language.status, 200);
+const localeCookie = language.headers.getSetCookie().find(value => value.startsWith('smrt-locale='));
+assert.ok(localeCookie?.includes('HttpOnly') && localeCookie.includes('SameSite=Lax'));
+assert.ok((await (await request('/settings', cookie + '; ' + localeCookie.split(';')[0])).text()).includes('<html lang="es" dir="ltr">'));
+assert.equal((await request('/language', cookie, { locale: 'not-a-locale' })).status, 400);
+assert.equal((await request('/settings/languages', cookie, { operation: 'reset', key: 'ui.cookbook.assistant', locale: 'es' })).status, 204);
 for (const path of ['/settings', '/settings/inference', '/m/commerce/Customer'])
   assert.equal((await request(path, cookie)).status, 200, path);
 const home = await request('/', cookie);
@@ -147,6 +182,68 @@ assert.ok(sections.length, 'cookbook sections must be rendered');
 output(JSON.stringify({ sections }) + '\\n');
 process.exit(0);
 `;
+
+/** Actual shipped adapter-node plus Chromium; only the browser WebMCP host is deterministic. */
+async function proveBakeryHydration(root: string, temp: string) {
+  const reservation = createServer();
+  reservation.listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const address = reservation.address();
+  if (!address || typeof address === 'string') throw new Error('No bakery test port');
+  const port = address.port;
+  await new Promise<void>((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()));
+  const origin = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, ['build/index.js'], {
+    cwd: root,
+    env: { ...process.env, SMRT_RUNTIME_PROFILE: 'local', SMRT_DATA_DIR: join(temp, 'private-data'),
+      SMRT_DESKTOP_OWNER_LINK_SECRET: 'fixture-launch-secret-never-published', HOST: '127.0.0.1', PORT: String(port), ORIGIN: origin },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout?.on('data', chunk => process.stderr.write(chunk));
+  child.stderr?.on('data', chunk => process.stderr.write(chunk));
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  try {
+    // Readiness is the app's real handler, not a sleep or a fake authenticated endpoint.
+    await expect.poll(async () => {
+      if (child.exitCode !== null) throw new Error(`Bakery adapter exited ${child.exitCode}`);
+      try { return (await fetch(origin + '/api/_runtime/health')).status; } catch { return 0; }
+    }, { timeout: 30_000 }).toBe(200);
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ baseURL: origin });
+    await context.addInitScript(installModelContext);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error' || message.text().includes('hydration_mismatch')) errors.push(message.text()); });
+    await page.goto('/api/_runtime/owner-link?launch=fixture-launch-secret-never-published');
+    const response = await page.goto('/settings?lang=es');
+    expect(response?.status()).toBe(200);
+    expect(await response!.text()).toContain('<html lang="es" dir="ltr">');
+    await page.waitForFunction(() => window.__m5ModelContext?.live().some(tool => tool.name === 'languages_locale_set'));
+    expect(await page.getByRole('combobox', { name: 'Idioma', exact: true }).inputValue()).toBe('es');
+    await page.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en');
+    await page.locator('form[action="/language"] button[type="submit"]').click();
+    await page.waitForFunction(() => document.documentElement.lang === 'en');
+    await page.reload();
+    expect(await page.getByRole('combobox', { name: 'Language', exact: true }).inputValue()).toBe('en');
+    expect((await context.cookies()).find(cookie => cookie.name === 'smrt-locale')).toMatchObject({ value: 'en', path: '/', httpOnly: true, sameSite: 'Lax' });
+    const documentHandle = await page.evaluateHandle(() => document);
+    await page.waitForFunction(() => window.__m5ModelContext?.live().some(tool => tool.name === 'languages_locale_set'));
+    await page.evaluate(() => window.__m5ModelContext!.execute('languages_locale_set', { locale: 'es' }));
+    await page.waitForFunction(() => document.documentElement.lang === 'es');
+    expect(await page.evaluate(original => original === document, documentHandle)).toBe(true);
+    expect(await page.getByRole('combobox', { name: 'Idioma', exact: true }).inputValue()).toBe('es');
+    expect(errors).toEqual([]);
+    await context.close();
+  } finally {
+    await browser?.close();
+    if (child.exitCode === null) {
+      const stopped = once(child, 'exit');
+      child.kill('SIGTERM');
+      await stopped;
+    }
+  }
+}
 
 export async function proveCookbookApply(name: string) {
   const temp = realpathSync(
@@ -189,6 +286,8 @@ export async function proveCookbookApply(name: string) {
       if (oldRoot === undefined) delete process.env.SMRT_ROOT;
       else process.env.SMRT_ROOT = oldRoot;
     }
+    // Build alone does not check inherited route-to-layout data contracts.
+    execFileSync('pnpm', ['typecheck'], { cwd: root, stdio: 'inherit' });
     for (const name of report.packages)
       expect(
         existsSync(join(root, 'node_modules', name, 'package.json')),
@@ -272,7 +371,7 @@ export async function proveCookbookApply(name: string) {
         rawNames,
       }),
     );
-    const bootFile = join(temp, 'boot.mjs');
+    const bootFile = join(root, '.smrt/boot-proof.mjs');
     writeFileSync(bootFile, boot);
     const output = execFileSync(process.execPath, [bootFile], {
       cwd: root,
@@ -298,6 +397,7 @@ export async function proveCookbookApply(name: string) {
     expect(result.sections.length).toBeGreaterThan(0);
     process.stdout.write(`${name} sections: ${result.sections.join(', ')}\n`);
     if (name === 'bakery') {
+      await proveBakeryHydration(root, temp);
       const modelFile = join(root, 'src/lib/objects/profiles/Profile.ts');
       const edited = readFileSync(modelFile, 'utf8')
         .replace('import { smrt }', 'import { field, smrt }')

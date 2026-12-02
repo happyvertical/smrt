@@ -854,7 +854,7 @@ function isRelativeSpecifier(source: string): boolean {
 
 /**
  * A specifier that names another package: bare, and not one of the common
- * in-project alias forms (`$lib/...`, `~/...`, `#internal`, `@/...`).
+ * in-project alias forms (`#lib/...`, `~/...`, `#internal`, `@/...`).
  */
 function isExternalPackageSpecifier(source: string): boolean {
   if (isRelativeSpecifier(source) || source.startsWith('/')) return false;

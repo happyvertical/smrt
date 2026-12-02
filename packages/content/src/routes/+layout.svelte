@@ -5,7 +5,7 @@ import { useI18n as useExampleI18n } from '../svelte/i18n-context.js';
 const { t: exampleText } = useExampleI18n();
 
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
-import { page } from '$app/stores';
+import { page } from '$app/state';
 import { createContentRouteNavigation } from '../svelte/routes/shared.js';
 
 let { children } = $props();
@@ -41,7 +41,7 @@ const navItems = $derived([
             href={item.href}
             class="smrt-app-layout__tab"
             data-smrt-part="tab"
-            class:smrt-app-layout__active={$page.url.pathname === item.href || (item.href !== '/' && $page.url.pathname.startsWith(item.href))}
+            class:smrt-app-layout__active={page.url.pathname === item.href || (item.href !== '/' && page.url.pathname.startsWith(item.href))}
           >
             <span class="smrt-app-layout__icon" data-smrt-part="icon">{item.icon}</span>
             {item.label}

@@ -9,10 +9,10 @@ const { recordLabel, sortByLabel } = $derived(
   createLocalizedFields(shellT, shellI18n.locale),
 );
 
-import type { FieldSpec, FormValue } from '$lib/ui/fields';
-import { createLocalizedFields } from '$lib/ui/fields';
-import { minorToInput } from '$lib/ui/money';
-import type { ModelInfo, RecordRow } from '$lib/ui/types';
+import type { FieldSpec, FormValue } from '#lib/ui/fields.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { minorToInput } from '#lib/ui/money.js';
+import type { ModelInfo, RecordRow } from '#lib/ui/types.js';
 
 interface Props {
   id: string;

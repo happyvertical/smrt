@@ -23,15 +23,15 @@ const { cellText, indexReferences } = $derived(
   createLocalizedColumns(shellT, shellI18n.locale),
 );
 
+import { can } from '#lib/ui/access.js';
+import { ApiError, isPendingApproval, records } from '#lib/ui/api.js';
+import { createLocalizedColumns } from '#lib/ui/columns.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { createLocalizedFields, type FormValues } from '#lib/ui/fields.js';
+import { createLocalizedFormula } from '#lib/ui/formula.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
+import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { goto, invalidate } from '$app/navigation';
-import { can } from '$lib/ui/access';
-import { ApiError, isPendingApproval, records } from '$lib/ui/api';
-import { createLocalizedColumns } from '$lib/ui/columns';
-import { DEPENDS } from '$lib/ui/events';
-import { createLocalizedFields, type FormValues } from '$lib/ui/fields';
-import { createLocalizedFormula } from '$lib/ui/formula';
-import { createLocalizedMenu } from '$lib/ui/menu';
-import type { Description, PendingApproval, RecordRow } from '$lib/ui/types';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import FieldInput from './FieldInput.svelte';
 import MethodRunner from './MethodRunner.svelte';

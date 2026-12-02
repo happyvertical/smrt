@@ -54,7 +54,6 @@ beforeAll(async () => {
     JSON.stringify({ name: '@acme/shell-prod-start' }),
   );
   // What the generated registration imports first in the built shell.
-  // @ts-expect-error generated JavaScript module without types
   await import('../../../.smrt/build-schema.js');
   process.env.NODE_ENV = 'production';
   delete process.env.SMRT_ALLOW_UNMIGRATED_START;

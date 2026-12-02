@@ -16,8 +16,8 @@
  *     - `smrt cookbook validate` of every library cookbook against the
  *       workspace manifests
  *     - `smrt cookbook apply` of one library cookbook into a new project from
- *       the canonical template (https://github.com/happyvertical/smrt-start,
- *       as a user gets it), every @happyvertical package overridden to the release tarballs, then
+ *       the CLI's canonical release-bundled template
+ *       (as a user gets it), every @happyvertical package overridden to the release tarballs, then
  *       the project's install, build and typecheck
  *     - the release consumer canary (`release-consumer-canary.mjs`, #2975): a
  *       hermetic in-repo app installed from the release tarballs must build,
@@ -31,7 +31,7 @@
  * app fails, a control repeats the apply as the published release generates
  * it (the published CLI and manifests, every release package pinned to the
  * latest published version): if that fails too, the cause is upstream drift (the
- * smrt-start template or a third-party release), not this release, and the
+ * selected template or a third-party release), not this release, and the
  * failure says so. When the control cannot be built from the published
  * release (a package the app uses or the CLI is not published at that
  * version, or the published CLI cannot apply this release's cookbook), it is
@@ -63,10 +63,6 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PLANNER = join(ROOT, 'packages/planner');
 const CLI = join(ROOT, 'packages/cli/bin/smrt.js');
 const PLANNER_NAME = '@happyvertical/smrt-planner';
-// The CLI's default template, fetched with plain git and no credentials (the
-// repository is public). Named explicitly so the release app and the control
-// (the published CLI) use the same source.
-const TEMPLATE = 'https://github.com/happyvertical/smrt-start';
 
 const OWNERS = {
   planner: {
@@ -82,7 +78,7 @@ const OWNERS = {
   upstream: {
     label: 'UPSTREAM',
     meaning:
-      'not this release: the generated app also fails against the published packages, so the smrt-start template or a third-party release drifted. Fix the template (happyvertical/smrt-start) or pin the offending dependency, then re-run the release.',
+      'not this release: the generated app also fails against the published packages, so the selected template or a third-party release drifted. Fix the selected template or pin the offending dependency, then re-run the release.',
   },
 };
 
@@ -289,6 +285,19 @@ function dirOf(path) {
   return resolve(path, '..');
 }
 
+/** Use each CLI's canonical template unless the operator explicitly selects one. */
+export function cookbookApplyArgs({ file, dir, manifests, template }) {
+  return [
+    'cookbook',
+    'apply',
+    file,
+    dir,
+    ...(manifests ? ['--manifests', manifests, '--no-registry'] : []),
+    '--no-install',
+    ...(template === undefined ? [] : ['--template', template]),
+  ];
+}
+
 function frameworkChecks(tarballs, options, scratch) {
   const cookbooks = libraryCookbooks();
   const chosen = cookbooks.find((cookbook) => cookbook.id === options.cookbook);
@@ -300,8 +309,10 @@ function frameworkChecks(tarballs, options, scratch) {
     files.set(cookbook.id, file);
   }
   const app = join(scratch, `app-${options.cookbook}`);
-  // Both runs apply smrt-start as a user gets it; --template overrides it.
-  const template = options.template ?? TEMPLATE;
+  // The release and published CLI each select their own default. In particular,
+  // Kit 3 releases bundle the native #lib imports map; the legacy remote
+  // smrt-start is a Kit 2 app. Explicit custom templates remain operator-owned.
+  const template = options.template;
   /**
    * Apply the chosen cookbook into `dir` (template as a user gets it), then
    * install, build and typecheck. The applying CLI pins every smrt package to
@@ -319,16 +330,13 @@ function frameworkChecks(tarballs, options, scratch) {
         command,
         [
           ...prefix,
-          'cookbook',
-          'apply',
-          files.get(options.cookbook),
-          dir,
-          // The release app is generated from this release's manifests; the
-          // control from the published ones, as a user of that release gets it.
-          ...(published ? [] : ['--manifests', manifests, '--no-registry']),
-          '--no-install',
-          '--template',
-          template,
+          ...cookbookApplyArgs({
+            file: files.get(options.cookbook),
+            dir,
+            // The control discovers manifests from its published packages.
+            manifests: published ? undefined : manifests,
+            template,
+          }),
         ],
         { cwd: scratch },
       );

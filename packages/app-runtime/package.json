@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-runtime",
-  "version": "0.74.5",
+  "version": "0.74.7",
   "description": "Validated local, self-hosted, and cloud runtime composition for s-m-r-t applications",
   "type": "module",
   "main": "./dist/index.js",
@@ -68,10 +68,11 @@
     "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.type-tests.json",
     "prepack": "node ../../scripts/prepack-package.js",
     "test:pglite": "node ../core/scripts/test-pglite.mjs src/owner-approvals.test.ts src/sveltekit-guest-audit-posture.postgres.test.ts",
-    "test:postgres": "pnpm run test:pglite"
+    "test:postgres": "pnpm run test:pglite",
+    "test:kit-peer": "node scripts/kit-peer-consumer.mjs"
   },
   "peerDependencies": {
-    "@sveltejs/kit": "^2.20.0"
+    "@sveltejs/kit": "^3.4.1"
   },
   "peerDependenciesMeta": {
     "@sveltejs/kit": {
@@ -93,7 +94,7 @@
     "@happyvertical/auth": "catalog:",
     "@happyvertical/smrt-app-mcp": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@sveltejs/kit": "2.70.3",
+    "@sveltejs/kit": "3.4.1",
     "@types/node": "24.13.6",
     "jose": "^6.2.12",
     "svelte": "^5.57.1",

@@ -237,6 +237,8 @@ export function shellAppManifest(shell, packages, catalog, { packageName, packag
     type: 'module',
     packageManager,
     engines: shell.json.engines,
+    // Native #lib paths resolve from the copied app's package boundary.
+    imports: shell.json.imports,
     scripts: {
       build: 'svelte-kit sync && vite build',
       start: 'node build',
@@ -273,7 +275,8 @@ export function shellFileWanted(rel) {
     rel === 'tsconfig.json' ||
     rel === 'vite.config.ts' ||
     rel === 'tools/manifest-guard.ts' ||
-    // Written into build/ by svelte.config.js's adapter step (#5546).
+    rel === 'tools/kit-config.ts' ||
+    // Written into build/ by the Kit adapter step (#5546).
     rel === 'tools/start-entry.js' ||
     rel === 'tools/embed-entry.js' ||
     rel === 'tools/operator-entry.js' ||

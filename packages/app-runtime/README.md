@@ -4,6 +4,16 @@ Reusable infrastructure composition for s-m-r-t applications. The package
 implements the validated profiles from `@happyvertical/smrt-config` without
 forking domain objects, generated surfaces, effects, approvals, or job calls.
 
+## SvelteKit compatibility
+
+The optional SvelteKit integration requires SvelteKit **3.4.1 or newer in the
+3.x line**. This is a breaking peer requirement: Kit 2 applications must migrate
+before upgrading. Non-SvelteKit consumers do not need to install the optional
+peer. Put Kit configuration in `sveltekit({...})` in `vite.config.ts`, extend
+`$app/tsconfig`, and import hook types from `@sveltejs/kit/hooks`. Run `pnpm test:kit-peer` to check a real packed consumer install with Kit 3
+and reject Kit 2 under strict peer resolution. Application
+`#lib/*` imports use the package's explicit `imports` map and file extensions.
+
 ## Private local applications
 
 ```ts
@@ -827,7 +837,7 @@ A desktop product can mount this opt-in SvelteKit route in
 
 ```ts
 import { createLocalMcpCredentialHandler } from '@happyvertical/smrt-app-runtime/sveltekit';
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 export const POST = createLocalMcpCredentialHandler(runtime);
 ```
@@ -1874,3 +1884,9 @@ permission)` on the server. Local installation identity is authoritative; hosted
 profiles deny unless a trusted `applicationPermissionAuthorizer` is configured.
 Both enforce persisted session validation and permission ceilings. See
 [application permission contract](agents/application-permissions.md).
+
+Deployed task workers serve `default`, `agents` (scheduled work), and `languages`
+(translation tasks) by default. Passing `createTaskWorker({ queues })` replaces
+that list; custom workers must explicitly include each queue they serve. The
+shipped app worker imports generated registration before claiming jobs, including
+`LanguageTranslationTask` from `@happyvertical/smrt-languages/jobs` when consumed.

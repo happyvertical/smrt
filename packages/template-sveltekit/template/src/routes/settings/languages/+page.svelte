@@ -4,7 +4,7 @@
   import { LanguageFillPanel, LanguageSettingsPanel } from '@happyvertical/smrt-languages/svelte';
   import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { M } from '$lib/i18n/messages';
+  import { M } from '#lib/i18n/messages.js';
   import type { PageProps } from './$types';
   let { data }: PageProps = $props();
   const { t } = useI18n();
@@ -20,7 +20,7 @@
     await invalidateAll();
   }
   function target(locale: string) {
-    const url = new URL(page.url);
+    const url = new URL(page.url.href);
     url.searchParams.set('locale', locale);
     return goto(url.pathname + url.search);
   }

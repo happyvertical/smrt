@@ -1,3 +1,5 @@
+import { svelteKitWorkspaceAliases } from './workspace-aliases.js';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import {
@@ -61,6 +63,6 @@ export default defineConfig(async ({ command, mode }) => {
     ssr: {
       noExternal: workspaceAliasPackageNames,
     },
-    plugins: [sveltekit()],
+    plugins: [sveltekit({ preprocess: vitePreprocess(), outDir: ".svelte-kit", alias: process.env.SMRT_PACKAGE_BUILD === '1' ? {} : svelteKitWorkspaceAliases })],
   };
 });

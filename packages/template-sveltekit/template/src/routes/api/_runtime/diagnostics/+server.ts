@@ -2,7 +2,7 @@ import { createRuntimeDiagnosticsHandler } from '@happyvertical/smrt-app-runtime
 import { RUNTIME_DIAGNOSTICS_WEBMCP_TOOL_NAME } from '@happyvertical/smrt-svelte/app/runtime-diagnostics';
 import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
 
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 /**
  * Authenticated, authorized (owner role or `runtime_diagnostics.read`) and

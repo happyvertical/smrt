@@ -9,12 +9,12 @@ const { fieldSpec, humanize, initialValues, serializeForm } = $derived(
   createLocalizedFields(shellT, shellI18n.locale),
 );
 
+import { ApiError, runMethodTool } from '#lib/ui/api.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import type { FormValues } from '#lib/ui/fields.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import type { MethodInfo, Target } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
-import { ApiError, runMethodTool } from '$lib/ui/api';
-import { DEPENDS } from '$lib/ui/events';
-import type { FormValues } from '$lib/ui/fields';
-import { createLocalizedFields } from '$lib/ui/fields';
-import type { MethodInfo, Target } from '$lib/ui/types';
 import FieldInput from './FieldInput.svelte';
 
 interface Props {

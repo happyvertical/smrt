@@ -14,7 +14,7 @@ import {
   setConfig,
 } from '@happyvertical/smrt-config';
 import { disableTenancy, enableTenancy } from '@happyvertical/smrt-tenancy';
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuestCatalogPosture } from './sveltekit/guest.js';
 

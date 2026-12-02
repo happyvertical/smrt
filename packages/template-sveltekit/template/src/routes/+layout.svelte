@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { registerLocaleTool } from '$lib/i18n/locale-tool';
+  import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
   import { page } from '$app/state';
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
   import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
-  import { M } from '../lib/i18n/surface';
+  import { M } from '../lib/i18n/surface.js';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
   import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
-  import LanguageSwitcher from '$lib/i18n/LanguageSwitcher.svelte';
-  import { signOut } from '$lib/sign-out';
+  import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
+  import { signOut } from '#lib/sign-out.js';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -19,18 +18,6 @@
     { href: '/settings', label: data.i18n.messages['app.nav.settings'], icon: 'settings', description: data.i18n.messages['app.nav.settingsDescription'] },
   ]);
 
-  $effect(() => {
-    document.documentElement.lang = data.i18n.locale;
-    document.documentElement.dir = data.direction;
-  });
-
-  $effect(() => {
-    const dispose = registerLocaleTool(async (location) => {
-      await goto(location, { invalidateAll: true });
-    });
-    return dispose;
-  });
-
   // Generated read-only WebMCP tools, only in browsers that expose WebMCP.
   const webmcp = $derived(
     typeof document !== 'undefined' && 'modelContext' in document
@@ -39,6 +26,7 @@
   );
 </script>
 
+<LanguageLayout snapshot={data.i18n} direction={data.direction}>
 <AppShell
   title={data.i18n.messages[M['template_sveltekit.brand.application_title']] ?? getRegisteredDefault(M['template_sveltekit.brand.application_title'])}
   i18n={data.i18n}
@@ -57,3 +45,4 @@
   <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
   {@render children()}
 </AppShell>
+</LanguageLayout>

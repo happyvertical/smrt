@@ -1,3 +1,6 @@
+import { svelteKitWorkspaceAliases } from './workspace-aliases.js';
+import adapter from '@sveltejs/adapter-auto';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 // Hand-written by design — does not use createPackageConfig (per
 // docs/content/standards.md §3). Same dual-mode (SvelteKit dev /
 // library build) pattern as smrt-content; see content's vite.config.ts
@@ -72,7 +75,7 @@ export default defineConfig(async ({ mode }) => {
       noExternal: workspaceAliasPackageNames,
     },
     plugins: [
-      sveltekit(),
+      sveltekit({ preprocess: vitePreprocess(), outDir: ".svelte-kit", alias: process.env.SMRT_PACKAGE_BUILD === '1' ? {} : svelteKitWorkspaceAliases, compilerOptions: { runes: true }, adapter: adapter() }),
       smrtConsumer({
         projectRoot: packageRoot,
         svelteKit: true,

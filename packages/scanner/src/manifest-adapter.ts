@@ -391,7 +391,7 @@ function createQualifiedName(
  * npm package name of a bare, scoped module specifier
  * (`@scope/pkg` or `@scope/pkg/subpath` → `@scope/pkg`), else `undefined`.
  * Relative, absolute, protocol (`node:`), unscoped, and alias-like specifiers
- * (`@/lib`, `$lib/…`) name no SMRT package: qualified names are always scoped.
+ * (`@/lib`, `#lib/…`) name no SMRT package: qualified names are always scoped.
  */
 export function scopedPackageOfSpecifier(
   specifier: string,

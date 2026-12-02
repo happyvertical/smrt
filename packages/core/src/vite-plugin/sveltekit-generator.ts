@@ -427,7 +427,7 @@ function getRouteTypeImportPath(
       const libRelative = relative(srcLibDir, objectDef.filePath)
         .replace(/\\/g, '/')
         .replace(/\.(ts|js|tsx|jsx)$/, '');
-      return `$lib/${libRelative}`.replace(/\/+/g, '/');
+      return `#lib/${libRelative}.js`.replace(/\/+/g, '/');
     }
 
     if (routeDir) {
@@ -1994,7 +1994,7 @@ async function generateRegistrationFile(
 
   for (const [className, objectDef] of Object.entries(manifest.objects)) {
     if (isLocalObject(projectRoot, objectDef)) {
-      // Local object (source in project, not node_modules) - use $lib path
+      // Local object (source in project, not node_modules) - use #lib path
       localObjects.push([className, objectDef]);
     } else if (objectDef.packageName) {
       if (consumerOwnsExternalRegistration) continue;
@@ -3259,8 +3259,8 @@ export function validateCliIncludeAgainstApi(
 }
 
 /**
- * Converts absolute file path to SvelteKit $lib alias import
- * For SvelteKit projects, uses $lib alias for better module resolution
+ * Converts absolute file path to SvelteKit #lib alias import
+ * For SvelteKit projects, uses #lib alias for better module resolution
  */
 function getSvelteKitImportPath(
   projectRoot: string,
@@ -3286,13 +3286,13 @@ function getSvelteKitImportPath(
   const normalizedPath = relativePath.replace(/\\/g, '/');
   const withoutExtension = normalizedPath.replace(/\.(ts|js|tsx|jsx)$/, '');
 
-  // If objectsDir is under src/lib, use $lib alias
+  // If objectsDir is under src/lib, use #lib alias
   if (objectsDir.includes('src/lib')) {
     const libSubpath = objectsDir.split('src/lib')[1] || '';
     const fullPath = libSubpath
       ? `${libSubpath}/${withoutExtension}`
       : withoutExtension;
-    return `$lib${fullPath}`.replace(/\/+/g, '/'); // Clean up double slashes
+    return `#lib${fullPath}.js`.replace(/\/+/g, '/'); // Clean up double slashes
   }
 
   // Otherwise use relative path (fallback for non-standard layouts)
@@ -4241,7 +4241,7 @@ function generateKnowledgeRouteTemplate(
   return `${AUTO_GENERATED_ROUTE_HEADER}
 // DO NOT EDIT - changes will be overwritten
 
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 

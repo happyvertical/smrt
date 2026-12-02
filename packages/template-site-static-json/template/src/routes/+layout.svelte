@@ -2,8 +2,8 @@
   import type { LayoutData } from './$types';
   import '../app.css';
   import { Masthead, Footer, Container } from '@happyvertical/smrt-ui';
-  import SiteLocaleProvider from '$lib/i18n/SiteLocaleProvider.svelte';
-  import WeatherHeader from '$lib/components/WeatherHeader.svelte';
+  import SiteLocaleProvider from '#lib/i18n/SiteLocaleProvider.svelte';
+  import WeatherHeader from '#lib/components/WeatherHeader.svelte';
 
   let { children, data }: { children: any; data: LayoutData } = $props();
 

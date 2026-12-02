@@ -10,7 +10,7 @@ import {
 import { ProfileCollection } from '@happyvertical/smrt-profiles';
 import { getDatabase } from '@happyvertical/sql';
 import { error, json, type RequestHandler } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import {
   isLocalDevCharacterRequest,
   resolveDevCharacterPersistenceConfig,

@@ -98,3 +98,40 @@ describe('generated project metadata', () => {
     );
   });
 });
+
+
+describe('SvelteKit 3 scaffold contract', () => {
+  it('declares compatible Kit and adapter versions in the consumer', () => {
+    expect(packageJson.devDependencies['@sveltejs/kit']).toBe('3.4.1');
+    expect(packageJson.devDependencies['@sveltejs/adapter-node']).toBe('^6.0.6');
+  });
+
+  it('ships plugin configuration rather than a rejected legacy config', () => {
+    for (const directory of ['template', 'cookbook-template']) {
+      const root = join(__dirname, '..', directory);
+      expect(existsSync(join(root, 'svelte.config.js'))).toBe(false);
+      const vite = readFileSync(join(root, 'vite.config.ts'), 'utf8');
+      expect(vite).toContain('sveltekit({ adapter: adapter(), preprocess: vitePreprocess() })');
+    }
+  });
+
+  it('provides native subpath imports and the Kit 3 tooling base', () => {
+    const root = join(__dirname, '..', 'template');
+    const metadata = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    expect(metadata.imports['#lib/*']).toBe('./src/lib/*');
+    const config = JSON.parse(readFileSync(join(root, 'tsconfig.json'), 'utf8'));
+    expect(config.extends).toBe('$app/tsconfig');
+    expect(config.include).toContain('src');
+    expect(config.exclude).toContain('src/service-worker');
+  });
+
+  it('keeps the static template on the same Kit 3 baseline', async () => {
+    const root = join(__dirname, '..', '..', 'template-site-static-json');
+    const { default: config } = await import('../../template-site-static-json/template.config.js');
+    expect(config.devDependencies['@sveltejs/kit']).toBe('^3.4.1');
+    expect(config.devDependencies['@sveltejs/adapter-static']).toBe('^4.0.1');
+    expect(config.devDependencies.vite).toBe('^8.3.3');
+    expect(existsSync(join(root, 'template', 'svelte.config.js'))).toBe(false);
+    expect(readFileSync(join(root, 'template', 'vite.config.ts'), 'utf8')).toContain('strict: true');
+  });
+});

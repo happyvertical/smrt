@@ -1,5 +1,5 @@
 // `build/operator.js`, run by `smrt-app-shell <command>` (#5193). Source of the
-// file `svelte.config.js` writes next to the adapter-node output.
+// file `tools/kit-config.ts` writes next to the adapter-node output.
 //
 // Runs ONE operator command on the host and exits: it initialises the shell the
 // way `./embed` does (same environment, same database, listening on nothing),

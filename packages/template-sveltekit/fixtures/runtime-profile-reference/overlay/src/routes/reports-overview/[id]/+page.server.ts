@@ -9,7 +9,7 @@ import {
   type OverviewDefinition,
 } from '@happyvertical/smrt-svelte/overview/server';
 import { error } from '@sveltejs/kit';
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 import type { PageServerLoad } from './$types';
 
 const definition = (reportId: string): OverviewDefinition => ({

@@ -35,20 +35,20 @@ const {
 import { renderAssistantMarkdown } from '@happyvertical/smrt-chat/svelte';
 import { ReportResult } from '@happyvertical/smrt-reports/svelte';
 import { onDestroy, onMount, tick, untrack } from 'svelte';
-import ApprovalCard from '$lib/components/ApprovalCard.svelte';
-import { createLocalizedChanges } from '$lib/ui/changes';
-import type { OwnerProfile } from '$lib/ui/format';
-import { ASSISTANT_STATUS_EVENT } from '$lib/ui/layout';
-import { createLocalizedReports } from '$lib/ui/reports';
-import type { ApprovalView, ChangesState } from '$lib/ui/types';
-import { createLocalizedAssistantClient } from './client';
+import ApprovalCard from '#lib/components/ApprovalCard.svelte';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
+import type { OwnerProfile } from '#lib/ui/format.js';
+import { ASSISTANT_STATUS_EVENT } from '#lib/ui/layout.js';
+import { createLocalizedReports } from '#lib/ui/reports.js';
+import type { ApprovalView, ChangesState } from '#lib/ui/types.js';
+import { createLocalizedAssistantClient } from './client.js';
 import {
   type Action,
   createLocalizedReducer,
   type DockState,
   type Item,
   type StepDefinition,
-} from './reducer';
+} from './reducer.js';
 
 // The assistant's chat column, docked at the right of the page by the layout
 // (smrt-svelte's AppShell `panel`, `panelSide="end"`). `open` is the layout's state: the

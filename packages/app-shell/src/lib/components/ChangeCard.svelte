@@ -15,8 +15,8 @@ import {
   type CardKind,
   createLocalizedChanges,
   type QuickEdit,
-} from '$lib/ui/changes';
-import type { ChangeBlocker, ChangeCardView } from '$lib/ui/types';
+} from '#lib/ui/changes.js';
+import type { ChangeBlocker, ChangeCardView } from '#lib/ui/types.js';
 
 interface Props {
   card: ChangeCardView;

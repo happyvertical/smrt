@@ -1,6 +1,8 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import {
   defaultClientConditions,
   defineConfig,
@@ -34,7 +36,13 @@ const localAliases = localPackages.flatMap(({ variable, name }) => {
 });
 
 export default defineConfig({
-  plugins: [sveltekit()],
+  plugins: [
+    sveltekit({
+      preprocess: vitePreprocess(),
+      adapter: adapter({ fallback: '404.html' }),
+      paths: { base: process.env.BASE_PATH ?? '' },
+    }),
+  ],
   resolve: {
     // ONNX Runtime's own switch for "the WebAssembly is served elsewhere".
     // transformers.js always points it at jsDelivr, so the copies the default

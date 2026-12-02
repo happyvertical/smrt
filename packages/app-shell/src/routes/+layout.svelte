@@ -7,12 +7,12 @@ import { onMount, untrack } from 'svelte';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { M as ShellM } from '../i18n/messages.js';
-import '$lib/ui/ui.css';
-import AssistantPanel from '$lib/assistant/AssistantPanel.svelte';
-import ChangesPill from '$lib/components/ChangesPill.svelte';
-import LimitNotices from '$lib/components/LimitNotices.svelte';
-import { ApiError, isLimitRefusal } from '$lib/ui/api';
-import { createLocalizedChanges } from '$lib/ui/changes';
+import '#lib/ui/ui.css';
+import AssistantPanel from '#lib/assistant/AssistantPanel.svelte';
+import ChangesPill from '#lib/components/ChangesPill.svelte';
+import LimitNotices from '#lib/components/LimitNotices.svelte';
+import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
 import {
   ASSISTANT_OPEN_EVENT,
   assistantOpenKey,
@@ -21,10 +21,10 @@ import {
   readAssistantOpen,
   shellStorageKey,
   writeAssistantOpen,
-} from '$lib/ui/layout';
-import { LiveUpdates } from '$lib/ui/live.svelte';
-import { createLocalizedMenu } from '$lib/ui/menu';
-import { createLocalizedSignOut } from '$lib/ui/sign-out';
+} from '#lib/ui/layout.js';
+import { LiveUpdates } from '#lib/ui/live.svelte.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { createLocalizedSignOut } from '#lib/ui/sign-out.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();

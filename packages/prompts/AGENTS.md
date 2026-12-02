@@ -159,7 +159,5 @@ additionally by locale. `smrt-playbooks` has the generation but not the floor
 - `@happyvertical/smrt-features` — parallel package for feature flags
 
 `./i18n/catalog` is a pure-data inventory of registered interface strings, generated
-with `node scripts/generate-message-catalogs.mjs prompts`. It includes every
-shipped English and Spanish interface message, including lazy components, and
-never imports components. Spanish messages are authored in
-`src/i18n/catalog.es.ts`; regenerate English inventory after changing defaults.
+with `node scripts/generate-message-catalogs.mjs prompts`. It may be empty until
+the package's interface strings are adopted; it never imports components.

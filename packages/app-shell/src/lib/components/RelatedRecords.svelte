@@ -12,9 +12,9 @@ const { cellText, indexReferences, orderRows } = $derived(
   createLocalizedColumns(shellT, shellI18n.locale),
 );
 
-import { createLocalizedColumns } from '$lib/ui/columns';
-import { createLocalizedFields } from '$lib/ui/fields';
-import { createLocalizedMenu } from '$lib/ui/menu';
+import { createLocalizedColumns } from '#lib/ui/columns.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
 import {
   arrangeTabs,
   countLabel,
@@ -24,8 +24,8 @@ import {
   type RelatedData,
   relatedColumns,
   reverseRelations,
-} from '$lib/ui/related';
-import type { Description, RecordRow } from '$lib/ui/types';
+} from '#lib/ui/related.js';
+import type { Description, RecordRow } from '#lib/ui/types.js';
 
 interface Props {
   /** The model of the record being shown. */

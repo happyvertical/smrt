@@ -8,9 +8,9 @@ const { singularLabel } = $derived(
   createLocalizedFields(shellT, shellI18n.locale),
 );
 
-import RecordForm from '$lib/components/RecordForm.svelte';
-import { can } from '$lib/ui/access';
-import { createLocalizedFields } from '$lib/ui/fields';
+import RecordForm from '#lib/components/RecordForm.svelte';
+import { can } from '#lib/ui/access.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

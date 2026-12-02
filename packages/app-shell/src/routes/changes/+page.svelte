@@ -18,16 +18,16 @@ const {
 
 import { Button, toaster } from '@happyvertical/smrt-ui';
 import { tick } from 'svelte';
-import { goto, invalidate, invalidateAll } from '$app/navigation';
-import ChangeCard from '$lib/components/ChangeCard.svelte';
-import ChangeCardExtras from '$lib/components/ChangeCardExtras.svelte';
-import { ApiError, isLimitRefusal } from '$lib/ui/api';
-import { createLocalizedChanges, type QuickEdit } from '$lib/ui/changes';
-import { DEPENDS } from '$lib/ui/events';
+import ChangeCard from '#lib/components/ChangeCard.svelte';
+import ChangeCardExtras from '#lib/components/ChangeCardExtras.svelte';
+import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
+import { createLocalizedChanges, type QuickEdit } from '#lib/ui/changes.js';
+import { DEPENDS } from '#lib/ui/events.js';
 import type {
   ChangeCardView as ChangeCardViewType,
   ChangesState,
-} from '$lib/ui/types';
+} from '#lib/ui/types.js';
+import { goto, invalidate, invalidateAll } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

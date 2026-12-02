@@ -18,49 +18,6 @@ const runtimeConfig = `import { writeFileSync } from 'node:fs';
 writeFileSync(new URL('./runtime-vite-loaded', import.meta.url), 'loaded');
 export default {};`;
 
-for (const name of [
-  'app-shell',
-  'assets',
-  'chat',
-  'commerce',
-  'content',
-  'events',
-  'images',
-  'ingestion',
-  'planner',
-  'projects',
-  'smrt-playground',
-  'smrt-svelte',
-  'smrt-workbench',
-]) {
-  test(`${name} checks CSS without loading runtime Vite config`, async (t) => {
-    const root = mkdtempSync(join(tmpdir(), 'smrt-svelte-typecheck-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const marker = join(root, 'runtime-vite-loaded');
-    writeFileSync(join(root, 'vite.config.mjs'), runtimeConfig);
-    const { default: build } = await import(`../packages/${name}/svelte.config.js`);
-    const { default: check } = await import(`../packages/${name}/svelte.config.typecheck.js`);
-    const input = {
-      attributes: {},
-      content: '.example { color: red; }',
-      filename: join(root, 'Example.svelte'),
-    };
-    const cwd = process.cwd();
-    process.chdir(root);
-    try {
-      const css = await check.preprocess.style(input);
-      assert.match(css.code, /color: red/);
-      assert.equal(existsSync(marker), false);
-      assert.deepEqual(check.compilerOptions, build.compilerOptions);
-      assert.equal(check.kit, build.kit);
-      await build.preprocess.style(input);
-      assert.equal(existsSync(marker), true);
-    } finally {
-      process.chdir(cwd);
-    }
-  });
-}
-
 test('a workspace-scoped Svelte check skips a sibling Vite config', (t) => {
   const packageDir = join(workspace, 'packages/users');
   const stateDir = join(packageDir, '.smrt');

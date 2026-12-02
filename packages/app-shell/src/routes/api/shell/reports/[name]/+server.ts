@@ -1,5 +1,5 @@
-import { runCommand } from '$lib/server/builder';
-import { hostFor } from '$lib/server/host';
+import { runCommand } from '#lib/server/builder.js';
+import { hostFor } from '#lib/server/host.js';
 import {
   callerOf,
   guarded,
@@ -9,10 +9,10 @@ import {
   ownerOf,
   principalOfCaller,
   readJson,
-} from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
-import { reportFailure } from '$lib/server/report-display';
-import { assertStaffReport } from '$lib/server/staff-access';
+} from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
+import { reportFailure } from '#lib/server/report-display.js';
+import { assertStaffReport } from '#lib/server/staff-access.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {

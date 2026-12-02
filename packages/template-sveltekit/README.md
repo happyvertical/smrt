@@ -258,3 +258,5 @@ Cookbook workflow progress adds `step.nameKey` and `noteKey` for its fixed publi
 step names and notes. The assistant resolves these hints against its active
 snapshot; canonical names/notes remain fallbacks, while private model, checkpoint
 and provider-error text stays outside the public progress payload.
+
+Existing applications: follow the [SvelteKit 3 migration guide](../../docs/content/sveltekit-3-migration.md) before upgrading.

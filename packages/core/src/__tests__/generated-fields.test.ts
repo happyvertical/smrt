@@ -1948,7 +1948,7 @@ describe('database-generated fields #4915', () => {
                     Object.assign(new Error(message), { status }),
                 };
               if (specifier.includes('smrt-register')) return {};
-              if (specifier.endsWith('/smrt'))
+              if (specifier.endsWith('/smrt.js'))
                 return {
                   runtime: {
                     getCollection: async () => collection,

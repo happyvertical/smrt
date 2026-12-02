@@ -2,7 +2,7 @@
 import {
   presentPackageDescription,
   presentPackageLabel,
-} from '$lib/i18n/packages.js';
+} from '#lib/i18n/packages.js';
 import type { PlannerDisplayMessage } from '../../lib/i18n/stock.js';
 import { M } from '../../lib/i18n/strings.js';
 import { usePlannerI18n } from '../../lib/i18n/use-planner-i18n.js';
@@ -16,11 +16,11 @@ import {
   exposedModels,
   searchPackages,
   surfaceCount,
-} from '$lib/catalog/index.ts';
-import { humanize } from '$lib/data/format.ts';
-import { motionDuration } from '$lib/motion/tokens.ts';
-import { appHref } from '$lib/planner/app.svelte.ts';
-import { selection } from '$lib/planner/selection.svelte.ts';
+} from '#lib/catalog/index.ts';
+import { humanize } from '#lib/data/format.ts';
+import { motionDuration } from '#lib/motion/tokens.ts';
+import { appHref } from '#lib/planner/app.svelte.ts';
+import { selection } from '#lib/planner/selection.svelte.ts';
 
 let query = $state('');
 let notice = $state<PlannerDisplayMessage>('');

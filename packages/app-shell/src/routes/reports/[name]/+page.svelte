@@ -9,10 +9,10 @@ const { reportApi, reportCell, reportCellHref, reportWords } = $derived(
 );
 
 import { ReportResult } from '@happyvertical/smrt-reports/svelte';
+import { DEPENDS } from '#lib/ui/events.js';
+import { createLocalizedReports } from '#lib/ui/reports.js';
+import { targetPath } from '#lib/ui/target.js';
 import { invalidate } from '$app/navigation';
-import { DEPENDS } from '$lib/ui/events';
-import { createLocalizedReports } from '$lib/ui/reports';
-import { targetPath } from '$lib/ui/target';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

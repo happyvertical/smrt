@@ -122,7 +122,7 @@ SvelteKit rest route:
 ```ts
 // src/routes/api/assistant/[...path]/+server.ts
 import { mountAssistantRoutes } from '@happyvertical/smrt-chat/sveltekit';
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 export const { GET, POST } = mountAssistantRoutes({
   // The only tools the model is offered: these manifest operations.
@@ -346,7 +346,7 @@ is the intended host:
   import { AppShell } from '@happyvertical/smrt-svelte/app';
   import { ShellDockTool } from '@happyvertical/smrt-svelte/workspace';
   import { AssistantDock, createSmrtAssistantTransport } from '@happyvertical/smrt-chat/svelte';
-  import BotIcon from '$lib/BotIcon.svelte'; // optional: `icon` takes a component
+  import BotIcon from '#lib/BotIcon.svelte'; // optional: `icon` takes a component
 
   // `readEndpoint` must be a host-supplied, MEMBER-scoped endpoint — see
   // "Transport" below; it is never the generated ChatThread/ChatMessage

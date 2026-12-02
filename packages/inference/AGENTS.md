@@ -242,23 +242,5 @@ pnpm --filter @happyvertical/smrt-inference build
 ```
 
 `./i18n/catalog` is a pure-data inventory of registered interface strings, generated
-with `node scripts/generate-message-catalogs.mjs inference`. It includes every
-shipped English and Spanish interface message, including lazy components, and
-never imports components. Spanish messages are authored in
-`src/i18n/catalog.es.ts`; regenerate English inventory after changing defaults.
-
-`src/i18n/presentation.ts` renders package diagnostics using private producer
-metadata at display boundaries. Metadata is JSON-invisible; host DTOs and text
-without metadata remain literal, including strings equal to stock messages.
-Request-local translators can render stock responses before serialization.
-Nested binding/key reasons use explicit validator-selected catalog identities;
-caller-supplied reasons and referrer strings stay literal. Only the typed tenant
-reference count contributes a translated reference phrase. Probe/config payloads and unknown upstream text stay unchanged.
-Server engine/ChatGPT helpers and controller sessions accept optional request-local
-translators; omitted translators keep the English protocol defaults. The Svelte
-panels translate known diagnostics using current context, including after mount.
-
-`AUTO_TIER` (`src/tier-request.ts`, exported from the browser-safe root) is the
-canonical `auto` request identity shared by runtime tier selection and the
-Advanced settings code display. Keep that wire value unchanged in every locale;
-translate its explanatory interface copy separately.
+with `node scripts/generate-message-catalogs.mjs inference`. It may be empty until
+the package's interface strings are adopted; it never imports components.

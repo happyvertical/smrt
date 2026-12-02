@@ -79,6 +79,7 @@ it('preserves runtime redirects and action failures across a production SvelteKi
       name: '@fixture/svelte-host',
       version: '1.0.0',
       type: 'module',
+      imports: { '#lib/*': './src/lib/*' },
       exports: {
         '.': { svelte: './Widget.svelte', default: './Widget.svelte' },
       },
@@ -91,6 +92,7 @@ it('preserves runtime redirects and action failures across a production SvelteKi
     JSON.stringify({
       name: '@fixture/production-runtime',
       type: 'module',
+      imports: { '#lib/*': './src/lib/*' },
       private: true,
       dependencies: {
         '@fixture/svelte-host': '1.0.0',
@@ -109,13 +111,10 @@ it('preserves runtime redirects and action failures across a production SvelteKi
     ),
   ).href;
   write(
-    'svelte.config.js',
-    `import adapter from ${JSON.stringify(adapter)}; export default { kit: { adapter: adapter() } };`,
+    'fixture-kit.config.js',
+    `import adapter from ${JSON.stringify(adapter)}; export default { adapter: adapter() };`,
   );
-  write(
-    'tsconfig.json',
-    JSON.stringify({ extends: './.svelte-kit/tsconfig.json' }),
-  );
+  write('tsconfig.json', JSON.stringify({ extends: '$app/tsconfig' }));
   write(
     'src/app.html',
     '<html><head>%sveltekit.head%</head><body>%sveltekit.body%</body></html>',
@@ -172,13 +171,14 @@ export const POST = createLocalMcpCredentialHandler(runtime);
   write(
     'vite.config.ts',
     `
+import kitConfig from './fixture-kit.config.js';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { smrt } from ${JSON.stringify(preset)};
 // Isolate the preset's runtime boundary from unrelated model generation.
 const shared = (await smrt({ packages: [] })).filter(plugin => plugin.name === 'smrt:shared-runtime');
 // These fixture peers are workspace symlinks; registry installs are external
 // by default. Keep their installed behavior without bundling unrelated models.
-export default { ssr: { external: ['@happyvertical/smrt-users', '@happyvertical/smrt-core', '@happyvertical/smrt-config', '@happyvertical/smrt-profiles', '@happyvertical/smrt-tenancy'] }, plugins: [sveltekit(), ...shared] };
+export default { ssr: { external: ['@happyvertical/smrt-users', '@happyvertical/smrt-core', '@happyvertical/smrt-config', '@happyvertical/smrt-profiles', '@happyvertical/smrt-tenancy'] }, plugins: [sveltekit(kitConfig), ...shared] };
 `,
   );
   write(
@@ -228,8 +228,8 @@ try {
       cookie: true,
       action: { type: 'redirect', status: 303, location: '/' },
     },
-    { status: 200, cookie: false, action: { type: 'failure', status: 400 } },
-    { status: 200, cookie: false, action: { type: 'failure', status: 409 } },
+    { status: 400, cookie: false, action: { type: 'failure', status: 400 } },
+    { status: 409, cookie: false, action: { type: 'failure', status: 409 } },
     { status: 303, cookie: true, location: '/' },
   ]);
   const viteCli = resolve(
@@ -295,7 +295,10 @@ console.log(JSON.stringify(results));
     status: 303,
     location: '/',
   });
-  expect(results[2]).toMatchObject({ status: 200, cookie: false });
+  // Kit 3 returns each action failure's HTTP status as well as its JSON status.
+  expect(results[2]).toMatchObject({ status: 400, cookie: false });
+  expect(results[3]).toMatchObject({ status: 403, cookie: false });
+  expect(results[5]).toMatchObject({ status: 409, cookie: false });
   expect(JSON.parse(results[2].body)).toMatchObject({
     type: 'failure',
     status: 400,

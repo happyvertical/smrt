@@ -6,7 +6,7 @@ const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
-import ConnectAi from '$lib/components/ConnectAi.svelte';
+import ConnectAi from '#lib/components/ConnectAi.svelte';
 
 const { data }: { data?: { hosted?: boolean } } = $props();
 </script>

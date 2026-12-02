@@ -27,7 +27,7 @@
  * handler and never calls `process.exit`. The result says which steps failed
  * or timed out; a second call returns the first call's promise.
  *
- * Kept free of SvelteKit and `$lib` imports (the caller passes `drain`), so the
+ * Kept free of SvelteKit and `#lib` imports (the caller passes `drain`), so the
  * package publishes it as `@happyvertical/smrt-app-shell/shutdown`.
  */
 
@@ -39,7 +39,7 @@ export interface DrainResult {
 }
 
 export interface ShutdownOptions {
-  /** `drainShell` of the shell host (`$lib/server/host`). */
+  /** `drainShell` of the shell host (`#lib/server/host`). */
   drain: (timeoutMs: number) => Promise<DrainResult>;
   /**
    * Milliseconds the whole shutdown may take. Default: the
@@ -97,7 +97,7 @@ export interface ShutdownResult {
 
 /** The steps a drain runs: all but `stopAccepting`, which belongs to the listener's owner. */
 export interface DrainOptions {
-  /** `drainShell` of the shell host (`$lib/server/host`). */
+  /** `drainShell` of the shell host (`#lib/server/host`). */
   drain: (timeoutMs: number) => Promise<DrainResult>;
   /** Milliseconds the whole drain may take (same default as `ShutdownOptions`). */
   deadlineMs?: number;

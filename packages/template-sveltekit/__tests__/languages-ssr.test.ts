@@ -1,21 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { withLanguageDocument } from '../template/src/lib/server/i18n.js';
 
 const fakes = vi.hoisted(() => ({
   snapshot: vi.fn(async (options: { locale: string; tenantId: string; db: unknown }) => ({ locale: options.locale, messages: { 'app.nav.settings': `${options.tenantId}:${options.locale}` } })),
   configuration: { defaultLocale: 'en', enabledLocales: ['en', 'es', 'ar'] },
   preferenceReads: vi.fn(),
 }));
-vi.mock('$lib/i18n/catalog', () => ({ applicationCatalog: { packageName: 'app', messages: [] } }));
-vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => { fakes.preferenceReads(); return { getPreferences: async () => fakes.configuration }; } }));
-vi.mock('$lib/server/settings', () => ({ installInferenceOverrides: () => {} }));
+vi.mock('#lib/i18n/catalog.js', () => ({ applicationCatalog: { packageName: 'app', messages: [] } }));
+vi.mock('#lib/server/languages.js', () => ({ languagePreferences: async () => { fakes.preferenceReads(); return { getPreferences: async () => fakes.configuration }; } }));
+vi.mock('#lib/server/settings.js', () => ({ installInferenceOverrides: () => {} }));
 vi.mock('@happyvertical/smrt-svelte/i18n/server', () => ({ buildI18nSnapshot: fakes.snapshot }));
-vi.mock('$lib/server/smrt', () => ({ runtime: {
+vi.mock('#lib/server/smrt.js', () => ({ runtime: {
   init: () => {},
   classOptions: () => ({ db: { type: 'sqlite', url: ':memory:' } }),
   handle: ({ event, resolve }: { event: unknown; resolve: (event: unknown) => unknown }) => resolve(event),
 } }));
-import { load } from '../template/src/routes/+layout.server';
-import { handle } from '../template/src/hooks.server';
+import { load } from '../template/src/routes/+layout.server.js';
+import { handle } from '../template/src/hooks.server.js';
 
 async function request(tenantId: string, language: string) {
   const event = {
@@ -53,4 +55,30 @@ describe('request-local starter SSR', () => {
     expect(fakes.snapshot).not.toHaveBeenCalled();
     expect(fakes.preferenceReads).not.toHaveBeenCalled();
   });
+});
+
+
+it('composes the actual shared document wrapper after host authorization without discarding host resolve options', async () => {
+  fakes.snapshot.mockClear();
+  fakes.preferenceReads.mockClear();
+  const original = { locals: { tenantId: 'untrusted-selected-tenant' } };
+  const authorized = { locals: { tenantId: 'verified-tenant', i18n: { locale: 'ar', messages: {} }, direction: 'rtl' } };
+  const allowHeader = (name: string) => name === 'x-safe';
+  const hostHandle: Handle = ({ resolve }) => resolve(authorized as never, {
+    filterSerializedResponseHeaders: allowHeader,
+    transformPageChunk: ({ html }) => html.replace('%host%', 'authorized'),
+  });
+  const wrapped = withLanguageDocument(hostHandle);
+  const response = await wrapped({ event: original, resolve: async (
+    resolved: unknown,
+    options: { filterSerializedResponseHeaders: unknown; transformPageChunk: (chunk: { html: string; done: boolean }) => string | Promise<string> },
+  ) => {
+    expect(resolved).toBe(authorized);
+    expect(options.filterSerializedResponseHeaders).toBe(allowHeader);
+    return new Response(await options.transformPageChunk({ html: '<html lang="%smrt.locale%" dir="%smrt.direction%">%host%', done: true }));
+  } } as never);
+  expect(await response.text()).toBe('<html lang="ar" dir="rtl">authorized');
+  expect(original.locals).toEqual({ tenantId: 'untrusted-selected-tenant' });
+  expect(fakes.snapshot).not.toHaveBeenCalled();
+  expect(fakes.preferenceReads).not.toHaveBeenCalled();
 });

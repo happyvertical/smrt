@@ -12,10 +12,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
+vi.mock('#lib/server/languages.js', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
 vi.mock('@happyvertical/smrt-svelte/i18n/server', () => ({ buildI18nSnapshot: async ({ locale }: { locale: string }) => ({ locale, messages: {} }) }));
 
-vi.mock('$lib/server/smrt', async (importOriginal) => {
+vi.mock('#lib/server/smrt.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../template/src/lib/server/smrt.js')>();
   // The runtime proxy exposes nonconfigurable storage methods. Delegate through
   // a test facade rather than redefining or initializing application storage.
@@ -72,7 +72,7 @@ describe('template runtime entry', () => {
     expect(typeof hooks.handle).toBe('function');
     // The locale wrapper resolves only after runtime authorization.
     const source = readFileSync(join(process.cwd(), 'template/src/hooks.server.ts'), 'utf8');
-    expect(source).toContain('runtime.handle({');
+    expect(source).toContain('withLanguageDocument(runtime.handle)');
     expect(hooks.init).toBe(runtime.init);
     expect(Object.keys(hooks).sort()).toEqual(['handle', 'init']);
   });

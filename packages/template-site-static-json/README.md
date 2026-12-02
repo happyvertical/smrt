@@ -73,7 +73,7 @@ template/
 ├── .gitignore
 ├── package.json              # Scripts and dependency placeholders
 ├── smrt.config.js            # Site identity, modules, theme
-├── svelte.config.js          # SvelteKit with adapter-static
+├── vite.config.ts            # SvelteKit 3 plugin with adapter-static
 ├── tsconfig.json
 ├── vite.config.ts
 ├── data/                     # JSON data storage directory
