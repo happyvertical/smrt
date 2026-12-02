@@ -51,7 +51,7 @@
     "@happyvertical/sql": "catalog:"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {

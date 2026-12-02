@@ -1,5 +1,5 @@
 /** Compatibility alias: the page and explicit API execute the same strict operations. */
-import { languageOperationFailure, languageOperations } from '$lib/server/languages';
+import { languageOperationFailure, languageOperations } from '#lib/server/languages.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, url, locals }) => {

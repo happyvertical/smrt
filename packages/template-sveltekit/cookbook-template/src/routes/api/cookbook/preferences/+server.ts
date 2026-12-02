@@ -2,7 +2,7 @@ import { PreferenceAccessError } from '@happyvertical/smrt-preferences';
 import { error, json } from '@sveltejs/kit';
 
 import { hasCookbook } from '@happyvertical/smrt-svelte/cookbook/server';
-import { saveCookbookEdits } from '$lib/server/cookbook';
+import { saveCookbookEdits } from '#lib/server/cookbook.js';
 import type { RequestHandler } from './$types';
 
 /**

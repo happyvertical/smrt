@@ -4,10 +4,10 @@
 // back: the page learns only whether one is stored.
 import type { InferenceSettingsOutcome } from '@happyvertical/smrt-inference/server';
 import { error, fail } from '@sveltejs/kit';
-import { shellProfile } from '$lib/server/host';
-import { asOwner, shellInferenceController } from '$lib/server/inference';
-import { hideDeploymentRows } from '$lib/server/inference-hosted-view';
-import { PolicyError } from '$lib/server/owner';
+import { shellProfile } from '#lib/server/host.js';
+import { asOwner, shellInferenceController } from '#lib/server/inference.js';
+import { hideDeploymentRows } from '#lib/server/inference-hosted-view.js';
+import { PolicyError } from '#lib/server/owner.js';
 import type { Actions, PageServerLoad } from './$types';
 
 type Controller = ReturnType<typeof shellInferenceController>;

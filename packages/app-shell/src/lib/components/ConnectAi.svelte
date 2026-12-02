@@ -1,10 +1,10 @@
 <script lang="ts">
 import { ConnectAi } from '@happyvertical/smrt-svelte/connect-ai';
-import { refreshAssistantStatus } from '$lib/ui/layout';
+import { refreshAssistantStatus } from '#lib/ui/layout.js';
 import {
   createShellConnectAiClient,
   type OnboardingInfo,
-} from '$lib/ui/onboarding-client';
+} from '#lib/ui/onboarding-client.js';
 
 interface Props {
   variant?: 'welcome' | 'settings';

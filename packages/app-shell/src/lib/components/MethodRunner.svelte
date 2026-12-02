@@ -1,15 +1,15 @@
 <script lang="ts">
-import { invalidate } from '$app/navigation';
-import { ApiError, runMethodTool } from '$lib/ui/api';
-import { DEPENDS } from '$lib/ui/events';
-import type { FormValues } from '$lib/ui/fields';
+import { ApiError, runMethodTool } from '#lib/ui/api.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import type { FormValues } from '#lib/ui/fields.js';
 import {
   fieldSpec,
   humanize,
   initialValues,
   serializeForm,
-} from '$lib/ui/fields';
-import type { MethodInfo, Target } from '$lib/ui/types';
+} from '#lib/ui/fields.js';
+import type { MethodInfo, Target } from '#lib/ui/types.js';
+import { invalidate } from '$app/navigation';
 import FieldInput from './FieldInput.svelte';
 
 interface Props {

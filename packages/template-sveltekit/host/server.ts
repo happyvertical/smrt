@@ -133,8 +133,9 @@ import {
   registerPermissionDefinitions,
   UserCollection,
 } from '@happyvertical/smrt-users';
-import type { Handle, RequestEvent, ServerLoad } from '@sveltejs/kit';
+import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,

@@ -1,3 +1,5 @@
+import adapter from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -149,7 +151,7 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [smrtPlaygroundVitePlugin({ mode: 'workspace' }), sveltekit()],
+  plugins: [smrtPlaygroundVitePlugin({ mode: 'workspace' }), sveltekit({ preprocess: vitePreprocess(), adapter: adapter({ strict: false }) })],
   server: {
     port: 5560,
     fs: {

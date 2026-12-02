@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
-import type { ChangeCardView } from '$lib/ui/types';
+import type { ChangeCardView } from '#lib/ui/types.js';
 
 // What the assistant adds under a waiting change (#5206): the comment thread
 // (owner's words and the assistant's answer, plain text), the comment box, and

@@ -156,7 +156,7 @@ export async function emitApp(
     json: (body: unknown, init: ResponseInit = {}) =>
       new Response(JSON.stringify(body), init),
   }));
-  vi.doMock('$lib/server/smrt', () => ({
+  vi.doMock('#lib/server/smrt.js', () => ({
     getCollection: undefined,
     getSmrtConfig: undefined,
     runtime: {
@@ -168,7 +168,7 @@ export async function emitApp(
       classOptions: () => ({}),
     },
   }));
-  vi.doMock('$lib/server/smrt-register', () => ({}));
+  vi.doMock('#lib/server/smrt-register.js', () => ({}));
   vi.doMock('@happyvertical/smrt-tenancy', () => import('../../index.js'));
 
   const modules = new Map<string, RouteModule>();
@@ -222,8 +222,8 @@ export async function emitApp(
     },
     dispose() {
       vi.doUnmock('@sveltejs/kit');
-      vi.doUnmock('$lib/server/smrt');
-      vi.doUnmock('$lib/server/smrt-register');
+      vi.doUnmock('#lib/server/smrt.js');
+      vi.doUnmock('#lib/server/smrt-register.js');
       vi.doUnmock('@happyvertical/smrt-tenancy');
       rmSync(projectRoot, { recursive: true, force: true });
     },

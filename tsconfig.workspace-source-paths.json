@@ -922,6 +922,9 @@
       "@happyvertical/smrt-svelte/app/runtime-diagnostics": [
         "./packages/smrt-svelte/src/components/app/runtime-diagnostics-webmcp.ts"
       ],
+      "@happyvertical/smrt-svelte/app/settings-sections": [
+        "./packages/smrt-svelte/src/components/workspace/admin-shell/settings-sections.ts"
+      ],
       "@happyvertical/smrt-svelte/board": [
         "./packages/smrt-svelte/src/components/board/index.ts"
       ],

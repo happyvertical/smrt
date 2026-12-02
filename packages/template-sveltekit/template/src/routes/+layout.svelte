@@ -1,12 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { registerLocaleTool } from '$lib/i18n/locale-tool';
+  import { registerLocaleTool } from '#lib/i18n/locale-tool.js';
   import { page } from '$app/state';
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
   import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
-  import LanguageSwitcher from '$lib/i18n/LanguageSwitcher.svelte';
-  import { signOut } from '$lib/sign-out';
+  import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
+  import { signOut } from '#lib/sign-out.js';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -24,7 +24,7 @@
 
   $effect(() => {
     const dispose = registerLocaleTool(async (location) => {
-      await goto(location, { invalidateAll: true });
+      await goto(location, { refreshAll: true });
     });
     return dispose;
   });

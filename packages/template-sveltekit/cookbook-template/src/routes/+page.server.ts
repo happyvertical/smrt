@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { homePath } from '$lib/server/cookbook';
+import { homePath } from '#lib/server/cookbook.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, parent }) => {

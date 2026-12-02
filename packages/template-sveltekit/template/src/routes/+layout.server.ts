@@ -1,10 +1,10 @@
 import { createSessionLayoutLoad } from '@happyvertical/smrt-app-runtime/sveltekit';
 import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
 import type { ServerLoadEvent } from '@sveltejs/kit';
-import { applicationCatalog } from '$lib/i18n/catalog';
-import { languageCookie, localeDirection, resolveRequestLocale } from '$lib/i18n/locales';
-import { languagePreferences } from '$lib/server/languages';
-import { runtime } from '$lib/server/smrt';
+import { applicationCatalog } from '#lib/i18n/catalog.js';
+import { languageCookie, localeDirection, resolveRequestLocale } from '#lib/i18n/locales.js';
+import { languagePreferences } from '#lib/server/languages.js';
+import { runtime } from '#lib/server/smrt.js';
 
 const sessionLoad = createSessionLayoutLoad();
 

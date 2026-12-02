@@ -2,7 +2,7 @@
  * `POST /mcp`: the one MCP endpoint (Streamable HTTP, stateless). Its catalog
  * is the shell's generated tools (App builder methods, Approval.decide and
  * pending) plus the user app's generated tools, under one policy
- * (`$lib/server/policy`): the owner has all of it; a staff member (#5197) has
+ * (`#lib/server/policy`): the owner has all of it; a staff member (#5197) has
  * only the app's record tools their grants allow, run as their own principal,
  * and no shell or builder tool. Risky calls (`<model>_delete`, risky builder
  * methods) return `pending_approval` and wait for the owner.
@@ -28,11 +28,11 @@ import {
   mountMcpRoute,
   principalFromSessionLocals,
 } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { assistantScope } from '$lib/server/assistant/scope';
-import { errorResponse } from '$lib/server/http';
-import { createShellMcpServer } from '$lib/server/mcp-server';
-import { runtime } from '$lib/server/smrt';
-import { mcpScopeKey, scopeFor } from '$lib/server/target';
+import { assistantScope } from '#lib/server/assistant/scope.js';
+import { errorResponse } from '#lib/server/http.js';
+import { createShellMcpServer } from '#lib/server/mcp-server.js';
+import { runtime } from '#lib/server/smrt.js';
+import { mcpScopeKey, scopeFor } from '#lib/server/target.js';
 import type { RequestHandler } from './$types';
 
 const auth = createHostedMcpResourceAuth({ profile: 'local', runtime });

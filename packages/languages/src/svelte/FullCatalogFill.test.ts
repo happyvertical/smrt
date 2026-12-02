@@ -88,7 +88,9 @@ function scaffoldModule(file: string): Record<string, unknown> {
   new Function('require', 'exports', code)((specifier: string) => {
     if (packages[specifier]) return packages[specifier];
     if (specifier.startsWith('./'))
-      return scaffoldModule(resolve(dirname(file), `${specifier}.ts`));
+      return scaffoldModule(
+        resolve(dirname(file), `${specifier.replace(/\.js$/, '')}.ts`),
+      );
     throw new Error(`Unexpected scaffold catalog dependency ${specifier}`);
   }, exports);
   return exports;

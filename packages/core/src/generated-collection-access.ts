@@ -3,7 +3,7 @@
  *
  * Every generated SvelteKit route that needs collections embeds a short
  * prelude: it imports the generated `smrt-register` module, imports the
- * application's config module (`$lib/server/smrt` by default) as a namespace,
+ * application's config module (`#lib/server/smrt` by default) as a namespace,
  * and destructures `getCollection`/`getSmrtConfig` from
  * {@link createGeneratedCollectionAccess} over that namespace. The
  * application therefore exports only its `runtime`, never the accessors.

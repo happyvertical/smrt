@@ -1,9 +1,9 @@
 <script lang="ts">
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import { postSetting } from '#lib/ui/settings-client.js';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { postSetting } from '$lib/ui/settings-client';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -86,8 +86,7 @@ async function discover(): Promise<void> {
     onSaveTranscripts={(change) => save('saveTranscripts', change)}
     onUsageGroupBy={(by) =>
       goto(`${page.url.pathname}?by=${by.join(',')}`, {
-        keepFocus: true,
-        noScroll: true,
+        reset: false,
         replaceState: true,
       })}
   />

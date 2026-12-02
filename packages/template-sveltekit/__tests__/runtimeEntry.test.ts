@@ -12,10 +12,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
+vi.mock('#lib/server/languages.js', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
 vi.mock('@happyvertical/smrt-svelte/i18n/server', () => ({ buildI18nSnapshot: async ({ locale }: { locale: string }) => ({ locale, messages: {} }) }));
 
-vi.mock('$lib/server/smrt', async (importOriginal) => {
+vi.mock('#lib/server/smrt.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../template/src/lib/server/smrt.js')>();
   // The runtime proxy exposes nonconfigurable storage methods. Delegate through
   // a test facade rather than redefining or initializing application storage.

@@ -1,10 +1,10 @@
 <script lang="ts">
-import ConnectTools from '$lib/components/ConnectTools.svelte';
-import RecipeHelp from '$lib/components/RecipeHelp.svelte';
-import SectionIcons from '$lib/components/SectionIcons.svelte';
-import { appHref } from '$lib/planner/app.svelte.ts';
-import { getSection, recipeModels } from '$lib/recipes/index.ts';
-import { recipeState } from '$lib/recipes/state.svelte.ts';
+import ConnectTools from '#lib/components/ConnectTools.svelte';
+import RecipeHelp from '#lib/components/RecipeHelp.svelte';
+import SectionIcons from '#lib/components/SectionIcons.svelte';
+import { appHref } from '#lib/planner/app.svelte.ts';
+import { getSection, recipeModels } from '#lib/recipes/index.ts';
+import { recipeState } from '#lib/recipes/state.svelte.ts';
 import type { PageProps } from './$types';
 
 // `id` is the section id: a recipe id, or the group id of several recipes.

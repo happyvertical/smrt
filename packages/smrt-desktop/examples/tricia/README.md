@@ -44,7 +44,9 @@ and turns a copy of the shell into an application tree: `workspace:*` and
 `catalog:` ranges become registry ranges, the test tooling is dropped, and
 `@happyvertical/smrt-app-shell` itself is added as a dependency, because the
 shell's server build marks that package external and loads its engine worker
-from it at run time. The tree is built with adapter-node and bundled per target:
+from it at run time. The shell's native `imports` map is preserved unchanged in
+the copied application's manifest so its `#lib` source imports keep resolving.
+The tree is built with adapter-node and bundled per target:
 
 ```sh
 pnpm turbo run build \

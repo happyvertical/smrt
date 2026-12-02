@@ -1,14 +1,14 @@
 <script lang="ts">
 import { ReportResult } from '@happyvertical/smrt-reports/svelte';
-import { invalidate } from '$app/navigation';
-import { DEPENDS } from '$lib/ui/events';
+import { DEPENDS } from '#lib/ui/events.js';
 import {
   reportApi,
   reportCell,
   reportCellHref,
   reportWords,
-} from '$lib/ui/reports';
-import { targetPath } from '$lib/ui/target';
+} from '#lib/ui/reports.js';
+import { targetPath } from '#lib/ui/target.js';
+import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

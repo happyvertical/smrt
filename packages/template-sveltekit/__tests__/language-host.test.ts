@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LanguageSettingsServiceOptions } from '@happyvertical/smrt-languages';
 const fakes = vi.hoisted(() => ({ create: vi.fn(async (_db: unknown, options: LanguageSettingsServiceOptions) => options), authority: vi.fn(async (sessionId: string) => sessionId === 'application-owner') }));
 vi.mock('@happyvertical/smrt-languages', () => ({ LanguageSettingsService: { create: fakes.create } }));
-vi.mock('$lib/i18n/catalog', () => ({ applicationCatalogs: [] }));
-vi.mock('$lib/server/smrt', () => ({ runtime: { classOptions: () => ({ db: { type: 'sqlite', url: ':memory:' } }), hasApplicationPermission: fakes.authority } }));
-vi.mock('$lib/server/settings', () => ({ requireSettingsSession: (locals: { user?: { id: string }; tenantId?: string; permissions?: string[] }) => {
+vi.mock('#lib/i18n/catalog.js', () => ({ applicationCatalogs: [] }));
+vi.mock('#lib/server/smrt.js', () => ({ runtime: { classOptions: () => ({ db: { type: 'sqlite', url: ':memory:' } }), hasApplicationPermission: fakes.authority } }));
+vi.mock('#lib/server/settings.js', () => ({ requireSettingsSession: (locals: { user?: { id: string }; tenantId?: string; permissions?: string[] }) => {
   if (!locals.user?.id || !locals.tenantId) throw Object.assign(new Error('Sign in required'), { status: 401 });
   return { userId: locals.user.id, tenantId: locals.tenantId, can: (key: string) => locals.permissions?.includes(key) };
 } }));

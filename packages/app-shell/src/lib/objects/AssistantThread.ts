@@ -7,7 +7,7 @@ import {
 
 /**
  * One assistant conversation (shell.db). Written only by the assistant's
- * thread store (`$lib/server/assistant/threads`), owner scoped; no generated
+ * thread store (`#lib/server/assistant/threads`), owner scoped; no generated
  * surface.
  */
 @smrt({

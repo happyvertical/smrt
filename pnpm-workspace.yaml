@@ -56,6 +56,8 @@ overrides:
   'undici@>=7.18.0 <7.30.1': 7.30.1
   'undici@>=8.0.0 <8.12.2': 8.12.2
   'nodemailer@<=10.0.5': 10.0.6
+  # Preserve earlier tar remediation and cover GHSA-25mm-r35j-6hgm.
+  # Both CLI extractors use tar8's promise/input API on supported Node26.
   'tar@>=7.0.0 <7.5.21': 8.0.4
   'tar@>=7.5.22 <8.0.0': 8.0.4
   # protobufjs 6.x reaches the graph through the optional, deprecated
@@ -67,6 +69,7 @@ overrides:
   'picomatch@>=2.0.0 <2.3.2': 2.3.2
   'picomatch@>=4.0.0 <4.0.5': 4.0.5
   'esbuild@>=0.17.0 <0.28.1': 0.28.1
+  # GHSA-37g9-w4hg-h9qr subsumes the earlier ws8 advisory range.
   'ws@>=8.0.0 <8.23.0': 8.23.0
   'form-data@>=4.0.0 <4.0.6': 4.0.6
   'devalue@>=5.6.3 <5.8.1': 5.8.1
@@ -80,14 +83,13 @@ overrides:
   # 0.6.0 cleared the earlier advisory but is itself affected by
   # GHSA-7q85-xj36-vmfc (uncontrolled memory allocation); 0.6.1 is the fix.
   'adm-zip@<0.6.1': 0.6.1
-  '@sveltejs/kit@>=2.0.0 <2.57.1': 2.69.1
   'lodash@>=4.0.0 <4.18.0': 4.18.1
   'path-to-regexp@>=8.0.0 <8.4.0': 8.4.2
   'fast-uri@>=3.0.0 <3.1.8': 3.1.8
   'ip-address@<=10.3.0': 10.3.1
   'fast-xml-builder@>=1.0.0 <1.1.7': 1.2.1
   'js-yaml@>=4.0.0 <4.3.2': 4.3.2
-  'svelte@>=5.0.0 <5.54.0': 5.56.4
+  'svelte@>=5.0.0 <5.54.0': 5.57.1
   'brace-expansion@>=4.0.0 <5.0.11': 5.0.11
   'js-yaml@>=3.0.0 <3.15.2': 3.15.2
   # @happyvertical/pdf currently pins pdfjs-dist 6.1.200. The public package
@@ -175,12 +177,9 @@ auditConfig:
   #
   # Previously baselined: GHSA-ch52-4w7c-c8xp (http-cache-semantics) was withdrawn by
   # GitHub on 2026-10-28, so its suppression and record were removed (#4607).
-  # GHSA-3r8g-jcqq-3p5j: SvelteKit remote-function `form` DoS; unreachable (no
-  # remote functions in any package or template). Migration: #5038.
   # GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS via an attacker-chosen glob
   # pattern; no patched release, every tinyglobby pattern is developer-supplied.
   ignoreGhsas:
-    - GHSA-3r8g-jcqq-3p5j
     - GHSA-fc5q-39xc-vjpf
 
 minimumReleaseAgeExclude:

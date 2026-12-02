@@ -5,15 +5,15 @@
  * stale; 404 not waiting.
  */
 
-import { removeChangeCard } from '$lib/server/changes';
+import { removeChangeCard } from '#lib/server/changes.js';
 import {
   guarded,
   ident,
   json,
   ownerOf,
   readOptionalJson,
-} from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+} from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

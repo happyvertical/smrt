@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
   get dev() {
     return mocks.dev;
   },

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installWebMcpPageToolRegistry } from '@happyvertical/smrt-web/webmcp-page-tools';
 import { registerLocaleTool } from '../template/src/lib/i18n/locale-tool';
-vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
+vi.mock('#lib/server/languages.js', () => ({ languagePreferences: async () => ({ getPreferences: async () => ({ defaultLocale: 'en', enabledLocales: ['en', 'es'] }) }) }));
 import { POST } from '../template/src/routes/language/+server';
 let registry: ReturnType<typeof installWebMcpPageToolRegistry>;
 afterEach(() => { registry?.uninstall(); vi.unstubAllGlobals(); });

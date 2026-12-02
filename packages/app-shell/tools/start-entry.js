@@ -1,6 +1,6 @@
 // `build/index.js`, published as `@happyvertical/smrt-app-shell/start` and run
 // by `smrt-app-shell` and `node build` (#5494, #5546). Source of the file
-// `svelte.config.js` writes over adapter-node's entry (which it keeps as
+// `tools/kit-config.ts` writes over adapter-node's entry (which it keeps as
 // `server-start.js`: the listener, `PORT`/`HOST`/`SOCKET_PATH`, socket
 // activation).
 //

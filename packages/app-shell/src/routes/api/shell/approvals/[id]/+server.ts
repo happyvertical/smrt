@@ -9,8 +9,8 @@
  * 404 unknown id, 409 already decided.
  */
 
-import { ApprovalCollection } from '$lib/objects/Approval';
-import { getShellDb } from '$lib/server/host';
+import { ApprovalCollection } from '#lib/objects/Approval.js';
+import { getShellDb } from '#lib/server/host.js';
 import {
   guarded,
   HttpError,
@@ -18,8 +18,8 @@ import {
   json,
   ownerOf,
   readJson,
-} from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+} from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

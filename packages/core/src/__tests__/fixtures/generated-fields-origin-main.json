@@ -21,11 +21,11 @@
         "source/single/index.ts": "df2d5fba1b97faaad6b595b5159e615d06fc61fa401f879d693d881794a61aaa",
         "source/sveltekit/src/lib/server/smrt-register.ts": "f2bc573c66de6f80aa2a31960d85e307c0470ae430ffd71a428c3fabfd8d8ada",
         "source/sveltekit/src/lib/server/smrt.ts": "0ccb2afbd8cc5f2d935fa82bbb52653417890b2e4e225b9fae5c773282f23dbf",
-        "source/sveltekit/src/routes/api/_changes/+server.ts": "22a45e00a0db589afd3f414a0970bed12eb21b877321e6623938c3d796e92069",
-        "source/sveltekit/src/routes/api/_events/+server.ts": "ba1422996b6660e2bbcf23a26c6d647b6763dd03883d958038a82a259f08a3ff",
-        "source/sveltekit/src/routes/api/compat_plain/[id]/+server.ts": "4cb75091649d7ac1ab14645ccba98900e41f5ee259eb3d48d75b9636dacf4375",
-        "source/sveltekit/src/routes/api/compat_plain/+server.ts": "b25405841b8891fce0563a387897a4b02041462ee6a67a190b0a6a42bc6c641c",
-        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "337e56661673a1b7c6b8ee4f0a561e833efa76c9f935644af886a47fbafa9a80"
+        "source/sveltekit/src/routes/api/_changes/+server.ts": "378c50f86eb671e69deb0b8b7e579cc6ca92a5ee8576278c75973ea83c6fd31d",
+        "source/sveltekit/src/routes/api/_events/+server.ts": "e7a9bca464762fa9b2c0430ec6771e4c52e5feb06e44b9512ad631746a9ed3f8",
+        "source/sveltekit/src/routes/api/compat_plain/[id]/+server.ts": "2c9de35e6dec24ed0e313d2d187c473ab656e79253f6162395a7eba5c1d8eb97",
+        "source/sveltekit/src/routes/api/compat_plain/+server.ts": "3f07f6762d1427a6ed32e78e0a2c15bedfe2ce5498bdfee2197ab16115f889da",
+        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "485bc45467cafd507d37373571b361386ce7a379f8e0cf5158662a00a2437cec"
       }
     },
     "sti": {
@@ -52,11 +52,11 @@
         "source/single/index.ts": "9e6534f37ed2291e38f4fa631bdc971779eb6331f13845038feafc56dd1a80c1",
         "source/sveltekit/src/lib/server/smrt-register.ts": "f25b7af11be15449c72773d5047a2eb581977682b950ccae39d2e71d536a0897",
         "source/sveltekit/src/lib/server/smrt.ts": "0ccb2afbd8cc5f2d935fa82bbb52653417890b2e4e225b9fae5c773282f23dbf",
-        "source/sveltekit/src/routes/api/_changes/+server.ts": "57a9ab4685e3fd9a84d5a4ff0f7c417c6c9420412a3d5a7bebc2232e0906440f",
-        "source/sveltekit/src/routes/api/_events/+server.ts": "04f889da8dd439e84162f23dc401184893ef9d21be846af3382083a3ed4b0c4c",
-        "source/sveltekit/src/routes/api/compatroots/[id]/+server.ts": "d154e6e79c85cdb16f2d3cda9fdad4fa003d951d8b04cd68b141f42ad1db14ba",
-        "source/sveltekit/src/routes/api/compatroots/+server.ts": "841def7fd0db65a218440fdcb359c6c09da6b0c889239e3c79c18b1012ea2f59",
-        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "0a089adc466c8a71fd2471beced0939d4601bf955642dbf80d6f70db31e302eb"
+        "source/sveltekit/src/routes/api/_changes/+server.ts": "0b11474613aba1997525ee5edff0716c65f2fbd956485dd8180cf79f0b8d75ac",
+        "source/sveltekit/src/routes/api/_events/+server.ts": "f4e092035d673a1b318a3e5dba190a3da9e134089d0931a1d298bb995d4c4a9b",
+        "source/sveltekit/src/routes/api/compatroots/[id]/+server.ts": "f127c232b1dd3ed00b4f9bc9c2dde733224f511f1ad61c020a0df311e72935b6",
+        "source/sveltekit/src/routes/api/compatroots/+server.ts": "189beb01e22cbe9b4995e1eb3dd9da4bb6c7d6b89c10a9145a8a9a53ba3ab77c",
+        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "4a8d0b262b19ab8d09eec58df970452b4dfdb74fbbf4799c22d2a8a136f29cf8"
       }
     }
   }

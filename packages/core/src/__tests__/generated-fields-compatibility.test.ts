@@ -6,6 +6,8 @@
  * not moved. The digests of the emitted routes were re-baselined by hand for
  * the #5195 route templates against the production sources of
  * 45e9002f44c2e6207b59e6efd8c9f33310462cc2 (see the fixture notes).
+ * Kit 3 route import digests were re-baselined for #5038 after proving that
+ * reversing only #lib/*.js imports recovers every prior digest.
  * No output normalization is applied. Fixture provenance lives beside the JSON.
  */
 import { execFileSync } from 'node:child_process';

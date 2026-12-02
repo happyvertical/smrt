@@ -1,6 +1,6 @@
 import { createLogger } from '@happyvertical/logger';
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 import type { Content } from '../../../../../../content.js';
 import {
   createContentEditorChatThread,

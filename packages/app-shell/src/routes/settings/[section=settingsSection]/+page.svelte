@@ -3,8 +3,8 @@ import {
   ShellSettingsPage,
   type ShellSettingsSection,
 } from '@happyvertical/smrt-svelte/app';
+import { signOut } from '#lib/ui/sign-out.js';
 import { page } from '$app/state';
-import { signOut } from '$lib/ui/sign-out';
 </script>
 
 <svelte:head>

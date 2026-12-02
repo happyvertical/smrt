@@ -337,7 +337,7 @@ describe('git-loader (download + extraction)', () => {
   });
 
   it('rejects a tarball that exceeds the size limit', async () => {
-    let response: Readable;
+    let response: Readable | undefined;
     mockHttpsGet.mockImplementation((_url: string, callback: any) => {
       const req = new EventEmitter() as any;
       req.setTimeout = vi.fn();
@@ -356,7 +356,7 @@ describe('git-loader (download + extraction)', () => {
     await expect(loadGitTemplate('github:user/repo')).rejects.toThrow(
       /size exceeds limit/,
     );
-    expect(response!.destroyed).toBe(true);
+    expect(response?.destroyed).toBe(true);
   });
 
   it('rejects when tar extraction rejects', async () => {

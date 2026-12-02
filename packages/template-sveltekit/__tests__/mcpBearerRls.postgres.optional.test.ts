@@ -44,7 +44,7 @@ import {
   UserCollection,
 } from '@happyvertical/smrt-users';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const baseUrl = process.env.SMRT_TEST_POSTGRES_URL;

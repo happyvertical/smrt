@@ -207,7 +207,7 @@
   "peerDependencies": {
     "@happyvertical/speech": ">=0.102.5",
     "pdfjs-dist": ">=5.0.0",
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "@happyvertical/speech": {

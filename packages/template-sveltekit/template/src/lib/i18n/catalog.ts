@@ -6,7 +6,7 @@ import { messageCatalog as prompts } from '@happyvertical/smrt-prompts/i18n/cata
 import { messageCatalog as languages } from '@happyvertical/smrt-languages/i18n/catalog';
 import { messageCatalog as users } from '@happyvertical/smrt-users/i18n/catalog';
 import { english, spanish } from './messages.catalog';
-import { shellSpanish } from './shell-spanish';
+import { shellSpanish } from './shell-spanish.js';
 
 export const applicationCatalogs = [
   ui,

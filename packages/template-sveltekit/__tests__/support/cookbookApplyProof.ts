@@ -48,9 +48,13 @@ const request = async (path, cookie, body) => {
     headers: cookie ? { cookie, origin, 'content-type': 'application/json' } : {},
     ...(body ? { body: JSON.stringify(body) } : {}),
   }), { getClientAddress: () => '127.0.0.1' });
-  return response.status === 308
-    ? request(new URL(response.headers.get('location'), origin).pathname, cookie)
-    : response;
+  if (response.status === 308) {
+    // Kit 3 canonical redirects can be relative to the requested URL.
+    const target = new URL(response.headers.get('location'), origin + path);
+    assert.equal(target.origin, origin, 'canonical redirect stays same-origin');
+    return request(target.pathname + target.search, cookie, body);
+  }
+  return response;
 };
 assert.equal((await request('/api/_runtime/health')).status, 200);
 // Generated routes authenticate before the exposure gate: an anonymous caller

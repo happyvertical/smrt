@@ -33,7 +33,7 @@
   (provider readiness via `createProviderReadinessProbe`), so the web process
   never imports the CLI. The runtime takes the local writer lease by default,
   the `smrt()` plugin injects the generated registration, and each generated
-  route embeds a prelude that imports `$lib/server/smrt` and resolves
+  route embeds a prelude that imports `#lib/server/smrt` and resolves
   collections through its exported `runtime.getCollection()` (#3416). A legacy
   `getCollection`/`getSmrtConfig` export would take precedence (deprecated,
   honoured for one release): never re-add one, a register import, guard, or
@@ -115,7 +115,7 @@
   page routes. Settings is a section menu: `/settings` lists the sections and
   each is its own page (`/settings/[section=settingsSection]` for the built-in
   Appearance, Account, Layout and Shortcuts, via the `isShellSettingsSection`
-  param matcher; host sections get a static route beside it).
+  param matcher in `src/params.ts` via Kit 3 `defineParams`; host sections get a static route beside it).
 - Inference and Prompts are host sections (`/settings/inference`,
   `/settings/prompts`) mounting `InferenceSettingsPanel` and
   `PromptSettingsPanel`. `consumer.packages` lists their packages (smrt-inference,
@@ -183,8 +183,8 @@
 ## Tests
 
 Tests live in package-level `__tests__/`, never under `template/`. Vitest's
-global setup creates a temporary `.svelte-kit/tsconfig.json` stub and removes it
-afterward; `copyTemplate()` filters the directory as defense in depth.
+global setup creates a temporary `node_modules/$app/tsconfig.json` stub and removes it
+afterward; `copyTemplate()` filters dependencies and build output as defense in depth.
 
 `__tests__/support/` holds reusable, test-only helpers shared by the M5
 runtime-profile proofs:
@@ -216,3 +216,7 @@ of the generated app with its own database, handlers and registrations. Rules
 for the harness, `pnpm test:e2e`, `pnpm test:m5`, the per-part
 `pnpm test:m5:part <id>` CI runs and the artifacts:
 [agents/m5-browser-gate.md](agents/m5-browser-gate.md).
+
+SvelteKit 3 configuration lives in `sveltekit({ adapter, preprocess, ... })` in
+`vite.config.ts`; never ship `svelte.config.js`. Consumers use native `#lib`
+subpath imports with file extensions and extend `$app/tsconfig`.

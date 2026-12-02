@@ -64,7 +64,7 @@ describe('init command', () => {
   it('scaffolds SMRT files for a SvelteKit project', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
 
     await init([], { database: 'sqlite' });
@@ -95,10 +95,93 @@ describe('init command', () => {
     });
   });
 
+  it('prints complete manual Kit 3 setup for a project without native imports', async () => {
+    writePackageJson({
+      name: 'bare-kit3',
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
+    });
+
+    await init([], { database: 'sqlite' });
+
+    const printed = logSpy.mock.calls.map((call) => call[0]).join('\n');
+    for (const instruction of [
+      '@sveltejs/kit ^3.4.1',
+      'Node >=26.0.0',
+      'Svelte >=5.57.1',
+      'TypeScript 6',
+      'Vite >=8.0.12',
+      '@sveltejs/vite-plugin-svelte 7',
+      '"#lib/*": "./src/lib/*"',
+      '"extends": "$app/tsconfig"',
+      'Merge these entries',
+      'preserve existing imports',
+      'compiler options',
+      '#lib/server/smrt.js',
+      'https://github.com/happyvertical/smrt/blob/main/docs/content/sveltekit-3-migration.md',
+    ]) {
+      expect(printed, instruction).toContain(instruction);
+    }
+    const metadata = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf8'),
+    );
+    expect(metadata.imports).toBeUndefined();
+    expect(existsSync(join(tempDir, 'tsconfig.json'))).toBe(false);
+  });
+
+  it('preserves custom consumer config while explaining manual Kit 3 setup', async () => {
+    const imports = {
+      '#lib/server/smrt.js': './src/lib/server/smrt.ts',
+      '#custom/*': './custom/*',
+    };
+    writePackageJson({
+      name: 'custom-kit3',
+      imports,
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
+    });
+    const tsconfig =
+      '{"extends":"./configs/browser.json","compilerOptions":{"strict":false},"include":["custom/**/*.ts"]}\n';
+    const vite =
+      "export default { resolve: { alias: { '#lib': './src/lib' } } };\n";
+    writeFileSync(join(tempDir, 'tsconfig.json'), tsconfig);
+    writeFileSync(join(tempDir, 'vite.config.ts'), vite);
+
+    await init([], { database: 'sqlite' });
+
+    const metadata = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf8'),
+    );
+    expect(metadata.imports).toEqual(imports);
+    expect(metadata.devDependencies['@sveltejs/kit']).toBe('^3.4.1');
+    expect(readFileSync(join(tempDir, 'tsconfig.json'), 'utf8')).toBe(tsconfig);
+    expect(readFileSync(join(tempDir, 'vite.config.ts'), 'utf8')).toBe(vite);
+  });
+
+  it('prints an upgrade requirement for the intentional Kit 2 compatibility-warning fixture', async () => {
+    writePackageJson({
+      name: 'kit2-compatibility-warning',
+      devDependencies: { '@sveltejs/kit': '^2.70.3' },
+    });
+
+    await init([], { database: 'sqlite' });
+
+    const printed = logSpy.mock.calls.map((call) => call[0]).join('\n');
+    expect(printed).toContain(
+      'SvelteKit 2 applications must upgrade to SvelteKit 3',
+    );
+    expect(printed).toContain('@sveltejs/kit ^3.4.1');
+    expect(printed).toContain(
+      'https://github.com/happyvertical/smrt/blob/main/docs/content/sveltekit-3-migration.md',
+    );
+    const metadata = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf8'),
+    );
+    expect(metadata.devDependencies['@sveltejs/kit']).toBe('^2.70.3');
+  });
+
   it('uses the postgres database type and url when requested', async () => {
     writePackageJson({
       name: 'demo',
-      dependencies: { '@sveltejs/kit': '^2.0.0' },
+      dependencies: { '@sveltejs/kit': '^3.4.1' },
     });
 
     await init([], { database: 'postgres' });
@@ -113,7 +196,7 @@ describe('init command', () => {
   it('skips the example object when skipExample is set', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
 
     await init([], { database: 'sqlite', skipExample: true });
@@ -136,7 +219,7 @@ describe('init command', () => {
   it('appends SMRT patterns to an existing gitignore', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
     writeFileSync(join(tempDir, '.gitignore'), 'node_modules\n', 'utf-8');
 
@@ -150,7 +233,7 @@ describe('init command', () => {
   it('does not duplicate gitignore patterns on re-run', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
     writeFileSync(
       join(tempDir, '.gitignore'),
@@ -168,7 +251,7 @@ describe('init command', () => {
   it('skips existing files unless force is passed', async () => {
     writePackageJson({
       name: 'demo',
-      devDependencies: { '@sveltejs/kit': '^2.0.0' },
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
     });
     writeFileSync(join(tempDir, 'smrt.config.ts'), 'EXISTING', 'utf-8');
 
@@ -222,7 +305,7 @@ describe('init command', () => {
     writePackageJson({
       name: 'demo',
       devDependencies: {
-        '@sveltejs/kit': '^2.0.0',
+        '@sveltejs/kit': '^3.4.1',
         '@happyvertical/smrt-core': '^1.0.0',
         '@happyvertical/smrt-cli': '^1.0.0',
       },
@@ -262,7 +345,7 @@ describe('init command', () => {
         '@modelcontextprotocol/server': '^3.0.0',
       },
       devDependencies: {
-        '@sveltejs/kit': '^2.0.0',
+        '@sveltejs/kit': '^3.4.1',
         '@happyvertical/smrt-core': '^1.0.0',
         '@happyvertical/smrt-config': '^1.0.0',
         '@modelcontextprotocol/server': '^3.0.0',
@@ -281,7 +364,7 @@ describe('init command', () => {
       '@modelcontextprotocol/server': '^3.0.0',
     });
     expect(packageJson.devDependencies).toEqual({
-      '@sveltejs/kit': '^2.0.0',
+      '@sveltejs/kit': '^3.4.1',
       '@happyvertical/smrt-cli': '^1.0.0',
     });
     const printed = logSpy.mock.calls.map((c) => c[0]).join('\n');
@@ -297,7 +380,7 @@ describe('init command', () => {
         '@modelcontextprotocol/server': '^3.0.0',
       },
       devDependencies: {
-        '@sveltejs/kit': '^2.0.0',
+        '@sveltejs/kit': '^3.4.1',
         '@happyvertical/smrt-cli': '^1.0.0',
       },
     };
@@ -312,7 +395,7 @@ describe('init command', () => {
   });
 
   it('refreshes agent docs at the project after writing (#4878)', async () => {
-    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^2' } });
+    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^3' } });
     const refresh = vi
       .spyOn(scaffoldAgentDocs, 'refresh')
       .mockResolvedValue({ status: 'written', root: tempDir, warnings: [] });
@@ -326,7 +409,7 @@ describe('init command', () => {
   });
 
   it('a throwing refresh does not fail init', async () => {
-    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^2' } });
+    writePackageJson({ name: 'demo', dependencies: { '@sveltejs/kit': '^3' } });
     vi.spyOn(scaffoldAgentDocs, 'refresh').mockRejectedValue(new Error('boom'));
     const exit = vi.spyOn(process, 'exit');
     await init([], { database: 'sqlite' });
@@ -358,7 +441,7 @@ describe('init src/lib/server/smrt.ts (#3446)', () => {
       join(projectDir, 'package.json'),
       JSON.stringify({
         name: 'demo',
-        devDependencies: { '@sveltejs/kit': '^2.0.0' },
+        devDependencies: { '@sveltejs/kit': '^3.4.1' },
       }),
     );
   });

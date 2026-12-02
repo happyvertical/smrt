@@ -6,11 +6,11 @@ import {
   exposedModels,
   searchPackages,
   surfaceCount,
-} from '$lib/catalog/index.ts';
-import { humanize } from '$lib/data/format.ts';
-import { motionDuration } from '$lib/motion/tokens.ts';
-import { appHref } from '$lib/planner/app.svelte.ts';
-import { selection } from '$lib/planner/selection.svelte.ts';
+} from '#lib/catalog/index.ts';
+import { humanize } from '#lib/data/format.ts';
+import { motionDuration } from '#lib/motion/tokens.ts';
+import { appHref } from '#lib/planner/app.svelte.ts';
+import { selection } from '#lib/planner/selection.svelte.ts';
 
 let query = $state('');
 let notice = $state('');

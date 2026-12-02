@@ -10,8 +10,10 @@ import type { ErrorReporter } from './server.js';
 export interface BrowserErrorReportingOptions extends ErrorReportingOptions {
   /**
    * The public environment the product's bundler exposes (SvelteKit
-   * `$env/dynamic/public`, or `import.meta.env`). The kit has no ambient
-   * browser environment.
+   * `import * as env from '$app/env/public'`, or `import.meta.env`). For Kit 3,
+   * first declare optional public DSN variables using `defineEnvVars` in
+   * `src/env.ts` (`public: true`, `schema: (value) => value`); see the README.
+   * The kit has no ambient browser environment.
    */
   env: ProductEnv;
   /** The binding's `envPrefix`; the variable is `PUBLIC_<envPrefix>GLITCHTIP_DSN`. */

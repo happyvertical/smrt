@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { setLanguagePreference } from '$lib/server/language-preference';
+import { setLanguagePreference } from '#lib/server/language-preference.js';
 
 /** Native POST works before hydration; JSON and remote MCP share the same preference operation. */
 export const POST: RequestHandler = async (event) => {

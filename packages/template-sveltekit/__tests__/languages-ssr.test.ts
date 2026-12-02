@@ -5,11 +5,11 @@ const fakes = vi.hoisted(() => ({
   configuration: { defaultLocale: 'en', enabledLocales: ['en', 'es', 'ar'] },
   preferenceReads: vi.fn(),
 }));
-vi.mock('$lib/i18n/catalog', () => ({ applicationCatalog: { packageName: 'app', messages: [] } }));
-vi.mock('$lib/server/languages', () => ({ languagePreferences: async () => { fakes.preferenceReads(); return { getPreferences: async () => fakes.configuration }; } }));
-vi.mock('$lib/server/settings', () => ({ installInferenceOverrides: () => {} }));
+vi.mock('#lib/i18n/catalog.js', () => ({ applicationCatalog: { packageName: 'app', messages: [] } }));
+vi.mock('#lib/server/languages.js', () => ({ languagePreferences: async () => { fakes.preferenceReads(); return { getPreferences: async () => fakes.configuration }; } }));
+vi.mock('#lib/server/settings.js', () => ({ installInferenceOverrides: () => {} }));
 vi.mock('@happyvertical/smrt-svelte/i18n/server', () => ({ buildI18nSnapshot: fakes.snapshot }));
-vi.mock('$lib/server/smrt', () => ({ runtime: {
+vi.mock('#lib/server/smrt.js', () => ({ runtime: {
   init: () => {},
   classOptions: () => ({ db: { type: 'sqlite', url: ':memory:' } }),
   handle: ({ event, resolve }: { event: unknown; resolve: (event: unknown) => unknown }) => resolve(event),

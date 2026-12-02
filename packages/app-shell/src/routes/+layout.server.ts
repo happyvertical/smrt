@@ -3,16 +3,16 @@ import { redirect } from '@sveltejs/kit';
 import {
   asSettingsOwner,
   assistantSettings,
-} from '$lib/server/agent-cli/service';
-import { shellProfile } from '$lib/server/host';
-import { callerOf } from '$lib/server/http';
-import { readLimitNotices } from '$lib/server/limit-notices';
-import { PolicyError, principalFromLocals } from '$lib/server/owner';
-import { staffDescription } from '$lib/server/staff-access';
-import { DEPENDS } from '$lib/ui/events';
-import { isPluginRequest } from '$lib/ui/layout';
-import { loadChanges, loadDescription } from '$lib/ui/load';
-import { needsWelcome } from '$lib/ui/onboarding-client';
+} from '#lib/server/agent-cli/service.js';
+import { shellProfile } from '#lib/server/host.js';
+import { callerOf } from '#lib/server/http.js';
+import { readLimitNotices } from '#lib/server/limit-notices.js';
+import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
+import { staffDescription } from '#lib/server/staff-access.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { isPluginRequest } from '#lib/ui/layout.js';
+import { loadChanges, loadDescription } from '#lib/ui/load.js';
+import { needsWelcome } from '#lib/ui/onboarding-client.js';
 import type { LayoutServerLoad } from './$types';
 
 /**

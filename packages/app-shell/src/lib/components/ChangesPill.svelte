@@ -1,6 +1,6 @@
 <script lang="ts">
-import { planPill } from '$lib/ui/changes';
-import type { ChangesState } from '$lib/ui/types';
+import { planPill } from '#lib/ui/changes.js';
+import type { ChangesState } from '#lib/ui/types.js';
 
 /** The header's one "N changes waiting" pill; nothing at all when none wait. */
 let {

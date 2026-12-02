@@ -7,9 +7,9 @@
  * this kind of change cannot be edited or `generation` is stale.
  */
 
-import { editChangeCard } from '$lib/server/changes';
-import { guarded, ident, json, ownerOf, readJson } from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+import { editChangeCard } from '#lib/server/changes.js';
+import { guarded, ident, json, ownerOf, readJson } from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const PATCH: RequestHandler = guarded(async (event) => {

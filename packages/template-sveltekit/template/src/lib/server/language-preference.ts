@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { enabledLocale, languageCookie } from '$lib/i18n/locales';
-import { languagePreferences } from './languages';
+import { enabledLocale, languageCookie } from '#lib/i18n/locales.js';
+import { languagePreferences } from './languages.js';
 
 /** The preference belongs to this HTTP client; scope/policy always comes from verified locals. */
 export async function setLanguagePreference(input: unknown, event: Pick<RequestEvent, 'request' | 'url' | 'cookies' | 'locals'>) {

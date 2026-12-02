@@ -1,7 +1,7 @@
 import { createOidcCallbackHandler } from '@happyvertical/smrt-users/sveltekit';
 
-import { cloudSignInOptions } from '$lib/server/cloud-auth';
-import { errorResponse } from '$lib/server/http';
+import { cloudSignInOptions } from '#lib/server/cloud-auth.js';
+import { errorResponse } from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 /**

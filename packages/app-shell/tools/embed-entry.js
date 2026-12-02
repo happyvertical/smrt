@@ -1,5 +1,5 @@
 // `build/embed.js`, published as `@happyvertical/smrt-app-shell/embed` (#5546).
-// Source of the file `svelte.config.js` writes next to the adapter-node output.
+// Source of the file `tools/kit-config.ts` writes next to the adapter-node output.
 //
 // For a host that owns its HTTP listener, its signals and its exit: importing
 // this initialises the shell (the SvelteKit server and the runtime) WITHOUT

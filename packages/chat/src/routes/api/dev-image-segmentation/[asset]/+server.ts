@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { segmentationAssetPath } from '@happyvertical/images/segmentation-assets';
 import { error } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 
 /** Serve prepared, allowlisted model assets locally; never receives a user photo. */
 export async function GET({ params }: { params: { asset: string } }) {

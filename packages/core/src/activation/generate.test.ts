@@ -39,7 +39,12 @@ function workspace() {
     const root = `node_modules/${pkg}`;
     files.write(
       `${root}/package.json`,
-      JSON.stringify({ name: pkg, type: 'module', exports: './index.js' }),
+      JSON.stringify({
+        name: pkg,
+        type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
+        exports: './index.js',
+      }),
     );
     files.write(
       `${root}/index.js`,
@@ -251,6 +256,7 @@ if (Object.keys(graph.models).length !== 0) process.exit(2);
       JSON.stringify({
         name: '@activation/customer',
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
         exports: './index.js',
       }),
     );
@@ -520,7 +526,7 @@ export class ${name} extends SmrtObject { constructor(options?: { metrics?: stri
     ])
       manifest.objects[id].decoratorConfig.api = {
         serializers: {
-          item: { importPath: '$lib/server/serialize.js', exportName: 'item' },
+          item: { importPath: '#lib/server/serialize.js', exportName: 'item' },
         },
       };
     const generated = generateActivationRegistration(manifest, {
@@ -545,8 +551,8 @@ export class ${name} extends SmrtObject { constructor(options?: { metrics?: stri
       files.path('src/routes/api/fixture_customer/[id]/+server.ts'),
       'utf8',
     );
-    expect(route).toContain("await import('$lib/server/serialize.js')");
-    expect(route).not.toContain("from '$lib/server/serialize.js'");
+    expect(route).toContain("await import('#lib/server/serialize.js')");
+    expect(route).not.toContain("from '#lib/server/serialize.js'");
   });
 
   it('the public preset coordinates producer and consumer lazy registration on a clean host', async () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
+import { DEPENDS } from '#lib/ui/events.js';
 import { invalidate } from '$app/navigation';
-import { DEPENDS } from '$lib/ui/events';
 
 /** What a cap or limit refused lately (#5198), as the layout loaded it. */
 interface Notice {

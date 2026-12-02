@@ -1,15 +1,15 @@
 import { reportCsv } from '@happyvertical/smrt-reports/display';
-import { hostFor } from '$lib/server/host';
+import { hostFor } from '#lib/server/host.js';
 import {
   callerOf,
   guarded,
   HttpError,
   ident,
   principalOfCaller,
-} from '$lib/server/http';
-import { reportFailure } from '$lib/server/report-display';
-import { assertStaffReport } from '$lib/server/staff-access';
-import { reportCell } from '$lib/ui/reports';
+} from '#lib/server/http.js';
+import { reportFailure } from '#lib/server/report-display.js';
+import { assertStaffReport } from '#lib/server/staff-access.js';
+import { reportCell } from '#lib/ui/reports.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {

@@ -47,7 +47,7 @@ describe('application shell', () => {
   it('wires the account menu, sign-out, phone tab bar and chrome-free setup', () => {
     expect(layout).toContain('user={data.session.user}');
     expect(layout).toContain('onSignOut={signOut}');
-    expect(layout).toContain("import { signOut } from '$lib/sign-out'");
+    expect(layout).toContain("import { signOut } from '#lib/sign-out.js'");
     expect(layout).toContain('phoneTabBar');
     expect(layout).toContain("chrome={!page.route.id?.startsWith('/setup')}");
     expect(layout).not.toContain('TODO(');
@@ -79,7 +79,7 @@ describe('application shell', () => {
     const section = read('settings/[section=settingsSection]/+page.svelte');
     expect(section).toContain('<ShellSettingsPage');
     expect(section).toContain('section={page.params.section');
-    expect(read('../params/settingsSection.ts')).toContain(
+    expect(read('../params.ts')).toContain(
       'isShellSettingsSection',
     );
   });

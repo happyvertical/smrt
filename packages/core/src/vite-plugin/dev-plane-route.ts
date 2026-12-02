@@ -82,7 +82,7 @@ function generateDevPlaneRouteTemplate(
 // and MCP (POST /_dev/mcp) against this app's live registry and database.
 // Requires SMRT_DEV_MCP_TOKEN; every request must present it as a bearer
 // token from loopback. Never mounted in production builds.
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createDevPlane, type DevPlane } from '@happyvertical/smrt-dev-mcp/dev-plane';

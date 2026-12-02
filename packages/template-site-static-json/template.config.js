@@ -35,13 +35,13 @@ export default {
 
   devDependencies: {
     '@happyvertical/praeco': '^0.2.398',
-    '@sveltejs/adapter-static': '^3.0.10',
-    '@sveltejs/kit': '^2.55.0',
-    '@sveltejs/vite-plugin-svelte': '^6.2.4',
-    svelte: '^5.18.0',
+    '@sveltejs/adapter-static': '^4.0.1',
+    '@sveltejs/kit': '^3.4.1',
+    '@sveltejs/vite-plugin-svelte': '^7.3.0',
+    svelte: '^5.57.1',
     'svelte-check': '^4.7.6',
     typescript: '6.0.3',
-    vite: '^7.3.1',
+    vite: '^8.3.3',
     tsx: '^4.0.0',
   },
 

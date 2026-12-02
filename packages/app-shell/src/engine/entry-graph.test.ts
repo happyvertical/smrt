@@ -63,7 +63,7 @@ function inspectGraph(
         continue;
       }
       if (
-        /^(svelte(?:\/|$)|@sveltejs\/|\$lib(?:\/|$)|\$app(?:\/|$)|@happyvertical\/smrt-svelte(?:\/|$)|@happyvertical\/[^/]+\/svelte(?:\/|$))/.test(
+        /^(svelte(?:\/|$)|@sveltejs\/|#lib(?:\/|$)|\$app(?:\/|$)|@happyvertical\/smrt-svelte(?:\/|$)|@happyvertical\/[^/]+\/svelte(?:\/|$))/.test(
           specifier,
         ) ||
         /\.svelte(?:\?|$)/.test(specifier)

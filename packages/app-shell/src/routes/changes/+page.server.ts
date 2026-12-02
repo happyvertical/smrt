@@ -1,6 +1,6 @@
-import { loadError, ownerOf } from '$lib/server/http';
-import { DEPENDS } from '$lib/ui/events';
-import { needOwner } from '$lib/ui/load';
+import { loadError, ownerOf } from '#lib/server/http.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { needOwner } from '#lib/ui/load.js';
 import type { PageServerLoad } from './$types';
 
 /** The changes themselves come from the layout (one source for the count). */

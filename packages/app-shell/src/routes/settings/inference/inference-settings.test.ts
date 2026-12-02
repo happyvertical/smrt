@@ -18,17 +18,20 @@ vi.mock('@happyvertical/ai', () => ({ getAI }));
 import {
   assistantStatus,
   resolveAssistantOptions,
-} from '$lib/server/assistant/config';
+} from '#lib/server/assistant/config.js';
 import {
   createAiModelFactory,
   isTrackedAssistantModel,
-} from '$lib/server/assistant/model';
-import { installShellInference, shellInference } from '$lib/server/inference';
+} from '#lib/server/assistant/model.js';
+import {
+  installShellInference,
+  shellInference,
+} from '#lib/server/inference.js';
 import {
   openShell,
   type ShellHarness,
   TEST_MASTER_KEY,
-} from '$lib/server/test-support';
+} from '#lib/server/test-support.js';
 import { actions, load } from './+page.server';
 
 const API_KEY = 'sk-test-shell-roundtrip-0123456789';
