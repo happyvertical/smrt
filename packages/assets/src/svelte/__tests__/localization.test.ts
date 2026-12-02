@@ -454,3 +454,43 @@ it.each([
   if (count === 0) expect(target.textContent).toBe('');
   else expect(target.textContent).toContain('2 recursos seleccionados');
 });
+
+it('exports every reachable code-owned generated field label and declared help with exact concrete case', () => {
+  const expected: Record<string, { labels: number; descriptions: number }> = {
+    analytics: { labels: 57, descriptions: 22 },
+    assets: { labels: 28, descriptions: 26 },
+    events: { labels: 41, descriptions: 21 },
+    images: { labels: 3, descriptions: 0 },
+    projects: { labels: 194, descriptions: 26 },
+    social: { labels: 52, descriptions: 22 },
+    support: { labels: 228, descriptions: 15 },
+    video: { labels: 100, descriptions: 29 },
+  };
+  for (const catalog of catalogs) {
+    const pkg = catalog.packageName.replace('@happyvertical/smrt-', '');
+    if (!expected[pkg]) continue;
+    for (const locale of ['en', 'es']) {
+      const fields = catalog.messages.filter(
+        (m) => m.locale === locale && m.key.startsWith(`${pkg}.fields.`),
+      );
+      expect(fields.filter((m) => m.key.endsWith('.label'))).toHaveLength(
+        expected[pkg].labels,
+      );
+      expect(fields.filter((m) => m.key.endsWith('.description'))).toHaveLength(
+        expected[pkg].descriptions,
+      );
+      for (const field of fields)
+        expect(field.key).toMatch(
+          /^[a-z_]+\.fields\.[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9_]*\.(label|description)$/,
+        );
+    }
+  }
+  const es = messages('es');
+  expect(es['assets.fields.Asset.accessMode.label']).toBe('Modo de acceso');
+  expect(es['images.fields.Image.alt.label']).toBe('Texto alternativo');
+  expect(es['video.fields.VideoShot.scriptText.label']).toBe('Texto del guion');
+  expect(es['social.fields.SocialPost.scheduledAt.description']).toContain(
+    'un paso independiente que debe ejecutar tu aplicación',
+  );
+  expect(es['support.fields.SupportCase.subject.label']).toBe('Asunto');
+});

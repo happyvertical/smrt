@@ -230,3 +230,5 @@ The pure `@happyvertical/smrt-assets/i18n/catalog` export provides `messageCatal
 Date-bearing components use the active locale and accept a `timeZone` display override, defaulting to UTC for stable server/client output. Wire dates and monetary minor units are unchanged.
 
 Package localization checks: `pnpm --filter @happyvertical/smrt-assets test:localization` covers all ten media/support package catalogs and their representative live components. `pnpm --filter @happyvertical/smrt-assets test:e2e:localization` verifies separate SSR snapshots, hydration, mounted switching, and expanded Spanish RTL controls in Chromium.
+
+The catalog also exports pure `fieldEnglishMessages` and `fieldSpanishMessages` for code-owned generated model labels and declared help. Keys use the owning npm identity and exact concrete class/field case (`assets.fields.ClassName.fieldName.label` and `.description`). This display metadata does not change model values, schema defaults, or stored content; explicit/custom presentation keys retain priority in the generated-field renderer.
