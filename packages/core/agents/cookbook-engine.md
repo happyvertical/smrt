@@ -207,3 +207,14 @@ custom/imported/same-English/null-reset/undo controls and unchanged legacy
 unkeyed behavior. This is pure catalog/navigation projection: SQL, transactions,
 authority and external-service tests are N/A; rendering/locale-switch tests
 belong to the consuming catalog and shell.
+
+Receipt formatting validates the complete hint before invoking a translator.
+Recognized stock template keys carry a core-owned required-variable contract:
+names/labels/model/field/color/settings values are strings and import counts
+are finite numbers. Missing, partial, wrong-type or malformed variables, unknown
+keys and translator failures retain the complete canonical summary. A malformed
+later part cannot produce a partially translated receipt. Extra scalar variables
+remain compatible; template-free fixed messages require none. User values are
+never interpreted by matching their text. Receipt regressions cover absent and
+empty maps, partial multi-variable parts, count types, multipart atomic fallback,
+valid stock templates, user copy equal to stock copy and callback exceptions.

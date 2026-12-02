@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createCookbookEngine, formatCommandReceipt } from '../index.js';
 
 const engine = () =>
@@ -118,5 +118,202 @@ describe('receipt presentation provenance', () => {
     expect(settings.receipt.summaryPresentation?.parts[0].key).toBe(
       'cookbook.receipts.settings.taxRounding.document',
     );
+  });
+  it('retains the complete canonical summary when known templates lack required variables', () => {
+    const translate = vi.fn(() => 'must not translate');
+    for (const variables of [
+      undefined,
+      {},
+      { unrelated: 'value' },
+      { name: 12 },
+    ]) {
+      const receipt = {
+        summary: 'Named the app Original.',
+        summaryPresentation: {
+          parts: [
+            {
+              key: 'cookbook.receipts.named',
+              fallback: 'Named the app Original.',
+              ...(variables === undefined ? {} : { variables }),
+            },
+          ],
+        },
+      };
+      expect(formatCommandReceipt(receipt, translate)).toBe(receipt.summary);
+    }
+    for (const variables of [
+      undefined,
+      {},
+      { model: 'Invoice' },
+      { field: 'name' },
+      { model: 'Invoice', field: 12 },
+    ]) {
+      const receipt = {
+        summary: 'Updated Invoice name.',
+        summaryPresentation: {
+          parts: [
+            {
+              key: 'cookbook.receipts.set_policy',
+              fallback: 'Updated Invoice name.',
+              ...(variables === undefined ? {} : { variables }),
+            },
+          ],
+        },
+      };
+      expect(formatCommandReceipt(receipt, translate)).toBe(receipt.summary);
+    }
+    for (const variables of [
+      undefined,
+      {},
+      { count: '1' },
+      { count: Number.NaN },
+      { count: Number.POSITIVE_INFINITY },
+    ]) {
+      const receipt = {
+        summary: 'Imported 1 recipe.',
+        summaryPresentation: {
+          parts: [
+            {
+              key: 'cookbook.receipts.import_recipe',
+              fallback: 'Imported 1 recipe.',
+              ...(variables === undefined ? {} : { variables }),
+            },
+          ],
+        },
+      };
+      expect(formatCommandReceipt(receipt, translate)).toBe(receipt.summary);
+    }
+    expect(translate).not.toHaveBeenCalled();
+  });
+  it('validates all multipart hints before translation and rejects unknown templates', () => {
+    const translate = vi.fn(() => 'translated');
+    const receipt = {
+      summary: 'Added Customers. Updated Invoice name.',
+      summaryPresentation: {
+        parts: [
+          {
+            key: 'cookbook.receipts.added',
+            fallback: 'Added Customers.',
+            variables: { names: 'Customers' },
+          },
+          {
+            key: 'cookbook.receipts.set_policy',
+            fallback: 'Updated Invoice name.',
+            variables: { model: 'Invoice' },
+          },
+        ],
+      },
+    };
+    expect(formatCommandReceipt(receipt, translate)).toBe(receipt.summary);
+    expect(
+      formatCommandReceipt(
+        {
+          summary: 'User literal.',
+          summaryPresentation: {
+            parts: [
+              {
+                key: 'cookbook.receipts.future',
+                fallback: 'User literal.',
+                variables: { name: 'User literal.' },
+              },
+            ],
+          },
+        },
+        translate,
+      ),
+    ).toBe('User literal.');
+    expect(translate).not.toHaveBeenCalled();
+  });
+  it('preserves user values equal to stock copy and safely falls back when a public translator throws', () => {
+    const receipt = {
+      summary: 'Named the app Hidden..',
+      summaryPresentation: {
+        parts: [
+          {
+            key: 'cookbook.receipts.named',
+            fallback: 'Named the app Hidden..',
+            variables: { name: 'Hidden.' },
+          },
+        ],
+      },
+    };
+    const canonical = JSON.stringify(receipt);
+    expect(
+      formatCommandReceipt(
+        receipt,
+        (_key, variables) => `Nombre: ${variables?.name}`,
+      ),
+    ).toBe('Nombre: Hidden.');
+    expect(
+      formatCommandReceipt(receipt, () => {
+        throw new Error('catalog failed');
+      }),
+    ).toBe(receipt.summary);
+    expect(JSON.stringify(receipt)).toBe(canonical);
+  });
+  it('accepts the complete owned template variable contract, including variable-free templates', () => {
+    const contracts: [string, Record<string, string | number> | undefined][] = [
+      ['named', { name: 'Literal' }],
+      ['set_policy', { model: 'Invoice', field: 'name' }],
+      ['rename_section', { label: 'More' }],
+      ['rename_item', { label: 'Customer' }],
+      ['apply_cookbook', { name: 'Bakery' }],
+      ['add_cookbook', { name: 'Bakery' }],
+      ['import_recipe', { count: 1 }],
+      ['import_cookbook', { count: 2 }],
+      ['theme.brand', { color: '#abcdef' }],
+      ['theme.preset', { name: 'smrt' }],
+      ...['added', 'removed', 'kept'].map(
+        (key) =>
+          [key, { names: 'Customer' }] as [string, Record<string, string>],
+      ),
+      ...['currency', 'taxRate', 'paymentTerms'].map(
+        (key) =>
+          [`settings.${key}`, { value: 'literal' }] as [
+            string,
+            Record<string, string>,
+          ],
+      ),
+      ...[
+        'specs',
+        'details',
+        'entry_restored',
+        'hide',
+        'show',
+        'reset_theme',
+        'undo',
+        'theme.scheme.light',
+        'theme.scheme.dark',
+        'settings.taxRounding.line',
+        'settings.taxRounding.document',
+        'settings.pricesIncludeTax.included',
+        'settings.pricesIncludeTax.excluded',
+      ].map((key) => [key, undefined] as [string, undefined]),
+    ];
+    for (const [key, variables] of contracts) {
+      const translate = vi.fn(() => 'translated');
+      expect(
+        formatCommandReceipt(
+          {
+            summary: 'canonical',
+            summaryPresentation: {
+              parts: [
+                {
+                  key: `cookbook.receipts.${key}`,
+                  fallback: 'canonical',
+                  ...(variables ? { variables } : {}),
+                },
+              ],
+            },
+          },
+          translate,
+        ),
+        key,
+      ).toBe('translated');
+      expect(translate).toHaveBeenCalledExactlyOnceWith(
+        `cookbook.receipts.${key}`,
+        variables,
+      );
+    }
   });
 });
