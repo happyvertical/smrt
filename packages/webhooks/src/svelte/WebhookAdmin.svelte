@@ -105,7 +105,7 @@ async function submit() {
         <caption>{t(L["webhooks.ui.recent_webhook_deliveries"])}</caption>
         <thead data-smrt-part="header"><tr><th scope="col">{t(L["webhooks.ui.delivery"])}</th><th scope="col">{t(L["webhooks.ui.status"])}</th><th scope="col">{t(L["webhooks.ui.attempts"])}</th><th scope="col">{t(L["webhooks.ui.response"])}</th><th scope="col">{t(L["webhooks.ui.actions"])}</th></tr></thead>
         <tbody data-smrt-part="body">{#each deliveries as delivery (delivery.id)}
-          <tr><td>{delivery.id}</td><td>{enumLabel(t, delivery.status)}</td><td>{delivery.attempts.toLocaleString(i18n.locale)}</td><td>{delivery.responseStatus ?? '—'}</td><td>
+          <tr><td>{delivery.id}</td><td>{enumLabel(t, delivery.status, true)}</td><td>{delivery.attempts.toLocaleString(i18n.locale)}</td><td>{delivery.responseStatus ?? '—'}</td><td>
             {#if delivery.status === 'failed'}<Button disabled={busy} onclick={() => action(() => onReplay(delivery.id))}>{t(L["webhooks.ui.retry_delivery"])}</Button>{/if}
           </td></tr>
         {:else}<tr><td colspan="5">{t(L["webhooks.ui.no_deliveries_yet"])}</td></tr>{/each}</tbody>

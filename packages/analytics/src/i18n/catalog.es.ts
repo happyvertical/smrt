@@ -2,6 +2,11 @@ import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Exact Spanish defaults; user content and protocol identifiers remain unchanged. */
 export const spanishMessages: readonly ApplicationMessage[] = [
   {
+    key: 'analytics.ui.unique_visitors',
+    locale: 'es',
+    template: 'visitantes únicos',
+  },
+  {
     key: 'analytics.analytics_summary.empty',
     locale: 'es',
     template: 'Todavía no hay datos de analítica disponibles.',

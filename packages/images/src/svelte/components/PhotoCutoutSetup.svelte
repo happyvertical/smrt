@@ -26,6 +26,8 @@ interface PersistedSetup {
   savedAt: string;
 }
 interface Props {
+  /** Time zone for saved/loaded display timestamps; defaults to UTC. */
+  timeZone?: string;
   /** @deprecated Mouth landmarks now run locally; retained for caller compatibility. */
   endpoint?: string;
   segmentationAssets?: string;
@@ -51,6 +53,7 @@ interface Head {
 }
 type Stage = 'outline' | 'mouth-landmarks';
 let {
+  timeZone = 'UTC',
   segmentationAssets = '/api/dev-image-segmentation',
   speechPreview,
   saveSetup,
@@ -64,17 +67,24 @@ let failed = $state<Stage | null>(null);
 let ready = $state(false);
 let open = $state(false);
 let elapsed = $state(0);
+let messageSource = $state<'owned' | 'raw'>('owned');
 let messageVars = $state<Record<string, string>>({});
 function setMessage(key: string, vars: Record<string, string> = {}) {
+  messageSource = 'owned';
   message = key;
   messageVars = vars;
+}
+function setRawMessage(value: string) {
+  messageSource = 'raw';
+  message = value;
+  messageVars = {};
 }
 const displayVars = $derived({
   ...messageVars,
   error: photoErrorText(t, messageVars.error ?? ''),
   time: messageVars.time
     ? new Date(messageVars.time).toLocaleTimeString(i18n.locale, {
-        timeZone: 'UTC',
+        timeZone,
       })
     : '',
 });
@@ -118,7 +128,7 @@ function stopSpeech(announce = true) {
   open = false;
   mounted?.setMouthOpen(0);
   neutralExpression();
-  if (announce && active) message = L['images.ui.speech_stopped'];
+  if (announce && active) setMessage(L['images.ui.speech_stopped']);
 }
 function destroyPreview() {
   stopSpeech(false);
@@ -142,10 +152,11 @@ function select(files: File[]) {
     !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
     file.size > 8 * 1024 * 1024
   ) {
-    message =
+    setMessage(
       L[
         'images.ui.choose_a_png_jpeg_or_webp_below_8_mb_your_previous_photo_is_still_selected'
-      ];
+      ],
+    );
     return;
   }
   invalidate();
@@ -155,10 +166,11 @@ function select(files: File[]) {
   source = { file, url: URL.createObjectURL(file) };
   head = null;
   failed = null;
-  message =
+  setMessage(
     L[
       'images.ui.photo_is_local_isolate_head_to_remove_its_background_on_this_device'
-    ];
+    ],
+  );
 }
 const read = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -216,10 +228,11 @@ async function run(stage: Stage) {
   timer = setInterval(() => {
     elapsed = Math.floor((Date.now() - started) / 1000);
   }, 1000);
-  message =
+  setMessage(
     stage === 'outline'
       ? L['images.ui.isolating_head_on_a_transparent_background']
-      : L['images.ui.locating_mouth_and_chin_on_the_transparent_head'];
+      : L['images.ui.locating_mouth_and_chin_on_the_transparent_head'],
+  );
   try {
     if (stage === 'outline') {
       const image = await imageAt(selected.url);
@@ -229,20 +242,22 @@ async function run(stage: Stage) {
         signal: controller.signal,
         onProgress: (stage) => {
           if (generation === token)
-            message =
+            setMessage(
               stage === 'loading'
                 ? L['images.ui.loading_local_head_isolation']
-                : L['images.ui.isolating_original_photo_pixels_on_this_device'];
+                : L['images.ui.isolating_original_photo_pixels_on_this_device'],
+            );
         },
       });
       if (generation !== token) return;
       if (head) URL.revokeObjectURL(head.url);
       destroyPreview();
       head = { ...next, url: URL.createObjectURL(next.file) };
-      message =
+      setMessage(
         L[
           'images.ui.review_the_transparent_head_continue_when_the_silhouette_looks_right'
-        ];
+        ],
+      );
     } else if (isolated) {
       const image = await imageAt(isolated.url);
       controller.signal.throwIfAborted();
@@ -251,10 +266,11 @@ async function run(stage: Stage) {
         signal: controller.signal,
         onProgress: (progress) => {
           if (generation === token)
-            message =
+            setMessage(
               progress === 'loading'
                 ? L['images.ui.loading_local_face_landmarks']
-                : L['images.ui.locating_lips_and_chin_on_this_device'];
+                : L['images.ui.locating_lips_and_chin_on_this_device'],
+            );
         },
       });
       if (generation !== token) return;
@@ -266,10 +282,11 @@ async function run(stage: Stage) {
         assetId: 'source',
       });
       mountPreview(rig, isolated.file, token);
-      message =
+      setMessage(
         L[
           'images.ui.character_ready_open_the_mouth_to_inspect_the_horizontal_split_and_vertical_gap'
-        ];
+        ],
+      );
     }
   } catch (error) {
     if (generation !== token) return;
@@ -292,12 +309,13 @@ function cancel() {
   const stage = busy;
   invalidate();
   failed = null;
-  message =
+  setMessage(
     stage === 'mouth-landmarks'
       ? L[
           'images.ui.mouth_segmentation_cancelled_your_transparent_head_is_preserved'
         ]
-      : L['images.ui.head_isolation_cancelled_your_photo_is_still_selected'];
+      : L['images.ui.head_isolation_cancelled_your_photo_is_still_selected'],
+  );
 }
 function toggleMouth() {
   open = !open;
@@ -334,7 +352,7 @@ async function loadCharacter() {
     const saved = await loadSetup();
     if (generation !== token) return;
     if (!saved) {
-      message = L['images.ui.no_saved_character_setup_is_available_yet'];
+      setMessage(L['images.ui.no_saved_character_setup_is_available_yet']);
       return;
     }
     invalidate();
@@ -359,7 +377,7 @@ async function playSpeech() {
   speaking = true;
   speechStarted = false;
   open = false;
-  message = L['images.ui.preparing_speech'];
+  setMessage(L['images.ui.preparing_speech']);
   const current = () =>
     speechRequest === controller &&
     !controller.signal.aborted &&
@@ -370,7 +388,7 @@ async function playSpeech() {
       onStart: () => {
         if (current()) {
           speechStarted = true;
-          message = L['images.ui.speaking'];
+          setMessage(L['images.ui.speaking']);
         }
       },
       onLevel: (level) => {
@@ -389,13 +407,12 @@ async function playSpeech() {
         }
       },
     });
-    if (current()) message = L['images.ui.speech_complete'];
+    if (current()) setMessage(L['images.ui.speech_complete']);
   } catch (cause) {
-    if (current())
-      message =
-        cause instanceof Error
-          ? cause.message
-          : L['images.ui.speech_preview_failed'];
+    if (current()) {
+      if (cause instanceof Error) setRawMessage(cause.message);
+      else setMessage(L['images.ui.speech_preview_failed']);
+    }
   } finally {
     if (speechRequest === controller) {
       speechRequest = null;
@@ -417,7 +434,7 @@ async function playSpeech() {
     <li class:smrt-photo-cutout-setup__current={head !== null && !ready} class:smrt-photo-cutout-setup__complete={ready} aria-current={head !== null && !ready ? 'step' : undefined} data-smrt-part="item">{t(M['images.photo_cutout_setup.step_mouth'])}</li>
     <li class:smrt-photo-cutout-setup__current={ready} aria-current={ready ? 'step' : undefined} data-smrt-part="item">{t(M['images.photo_cutout_setup.step_save'])}</li>
   </ol>
-  <p class:smrt-photo-cutout-setup__error={failed !== null} class:smrt-photo-cutout-setup__success={ready} role={failed ? 'alert' : undefined} aria-live={failed ? 'assertive' : 'polite'} data-smrt-part="status">{t(message, displayVars)}{#if busy} ({new Intl.NumberFormat(i18n.locale, { style: 'unit', unit: 'second' }).format(elapsed)}){/if}</p>
+  <p class:smrt-photo-cutout-setup__error={failed !== null} class:smrt-photo-cutout-setup__success={ready} role={failed ? 'alert' : undefined} aria-live={failed ? 'assertive' : 'polite'} data-smrt-part="status">{messageSource === 'raw' ? message : t(message, displayVars)}{#if busy} ({new Intl.NumberFormat(i18n.locale, { style: 'unit', unit: 'second' }).format(elapsed)}){/if}</p>
   <FilePicker accept="image/png,image/jpeg,image/webp" label={t(M['images.photo_cutout_setup.choose_photo'])} description={t(M['images.photo_cutout_setup.photo_formats'])} aria-label={t(M['images.photo_cutout_setup.choose_photo'])} onchangefiles={select} disabled={persisting !== null} />
   <div class="smrt-photo-cutout-setup__actions" data-smrt-part="actions">
     <div class="smrt-photo-cutout-setup__primary" data-smrt-part="group">

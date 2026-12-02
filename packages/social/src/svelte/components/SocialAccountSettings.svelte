@@ -53,7 +53,11 @@ let pending = $state<{
 let busyId = $state<string | null>(null);
 // Bumped to remount the controls so they re-read the account, never a local draft.
 let resetKey = $state(0);
-let policyError = $state<{ accountId: string; message: string } | null>(null);
+let policyError = $state<{
+  accountId: string;
+  message: string;
+  source: 'raw' | 'owned';
+} | null>(null);
 
 async function submitPolicy(
   account: SocialAccountSettingsItem,
@@ -68,6 +72,7 @@ async function submitPolicy(
   } catch (err) {
     policyError = {
       accountId: account.id,
+      source: err instanceof Error ? 'raw' : 'owned',
       message:
         err instanceof Error
           ? err.message
@@ -102,6 +107,7 @@ async function requestPolicy(
     }
     policyError = {
       accountId: account.id,
+      source: err instanceof Error ? 'raw' : 'owned',
       message:
         err instanceof Error ? err.message : L['social.ui.invalid_change'],
     };
@@ -235,7 +241,7 @@ function statusLabel(account: SocialAccountSettingsItem): string {
                   </div>
                 {/if}
                 {#if policyError?.accountId === account.id}
-                  <p class="smrt-social-account-settings__warning" role="alert">{t(policyError.message)}</p>
+                  <p class="smrt-social-account-settings__warning" role="alert">{policyError.source === 'raw' ? policyError.message : t(policyError.message)}</p>
                 {/if}
               </div>
             {/if}

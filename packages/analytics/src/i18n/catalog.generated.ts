@@ -257,6 +257,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Time',
     },
     {
+      key: 'analytics.ui.unique_visitors',
+      locale: 'en',
+      template: 'unique visitors',
+    },
+    {
       key: 'analytics.ui.unknown',
       locale: 'en',
       template: 'Unknown',

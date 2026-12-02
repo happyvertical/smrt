@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const L = defineMessages({
+  'analytics.ui.unique_visitors': 'unique visitors',
   'analytics.ui.pageviews_today': 'Pageviews Today',
   'analytics.ui.users_today': 'Users Today',
   'analytics.ui.yesterday_pageviews': 'Yesterday Pageviews',

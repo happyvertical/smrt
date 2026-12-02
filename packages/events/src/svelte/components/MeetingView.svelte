@@ -23,10 +23,28 @@ interface Props {
 
 const { timeZone, meeting, calendarUrl = '/events' }: Props = $props();
 
+// A display override takes precedence; unusable optional zones must not break SSR.
+function displayTimeZone(...candidates: Array<string | undefined>): string {
+  for (const candidate of candidates) {
+    if (!candidate?.trim()) continue;
+    try {
+      return new Intl.DateTimeFormat('en', {
+        timeZone: candidate,
+      }).resolvedOptions().timeZone;
+    } catch {
+      // Try the council zone, then the stable UTC default.
+    }
+  }
+  return 'UTC';
+}
+const resolvedTimeZone = $derived(
+  displayTimeZone(timeZone, meeting.council?.timezone),
+);
+
 // Format full date
 const formattedDate = $derived(
   new Date(meeting.startDate).toLocaleDateString(i18n.locale, {
-    timeZone: timeZone ?? meeting.council?.timezone ?? 'UTC',
+    timeZone: resolvedTimeZone,
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -37,7 +55,7 @@ const formattedDate = $derived(
 // Format time
 const formattedTime = $derived(
   new Date(meeting.startDate).toLocaleTimeString(i18n.locale, {
-    timeZone: timeZone ?? meeting.council?.timezone ?? 'UTC',
+    timeZone: resolvedTimeZone,
     hour: 'numeric',
     minute: '2-digit',
   }),

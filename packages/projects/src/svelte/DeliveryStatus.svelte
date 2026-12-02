@@ -27,7 +27,7 @@ const format = (value: Date | string) =>
     <li>
       <span class="smrt-delivery-status__marker" data-smrt-part="marker" aria-hidden="true"></span>
       <div>
-        <strong>{event.label ?? enumLabel(t, event.type)}</strong>
+        <strong>{event.label ?? enumLabel(t, event.type, true)}</strong>
         {#if event.detail}<p>{event.detail}</p>{/if}
         <time datetime={new Date(event.occurredAt).toISOString()}>
           {format(event.occurredAt)}

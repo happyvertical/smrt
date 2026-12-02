@@ -9,13 +9,15 @@ import { M } from './i18n.js';
 import { enumLabel } from './strings.js';
 
 export interface Props {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Development request to display. */
   request: DevelopmentRequestView;
   /** Timeline of delivery status events. */
   events?: DeliveryEventView[];
 }
 
-let { request, events = [] }: Props = $props();
+let { timeZone = 'UTC', request, events = [] }: Props = $props();
 const i18n = useI18n();
 const { t } = i18n;
 </script>
@@ -53,7 +55,7 @@ const { t } = i18n;
     {/if}
   </dl>
 
-  {#if events.length > 0}<DeliveryStatus {events} />{/if}
+  {#if events.length > 0}<DeliveryStatus {events} {timeZone} />{/if}
 </article>
 
 <style>

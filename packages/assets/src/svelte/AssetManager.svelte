@@ -40,6 +40,7 @@ const i18n = useI18n();
 const { t } = i18n;
 
 let {
+  timeZone = 'UTC',
   tenantId,
   dbFilters = {},
   mode = 'manage',
@@ -297,6 +298,7 @@ function handleManagerDrop(event: DragEvent) {
       />
     {:else if view === 'list'}
       <AssetList
+        {timeZone}
         {assets}
         {selectedIds}
         {sort}
@@ -310,6 +312,7 @@ function handleManagerDrop(event: DragEvent) {
 
   <!-- Asset Detail Drawer -->
   <AssetDetail
+    {timeZone}
     asset={detailAsset}
     open={showDetail}
     onclose={handleDetailClose}

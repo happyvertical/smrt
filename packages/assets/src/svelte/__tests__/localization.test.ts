@@ -5,6 +5,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { messageCatalog as analytics } from '../../../../analytics/src/i18n/catalog.js';
 import AnalyticsSummary from '../../../../analytics/src/svelte/AnalyticsSummary.svelte';
+import StatCard from '../../../../analytics/src/svelte/StatCard.svelte';
 import { messageCatalog as events } from '../../../../events/src/i18n/catalog.js';
 import MeetingView from '../../../../events/src/svelte/components/MeetingView.svelte';
 import { messageCatalog as features } from '../../../../features/src/i18n/catalog.js';
@@ -27,9 +28,12 @@ import PhotoCutoutSetup from '../../../../images/src/svelte/components/PhotoCuto
 import { photoErrorText } from '../../../../images/src/svelte/strings.js';
 import { messageCatalog as projects } from '../../../../projects/src/i18n/catalog.js';
 import DevelopmentRequestList from '../../../../projects/src/svelte/components/DevelopmentRequestList.svelte';
+import DeliveryStatus from '../../../../projects/src/svelte/DeliveryStatus.svelte';
+import DevelopmentRequestDetail from '../../../../projects/src/svelte/DevelopmentRequestDetail.svelte';
 import { messageCatalog as social } from '../../../../social/src/i18n/catalog.js';
 import SocialAccountSettings from '../../../../social/src/svelte/components/SocialAccountSettings.svelte';
 import { messageCatalog as support } from '../../../../support/src/i18n/catalog.js';
+import CaseDetail from '../../../../support/src/svelte/components/CaseDetail.svelte';
 import CaseQueue from '../../../../support/src/svelte/components/CaseQueue.svelte';
 import RoutingRationale from '../../../../support/src/svelte/components/RoutingRationale.svelte';
 import { enumLabel as supportEnumLabel } from '../../../../support/src/svelte/strings.js';
@@ -38,8 +42,22 @@ import { messageCatalog as webhooks } from '../../../../webhooks/src/i18n/catalo
 import WebhookAdmin from '../../../../webhooks/src/svelte/WebhookAdmin.svelte';
 import { messageCatalog as assets } from '../../i18n/catalog.js';
 import ActionBar from '../ActionBar.svelte';
+import AssetDetail from '../AssetDetail.svelte';
+import AssetList from '../AssetList.svelte';
 import AssetToolbar from '../AssetToolbar.svelte';
 import Harness from './media-localization-harness.svelte';
+
+vi.mock(
+  '../../../../images/node_modules/@happyvertical/animation/dist/index.js',
+  async (original) => ({
+    ...(await original<object>()),
+    mountPhotoCutout: vi.fn(() => ({
+      destroy: vi.fn(),
+      setMouthOpen: vi.fn(),
+      setExpression: vi.fn(),
+    })),
+  }),
+);
 
 const catalogs = [
   assets,
@@ -160,7 +178,7 @@ it('support queue preserves user subjects and translates status, unknown fallbac
     target.querySelector('[aria-label="Abrir caso C-2: Customer text"]'),
   ).toBeTruthy();
 });
-it('webhook failure and future enums remain translated after a locale switch', async () => {
+it('webhook failures relocalize and unknown open status remains data after a locale switch', async () => {
   const { target, switchLocale } = render(WebhookAdmin, {
     subscriptions: [],
     deliveries: [{ id: 'D1', status: 'future', attempts: 2 }],
@@ -176,7 +194,7 @@ it('webhook failure and future enums remain translated after a locale switch', a
   );
   switchLocale('es');
   expect(target.textContent).toContain('No se pudo completar');
-  expect(target.textContent).toContain('Desconocido');
+  expect(target.textContent).toContain('future');
   expect(target.textContent).not.toContain('secret transport detail');
 });
 it('meeting display uses requested locale and council timezone with record names intact', () => {
@@ -575,4 +593,405 @@ it('neutral webhook example placeholder follows the active catalog while the bou
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await vi.waitFor(() => expect(create).toHaveBeenCalled());
   expect(create.mock.calls[0][0].url).toBe(endpoint);
+});
+
+describe('accepted media review regressions', () => {
+  it('localizes the analytics subtitle through en/es/en', () => {
+    const { target, switchLocale } = render(AnalyticsSummary, {
+      stats: {
+        todayPageviews: 5,
+        yesterdayPageviews: 4,
+        todayUsers: 3,
+        yesterdayUsers: 2,
+        trend: 'up',
+        trendPercent: 25,
+      },
+    });
+    expect(target.textContent).toContain('unique visitors');
+    switchLocale('es');
+    expect(target.textContent).toContain('visitantes únicos');
+    switchLocale('en');
+    expect(target.textContent).toContain('unique visitors');
+  });
+  it('preserves a host StatCard subtitle even when it equals a message key', () => {
+    const literal = 'analytics.ui.users_today {count}';
+    const { target, switchLocale } = render(StatCard, {
+      label: 'Host',
+      value: '3',
+      subtitle: literal,
+    });
+    switchLocale('es');
+    expect(target.textContent).toContain(literal);
+  });
+  it.each([
+    undefined,
+    '',
+    'Not/AZone',
+  ])('uses UTC for an unusable council zone %s without changing the date', (zone) => {
+    const meeting = {
+      name: 'Host meeting',
+      startDate: '2026-01-02T01:00:00Z',
+      council: { name: 'Host council', timezone: zone },
+    };
+    const { target, switchLocale } = render(MeetingView, { meeting });
+    expect(target.textContent).toContain('January 2');
+    switchLocale('es');
+    expect(target.textContent).toContain('2 de enero');
+    switchLocale('en');
+    expect(target.textContent).toContain('January 2');
+    expect(meeting.startDate).toBe('2026-01-02T01:00:00Z');
+  });
+  it('gives a valid explicit zone precedence over the council zone', () => {
+    const { target } = render(MeetingView, {
+      timeZone: 'America/Edmonton',
+      meeting: {
+        name: 'Host',
+        startDate: '2026-01-02T01:00:00Z',
+        council: { timezone: 'UTC' },
+      },
+    });
+    expect(target.textContent).toContain('January 1');
+  });
+  it.each([
+    'in_progress',
+    'completed',
+  ])('keeps raw %s CSS identity while relocalizing the caption', (status) => {
+    const { target, switchLocale } = render(DevelopmentRequestList, {
+      requests: [
+        {
+          id: 'R',
+          type: 'feature',
+          status,
+          description: 'Host description',
+          visibility: 'requester',
+        },
+      ],
+    });
+    const selector = `.smrt-development-request-list__status-${status}`;
+    expect(target.querySelector(selector)).toBeTruthy();
+    switchLocale('es');
+    expect(target.querySelector(selector)).toBeTruthy();
+    expect(
+      [...target.querySelector(selector)!.classList].filter(
+        (c) => !c.startsWith('svelte-'),
+      ),
+    ).toEqual([
+      'smrt-development-request-list__status',
+      `smrt-development-request-list__status-${status}`,
+    ]);
+    switchLocale('en');
+    expect(target.querySelector(selector)).toBeTruthy();
+  });
+  it('forwards the detail zone and preserves open event types and explicit labels', () => {
+    const at = '2026-01-02T01:00:00Z';
+    const events = [
+      { id: 'E', sequence: 1, type: 'Host event {name}', occurredAt: at },
+      {
+        id: 'E2',
+        sequence: 2,
+        type: 'open',
+        label: 'Explicit open',
+        occurredAt: at,
+      },
+    ];
+    const { target, switchLocale } = render(DevelopmentRequestDetail, {
+      request: {
+        id: 'R',
+        type: 'feature',
+        status: 'open',
+        description: 'Host',
+      },
+      events,
+      timeZone: 'America/Edmonton',
+    });
+    const expected = (locale: string) =>
+      new Intl.DateTimeFormat(locale, {
+        timeZone: 'America/Edmonton',
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(at));
+    expect(target.querySelector('time')?.textContent?.trim()).toBe(
+      expected('en'),
+    );
+    switchLocale('es');
+    expect(target.querySelector('time')?.textContent?.trim()).toBe(
+      expected('es'),
+    );
+    expect(target.textContent).toContain('Host event {name}');
+    expect(target.textContent).toContain('Explicit open');
+    expect(target.textContent).toContain('Abierto');
+    expect(target.querySelector('time')?.getAttribute('datetime')).toBe(
+      '2026-01-02T01:00:00.000Z',
+    );
+    expect(events[0].occurredAt).toBe(at);
+    switchLocale('en');
+    expect(target.textContent).toContain('Host event {name}');
+  });
+  it('translates known delivery types and preserves unknown type text and explicit empty labels', () => {
+    const { target, switchLocale } = render(DeliveryStatus, {
+      events: [
+        {
+          id: 'E',
+          sequence: 1,
+          type: 'open',
+          occurredAt: '2026-01-02T01:00:00Z',
+        },
+        {
+          id: 'E2',
+          sequence: 2,
+          type: 'Custom_wire-ID',
+          occurredAt: '2026-01-02T01:00:00Z',
+        },
+        {
+          id: 'E3',
+          sequence: 3,
+          type: 'open',
+          label: '',
+          occurredAt: '2026-01-02T01:00:00Z',
+        },
+      ],
+    });
+    switchLocale('es');
+    expect(
+      [...target.querySelectorAll('strong')].map((e) => e.textContent),
+    ).toEqual(['Abierto', 'Custom_wire-ID', '']);
+  });
+  it.each([
+    0, 1, 2, 1000,
+  ])('uses a complete reopen sentence for count %i', (count) => {
+    const { target, switchLocale } = render(CaseDetail, {
+      caseView: {
+        id: 'C',
+        caseNumber: 'C1',
+        subject: 'Host',
+        priority: 'normal',
+        status: 'new',
+        reopenCount: count,
+      },
+    });
+    const caption = () =>
+      target.querySelector('.smrt-case-detail__reopens')?.textContent?.trim();
+    expect(caption()).toBe(
+      count
+        ? `Reopened ${count.toLocaleString('en')} ${count === 1 ? 'time' : 'times'}`
+        : undefined,
+    );
+    switchLocale('es');
+    expect(caption()).toBe(
+      count
+        ? `Reabierto ${count.toLocaleString('es')} ${count === 1 ? 'vez' : 'veces'}`
+        : undefined,
+    );
+    switchLocale('en');
+    expect(caption()).toBe(
+      count
+        ? `Reopened ${count.toLocaleString('en')} ${count === 1 ? 'time' : 'times'}`
+        : undefined,
+    );
+  });
+  it.each([
+    'social.ui.the_change_did_not_save',
+    'Host {time}/{error}/{name} {"a":1}',
+    null,
+  ])('preserves callback diagnostics with explicit provenance: %s', async (diagnostic) => {
+    const change = vi
+      .fn()
+      .mockRejectedValue(diagnostic === null ? null : new Error(diagnostic));
+    const { target, switchLocale } = render(SocialAccountSettings, {
+      accounts: [
+        {
+          id: 'S1',
+          name: 'Host',
+          platform: 'youtube',
+          isActive: true,
+          status: 'connected',
+          publishMode: 'stage_remote',
+          publicPublishingAllowed: false,
+        },
+      ],
+      onChangePublishPolicy: change,
+    });
+    const select = target.querySelector('select')!;
+    select.value = 'private_or_scheduled';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(target.querySelector('[role=alert]')).toBeTruthy(),
+    );
+    const text = () => target.querySelector('[role=alert]')?.textContent;
+    expect(text()).toBe(diagnostic ?? 'The change did not save.');
+    switchLocale('es');
+    expect(text()).toBe(
+      diagnostic ?? messages('es')['social.ui.the_change_did_not_save'],
+    );
+    switchLocale('en');
+    expect(text()).toBe(diagnostic ?? 'The change did not save.');
+    expect(change.mock.calls[0][1]).toEqual({
+      publishMode: 'private_or_scheduled',
+    });
+    expect(change.mock.calls[0][2]).toEqual({ confirmPublic: false });
+  });
+  it('uses position terminology for a numeric participant result', () => {
+    expect(
+      messages('es')['events.fields.EventParticipant.placement.label'],
+    ).toBe('Posición');
+  });
+});
+
+describe('accepted photo and asset date regressions', () => {
+  const saved = {
+    pngDataUrl: 'data:image/png;base64,AA==',
+    rig: {},
+    savedAt: '2026-01-02T01:00:00Z',
+  };
+  const click = (target: HTMLElement, caption: string) =>
+    [...target.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === caption)!
+      .click();
+  it.each([
+    undefined,
+    'America/Edmonton',
+  ])('formats loaded timestamps in %s while preserving the saved payload', async (timeZone) => {
+    const input = structuredClone(saved);
+    const { target, switchLocale } = render(PhotoCutoutSetup, {
+      loadSetup: vi.fn().mockResolvedValue(input),
+      timeZone,
+    });
+    click(target, 'Load saved character');
+    await vi.waitFor(() =>
+      expect(
+        target.querySelector('[data-smrt-part=status]')?.textContent,
+      ).toContain('Saved character loaded'),
+    );
+    const time = (locale: string) =>
+      new Date(saved.savedAt).toLocaleTimeString(locale, {
+        timeZone: timeZone ?? 'UTC',
+      });
+    expect(
+      target.querySelector('[data-smrt-part=status]')?.textContent,
+    ).toContain(time('en'));
+    switchLocale('es');
+    expect(
+      target.querySelector('[data-smrt-part=status]')?.textContent,
+    ).toContain(time('es'));
+    switchLocale('en');
+    expect(
+      target.querySelector('[data-smrt-part=status]')?.textContent,
+    ).toContain(time('en'));
+    expect(input).toEqual(saved);
+  });
+  it.each([
+    'Host {time}/{error}/{name} {"raw":1}',
+    'images.ui.speech_preview_failed',
+    null,
+  ])('keeps raw speech failures literal and owned fallback reactive: %s', async (diagnostic) => {
+    const speechPreview = vi
+      .fn()
+      .mockRejectedValue(diagnostic === null ? null : new Error(diagnostic));
+    const { target, switchLocale } = render(PhotoCutoutSetup, {
+      loadSetup: vi.fn().mockResolvedValue(saved),
+      speechPreview,
+    });
+    click(target, 'Load saved character');
+    await vi.waitFor(() =>
+      expect(
+        [...target.querySelectorAll('button')].some(
+          (b) => b.textContent?.trim() === 'Play speech',
+        ),
+      ).toBe(true),
+    );
+    click(target, 'Play speech');
+    const status = () =>
+      target.querySelector('[data-smrt-part=status]')?.textContent;
+    await vi.waitFor(() =>
+      expect(status()).toBe(
+        diagnostic ?? messages('en')['images.ui.speech_preview_failed'],
+      ),
+    );
+    switchLocale('es');
+    expect(status()).toBe(
+      diagnostic ?? messages('es')['images.ui.speech_preview_failed'],
+    );
+    switchLocale('en');
+    expect(status()).toBe(
+      diagnostic ?? messages('en')['images.ui.speech_preview_failed'],
+    );
+    expect(speechPreview.mock.calls[0][0]).toBe(
+      'Hello, I am your HappyVertical assistant.',
+    );
+  });
+  it.each([
+    AssetList,
+    AssetDetail,
+  ])('actual asset date consumers honor the requested zone', (component) => {
+    const asset = {
+      id: 'A',
+      name: 'Host',
+      type: 'document',
+      mimeType: 'text/plain',
+      size: 10,
+      createdAt: '2026-01-02T01:00:00Z',
+      updatedAt: '2026-01-02T01:00:00Z',
+    };
+    const { target, switchLocale } = render(component, {
+      asset,
+      assets: [asset],
+      open: true,
+      timeZone: 'America/Edmonton',
+      selectedIds: new Set(),
+      sort: { field: 'createdAt', direction: 'desc' },
+      onSortChange: vi.fn(),
+      onSelectionChange: vi.fn(),
+      onAssetClick: vi.fn(),
+      onclose: vi.fn(),
+    });
+    expect(target.textContent).toContain('Jan 1');
+    switchLocale('es');
+    expect(target.textContent).toContain('1 ene');
+    expect(asset.createdAt).toBe('2026-01-02T01:00:00Z');
+  });
+});
+
+it('known webhook status captions preserve the raw retry gate and callback identity', async () => {
+  const onReplay = vi.fn().mockResolvedValue(undefined);
+  const statuses = [
+    'cancelled',
+    'retrying',
+    'pending',
+    'delivering',
+    'delivered',
+    'failed',
+    'HostStatus',
+  ];
+  const deliveries = statuses.map((status, index) => ({
+    id: `wire-ID-${index}`,
+    status,
+    attempts: 1,
+  }));
+  const { target, switchLocale } = render(WebhookAdmin, {
+    subscriptions: [],
+    deliveries,
+    onCreate: vi.fn(),
+    onToggle: vi.fn(),
+    onReplay,
+  });
+  switchLocale('es');
+  const rows = [...target.querySelectorAll('tbody tr')];
+  expect(rows.map((row) => row.querySelectorAll('td')[1]?.textContent)).toEqual(
+    [
+      'Cancelado',
+      'Reintentando',
+      'Pendiente',
+      'Entregando',
+      'Entregado',
+      'Fallido',
+      'HostStatus',
+    ],
+  );
+  expect(
+    rows.flatMap((row) => [...row.querySelectorAll('button')]),
+  ).toHaveLength(1);
+  rows[5].querySelector('button')!.click();
+  await vi.waitFor(() => expect(onReplay).toHaveBeenCalledWith('wire-ID-5'));
+  switchLocale('en');
+  expect(deliveries.map((d) => d.status)).toEqual(statuses);
 });

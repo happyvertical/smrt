@@ -170,7 +170,7 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'events.fields.EventParticipant.placement.label',
     locale: 'es',
-    template: 'Ubicación de visualización',
+    template: 'Posición',
   },
   {
     key: 'events.fields.EventParticipant.profileId.description',

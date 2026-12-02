@@ -2,6 +2,11 @@ import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Exact Spanish defaults; user content and protocol identifiers remain unchanged. */
 export const spanishMessages: readonly ApplicationMessage[] = [
   {
+    key: 'support.ui.reopened_count_one',
+    locale: 'es',
+    template: 'Reabierto {count} vez',
+  },
+  {
     key: 'support.recipe.assigned_to',
     locale: 'es',
     template: 'Asignado a',

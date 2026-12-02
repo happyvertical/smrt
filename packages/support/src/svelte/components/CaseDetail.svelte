@@ -73,7 +73,7 @@ function formatWhen(iso: string): string {
       {/if}
       {#if caseView.reopenCount > 0}
         <span class="smrt-case-detail__reopens" data-smrt-part="meta">
-          {t(L["support.ui.reopened_count"], { count: caseView.reopenCount.toLocaleString(i18n.locale) })}
+          {t(new Intl.PluralRules(i18n.locale).select(caseView.reopenCount) === "one" ? L["support.ui.reopened_count_one"] : L["support.ui.reopened_count"], { count: caseView.reopenCount.toLocaleString(i18n.locale) })}
         </span>
       {/if}
     </div>

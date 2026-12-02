@@ -100,6 +100,8 @@ export interface AssetManagerUploaderProps {
 
 /** Props for the main AssetManager component */
 export interface AssetManagerProps {
+  /** Time zone used for date display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Tenant ID to scope assets to */
   tenantId?: string;
   /** Arbitrary database-level query filters forwarded to AssetCollection */

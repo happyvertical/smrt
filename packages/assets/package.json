@@ -71,7 +71,7 @@
     "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
     "test:ui": "vitest run --config vitest.attachments.config.ts",
     "test:e2e": "playwright test -c e2e/attachments/playwright.config.ts",
-    "test:localization": "vitest run src/svelte/__tests__/localization.test.ts",
+    "test:localization": "vitest run src/svelte/__tests__/localization.test.ts src/svelte/__tests__/localization-manager.test.ts",
     "test:e2e:localization": "playwright test -c e2e/localization/playwright.config.ts"
   },
   "dependencies": {

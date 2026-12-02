@@ -301,6 +301,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Reopened {count} times',
     },
     {
+      key: 'support.ui.reopened_count_one',
+      locale: 'en',
+      template: 'Reopened {count} time',
+    },
+    {
       key: 'support.ui.resolution',
       locale: 'en',
       template: 'Resolution',

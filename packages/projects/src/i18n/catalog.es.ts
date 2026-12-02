@@ -960,7 +960,7 @@ export const spanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'projects.ui.value_open',
     locale: 'es',
-    template: 'Abrir',
+    template: 'Abierto',
   },
   {
     key: 'projects.ui.value_other',

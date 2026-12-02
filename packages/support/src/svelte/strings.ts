@@ -98,6 +98,7 @@ export const L = defineMessages({
   'support.ui.reassign_to': 'Reassign to {name}',
   'support.ui.cycle_number': 'Cycle {count}',
   'support.ui.due_at': 'Due {time}',
+  'support.ui.reopened_count_one': 'Reopened {count} time',
   'support.ui.reopened_count': 'Reopened {count} times',
 });
 /** Presentation only: wire enums and host record text are never rewritten. */

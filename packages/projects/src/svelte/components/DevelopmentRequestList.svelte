@@ -80,7 +80,7 @@ const emptyMessageText = $derived(
             <p class="smrt-development-request-list__eyebrow" data-smrt-part="label">{enumLabel(t, request.type, true)}</p>
             <h3>{request.description}</h3>
           </div>
-          <span class="smrt-development-request-list__status smrt-development-request-list__status-{enumLabel(t, request.status)}" data-smrt-part="status">{enumLabel(t, request.status)}</span>
+          <span class="smrt-development-request-list__status smrt-development-request-list__status-{request.status}" data-smrt-part="status">{enumLabel(t, request.status)}</span>
         </header>
 
         <dl class="smrt-development-request-list__meta" data-smrt-part="meta">

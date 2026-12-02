@@ -28,7 +28,7 @@ const { stats }: Props = $props();
 		<StatCard
 			label={t(L["analytics.ui.users_today"])}
 			value={stats.todayUsers.toLocaleString(i18n.locale)}
-			subtitle="unique visitors"
+			subtitle={t(L["analytics.ui.unique_visitors"])}
 		/>
 		<StatCard
 			label={t(L["analytics.ui.yesterday_pageviews"])}

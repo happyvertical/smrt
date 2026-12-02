@@ -39,6 +39,7 @@ export const L = defineMessages({
 export function enumLabel(
   t: (key: string) => string,
   value: string | null | undefined,
+  preserveUnknown = false,
 ): string {
   const keys: Record<string, string> = {
     cancelled: 'webhooks.ui.value_cancelled',
@@ -48,6 +49,8 @@ export function enumLabel(
     delivered: 'webhooks.ui.value_delivered',
     failed: 'webhooks.ui.value_failed',
   };
+  if (preserveUnknown && value != null && !Object.hasOwn(keys, value))
+    return value;
   return t(
     (Object.hasOwn(keys, value ?? '') ? keys[value ?? ''] : undefined) ??
       L['webhooks.ui.value_other'],
