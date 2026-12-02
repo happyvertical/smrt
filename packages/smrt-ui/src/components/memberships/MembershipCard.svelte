@@ -1,9 +1,11 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 import type { Membership, Role, Tenant } from '@happyvertical/smrt-types';
 import { M, useI18n } from '@happyvertical/smrt-ui/i18n';
 import RoleBadge from '../roles/RoleBadge.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface Props {
   /** The membership record to display. */
@@ -34,8 +36,8 @@ function getStatusColor(status: string): string {
 }
 
 function formatDate(date: Date | string | null | undefined): string {
-  if (!date) return 'N/A';
-  return new Date(date).toLocaleDateString(undefined, {
+  if (!date) return t('ui.membership_card.no_date');
+  return new Date(date).toLocaleDateString(i18n.locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -47,7 +49,7 @@ function formatDate(date: Date | string | null | undefined): string {
   <div class="smrt-membership-card__main" data-smrt-part="header">
     <div class="smrt-membership-card__tenant-info" data-smrt-part="row">
       <span class="smrt-membership-card__tenant-name" data-smrt-part="title">{tenant.name}</span>
-      <span class="smrt-membership-card__status smrt-membership-card__{getStatusColor(membership.status)}" data-smrt-part="status">{membership.status}</span>
+      <span class="smrt-membership-card__status smrt-membership-card__{getStatusColor(membership.status)}" data-smrt-part="status">{t(['active', 'pending', 'suspended'].includes(membership.status) ? `ui.membership_card.status_${membership.status}` : 'ui.membership_card.status_other')}</span>
     </div>
 
     <div class="smrt-membership-card__role-info" data-smrt-part="role">
@@ -56,7 +58,7 @@ function formatDate(date: Date | string | null | undefined): string {
   </div>
 
   <div class="smrt-membership-card__meta" data-smrt-part="meta">
-    <span class="smrt-membership-card__date" data-smrt-part="time">Joined {formatDate(membership.created_at)}</span>
+    <span class="smrt-membership-card__date" data-smrt-part="time">{t('ui.membership_card.joined_date', {date: formatDate(membership.created_at)})}</span>
 
     {#if onchangerole || onremove}
       <div class="smrt-membership-card__actions" data-smrt-part="actions">
@@ -64,7 +66,7 @@ function formatDate(date: Date | string | null | undefined): string {
           <button type="button" class="smrt-membership-card__action-btn" data-smrt-part="action" onclick={onchangerole}>{t(M['ui.membership_card.change_role'])}</button>
         {/if}
         {#if onremove}
-          <button type="button" class="smrt-membership-card__action-btn smrt-membership-card__danger" data-smrt-part="action" onclick={onremove}>Remove</button>
+          <button type="button" class="smrt-membership-card__action-btn smrt-membership-card__danger" data-smrt-part="action" onclick={onremove}>{t('ui.membership_card.remove')}</button>
         {/if}
       </div>
     {/if}

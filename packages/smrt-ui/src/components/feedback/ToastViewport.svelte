@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Alert from './Alert.svelte';
 import {
   toaster as defaultToaster,
@@ -160,7 +165,7 @@ async function runAction(toast: Toast) {
 }
 </script>
 
-<section use:followModal class="smrt-toast-viewport__root smrt-toast-viewport__{position} {className}" aria-label="Notifications" aria-live="polite"
+<section use:followModal class="smrt-toast-viewport__root smrt-toast-viewport__{position} {className}" aria-label={t('ui.toast_viewport.notifications')} aria-live="polite"
   style:--smrt-toast-viewport-inset={inset}
   style:--smrt-toast-viewport-top={bounds ? `${bounds.top}px` : undefined}
   style:--smrt-toast-viewport-right={bounds ? `${bounds.right}px` : undefined}

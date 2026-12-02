@@ -31,7 +31,7 @@ export type CookbookRecipe = Pick<
   Partial<
     Pick<
       RecipeDefinition,
-      'group' | 'section' | 'surfaces' | 'requires' | 'requiresAny'
+      'group' | 'section' | 'surfaces' | 'requires' | 'requiresAny' | 'labelKey'
     >
   >;
 
@@ -138,6 +138,8 @@ export interface CookbookOverviewPage {
 }
 
 export interface BuildCookbookShellOptions {
+  /** Request-local plain-text translator; omitted for English fallback labels. */
+  translate?: (key: string) => string;
   cookbook: Cookbook;
   /** Recipes and models, usually from {@link catalogFromManifests}. */
   catalog: CookbookCatalog;

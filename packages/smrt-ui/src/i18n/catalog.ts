@@ -118,12 +118,16 @@ export function selectMessageKey(
 
 import { spanishMessages } from './catalog.es.js';
 import { messageCatalog as englishCatalog } from './catalog.generated.js';
+import { playgroundSpanishMessages } from './catalog.playground.es.js';
 
-/** Shipped primitive defaults, including Spanish stock-component wording. */
+/** Complete shipped English and Spanish defaults for primitives and lazy previews. */
 export const messageCatalog = assembleApplicationCatalog(
   [
     englishCatalog,
-    { packageName: englishCatalog.packageName, messages: spanishMessages },
+    {
+      packageName: englishCatalog.packageName,
+      messages: [...spanishMessages, ...playgroundSpanishMessages],
+    },
   ],
   englishCatalog.packageName,
 );

@@ -71,6 +71,7 @@ function trimRecipe(recipe: RecipeDefinition | CookbookRecipe): CookbookRecipe {
   const {
     id,
     label,
+    labelKey,
     nav,
     models,
     group,
@@ -82,6 +83,7 @@ function trimRecipe(recipe: RecipeDefinition | CookbookRecipe): CookbookRecipe {
   return {
     id,
     label,
+    ...(labelKey ? { labelKey } : {}),
     nav,
     models,
     ...(group ? { group } : {}),

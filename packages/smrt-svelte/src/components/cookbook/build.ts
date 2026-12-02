@@ -118,6 +118,10 @@ export function buildCookbookShell(
   options: BuildCookbookShellOptions,
 ): CookbookShell {
   const { cookbook, catalog } = options;
+  const translateFallback = (key: string, fallback: string) => {
+    const translated = options.translate?.(key);
+    return !translated || translated === key ? fallback : translated;
+  };
   const issues: string[] = [];
   const href = options.href ?? ((path: string) => path);
   const entryPath = options.entryPath ?? defaultEntryPath;
@@ -263,9 +267,12 @@ export function buildCookbookShell(
     leads.set(sectionLayoutId(FEATURE_SECTION.id), featureItems[0]?.model);
     pushSection(
       FEATURE_SECTION.id,
-      FEATURE_SECTION.label,
+      translateFallback('ui.cookbook.features_label', FEATURE_SECTION.label),
       FEATURE_SECTION.icon,
-      FEATURE_SECTION.description,
+      translateFallback(
+        'ui.cookbook.features_description',
+        FEATURE_SECTION.description ?? '',
+      ),
       [],
       featureItems,
     );

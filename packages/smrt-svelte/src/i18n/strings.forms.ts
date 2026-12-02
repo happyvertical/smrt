@@ -71,4 +71,11 @@ export const M = defineMessages({
   'ui.textarea_input.mic_aria_label': 'Hold to speak',
   'ui.textarea_input.downloading_model':
     'Downloading Whisper model... {progress}%',
+  'ui.file_upload.rejected_type_one': '{count} file rejected: type not allowed',
+  'ui.file_upload.rejected_type_other':
+    '{count} files rejected: type not allowed',
+  'ui.file_upload.exceeds_max_size_one':
+    '{count} file exceeds the maximum size of {size}',
+  'ui.file_upload.exceeds_max_size_other':
+    '{count} files exceed the maximum size of {size}',
 });

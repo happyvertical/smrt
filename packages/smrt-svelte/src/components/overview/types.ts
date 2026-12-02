@@ -119,8 +119,10 @@ export type WidgetOptionType =
 
 export interface WidgetOptionChoice {
   value: string;
-  /** Label text or an i18n key. */
+  /** Label text or a legacy i18n key. */
   label: string;
+  /** Explicit interface key; label remains the plain fallback. */
+  labelKey?: string;
 }
 
 /**
@@ -131,10 +133,13 @@ export interface WidgetOptionChoice {
 export interface WidgetOptionField {
   key: string;
   type: WidgetOptionType;
-  /** Label text or an i18n key. */
+  /** Label text or a legacy i18n key. */
   label: string;
+  /** Explicit interface key; label remains the plain fallback. */
+  labelKey?: string;
   /** Help text or an i18n key. */
   help?: string;
+  helpKey?: string;
   required?: boolean;
   default?: OverviewOptionValue;
   /** `integer` and `number` bounds. */
@@ -272,10 +277,12 @@ export interface WidgetOptionsEditorProps {
 export interface WidgetDefinition<Data = unknown> {
   /** Lowercase kebab id, e.g. `metric`. */
   type: string;
-  /** Title text or an i18n key. */
+  /** Title text or a legacy i18n key. */
   title: string;
-  /** Short description or an i18n key (shown in the add list). */
+  titleKey?: string;
+  /** Short description or a legacy i18n key (shown in the add list). */
   description?: string;
+  descriptionKey?: string;
   /** Shell icon name drawn in the add list. */
   icon?: string;
   /** Option-schema version, a positive integer (default 1). */

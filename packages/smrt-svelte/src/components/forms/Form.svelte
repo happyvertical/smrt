@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import {
   type ControlIdentity,
   type ControlInteractionEvent,
@@ -28,8 +33,6 @@ import {
 import { useWebMcpTool } from '../../web/webmcp.svelte.js';
 import { tryGetWebMcpUiContext } from '../../web/webmcp-ui-context.js';
 import type { LLMModelId, STTAdapterType } from './types.js';
-
-const { t } = useI18n();
 
 /**
  * A SvelteKit-style form action: `enhance` from `$app/forms` fits as-is, or
@@ -953,11 +956,11 @@ async function submitCurrentForm(): Promise<string> {
       }
     }
   }
-  if (!valid) return 'Validation failed';
-  if (!onsubmit) return 'No submit handler configured';
+  if (!valid) return t(L['ui.localized.form.validation_failed']);
+  if (!onsubmit) return t(L['ui.localized.form.no_submit_handler_configured']);
 
   await onsubmit(data);
-  return 'Submitted successfully';
+  return t(L['ui.localized.form.submitted_successfully']);
 }
 
 async function stageForWebMcp(args: Record<string, unknown>): Promise<string> {
@@ -1015,7 +1018,7 @@ async function stageForWebMcp(args: Record<string, unknown>): Promise<string> {
   const controlStaged = controlResult?.staged ?? 0;
   const controlRejected = controlResult?.rejected.length ?? 0;
   if (commands.length === 0 && controlStaged + controlRejected === 0) {
-    return 'No reviewable changes provided';
+    return t(L['ui.localized.form.no_reviewable_changes_provided']);
   }
 
   const context = { source: 'agent' as const, actorId: 'webmcp' };
@@ -1266,7 +1269,7 @@ async function startAudioLevelMonitoring(stream: MediaStream) {
     extractError =
       err instanceof Error
         ? `Microphone monitoring unavailable: ${err.message}`
-        : 'Microphone monitoring unavailable';
+        : t(L['ui.localized.form.microphone_monitoring_unavailable']);
     logger.warn('Form: audio-level monitoring failed to start', { error: err });
   }
 }
@@ -1402,7 +1405,7 @@ async function startFormListening() {
         extractError =
           err instanceof Error
             ? `Microphone access failed: ${err.message}`
-            : 'Microphone access failed';
+            : t(L['ui.localized.form.microphone_access_failed']);
         logger.warn('Form: getUserMedia failed for audio-level monitoring', {
           error: err,
         });
@@ -1422,7 +1425,11 @@ async function startFormListening() {
     extractError =
       err instanceof Error
         ? err.message
-        : 'Could not start voice input. Check microphone permissions.';
+        : t(
+            L[
+              'ui.localized.form.could_not_start_voice_input_check_microphone_permissions'
+            ],
+          );
     logger.error('Form: failed to start form listening', { error: err });
   } finally {
     // Clear starting flag now that STT is actually listening (or has failed).
@@ -1471,7 +1478,9 @@ async function stopFormListening() {
       await applyExtractedValues(values);
     } catch (err) {
       extractError =
-        err instanceof Error ? err.message : 'Failed to extract fields';
+        err instanceof Error
+          ? err.message
+          : t(L['ui.localized.form.failed_to_extract_fields']);
     } finally {
       isExtracting = false;
       isStopping = false;
@@ -1562,7 +1571,7 @@ export function getInteractionRegistry(): ControlInteractionRegistry {
             class:smrt-form__active={!isSmrt}
             onclick={handleModeToggle} data-smrt-part="option"
           >
-            Dumb
+            {t(L["ui.localized.form.dumb"])}
           </button>
           <button
             type="button"
@@ -1597,7 +1606,7 @@ export function getInteractionRegistry(): ControlInteractionRegistry {
             >
               <circle cx="12" cy="12" r="10" stroke-dasharray="32" stroke-dashoffset="12"/>
             </svg>
-            Extracting...
+            {t(L["ui.localized.form.extracting"])}
           {:else if isFormListening}
             <svg
               width="18"

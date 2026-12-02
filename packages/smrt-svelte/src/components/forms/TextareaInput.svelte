@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { Icon, ripple } from '@happyvertical/smrt-ui';
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -12,8 +17,6 @@ import {
   tryGetFormContext,
 } from '../../state/form-context.js';
 import { prepareTextFieldValue } from './prepare-field-value.js';
-
-const { t } = useI18n();
 
 export interface Props {
   /** Field name */
@@ -133,7 +136,9 @@ async function startHoldRecording() {
   } catch (err) {
     isHolding = false;
     processError =
-      err instanceof Error ? err.message : 'Could not start voice input';
+      err instanceof Error
+        ? err.message
+        : t(L['ui.localized.textarea_input.could_not_start_voice_input']);
     logger.error('TextareaInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -160,7 +165,11 @@ async function stopHoldRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    processError = 'No speech detected. Hold longer and speak clearly.';
+    processError = t(
+      L[
+        'ui.localized.textarea_input.no_speech_detected_hold_longer_and_speak_clearly'
+      ],
+    );
     return;
   }
 
@@ -177,7 +186,9 @@ async function stopHoldRecording() {
     }
   } catch (err) {
     processError =
-      err instanceof Error ? err.message : 'Failed to process speech';
+      err instanceof Error
+        ? err.message
+        : t(L['ui.localized.textarea_input.failed_to_process_speech']);
   } finally {
     isProcessing = false;
   }
@@ -287,9 +298,9 @@ function handleInput(e: Event) {
     {#if isInitializing}
       <span class="smrt-textarea-input__info" data-smrt-part="description">{t(M['ui.textarea_input.downloading_model'], { progress: downloadProgress })}</span>
     {:else if isHolding}
-      <span class="smrt-textarea-input__success" data-smrt-part="status">Recording...</span>
+      <span class="smrt-textarea-input__success" data-smrt-part="status">{t(L["ui.localized.textarea_input.recording"])}</span>
     {:else if isProcessing}
-      <span class="smrt-textarea-input__info" data-smrt-part="description">Processing...</span>
+      <span class="smrt-textarea-input__info" data-smrt-part="description">{t(L["ui.localized.textarea_input.processing"])}</span>
     {:else if processError}
       <span class="smrt-textarea-input__error" data-smrt-part="error">{processError}</span>
     {:else if description && isFocused}

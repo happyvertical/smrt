@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * FilterChips - Horizontal filter navigation
  * refactored for Material 3
@@ -33,9 +38,11 @@ const {
   onchange,
   size = 'md',
   showAll = false,
-  allLabel = 'All',
+  allLabel: providedAllLabel,
   density,
 }: Props = $props();
+
+const allLabel = $derived(providedAllLabel ?? t('ui.filter_chips.all_label'));
 
 // Build full options list with optional "all"
 const allOptions = $derived.by(() => {

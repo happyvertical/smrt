@@ -1,5 +1,6 @@
 <script lang="ts" generics="Card extends BoardCard, Column extends BoardColumn">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { pluralMessageKey } from '@happyvertical/smrt-ui/i18n/catalog';
 import { BROWSER } from 'esm-env';
 import { untrack } from 'svelte';
 import { M } from '../../i18n/strings.board.js';
@@ -33,7 +34,8 @@ let {
   onmove,
 }: BoardProps<Card, Column> = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const liveId = `${instanceId}-live`;
 let root: HTMLElement;
@@ -222,7 +224,7 @@ function toggleColumn(columnId: string): void {
       <section
         class:smrt-board__lane--disabled={column.disabled}
         class="smrt-board__lane"
-        aria-label={t(M['ui.board.column'], { label: column.label, count: items.length })}
+        aria-label={t(pluralMessageKey('ui.board.column', items.length, i18n.locale), { label: column.label, count: new Intl.NumberFormat(i18n.locale).format(items.length) })}
         data-smrt-part="panel"
       >
         <header class="smrt-board__header" data-smrt-part="header">

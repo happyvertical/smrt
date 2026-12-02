@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * SearchInput — the search box of a list's filter bar.
  *
@@ -36,13 +41,21 @@ export interface Props {
 const {
   value,
   onsearch,
-  placeholder = 'Search',
-  label = 'Search',
-  clearLabel = 'Clear search',
+  placeholder: providedPlaceholder,
+  label: providedLabel,
+  clearLabel: providedClearLabel,
   debounceMs = 300,
   name = 'q',
   class: className = '',
 }: Props = $props();
+
+const placeholder = $derived(
+  providedPlaceholder ?? t('ui.search_input.placeholder'),
+);
+const label = $derived(providedLabel ?? t('ui.search_input.label'));
+const clearLabel = $derived(
+  providedClearLabel ?? t('ui.search_input.clear_label'),
+);
 
 const instanceId = $props.id();
 const inputId = `smrt-search-${instanceId}`;

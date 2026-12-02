@@ -9,8 +9,13 @@
  * `buildCookbookShell`, keeps layout and overview edits in memory, and hands
  * each edit to `oncookbookchange` for the host to persist.
  */
+
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 import { resolveCookbookFieldPolicy } from '@happyvertical/smrt-fields/policy';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  createI18nContext,
+  tryGetI18nContext,
+} from '@happyvertical/smrt-ui/i18n';
 import { createRawSnippet, mount, unmount, untrack } from 'svelte';
 import { M } from '../../i18n/strings.workspace.js';
 import AppShell from '../app/AppShell.svelte';
@@ -59,7 +64,16 @@ let {
   panelLabel,
   ...shellProps
 }: CookbookAppProps = $props();
-const { t } = useI18n();
+const parentI18n = tryGetI18nContext();
+const ownI18n = untrack(() => createI18nContext(shellProps.i18n, parentI18n));
+$effect(() => {
+  ownI18n.snapshot = shellProps.i18n;
+});
+const t = ownI18n.t;
+const localizedCatalog = $derived({
+  ...catalog,
+  recipes: catalog.recipes.map((recipe) => localizeRecipeDefinition(recipe, t)),
+});
 const assistantLabel = $derived(
   assistant?.label ?? t(M['ui.cookbook.assistant']),
 );
@@ -75,7 +89,8 @@ const resolveExport = $derived(
 const shell = $derived(
   buildCookbookShell({
     cookbook,
-    catalog,
+    catalog: localizedCatalog,
+    translate: t,
     ...(title ? { title } : {}),
     ...(recipeOrder ? { recipeOrder } : {}),
     ...(entryPath ? { entryPath } : {}),
@@ -100,8 +115,12 @@ function storedOverrides(): Record<string, unknown> {
 }
 
 $effect(() => {
-  layout = shell.layout;
-  overrides = storedOverrides();
+  // Locale changes update presentation without resetting an in-progress layout.
+  void cookbook;
+  untrack(() => {
+    layout = shell.layout;
+    overrides = storedOverrides();
+  });
 });
 
 function emit() {

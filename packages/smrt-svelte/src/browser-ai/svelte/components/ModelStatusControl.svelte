@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * Model status control
  *
@@ -39,21 +44,21 @@ export interface Props {
 
 let {
   backend,
-  label = 'Local model',
+  label,
   allowUnload = true,
   class: className = '',
   onerror,
 }: Props = $props();
 
-const { t } = useI18n();
-
-const STATUS_LABEL: Record<InferenceBackendStatus, string> = {
-  unavailable: 'Not available on this device',
-  idle: 'Not loaded',
-  loading: 'Loading…',
-  ready: 'Ready',
-  error: 'Load failed',
-};
+const STATUS_LABEL: Record<InferenceBackendStatus, string> = $derived({
+  unavailable: t(
+    L['ui.localized.model_status_control.not_available_on_this_device'],
+  ),
+  idle: t(L['ui.localized.model_status_control.not_loaded']),
+  loading: t(L['ui.localized.model_status_control.loading']),
+  ready: t(L['ui.localized.model_status_control.ready']),
+  error: t(L['ui.localized.model_status_control.load_failed']),
+});
 
 let busy = $state(false);
 let failure = $state<string | null>(null);
@@ -95,11 +100,14 @@ async function run(
     busy = false;
   }
 }
+const localizedLabel = $derived(
+  label ?? t(L['ui.localized.model_status_control.local_model']),
+);
 </script>
 
 <div class="smrt-model-status-control__root {className}" data-status={snapshot.status} data-smrt-component="ModelStatusControl">
   <div class="smrt-model-status-control__header" data-smrt-part="header">
-    <span class="smrt-model-status-control__label" data-smrt-part="label">{label}</span>
+    <span class="smrt-model-status-control__label" data-smrt-part="label">{localizedLabel}</span>
     <span class="smrt-model-status-control__state" data-smrt-part="status" role="status">{STATUS_LABEL[snapshot.status]}</span>
   </div>
 
@@ -110,7 +118,7 @@ async function run(
   {:else if snapshot.status === 'loading'}
     <DownloadProgress
       progress={snapshot.progress ?? null}
-      label="Downloading model"
+      label={t(L["ui.localized.model_status_control.downloading_model"])}
       showPercent
       showBytes
     />
@@ -123,7 +131,7 @@ async function run(
   <div class="smrt-model-status-control__actions" data-smrt-part="actions">
     {#if (snapshot.status === 'idle' || snapshot.status === 'error') && backend.load}
       <Button onclick={() => run(() => backend.load?.())} disabled={busy}>
-        {snapshot.status === 'error' ? 'Retry' : 'Load model'}
+        {snapshot.status === 'error' ? t(L["ui.localized.model_status_control.retry"]) : t(L["ui.localized.model_status_control.load_model"])}
       </Button>
     {:else if snapshot.status === 'ready' && allowUnload && backend.unload}
       <Button
@@ -131,7 +139,7 @@ async function run(
         onclick={() => run(() => backend.unload?.())}
         disabled={busy}
       >
-        Unload
+        {t(L["ui.localized.model_status_control.unload"])}
       </Button>
     {/if}
   </div>
@@ -150,6 +158,7 @@ async function run(
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    flex-wrap: wrap;
     gap: var(--smrt-spacing-sm);
   }
   .smrt-model-status-control__hint,
@@ -158,6 +167,7 @@ async function run(
   }
   .smrt-model-status-control__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--smrt-spacing-sm);
   }
 }

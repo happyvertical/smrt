@@ -21,7 +21,8 @@ SMRT has one shared set of UI primitives, split across two packages by concern:
   `FormGroup`), relocated here in #1589's
   deferred-forms phase so domain packages can adopt them without pulling in the
   smrt-svelte Provider or closing a build-graph cycle. These are dependency-free:
-  no Provider, no i18n, no spoken-input logic.
+  no Provider or spoken-input logic. Built-in interface copy uses the standalone
+  i18n context without requiring a Provider.
 - **`smrt-svelte` owns the Provider-REQUIRED form primitives** — `CheckboxInput`,
   the rich `Form` (field registration + voice), `TextInput`, `MoneyInput`, and
   the specialized date/measurement/address/file inputs (they call `useAppState`

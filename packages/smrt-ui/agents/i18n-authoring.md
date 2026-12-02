@@ -95,6 +95,27 @@ also include this pure entry in their build configuration. Run the generator
 with `--check` in validation to reject stale snapshots. The UI catalog unit test
 checks both foundation manifests. Never edit `catalog.generated.ts` manually.
 
-Shipped Spanish coverage here includes the stock table, pagination and modal
-accessible controls. It does not claim Spanish coverage for the entire library.
-App starter and domain packages declare their own supported-locale coverage.
+The UI catalog ships matching English and Spanish defaults for every owned
+primitive and lazy foundation preview, including accessible names and interface
+metadata. `getLocalizedPlayground(t)` returns translated manifest metadata while
+preserving preview identifiers and loaders. Hosts must derive it from the active
+translator when rendering the foundation manifest. App starter and domain
+packages declare their own supported-locale coverage.
+
+`Form` localizes built-in native constraint reasons through its active snapshot,
+and refreshes already visible errors on a locale change without clearing touched
+state. Custom `setCustomValidity` messages remain caller-owned plain text. Direct
+users of `validateBeforeSubmit` can pass `{ translate, locale }` and call the
+returned handle's `update()` when those settings change; without a translator the
+action retains registered English defaults.
+
+
+## Nested request contexts
+
+`createI18nContext(snapshot, inheritedStore)` creates an independent child store.
+When its snapshot is omitted, locale and translations follow the supplied parent
+reactively. Assigning a child snapshot overrides that child only; assigning
+`undefined` restores inheritance. Capture the parent before installing the child
+context. Keep parent stores request-local and never reuse a mutable request store
+across tenants. An explicit child snapshot resolves missing keys through shipped
+English defaults, without borrowing the parent's message dictionary.

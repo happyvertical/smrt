@@ -1,4 +1,10 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+const activeLocale = $derived(packageI18n.locale);
+
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
@@ -11,8 +17,6 @@ import {
 } from '../../state/form-context.js';
 import { invalidStagedValue } from './prepare-field-value.js';
 import type { DateRangeValue } from './types.js';
-
-const { t } = useI18n();
 
 export interface Props {
   /** Field name */
@@ -47,8 +51,8 @@ let {
   name,
   label,
   description,
-  startPlaceholder = 'Start date',
-  endPlaceholder = 'End date',
+  startPlaceholder,
+  endPlaceholder,
   startDate = $bindable(''),
   endDate = $bindable(''),
   minDate,
@@ -87,7 +91,7 @@ function formatForDisplay(isoValue: string): string {
     if (/^\d{4}-\d{2}-\d{2}$/.test(isoValue)) {
       const [year, month, day] = isoValue.split('-').map(Number);
       const date = new Date(year, month - 1, day);
-      return date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+      return date.toLocaleDateString(activeLocale, { dateStyle: 'medium' });
     }
     return isoValue;
   } catch {
@@ -123,9 +127,7 @@ async function parseNaturalLanguageRange(
   try {
     chrono = await import('chrono-node');
   } catch {
-    throw new Error(
-      'Natural-language date parsing requires the optional dependency "chrono-node". Install it with: pnpm add chrono-node',
-    );
+    throw new Error(t(L['ui.date_input.parsing_dependency']));
   }
 
   // Try to parse as a range first (e.g., "January 15th to March 30th")
@@ -206,10 +208,7 @@ $effect(() => {
         return label;
       },
       get description() {
-        return (
-          description ||
-          'A date range with start and end dates (say "from [start] to [end]")'
-        );
+        return description || t(L['ui.field_description.daterangeinput']);
       },
       setValue: (v: unknown) => {
         if (v === null || v === undefined) {
@@ -347,7 +346,9 @@ async function startRecording() {
   } catch (err) {
     isRecording = false;
     parseError =
-      err instanceof Error ? err.message : 'Could not start voice input';
+      err instanceof Error
+        ? err.message
+        : t(L['ui.localized.date_range_input.could_not_start_voice_input']);
     logger.error('DateRangeInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -377,8 +378,11 @@ async function stopRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    parseError =
-      'No speech detected. Try saying "from January 15th to March 30th"';
+    parseError = t(
+      L[
+        'ui.localized.date_range_input.no_speech_detected_try_saying_from_january_15th_to_march_30th'
+      ],
+    );
     return;
   }
 
@@ -390,11 +394,15 @@ async function stopRecording() {
     if (parsed) {
       updateValue(parsed.start, parsed.end);
     } else {
-      throw new Error('Could not parse date range');
+      throw new Error(
+        t(L['ui.localized.date_range_input.could_not_parse_date_range']),
+      );
     }
   } catch (err) {
     parseError =
-      err instanceof Error ? err.message : 'Failed to parse date range';
+      err instanceof Error
+        ? err.message
+        : t(L['ui.localized.date_range_input.failed_to_parse_date_range']);
   } finally {
     isParsing = false;
   }
@@ -444,6 +452,9 @@ function handleMicKeydown(e: KeyboardEvent) {
 }
 
 const primaryControlId = $derived(isSmrt ? `${name}_voice` : `${name}_start`);
+const localizedEndPlaceholder = $derived(
+  endPlaceholder ?? t(L['ui.localized.date_range_input.end_date']),
+);
 </script>
 
 <div
@@ -468,9 +479,9 @@ const primaryControlId = $derived(isSmrt ? `${name}_voice` : `${name}_start`);
           {:else if startDisplay}
             <span class="smrt-date-range-input__date-value" data-smrt-part="value">{startDisplay}</span>
             <span class="smrt-date-range-input__range-separator" data-smrt-part="indicator">→</span>
-            <span class="smrt-date-range-input__placeholder" data-smrt-part="placeholder">{endPlaceholder}</span>
+            <span class="smrt-date-range-input__placeholder" data-smrt-part="placeholder">{localizedEndPlaceholder}</span>
           {:else}
-            <span class="smrt-date-range-input__placeholder" data-smrt-part="placeholder">Say "from [start] to [end]"</span>
+            <span class="smrt-date-range-input__placeholder" data-smrt-part="placeholder">{t(L["ui.localized.date_range_input.say_from_start_to_end"])}</span>
           {/if}
         </div>
 
@@ -507,13 +518,14 @@ const primaryControlId = $derived(isSmrt ? `${name}_voice` : `${name}_start`);
       <!-- Standard mode: two date pickers -->
       <div class="smrt-date-range-input__date-inputs" data-smrt-part="row">
         <div class="smrt-date-range-input__date-field" data-smrt-part="field">
-          <label for="{name}_start" class="smrt-date-range-input__field-label" data-smrt-part="label">Start</label>
+          <label for="{name}_start" class="smrt-date-range-input__field-label" data-smrt-part="label">{t(L["ui.localized.date_range_input.start"])}</label>
           <input
             bind:this={primaryControl}
             id="{name}_start"
             name="{name}[startDate]"
             type="date"
             value={startDate}
+            placeholder={startPlaceholder ?? t(L["ui.localized.date_range_input.start_date"])}
             min={minDate}
             max={endDate || maxDate}
             {disabled}
@@ -529,12 +541,13 @@ const primaryControlId = $derived(isSmrt ? `${name}_voice` : `${name}_start`);
         <span class="smrt-date-range-input__range-arrow" data-smrt-part="indicator">→</span>
 
         <div class="smrt-date-range-input__date-field" data-smrt-part="field">
-          <label for="{name}_end" class="smrt-date-range-input__field-label" data-smrt-part="label">End</label>
+          <label for="{name}_end" class="smrt-date-range-input__field-label" data-smrt-part="label">{t(L["ui.localized.date_range_input.end"])}</label>
           <input
             id="{name}_end"
             name="{name}[endDate]"
             type="date"
             value={endDate}
+            placeholder={localizedEndPlaceholder}
             min={startDate || minDate}
             max={maxDate}
             {disabled}
@@ -555,7 +568,7 @@ const primaryControlId = $derived(isSmrt ? `${name}_voice` : `${name}_start`);
   </div>
 
   {#if isRecording}
-    <div class="smrt-date-range-input__listening-indicator" data-smrt-part="status">Recording... say "from [start] to [end]"</div>
+    <div class="smrt-date-range-input__listening-indicator" data-smrt-part="status">{t(L["ui.localized.date_range_input.recording_say_from_start_to_end"])}</div>
   {:else if isParsing}
     <div class="smrt-date-range-input__parsing-indicator" data-smrt-part="status">{t(M['ui.date_range_input.parsing'])}</div>
   {:else if parseError}

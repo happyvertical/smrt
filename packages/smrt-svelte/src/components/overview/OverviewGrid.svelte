@@ -31,6 +31,7 @@ import ShellIconButton from '../workspace/admin-shell/ShellIconButton.svelte';
 import ShellSectionIcon from '../workspace/admin-shell/ShellSectionIcon.svelte';
 import type { OverviewOpResult } from './controller.svelte.js';
 import type { OverviewGridProps } from './grid-types.js';
+import { widgetText } from './presentation.js';
 import { spanFromKey, spanFromPointer } from './resize.js';
 import { defaultWidgetOptions } from './schema.js';
 import type {
@@ -85,7 +86,8 @@ const rows = $derived<Row[]>(
     return {
       widget,
       def,
-      title: custom || (def ? t(def.title) : widget.type),
+      title:
+        custom || (def ? widgetText(t, def.title, def.titleKey) : widget.type),
       status: entry.status,
       data: entry.data,
       loadedAt: entry.loadedAt,
@@ -288,7 +290,7 @@ function startConfigure(row: Row): void {
 
 function titleFor(type: string): string {
   const def = registry.get(type);
-  return def ? t(def.title) : type;
+  return def ? widgetText(t, def.title, def.titleKey) : type;
 }
 
 function chooseType(type: string): void {
@@ -521,8 +523,8 @@ const headingTag = $derived(`h${headingLevel}`);
               <span class="smrt-overview__choice" data-smrt-part="trigger">
                 {#if def.icon}<ShellSectionIcon name={def.icon} {iconComponent} />{/if}
                 <span class="smrt-overview__choice-text" data-smrt-part="label">
-                  <strong>{t(def.title)}</strong>
-                  {#if def.description}<small>{t(def.description)}</small>{/if}
+                  <strong>{widgetText(t, def.title, def.titleKey)}</strong>
+                  {#if def.description}<small>{widgetText(t, def.description, def.descriptionKey)}</small>{/if}
                 </span>
               </span>
             </Button>

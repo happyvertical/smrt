@@ -21,6 +21,7 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import { M } from '../../i18n/strings.overview.js';
 import type { WidgetOptionsFormProps } from './grid-types.js';
+import { widgetText } from './presentation.js';
 import type { OverviewOptions, WidgetOptionField } from './types.js';
 
 let {
@@ -106,9 +107,10 @@ function submit(): void {
   failed = true;
 }
 
-const label = (field: WidgetOptionField): string => t(field.label);
+const label = (field: WidgetOptionField): string =>
+  widgetText(t, field.label, field.labelKey);
 const hint = (field: WidgetOptionField): string | undefined =>
-  field.help ? t(field.help) : undefined;
+  field.help ? widgetText(t, field.help, field.helpKey) : undefined;
 const optionalChoice = (field: WidgetOptionField): boolean =>
   !field.required && (field.default === undefined || field.default === null);
 const modelValues = $derived(
@@ -155,7 +157,7 @@ const CustomEditor = $derived(optionsEditor ?? definition.optionsEditor);
               <option value="">{t(M['ui.overview.options_choose'])}</option>
             {/if}
             {#each field.choices ?? [] as choice (choice.value)}
-              <option value={choice.value}>{t(choice.label)}</option>
+              <option value={choice.value}>{widgetText(t, choice.label, choice.labelKey)}</option>
             {/each}
           </Select>
         {:else if field.type === 'model' && models && models.length > 0}

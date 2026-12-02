@@ -5,6 +5,7 @@ import {
   createI18nContext,
   type I18nSnapshot,
   setI18nContext,
+  tryGetI18nContext,
 } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import { onDestroy, untrack } from 'svelte';
@@ -263,12 +264,11 @@ setAppStateContext(appState);
 // the server), then keep it in sync when the `i18n` prop changes (locale
 // switch). Reads stay synchronous on the client; all async resolution happened
 // server-side in buildI18nSnapshot.
-const i18nStore = untrack(() => createI18nContext(i18n));
+const parentI18n = tryGetI18nContext();
+const i18nStore = untrack(() => createI18nContext(i18n, parentI18n));
 setI18nContext(i18nStore);
 $effect(() => {
-  if (i18n) {
-    i18nStore.snapshot = i18n;
-  }
+  i18nStore.snapshot = i18n;
 });
 
 // Initialize on mount (untrack to prevent infinite loop)

@@ -91,3 +91,59 @@ describe('interpolation', () => {
     expect(store.t('ui.demo.greet', { name: 'Ada' })).toBe('Hi Ada');
   });
 });
+
+describe('scoped inherited contexts', () => {
+  it('follows parent switches, isolates explicit overrides, then restores inheritance', () => {
+    defineMessages({
+      'ui.demo.hello': 'Hello {name}',
+      'ui.demo.default': 'Default',
+    });
+    const parent = createI18nContext({
+      locale: 'es',
+      messages: { 'ui.demo.hello': 'Hola {name}' },
+    });
+    const child = createI18nContext(undefined, parent);
+    expect(child.locale).toBe('es');
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Hola Ada');
+    parent.snapshot = {
+      locale: 'fr',
+      messages: { 'ui.demo.hello': 'Bonjour {name}' },
+    };
+    expect(child.locale).toBe('fr');
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Bonjour Ada');
+    child.snapshot = {
+      locale: 'de',
+      messages: { 'ui.demo.hello': 'Hallo {name}' },
+    };
+    expect(child.locale).toBe('de');
+    expect(parent.locale).toBe('fr');
+    expect(parent.t('ui.demo.hello', { name: 'Ada' })).toBe('Bonjour Ada');
+    expect(child.t('ui.demo.default')).toBe('Default');
+    parent.snapshot = {
+      locale: 'es',
+      messages: { 'ui.demo.hello': 'Hola {name}' },
+    };
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Hallo Ada');
+    child.snapshot = undefined;
+    expect(child.locale).toBe('es');
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Hola Ada');
+  });
+
+  it('keeps root resets and unrelated request parents isolated', () => {
+    defineMessages({ 'ui.demo.hello': 'Hello' });
+    const root = createI18nContext({
+      locale: 'es',
+      messages: { 'ui.demo.hello': 'Hola' },
+    });
+    const other = createI18nContext({
+      locale: 'de',
+      messages: { 'ui.demo.hello': 'Hallo' },
+    });
+    const child = createI18nContext(undefined, other);
+    root.snapshot = undefined;
+    expect(root.locale).toBe('en');
+    expect(root.t('ui.demo.hello')).toBe('Hello');
+    expect(child.locale).toBe('de');
+    expect(child.t('ui.demo.hello')).toBe('Hallo');
+  });
+});

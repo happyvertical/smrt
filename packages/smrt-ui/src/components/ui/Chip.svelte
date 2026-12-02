@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * Chip — compact token, optionally selectable (toggle) and/or closeable.
  *
@@ -71,7 +76,7 @@ const {
     <button
       type="button"
       class="smrt-chip__close" data-smrt-part="close"
-      aria-label={label ? `Remove ${label}` : 'Remove'}
+      aria-label={label ? t('ui.chip.remove_label', {label}) : t('ui.chip.remove')}
       {disabled}
       onclick={() => onclose?.()}
     >

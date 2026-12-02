@@ -1,4 +1,10 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * MessageBubble — a single chat message, tokenised and a11y-clean.
  *
@@ -64,11 +70,11 @@ const {
   actions,
 }: Props = $props();
 
-const roleNoun: Record<ChatMessageRole, string> = {
-  user: 'You',
-  agent: 'Assistant',
-  system: 'System',
-};
+const roleNoun = $derived<Record<ChatMessageRole, string>>({
+  user: t('ui.message_bubble.user'),
+  agent: t('ui.message_bubble.agent'),
+  system: t('ui.message_bubble.system'),
+});
 
 // `variant`/`own` are canonical; derive them from the legacy `role` only when
 // they are not explicitly supplied.
@@ -86,10 +92,12 @@ const headerName = $derived(author ?? roleNoun[role]);
 // author is supplied. A bare bubble with no author stays a plain styled
 // container (its host row owns the label).
 const hasHeader = $derived(author !== undefined || !isBareForm);
-const groupLabel = $derived(`${headerName} (${role})`);
+const groupLabel = $derived(
+  t('ui.message_bubble.group', { name: headerName, role: roleNoun[role] }),
+);
 const isoTime = $derived(timestamp ? timestamp.toISOString() : undefined);
 const timeText = $derived(
-  timestampLabel ?? timestamp?.toLocaleTimeString() ?? '',
+  timestampLabel ?? timestamp?.toLocaleTimeString(i18n.locale) ?? '',
 );
 </script>
 

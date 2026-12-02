@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * RoleSelector — a trigger button and a single-select listbox of roles.
  *
@@ -33,9 +38,13 @@ const {
   value = null,
   onchange,
   disabled = false,
-  placeholder = 'Select a role',
+  placeholder: providedPlaceholder,
   showDescription = false,
 }: Props = $props();
+
+const placeholder = $derived(
+  providedPlaceholder ?? t('ui.role_selector.placeholder'),
+);
 
 let open = $state(false);
 let wrapEl = $state<HTMLElement | null>(null);
@@ -139,7 +148,7 @@ $effect(() => {
       <span class="smrt-role-selector__selected" data-smrt-part="value">
         <span class="smrt-role-selector__role-name" data-smrt-part="label">{selectedRole.name}</span>
         {#if selectedRole.isSystem}
-          <span class="smrt-role-selector__system-badge" data-smrt-part="badge">System</span>
+          <span class="smrt-role-selector__system-badge" data-smrt-part="badge">{t('ui.role_selector.system')}</span>
         {/if}
       </span>
     {:else}
@@ -179,7 +188,7 @@ $effect(() => {
           <div class="smrt-role-selector__option-content" data-smrt-part="body">
             <span class="smrt-role-selector__role-name" data-smrt-part="label">{role.name}</span>
             {#if role.isSystem}
-              <span class="smrt-role-selector__system-badge" data-smrt-part="badge">System</span>
+              <span class="smrt-role-selector__system-badge" data-smrt-part="badge">{t('ui.role_selector.system')}</span>
             {/if}
           </div>
           {#if showDescription && role.description}

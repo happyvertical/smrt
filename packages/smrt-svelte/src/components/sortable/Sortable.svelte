@@ -1,5 +1,6 @@
 <script lang="ts" generics="Item extends SortableItem, Container extends SortableContainer">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { pluralMessageKey } from '@happyvertical/smrt-ui/i18n/catalog';
 import { M } from '../../i18n/strings.sortable.js';
 import { flipRow } from '../workspace/admin-shell/motion.js';
 import { formatSortableAnnouncement } from './announce.js';
@@ -25,7 +26,8 @@ let {
   oncontainermove,
 }: SortableProps<Item, Container> = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const itemLiveId = `${instanceId}-item-live`;
 const containerLiveId = `${instanceId}-container-live`;
@@ -161,7 +163,7 @@ function containerRank(id: string): number {
   <div
     class="smrt-sortable__items"
     role="list"
-    aria-label={t(M['ui.sortable.group'], { label: container.label, count })}
+    aria-label={t(pluralMessageKey('ui.sortable.group', count, i18n.locale), { label: container.label, count: new Intl.NumberFormat(i18n.locale).format(count) })}
     data-smrt-part="list"
   >
     {#each list as entry, index (entry.id)}

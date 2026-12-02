@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Checkbox from '../forms/Checkbox.svelte';
 import Input from '../forms/Input.svelte';
 
@@ -37,11 +42,16 @@ let {
   permissions,
   selected = [],
   name = 'permission',
-  label = 'Permissions',
+  label: providedLabel,
   description,
-  searchLabel = 'Search permissions',
+  searchLabel: providedSearchLabel,
   disabled = false,
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.permission_picker.label'));
+const searchLabel = $derived(
+  providedSearchLabel ?? t('ui.permission_picker.search_label'),
+);
 
 let query = $state('');
 let localSelection = $state.raw<{
@@ -83,7 +93,7 @@ function words(value: string): string {
     .replace(/([a-z])([A-Z])/g, '$1 $2');
   return spaced
     ? spaced.charAt(0).toLocaleUpperCase() + spaced.slice(1)
-    : 'Other';
+    : t('ui.permission_picker.other');
 }
 
 function categoryOf(permission: PermissionPickerItem): string {
@@ -158,7 +168,7 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
         <details class="smrt-permission-picker__group" data-smrt-part="group" open={normalizedQuery ? groupVisible : undefined} hidden={!groupVisible}>
           <summary id={group.id}>
             <span>{group.label}</span>
-            <span class="smrt-permission-picker__count" data-smrt-part="count">{selectedCount} selected</span>
+            <span class="smrt-permission-picker__count" data-smrt-part="count">{t('ui.permission_picker.selected', {count: selectedCount})}</span>
           </summary>
           <div class="smrt-permission-picker__choices" data-smrt-part="list">
             {#each group.items as permission (permission.id ?? permission.slug)}
@@ -183,7 +193,7 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
   {/key}
 
   {#if normalizedQuery && visibleCount === 0}
-    <p class="smrt-permission-picker__no-results" data-smrt-part="empty" role="status">No permissions match “{query.trim()}”.</p>
+    <p class="smrt-permission-picker__no-results" data-smrt-part="empty" role="status">{t('ui.permission_picker.no_match', {query: query.trim()})}</p>
   {/if}
 </section>
 

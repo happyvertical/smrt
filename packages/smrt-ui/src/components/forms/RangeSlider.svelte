@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import {
   emitControlChange,
   highlightControl,
@@ -47,8 +52,8 @@ let {
   max = 100,
   step = 1,
   label,
-  minLabel = 'Minimum',
-  maxLabel = 'Maximum',
+  minLabel: providedMinLabel,
+  maxLabel: providedMaxLabel,
   unit,
   disabled = false,
   name,
@@ -56,6 +61,10 @@ let {
   onvaluechange,
   class: className = '',
 }: Props = $props();
+
+const minLabel = $derived(providedMinLabel ?? t('ui.range_slider.min_label'));
+const maxLabel = $derived(providedMaxLabel ?? t('ui.range_slider.max_label'));
+
 const instanceId = $props.id();
 const formGroup = tryGetFormGroupContext();
 const interactionContext = tryGetControlInteractionContext();
@@ -175,7 +184,7 @@ useControlRegistration(() => {
 </script>
 <div bind:this={rootEl} class="smrt-range-slider__root {className}" class:smrt-range-slider__disabled={disabled} data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.type}
-  data-smrt-subject-id={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.id} role="group" aria-label={label ?? formGroup?.().label ?? 'Range'} data-smrt-component="RangeSlider">
+  data-smrt-subject-id={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.id} role="group" aria-label={label ?? formGroup?.().label ?? t('ui.range_slider.range')} data-smrt-component="RangeSlider">
   {#if label}<div class="smrt-range-slider__header" data-smrt-part="header"><span>{label}</span><output>{value.min}{unit ?? ''} – {value.max}{unit ?? ''}</output></div>{/if}
   <div class="smrt-range-slider__track" data-smrt-part="track">
     <input bind:this={minEl} id={minId} type="range" name={name ? `${name}[min]` : undefined} {min} max={value.max} {step} {disabled} value={value.min}

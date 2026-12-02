@@ -79,7 +79,7 @@ describe('FileUpload', () => {
     });
     await userEvent.upload(fileInput(container), png('big.png'));
     expect(screen.queryByText('big.png')).not.toBeInTheDocument();
-    expect(screen.getByText(/exceed the maximum size/i)).toBeInTheDocument();
+    expect(screen.getByText(/exceeds? the maximum size/i)).toBeInTheDocument();
   });
 
   it('disables the drop zone when disabled', () => {

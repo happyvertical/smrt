@@ -1,4 +1,10 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+const activeLocale = $derived(packageI18n.locale);
+
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { importOptional } from '@happyvertical/smrt-ui/utils/import-optional.js';
@@ -11,8 +17,6 @@ import {
   tryGetFormContext,
 } from '../../state/form-context.js';
 import { prepareTextFieldValue } from './prepare-field-value.js';
-
-const { t } = useI18n();
 
 export interface Props {
   /** Field name */
@@ -40,9 +44,7 @@ let {
   label,
   description,
   includeTime = true,
-  placeholder = includeTime
-    ? 'e.g., next Tuesday at 3pm'
-    : 'e.g., March 15, 1990',
+  placeholder,
   value = $bindable(''),
   disabled = false,
   required = false,
@@ -88,7 +90,7 @@ function formatForDisplay(isoValue: string): string {
     if (!includeTime && /^\d{4}-\d{2}-\d{2}$/.test(isoValue)) {
       const [year, month, day] = isoValue.split('-').map(Number);
       const date = new Date(year, month - 1, day); // Local date
-      return date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+      return date.toLocaleDateString(activeLocale, { dateStyle: 'medium' });
     }
 
     // For datetime strings, parse normally
@@ -96,12 +98,12 @@ function formatForDisplay(isoValue: string): string {
     if (Number.isNaN(date.getTime())) return isoValue;
 
     if (includeTime) {
-      return date.toLocaleString(undefined, {
+      return date.toLocaleString(activeLocale, {
         dateStyle: 'medium',
         timeStyle: 'short',
       });
     } else {
-      return date.toLocaleDateString(undefined, {
+      return date.toLocaleDateString(activeLocale, {
         dateStyle: 'medium',
       });
     }
@@ -156,7 +158,12 @@ $effect(() => {
         return label;
       },
       get description() {
-        return description ?? (includeTime ? 'Date and time' : 'Date');
+        return (
+          description ??
+          (includeTime
+            ? t(L['ui.localized.date_time_input.date_and_time'])
+            : t(L['ui.localized.date_time_input.date']))
+        );
       },
       setValue: (v: unknown) => {
         updateValue(String(v ?? ''));
@@ -181,22 +188,22 @@ async function parseNaturalLanguage(text: string): Promise<string> {
   try {
     chrono = await importOptional<typeof import('chrono-node')>('chrono-node');
   } catch {
-    throw new Error(
-      'Natural-language date parsing requires the optional dependency "chrono-node". Install it with: pnpm add chrono-node',
-    );
+    throw new Error(t(L['ui.date_input.parsing_dependency']));
   }
 
   // Use chrono-node to parse natural language dates
   const results = chrono.parse(text);
 
   if (results.length === 0) {
-    throw new Error('Could not parse date from speech');
+    throw new Error(
+      t(L['ui.localized.date_time_input.could_not_parse_date_from_speech']),
+    );
   }
 
   const parsed = results[0].start.date();
 
   if (Number.isNaN(parsed.getTime())) {
-    throw new Error('Invalid date');
+    throw new Error(t(L['ui.localized.date_time_input.invalid_date']));
   }
 
   // Format as local date (not UTC) to avoid day-off-by-one issues
@@ -235,7 +242,9 @@ async function startHoldRecording() {
   } catch (err) {
     isHolding = false;
     parseError =
-      err instanceof Error ? err.message : 'Could not start voice input';
+      err instanceof Error
+        ? err.message
+        : t(L['ui.localized.date_time_input.could_not_start_voice_input']);
     logger.error('DateTimeInput: failed to start voice recording', {
       field: name,
       error: err,
@@ -272,7 +281,11 @@ async function stopHoldRecording() {
   const finalTranscript = stt.lastResult?.trim() || '';
 
   if (!finalTranscript || finalTranscript.length < MIN_TRANSCRIPT_LENGTH) {
-    parseError = 'No speech detected. Hold longer and speak clearly.';
+    parseError = t(
+      L[
+        'ui.localized.date_time_input.no_speech_detected_hold_longer_and_speak_clearly'
+      ],
+    );
     return;
   }
 
@@ -284,7 +297,10 @@ async function stopHoldRecording() {
     const isoDate = await parseNaturalLanguage(finalTranscript);
     updateValue(isoDate);
   } catch (err) {
-    parseError = err instanceof Error ? err.message : 'Failed to parse date';
+    parseError =
+      err instanceof Error
+        ? err.message
+        : t(L['ui.localized.date_time_input.failed_to_parse_date']);
   } finally {
     isParsing = false;
   }
@@ -347,6 +363,12 @@ function handleNativeChange(e: Event) {
   const target = e.target as HTMLInputElement;
   updateValue(target.value);
 }
+const localizedPlaceholder = $derived(
+  placeholder ??
+    (includeTime
+      ? t(L['ui.localized.date_time_input.e_g_next_tuesday_at_3pm'])
+      : t(L['ui.localized.date_time_input.e_g_march_15_1990'])),
+);
 </script>
 
 <div class="smrt-date-time-input__root" class:smrt-date-time-input__listening={isHolding} class:smrt-date-time-input__parsing={isParsing} data-smrt-component="DateTimeInput">
@@ -363,7 +385,7 @@ function handleNativeChange(e: Event) {
         aria-labelledby={label ? labelId : undefined}
         name={name}
         type="text"
-        placeholder={placeholder}
+        placeholder={localizedPlaceholder}
         value={displayValue}
         disabled={disabled || isParsing}
         {required}
@@ -445,7 +467,7 @@ function handleNativeChange(e: Event) {
   </div>
 
   {#if isHolding}
-    <div class="smrt-date-time-input__listening-indicator" data-smrt-part="status">Recording...</div>
+    <div class="smrt-date-time-input__listening-indicator" data-smrt-part="status">{t(L["ui.localized.date_time_input.recording"])}</div>
   {:else if isParsing}
     <div class="smrt-date-time-input__parsing-indicator" data-smrt-part="status">{t(M['ui.date_time_input.parsing'])}</div>
   {:else if parseError}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 /**
  * ProgressBar - Visual progress indicator
  * refactored for Material 3
@@ -10,7 +11,8 @@
 import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for ProgressBar component */
 export interface Props {
@@ -71,7 +73,8 @@ const barColorClass = $derived.by(() => {
 // Format display label
 const displayLabel = $derived.by(() => {
   if (label) return label;
-  if (showValue) return `${value.toLocaleString()} / ${max.toLocaleString()}`;
+  if (showValue)
+    return `${value.toLocaleString(i18n.locale)} / ${max.toLocaleString(i18n.locale)}`;
   return `${Math.round(percentage)}%`;
 });
 </script>
@@ -81,7 +84,7 @@ const displayLabel = $derived.by(() => {
     <div class="smrt-progress-bar__header" data-smrt-part="header">
       <span class="smrt-progress-bar__label" data-smrt-part="label">{displayLabel}</span>
       {#if value > max}
-        <span class="smrt-progress-bar__over" data-smrt-part="meta">{t(M['ui.progress_bar.over_by'], { amount: Math.round(value - max).toLocaleString() })}</span>
+        <span class="smrt-progress-bar__over" data-smrt-part="meta">{t(M['ui.progress_bar.over_by'], { amount: Math.round(value - max).toLocaleString(i18n.locale) })}</span>
       {/if}
     </div>
   {/if}

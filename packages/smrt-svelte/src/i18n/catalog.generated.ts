@@ -4,6 +4,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-svelte',
   messages: [
     {
+      key: 'ui.activity_badge.count',
+      locale: 'en',
+      template: '{label}: {count}',
+    },
+    {
       key: 'ui.activity_feed.advance_job',
       locale: 'en',
       template: 'Advance job',
@@ -450,6 +455,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{label}, {count} cards',
     },
     {
+      key: 'ui.board.column_one',
+      locale: 'en',
+      template: '{label}, {count} card',
+    },
+    {
+      key: 'ui.board.column_other',
+      locale: 'en',
+      template: '{label}, {count} cards',
+    },
+    {
       key: 'ui.board.drop',
       locale: 'en',
       template: 'Moved {card} to {column}, position {position} of {count}.',
@@ -615,6 +630,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Signed in.',
     },
     {
+      key: 'ui.connect_ai.checking',
+      locale: 'en',
+      template: 'Checking {label}…',
+    },
+    {
       key: 'ui.connect_ai.claude',
       locale: 'en',
       template: 'Claude Code',
@@ -684,6 +704,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Sign out',
     },
     {
+      key: 'ui.connect_ai.connected',
+      locale: 'en',
+      template: '{label} is connected.',
+    },
+    {
       key: 'ui.connect_ai.error',
       locale: 'en',
       template: 'Could not connect AI. Check your connection and try again.',
@@ -692,6 +717,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.expiry',
       locale: 'en',
       template: 'This sign-in link expires in ten minutes.',
+    },
+    {
+      key: 'ui.connect_ai.finish',
+      locale: 'en',
+      template:
+        'Finish signing in to {label} in your browser. This page updates when you are done.',
     },
     {
       key: 'ui.connect_ai.in_use',
@@ -728,6 +759,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.new_tab',
       locale: 'en',
       template: '(opens in a new tab)',
+    },
+    {
+      key: 'ui.connect_ai.not_installed',
+      locale: 'en',
+      template: '{label} is not installed.',
     },
     {
       key: 'ui.connect_ai.not_ready',
@@ -818,6 +854,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'This Codex version cannot start the app tool host. Update Codex, then check again.',
     },
     {
+      key: 'ui.connect_ai.tool_sign_in_failed',
+      locale: 'en',
+      template: 'Signing in to {label} did not finish. Try again.',
+    },
+    {
       key: 'ui.connect_ai.unknown',
       locale: 'en',
       template: 'Installed, but it did not answer.',
@@ -854,6 +895,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Assistant',
     },
     {
+      key: 'ui.cookbook.features_description',
+      locale: 'en',
+      template: 'Extra records you added one at a time.',
+    },
+    {
+      key: 'ui.cookbook.features_label',
+      locale: 'en',
+      template: 'More',
+    },
+    {
       key: 'ui.cookbook.menu_entries',
       locale: 'en',
       template: 'Menu entries',
@@ -867,6 +918,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.cookbook.section_not_found_hint',
       locale: 'en',
       template: 'This section is not in your app.',
+    },
+    {
+      key: 'ui.date_input.parsing_dependency',
+      locale: 'en',
+      template:
+        'Natural-language date parsing requires the optional dependency "chrono-node". Install it with: pnpm add chrono-node',
     },
     {
       key: 'ui.date_range_input.end_after_start',
@@ -899,14 +956,76 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Set up {label}',
     },
     {
+      key: 'ui.field_description.addressinput',
+      locale: 'en',
+      template:
+        'A mailing address with street, city, province, postal code, and country',
+    },
+    {
+      key: 'ui.field_description.daterangeinput',
+      locale: 'en',
+      template:
+        'A date range with start and end dates (say "from [start] to [end]")',
+    },
+    {
+      key: 'ui.field_description.max',
+      locale: 'en',
+      template: '{description} (maximum {max})',
+    },
+    {
+      key: 'ui.field_description.measurementinput',
+      locale: 'en',
+      template: 'A measurement with value and unit (e.g., "12 feet 6 inches")',
+    },
+    {
+      key: 'ui.field_description.min',
+      locale: 'en',
+      template: '{description} (minimum {min})',
+    },
+    {
+      key: 'ui.field_description.moneyinput',
+      locale: 'en',
+      template: 'A monetary amount in dollars',
+    },
+    {
+      key: 'ui.field_description.numberinput',
+      locale: 'en',
+      template: 'A number',
+    },
+    {
+      key: 'ui.field_description.range',
+      locale: 'en',
+      template: '{description} (between {min} and {max})',
+    },
+    {
       key: 'ui.file_upload.exceeds_max_size',
       locale: 'en',
       template: '{count} file(s) exceed the maximum size of {size}',
     },
     {
+      key: 'ui.file_upload.exceeds_max_size_one',
+      locale: 'en',
+      template: '{count} file exceeds the maximum size of {size}',
+    },
+    {
+      key: 'ui.file_upload.exceeds_max_size_other',
+      locale: 'en',
+      template: '{count} files exceed the maximum size of {size}',
+    },
+    {
       key: 'ui.file_upload.rejected_type',
       locale: 'en',
       template: '{count} file(s) rejected: type not allowed',
+    },
+    {
+      key: 'ui.file_upload.rejected_type_one',
+      locale: 'en',
+      template: '{count} file rejected: type not allowed',
+    },
+    {
+      key: 'ui.file_upload.rejected_type_other',
+      locale: 'en',
+      template: '{count} files rejected: type not allowed',
     },
     {
       key: 'ui.file_upload.remove_file',
@@ -1442,6 +1561,800 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{region} · {slot}',
     },
     {
+      key: 'ui.localized.a_i_loading_overlay.ai_ready',
+      locale: 'en',
+      template: 'AI Ready',
+    },
+    {
+      key: 'ui.localized.a_i_loading_overlay.checking_ai_capabilities',
+      locale: 'en',
+      template: 'Checking AI capabilities...',
+    },
+    {
+      key: 'ui.localized.a_i_loading_overlay.downloading_ai_models',
+      locale: 'en',
+      template: 'Downloading AI models...',
+    },
+    {
+      key: 'ui.localized.a_i_loading_overlay.error_loading_ai',
+      locale: 'en',
+      template: 'Error loading AI',
+    },
+    {
+      key: 'ui.localized.a_i_loading_overlay.initializing_ai',
+      locale: 'en',
+      template: 'Initializing AI...',
+    },
+    {
+      key: 'ui.localized.a_i_loading_overlay.loading',
+      locale: 'en',
+      template: 'Loading...',
+    },
+    {
+      key: 'ui.localized.activity_badge.running_activities',
+      locale: 'en',
+      template: 'Running activities',
+    },
+    {
+      key: 'ui.localized.address_input.alberta',
+      locale: 'en',
+      template: 'Alberta',
+    },
+    {
+      key: 'ui.localized.address_input.british_columbia',
+      locale: 'en',
+      template: 'British Columbia',
+    },
+    {
+      key: 'ui.localized.address_input.california',
+      locale: 'en',
+      template: 'California',
+    },
+    {
+      key: 'ui.localized.address_input.canada',
+      locale: 'en',
+      template: 'Canada',
+    },
+    {
+      key: 'ui.localized.address_input.city',
+      locale: 'en',
+      template: 'City',
+    },
+    {
+      key: 'ui.localized.address_input.country',
+      locale: 'en',
+      template: 'Country',
+    },
+    {
+      key: 'ui.localized.address_input.florida',
+      locale: 'en',
+      template: 'Florida',
+    },
+    {
+      key: 'ui.localized.address_input.manitoba',
+      locale: 'en',
+      template: 'Manitoba',
+    },
+    {
+      key: 'ui.localized.address_input.new_brunswick',
+      locale: 'en',
+      template: 'New Brunswick',
+    },
+    {
+      key: 'ui.localized.address_input.new_york',
+      locale: 'en',
+      template: 'New York',
+    },
+    {
+      key: 'ui.localized.address_input.newfoundland_and_labrador',
+      locale: 'en',
+      template: 'Newfoundland and Labrador',
+    },
+    {
+      key: 'ui.localized.address_input.northwest_territories',
+      locale: 'en',
+      template: 'Northwest Territories',
+    },
+    {
+      key: 'ui.localized.address_input.nova_scotia',
+      locale: 'en',
+      template: 'Nova Scotia',
+    },
+    {
+      key: 'ui.localized.address_input.nunavut',
+      locale: 'en',
+      template: 'Nunavut',
+    },
+    {
+      key: 'ui.localized.address_input.ontario',
+      locale: 'en',
+      template: 'Ontario',
+    },
+    {
+      key: 'ui.localized.address_input.postal_zip_code',
+      locale: 'en',
+      template: 'Postal/ZIP Code',
+    },
+    {
+      key: 'ui.localized.address_input.prince_edward_island',
+      locale: 'en',
+      template: 'Prince Edward Island',
+    },
+    {
+      key: 'ui.localized.address_input.province_state',
+      locale: 'en',
+      template: 'Province/State',
+    },
+    {
+      key: 'ui.localized.address_input.quebec',
+      locale: 'en',
+      template: 'Quebec',
+    },
+    {
+      key: 'ui.localized.address_input.saskatchewan',
+      locale: 'en',
+      template: 'Saskatchewan',
+    },
+    {
+      key: 'ui.localized.address_input.select',
+      locale: 'en',
+      template: 'Select...',
+    },
+    {
+      key: 'ui.localized.address_input.street_address',
+      locale: 'en',
+      template: 'Street Address',
+    },
+    {
+      key: 'ui.localized.address_input.texas',
+      locale: 'en',
+      template: 'Texas',
+    },
+    {
+      key: 'ui.localized.address_input.united_states',
+      locale: 'en',
+      template: 'United States',
+    },
+    {
+      key: 'ui.localized.address_input.washington',
+      locale: 'en',
+      template: 'Washington',
+    },
+    {
+      key: 'ui.localized.address_input.yukon',
+      locale: 'en',
+      template: 'Yukon',
+    },
+    {
+      key: 'ui.localized.breadcrumbs.breadcrumb',
+      locale: 'en',
+      template: 'Breadcrumb',
+    },
+    {
+      key: 'ui.localized.command_palette_dialog.esc',
+      locale: 'en',
+      template: 'Esc',
+    },
+    {
+      key: 'ui.localized.connect_ai.could_not_check',
+      locale: 'en',
+      template: 'Could not check.',
+    },
+    {
+      key: 'ui.localized.connect_ai.finish_signing_in_with_chatgpt_in_your_browser_this_page_updates_when_you_are_done',
+      locale: 'en',
+      template:
+        'Finish signing in with ChatGPT in your browser. This page updates when you are done.',
+    },
+    {
+      key: 'ui.localized.connect_ai.invalid_sign_in_url',
+      locale: 'en',
+      template: 'Invalid sign-in URL.',
+    },
+    {
+      key: 'ui.localized.connect_ai.model_saved',
+      locale: 'en',
+      template: 'Model saved.',
+    },
+    {
+      key: 'ui.localized.connect_ai.open_the_chatgpt_sign_in_page_below_this_page_updates_when_you_are_done',
+      locale: 'en',
+      template:
+        'Open the ChatGPT sign-in page below. This page updates when you are done.',
+    },
+    {
+      key: 'ui.localized.connect_ai.opening_chatgpt_in_your_browser',
+      locale: 'en',
+      template: 'Opening ChatGPT in your browser…',
+    },
+    {
+      key: 'ui.localized.connect_ai.sign_in_with_chatgpt_did_not_finish_try_again',
+      locale: 'en',
+      template: 'Sign-in with ChatGPT did not finish. Try again.',
+    },
+    {
+      key: 'ui.localized.connect_ai.signed_out_of_chatgpt',
+      locale: 'en',
+      template: 'Signed out of ChatGPT.',
+    },
+    {
+      key: 'ui.localized.connect_ai.something_went_wrong',
+      locale: 'en',
+      template: 'Something went wrong.',
+    },
+    {
+      key: 'ui.localized.connect_ai.using_chatgpt',
+      locale: 'en',
+      template: 'Using ChatGPT.',
+    },
+    {
+      key: 'ui.localized.connect_ai.using_your_api_key',
+      locale: 'en',
+      template: 'Using your API key.',
+    },
+    {
+      key: 'ui.localized.date_range_input.could_not_parse_date_range',
+      locale: 'en',
+      template: 'Could not parse date range',
+    },
+    {
+      key: 'ui.localized.date_range_input.could_not_start_voice_input',
+      locale: 'en',
+      template: 'Could not start voice input',
+    },
+    {
+      key: 'ui.localized.date_range_input.end',
+      locale: 'en',
+      template: 'End',
+    },
+    {
+      key: 'ui.localized.date_range_input.end_date',
+      locale: 'en',
+      template: 'End date',
+    },
+    {
+      key: 'ui.localized.date_range_input.failed_to_parse_date_range',
+      locale: 'en',
+      template: 'Failed to parse date range',
+    },
+    {
+      key: 'ui.localized.date_range_input.no_speech_detected_try_saying_from_january_15th_to_march_30th',
+      locale: 'en',
+      template:
+        'No speech detected. Try saying "from January 15th to March 30th"',
+    },
+    {
+      key: 'ui.localized.date_range_input.recording_say_from_start_to_end',
+      locale: 'en',
+      template: 'Recording... say "from [start] to [end]"',
+    },
+    {
+      key: 'ui.localized.date_range_input.say_from_start_to_end',
+      locale: 'en',
+      template: 'Say "from [start] to [end]"',
+    },
+    {
+      key: 'ui.localized.date_range_input.start',
+      locale: 'en',
+      template: 'Start',
+    },
+    {
+      key: 'ui.localized.date_range_input.start_date',
+      locale: 'en',
+      template: 'Start date',
+    },
+    {
+      key: 'ui.localized.date_time_input.could_not_parse_date_from_speech',
+      locale: 'en',
+      template: 'Could not parse date from speech',
+    },
+    {
+      key: 'ui.localized.date_time_input.could_not_start_voice_input',
+      locale: 'en',
+      template: 'Could not start voice input',
+    },
+    {
+      key: 'ui.localized.date_time_input.date',
+      locale: 'en',
+      template: 'Date',
+    },
+    {
+      key: 'ui.localized.date_time_input.date_and_time',
+      locale: 'en',
+      template: 'Date and time',
+    },
+    {
+      key: 'ui.localized.date_time_input.e_g_march_15_1990',
+      locale: 'en',
+      template: 'e.g., March 15, 1990',
+    },
+    {
+      key: 'ui.localized.date_time_input.e_g_next_tuesday_at_3pm',
+      locale: 'en',
+      template: 'e.g., next Tuesday at 3pm',
+    },
+    {
+      key: 'ui.localized.date_time_input.failed_to_parse_date',
+      locale: 'en',
+      template: 'Failed to parse date',
+    },
+    {
+      key: 'ui.localized.date_time_input.invalid_date',
+      locale: 'en',
+      template: 'Invalid date',
+    },
+    {
+      key: 'ui.localized.date_time_input.no_speech_detected_hold_longer_and_speak_clearly',
+      locale: 'en',
+      template: 'No speech detected. Hold longer and speak clearly.',
+    },
+    {
+      key: 'ui.localized.date_time_input.recording',
+      locale: 'en',
+      template: 'Recording...',
+    },
+    {
+      key: 'ui.localized.download_progress.loading',
+      locale: 'en',
+      template: 'Loading...',
+    },
+    {
+      key: 'ui.localized.file_upload.drag_and_drop_files_here',
+      locale: 'en',
+      template: 'Drag and drop files here',
+    },
+    {
+      key: 'ui.localized.file_upload.or_click_to_browse',
+      locale: 'en',
+      template: 'or click to browse',
+    },
+    {
+      key: 'ui.localized.form.could_not_start_voice_input_check_microphone_permissions',
+      locale: 'en',
+      template: 'Could not start voice input. Check microphone permissions.',
+    },
+    {
+      key: 'ui.localized.form.dumb',
+      locale: 'en',
+      template: 'Dumb',
+    },
+    {
+      key: 'ui.localized.form.extracting',
+      locale: 'en',
+      template: 'Extracting...',
+    },
+    {
+      key: 'ui.localized.form.failed_to_extract_fields',
+      locale: 'en',
+      template: 'Failed to extract fields',
+    },
+    {
+      key: 'ui.localized.form.microphone_access_failed',
+      locale: 'en',
+      template: 'Microphone access failed',
+    },
+    {
+      key: 'ui.localized.form.microphone_monitoring_unavailable',
+      locale: 'en',
+      template: 'Microphone monitoring unavailable',
+    },
+    {
+      key: 'ui.localized.form.no_reviewable_changes_provided',
+      locale: 'en',
+      template: 'No reviewable changes provided',
+    },
+    {
+      key: 'ui.localized.form.no_submit_handler_configured',
+      locale: 'en',
+      template: 'No submit handler configured',
+    },
+    {
+      key: 'ui.localized.form.submitted_successfully',
+      locale: 'en',
+      template: 'Submitted successfully',
+    },
+    {
+      key: 'ui.localized.form.validation_failed',
+      locale: 'en',
+      template: 'Validation failed',
+    },
+    {
+      key: 'ui.localized.form_mic_button.click_to_speak',
+      locale: 'en',
+      template: 'Click to speak',
+    },
+    {
+      key: 'ui.localized.form_mic_button.stop_listening',
+      locale: 'en',
+      template: 'Stop listening',
+    },
+    {
+      key: 'ui.localized.form_scope.no_reviewable_changes_provided',
+      locale: 'en',
+      template: 'No reviewable changes provided',
+    },
+    {
+      key: 'ui.localized.form_scope.proposed_changes_are_waiting_for_the_person_to_review_and_apply_them_nothing_was_saved_or_submitted',
+      locale: 'en',
+      template:
+        'Proposed changes are waiting for the person to review and apply them. Nothing was saved or submitted.',
+    },
+    {
+      key: 'ui.localized.measurement_input.centimeters',
+      locale: 'en',
+      template: 'Centimeters',
+    },
+    {
+      key: 'ui.localized.measurement_input.feet',
+      locale: 'en',
+      template: 'Feet',
+    },
+    {
+      key: 'ui.localized.measurement_input.inches',
+      locale: 'en',
+      template: 'Inches',
+    },
+    {
+      key: 'ui.localized.measurement_input.label_unit',
+      locale: 'en',
+      template: '{label} unit',
+    },
+    {
+      key: 'ui.localized.measurement_input.meters',
+      locale: 'en',
+      template: 'Meters',
+    },
+    {
+      key: 'ui.localized.measurement_input.millimeters',
+      locale: 'en',
+      template: 'Millimeters',
+    },
+    {
+      key: 'ui.localized.measurement_input.unit',
+      locale: 'en',
+      template: 'Unit',
+    },
+    {
+      key: 'ui.localized.measurement_input.yards',
+      locale: 'en',
+      template: 'Yards',
+    },
+    {
+      key: 'ui.localized.model_status_control.downloading_model',
+      locale: 'en',
+      template: 'Downloading model',
+    },
+    {
+      key: 'ui.localized.model_status_control.load_failed',
+      locale: 'en',
+      template: 'Load failed',
+    },
+    {
+      key: 'ui.localized.model_status_control.load_model',
+      locale: 'en',
+      template: 'Load model',
+    },
+    {
+      key: 'ui.localized.model_status_control.loading',
+      locale: 'en',
+      template: 'Loading…',
+    },
+    {
+      key: 'ui.localized.model_status_control.local_model',
+      locale: 'en',
+      template: 'Local model',
+    },
+    {
+      key: 'ui.localized.model_status_control.not_available_on_this_device',
+      locale: 'en',
+      template: 'Not available on this device',
+    },
+    {
+      key: 'ui.localized.model_status_control.not_loaded',
+      locale: 'en',
+      template: 'Not loaded',
+    },
+    {
+      key: 'ui.localized.model_status_control.ready',
+      locale: 'en',
+      template: 'Ready',
+    },
+    {
+      key: 'ui.localized.model_status_control.retry',
+      locale: 'en',
+      template: 'Retry',
+    },
+    {
+      key: 'ui.localized.model_status_control.unload',
+      locale: 'en',
+      template: 'Unload',
+    },
+    {
+      key: 'ui.localized.module_panel.expected',
+      locale: 'en',
+      template: 'Expected:',
+    },
+    {
+      key: 'ui.localized.nav_tree.primary',
+      locale: 'en',
+      template: 'Primary',
+    },
+    {
+      key: 'ui.localized.phone_input.could_not_start_voice_input',
+      locale: 'en',
+      template: 'Could not start voice input',
+    },
+    {
+      key: 'ui.localized.phone_input.failed_to_process_speech',
+      locale: 'en',
+      template: 'Failed to process speech',
+    },
+    {
+      key: 'ui.localized.phone_input.no_speech_detected_hold_longer_and_speak_clearly',
+      locale: 'en',
+      template: 'No speech detected. Hold longer and speak clearly.',
+    },
+    {
+      key: 'ui.localized.phone_input.phone_number',
+      locale: 'en',
+      template: 'Phone number',
+    },
+    {
+      key: 'ui.localized.phone_input.processing',
+      locale: 'en',
+      template: 'Processing...',
+    },
+    {
+      key: 'ui.localized.phone_input.recording',
+      locale: 'en',
+      template: 'Recording...',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.adapter',
+      locale: 'en',
+      template: 'Adapter:',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.adapter_initialized_successfully',
+      locale: 'en',
+      template: '{adapter} initialized successfully',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.clear',
+      locale: 'en',
+      template: 'Clear',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.current',
+      locale: 'en',
+      template: 'Current:',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.downloading_model',
+      locale: 'en',
+      template: 'Downloading model...',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.error_message',
+      locale: 'en',
+      template: 'Error: {message}',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.error_starting_message',
+      locale: 'en',
+      template: 'Error starting: {message}',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.error_stopping_message',
+      locale: 'en',
+      template: 'Error stopping: {message}',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.hold_to_record',
+      locale: 'en',
+      template: 'Hold to Record',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.initialize',
+      locale: 'en',
+      template: 'Initialize',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.initializing_adapter',
+      locale: 'en',
+      template: 'Initializing {adapter}...',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.logs',
+      locale: 'en',
+      template: 'Logs:',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.no_result_yet',
+      locale: 'en',
+      template: '(no result yet)',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.recording',
+      locale: 'en',
+      template: 'Recording...',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.recording_started',
+      locale: 'en',
+      template: 'Recording started',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.recording_stopped',
+      locale: 'en',
+      template: 'Recording stopped',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.result_result',
+      locale: 'en',
+      template: 'Result: "{result}"',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.starting_recording',
+      locale: 'en',
+      template: 'Starting recording...',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.status',
+      locale: 'en',
+      template: 'Status:',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.stopping_recording',
+      locale: 'en',
+      template: 'Stopping recording...',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.transcript',
+      locale: 'en',
+      template: 'Transcript:',
+    },
+    {
+      key: 'ui.localized.s_t_t_test.yes',
+      locale: 'en',
+      template: 'Yes',
+    },
+    {
+      key: 'ui.localized.search_input.search',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'ui.localized.select_input.select_an_option',
+      locale: 'en',
+      template: 'Select an option...',
+    },
+    {
+      key: 'ui.localized.system_scope_panel.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.localized.system_scope_panel.no_label',
+      locale: 'en',
+      template: 'No {label}',
+    },
+    {
+      key: 'ui.localized.text_input.could_not_start_voice_input',
+      locale: 'en',
+      template: 'Could not start voice input',
+    },
+    {
+      key: 'ui.localized.text_input.failed_to_process_speech',
+      locale: 'en',
+      template: 'Failed to process speech',
+    },
+    {
+      key: 'ui.localized.text_input.no_speech_detected_hold_longer_and_speak_clearly',
+      locale: 'en',
+      template: 'No speech detected. Hold longer and speak clearly.',
+    },
+    {
+      key: 'ui.localized.text_input.processing',
+      locale: 'en',
+      template: 'Processing...',
+    },
+    {
+      key: 'ui.localized.text_input.recording',
+      locale: 'en',
+      template: 'Recording...',
+    },
+    {
+      key: 'ui.localized.textarea_input.could_not_start_voice_input',
+      locale: 'en',
+      template: 'Could not start voice input',
+    },
+    {
+      key: 'ui.localized.textarea_input.failed_to_process_speech',
+      locale: 'en',
+      template: 'Failed to process speech',
+    },
+    {
+      key: 'ui.localized.textarea_input.no_speech_detected_hold_longer_and_speak_clearly',
+      locale: 'en',
+      template: 'No speech detected. Hold longer and speak clearly.',
+    },
+    {
+      key: 'ui.localized.textarea_input.processing',
+      locale: 'en',
+      template: 'Processing...',
+    },
+    {
+      key: 'ui.localized.textarea_input.recording',
+      locale: 'en',
+      template: 'Recording...',
+    },
+    {
+      key: 'ui.localized.tools_dock.close_tools_panel',
+      locale: 'en',
+      template: 'Close tools panel',
+    },
+    {
+      key: 'ui.localized.tools_dock.label_tool_panel',
+      locale: 'en',
+      template: '{label} tool panel',
+    },
+    {
+      key: 'ui.localized.tools_dock.tools',
+      locale: 'en',
+      template: 'Tools',
+    },
+    {
+      key: 'ui.localized.tools_dock.tools_panel',
+      locale: 'en',
+      template: 'Tools panel',
+    },
+    {
+      key: 'ui.localized.voice_input.loading_speech_recognition',
+      locale: 'en',
+      template: 'Loading speech recognition...',
+    },
+    {
+      key: 'ui.localized.voice_input.start_listening',
+      locale: 'en',
+      template: 'Start listening',
+    },
+    {
+      key: 'ui.localized.voice_input.stop_listening',
+      locale: 'en',
+      template: 'Stop listening',
+    },
+    {
+      key: 'ui.localized.workspace_shell.close_navigation',
+      locale: 'en',
+      template: 'Close navigation',
+    },
+    {
+      key: 'ui.localized.workspace_shell.collapse_sidebar',
+      locale: 'en',
+      template: 'Collapse sidebar',
+    },
+    {
+      key: 'ui.localized.workspace_shell.expand_sidebar',
+      locale: 'en',
+      template: 'Expand sidebar',
+    },
+    {
+      key: 'ui.localized.workspace_shell.inspector',
+      locale: 'en',
+      template: 'Inspector',
+    },
+    {
+      key: 'ui.localized.workspace_shell.open_navigation',
+      locale: 'en',
+      template: 'Open navigation',
+    },
+    {
       key: 'ui.mcp_apps.connecting',
       locale: 'en',
       template: 'Connecting to the host…',
@@ -1471,6 +2384,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'This browser does not expose WebGPU, so the model cannot run here. Inference will use the server route instead.',
+    },
+    {
+      key: 'ui.module_panel.expected_label',
+      locale: 'en',
+      template: 'Expected: {label}',
     },
     {
       key: 'ui.money_input.value_at_least',
@@ -2847,6 +3765,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Clear search',
     },
     {
+      key: 'ui.search_input.default_placeholder',
+      locale: 'en',
+      template: 'Search...',
+    },
+    {
       key: 'ui.section_menu.empty',
       locale: 'en',
       template: 'No entries in this section.',
@@ -3383,6 +4306,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{label}, {count} items',
     },
     {
+      key: 'ui.sortable.group_one',
+      locale: 'en',
+      template: '{label}, {count} item',
+    },
+    {
+      key: 'ui.sortable.group_other',
+      locale: 'en',
+      template: '{label}, {count} items',
+    },
+    {
       key: 'ui.sortable.label',
       locale: 'en',
       template: 'Sortable list',
@@ -3442,6 +4375,63 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.stt_test.status_ready',
       locale: 'en',
       template: 'Ready',
+    },
+    {
+      key: 'ui.svelte_playground.description',
+      locale: 'en',
+      template:
+        'Shell regions, drawers, and sorted components nested in Card slots.',
+    },
+    {
+      key: 'ui.svelte_playground.displayName',
+      locale: 'en',
+      template: 'Svelte Integration',
+    },
+    {
+      key: 'ui.svelte_playground.interactive',
+      locale: 'en',
+      template: 'Interactive',
+    },
+    {
+      key: 'ui.svelte_playground.title',
+      locale: 'en',
+      template: 'Styleless Shell',
+    },
+    {
+      key: 'ui.svelte_preview.drawer',
+      locale: 'en',
+      template: 'Application drawer',
+    },
+    {
+      key: 'ui.svelte_preview.inspector',
+      locale: 'en',
+      template: 'Inspector tools',
+    },
+    {
+      key: 'ui.svelte_preview.navigation',
+      locale: 'en',
+      template: 'Workspace navigation',
+    },
+    {
+      key: 'ui.svelte_preview.nestedBody',
+      locale: 'en',
+      template:
+        "The Card slot keeps the disclosure's spacing and control layout.",
+    },
+    {
+      key: 'ui.svelte_preview.nestedTitle',
+      locale: 'en',
+      template: 'Nested component layout',
+    },
+    {
+      key: 'ui.svelte_preview.title',
+      locale: 'en',
+      template: 'Styleless workspace',
+    },
+    {
+      key: 'ui.svelte_preview.toggle',
+      locale: 'en',
+      template: 'Apply unstyled.css',
     },
     {
       key: 'ui.system_feed.chip_failed',

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * CommandPaletteDialog - the palette itself: a modal with a search box and a
  * grouped result list, driven by a {@link CommandPaletteController}.
@@ -56,7 +61,6 @@ let {
   placeholder,
 }: Props = $props();
 
-const { t } = useI18n();
 const pick = palettePicker(() => paletteProp);
 const palette = $derived(pick());
 const uid = $props.id();
@@ -250,7 +254,7 @@ const inputLabel = $derived(label ?? t(M['ui.command_palette.input_label']));
     <div class="smrt-command-palette-dialog__hints" aria-hidden="true" data-smrt-part="description">
       <span><kbd>↑</kbd><kbd>↓</kbd> {t(M['ui.command_palette.hint_move'])}</span>
       <span><kbd>↵</kbd> {t(M['ui.command_palette.hint_select'])}</span>
-      <span><kbd>Esc</kbd> {t(M['ui.command_palette.hint_close'])}</span>
+      <span><kbd>{t(L["ui.localized.command_palette_dialog.esc"])}</kbd> {t(M['ui.command_palette.hint_close'])}</span>
     </div>
 
     <div class="smrt-command-palette-dialog__live" role="status" aria-live="polite" data-smrt-part="status">{statusText}</div>

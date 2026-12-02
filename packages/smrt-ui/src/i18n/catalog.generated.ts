@@ -4,6 +4,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-ui',
   messages: [
     {
+      key: 'ui.alert.dismiss',
+      locale: 'en',
+      template: 'Dismiss',
+    },
+    {
+      key: 'ui.avatar.away',
+      locale: 'en',
+      template: 'Away',
+    },
+    {
+      key: 'ui.avatar.busy',
+      locale: 'en',
+      template: 'Busy',
+    },
+    {
+      key: 'ui.avatar.offline',
+      locale: 'en',
+      template: 'Offline',
+    },
+    {
+      key: 'ui.avatar.online',
+      locale: 'en',
+      template: 'Online',
+    },
+    {
       key: 'ui.calendar.all_day',
       locale: 'en',
       template: 'All day',
@@ -174,6 +199,96 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.camera_capture.use_photo',
       locale: 'en',
       template: 'Use photo',
+    },
+    {
+      key: 'ui.checkbox.fallback_label',
+      locale: 'en',
+      template: 'Checkbox',
+    },
+    {
+      key: 'ui.chip.remove',
+      locale: 'en',
+      template: 'Remove',
+    },
+    {
+      key: 'ui.chip.remove_label',
+      locale: 'en',
+      template: 'Remove {label}',
+    },
+    {
+      key: 'ui.collection_list.empty',
+      locale: 'en',
+      template: 'No items available',
+    },
+    {
+      key: 'ui.collection_list.item',
+      locale: 'en',
+      template: 'Item {number}',
+    },
+    {
+      key: 'ui.collection_list.loading',
+      locale: 'en',
+      template: 'Loading…',
+    },
+    {
+      key: 'ui.collection_list.select',
+      locale: 'en',
+      template: 'Select {title}',
+    },
+    {
+      key: 'ui.collection_toolbar.result_one',
+      locale: 'en',
+      template: '{count} result',
+    },
+    {
+      key: 'ui.collection_toolbar.result_other',
+      locale: 'en',
+      template: '{count} results',
+    },
+    {
+      key: 'ui.collection_toolbar.search_label',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'ui.collection_toolbar.search_placeholder',
+      locale: 'en',
+      template: 'Search…',
+    },
+    {
+      key: 'ui.collection_toolbar.selected',
+      locale: 'en',
+      template: '{count} selected',
+    },
+    {
+      key: 'ui.collection_toolbar.view',
+      locale: 'en',
+      template: 'View',
+    },
+    {
+      key: 'ui.collection_toolbar.view_grid',
+      locale: 'en',
+      template: 'Grid',
+    },
+    {
+      key: 'ui.collection_toolbar.view_list',
+      locale: 'en',
+      template: 'List',
+    },
+    {
+      key: 'ui.collection_toolbar.view_table',
+      locale: 'en',
+      template: 'Table',
+    },
+    {
+      key: 'ui.confirm_dialog.cancel_label',
+      locale: 'en',
+      template: 'Cancel',
+    },
+    {
+      key: 'ui.confirm_dialog.confirm_label',
+      locale: 'en',
+      template: 'Confirm',
     },
     {
       key: 'ui.currency_display.invalid_code',
@@ -351,9 +466,29 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back to Calendar',
     },
     {
+      key: 'ui.day_view.events',
+      locale: 'en',
+      template: 'Events',
+    },
+    {
+      key: 'ui.day_view.games',
+      locale: 'en',
+      template: 'Games',
+    },
+    {
+      key: 'ui.day_view.meetings',
+      locale: 'en',
+      template: 'Meetings',
+    },
+    {
       key: 'ui.day_view.no_events',
       locale: 'en',
       template: 'No events scheduled for this day',
+    },
+    {
+      key: 'ui.day_view.other',
+      locale: 'en',
+      template: 'Other',
     },
     {
       key: 'ui.dictation.denied',
@@ -553,6 +688,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Zoom out',
     },
     {
+      key: 'ui.error_summary.title',
+      locale: 'en',
+      template: 'Please correct the following',
+    },
+    {
+      key: 'ui.file_picker.description',
+      locale: 'en',
+      template: 'Drop files here or browse',
+    },
+    {
+      key: 'ui.file_picker.label',
+      locale: 'en',
+      template: 'Choose files',
+    },
+    {
+      key: 'ui.filter_chips.all_label',
+      locale: 'en',
+      template: 'All',
+    },
+    {
       key: 'ui.footer.all_rights_reserved',
       locale: 'en',
       template: 'All rights reserved.',
@@ -561,6 +716,91 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.form_action_bar.label',
       locale: 'en',
       template: 'Form actions',
+    },
+    {
+      key: 'ui.form_validation.email',
+      locale: 'en',
+      template: 'Please enter an email address.',
+    },
+    {
+      key: 'ui.form_validation.invalid',
+      locale: 'en',
+      template: 'This value is not valid.',
+    },
+    {
+      key: 'ui.form_validation.pattern',
+      locale: 'en',
+      template: 'Please match the requested format.',
+    },
+    {
+      key: 'ui.form_validation.range',
+      locale: 'en',
+      template: 'The value is out of range.',
+    },
+    {
+      key: 'ui.form_validation.required',
+      locale: 'en',
+      template: 'Please fill out this field.',
+    },
+    {
+      key: 'ui.form_validation.too_long',
+      locale: 'en',
+      template: 'Use at most {max} characters.',
+    },
+    {
+      key: 'ui.form_validation.too_short',
+      locale: 'en',
+      template: 'Use at least {min} characters.',
+    },
+    {
+      key: 'ui.form_validation.valid_value',
+      locale: 'en',
+      template: 'Please enter a valid value.',
+    },
+    {
+      key: 'ui.list_sort_select.date_asc',
+      locale: 'en',
+      template: '{label}, oldest first',
+    },
+    {
+      key: 'ui.list_sort_select.date_desc',
+      locale: 'en',
+      template: '{label}, newest first',
+    },
+    {
+      key: 'ui.list_sort_select.label',
+      locale: 'en',
+      template: 'Sort by',
+    },
+    {
+      key: 'ui.list_sort_select.number_asc',
+      locale: 'en',
+      template: '{label}, lowest first',
+    },
+    {
+      key: 'ui.list_sort_select.number_desc',
+      locale: 'en',
+      template: '{label}, highest first',
+    },
+    {
+      key: 'ui.list_sort_select.text_asc',
+      locale: 'en',
+      template: '{label}, A–Z',
+    },
+    {
+      key: 'ui.list_sort_select.text_desc',
+      locale: 'en',
+      template: '{label}, Z–A',
+    },
+    {
+      key: 'ui.loading_overlay.continue',
+      locale: 'en',
+      template: 'Continue',
+    },
+    {
+      key: 'ui.loading_overlay.message',
+      locale: 'en',
+      template: 'Loading...',
     },
     {
       key: 'ui.masthead.home',
@@ -583,9 +823,74 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Change Role',
     },
     {
+      key: 'ui.membership_card.joined',
+      locale: 'en',
+      template: 'Joined',
+    },
+    {
+      key: 'ui.membership_card.joined_date',
+      locale: 'en',
+      template: 'Joined {date}',
+    },
+    {
+      key: 'ui.membership_card.no_date',
+      locale: 'en',
+      template: 'Not available',
+    },
+    {
+      key: 'ui.membership_card.remove',
+      locale: 'en',
+      template: 'Remove',
+    },
+    {
+      key: 'ui.membership_card.status_active',
+      locale: 'en',
+      template: 'Active',
+    },
+    {
+      key: 'ui.membership_card.status_other',
+      locale: 'en',
+      template: 'Unknown status',
+    },
+    {
+      key: 'ui.membership_card.status_pending',
+      locale: 'en',
+      template: 'Pending',
+    },
+    {
+      key: 'ui.membership_card.status_suspended',
+      locale: 'en',
+      template: 'Suspended',
+    },
+    {
+      key: 'ui.membership_list.empty_message',
+      locale: 'en',
+      template: 'No memberships found',
+    },
+    {
       key: 'ui.membership_list.loading',
       locale: 'en',
       template: 'Loading memberships...',
+    },
+    {
+      key: 'ui.message_bubble.agent',
+      locale: 'en',
+      template: 'Assistant',
+    },
+    {
+      key: 'ui.message_bubble.group',
+      locale: 'en',
+      template: '{name} ({role})',
+    },
+    {
+      key: 'ui.message_bubble.system',
+      locale: 'en',
+      template: 'System',
+    },
+    {
+      key: 'ui.message_bubble.user',
+      locale: 'en',
+      template: 'You',
     },
     {
       key: 'ui.modal.close',
@@ -601,6 +906,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.module_panel.register_hint',
       locale: 'en',
       template: "Import the module's Svelte package to register components.",
+    },
+    {
+      key: 'ui.multi_select.placeholder',
+      locale: 'en',
+      template: 'Select options',
     },
     {
       key: 'ui.numeric_keypad.above_max',
@@ -704,6 +1014,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Nothing to show yet.',
     },
     {
+      key: 'ui.page_header.back_label',
+      locale: 'en',
+      template: 'Back',
+    },
+    {
+      key: 'ui.page_header.crumbs_label',
+      locale: 'en',
+      template: 'Breadcrumb',
+    },
+    {
+      key: 'ui.pagination.aria_label',
+      locale: 'en',
+      template: 'Pagination',
+    },
+    {
+      key: 'ui.pagination.first',
+      locale: 'en',
+      template: 'First',
+    },
+    {
       key: 'ui.pagination.first_page',
       locale: 'en',
       template: 'First page',
@@ -714,9 +1044,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Go to page {page}',
     },
     {
+      key: 'ui.pagination.last',
+      locale: 'en',
+      template: 'Last',
+    },
+    {
       key: 'ui.pagination.last_page',
       locale: 'en',
       template: 'Last page ({totalPages})',
+    },
+    {
+      key: 'ui.pagination.next',
+      locale: 'en',
+      template: 'Next',
     },
     {
       key: 'ui.pagination.next_page',
@@ -729,14 +1069,1406 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Page {page}, current',
     },
     {
+      key: 'ui.pagination.prev',
+      locale: 'en',
+      template: 'Prev',
+    },
+    {
       key: 'ui.pagination.previous_page',
       locale: 'en',
       template: 'Previous page',
     },
     {
+      key: 'ui.password_input.confirm_label',
+      locale: 'en',
+      template: 'Confirm password',
+    },
+    {
+      key: 'ui.password_input.label',
+      locale: 'en',
+      template: 'Password',
+    },
+    {
+      key: 'ui.password_input.mismatch_message',
+      locale: 'en',
+      template: 'Passwords do not match',
+    },
+    {
+      key: 'ui.password_input.show_label',
+      locale: 'en',
+      template: 'Show password',
+    },
+    {
+      key: 'ui.permission_picker.label',
+      locale: 'en',
+      template: 'Permissions',
+    },
+    {
+      key: 'ui.permission_picker.no_match',
+      locale: 'en',
+      template: 'No permissions match “{query}”.',
+    },
+    {
+      key: 'ui.permission_picker.other',
+      locale: 'en',
+      template: 'Other',
+    },
+    {
+      key: 'ui.permission_picker.search_label',
+      locale: 'en',
+      template: 'Search permissions',
+    },
+    {
+      key: 'ui.permission_picker.selected',
+      locale: 'en',
+      template: '{count} selected',
+    },
+    {
       key: 'ui.phone_sheet.close',
       locale: 'en',
       template: 'Close {title}',
+    },
+    {
+      key: 'ui.playground.a_fixed_height_keyboard_scrollable_body_renders_a_stable_row_key_window_while_its_semantic_header_re',
+      locale: 'en',
+      template:
+        'A fixed-height, keyboard-scrollable body renders a stable row-key window while its semantic header remains visible.',
+    },
+    {
+      key: 'ui.playground.accept_newer_result',
+      locale: 'en',
+      template: 'Accept newer result',
+    },
+    {
+      key: 'ui.playground.accept_terms',
+      locale: 'en',
+      template: 'Accept terms',
+    },
+    {
+      key: 'ui.playground.accessibility',
+      locale: 'en',
+      template: 'Accessibility',
+    },
+    {
+      key: 'ui.playground.accessible_local_and_manual_tables_with_query_lifecycle_states_grouped_reports_saved_layout_responsi',
+      locale: 'en',
+      template:
+        'Accessible local and manual tables with query lifecycle states, grouped reports, saved layout, responsive overflow, and virtualization.',
+    },
+    {
+      key: 'ui.playground.account',
+      locale: 'en',
+      template: 'Account',
+    },
+    {
+      key: 'ui.playground.action',
+      locale: 'en',
+      template: 'Action',
+    },
+    {
+      key: 'ui.playground.actions',
+      locale: 'en',
+      template: 'Actions',
+    },
+    {
+      key: 'ui.playground.activity',
+      locale: 'en',
+      template: 'Activity',
+    },
+    {
+      key: 'ui.playground.actual',
+      locale: 'en',
+      template: 'Actual',
+    },
+    {
+      key: 'ui.playground.addressable_controls',
+      locale: 'en',
+      template: 'Addressable controls',
+    },
+    {
+      key: 'ui.playground.admin',
+      locale: 'en',
+      template: 'Admin',
+    },
+    {
+      key: 'ui.playground.agenda',
+      locale: 'en',
+      template: 'Agenda',
+    },
+    {
+      key: 'ui.playground.agent_status_review_staged_changes_in_the_form_before_applying_or_discarding_them',
+      locale: 'en',
+      template:
+        'Agent: {status} Review staged changes in the form before applying or discarding them.',
+    },
+    {
+      key: 'ui.playground.alert',
+      locale: 'en',
+      template: 'Alert',
+    },
+    {
+      key: 'ui.playground.alerts',
+      locale: 'en',
+      template: 'Alerts',
+    },
+    {
+      key: 'ui.playground.alerts_toasts_progress_meters_spinners_popovers_menus_disclosure_accordions_and_drawers',
+      locale: 'en',
+      template:
+        'Alerts, toasts, progress, meters, spinners, popovers, menus, disclosure, accordions, and drawers.',
+    },
+    {
+      key: 'ui.playground.all_accounts',
+      locale: 'en',
+      template: 'All accounts',
+    },
+    {
+      key: 'ui.playground.all_matching_selection_is_bound_to_revision',
+      locale: 'en',
+      template: 'All matching selection is bound to {revision}.',
+    },
+    {
+      key: 'ui.playground.analysis_progress',
+      locale: 'en',
+      template: 'Analysis progress',
+    },
+    {
+      key: 'ui.playground.apply_unstyled_css',
+      locale: 'en',
+      template: 'Apply unstyled.css',
+    },
+    {
+      key: 'ui.playground.archive',
+      locale: 'en',
+      template: 'Archive',
+    },
+    {
+      key: 'ui.playground.assets',
+      locale: 'en',
+      template: 'Assets',
+    },
+    {
+      key: 'ui.playground.async_lifecycle_loading_refreshing_stale_partial_results_retry',
+      locale: 'en',
+      template:
+        'Async lifecycle: loading, refreshing, stale, partial results, retry',
+    },
+    {
+      key: 'ui.playground.auto',
+      locale: 'en',
+      template: 'Auto',
+    },
+    {
+      key: 'ui.playground.badge_variants',
+      locale: 'en',
+      template: 'Badge variants',
+    },
+    {
+      key: 'ui.playground.base_controls',
+      locale: 'en',
+      template: 'Base Controls',
+    },
+    {
+      key: 'ui.playground.behavior',
+      locale: 'en',
+      template: 'Behavior',
+    },
+    {
+      key: 'ui.playground.both_controls_post_their_file_through_a_plain_multipart_form_no_hidden_input_is_wired_by_the_page',
+      locale: 'en',
+      template:
+        'Both controls post their file through a plain multipart form; no hidden input is wired by the page.',
+    },
+    {
+      key: 'ui.playground.budget_range',
+      locale: 'en',
+      template: 'Budget range',
+    },
+    {
+      key: 'ui.playground.buttons_and_badges',
+      locale: 'en',
+      template: 'Buttons and badges',
+    },
+    {
+      key: 'ui.playground.calendar',
+      locale: 'en',
+      template: 'Calendar',
+    },
+    {
+      key: 'ui.playground.camera_and_signature',
+      locale: 'en',
+      template: 'Camera and signature',
+    },
+    {
+      key: 'ui.playground.camera_on',
+      locale: 'en',
+      template: 'Camera on',
+    },
+    {
+      key: 'ui.playground.camera_signature_capture',
+      locale: 'en',
+      template: 'Camera & Signature Capture',
+    },
+    {
+      key: 'ui.playground.canada',
+      locale: 'en',
+      template: 'Canada',
+    },
+    {
+      key: 'ui.playground.cancel',
+      locale: 'en',
+      template: 'Cancel',
+    },
+    {
+      key: 'ui.playground.card',
+      locale: 'en',
+      template: 'Card',
+    },
+    {
+      key: 'ui.playground.card_body_text_keeps_its_spacing_and_flow',
+      locale: 'en',
+      template: 'Card body text keeps its spacing and flow.',
+    },
+    {
+      key: 'ui.playground.central',
+      locale: 'en',
+      template: 'Central',
+    },
+    {
+      key: 'ui.playground.channels',
+      locale: 'en',
+      template: 'Channels',
+    },
+    {
+      key: 'ui.playground.checkboxes_switches_radios_sliders_ranges_segmented_choices_comboboxes_multiselect_tags_date_time_fi',
+      locale: 'en',
+      template:
+        'Checkboxes, switches, radios, sliders, ranges, segmented choices, comboboxes, multiselect, tags, date/time, files, and agent interaction.',
+    },
+    {
+      key: 'ui.playground.choice_and_state',
+      locale: 'en',
+      template: 'Choice and state',
+    },
+    {
+      key: 'ui.playground.choose_the_capabilities_assigned_to_this_role',
+      locale: 'en',
+      template: 'Choose the capabilities assigned to this role.',
+    },
+    {
+      key: 'ui.playground.circular',
+      locale: 'en',
+      template: 'Circular',
+    },
+    {
+      key: 'ui.playground.clear',
+      locale: 'en',
+      template: 'Clear',
+    },
+    {
+      key: 'ui.playground.clear_active_filter',
+      locale: 'en',
+      template: 'Clear active filter',
+    },
+    {
+      key: 'ui.playground.clear_manual_filter',
+      locale: 'en',
+      template: 'Clear manual filter',
+    },
+    {
+      key: 'ui.playground.collection_list_and_toolbar',
+      locale: 'en',
+      template: 'Collection list and toolbar',
+    },
+    {
+      key: 'ui.playground.collections_content_lists',
+      locale: 'en',
+      template: 'Collections & Content Lists',
+    },
+    {
+      key: 'ui.playground.column_ascending',
+      locale: 'en',
+      template: '{column}: ascending',
+    },
+    {
+      key: 'ui.playground.column_descending',
+      locale: 'en',
+      template: '{column}: descending',
+    },
+    {
+      key: 'ui.playground.command_action_completed_for_control',
+      locale: 'en',
+      template: 'Command {action} completed for {control}.',
+    },
+    {
+      key: 'ui.playground.command_denied',
+      locale: 'en',
+      template: 'Command denied.',
+    },
+    {
+      key: 'ui.playground.connection_lost',
+      locale: 'en',
+      template: 'Connection lost',
+    },
+    {
+      key: 'ui.playground.controls_are_ready_for_direct_use_or_agent_guidance',
+      locale: 'en',
+      template: 'Controls are ready for direct use or agent guidance.',
+    },
+    {
+      key: 'ui.playground.count_minor_units',
+      locale: 'en',
+      template: '{count} minor units',
+    },
+    {
+      key: 'ui.playground.count_selected',
+      locale: 'en',
+      template: '{count} selected',
+    },
+    {
+      key: 'ui.playground.country',
+      locale: 'en',
+      template: 'Country',
+    },
+    {
+      key: 'ui.playground.currency',
+      locale: 'en',
+      template: 'Currency',
+    },
+    {
+      key: 'ui.playground.currency_country_province',
+      locale: 'en',
+      template: 'Currency, Country & Province',
+    },
+    {
+      key: 'ui.playground.current_forecast',
+      locale: 'en',
+      template: 'Current forecast',
+    },
+    {
+      key: 'ui.playground.customer',
+      locale: 'en',
+      template: 'Customer',
+    },
+    {
+      key: 'ui.playground.data_table',
+      locale: 'en',
+      template: 'Data Table',
+    },
+    {
+      key: 'ui.playground.default',
+      locale: 'en',
+      template: 'Default',
+    },
+    {
+      key: 'ui.playground.delete',
+      locale: 'en',
+      template: 'Delete',
+    },
+    {
+      key: 'ui.playground.dense_rows',
+      locale: 'en',
+      template: 'Dense rows',
+    },
+    {
+      key: 'ui.playground.determinate',
+      locale: 'en',
+      template: 'Determinate',
+    },
+    {
+      key: 'ui.playground.dimensions',
+      locale: 'en',
+      template: 'Dimensions',
+    },
+    {
+      key: 'ui.playground.disabled',
+      locale: 'en',
+      template: 'Disabled',
+    },
+    {
+      key: 'ui.playground.disclosure_details',
+      locale: 'en',
+      template: 'Disclosure details',
+    },
+    {
+      key: 'ui.playground.document',
+      locale: 'en',
+      template: 'Document',
+    },
+    {
+      key: 'ui.playground.done',
+      locale: 'en',
+      template: 'Done',
+    },
+    {
+      key: 'ui.playground.draft',
+      locale: 'en',
+      template: 'Draft',
+    },
+    {
+      key: 'ui.playground.drawers_share_the_modal_focus_and_dismissal_contract',
+      locale: 'en',
+      template: 'Drawers share the modal focus and dismissal contract.',
+    },
+    {
+      key: 'ui.playground.duplicate',
+      locale: 'en',
+      template: 'Duplicate',
+    },
+    {
+      key: 'ui.playground.east',
+      locale: 'en',
+      template: 'East',
+    },
+    {
+      key: 'ui.playground.edit',
+      locale: 'en',
+      template: 'Edit',
+    },
+    {
+      key: 'ui.playground.editor',
+      locale: 'en',
+      template: 'Editor',
+    },
+    {
+      key: 'ui.playground.email',
+      locale: 'en',
+      template: 'Email',
+    },
+    {
+      key: 'ui.playground.empty_file',
+      locale: 'en',
+      template: '(empty file)',
+    },
+    {
+      key: 'ui.playground.empty_state',
+      locale: 'en',
+      template: 'Empty state',
+    },
+    {
+      key: 'ui.playground.empty_workspace_users',
+      locale: 'en',
+      template: 'Empty workspace users',
+    },
+    {
+      key: 'ui.playground.enable_alerts',
+      locale: 'en',
+      template: 'Enable alerts',
+    },
+    {
+      key: 'ui.playground.error',
+      locale: 'en',
+      template: 'Error',
+    },
+    {
+      key: 'ui.playground.every_control_exposes_stable_identity_capability_state_and_consent_aware_mutation_hooks',
+      locale: 'en',
+      template:
+        'Every control exposes stable identity, capability, state, and consent-aware mutation hooks.',
+    },
+    {
+      key: 'ui.playground.every_key_and_control_is_at_least_4rem_money_is_carried_as_integer_minor_units_the_viewer_reads_thro',
+      locale: 'en',
+      template:
+        'Every key and control is at least 4rem. Money is carried as integer minor units; the viewer reads through an injected fetch and never points an element at the API.',
+    },
+    {
+      key: 'ui.playground.every_supported_datatable_surface',
+      locale: 'en',
+      template: 'Every supported DataTable surface',
+    },
+    {
+      key: 'ui.playground.feedback_and_disclosure',
+      locale: 'en',
+      template: 'Feedback and disclosure',
+    },
+    {
+      key: 'ui.playground.feedback_overlays',
+      locale: 'en',
+      template: 'Feedback & Overlays',
+    },
+    {
+      key: 'ui.playground.filter',
+      locale: 'en',
+      template: 'Filter',
+    },
+    {
+      key: 'ui.playground.filter_options',
+      locale: 'en',
+      template: 'Filter options',
+    },
+    {
+      key: 'ui.playground.forecast',
+      locale: 'en',
+      template: 'Forecast',
+    },
+    {
+      key: 'ui.playground.forecast_report',
+      locale: 'en',
+      template: 'Forecast report',
+    },
+    {
+      key: 'ui.playground.form_controls',
+      locale: 'en',
+      template: 'Form controls',
+    },
+    {
+      key: 'ui.playground.foundation_controls',
+      locale: 'en',
+      template: 'Foundation controls',
+    },
+    {
+      key: 'ui.playground.glove_sized_number_money_keypad_with_integer_minor_units_and_a_pinch_zoom_document_viewer_that_reads',
+      locale: 'en',
+      template:
+        'Glove-sized number/money keypad with integer minor units, and a pinch-zoom document viewer that reads files through an injected fetch.',
+    },
+    {
+      key: 'ui.playground.grid',
+      locale: 'en',
+      template: 'Grid',
+    },
+    {
+      key: 'ui.playground.grouped_headers_structural_totals_restored_widths_and_pinned_status_action_columns',
+      locale: 'en',
+      template:
+        'Grouped headers, structural totals, restored widths, and pinned status/action columns.',
+    },
+    {
+      key: 'ui.playground.grouped_searchable_native_form_permission_grants_with_retained_server_retry_selections',
+      locale: 'en',
+      template:
+        'Grouped, searchable native-form permission grants with retained server retry selections.',
+    },
+    {
+      key: 'ui.playground.highlight_country',
+      locale: 'en',
+      template: 'Highlight country',
+    },
+    {
+      key: 'ui.playground.indeterminate',
+      locale: 'en',
+      template: 'Indeterminate',
+    },
+    {
+      key: 'ui.playground.information',
+      locale: 'en',
+      template: 'Information',
+    },
+    {
+      key: 'ui.playground.inputs_select_textarea_toggle_form_grouping_buttons_and_status_badges',
+      locale: 'en',
+      template:
+        'Inputs, select, textarea, toggle, form grouping, buttons, and status badges.',
+    },
+    {
+      key: 'ui.playground.inspect_values',
+      locale: 'en',
+      template: 'Inspect values',
+    },
+    {
+      key: 'ui.playground.interactive',
+      locale: 'en',
+      template: 'Interactive',
+    },
+    {
+      key: 'ui.playground.interactive_controls',
+      locale: 'en',
+      template: 'Interactive Controls',
+    },
+    {
+      key: 'ui.playground.interactive_data',
+      locale: 'en',
+      template: 'Interactive data',
+    },
+    {
+      key: 'ui.playground.interactive_form_foundation',
+      locale: 'en',
+      template: 'Interactive form foundation',
+    },
+    {
+      key: 'ui.playground.keyboard_controls_labelled_regions_and_reduced_motion_support',
+      locale: 'en',
+      template:
+        'Keyboard controls, labelled regions, and reduced-motion support.',
+    },
+    {
+      key: 'ui.playground.keypad_and_document_viewer',
+      locale: 'en',
+      template: 'Keypad and document viewer',
+    },
+    {
+      key: 'ui.playground.last_seen',
+      locale: 'en',
+      template: 'Last seen',
+    },
+    {
+      key: 'ui.playground.layered_interaction',
+      locale: 'en',
+      template: 'Layered interaction',
+    },
+    {
+      key: 'ui.playground.layout_kept_look_removed',
+      locale: 'en',
+      template: 'Layout kept, look removed',
+    },
+    {
+      key: 'ui.playground.list',
+      locale: 'en',
+      template: 'List',
+    },
+    {
+      key: 'ui.playground.live_camera_capture_with_review_and_retake_and_a_stylus_aware_signature_pad_both_posting_files_throu',
+      locale: 'en',
+      template:
+        'Live camera capture with review and retake, and a stylus-aware signature pad, both posting files through a native multipart form.',
+    },
+    {
+      key: 'ui.playground.loading_state',
+      locale: 'en',
+      template: 'Loading state',
+    },
+    {
+      key: 'ui.playground.localized_code_choices_retained_values_and_free_text_regions',
+      locale: 'en',
+      template:
+        'Localized code choices, retained values, and free-text regions.',
+    },
+    {
+      key: 'ui.playground.localized_country_and_currency_choices_province_choices_cover_canada_and_the_united_states_other_cou',
+      locale: 'en',
+      template:
+        'Localized country and currency choices. Province choices cover Canada and the United States; other countries accept free text. Changing country preserves the entered region for review.',
+    },
+    {
+      key: 'ui.playground.manual_query_and_async_states',
+      locale: 'en',
+      template: 'Manual query and async states',
+    },
+    {
+      key: 'ui.playground.manual_query_controls',
+      locale: 'en',
+      template: 'Manual query controls',
+    },
+    {
+      key: 'ui.playground.manual_query_ownership_modes_totalrows_query_revision_allmatching_selection',
+      locale: 'en',
+      template:
+        'Manual query ownership: modes, totalRows, query revision, allMatching selection',
+    },
+    {
+      key: 'ui.playground.manual_workspace_report',
+      locale: 'en',
+      template: 'Manual workspace report',
+    },
+    {
+      key: 'ui.playground.member',
+      locale: 'en',
+      template: 'Member',
+    },
+    {
+      key: 'ui.playground.meter',
+      locale: 'en',
+      template: 'Meter',
+    },
+    {
+      key: 'ui.playground.mexico',
+      locale: 'en',
+      template: 'Mexico',
+    },
+    {
+      key: 'ui.playground.mode',
+      locale: 'en',
+      template: 'Mode',
+    },
+    {
+      key: 'ui.playground.money_usd',
+      locale: 'en',
+      template: 'Money (USD)',
+    },
+    {
+      key: 'ui.playground.month',
+      locale: 'en',
+      template: 'Month',
+    },
+    {
+      key: 'ui.playground.month_grid_all_day_bands_and_the_phone_agenda_zone',
+      locale: 'en',
+      template: 'Month grid, all-day bands, and the phone agenda ({zone})',
+    },
+    {
+      key: 'ui.playground.name',
+      locale: 'en',
+      template: 'Name',
+    },
+    {
+      key: 'ui.playground.native_date_picker',
+      locale: 'en',
+      template: 'Native date picker',
+    },
+    {
+      key: 'ui.playground.native_details_semantics_for_independent_content',
+      locale: 'en',
+      template: 'Native details semantics for independent content.',
+    },
+    {
+      key: 'ui.playground.native_email_validation',
+      locale: 'en',
+      template: 'Native email validation',
+    },
+    {
+      key: 'ui.playground.native_form_capture',
+      locale: 'en',
+      template: 'Native form capture',
+    },
+    {
+      key: 'ui.playground.native_select_with_themed_chrome',
+      locale: 'en',
+      template: 'Native select with themed chrome',
+    },
+    {
+      key: 'ui.playground.native_semantics_shared_focus_states_and_the_active_playground_theme',
+      locale: 'en',
+      template:
+        'Native semantics, shared focus states, and the active playground theme.',
+    },
+    {
+      key: 'ui.playground.new_article',
+      locale: 'en',
+      template: 'New article',
+    },
+    {
+      key: 'ui.playground.no_matching_content',
+      locale: 'en',
+      template: 'No matching content',
+    },
+    {
+      key: 'ui.playground.none',
+      locale: 'en',
+      template: 'None',
+    },
+    {
+      key: 'ui.playground.notes',
+      locale: 'en',
+      template: 'Notes',
+    },
+    {
+      key: 'ui.playground.notifications',
+      locale: 'en',
+      template: 'Notifications',
+    },
+    {
+      key: 'ui.playground.numeric_input',
+      locale: 'en',
+      template: 'Numeric input',
+    },
+    {
+      key: 'ui.playground.open',
+      locale: 'en',
+      template: 'Open',
+    },
+    {
+      key: 'ui.playground.open_drawer',
+      locale: 'en',
+      template: 'Open drawer',
+    },
+    {
+      key: 'ui.playground.overview',
+      locale: 'en',
+      template: 'Overview',
+    },
+    {
+      key: 'ui.playground.owner',
+      locale: 'en',
+      template: 'Owner',
+    },
+    {
+      key: 'ui.playground.pcs',
+      locale: 'en',
+      template: 'pcs',
+    },
+    {
+      key: 'ui.playground.performance',
+      locale: 'en',
+      template: 'Performance',
+    },
+    {
+      key: 'ui.playground.permission_picker',
+      locale: 'en',
+      template: 'Permission Picker',
+    },
+    {
+      key: 'ui.playground.pin_workspace',
+      locale: 'en',
+      template: 'Pin workspace',
+    },
+    {
+      key: 'ui.playground.preparing_files',
+      locale: 'en',
+      template: 'Preparing files',
+    },
+    {
+      key: 'ui.playground.primary',
+      locale: 'en',
+      template: 'Primary',
+    },
+    {
+      key: 'ui.playground.progress_and_measurement',
+      locale: 'en',
+      template: 'Progress and measurement',
+    },
+    {
+      key: 'ui.playground.progress_value',
+      locale: 'en',
+      template: 'Progress value',
+    },
+    {
+      key: 'ui.playground.provider_free',
+      locale: 'en',
+      template: 'Provider-free',
+    },
+    {
+      key: 'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme',
+      locale: 'en',
+      template:
+        'Provider-free controls and data primitives rendered in the active s-m-r-t theme.',
+    },
+    {
+      key: 'ui.playground.province_state',
+      locale: 'en',
+      template: 'Province / state',
+    },
+    {
+      key: 'ui.playground.publish_date',
+      locale: 'en',
+      template: 'Publish date',
+    },
+    {
+      key: 'ui.playground.publish_time',
+      locale: 'en',
+      template: 'Publish time',
+    },
+    {
+      key: 'ui.playground.published',
+      locale: 'en',
+      template: 'Published',
+    },
+    {
+      key: 'ui.playground.push',
+      locale: 'en',
+      template: 'Push',
+    },
+    {
+      key: 'ui.playground.quantity',
+      locale: 'en',
+      template: 'Quantity',
+    },
+    {
+      key: 'ui.playground.quick_filters',
+      locale: 'en',
+      template: 'Quick filters',
+    },
+    {
+      key: 'ui.playground.ranges',
+      locale: 'en',
+      template: 'Ranges',
+    },
+    {
+      key: 'ui.playground.ready',
+      locale: 'en',
+      template: 'Ready',
+    },
+    {
+      key: 'ui.playground.reconnect_before_submitting',
+      locale: 'en',
+      template: 'Reconnect before submitting.',
+    },
+    {
+      key: 'ui.playground.region',
+      locale: 'en',
+      template: 'Region',
+    },
+    {
+      key: 'ui.playground.release_conformance',
+      locale: 'en',
+      template: 'Release conformance',
+    },
+    {
+      key: 'ui.playground.report_layout_grouped_headers_structural_rows_widths_pinning',
+      locale: 'en',
+      template:
+        'Report layout: grouped headers, structural rows, widths, pinning',
+    },
+    {
+      key: 'ui.playground.report_structure',
+      locale: 'en',
+      template: 'Report structure',
+    },
+    {
+      key: 'ui.playground.request_manual_filter',
+      locale: 'en',
+      template: 'Request manual filter',
+    },
+    {
+      key: 'ui.playground.resizable_multiline_input',
+      locale: 'en',
+      template: 'Resizable multiline input',
+    },
+    {
+      key: 'ui.playground.responsive_overflow_responsive_metadata_named_overflow_region_keyboard_scroll',
+      locale: 'en',
+      template:
+        'Responsive overflow: responsive metadata, named overflow region, keyboard scroll',
+    },
+    {
+      key: 'ui.playground.restore_saved_layout',
+      locale: 'en',
+      template: 'Restore saved layout',
+    },
+    {
+      key: 'ui.playground.reusable_collection_toolbar_and_selectable_list_grid_pattern_for_content_heavy_applications',
+      locale: 'en',
+      template:
+        'Reusable collection toolbar and selectable list/grid pattern for content-heavy applications.',
+    },
+    {
+      key: 'ui.playground.reusable_content_pattern',
+      locale: 'en',
+      template: 'Reusable content pattern',
+    },
+    {
+      key: 'ui.playground.review_needed',
+      locale: 'en',
+      template: 'Review needed',
+    },
+    {
+      key: 'ui.playground.revision_revision',
+      locale: 'en',
+      template: 'Revision {revision}',
+    },
+    {
+      key: 'ui.playground.role',
+      locale: 'en',
+      template: 'Role',
+    },
+    {
+      key: 'ui.playground.sample_shop_print',
+      locale: 'en',
+      template: 'Sample shop print',
+    },
+    {
+      key: 'ui.playground.save_changes',
+      locale: 'en',
+      template: 'Save changes',
+    },
+    {
+      key: 'ui.playground.saved_count_time',
+      locale: 'en',
+      template: 'Saved {count} time.',
+    },
+    {
+      key: 'ui.playground.saved_count_times',
+      locale: 'en',
+      template: 'Saved {count} times.',
+    },
+    {
+      key: 'ui.playground.scale_and_virtualization_rowkey_virtual_body_stable_focus_footer_reachability',
+      locale: 'en',
+      template:
+        'Scale and virtualization: rowKey, virtual body, stable focus, footer reachability',
+    },
+    {
+      key: 'ui.playground.scale_boundary',
+      locale: 'en',
+      template: 'Scale boundary',
+    },
+    {
+      key: 'ui.playground.search_by_name_or_email',
+      locale: 'en',
+      template: 'Search by name or email',
+    },
+    {
+      key: 'ui.playground.search_switch_between_list_and_grid_views_select_items_and_use_item_actions_across_empty_and_loading',
+      locale: 'en',
+      template:
+        'Search, switch between list and grid views, select items, and use item actions across empty and loading states.',
+    },
+    {
+      key: 'ui.playground.seats',
+      locale: 'en',
+      template: 'Seats',
+    },
+    {
+      key: 'ui.playground.secondary',
+      locale: 'en',
+      template: 'Secondary',
+    },
+    {
+      key: 'ui.playground.select_all_120_matching',
+      locale: 'en',
+      template: 'Select all 120 matching',
+    },
+    {
+      key: 'ui.playground.selected_title',
+      locale: 'en',
+      template: 'Selected: {title}',
+    },
+    {
+      key: 'ui.playground.semantic_interaction_caption_rowkey_selection_keyboard_row_actions',
+      locale: 'en',
+      template:
+        'Semantic interaction: caption, rowKey, selection, keyboard row actions',
+    },
+    {
+      key: 'ui.playground.send_updates',
+      locale: 'en',
+      template: 'Send updates',
+    },
+    {
+      key: 'ui.playground.server_owned_results',
+      locale: 'en',
+      template: 'Server-owned results',
+    },
+    {
+      key: 'ui.playground.settings',
+      locale: 'en',
+      template: 'Settings',
+    },
+    {
+      key: 'ui.playground.settings_saved',
+      locale: 'en',
+      template: 'Settings saved',
+    },
+    {
+      key: 'ui.playground.show_active',
+      locale: 'en',
+      template: 'Show active',
+    },
+    {
+      key: 'ui.playground.show_failure',
+      locale: 'en',
+      template: 'Show failure',
+    },
+    {
+      key: 'ui.playground.show_stale_result',
+      locale: 'en',
+      template: 'Show stale result',
+    },
+    {
+      key: 'ui.playground.show_toast',
+      locale: 'en',
+      template: 'Show toast',
+    },
+    {
+      key: 'ui.playground.single_open_accordion_by_default',
+      locale: 'en',
+      template: 'Single-open accordion by default.',
+    },
+    {
+      key: 'ui.playground.sms',
+      locale: 'en',
+      template: 'SMS',
+    },
+    {
+      key: 'ui.playground.sort_columns_select_rows_and_toggle_the_loading_or_dense_states',
+      locale: 'en',
+      template:
+        'Sort columns, select rows, and toggle the loading or dense states.',
+    },
+    {
+      key: 'ui.playground.sort_sorting',
+      locale: 'en',
+      template: 'Sort: {sorting}',
+    },
+    {
+      key: 'ui.playground.stage_country_us',
+      locale: 'en',
+      template: 'Stage country US',
+    },
+    {
+      key: 'ui.playground.stage_volume_72',
+      locale: 'en',
+      template: 'Stage volume 72',
+    },
+    {
+      key: 'ui.playground.standard_text_input',
+      locale: 'en',
+      template: 'Standard text input',
+    },
+    {
+      key: 'ui.playground.start_date',
+      locale: 'en',
+      template: 'Start date',
+    },
+    {
+      key: 'ui.playground.status',
+      locale: 'en',
+      template: 'Status',
+    },
+    {
+      key: 'ui.playground.status_progress_overlays_and_layered_interaction',
+      locale: 'en',
+      template: 'Status, progress, overlays, and layered interaction',
+    },
+    {
+      key: 'ui.playground.storage_used',
+      locale: 'en',
+      template: 'Storage used',
+    },
+    {
+      key: 'ui.playground.structured_input',
+      locale: 'en',
+      template: 'Structured input',
+    },
+    {
+      key: 'ui.playground.styleless_mode',
+      locale: 'en',
+      template: 'Styleless mode',
+    },
+    {
+      key: 'ui.playground.styleless_mode_heading',
+      locale: 'en',
+      template: 'Styleless Mode',
+    },
+    {
+      key: 'ui.playground.stylus_only',
+      locale: 'en',
+      template: 'Stylus only',
+    },
+    {
+      key: 'ui.playground.submit',
+      locale: 'en',
+      template: 'Submit',
+    },
+    {
+      key: 'ui.playground.submit_the_form_to_list_what_a_native_multipart_post_would_send',
+      locale: 'en',
+      template:
+        'Submit the form to list what a native multipart post would send.',
+    },
+    {
+      key: 'ui.playground.submit_the_form_to_test_its_event_handling',
+      locale: 'en',
+      template: 'Submit the form to test its event handling.',
+    },
+    {
+      key: 'ui.playground.submitted_codes',
+      locale: 'en',
+      template: 'Submitted codes',
+    },
+    {
+      key: 'ui.playground.success',
+      locale: 'en',
+      template: 'Success',
+    },
+    {
+      key: 'ui.playground.supplied_rows_remain_usable_through_refresh_stale_and_error_states_the_caller_owns_query_revisions_a',
+      locale: 'en',
+      template:
+        'Supplied rows remain usable through refresh, stale, and error states. The caller owns query revisions and discards late responses.',
+    },
+    {
+      key: 'ui.playground.synchronizing',
+      locale: 'en',
+      template: 'Synchronizing',
+    },
+    {
+      key: 'ui.playground.table',
+      locale: 'en',
+      template: 'Table',
+    },
+    {
+      key: 'ui.playground.table_display_controls',
+      locale: 'en',
+      template: 'Table display controls',
+    },
+    {
+      key: 'ui.playground.tabs',
+      locale: 'en',
+      template: 'Tabs',
+    },
+    {
+      key: 'ui.playground.team',
+      locale: 'en',
+      template: 'Team',
+    },
+    {
+      key: 'ui.playground.that_key_is_already_in_use',
+      locale: 'en',
+      template: 'That key is already in use',
+    },
+    {
+      key: 'ui.playground.the_index_refreshes_in_the_background',
+      locale: 'en',
+      template: 'The index refreshes in the background.',
+    },
+    {
+      key: 'ui.playground.the_index_will_refresh_in_the_background',
+      locale: 'en',
+      template: 'The index will refresh in the background.',
+    },
+    {
+      key: 'ui.playground.the_query_failed_retry_to_request_the_current_revision',
+      locale: 'en',
+      template: 'The query failed. Retry to request the current revision.',
+    },
+    {
+      key: 'ui.playground.the_same_columns_with_no_records',
+      locale: 'en',
+      template: 'The same columns with no records.',
+    },
+    {
+      key: 'ui.playground.time_zone_aware_month_grid_with_all_day_bands_and_n_more_and_the_phone_agenda_day_strip_day_list',
+      locale: 'en',
+      template:
+        'Time-zone-aware month grid with all-day bands and "+N more", and the phone agenda (day strip + day list).',
+    },
+    {
+      key: 'ui.playground.toggle_unstyled_css_across_the_catalogue_components_keep_layout_and_drop_their_themed_look_so_consum',
+      locale: 'en',
+      template:
+        'Toggle unstyled.css across the catalogue: components keep layout and drop their themed look, so consumer CSS can restyle them.',
+    },
+    {
+      key: 'ui.playground.topics',
+      locale: 'en',
+      template: 'Topics',
+    },
+    {
+      key: 'ui.playground.touch_density',
+      locale: 'en',
+      template: 'Touch density',
+    },
+    {
+      key: 'ui.playground.touch_keypad_document_viewer',
+      locale: 'en',
+      template: 'Touch Keypad & Document Viewer',
+    },
+    {
+      key: 'ui.playground.try_a_broader_search',
+      locale: 'en',
+      template: 'Try a broader search.',
+    },
+    {
+      key: 'ui.playground.two_fields_use_inherited_defaults',
+      locale: 'en',
+      template: 'Two fields use inherited defaults.',
+    },
+    {
+      key: 'ui.playground.type_an_amount',
+      locale: 'en',
+      template: 'Type an amount.',
+    },
+    {
+      key: 'ui.playground.ui_foundation',
+      locale: 'en',
+      template: 'UI Foundation',
+    },
+    {
+      key: 'ui.playground.unavailable_setting',
+      locale: 'en',
+      template: 'Unavailable setting',
+    },
+    {
+      key: 'ui.playground.united_states',
+      locale: 'en',
+      template: 'United States',
+    },
+    {
+      key: 'ui.playground.upload_progress',
+      locale: 'en',
+      template: 'Upload progress',
+    },
+    {
+      key: 'ui.playground.use_a_popover_for_lightweight_contextual_controls',
+      locale: 'en',
+      template: 'Use a popover for lightweight contextual controls.',
+    },
+    {
+      key: 'ui.playground.variance',
+      locale: 'en',
+      template: 'Variance',
+    },
+    {
+      key: 'ui.playground.view_mode',
+      locale: 'en',
+      template: 'View mode',
+    },
+    {
+      key: 'ui.playground.viewer',
+      locale: 'en',
+      template: 'Viewer',
+    },
+    {
+      key: 'ui.playground.virtual_workspace_report',
+      locale: 'en',
+      template: 'Virtual workspace report',
+    },
+    {
+      key: 'ui.playground.virtualized_result_window',
+      locale: 'en',
+      template: 'Virtualized result window',
+    },
+    {
+      key: 'ui.playground.volume',
+      locale: 'en',
+      template: 'Volume',
+    },
+    {
+      key: 'ui.playground.warning',
+      locale: 'en',
+      template: 'Warning',
+    },
+    {
+      key: 'ui.playground.week',
+      locale: 'en',
+      template: 'Week',
+    },
+    {
+      key: 'ui.playground.west',
+      locale: 'en',
+      template: 'West',
+    },
+    {
+      key: 'ui.playground.with_the_toggle_on_every_component_below_keeps_its_layout_and_loses_its_themed_look_the_page_chrome_',
+      locale: 'en',
+      template:
+        'With the toggle on, every component below keeps its layout and loses its themed look. The page chrome is not a smrt component, so it is unaffected.',
+    },
+    {
+      key: 'ui.playground.workspace',
+      locale: 'en',
+      template: 'Workspace',
+    },
+    {
+      key: 'ui.playground.workspace_details',
+      locale: 'en',
+      template: 'Workspace details',
+    },
+    {
+      key: 'ui.playground.workspace_enabled',
+      locale: 'en',
+      template: 'Workspace enabled',
+    },
+    {
+      key: 'ui.playground.workspace_key',
+      locale: 'en',
+      template: 'Workspace key',
+    },
+    {
+      key: 'ui.playground.workspace_users',
+      locale: 'en',
+      template: 'Workspace users',
+    },
+    {
+      key: 'ui.playground.your_changes_are_live',
+      locale: 'en',
+      template: 'Your changes are live.',
+    },
+    {
+      key: 'ui.progress.label',
+      locale: 'en',
+      template: 'Progress',
     },
     {
       key: 'ui.progress_bar.label',
@@ -749,14 +2481,124 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Over by {amount}',
     },
     {
+      key: 'ui.range_slider.max_label',
+      locale: 'en',
+      template: 'Maximum',
+    },
+    {
+      key: 'ui.range_slider.min_label',
+      locale: 'en',
+      template: 'Minimum',
+    },
+    {
+      key: 'ui.range_slider.range',
+      locale: 'en',
+      template: 'Range',
+    },
+    {
+      key: 'ui.reaction_picker.celebrate',
+      locale: 'en',
+      template: 'Celebrate',
+    },
+    {
+      key: 'ui.reaction_picker.heart',
+      locale: 'en',
+      template: 'Heart',
+    },
+    {
       key: 'ui.reaction_picker.label',
       locale: 'en',
       template: 'Add reaction',
     },
     {
+      key: 'ui.reaction_picker.laugh',
+      locale: 'en',
+      template: 'Laugh',
+    },
+    {
       key: 'ui.reaction_picker.react_with',
       locale: 'en',
       template: 'React with {emoji}',
+    },
+    {
+      key: 'ui.reaction_picker.sad',
+      locale: 'en',
+      template: 'Sad',
+    },
+    {
+      key: 'ui.reaction_picker.surprised',
+      locale: 'en',
+      template: 'Surprised',
+    },
+    {
+      key: 'ui.reaction_picker.thumbs_up',
+      locale: 'en',
+      template: 'Thumbs up',
+    },
+    {
+      key: 'ui.relation_input.clear',
+      locale: 'en',
+      template: 'Clear {label}',
+    },
+    {
+      key: 'ui.relation_input.empty_text',
+      locale: 'en',
+      template: 'No matches',
+    },
+    {
+      key: 'ui.relation_input.error_text',
+      locale: 'en',
+      template: 'Search failed. Try again.',
+    },
+    {
+      key: 'ui.relation_input.loading_text',
+      locale: 'en',
+      template: 'Searching…',
+    },
+    {
+      key: 'ui.relation_input.more_label',
+      locale: 'en',
+      template: 'Load more',
+    },
+    {
+      key: 'ui.relation_input.new',
+      locale: 'en',
+      template: 'New {label}',
+    },
+    {
+      key: 'ui.relation_input.results_one',
+      locale: 'en',
+      template: '{count} result available',
+    },
+    {
+      key: 'ui.relation_input.results_other',
+      locale: 'en',
+      template: '{count} results available',
+    },
+    {
+      key: 'ui.role_selector.placeholder',
+      locale: 'en',
+      template: 'Select a role',
+    },
+    {
+      key: 'ui.role_selector.system',
+      locale: 'en',
+      template: 'System',
+    },
+    {
+      key: 'ui.search_input.clear_label',
+      locale: 'en',
+      template: 'Clear search',
+    },
+    {
+      key: 'ui.search_input.label',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'ui.search_input.placeholder',
+      locale: 'en',
+      template: 'Search',
     },
     {
       key: 'ui.signature_pad.canvas_empty',
@@ -799,6 +2641,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Use signature',
     },
     {
+      key: 'ui.skeleton.label',
+      locale: 'en',
+      template: 'Loading…',
+    },
+    {
+      key: 'ui.sortable_header.asc',
+      locale: 'en',
+      template: 'Sort by {label}, ascending',
+    },
+    {
+      key: 'ui.sortable_header.desc',
+      locale: 'en',
+      template: 'Sort by {label}, descending',
+    },
+    {
+      key: 'ui.spinner.label',
+      locale: 'en',
+      template: 'Loading',
+    },
+    {
       key: 'ui.staged_control_review.after',
       locale: 'en',
       template: 'Proposed',
@@ -819,6 +2681,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Apply valid changes',
     },
     {
+      key: 'ui.staged_control_review.apply_field',
+      locale: 'en',
+      template: 'Apply {field}',
+    },
+    {
       key: 'ui.staged_control_review.batch_status',
       locale: 'en',
       template: 'Processed {completed} of {total} proposed changes.',
@@ -827,6 +2694,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.before',
       locale: 'en',
       template: 'Current',
+    },
+    {
+      key: 'ui.staged_control_review.custom_action',
+      locale: 'en',
+      template: '{action} {field}',
     },
     {
       key: 'ui.staged_control_review.description',
@@ -844,6 +2716,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Discard valid changes',
     },
     {
+      key: 'ui.staged_control_review.discard_field',
+      locale: 'en',
+      template: 'Discard {field}',
+    },
+    {
       key: 'ui.staged_control_review.discarded_status',
       locale: 'en',
       template: 'Discarded proposed change.',
@@ -852,6 +2729,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.edit',
       locale: 'en',
       template: 'Edit proposed value for',
+    },
+    {
+      key: 'ui.staged_control_review.edit_field',
+      locale: 'en',
+      template: 'Edit proposed value for {field}',
     },
     {
       key: 'ui.staged_control_review.heading',
@@ -867,6 +2749,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.proposed_by',
       locale: 'en',
       template: 'Proposed by',
+    },
+    {
+      key: 'ui.staged_control_review.provenance',
+      locale: 'en',
+      template: 'Proposed by {actor} · staged {date}',
     },
     {
       key: 'ui.staged_control_review.redacted',
@@ -887,6 +2774,56 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.stale',
       locale: 'en',
       template: 'The field changed after this proposal was staged.',
+    },
+    {
+      key: 'ui.tabs.more_badge_label',
+      locale: 'en',
+      template: 'has updates',
+    },
+    {
+      key: 'ui.tabs.more_label',
+      locale: 'en',
+      template: 'More',
+    },
+    {
+      key: 'ui.tags_input.placeholder',
+      locale: 'en',
+      template: 'Add a tag',
+    },
+    {
+      key: 'ui.tags_input.remove',
+      locale: 'en',
+      template: 'Remove {tag}',
+    },
+    {
+      key: 'ui.toast_viewport.notifications',
+      locale: 'en',
+      template: 'Notifications',
+    },
+    {
+      key: 'ui.tree.aria_label',
+      locale: 'en',
+      template: 'Tree',
+    },
+    {
+      key: 'ui.typing_indicator.named',
+      locale: 'en',
+      template: '{name} is typing',
+    },
+    {
+      key: 'ui.typing_indicator.others',
+      locale: 'en',
+      template: '{name} and {count} others are typing',
+    },
+    {
+      key: 'ui.typing_indicator.two',
+      locale: 'en',
+      template: '{first} and {second} are typing',
+    },
+    {
+      key: 'ui.typing_indicator.typing',
+      locale: 'en',
+      template: 'Typing',
     },
     {
       key: 'ui.working_strip.cancelled',
