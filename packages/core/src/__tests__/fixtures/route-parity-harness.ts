@@ -14,8 +14,8 @@
  * A {@link ParityPrincipal} carries both spellings of one caller, so a test
  * names the caller once. The harness stands in for SvelteKit and the app only
  * at the module boundary: `@sveltejs/kit` (`error`, `json`, `isHttpError`),
- * the `#lib` aliases and the model package are mocked by the test file with
- * the factories below; the core the routes import is the real one.
+ * the `#lib` imports and model package resolve to concrete files through the
+ * temporary app's native imports/exports; the core the routes import is real.
  */
 
 import {
@@ -134,7 +134,7 @@ function projectRoot(): string {
   return root;
 }
 
-/** Import a file of the generated project, with the test file's mocks applied. */
+/** Import a concrete file of the generated project. */
 export function importFromProject(file: string): Promise<unknown> {
   return import(
     /* @vite-ignore */ pathToFileURL(join(projectRoot(), file)).href
@@ -213,6 +213,11 @@ export class ParityFixture {
         name: PARITY_PACKAGE,
         version: '0.0.1',
         type: 'module',
+        exports: './src/objects.ts',
+        imports: {
+          '#lib/server/smrt.js': './src/lib/server/smrt.ts',
+          '#lib/server/smrt-register.js': './src/lib/server/smrt-register.ts',
+        },
       }),
     );
     writeFileSync(join(root, 'src', 'objects.ts'), PARITY_MODELS_SOURCE);

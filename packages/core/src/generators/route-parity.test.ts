@@ -15,15 +15,11 @@
  * stale entry), and a difference it does not cover fails the case.
  */
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Outcome,
   PARITY_PACKAGE,
@@ -45,19 +41,12 @@ import {
 } from './request-metering.js';
 import { configureRouteLimits } from './route-limits.js';
 
-// The routes import the app's own modules by names that are not packages
-// (`#lib/...`, the models' package). They are answered by the temporary
-// project the fixture scans and generates; core and SvelteKit are packages in
-// that project (see the harness).
+// Load the concrete modules of the temporary app, just as its emitted routes
+// do through native package imports and its self-referencing package export.
 const projectModule = async (file: string) =>
   (
     await import('../__tests__/fixtures/route-parity-harness.js')
   ).importFromProject(file);
-vi.mock('@fixture/parity-app', () => projectModule('src/objects.ts'));
-vi.mock('#lib/server/smrt.js', () => projectModule('src/lib/server/smrt.ts'));
-vi.mock('#lib/server/smrt-register.js', () =>
-  projectModule('src/lib/server/smrt-register.ts'),
-);
 
 /** The STI selector of the private subtype (its registry key). */
 const TRUCK = `${PARITY_PACKAGE}:ParityTruck`;
@@ -95,6 +84,30 @@ afterAll(() => {
   fx?.dispose();
   removeTestTenancySource();
   setDispatchTenantResolver(undefined);
+});
+
+it('resolves emitted app imports to existing files through native Node package resolution', () => {
+  const targets = {
+    [PARITY_PACKAGE]: 'src/objects.ts',
+    '#lib/server/smrt.js': 'src/lib/server/smrt.ts',
+    '#lib/server/smrt-register.js': 'src/lib/server/smrt-register.ts',
+  };
+  const resolved = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `console.log(JSON.stringify(${JSON.stringify(Object.keys(targets))}.map(id => import.meta.resolve(id))))`,
+      ],
+      { cwd: fx.root, encoding: 'utf8' },
+    ),
+  ) as string[];
+  for (const [index, file] of Object.values(targets).entries()) {
+    const path = fileURLToPath(resolved[index]);
+    expect(existsSync(path)).toBe(true);
+    expect(path).toBe(realpathSync(join(fx.root, file)));
+  }
 });
 
 // ─── Principals ─────────────────────────────────────────────────────────────
