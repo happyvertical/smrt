@@ -5,6 +5,7 @@
 import type { InferenceSettingsOutcome } from '@happyvertical/smrt-inference/server';
 import { error, fail } from '@sveltejs/kit';
 import { shellProfile } from '#lib/server/host.js';
+import { loadError, type NativePresentationEvent } from '#lib/server/http.js';
 import { asOwner, shellInferenceController } from '#lib/server/inference.js';
 import { hideDeploymentRows } from '#lib/server/inference-hosted-view.js';
 import { PolicyError } from '#lib/server/owner.js';
@@ -20,11 +21,15 @@ function result(outcome: InferenceSettingsOutcome<Record<string, unknown>>) {
 }
 
 /** Run as the owner; a refusal is a 401/403 page error with no detail. */
-async function owned<T>(locals: Locals, run: OwnerRun<T>): Promise<T> {
+async function owned<T>(
+  locals: Locals,
+  run: OwnerRun<T>,
+  event: NativePresentationEvent,
+): Promise<T> {
   try {
     return await asOwner(locals, run);
   } catch (cause) {
-    if (cause instanceof PolicyError) error(cause.status, cause.message);
+    if (cause instanceof PolicyError) return loadError(cause, event);
     throw cause;
   }
 }
@@ -41,10 +46,14 @@ async function readPayload(request: Request): Promise<unknown> {
   }
 }
 
-export const load: PageServerLoad = async ({ locals, url, depends }) => {
+export const load: PageServerLoad = async (event) => {
+  const { locals, url, depends } = event;
   depends('smrt:inference-settings');
-  const page = await owned(locals, (_owner, session) =>
-    shellInferenceController().load(session, url.searchParams.get('by')),
+  const page = await owned(
+    locals,
+    (_owner, session) =>
+      shellInferenceController().load(session, url.searchParams.get('by')),
+    event,
   );
   // Cloud: an owner owns one tenant, not the deployment, so the operator's
   // tiers, aliases and fusions are not theirs to see (and are not theirs to
@@ -62,12 +71,16 @@ type Writer = (
 function action(
   name: Exclude<keyof Controller, 'canCustomize' | 'load' | 'discoverModels'>,
 ) {
-  return ({ request, locals }: { request: Request; locals: Locals }) =>
-    owned(locals, async (_owner, session) => {
-      const payload = await readPayload(request);
-      const write = shellInferenceController()[name] as unknown as Writer;
-      return result(await write(session as never, payload as never));
-    });
+  return (event: NativePresentationEvent & { locals: Locals }) =>
+    owned(
+      event.locals,
+      async (_owner, session) => {
+        const payload = await readPayload(event.request);
+        const write = shellInferenceController()[name] as unknown as Writer;
+        return result(await write(session as never, payload as never));
+      },
+      event,
+    );
 }
 
 export const actions: Actions = {
@@ -83,8 +96,10 @@ export const actions: Actions = {
   // Probes return a key-free result; they write nothing.
   testConnection: action('testConnection'),
   testCandidate: action('testCandidate'),
-  discoverModels: ({ locals }) =>
-    owned(locals, (_owner, session) =>
-      shellInferenceController().discoverModels(session),
+  discoverModels: (event) =>
+    owned(
+      event.locals,
+      (_owner, session) => shellInferenceController().discoverModels(session),
+      event,
     ),
 };

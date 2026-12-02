@@ -13,6 +13,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      '#lib/server/cookbook.js': resolve(__dirname, 'cookbook-template/src/lib/server/cookbook.ts'),
+      '@happyvertical/smrt-template-sveltekit/i18n/catalogs': resolve(__dirname, 'src/i18n/catalogs.ts'),
       '@happyvertical/smrt-template-sveltekit/host/settings': resolve(__dirname, 'host/settings.ts'),
       // Template sources import via SvelteKit's `#lib` alias; resolve it to
       // the template's lib directory so tests can import route modules.

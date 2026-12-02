@@ -1,3 +1,5 @@
+// Preference-operation tests isolate presentation storage; native-copy.test exercises request presentation.
+vi.mock('#lib/server/i18n.js', () => ({ nativeLanguageSnapshot: async () => ({locale: 'en', messages: {}}) }));
 import { describe, expect, it, vi } from 'vitest';
 import { canonicalLocale, enabledLocale, languageCookie, localeDirection, resolveRequestLocale } from '../template/src/lib/i18n/locales.js';
 import { POST } from '../template/src/routes/language/+server.js';
@@ -32,7 +34,7 @@ describe('starter language policy', () => {
 });
 
 function event(locale = 'es', origin = 'https://app.test', referer = 'https://app.test/settings?lang=en') {
-  const cookies = { set: vi.fn() };
+  const cookies = { get: vi.fn(), set: vi.fn() };
   return { request: new Request('https://app.test/language', { method: 'POST', headers: { origin, referer }, body: new URLSearchParams({ locale }) }), url: new URL('https://app.test/language'), cookies, locals: { languageConfiguration: configuration } };
 }
 describe('persisted language switch', () => {

@@ -1,3 +1,5 @@
+import { templateText } from '#lib/i18n/messages.js';
+import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { fail } from '@sveltejs/kit';
 import {
   PROMPTS_CUSTOMIZE_PERMISSION,
@@ -20,7 +22,9 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 };
 
 export const actions: Actions = {
-  savePrompt: async ({ request, locals }) => {
+  savePrompt: async (event) => {
+    const { request, locals } = event;
+    const i18n = await nativeLanguageSnapshot(event);
     const session = requireSettingsSession(locals);
     const form = await request.formData();
     const key = String(form.get('key') ?? '');
@@ -42,9 +46,9 @@ export const actions: Actions = {
         );
       }
     } catch (cause) {
-      const failure = settingsFailure(cause);
+      const failure = settingsFailure(cause, { denied: templateText(i18n, 'app.settings.changeDenied'), refused: templateText(i18n, 'app.settings.changeRefused') });
       return fail(failure.status, { error: failure.error });
     }
-    return { message: 'Prompt overrides saved.' };
+    return { message: templateText(i18n, 'app.settings.promptSaved') };
   },
 };

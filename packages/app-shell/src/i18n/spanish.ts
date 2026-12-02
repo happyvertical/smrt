@@ -1,5 +1,25 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.native.policy.sign_in': 'inicia sesión primero',
+  'app_shell.native.policy.owner_only': 'solo el propietario puede hacer esto',
+  'app_shell.native.policy.not_member': 'no eres miembro de esta aplicación',
+  'app_shell.native.report.missing': 'Este informe ya no está disponible.',
+  'app_shell.native.report.owner_required':
+    'Inicia sesión como propietario para ver este informe.',
+  'app_shell.native.report.failed':
+    'No se ha podido ejecutar este informe. Inténtalo de nuevo.',
+  'app_shell.native.setup.not_found': 'No se ha encontrado',
+  'app_shell.native.setup.setup_disabled':
+    'La configuración local del propietario está desactivada.',
+  'app_shell.native.setup.setup_unavailable':
+    'La configuración local del propietario solo está disponible desde este dispositivo.',
+  'app_shell.native.setup.setup_invalid_input':
+    'Se requieren un nombre, un correo electrónico y un token de configuración válido.',
+  'app_shell.native.setup.setup_invalid':
+    'La invitación de configuración no es válida, ha caducado o ya se ha utilizado. Vuelve a abrir la aplicación de escritorio, o ejecuta smrt app stop antes de smrt app recover, smrt app start y smrt app open desde la carpeta de la aplicación.',
+  'app_shell.native.setup.setup_conflict':
+    'Ya existe un espacio de trabajo con el identificador de propietario configurado. Configura ownerTenant con otro identificador o adoptExisting.',
+
   'app_shell.access.origin_example': 'https://example.com',
   'app_shell.brand.application_title': 'Aplicación s-m-r-t',
   'app_shell.assistant_panel.send': 'Enviar',

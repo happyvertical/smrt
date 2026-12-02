@@ -22,9 +22,9 @@ export async function applicationLanguagePermission(locals: App.Locals): Promise
     await runtime.hasApplicationPermission(locals.sessionId, 'languages.customize_app');
 }
 
-export async function languageSettings(locals: App.Locals, appScope: boolean) {
-  const session = requireSettingsSession(locals);
-  if (appScope && !await applicationLanguagePermission(locals)) error(403, 'Application language settings access denied');
+export async function languageSettings(locals: App.Locals, appScope: boolean, presentation?: LanguagePresentation) {
+  const session = settingsSession(locals, presentation);
+  if (appScope && !await applicationLanguagePermission(locals)) error(403, presentation?.applicationAccessDenied ?? 'Application language settings access denied');
   return LanguageSettingsService.create(runtime.classOptions('LanguageOverride'), {
     scope: appScope ? { type: 'app' } : { type: 'tenant', tenantId: session.tenantId },
     catalogs: applicationCatalogs,
@@ -41,19 +41,19 @@ import { LanguageFillCoordinator } from '@happyvertical/smrt-languages/jobs';
 import { applicationCatalog } from '#lib/i18n/catalog.js';
 
 /** One request, one verified actor and current runtime transaction. Never cache this executor. */
-export function languageOperations(locals: App.Locals) {
-  if (typeof locals.sessionId !== 'string' || !locals.sessionId) error(401, 'Sign in required');
-  const session = requireSettingsSession(locals);
+export function languageOperations(locals: App.Locals, presentation?: LanguagePresentation) {
+  if (typeof locals.sessionId !== 'string' || !locals.sessionId) error(401, presentation?.signInRequired ?? 'Sign in required');
+  const session = settingsSession(locals, presentation);
   return createLanguageOperationExecutor({
     reviewerId: session.userId,
     authorize: async (operation, scope) => {
       if (scope === 'app') {
-        if (!await applicationLanguagePermission(locals)) error(403, 'Language settings access denied');
+        if (!await applicationLanguagePermission(locals)) error(403, presentation?.accessDenied ?? 'Language settings access denied');
       } else if (operation !== 'inventory' && !session.can('languages.customize')) {
-        error(403, 'Language settings access denied');
+        error(403, presentation?.accessDenied ?? 'Language settings access denied');
       }
     },
-    settings: (scope) => languageSettings(locals, scope === 'app'),
+    settings: (scope) => languageSettings(locals, scope === 'app', presentation),
     fill: (service) => new LanguageFillCoordinator(service, service.getDbOptions(), service.getScope(),
       applicationCatalog.messages.filter((message) => message.locale === 'en')),
   });
@@ -64,4 +64,11 @@ export function languageOperationFailure(cause: unknown) {
   const status = (cause as { status?: number } | null)?.status;
   return { status: status === 401 ? 401 : status === 403 ? 403 : 400,
     error: status === 401 ? 'Sign in required' : status === 403 ? 'Language settings access denied' : 'Invalid language settings request' };
+}
+
+/** Optional native-page captions; SDK/JSON/MCP callers keep their existing defaults. */
+interface LanguagePresentation { signInRequired: string; accessDenied: string; applicationAccessDenied: string }
+function settingsSession(locals: App.Locals, presentation?: LanguagePresentation) {
+  if (presentation && (!locals.user?.id || !locals.tenantId)) error(401, presentation.signInRequired);
+  return requireSettingsSession(locals);
 }

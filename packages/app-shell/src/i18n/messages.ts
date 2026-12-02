@@ -1,5 +1,23 @@
-import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.native.policy.sign_in': 'sign in first',
+  'app_shell.native.policy.owner_only': 'only the owner can do this',
+  'app_shell.native.policy.not_member': 'you are not a member of this app',
+  'app_shell.native.report.missing': 'This report is no longer available.',
+  'app_shell.native.report.owner_required':
+    'Sign in as the owner to see this report.',
+  'app_shell.native.report.failed': 'This report could not run. Try again.',
+  'app_shell.native.setup.not_found': 'Not found',
+  'app_shell.native.setup.setup_disabled': 'Local owner setup is disabled.',
+  'app_shell.native.setup.setup_unavailable':
+    'Local owner setup is available only from this device.',
+  'app_shell.native.setup.setup_invalid_input':
+    'Name, email, and a valid setup token are required.',
+  'app_shell.native.setup.setup_invalid':
+    'The setup invitation is invalid, expired, or already used. Reopen the desktop app, or run smrt app stop before smrt app recover, smrt app start, and smrt app open from the app folder.',
+  'app_shell.native.setup.setup_conflict':
+    'A workspace with the configured owner tenant slug already exists. Configure ownerTenant with another slug or adoptExisting.',
+
   'app_shell.access.origin_example': 'https://example.com',
   'app_shell.brand.application_title': 's-m-r-t app',
   'app_shell.approval_card.asked': 'Asked',

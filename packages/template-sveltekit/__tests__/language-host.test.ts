@@ -54,3 +54,12 @@ describe('host-bound language service authority', () => {
     expect(await applicationLanguagePermission({ ...tenantAdmin, sessionId: null } as never)).toBe(false);
   });
 });
+
+it('uses explicitly supplied native captions only at owned session/application denial choices',async()=>{
+ const presentation={signInRequired:'Inicia sesión {raw}',accessDenied:'Acceso denegado',applicationAccessDenied:'Acceso de aplicación denegado'};
+ await expect(languageSettings({} as never,true,presentation)).rejects.toMatchObject({status:401,message:presentation.signInRequired});
+ await expect(languageSettings(tenantAdmin as never,true,presentation)).rejects.toMatchObject({status:403,message:presentation.applicationAccessDenied});
+ await expect(languageSettings(tenantAdmin as never,true)).rejects.toMatchObject({status:403,message:'Application language settings access denied'});
+ const raw=new Error('Application language settings access denied');fakes.create.mockRejectedValueOnce(raw as never);
+ await expect(languageSettings({...tenantAdmin,sessionId:'application-owner'} as never,true,presentation)).rejects.toBe(raw);
+});
