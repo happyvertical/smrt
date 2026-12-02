@@ -8,6 +8,11 @@ import {
   type McpAppServer,
 } from '@happyvertical/smrt-app-mcp';
 import {
+  createInferenceTranscriptMcpTool,
+  INFERENCE_HISTORY_TOOLS,
+  inferenceHistoryInputSchema,
+} from '@happyvertical/smrt-inference/server';
+import {
   EngineError,
   FIELD_NAME_PATTERN,
   FIELD_TYPES,
@@ -22,7 +27,13 @@ import { reviseChangeCard } from './changes.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
 import { getShellDb, hostFor, shellDbSync } from './host.ts';
 import { HttpError } from './http.ts';
-import { principalFor, runAs, staffPrincipalFor } from './owner.ts';
+import { ownerSession, shellInferenceController } from './inference.ts';
+import {
+  principalFor,
+  requireOwner,
+  runAs,
+  staffPrincipalFor,
+} from './owner.ts';
 import { ownerSafe } from './owner-text.ts';
 import { reportFailureForOwner } from './report-display.ts';
 import {
@@ -229,6 +240,32 @@ export async function listShellTools(
     }));
   return [
     ...generated,
+    ...[createInferenceTranscriptMcpTool(getShellDb)].map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      side: 'shell' as const,
+      risky: false,
+    })),
+    ...INFERENCE_HISTORY_TOOLS.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: inferenceHistoryInputSchema(tool.operation === 'compare'),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      side: 'shell' as const,
+      risky: false,
+    })),
     ...ENGINE_TOOLS.map((t) => ({
       name: t.name,
       description: t.description,
@@ -356,6 +393,31 @@ async function dispatchInner(
     // The builder methods read the copy from the scope entered here.
     return runAs({ id: principal.id, tenantId: principal.tenantId ?? '' }, () =>
       withScope(scope, async () => {
+        if (tool.name === 'inference_prompt_transcripts') {
+          await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          const { execute: readTranscripts } =
+            createInferenceTranscriptMcpTool(getShellDb);
+          return readTranscripts({
+            arguments: args,
+            principal: { ...principal, scopes: ['inference.customize'] },
+          });
+        }
+        const historyTool = INFERENCE_HISTORY_TOOLS.find(
+          (entry) => entry.name === tool.name,
+        );
+        if (historyTool) {
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          const output = await shellInferenceController()[
+            historyTool.operation
+          ](ownerSession(owner), args);
+          return { content: asText(output), structuredContent: output };
+        }
         if (tool.name === CHANGE_REVISE_TOOL.name) {
           // Only the card this turn was scoped to, whatever the model asks for.
           const cardId = scope.reviseCardId;

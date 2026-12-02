@@ -61,3 +61,11 @@ describe('inference and prompt settings sections', () => {
     expect(read('routes/settings/prompts/+page.server.ts')).toContain('requireSettingsSession(locals)');
   });
 });
+
+it('mounts authenticated history endpoints in copied apps', () => {
+  for (const operation of ['history', 'compare', 'transcripts']) {
+    const route = read(`routes/api/inference/${operation}/+server.ts`);
+    expect(route).toContain('createInferenceHistoryRoutes');
+    expect(route).toContain('inferenceSettingsController()');
+  }
+});

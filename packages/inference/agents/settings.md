@@ -105,3 +105,11 @@ Consumer guide: [docs/content/inference-settings.md](../../../docs/content/infer
   `appEditable` and `onSaveTranscripts` are both passed; the Usage tab
   links counts through the host's `transcriptHref` and renders no
   transcript content (#4781).
+- **Recorded history/compare** (#5055): `history()` and `compare()` wrap core's
+  scoped historical readers; no prompt execution. Controller reads require
+  `inference.customize`, derive tenant scope from the host session and refuse
+  scope fields in JSON. The Usage tab's `onHistory`/`onCompare` callbacks load
+  the closed HTTP/MCP request contract; history can fill two hash selectors.
+  Comparison references pass exact `callId` plus prompt/window through the
+  existing `transcriptHref` callback. Built-in hosts expose matching HTTP/MCP
+  reads and an audited, same-tenant transcript destination.
