@@ -1,4 +1,4 @@
-import { messageCatalog } from './catalog.generated.js';
+import { plannerCodeDefault, plannerDefaultKeys } from './code-defaults.js';
 import type {
   PlannerMessageReference,
   PlannerPresenter,
@@ -16,10 +16,12 @@ export type PlannerDisplayMessage =
   | { parts: readonly PlannerDisplayMessage[] }
   | { present: PlannerPresenter };
 
-const ids = new Set(messageCatalog.messages.map((message) => message.key));
-const keys = new Map(
-  messageCatalog.messages.map((message) => [message.template, message.key]),
-);
+const ids = new Set(plannerDefaultKeys);
+const keys = new Map<string, string>();
+for (const key of plannerDefaultKeys) {
+  const template = plannerCodeDefault(key);
+  if (template !== undefined) keys.set(template, key);
+}
 
 /** Fixed authored metadata only; user/domain labels are never routed through here. */
 export function translatePlannerStock(

@@ -1,15 +1,12 @@
-import { messageCatalog } from './catalog.generated.js';
+import { plannerCodeDefault } from './code-defaults.js';
 
 /** Helpers take a request's translator explicitly; no mutable global locale. */
 export type PlannerTranslate = (
   key: string,
   variables?: Record<string, string | number | boolean | null | undefined>,
 ) => string;
-const defaults = new Map(
-  messageCatalog.messages.map((message) => [message.key, message.template]),
-);
 export const english: PlannerTranslate = (key, variables) =>
-  (defaults.get(key) ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
+  (plannerCodeDefault(key) ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
     variables && Object.hasOwn(variables, name)
       ? String(variables[name] ?? '')
       : token,

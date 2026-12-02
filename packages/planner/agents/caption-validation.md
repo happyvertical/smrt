@@ -45,3 +45,10 @@ whole offer phrases preserve cookbook names and literal assistant replies.
 `test-review-captions-browser.mjs` repeats these triggers in Chrome, including
 the reactive document title. Three additional contextual pairs bring the own
 catalog to 885 pairs; the full bilingual compressed snapshot must match it.
+
+The runtime stock-caption index and headless English fallback use only the
+finite owned `defineMessages` keys and public `getRegisteredDefault`; they
+never import the generated English catalog or scan foreign defaults. A
+test-only public 885-pair fixture proves every key/template and duplicate
+English-template precedence, plus unknown/custom text, literal braces, empty
+request overrides, absent registered defaults and existing null suppression.
