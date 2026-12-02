@@ -71,7 +71,7 @@ export const fieldSpanishMessages = {
   'profiles.fields.ProfileMetafield.validation.label': 'Validación',
   'profiles.fields.ProfileRelationship.fromProfileId.label': 'Perfil de origen',
   'profiles.fields.ProfileRelationship.toProfileId.label': 'Perfil de destino',
-  'profiles.fields.ProfileRelationship.typeId.label': 'Tipo de perfil',
+  'profiles.fields.ProfileRelationship.typeId.label': 'Tipo de relación',
   'profiles.fields.ProfileRelationship.contextProfileId.label':
     'Perfil de contexto',
   'profiles.fields.ProfileRelationshipTerm.relationshipId.label': 'Relación',

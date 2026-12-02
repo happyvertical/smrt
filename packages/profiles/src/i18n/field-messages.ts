@@ -69,7 +69,7 @@ export const fieldEnglishMessages = {
   'profiles.fields.ProfileMetafield.validation.label': 'Validation',
   'profiles.fields.ProfileRelationship.fromProfileId.label': 'From profile',
   'profiles.fields.ProfileRelationship.toProfileId.label': 'To profile',
-  'profiles.fields.ProfileRelationship.typeId.label': 'Profile type',
+  'profiles.fields.ProfileRelationship.typeId.label': 'Relationship type',
   'profiles.fields.ProfileRelationship.contextProfileId.label':
     'Context profile',
   'profiles.fields.ProfileRelationshipTerm.relationshipId.label':

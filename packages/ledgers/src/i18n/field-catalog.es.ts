@@ -10,7 +10,7 @@ export const fieldSpanishMessages = {
     'Para qué se utiliza la cuenta.',
   'ledgers.fields.Account.type.label': 'Tipo',
   'ledgers.fields.Account.type.description':
-    'Activo, pasivo, patrimonio, ingresos o gastos.',
+    'asset (activo), liability (pasivo), equity (patrimonio), revenue (ingresos) o expense (gastos).',
   'ledgers.fields.Account.ledgerId.label': 'Libro contable',
   'ledgers.fields.Account.ledgerId.description':
     'La política del libro contable a la que pertenece esta cuenta.',
@@ -35,7 +35,7 @@ export const fieldSpanishMessages = {
   'ledgers.fields.Journal.requestDigest.label': 'Huella de solicitud',
   'ledgers.fields.Journal.status.label': 'Estado',
   'ledgers.fields.Journal.status.description':
-    'Borrador hasta su finalización; después, contabilizado o anulado.',
+    'draft (borrador) hasta su finalización; después, posted (contabilizado) o voided (anulado).',
   'ledgers.fields.Journal.postedAt.label': 'Fecha de contabilización',
   'ledgers.fields.Journal.postedAt.description': 'Cuándo se contabilizó.',
   'ledgers.fields.Journal.voidedAt.label': 'Fecha de anulación',
