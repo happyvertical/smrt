@@ -367,6 +367,9 @@ export interface WebFieldDefinition {
    * from emission entirely, so their descriptions never ship to the client.
    */
   description?: string;
+  /** Code-owned interface keys; policy overrides remain supplied content. */
+  descriptionKey?: string;
+  labelKey?: string;
   /** Static `@field({ ui })` hints (#2046) — the field-policy rail seed. */
   ui?: FieldUIHints;
 }
@@ -1270,6 +1273,7 @@ export function buildWebFieldDefinitions(
       )?.[0],
       required: false,
       description: readFieldDescription(field),
+      ...readFieldPresentationKeys(field),
       ui: sanitizeFieldUIHints(field._meta?.ui),
     };
   }
@@ -1296,6 +1300,7 @@ export function buildWebFieldDefinitions(
       ...(field._meta?.nullable === true ? { nullable: true } : {}),
       ...(field.default !== undefined ? { default: field.default } : {}),
       ...(description !== undefined ? { description } : {}),
+      ...readFieldPresentationKeys(field),
       ...(ui ? { ui } : {}),
     };
   }
@@ -1303,6 +1308,18 @@ export function buildWebFieldDefinitions(
     fields.displayLabel = { type: 'text', readonly: true, ui: { basic: true } };
   }
   return fields;
+}
+
+/** Validate presentation keys from both AOT and runtime-registry manifests. */
+function readFieldPresentationKeys(
+  field: FieldDefinition,
+): Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey'> {
+  const result: Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey'> = {};
+  for (const key of ['descriptionKey', 'labelKey'] as const) {
+    const value = field[key] !== undefined ? field[key] : field._meta?.[key];
+    if (typeof value === 'string' && value.trim()) result[key] = value;
+  }
+  return result;
 }
 
 /** Top-level `description` with `_meta.description` fallback (see call site). */

@@ -1121,6 +1121,47 @@ describe('selectWebCollectionEntries', () => {
 });
 
 describe('buildWebFieldDefinitions', () => {
+  it('retains code-owned localization keys consistently from AOT and runtime metadata', () => {
+    const fields = buildWebFieldDefinitions(
+      obj({
+        className: 'Localized',
+        collection: 'localized',
+        fields: {
+          title: {
+            type: 'text',
+            description: 'Title help',
+            descriptionKey: 'app.title.help',
+            labelKey: 'app.title.label',
+          },
+          runtime: {
+            type: 'text',
+            _meta: {
+              description: 'Runtime help',
+              descriptionKey: 'app.runtime.help',
+              labelKey: 'app.runtime.label',
+            },
+          },
+          secret: {
+            type: 'text',
+            sensitive: true,
+            descriptionKey: 'app.secret.help',
+          },
+        },
+      }),
+    );
+    expect(fields.title).toMatchObject({
+      description: 'Title help',
+      descriptionKey: 'app.title.help',
+      labelKey: 'app.title.label',
+    });
+    expect(fields.runtime).toMatchObject({
+      description: 'Runtime help',
+      descriptionKey: 'app.runtime.help',
+      labelKey: 'app.runtime.label',
+    });
+    expect(fields).not.toHaveProperty('secret');
+  });
+
   const field = (f: Partial<FieldDefinition>): FieldDefinition =>
     ({ type: 'text', ...f }) as FieldDefinition;
 

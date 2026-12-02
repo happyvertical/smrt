@@ -56,6 +56,8 @@ interface FieldDefinition {
   enum?: EnumValue[];
   related?: string;
   description?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   _meta?: Record<string, unknown>;
   transient?: boolean;
   /** Sensitive value — excluded from public serialization + where filtering. */
@@ -79,6 +81,8 @@ type FieldDecoratorOptions = {
   /** oneToMany explicit inverse foreign-key field on the target class */
   foreignKey?: string;
   description?: string | null;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   transient?: boolean;
   unique?: boolean;
   /** crossPackageRef opt-in save-time validation */
@@ -855,6 +859,15 @@ export class ManifestAdapter {
       fieldDecoratorOptions.description !== null
     ) {
       definition.description = fieldDecoratorOptions.description;
+    }
+
+    for (const key of ['descriptionKey', 'labelKey'] as const) {
+      const value = fieldDecoratorOptions[key];
+      if (value !== undefined) {
+        if (value !== null && (typeof value !== 'string' || !value.trim()))
+          throw new Error(`${field.name}: ${key} must be a non-empty string`);
+        definition[key] = value;
+      }
     }
 
     if (
