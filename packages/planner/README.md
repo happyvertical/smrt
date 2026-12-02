@@ -459,7 +459,11 @@ navigation are projected. Stored recipe IDs, filters, defaults, user labels,
 custom layout names, record values, command examples and rich Markdown help
 remain intact. Date displays use an explicit locale and UTC; money, percentages,
 counts and lists use the active locale. Locale switching does not rewrite a
-cookbook or sample records. Authored report-preview descriptions use an
+cookbook or sample records. Enum caption keys are attached only while extracting
+an owning qualified package manifest. Direct host fields retain their existing
+value captions; explicit `enumLabels` literals override keyed defaults, and absent
+keys retain the existing English fallback. Canonical enum values, blank choices,
+defaults and selected payloads never change. Authored report-preview descriptions use an
 ephemeral sidecar tied to the originating tool-message ID and spec hash.
 Imported or restored proposals without that provenance keep their original
 description; confirmation and persistence always receive the canonical spec.

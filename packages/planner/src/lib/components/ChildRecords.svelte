@@ -97,7 +97,7 @@ const sortedRows = $derived(
     if (!column) return undefined;
     const value = cellValue(column, row);
     return column.type === 'foreignKey' || column.type === 'crossPackageRef'
-      ? formatValue(column, value, labels, i18n.locale, i18n.t)
+      ? formatValue(column, value, labels, i18n.locale, i18n.t, i18n.hasMessage)
       : value;
   }),
 );
@@ -228,7 +228,7 @@ async function remove(row: ModelRecord) {
             <div class="smrt-child-records__derived" data-smrt-part="field">
               <FieldLabel label={field.label} />
               <output data-derived={field.name}>
-                {formatValue(field, derivedPreview(field.name), labels, i18n.locale, i18n.t)}
+                {formatValue(field, derivedPreview(field.name), labels, i18n.locale, i18n.t, i18n.hasMessage)}
               </output>
               <small>{i18n.t(M["planner.copy.calculated_from_quantity_price_discount_and_tax_39e49b"])}</small>
             </div>
@@ -280,7 +280,7 @@ async function remove(row: ModelRecord) {
           {#each sortedRows as row (row.id)}
             <tr>
               {#each columns as column (column.name)}
-                <td>{formatValue(column, cellValue(column, row), labels, i18n.locale, i18n.t)}</td>
+                <td>{formatValue(column, cellValue(column, row), labels, i18n.locale, i18n.t, i18n.hasMessage)}</td>
               {/each}
               <td class="smrt-child-records__row-actions" data-smrt-part="actions">
                 <button

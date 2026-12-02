@@ -1,3 +1,4 @@
+import { enumValueLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
 import type { Recipe } from '../../recipes/types.ts';
 import type {
   CatalogField,
@@ -48,6 +49,7 @@ interface RawField {
   default?: unknown;
   related?: string;
   enum?: unknown;
+  enumLabels?: unknown;
   _meta?: { ui?: unknown; description?: unknown; [key: string]: unknown };
 }
 
@@ -185,7 +187,11 @@ function extractEnum(value: unknown): string[] | undefined {
     : undefined;
 }
 
-function extractFields(raw: RawObject, packageName: string): CatalogField[] {
+function extractFields(
+  raw: RawObject,
+  packageName: string,
+  manifestPackageName: string,
+): CatalogField[] {
   const fields: CatalogField[] = [];
   for (const [name, field] of Object.entries(raw.fields)) {
     const type = valueType(field);
@@ -199,7 +205,36 @@ function extractFields(raw: RawObject, packageName: string): CatalogField[] {
     if (fallback !== undefined) entry.default = fallback;
     if (field.related) entry.related = field.related;
     const values = extractEnum(field.enum);
-    if (values) entry.enum = values;
+    if (values) {
+      entry.enum = [...values];
+      // Qualified identity is source metadata, never reconstructed from a class name or display label.
+      const objectRef =
+        manifestPackageName === packageName &&
+        typeof raw.qualifiedName === 'string' &&
+        raw.qualifiedName.startsWith(`${packageName}:`)
+          ? raw.qualifiedName
+          : undefined;
+      const captions = new Map<string, string>();
+      for (const value of values) {
+        const key = objectRef
+          ? enumValueLabelMessageKey(objectRef, name, value)
+          : undefined;
+        if (key) captions.set(value, key);
+      }
+      if (captions.size) entry.enumLabelKeys = Object.fromEntries(captions);
+      const literals = field.enumLabels;
+      if (
+        literals &&
+        typeof literals === 'object' &&
+        !Array.isArray(literals)
+      ) {
+        const captions = new Map<string, string>();
+        for (const [value, caption] of Object.entries(literals))
+          if (values.includes(value) && typeof caption === 'string')
+            captions.set(value, caption);
+        if (captions.size) entry.enumLabels = Object.fromEntries(captions);
+      }
+    }
     const ui = extractUi(field._meta?.ui);
     if (ui) entry.ui = ui;
     const labelKey =
@@ -417,7 +452,7 @@ export function extractPackage(raw: RawPackage): CatalogPackage {
       }))
       .sort(byName);
 
-    const fields = extractFields(model, packageName);
+    const fields = extractFields(model, packageName, manifest.packageName);
     // An import-qualified parent may live in another package (smrt#4176).
     const parentId =
       model.extendsQualified ??

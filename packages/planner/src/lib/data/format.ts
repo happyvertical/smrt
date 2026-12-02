@@ -25,12 +25,14 @@ export function formatValue(
   labels?: ReadonlyMap<string, string>,
   locale?: string,
   t: PlannerTranslate = english,
+  hasMessage?: (key: string) => boolean,
 ): string {
   if (value === null || value === undefined || value === '') return '';
   if (isMoneyField(field) && typeof value === 'number') {
     return formatMoney(value, locale);
   }
-  if (field.enum?.includes(String(value))) return enumLabel(String(value));
+  if (field.enum?.includes(String(value)))
+    return enumLabel(String(value), field, t, hasMessage);
   if (isFractionRate(field) && typeof value === 'number') {
     return formatPercent(value, locale);
   }
@@ -164,6 +166,24 @@ export const isFractionRate = (field: CatalogField): boolean =>
  * Text for an enum value: `qc_hold` is "Qc hold", and a short code such as
  * `dtc` stays an acronym ("DTC"). The stored value never changes.
  */
-export function enumLabel(value: string): string {
+export function enumLabel(
+  value: string,
+  field?: CatalogField,
+  t: PlannerTranslate = english,
+  hasMessage?: (key: string) => boolean,
+): string {
+  if (field?.enum?.includes(value)) {
+    if (
+      field.enumLabels &&
+      Object.hasOwn(field.enumLabels, value) &&
+      typeof field.enumLabels[value] === 'string'
+    )
+      return field.enumLabels[value];
+    const key =
+      field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value)
+        ? field.enumLabelKeys[value]
+        : undefined;
+    if (typeof key === 'string' && hasMessage?.(key)) return t(key);
+  }
   return /^[a-z]{1,3}$/.test(value) ? value.toUpperCase() : humanize(value);
 }

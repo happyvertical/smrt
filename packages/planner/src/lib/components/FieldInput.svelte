@@ -83,7 +83,9 @@ const enumOptions = $derived([
   ...(field.enum ?? []).map((option) => ({
     value: option,
     label:
-      option === '' ? i18n.t(M['planner.copy.none_552e42']) : enumLabel(option),
+      option === ''
+        ? i18n.t(M['planner.copy.none_552e42'])
+        : enumLabel(option, field, i18n.t, i18n.hasMessage),
   })),
 ]);
 

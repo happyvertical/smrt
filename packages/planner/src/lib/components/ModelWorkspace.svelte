@@ -173,7 +173,7 @@ const sortedRows = $derived(
     if (!column) return undefined;
     const value = cellValue(column, row);
     return column.type === 'foreignKey' || column.type === 'crossPackageRef'
-      ? formatValue(column, value, labels, i18n.locale, i18n.t)
+      ? formatValue(column, value, labels, i18n.locale, i18n.t, i18n.hasMessage)
       : value;
   }),
 );
@@ -379,7 +379,7 @@ async function remove(row: ModelRecord) {
                     <dt>{total.label}</dt>
                     <dd>
                       <output data-derived={total.name}>
-                        {formatValue(total, draft[total.name] ?? 0, labels, i18n.locale, i18n.t)}
+                        {formatValue(total, draft[total.name] ?? 0, labels, i18n.locale, i18n.t, i18n.hasMessage)}
                       </output>
                     </dd>
                   </div>
@@ -392,7 +392,7 @@ async function remove(row: ModelRecord) {
           <div class="smrt-planner-form__derived">
             <FieldLabel label={field.label} />
             <output data-derived={field.name}>
-              {formatValue(field, draft[field.name] ?? 0, labels, i18n.locale, i18n.t) || '—'}
+              {formatValue(field, draft[field.name] ?? 0, labels, i18n.locale, i18n.t, i18n.hasMessage) || '—'}
             </output>
             <small>{i18n.t(M["planner.copy.calculated_from_the_payments_applied_to_this_record_e1a02e"])}</small>
           </div>
@@ -463,7 +463,7 @@ async function remove(row: ModelRecord) {
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <tr class="smrt-model-workspace__row" onclick={openRow} data-smrt-part="row">
               {#each columns as column (column.name)}
-                <td>{formatValue(column, cellValue(column, row), labels, i18n.locale, i18n.t)}</td>
+                <td>{formatValue(column, cellValue(column, row), labels, i18n.locale, i18n.t, i18n.hasMessage)}</td>
               {/each}
               <td class="smrt-model-workspace__row-actions" data-smrt-part="actions">
                 <a

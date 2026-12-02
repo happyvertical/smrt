@@ -68,6 +68,10 @@ export interface CatalogField {
   related?: string;
   /** Allowed values, when the manifest declares an enumeration. */
   enum?: string[];
+  /** Display-only keys attached by the qualified package-manifest extractor; never inferred for host fields. */
+  enumLabelKeys?: Readonly<Record<string, string>>;
+  /** Explicit literal captions take precedence over keyed package defaults. */
+  enumLabels?: Readonly<Record<string, string>>;
   /** `@field({ ui })` hints: `basic`, `group`, `order`, `locked`. */
   ui?: CatalogFieldUI;
   /**
