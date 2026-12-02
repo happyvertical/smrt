@@ -548,6 +548,13 @@ carries no paths filter: the gate serves a real generated application, so its
 blast radius is template-sveltekit's whole workspace closure, and a
 hand-maintained list of that closure is a silent-skip generator. It therefore
 runs in `affected` mode as well as in `full`, which is every merge group.
+
+The generated Bakery regression includes a real Chromium hydration pass. Both
+affected and full package-test shard `5/5`, and M5 `template-1`, therefore enable
+the canonical Playwright setup. A cache miss installs Chromium with system
+dependencies; a browser cache hit installs the runner's system dependencies
+before the suite. Other package/template shards do not acquire browsers.
+
 The gate runs template-sveltekit's whole Vitest suite across the parts: files
 named `*.postgres.optional.test.ts` share one disposable database and run one
 at a time in `m5-postgres`; every other file opens its own SQLite database and
