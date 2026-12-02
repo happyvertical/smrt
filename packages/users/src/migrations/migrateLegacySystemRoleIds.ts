@@ -216,8 +216,10 @@ export async function migrateLegacySystemRoleIdsInTransaction(
   const stray = new Set<string>();
   const columnScan = async () => {
     const found = await tx.query(
-      `SELECT table_name AS tbl, column_name AS col FROM information_schema.columns
-       WHERE column_name = 'role_id'${dialect === 'postgres' ? ' AND table_schema = current_schema()' : ''}`,
+      `SELECT c.table_name AS tbl, c.column_name AS col FROM information_schema.columns c
+       JOIN information_schema.tables t
+         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+       WHERE c.column_name = 'role_id' AND t.table_type = 'BASE TABLE'${dialect === 'postgres' ? ' AND c.table_schema = current_schema()' : ''}`,
     );
     return found.rows as Row[];
   };

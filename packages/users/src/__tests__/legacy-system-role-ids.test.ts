@@ -471,6 +471,16 @@ describe.each(backends)('legacy system role ids ($type)', ({ type }) => {
     );
   });
 
+  it('ignores a view that exposes a role_id column', async () => {
+    await buildLegacyDatabase();
+    await db.query(
+      'CREATE VIEW member_roles AS SELECT id, role_id FROM memberships',
+    );
+    await expect(migrateLegacySystemRoleIds(db)).resolves.toMatchObject({
+      rewritten: 4,
+    });
+  });
+
   it('keeps the fixed role flags when merging', async () => {
     await buildLegacyDatabase();
     await db.query('DROP INDEX IF EXISTS roles_tenant_id_slug_idx');
