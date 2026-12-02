@@ -7,10 +7,12 @@ import {
   renderHelp,
   validateHelp,
 } from '@happyvertical/smrt-core';
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 import { ManifestGenerator } from '@happyvertical/smrt-core/manifest';
 import { ManifestAdapter, OxcScanner } from '@happyvertical/smrt-scanner';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { messageCatalog } from '../i18n/catalog.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const packageName = '@happyvertical/smrt-users';
@@ -196,4 +198,47 @@ describe('visitor recipe help (#3769)', () => {
       );
     }
   });
+});
+
+it('retains authored recipe keys through scanning and changes presentation without changing wire values', () => {
+  const spanish = new Map(
+    messageCatalog.messages
+      .filter((entry) => entry.locale === 'es')
+      .map((entry) => [entry.key, entry.template]),
+  );
+  for (const recipe of recipes) {
+    const before = JSON.stringify(recipe);
+    expect(recipe.labelKey).toBeTruthy();
+    expect(spanish.has(recipe.labelKey ?? '')).toBe(true);
+    const translated = localizeRecipeDefinition(
+      recipe,
+      (key) => spanish.get(key) ?? key,
+    );
+    expect(translated.label).toBe(spanish.get(recipe.labelKey ?? ''));
+    expect(translated.id).toBe(recipe.id);
+    expect(translated.models).toEqual(recipe.models);
+    expect(translated.providers).toEqual(recipe.providers);
+    expect(translated.options).toEqual(recipe.options);
+    expect(translated.group?.id).toBe(recipe.group?.id);
+    expect(translated.section?.id).toBe(recipe.section?.id);
+    expect(translated.nav).toHaveLength(recipe.nav.length);
+    for (const [index, item] of recipe.nav.entries()) {
+      expect(item.labelKey).toBeTruthy();
+      expect(translated.nav[index].label).toBe(
+        spanish.get(item.labelKey ?? ''),
+      );
+      for (const field of ['model', 'key', 'filter', 'icon'] as const) {
+        expect(translated.nav[index][field]).toEqual(item[field]);
+      }
+    }
+    for (const [index, surface] of (recipe.surfaces ?? []).entries()) {
+      expect(surface.labelKey).toBeTruthy();
+      expect(translated.surfaces?.[index].label).toBe(
+        spanish.get(surface.labelKey ?? ''),
+      );
+      expect(translated.surfaces?.[index].kind).toBe(surface.kind);
+      expect(translated.surfaces?.[index].export).toBe(surface.export);
+    }
+    expect(JSON.stringify(recipe)).toBe(before);
+  }
 });
