@@ -154,6 +154,11 @@
       "import": "./dist/i18n/catalog.js",
       "default": "./dist/i18n/catalog.js"
     },
+    "./i18n/catalog-tools": {
+      "types": "./dist/i18n/catalog-tools.d.ts",
+      "import": "./dist/i18n/catalog-tools.js",
+      "default": "./dist/i18n/catalog-tools.js"
+    },
     "./i18n/format": {
       "types": "./dist/i18n/format.d.ts",
       "import": "./dist/i18n/format.js"
@@ -178,7 +183,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json",
-    "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
+    "test:catalog-tools": "node scripts/test-catalog-tools-public.mjs"
   },
   "keywords": [
     "smrt",

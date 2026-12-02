@@ -131,3 +131,19 @@ Toasts may carry `titleKey`/`titleVariables`, `messageKey`/`messageVariables`, a
 action `labelKey`/`labelVariables`. The viewport resolves those explicit hints
 reactively while keeping the canonical fallback strings and ordinary caller
 messages unchanged. Unknown keys retain their supplied fallback text.
+
+## Helper-only consumers
+
+Import `assembleApplicationCatalog`, placeholder validation and plural/select
+helpers (and their inventory types) from
+`@happyvertical/smrt-ui/i18n/catalog-tools` when shipped UI defaults are not
+needed. This public leaf has no default-message, registry or component imports.
+`./i18n/catalog` keeps its existing helper exports and complete bilingual
+`messageCatalog` for compatibility and consumers that need the UI inventory.
+
+After `pnpm --filter @happyvertical/smrt-ui build`, run
+`pnpm --filter @happyvertical/smrt-ui test:catalog-tools` to exercise the installed
+Node/browser export and declaration contracts. The test bundles public imports
+without aliases, records the actual browser/SSR module graphs, and uses the old
+catalog import as a positive control for default-data retention. This small
+consumer proof does not replace the application's widget size gate.
