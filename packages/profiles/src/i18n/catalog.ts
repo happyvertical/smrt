@@ -1,7 +1,32 @@
+import { enumSpanishMessages } from './enum-catalog.es.js';
+import { enumEnglishMessages } from './enum-messages.js';
+import { fieldSpanishMessages } from './field-catalog.es.js';
+import { fieldEnglishMessages } from './field-messages.js';
+import { modelSpanishMessages } from './model-catalog.es.js';
+import { modelContextSpanishMessages } from './model-context-catalog.es.js';
+import { modelContextEnglishMessages } from './model-context-messages.js';
+import { modelEnglishMessages } from './model-messages.js';
+import { modelPluralSpanishMessages } from './model-plural-catalog.es.js';
+import { modelPluralEnglishMessages } from './model-plural-messages.js';
+import { packageSpanishMessages } from './package-catalog.es.js';
+import { packageEnglishMessages } from './package-messages.js';
+import { screenFieldSpanishMessages } from './screen-field-catalog.es.js';
+import { screenFieldEnglishMessages } from './screen-field-messages.js';
+
 /** Server-safe authored recipe catalog; no registration or UI imports. */
-export const messageCatalog = {
+const baseMessageCatalog = {
   packageName: '@happyvertical/smrt-profiles',
   messages: [
+    ...Object.entries(fieldEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(fieldSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
     {
       key: 'profiles.recipes.identity.label',
       locale: 'en',
@@ -114,5 +139,73 @@ export const messageCatalog = {
       locale: 'es',
       template: 'Registro de actividad',
     },
+  ],
+};
+
+/** Pure qualified presentation defaults join the owning inventory once. */
+export const messageCatalog = {
+  packageName: baseMessageCatalog.packageName,
+  messages: [
+    ...baseMessageCatalog.messages,
+    ...Object.entries(modelEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(modelSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(enumEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(enumSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(screenFieldEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(screenFieldSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(modelPluralEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(modelPluralSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(modelContextEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(modelContextSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(packageEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(packageSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
   ],
 };

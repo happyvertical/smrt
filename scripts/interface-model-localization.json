@@ -1,0 +1,2586 @@
+[
+  {
+    "package": "ads",
+    "objectRef": "@happyvertical/smrt-ads:AdDeliveryTier",
+    "sourcePath": "packages/ads/src/models/AdDeliveryTier.ts",
+    "sourceSha256": "4af03395b94178ace4eb6ad413d72bf884e618edcc900e3dfa6fd60b316db050",
+    "labelKey": "ads.models.AdDeliveryTier.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "ads",
+    "objectRef": "@happyvertical/smrt-ads:AdEvent",
+    "sourcePath": "packages/ads/src/models/AdEvent.ts",
+    "sourceSha256": "3f40f044c058d410003249e489cb78cc42805aee2602d318a8fa905f1691d5b8",
+    "labelKey": "ads.models.AdEvent.label",
+    "descriptionKey": "ads.models.AdEvent.description"
+  },
+  {
+    "package": "ads",
+    "objectRef": "@happyvertical/smrt-ads:AdFormat",
+    "sourcePath": "packages/ads/src/models/AdFormat.ts",
+    "sourceSha256": "b0dfc7026b9a2d9f0ba70bc2f0deac5d6997bd524ed54ebb78dd0fc1b8b264e1",
+    "labelKey": "ads.models.AdFormat.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "ads",
+    "objectRef": "@happyvertical/smrt-ads:AdGroup",
+    "sourcePath": "packages/ads/src/models/AdGroup.ts",
+    "sourceSha256": "83c1277554728e682766c5ac4f4c0220a9b00a6bf5e07ade574388fc5591f2f5",
+    "labelKey": "ads.models.AdGroup.label",
+    "descriptionKey": "ads.models.AdGroup.description"
+  },
+  {
+    "package": "ads",
+    "objectRef": "@happyvertical/smrt-ads:AdVariation",
+    "sourcePath": "packages/ads/src/models/AdVariation.ts",
+    "sourceSha256": "983d8c5d12181f75458ee3c13ecc67aa38941486893f528050004fbec7bc36ac",
+    "labelKey": "ads.models.AdVariation.label",
+    "descriptionKey": "ads.models.AdVariation.description"
+  },
+  {
+    "package": "agents",
+    "objectRef": "@happyvertical/smrt-agents:AgentConfig",
+    "sourcePath": "packages/agents/src/config.ts",
+    "sourceSha256": "3e8105ce6abebe6dec7baf243290719fc71a0bf4ef256efc4c1fc82a85943c28",
+    "labelKey": "agents.models.AgentConfig.label",
+    "descriptionKey": "agents.models.AgentConfig.description"
+  },
+  {
+    "package": "agents",
+    "objectRef": "@happyvertical/smrt-agents:AgentSchedule",
+    "sourcePath": "packages/agents/src/schedule.ts",
+    "sourceSha256": "8059a28c44d5812ccb1fd9aad2d91db129887fd7b06e1b551b151da449b82fd7",
+    "labelKey": "agents.models.AgentSchedule.label",
+    "descriptionKey": "agents.models.AgentSchedule.description"
+  },
+  {
+    "package": "agents",
+    "objectRef": "@happyvertical/smrt-agents:TenantAgent",
+    "sourcePath": "packages/agents/src/tenant-agent.ts",
+    "sourceSha256": "5b5eeb53c4b271068f4564d6b61cabbb69f44178aa77d1f3c731cc7a59ca3a36",
+    "labelKey": "agents.models.TenantAgent.label",
+    "descriptionKey": "agents.models.TenantAgent.description"
+  },
+  {
+    "package": "analytics",
+    "objectRef": "@happyvertical/smrt-analytics:AnalyticsDataStream",
+    "sourcePath": "packages/analytics/src/models/AnalyticsDataStream.ts",
+    "sourceSha256": "bff1d495b8f4c08f4f82dbe3d17e8bc5435ed80d18ed5d9d1a48675810cb6125",
+    "labelKey": "analytics.models.AnalyticsDataStream.label",
+    "descriptionKey": "analytics.models.AnalyticsDataStream.description"
+  },
+  {
+    "package": "analytics",
+    "objectRef": "@happyvertical/smrt-analytics:AnalyticsEvent",
+    "sourcePath": "packages/analytics/src/models/AnalyticsEvent.ts",
+    "sourceSha256": "5e878761287c8dc28259efdb099d30520013cda638c6951a7c679ae8c69f491d",
+    "labelKey": "analytics.models.AnalyticsEvent.label",
+    "descriptionKey": "analytics.models.AnalyticsEvent.description"
+  },
+  {
+    "package": "analytics",
+    "objectRef": "@happyvertical/smrt-analytics:AnalyticsProperty",
+    "sourcePath": "packages/analytics/src/models/AnalyticsProperty.ts",
+    "sourceSha256": "c8303cd573de0fd86f5e107f43ebdf0757a42189753586264f13abb985f88c34",
+    "labelKey": "analytics.models.AnalyticsProperty.label",
+    "descriptionKey": "analytics.models.AnalyticsProperty.description"
+  },
+  {
+    "package": "analytics",
+    "objectRef": "@happyvertical/smrt-analytics:AnalyticsReport",
+    "sourcePath": "packages/analytics/src/models/AnalyticsReport.ts",
+    "sourceSha256": "71b6e98bf4d4371ff3b74e3231a4bd3d792bfce3ebbcbefa261afe3f53fcc180",
+    "labelKey": "analytics.models.AnalyticsReport.label",
+    "descriptionKey": "analytics.models.AnalyticsReport.description"
+  },
+  {
+    "package": "approvals",
+    "objectRef": "@happyvertical/smrt-approvals:ApprovalEvent",
+    "sourcePath": "packages/approvals/src/models/ApprovalEvent.ts",
+    "sourceSha256": "cadbca156a266bef5795b830c594e258cf6a4b9e5dd351b88218615c8d936548",
+    "labelKey": "approvals.models.ApprovalEvent.label",
+    "descriptionKey": "approvals.models.ApprovalEvent.description"
+  },
+  {
+    "package": "approvals",
+    "objectRef": "@happyvertical/smrt-approvals:ApprovalPolicy",
+    "sourcePath": "packages/approvals/src/models/ApprovalPolicy.ts",
+    "sourceSha256": "0993c172c051bb2a31eb1e9fefcf1efcee8973c174eee1ff10ffcf3d8a085a08",
+    "labelKey": "approvals.models.ApprovalPolicy.label",
+    "descriptionKey": "approvals.models.ApprovalPolicy.description"
+  },
+  {
+    "package": "approvals",
+    "objectRef": "@happyvertical/smrt-approvals:ApprovalRequest",
+    "sourcePath": "packages/approvals/src/models/ApprovalRequest.ts",
+    "sourceSha256": "69af98c09cc25c679e38ff148992bd90f6bce894fd2024eb790c774aa4fc04b2",
+    "labelKey": "approvals.models.ApprovalRequest.label",
+    "descriptionKey": "approvals.models.ApprovalRequest.description"
+  },
+  {
+    "package": "assets",
+    "objectRef": "@happyvertical/smrt-assets:Asset",
+    "sourcePath": "packages/assets/src/asset.ts",
+    "sourceSha256": "3ba26f134f1c0c4a63048b5959ea3b595ce846ff435e005d7a1a7847d254b2fa",
+    "labelKey": "assets.models.Asset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "assets",
+    "objectRef": "@happyvertical/smrt-assets:AssetAssociation",
+    "sourcePath": "packages/assets/src/asset-association.ts",
+    "sourceSha256": "c0fef05990e0cc0b624fe8a80a80aaeb3ff278c6e8a78f36cf5cc48dcaf3f629",
+    "labelKey": "assets.models.AssetAssociation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "assets",
+    "objectRef": "@happyvertical/smrt-assets:AssetMetafield",
+    "sourcePath": "packages/assets/src/asset-metafield.ts",
+    "sourceSha256": "60b4c6f874604a3a9ce9fa47150212f0b219f4502ed812b56527ce880732def9",
+    "labelKey": "assets.models.AssetMetafield.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "assets",
+    "objectRef": "@happyvertical/smrt-assets:AssetStatus",
+    "sourcePath": "packages/assets/src/asset-status.ts",
+    "sourceSha256": "964258b9fd2d6aa0cfe383020a9883835bed9f4b71742b3c3346a74d7162f14e",
+    "labelKey": "assets.models.AssetStatus.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "assets",
+    "objectRef": "@happyvertical/smrt-assets:AssetType",
+    "sourcePath": "packages/assets/src/asset-type.ts",
+    "sourceSha256": "c8056b472e44160d3554ffa58bd780bff717971259b02f11f38e5e2eae78c2c9",
+    "labelKey": "assets.models.AssetType.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "assets",
+    "objectRef": "@happyvertical/smrt-assets:Folder",
+    "sourcePath": "packages/assets/src/folder.ts",
+    "sourceSha256": "ae5bd2ce7c6871b2b185ce00c976581bd1f60224397c0fda775292de0a6fc9aa",
+    "labelKey": "assets.models.Folder.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:AgentSession",
+    "sourcePath": "packages/chat/src/models/AgentSession.ts",
+    "sourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b",
+    "labelKey": "chat.models.AgentSession.label",
+    "descriptionKey": "chat.models.AgentSession.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:ChatMessage",
+    "sourcePath": "packages/chat/src/models/ChatMessage.ts",
+    "sourceSha256": "6aededcd7ddc08bce75c40c5eddf179a47d750c6fd6a92f33fd11d38fdc19676",
+    "labelKey": "chat.models.ChatMessage.label",
+    "descriptionKey": "chat.models.ChatMessage.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:ChatParticipant",
+    "sourcePath": "packages/chat/src/models/ChatParticipant.ts",
+    "sourceSha256": "87bbcc1eff5915075cbae8798470adb1a4c6cad0715491cc2e9694bf21a20d5c",
+    "labelKey": "chat.models.ChatParticipant.label",
+    "descriptionKey": "chat.models.ChatParticipant.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:ChatReaction",
+    "sourcePath": "packages/chat/src/models/ChatReaction.ts",
+    "sourceSha256": "893a77f2efb6cc5e6975724946994932e18c870474808d8ce39b368fa58026d5",
+    "labelKey": "chat.models.ChatReaction.label",
+    "descriptionKey": "chat.models.ChatReaction.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:ChatRoom",
+    "sourcePath": "packages/chat/src/models/ChatRoom.ts",
+    "sourceSha256": "278077123db6e2a686c023b9bffad3c53c6c12cba73e1ad4c061b7b3e789798d",
+    "labelKey": "chat.models.ChatRoom.label",
+    "descriptionKey": "chat.models.ChatRoom.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:ChatThread",
+    "sourcePath": "packages/chat/src/models/ChatThread.ts",
+    "sourceSha256": "43a90c12f5be190705dad00d6f8de494ab3c4929a0a07ac8fd14443e7c17af49",
+    "labelKey": "chat.models.ChatThread.label",
+    "descriptionKey": "chat.models.ChatThread.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:VoiceGatewayTurn",
+    "sourcePath": "packages/chat/src/models/VoiceGatewayTurn.ts",
+    "sourceSha256": "f9aea0d7ae969b8ef7d927e7d5829f928056622dddfe414217ec5c01f2c7602d",
+    "labelKey": "chat.models.VoiceGatewayTurn.label",
+    "descriptionKey": "chat.models.VoiceGatewayTurn.description"
+  },
+  {
+    "package": "chat",
+    "objectRef": "@happyvertical/smrt-chat:VoiceSession",
+    "sourcePath": "packages/chat/src/models/VoiceSession.ts",
+    "sourceSha256": "32b019928963f627dd2f2eaf2dd0f1432cda82c41544e9aa680a3c265a93d470",
+    "labelKey": "chat.models.VoiceSession.label",
+    "descriptionKey": "chat.models.VoiceSession.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:AccountingConnection",
+    "sourcePath": "packages/commerce/src/models/AccountingConnection.ts",
+    "sourceSha256": "a576b0f5e0e5c8c7110776b30c6502f3eb064e8cb7736ab11a05c3bef6e86abc",
+    "labelKey": "commerce.models.AccountingConnection.label",
+    "descriptionKey": "commerce.models.AccountingConnection.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:AccountingInvoiceReadback",
+    "sourcePath": "packages/commerce/src/models/AccountingSyncRecords.ts",
+    "sourceSha256": "61289364f70b1681447118979dd964de6e7f9f91a19b2ff6abec19d0935684a0",
+    "labelKey": "commerce.models.AccountingInvoiceReadback.label",
+    "descriptionKey": "commerce.models.AccountingInvoiceReadback.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:AccountingMapping",
+    "sourcePath": "packages/commerce/src/models/AccountingMapping.ts",
+    "sourceSha256": "c3b66df4db1ec60bef7e2b9b766349bfc833166fc752c1caf8ded1dfabd306ad",
+    "labelKey": "commerce.models.AccountingMapping.label",
+    "descriptionKey": "commerce.models.AccountingMapping.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:AccountingPaymentSync",
+    "sourcePath": "packages/commerce/src/models/AccountingSyncRecords.ts",
+    "sourceSha256": "61289364f70b1681447118979dd964de6e7f9f91a19b2ff6abec19d0935684a0",
+    "labelKey": "commerce.models.AccountingPaymentSync.label",
+    "descriptionKey": "commerce.models.AccountingPaymentSync.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Agreement",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.Agreement.label",
+    "descriptionKey": "commerce.models.Agreement.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Cart",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.Cart.label",
+    "descriptionKey": "commerce.models.Cart.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Contract",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.Contract.label",
+    "descriptionKey": "commerce.models.Contract.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:ContractLineItem",
+    "sourcePath": "packages/commerce/src/models/ContractLineItem.ts",
+    "sourceSha256": "27fad158b5829c3fc849a600b66740dec63497057998e51412674ffe3ab1d1ce",
+    "labelKey": "commerce.models.ContractLineItem.label",
+    "descriptionKey": "commerce.models.ContractLineItem.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Customer",
+    "sourcePath": "packages/commerce/src/models/Customer.ts",
+    "sourceSha256": "72b78cc4c56b209901d6d09c8d5dffdd7c5f2212fc206121bae254ad36edf472",
+    "labelKey": "commerce.models.Customer.label",
+    "descriptionKey": "commerce.models.Customer.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:DocumentTax",
+    "sourcePath": "packages/commerce/src/models/DocumentTax.ts",
+    "sourceSha256": "4bbbba37a000ca6c8bfda34395a538b4856a61641c4f9cf9777cae72dd111fc2",
+    "labelKey": "commerce.models.DocumentTax.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Estimate",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.Estimate.label",
+    "descriptionKey": "commerce.models.Estimate.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Fulfillment",
+    "sourcePath": "packages/commerce/src/models/Fulfillment.ts",
+    "sourceSha256": "c8c3a9554a985d01c5c7641aaa98719ef74d1e920610d00525228f1da208028f",
+    "labelKey": "commerce.models.Fulfillment.label",
+    "descriptionKey": "commerce.models.Fulfillment.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:FulfillmentLineItem",
+    "sourcePath": "packages/commerce/src/models/FulfillmentLineItem.ts",
+    "sourceSha256": "60796a647ae06cb0fbe760304349a6a26a1db8e218a5fce655153861b1bd96bb",
+    "labelKey": "commerce.models.FulfillmentLineItem.label",
+    "descriptionKey": "commerce.models.FulfillmentLineItem.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:HistoricalCustomerFunds",
+    "sourcePath": "packages/commerce/src/models/HistoricalCustomerFunds.ts",
+    "sourceSha256": "a9feffbd8aaad597b36d414569bd1fa8196720fdfd116f8befe9d46b170ff0c0",
+    "labelKey": "commerce.models.HistoricalCustomerFunds.label",
+    "descriptionKey": "commerce.models.HistoricalCustomerFunds.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:HistoricalCustomerFundsAllocation",
+    "sourcePath": "packages/commerce/src/models/HistoricalCustomerFundsAllocation.ts",
+    "sourceSha256": "31694c0f777ff35d1a44bcc47761849c134fbd4ac004fa36167b39c99c0c1b28",
+    "labelKey": "commerce.models.HistoricalCustomerFundsAllocation.label",
+    "descriptionKey": "commerce.models.HistoricalCustomerFundsAllocation.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:HistoricalSalesLine",
+    "sourcePath": "packages/commerce/src/models/HistoricalSalesLine.ts",
+    "sourceSha256": "adcf0e6251eb21862a87b805b5bfafd9902854d20a41770b463f108884659d21",
+    "labelKey": "commerce.models.HistoricalSalesLine.label",
+    "descriptionKey": "commerce.models.HistoricalSalesLine.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Invoice",
+    "sourcePath": "packages/commerce/src/models/Invoice.ts",
+    "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+    "labelKey": "commerce.models.Invoice.label",
+    "descriptionKey": "commerce.models.Invoice.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:InvoiceLineItem",
+    "sourcePath": "packages/commerce/src/models/InvoiceLineItem.ts",
+    "sourceSha256": "4c8b5edabea8e9a82684b78df84bddb4366a011672f3407c14f47e78e6de6ffd",
+    "labelKey": "commerce.models.InvoiceLineItem.label",
+    "descriptionKey": "commerce.models.InvoiceLineItem.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Lease",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.Lease.label",
+    "descriptionKey": "commerce.models.Lease.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.LicenseSale.label",
+    "descriptionKey": "commerce.models.LicenseSale.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Order",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.Order.label",
+    "descriptionKey": "commerce.models.Order.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Payment",
+    "sourcePath": "packages/commerce/src/models/Payment.ts",
+    "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+    "labelKey": "commerce.models.Payment.label",
+    "descriptionKey": "commerce.models.Payment.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:PaymentAllocation",
+    "sourcePath": "packages/commerce/src/models/PaymentAllocation.ts",
+    "sourceSha256": "9567b2654dea88c9188283cf6ba72c318bc4c11d7a73df815735f93b568d3493",
+    "labelKey": "commerce.models.PaymentAllocation.label",
+    "descriptionKey": "commerce.models.PaymentAllocation.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:PaymentInstrument",
+    "sourcePath": "packages/commerce/src/models/PaymentInstrument.ts",
+    "sourceSha256": "cea789ff1a97c0e3eb6a95d4014fb3992ae4b6ca1dbc7fba4f20fafa3ce1cebe",
+    "labelKey": "commerce.models.PaymentInstrument.label",
+    "descriptionKey": "commerce.models.PaymentInstrument.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:PaymentIntent",
+    "sourcePath": "packages/commerce/src/models/PaymentIntent.ts",
+    "sourceSha256": "6138add37eb805e683ff2b79d3cf01bbb8c9da341d0e4320471f923560325ad3",
+    "labelKey": "commerce.models.PaymentIntent.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Payout",
+    "sourcePath": "packages/commerce/src/models/Payout.ts",
+    "sourceSha256": "c1669e22a6b3129bf66a97edd7b5e18a3a91fa4cca39fee37b898a0ebf206026",
+    "labelKey": "commerce.models.Payout.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:ProductionOrder",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.ProductionOrder.label",
+    "descriptionKey": "commerce.models.ProductionOrder.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:PurchaseContract",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.PurchaseContract.label",
+    "descriptionKey": "commerce.models.PurchaseContract.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:PurchaseOrder",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.PurchaseOrder.label",
+    "descriptionKey": "commerce.models.PurchaseOrder.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:SalesContract",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.SalesContract.label",
+    "descriptionKey": "commerce.models.SalesContract.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:SupplierQuote",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.SupplierQuote.label",
+    "descriptionKey": "commerce.models.SupplierQuote.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:TaxCode",
+    "sourcePath": "packages/commerce/src/models/TaxCode.ts",
+    "sourceSha256": "2272a8e917028e3f5e94d4ddb1750a7f63ee3a6b2949f0cfbcbb1c0cc9bad085",
+    "labelKey": "commerce.models.TaxCode.label",
+    "descriptionKey": "commerce.models.TaxCode.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:TaxComponent",
+    "sourcePath": "packages/commerce/src/models/TaxComponent.ts",
+    "sourceSha256": "1a494b945f605c4a433f61a55adf89c3a78bf53a39ba1d065495870dd26965a2",
+    "labelKey": "commerce.models.TaxComponent.label",
+    "descriptionKey": "commerce.models.TaxComponent.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:TaxSettings",
+    "sourcePath": "packages/commerce/src/models/TaxSettings.ts",
+    "sourceSha256": "da1319234289de95b4a56fc41f641cf2d3ce2fea0a15d7d94f5e1118a35cbe34",
+    "labelKey": "commerce.models.TaxSettings.label",
+    "descriptionKey": "commerce.models.TaxSettings.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:TaxSummaryReport",
+    "sourcePath": "packages/commerce/src/models/TaxSummaryReport.ts",
+    "sourceSha256": "dd6b0cdcdaad1dda26dd161a4f579effaa8ba537e05594ec0810353f22204abd",
+    "labelKey": "commerce.models.TaxSummaryReport.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:TenantPaymentAccount",
+    "sourcePath": "packages/commerce/src/models/TenantPaymentAccount.ts",
+    "sourceSha256": "a2f66d63cdc86ca9bc091ef1a394d150a71da5b7dc455b39d9316b21592bb40d",
+    "labelKey": "commerce.models.TenantPaymentAccount.label",
+    "descriptionKey": "commerce.models.TenantPaymentAccount.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:Vendor",
+    "sourcePath": "packages/commerce/src/models/Vendor.ts",
+    "sourceSha256": "55222dc66794ab5fc73acf72fb820594aa7adb42853dd559488008c1ae9de657",
+    "labelKey": "commerce.models.Vendor.label",
+    "descriptionKey": "commerce.models.Vendor.description"
+  },
+  {
+    "package": "commerce",
+    "objectRef": "@happyvertical/smrt-commerce:WholesaleOrder",
+    "sourcePath": "packages/commerce/src/models/Contract.ts",
+    "sourceSha256": "03b3b0f070bf198c7fb1bcbf5c2edbfaf22b3342276da2c74830b62ed91409df",
+    "labelKey": "commerce.models.WholesaleOrder.label",
+    "descriptionKey": "commerce.models.WholesaleOrder.description"
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:Content",
+    "sourcePath": "packages/content/src/content.ts",
+    "sourceSha256": "00e8ffb0e2b6973f1e750c7bdd810ab11a4fb71b62e5433eefd2d22b049e4538",
+    "labelKey": "content.models.Content.label",
+    "descriptionKey": "content.models.Content.description"
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentContribution",
+    "sourcePath": "packages/content/src/content-contribution.ts",
+    "sourceSha256": "ef77c8a6e98a4d496635f30c68594e2249be2ced039037b1c9d30b5f8b76447d",
+    "labelKey": "content.models.ContentContribution.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentContributionAttachment",
+    "sourcePath": "packages/content/src/content-contribution-attachment.ts",
+    "sourceSha256": "3f804f65f1cecfc2093edca0306f619196b55e046ccf4731bdc852e167a725d0",
+    "labelKey": "content.models.ContentContributionAttachment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentContributionRevision",
+    "sourcePath": "packages/content/src/content-contribution-revision.ts",
+    "sourceSha256": "f3029f2dc5598f69408f63d7aa382231be20812ddbb17903f5b247a3321c3621",
+    "labelKey": "content.models.ContentContributionRevision.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentContributionType",
+    "sourcePath": "packages/content/src/content-contribution-type.ts",
+    "sourceSha256": "080d82d6621c073c553bed2ec56f423949c9b315be096f29ac6c16cc131f88f8",
+    "labelKey": "content.models.ContentContributionType.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentContributor",
+    "sourcePath": "packages/content/src/content-contributor.ts",
+    "sourceSha256": "25b085903a10a235135df0cb6a6b79dc9ef5aa90c2dd4f581bc6dfbb8b7cbc6b",
+    "labelKey": "content.models.ContentContributor.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentCorrection",
+    "sourcePath": "packages/content/src/content-correction.ts",
+    "sourceSha256": "12acd26142a24e31c1888fcd980f19c43610086dce963271b8707a077e1701b9",
+    "labelKey": "content.models.ContentCorrection.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentFeedSource",
+    "sourcePath": "packages/content/src/content-feed-source.ts",
+    "sourceSha256": "156f2b1f844c0ebc7619bea679402407ad1cb5c9653a48af002a5a4d069953c7",
+    "labelKey": "content.models.ContentFeedSource.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentGovernanceAssignment",
+    "sourcePath": "packages/content/src/content-governance-assignment.ts",
+    "sourceSha256": "0aed75c886e271c23c3490b54e09cb9b9f3892bb42168280c1e1f80ee5f7add4",
+    "labelKey": "content.models.ContentGovernanceAssignment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentGovernancePolicy",
+    "sourcePath": "packages/content/src/content-governance-policy.ts",
+    "sourceSha256": "c5aa9f41fcd687a134f83ce843c58b06641c69471d14e18a1603b55da1859d74",
+    "labelKey": "content.models.ContentGovernancePolicy.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentGovernanceProfile",
+    "sourcePath": "packages/content/src/content-governance-profile.ts",
+    "sourceSha256": "5e84d8aab0be1bcc38395d550d2ff6710dee50eda570d500f395587e2d2acfba",
+    "labelKey": "content.models.ContentGovernanceProfile.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentReference",
+    "sourcePath": "packages/content/src/content-reference.ts",
+    "sourceSha256": "22f74a5ec95020b5676c50e7a95c72497be6eedc611276f33bf745b38e70a0aa",
+    "labelKey": "content.models.ContentReference.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentReview",
+    "sourcePath": "packages/content/src/content-review.ts",
+    "sourceSha256": "21ca1fbca2138ab742a66dd46e87e1e4a67b5dacf994326f40d1f1a94d8f8737",
+    "labelKey": "content.models.ContentReview.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:ContentVersion",
+    "sourcePath": "packages/content/src/content-version.ts",
+    "sourceSha256": "e48071344ac01cbe3812cb9d7b1981b94eb7357e03aff1c95267de2196cd37e1",
+    "labelKey": "content.models.ContentVersion.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "content",
+    "objectRef": "@happyvertical/smrt-content:Contents",
+    "sourcePath": "packages/content/src/contents.ts",
+    "sourceSha256": "9798837a787034840c92a09e916c99d9f44e6eec9f091d8375b9053dbe1c0616",
+    "labelKey": "content.models.Contents.label",
+    "descriptionKey": "content.models.Contents.description"
+  },
+  {
+    "package": "core",
+    "objectRef": "@happyvertical/smrt-core:SmrtHierarchical",
+    "sourcePath": "packages/core/src/hierarchical.ts",
+    "sourceSha256": "4e65749d235302f89809268a24adfcbcfa3a8b8ac7acdef4347bc0e25ed113e2",
+    "labelKey": "core.models.SmrtHierarchical.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "core",
+    "objectRef": "@happyvertical/smrt-core:SmrtObject",
+    "sourcePath": "packages/core/src/object.ts",
+    "sourceSha256": "2b68daa8ff0f4b98fdd600c47cf01e51e204bac9458f6241c927ed39f2f1e657",
+    "labelKey": "core.models.SmrtObject.label",
+    "descriptionKey": "core.models.SmrtObject.description"
+  },
+  {
+    "package": "core",
+    "objectRef": "@happyvertical/smrt-core:SmrtPolymorphicAssociation",
+    "sourcePath": "packages/core/src/polymorphic-association.ts",
+    "sourceSha256": "cd24af32ba7cb519d842785877be7061517f93d461201c824dbeb9c7b42d0dbc",
+    "labelKey": "core.models.SmrtPolymorphicAssociation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "events",
+    "objectRef": "@happyvertical/smrt-events:Event",
+    "sourcePath": "packages/events/src/models/Event.ts",
+    "sourceSha256": "c0abd33a821df7d3b27a7fbda5ff650de5b688b9dfe62bac7c1755a77bcef037",
+    "labelKey": "events.models.Event.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "events",
+    "objectRef": "@happyvertical/smrt-events:EventParticipant",
+    "sourcePath": "packages/events/src/models/EventParticipant.ts",
+    "sourceSha256": "cd12f10e58fbde6a2cd452562c4f593978f2ac9383d29c1b061aaec494ae6b84",
+    "labelKey": "events.models.EventParticipant.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "events",
+    "objectRef": "@happyvertical/smrt-events:EventSeries",
+    "sourcePath": "packages/events/src/models/EventSeries.ts",
+    "sourceSha256": "d3c86c7f17716baf7dded8a4ccfc26474aa17cf0181c9062d76191293fba117a",
+    "labelKey": "events.models.EventSeries.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "events",
+    "objectRef": "@happyvertical/smrt-events:EventType",
+    "sourcePath": "packages/events/src/models/EventType.ts",
+    "sourceSha256": "38c78bcc2543acc2384f967744b4811ebb2eeaed12175726e8046ed74190a48c",
+    "labelKey": "events.models.EventType.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "expenses",
+    "objectRef": "@happyvertical/smrt-expenses:Expense",
+    "sourcePath": "packages/expenses/src/models/Expense.ts",
+    "sourceSha256": "1aee37d917ffdb9c8ee01a56ad16f564a51b8a3a5ad10006f3e39871676405da",
+    "labelKey": "expenses.models.Expense.label",
+    "descriptionKey": "expenses.models.Expense.description"
+  },
+  {
+    "package": "expenses",
+    "objectRef": "@happyvertical/smrt-expenses:ExpenseAllocationBilling",
+    "sourcePath": "packages/expenses/src/models/ExpenseAllocation.ts",
+    "sourceSha256": "2eaae84191a6ce87a6dc61bce49b1aeb2abad06201b3046f7fc21ef4fbf716d3",
+    "labelKey": "expenses.models.ExpenseAllocationBilling.label",
+    "descriptionKey": "expenses.models.ExpenseAllocationBilling.description"
+  },
+  {
+    "package": "expenses",
+    "objectRef": "@happyvertical/smrt-expenses:ExpenseAllocationPortion",
+    "sourcePath": "packages/expenses/src/models/ExpenseAllocation.ts",
+    "sourceSha256": "2eaae84191a6ce87a6dc61bce49b1aeb2abad06201b3046f7fc21ef4fbf716d3",
+    "labelKey": "expenses.models.ExpenseAllocationPortion.label",
+    "descriptionKey": "expenses.models.ExpenseAllocationPortion.description"
+  },
+  {
+    "package": "expenses",
+    "objectRef": "@happyvertical/smrt-expenses:ExpenseAllocationRevision",
+    "sourcePath": "packages/expenses/src/models/ExpenseAllocation.ts",
+    "sourceSha256": "2eaae84191a6ce87a6dc61bce49b1aeb2abad06201b3046f7fc21ef4fbf716d3",
+    "labelKey": "expenses.models.ExpenseAllocationRevision.label",
+    "descriptionKey": "expenses.models.ExpenseAllocationRevision.description"
+  },
+  {
+    "package": "expenses",
+    "objectRef": "@happyvertical/smrt-expenses:ExpenseReceipt",
+    "sourcePath": "packages/expenses/src/models/ExpenseReceipt.ts",
+    "sourceSha256": "5f1c62493d310c21449cb2041abfa7069701bbfc6047c0d0a251ad2e777f693a",
+    "labelKey": "expenses.models.ExpenseReceipt.label",
+    "descriptionKey": "expenses.models.ExpenseReceipt.description"
+  },
+  {
+    "package": "facts",
+    "objectRef": "@happyvertical/smrt-facts:Fact",
+    "sourcePath": "packages/facts/src/fact.ts",
+    "sourceSha256": "9bfe23ba3eff34652687dcaa41f4ec2b86c508e0fff44254ba75c98b63acf1b9",
+    "labelKey": "facts.models.Fact.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "facts",
+    "objectRef": "@happyvertical/smrt-facts:FactContent",
+    "sourcePath": "packages/facts/src/fact-content.ts",
+    "sourceSha256": "281698d56a09958f66cfe2c69d111a0b2cd61d503de32a300bf7194581be0b80",
+    "labelKey": "facts.models.FactContent.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "facts",
+    "objectRef": "@happyvertical/smrt-facts:FactEvidence",
+    "sourcePath": "packages/facts/src/fact-evidence.ts",
+    "sourceSha256": "9f3dec38f763312af43858333af20c9a0d92c59b7ff05db5d6ddff7ddb44e205",
+    "labelKey": "facts.models.FactEvidence.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "facts",
+    "objectRef": "@happyvertical/smrt-facts:FactSource",
+    "sourcePath": "packages/facts/src/fact-source.ts",
+    "sourceSha256": "ff78f514f0f5c005912cf1f82567ed0eb9cda3e3133969b103589bdad7718c0c",
+    "labelKey": "facts.models.FactSource.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "facts",
+    "objectRef": "@happyvertical/smrt-facts:FactSubject",
+    "sourcePath": "packages/facts/src/fact-subject.ts",
+    "sourceSha256": "bea0b4bd2ed04670eb101974ceb7bbb3b38864f90f259dd30c48c953030ab980",
+    "labelKey": "facts.models.FactSubject.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "facts",
+    "objectRef": "@happyvertical/smrt-facts:FactTag",
+    "sourcePath": "packages/facts/src/fact-tag.ts",
+    "sourceSha256": "3b1eb25ac1ebd5daa15145f45053b421f509628d95250947c48275df9ec93e37",
+    "labelKey": "facts.models.FactTag.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "fields",
+    "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+    "sourcePath": "packages/fields/src/models/FieldPolicy.ts",
+    "sourceSha256": "5d70ff4a671a8751da3eefbd309e4103ec637708efe07cf466de3a14d60888fd",
+    "labelKey": "fields.models.FieldPolicy.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "fields",
+    "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+    "sourcePath": "packages/fields/src/models/FieldPolicySuggestion.ts",
+    "sourceSha256": "c61527732aafce21aba5703c57b3547e9b68715690137dc78ba6d4471cd65dd8",
+    "labelKey": "fields.models.FieldPolicySuggestion.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "fields",
+    "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+    "sourcePath": "packages/fields/src/models/FieldUsageCounter.ts",
+    "sourceSha256": "a7cae95b4ccc8beb00cf7a0d1e154f13457a2b0c0956599ae220ebbd265d93af",
+    "labelKey": "fields.models.FieldUsageCounter.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "fields",
+    "objectRef": "@happyvertical/smrt-fields:FieldUsageReportReceipt",
+    "sourcePath": "packages/fields/src/models/FieldUsageReportReceipt.ts",
+    "sourceSha256": "69f6cca414e7f9b55291e7d720aee462b2b04d2fc9f22caf174b2b149b531d2b",
+    "labelKey": "fields.models.FieldUsageReportReceipt.label",
+    "descriptionKey": "fields.models.FieldUsageReportReceipt.description"
+  },
+  {
+    "package": "human-resources",
+    "objectRef": "@happyvertical/smrt-human-resources:Employment",
+    "sourcePath": "packages/human-resources/src/employment/models.ts",
+    "sourceSha256": "12f90d7ed06768a9dc70ca737301f39ec616d2a2509f3a9000b976eae12fa546",
+    "labelKey": "human_resources.models.Employment.label",
+    "descriptionKey": "human_resources.models.Employment.description"
+  },
+  {
+    "package": "human-resources",
+    "objectRef": "@happyvertical/smrt-human-resources:EmploymentChange",
+    "sourcePath": "packages/human-resources/src/employment/models.ts",
+    "sourceSha256": "12f90d7ed06768a9dc70ca737301f39ec616d2a2509f3a9000b976eae12fa546",
+    "labelKey": "human_resources.models.EmploymentChange.label",
+    "descriptionKey": "human_resources.models.EmploymentChange.description"
+  },
+  {
+    "package": "human-resources",
+    "objectRef": "@happyvertical/smrt-human-resources:EmploymentTerm",
+    "sourcePath": "packages/human-resources/src/employment/models.ts",
+    "sourceSha256": "12f90d7ed06768a9dc70ca737301f39ec616d2a2509f3a9000b976eae12fa546",
+    "labelKey": "human_resources.models.EmploymentTerm.label",
+    "descriptionKey": "human_resources.models.EmploymentTerm.description"
+  },
+  {
+    "package": "human-resources",
+    "objectRef": "@happyvertical/smrt-human-resources:HeldQualification",
+    "sourcePath": "packages/human-resources/src/qualifications/models.ts",
+    "sourceSha256": "a4ac9af29dde4533e02524b5a22f50330bc845bd556144bed106f112c659a9a1",
+    "labelKey": "human_resources.models.HeldQualification.label",
+    "descriptionKey": "human_resources.models.HeldQualification.description"
+  },
+  {
+    "package": "human-resources",
+    "objectRef": "@happyvertical/smrt-human-resources:HeldQualificationChange",
+    "sourcePath": "packages/human-resources/src/qualifications/models.ts",
+    "sourceSha256": "a4ac9af29dde4533e02524b5a22f50330bc845bd556144bed106f112c659a9a1",
+    "labelKey": "human_resources.models.HeldQualificationChange.label",
+    "descriptionKey": "human_resources.models.HeldQualificationChange.description"
+  },
+  {
+    "package": "human-resources",
+    "objectRef": "@happyvertical/smrt-human-resources:Qualification",
+    "sourcePath": "packages/human-resources/src/qualifications/models.ts",
+    "sourceSha256": "a4ac9af29dde4533e02524b5a22f50330bc845bd556144bed106f112c659a9a1",
+    "labelKey": "human_resources.models.Qualification.label",
+    "descriptionKey": "human_resources.models.Qualification.description"
+  },
+  {
+    "package": "images",
+    "objectRef": "@happyvertical/smrt-images:Image",
+    "sourcePath": "packages/images/src/image.ts",
+    "sourceSha256": "d55b9a93a360e8cfe6305fc58a060e64047ab32b4d89a1a98aafba83a06b5bf0",
+    "labelKey": "images.models.Image.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:InventoryLocation",
+    "sourcePath": "packages/inventory/src/models/InventoryLocation.ts",
+    "sourceSha256": "847ad47cbbc9e4dae66a309e0d6b0e6de99711d7d26ad9b1b2a3f650fc8f7d11",
+    "labelKey": "inventory.models.InventoryLocation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:Lot",
+    "sourcePath": "packages/inventory/src/models/Lot.ts",
+    "sourceSha256": "d0f45b59dd0e2b57e0dcc9234893ec27b14a17012ab01b9490a5ac6957ff0ccc",
+    "labelKey": "inventory.models.Lot.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:LotCorrection",
+    "sourcePath": "packages/inventory/src/models/LotCorrection.ts",
+    "sourceSha256": "795518b56863f66b07b206c651d1b64561f57fb02f9fcf899243c2523532fffd",
+    "labelKey": "inventory.models.LotCorrection.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:LotDocument",
+    "sourcePath": "packages/inventory/src/models/LotDocument.ts",
+    "sourceSha256": "15bac853fbd0430238758a1fb1fc6ab503ecc70e935fced8c14ebafae6f5a333",
+    "labelKey": "inventory.models.LotDocument.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:LotStockLevel",
+    "sourcePath": "packages/inventory/src/models/LotStockLevel.ts",
+    "sourceSha256": "04ec504c269b68f48c3f6e5d3260c10d0ae1573caa7851f40a5c0ea030cd5ded",
+    "labelKey": "inventory.models.LotStockLevel.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:LotUsage",
+    "sourcePath": "packages/inventory/src/models/LotUsage.ts",
+    "sourceSha256": "bca695bdfbbb1269c90a31b66b571e695319edafff6759dcb8663ab69b5f6849",
+    "labelKey": "inventory.models.LotUsage.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:StockLevel",
+    "sourcePath": "packages/inventory/src/models/StockLevel.ts",
+    "sourceSha256": "a026a67ef242e69cb9d44242f25db600ff5fe3461453342b11d962a1c50b55d6",
+    "labelKey": "inventory.models.StockLevel.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "inventory",
+    "objectRef": "@happyvertical/smrt-inventory:StockMovement",
+    "sourcePath": "packages/inventory/src/models/StockMovement.ts",
+    "sourceSha256": "57c70772653ffcc2b6baddbd403b5579810c262d3ec16c2285ffa3c269bbf8e0",
+    "labelKey": "inventory.models.StockMovement.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "jobs",
+    "objectRef": "@happyvertical/smrt-jobs:SmrtJob",
+    "sourcePath": "packages/jobs/src/smrt-job.ts",
+    "sourceSha256": "c830a78df4823856628b49cc38c31f2c96664653d6ecc3e8e5ae862e1eacd8b7",
+    "labelKey": "jobs.models.SmrtJob.label",
+    "descriptionKey": "jobs.models.SmrtJob.description"
+  },
+  {
+    "package": "jobs",
+    "objectRef": "@happyvertical/smrt-jobs:SmrtJobEvent",
+    "sourcePath": "packages/jobs/src/smrt-job-event.ts",
+    "sourceSha256": "00177ec6307e3a48e5e6204b81ab305ce80da14d8060b230a2e2aaa7b8bc0d12",
+    "labelKey": "jobs.models.SmrtJobEvent.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "ledgers",
+    "objectRef": "@happyvertical/smrt-ledgers:Account",
+    "sourcePath": "packages/ledgers/src/models/Account.ts",
+    "sourceSha256": "cb28c61fb25fe497997cd280f909105c8c92942e4bb1267ebfaa6a04431c21ba",
+    "labelKey": "ledgers.models.Account.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "ledgers",
+    "objectRef": "@happyvertical/smrt-ledgers:Journal",
+    "sourcePath": "packages/ledgers/src/models/Journal.ts",
+    "sourceSha256": "5a6ff892e94154341926e38d70cd6bf10146f8684ebd491a0e3d32b2ffdb5429",
+    "labelKey": "ledgers.models.Journal.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "ledgers",
+    "objectRef": "@happyvertical/smrt-ledgers:JournalEntry",
+    "sourcePath": "packages/ledgers/src/models/JournalEntry.ts",
+    "sourceSha256": "e9b27d7761009ddadeb10f5562d7d407431b1697e7734d0255479cad38b5a275",
+    "labelKey": "ledgers.models.JournalEntry.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "ledgers",
+    "objectRef": "@happyvertical/smrt-ledgers:Ledger",
+    "sourcePath": "packages/ledgers/src/models/Ledger.ts",
+    "sourceSha256": "27857b97f54646717bfd45a9fecf8859c9ecde76ce0ee84f47de87e09c7dc673",
+    "labelKey": "ledgers.models.Ledger.label",
+    "descriptionKey": "ledgers.models.Ledger.description"
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:Assembly",
+    "sourcePath": "packages/manufacturing/src/models/Assembly.ts",
+    "sourceSha256": "82b4927177e21fc9ba33abfd64ab3d314dd9639340e546ba9ae75fe48d74b5ca",
+    "labelKey": "manufacturing.models.Assembly.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:BillOfMaterials",
+    "sourcePath": "packages/manufacturing/src/models/BillOfMaterials.ts",
+    "sourceSha256": "6dfb80e6206f56317b8b312a89de0548818c5359d0122b4613c13e6d8a6c266e",
+    "labelKey": "manufacturing.models.BillOfMaterials.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:BomLine",
+    "sourcePath": "packages/manufacturing/src/models/BomLine.ts",
+    "sourceSha256": "752c88e7e2867259355ba8ba24e79aa5039d6bb3a5cd507df80907977ac5020a",
+    "labelKey": "manufacturing.models.BomLine.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:Operation",
+    "sourcePath": "packages/manufacturing/src/models/Operation.ts",
+    "sourceSha256": "e8f56d7f44da86c0d9833259179cc7083c27a280515f73e4f567130dce3ee9bd",
+    "labelKey": "manufacturing.models.Operation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:ProductionRun",
+    "sourcePath": "packages/manufacturing/src/models/ProductionRun.ts",
+    "sourceSha256": "8773887494dd37e957f7a82bb6d525e500d784b0312a0613d712d756576c2965",
+    "labelKey": "manufacturing.models.ProductionRun.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:ProductionRunCompletion",
+    "sourcePath": "packages/manufacturing/src/models/ProductionRunCompletion.ts",
+    "sourceSha256": "475be939a423cb84472ad7843515a218576a832d059bbb23e5117fbceda2d5fd",
+    "labelKey": "manufacturing.models.ProductionRunCompletion.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "manufacturing",
+    "objectRef": "@happyvertical/smrt-manufacturing:RoutingStep",
+    "sourcePath": "packages/manufacturing/src/models/RoutingStep.ts",
+    "sourceSha256": "c3f6907e8c774e10c31d6c243fbe5b8e9215a2cb56dcf0ba13eadf76de7e0ff4",
+    "labelKey": "manufacturing.models.RoutingStep.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "marketing",
+    "objectRef": "@happyvertical/smrt-marketing:Campaign",
+    "sourcePath": "packages/marketing/src/models/Campaign.ts",
+    "sourceSha256": "b83dab6b3adfc5042ae5855b014dc17c5197550b74fac14ddb1264c160d8b56e",
+    "labelKey": "marketing.models.Campaign.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "marketing",
+    "objectRef": "@happyvertical/smrt-marketing:CampaignChannel",
+    "sourcePath": "packages/marketing/src/models/CampaignChannel.ts",
+    "sourceSha256": "a925c3085f1857df3ac2bb0876afaa3c0583ddde4cf4e3668ef020b20527eaf6",
+    "labelKey": "marketing.models.CampaignChannel.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "marketing",
+    "objectRef": "@happyvertical/smrt-marketing:CampaignMetricSnapshot",
+    "sourcePath": "packages/marketing/src/models/CampaignMetricSnapshot.ts",
+    "sourceSha256": "00f788b2337d5aef4a86c2e107c61427f09c7240491d36408fdcd37503eaea93",
+    "labelKey": "marketing.models.CampaignMetricSnapshot.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Account",
+    "sourcePath": "packages/messages/src/models/Account.ts",
+    "sourceSha256": "2f52a1ad621f6b326e8dbafe40cb457b31b159882c95257a22eb603e1e7fa43f",
+    "labelKey": "messages.models.Account.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Attachment",
+    "sourcePath": "packages/messages/src/models/Attachment.ts",
+    "sourceSha256": "6a3386df931b1b52b5f2df5949f3daabf6dd75e42356f5cfe3c238d19370b396",
+    "labelKey": "messages.models.Attachment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Blacklist",
+    "sourcePath": "packages/messages/src/models/Blacklist.ts",
+    "sourceSha256": "0762231b6eb5a570b70ececaaaf261827da7cd0ffa6e4516e05fa9a4a815aa6b",
+    "labelKey": "messages.models.Blacklist.label",
+    "descriptionKey": "messages.models.Blacklist.description"
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Email",
+    "sourcePath": "packages/messages/src/models/Email.ts",
+    "sourceSha256": "4e5af5b7236a5805b65a2cabc33c52dfc0c58579aca21803151bcb5fa23387df",
+    "labelKey": "messages.models.Email.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:EmailAccount",
+    "sourcePath": "packages/messages/src/models/EmailAccount.ts",
+    "sourceSha256": "a7b9d1df9a4e3cb8d863d0e30d2a983ff831b20ad48a157974e5d18121a298aa",
+    "labelKey": "messages.models.EmailAccount.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:EmailAttachment",
+    "sourcePath": "packages/messages/src/models/EmailAttachment.ts",
+    "sourceSha256": "5704b7716161e68b0d2aa11ae8733d1d3c9ff767a104575cb41a3c7ae74695d9",
+    "labelKey": "messages.models.EmailAttachment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:EmailFolder",
+    "sourcePath": "packages/messages/src/models/EmailFolder.ts",
+    "sourceSha256": "a6eaf2d6f43e3383bbe46f31d12554a9b1cb8ad570b0c777f16f9ddfa9f28502",
+    "labelKey": "messages.models.EmailFolder.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Message",
+    "sourcePath": "packages/messages/src/models/Message.ts",
+    "sourceSha256": "f2d1248bde5314dc1bc706da9bc6e89737f5718c81a0854f476d09f78f644b4c",
+    "labelKey": "messages.models.Message.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:MessagingEndpoint",
+    "sourcePath": "packages/messages/src/models/MessagingEndpoint.ts",
+    "sourceSha256": "a1c2ab21b802d401df2033a9e1f9320b09b6e6d704d29008864801ecd56077b3",
+    "labelKey": "messages.models.MessagingEndpoint.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:PersonaMessageRoute",
+    "sourcePath": "packages/messages/src/models/PersonaMessageRoute.ts",
+    "sourceSha256": "9beaa0bf60a5836dcbc8e2bb4fdd9ff31d7a55013251fcf96603840e1eed4752",
+    "labelKey": "messages.models.PersonaMessageRoute.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:SlackAccount",
+    "sourcePath": "packages/messages/src/models/SlackAccount.ts",
+    "sourceSha256": "546df448d7ee1b5b8b130f93116a90f275e75547270a7ff0bd1355a1904a3a99",
+    "labelKey": "messages.models.SlackAccount.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:SlackMessage",
+    "sourcePath": "packages/messages/src/models/SlackMessage.ts",
+    "sourceSha256": "707eff24ff86294a0ac6e59a7d4d4be5678ad8caef83c604b14cda519c235e1a",
+    "labelKey": "messages.models.SlackMessage.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:TelegramAccount",
+    "sourcePath": "packages/messages/src/models/TelegramAccount.ts",
+    "sourceSha256": "acaab393fda2fb66c601cd4d1bc9b85bd236f69d2b701fe3fd24704db5646cf9",
+    "labelKey": "messages.models.TelegramAccount.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Tweet",
+    "sourcePath": "packages/messages/src/models/Tweet.ts",
+    "sourceSha256": "8cb3b9802efa4ab91003460d4df9f82599ccfd60a5b3d1a9e584c75dc2e4a7eb",
+    "labelKey": "messages.models.Tweet.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:TwitterAccount",
+    "sourcePath": "packages/messages/src/models/TwitterAccount.ts",
+    "sourceSha256": "ad735410d926787c3f6adb0159cef2b66aaba9d175c222e32986664dda6bb7ce",
+    "labelKey": "messages.models.TwitterAccount.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:Whitelist",
+    "sourcePath": "packages/messages/src/models/Whitelist.ts",
+    "sourceSha256": "0a81721040a0b886d331e0f3c112fe3c89ecdfc99f2be7b087513d1103b074d4",
+    "labelKey": "messages.models.Whitelist.label",
+    "descriptionKey": "messages.models.Whitelist.description"
+  },
+  {
+    "package": "messages",
+    "objectRef": "@happyvertical/smrt-messages:ZulipAccount",
+    "sourcePath": "packages/messages/src/models/ZulipAccount.ts",
+    "sourceSha256": "ecf96900fb1824436ffb322a965d4c4245c1c9f63ed20677129764ee26455aaf",
+    "labelKey": "messages.models.ZulipAccount.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "personas",
+    "objectRef": "@happyvertical/smrt-personas:AgentPersona",
+    "sourcePath": "packages/personas/src/agent-persona.ts",
+    "sourceSha256": "b83a7e6a4419d5651afa06ee887d51ad45bfaa9ea79ce2abaa044a1b200d16f9",
+    "labelKey": "personas.models.AgentPersona.label",
+    "descriptionKey": "personas.models.AgentPersona.description"
+  },
+  {
+    "package": "personas",
+    "objectRef": "@happyvertical/smrt-personas:DirectiveProposal",
+    "sourcePath": "packages/personas/src/directive-proposal.ts",
+    "sourceSha256": "1fb26355ad8c52abb7b278b7658d9faf84e5380dc495b5d2732f674ba81c1714",
+    "labelKey": "personas.models.DirectiveProposal.label",
+    "descriptionKey": "personas.models.DirectiveProposal.description"
+  },
+  {
+    "package": "personas",
+    "objectRef": "@happyvertical/smrt-personas:Feedback",
+    "sourcePath": "packages/personas/src/feedback.ts",
+    "sourceSha256": "d70bdf3554106ca27968be4d42f0cfb7e0b18c940f049c186cfc2eaadfaa5180",
+    "labelKey": "personas.models.Feedback.label",
+    "descriptionKey": "personas.models.Feedback.description"
+  },
+  {
+    "package": "places",
+    "objectRef": "@happyvertical/smrt-places:Place",
+    "sourcePath": "packages/places/src/models/Place.ts",
+    "sourceSha256": "cf943dec1c673beb0afe4409a8f7c05e6f49fbb99a3a1faed511d4d4ca0cffc9",
+    "labelKey": "places.models.Place.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "places",
+    "objectRef": "@happyvertical/smrt-places:PlaceType",
+    "sourcePath": "packages/places/src/models/PlaceType.ts",
+    "sourceSha256": "b5f6df4b4ab0584540955eefe68132a48ffc00a299d4bd19d3b76cc440da993b",
+    "labelKey": "places.models.PlaceType.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "playbooks",
+    "objectRef": "@happyvertical/smrt-playbooks:PlaybookOverride",
+    "sourcePath": "packages/playbooks/src/models/PlaybookOverride.ts",
+    "sourceSha256": "5cca055fb9beaac8387e3ed4a28f28177d4ae79a4562c4d57907546ef2a6a001",
+    "labelKey": "playbooks.models.PlaybookOverride.label",
+    "descriptionKey": "playbooks.models.PlaybookOverride.description"
+  },
+  {
+    "package": "preferences",
+    "objectRef": "@happyvertical/smrt-preferences:UiPreferenceRecord",
+    "sourcePath": "packages/preferences/src/models/UiPreferenceRecord.ts",
+    "sourceSha256": "9468d5ff89a9392ce4637fcd234f34bcb5c976409ddf39d5a6c66a303d54b204",
+    "labelKey": "preferences.models.UiPreferenceRecord.label",
+    "descriptionKey": "preferences.models.UiPreferenceRecord.description"
+  },
+  {
+    "package": "products",
+    "objectRef": "@happyvertical/smrt-products:Category",
+    "sourcePath": "packages/products/src/lib/models/Category.ts",
+    "sourceSha256": "2f6e179ddf76eb7f3c568ba6de809dc2746fe592da32559c067927a8a4fde9a6",
+    "labelKey": "products.models.Category.label",
+    "descriptionKey": "products.models.Category.description"
+  },
+  {
+    "package": "products",
+    "objectRef": "@happyvertical/smrt-products:Material",
+    "sourcePath": "packages/products/src/lib/models/Material.ts",
+    "sourceSha256": "eb6eba438a4cd9c0d6282bb64239f1d5f2167b9cb505b3b6a4df672b0af3b438",
+    "labelKey": "products.models.Material.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "products",
+    "objectRef": "@happyvertical/smrt-products:Product",
+    "sourcePath": "packages/products/src/lib/models/Product.ts",
+    "sourceSha256": "95e9b1949f61f846e289b61ea3125e5e1d46ae87bdeeb6dd69851c6998bdaf5d",
+    "labelKey": "products.models.Product.label",
+    "descriptionKey": "products.models.Product.description"
+  },
+  {
+    "package": "products",
+    "objectRef": "@happyvertical/smrt-products:ProductVariant",
+    "sourcePath": "packages/products/src/lib/models/ProductVariant.ts",
+    "sourceSha256": "a7480f901cc0e32f3392a7f8cbac1b0ccc111208dbeed596d2a17a7a0c7c1261",
+    "labelKey": "products.models.ProductVariant.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "products",
+    "objectRef": "@happyvertical/smrt-products:Sku",
+    "sourcePath": "packages/products/src/lib/models/Sku.ts",
+    "sourceSha256": "efccb7410c4509070e0966127a2cb8adb4da62ab87db0cad9b0d6a36ae8c6745",
+    "labelKey": "products.models.Sku.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ApiKey",
+    "sourcePath": "packages/profiles/src/models/ApiKey.ts",
+    "sourceSha256": "4c8ed43114a7d6e860c5688de4220b7981bc0c6e057dbf84f011782798e29df5",
+    "labelKey": "profiles.models.ApiKey.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:Bot",
+    "sourcePath": "packages/profiles/src/models/ProfileTypes.ts",
+    "sourceSha256": "aa074b87a6e842974673ebaeb16d1730eb51cbb85f750ad8dc569b37c4060ca2",
+    "labelKey": "profiles.models.Bot.label",
+    "descriptionKey": "profiles.models.Bot.description"
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:MagicLinkToken",
+    "sourcePath": "packages/profiles/src/models/MagicLinkToken.ts",
+    "sourceSha256": "ace8f366d1b47eb1c8d880821962e9d97f3bace9bb77fce8ec3dc7bc50f20de1",
+    "labelKey": "profiles.models.MagicLinkToken.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:NostrIdentity",
+    "sourcePath": "packages/profiles/src/models/NostrIdentity.ts",
+    "sourceSha256": "e9525e37804d39ed5fe9a0ffdabf29ea3ed5285303bfe123a389ef3435501c63",
+    "labelKey": "profiles.models.NostrIdentity.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:OidcIdentity",
+    "sourcePath": "packages/profiles/src/models/OidcIdentity.ts",
+    "sourceSha256": "033bf73bae124ef09970bd9ea7b845c452b757c66b2e0aadeb97e65cb443e51f",
+    "labelKey": "profiles.models.OidcIdentity.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:Organization",
+    "sourcePath": "packages/profiles/src/models/ProfileTypes.ts",
+    "sourceSha256": "aa074b87a6e842974673ebaeb16d1730eb51cbb85f750ad8dc569b37c4060ca2",
+    "labelKey": "profiles.models.Organization.label",
+    "descriptionKey": "profiles.models.Organization.description"
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:Person",
+    "sourcePath": "packages/profiles/src/models/ProfileTypes.ts",
+    "sourceSha256": "aa074b87a6e842974673ebaeb16d1730eb51cbb85f750ad8dc569b37c4060ca2",
+    "labelKey": "profiles.models.Person.label",
+    "descriptionKey": "profiles.models.Person.description"
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:Profile",
+    "sourcePath": "packages/profiles/src/models/Profile.ts",
+    "sourceSha256": "2315acd8fa8ef52d29841b748d4dfb2bd8232c402b2883a735e1361f9dd747ee",
+    "labelKey": "profiles.models.Profile.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ProfileMetadata",
+    "sourcePath": "packages/profiles/src/models/ProfileMetadata.ts",
+    "sourceSha256": "631e8bd15c2c28e9771cfa799dc316330af955de366e66d85be4a1d586f8767c",
+    "labelKey": "profiles.models.ProfileMetadata.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ProfileMetafield",
+    "sourcePath": "packages/profiles/src/models/ProfileMetafield.ts",
+    "sourceSha256": "1dbf0ce63f6a87b4e498b891a79705c05682e6e901f3bbc4b47d5550dbf287d6",
+    "labelKey": "profiles.models.ProfileMetafield.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ProfileRelationship",
+    "sourcePath": "packages/profiles/src/models/ProfileRelationship.ts",
+    "sourceSha256": "0b022068e3843dc2544fe0a46161ae159bf72f39adc3a63ad91b3df8a6a0829c",
+    "labelKey": "profiles.models.ProfileRelationship.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ProfileRelationshipTerm",
+    "sourcePath": "packages/profiles/src/models/ProfileRelationshipTerm.ts",
+    "sourceSha256": "49139e2f8d596c7441adf2acb35d06f0bc4c7f2f47f0ff274fc6069d848b51da",
+    "labelKey": "profiles.models.ProfileRelationshipTerm.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ProfileRelationshipType",
+    "sourcePath": "packages/profiles/src/models/ProfileRelationshipType.ts",
+    "sourceSha256": "839f56782d39395021a58392e3449da167710e625406be1d709e1bf56ab1802c",
+    "labelKey": "profiles.models.ProfileRelationshipType.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "profiles",
+    "objectRef": "@happyvertical/smrt-profiles:ProfileType",
+    "sourcePath": "packages/profiles/src/models/ProfileType.ts",
+    "sourceSha256": "1c72af21b3efd825369c17b2063c57a6eea66f95147e6a7f4c936c1a7cf06e93",
+    "labelKey": "profiles.models.ProfileType.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:Comment",
+    "sourcePath": "packages/projects/src/models/Comment.ts",
+    "sourceSha256": "49f0cc6c07c547a8d0df2b76c1e80598b51e13a7e54fec97ee49a8ea718a9cc2",
+    "labelKey": "projects.models.Comment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:Issue",
+    "sourcePath": "packages/projects/src/models/Issue.ts",
+    "sourceSha256": "818f863e9f3d2a0d60a05d332fd579b48fd45880495832dd5705d6d50c851341",
+    "labelKey": "projects.models.Issue.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:Label",
+    "sourcePath": "packages/projects/src/models/Label.ts",
+    "sourceSha256": "228e334bc8f713ef3b1676e0767bc62723c4892b5ebf15f3eb0a067c3b8ae8b3",
+    "labelKey": "projects.models.Label.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:Project",
+    "sourcePath": "packages/projects/src/models/Project.ts",
+    "sourceSha256": "38d131f5b4f4d7d5d2464a275b4adee09cf301195e24b9ecdd0503dea3cbfbea",
+    "labelKey": "projects.models.Project.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:ProjectIntegration",
+    "sourcePath": "packages/projects/src/models/ProjectIntegration.ts",
+    "sourceSha256": "c335357942fbbd4820393a9bafa469d7a47edfe502925e1634f5cd350a9ea8d1",
+    "labelKey": "projects.models.ProjectIntegration.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:PullRequest",
+    "sourcePath": "packages/projects/src/models/PullRequest.ts",
+    "sourceSha256": "f39cce1145ed8b3d69ecaeb90d32a0dac6cf4d9c164541170c74bfc758d59fea",
+    "labelKey": "projects.models.PullRequest.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "projects",
+    "objectRef": "@happyvertical/smrt-projects:Repository",
+    "sourcePath": "packages/projects/src/models/Repository.ts",
+    "sourceSha256": "d69dc1cb28e2c82c9a3f25d75e4ca6b8e57b67a89bf29658612adc28d178295a",
+    "labelKey": "projects.models.Repository.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "properties",
+    "objectRef": "@happyvertical/smrt-properties:Property",
+    "sourcePath": "packages/properties/src/models/Property.ts",
+    "sourceSha256": "56440a7d6275176ed218382b17887473e77f118a6e070fa61f43a1e7880c7567",
+    "labelKey": "properties.models.Property.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "properties",
+    "objectRef": "@happyvertical/smrt-properties:Zone",
+    "sourcePath": "packages/properties/src/models/Zone.ts",
+    "sourceSha256": "16ac44933c9d66d921542831d996deb4f001c25ce5e9bfacd725f079c9ab733a",
+    "labelKey": "properties.models.Zone.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:RuntimeReport",
+    "sourcePath": "packages/reports/src/runtime-report.ts",
+    "sourceSha256": "e9756967a82002c1622b7870d8d16495bf500c18761b2cd7e02c79177fb7c85a",
+    "labelKey": "reports.models.RuntimeReport.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtPrincipalReportRefreshTask",
+    "sourcePath": "packages/reports/src/scheduler.ts",
+    "sourceSha256": "1a018398786ed2b89de49d32f4c9db8a9fe1ae1cedeba2d65a7c6e601e382ce0",
+    "labelKey": "reports.models.SmrtPrincipalReportRefreshTask.label",
+    "descriptionKey": "reports.models.SmrtPrincipalReportRefreshTask.description"
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtReport",
+    "sourcePath": "packages/reports/src/report.ts",
+    "sourceSha256": "03baef764f647e2c9816fd7227cb643388e6b2865d327339ead2670217ba53c6",
+    "labelKey": "reports.models.SmrtReport.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+    "sourcePath": "packages/reports/src/state.ts",
+    "sourceSha256": "7b5c72be571be0c52af646ffb22fac07defbeb297d26439c2ef0a6fa135a26e4",
+    "labelKey": "reports.models.SmrtReportLock.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtReportRefreshTask",
+    "sourcePath": "packages/reports/src/scheduler.ts",
+    "sourceSha256": "1a018398786ed2b89de49d32f4c9db8a9fe1ae1cedeba2d65a7c6e601e382ce0",
+    "labelKey": "reports.models.SmrtReportRefreshTask.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+    "sourcePath": "packages/reports/src/state.ts",
+    "sourceSha256": "7b5c72be571be0c52af646ffb22fac07defbeb297d26439c2ef0a6fa135a26e4",
+    "labelKey": "reports.models.SmrtReportRun.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+    "sourcePath": "packages/reports/src/state.ts",
+    "sourceSha256": "7b5c72be571be0c52af646ffb22fac07defbeb297d26439c2ef0a6fa135a26e4",
+    "labelKey": "reports.models.SmrtReportSchedule.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "reports",
+    "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+    "sourcePath": "packages/reports/src/state.ts",
+    "sourceSha256": "7b5c72be571be0c52af646ffb22fac07defbeb297d26439c2ef0a6fa135a26e4",
+    "labelKey": "reports.models.SmrtReportWatermark.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Agreement",
+    "sourcePath": "packages/sales/src/agreements/models/Agreement.ts",
+    "sourceSha256": "32c6d627f5f87c462b97babed71ba7125f98f8b048700d4a31c7afe677b0d5b5",
+    "labelKey": "sales.models.Agreement.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:AttributionException",
+    "sourcePath": "packages/sales/src/referrals/models/AttributionException.ts",
+    "sourceSha256": "32aa08a9c8edd0362af93a4e8f5d30f569102befcef4a6435672ca8b4da67116",
+    "labelKey": "sales.models.AttributionException.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:AttributionPolicy",
+    "sourcePath": "packages/sales/src/referrals/models/AttributionPolicy.ts",
+    "sourceSha256": "c09b293ca9d20e1eacb7e8ad8b6fa2b03aa4d6c2793d8d2d200f0300962878b5",
+    "labelKey": "sales.models.AttributionPolicy.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Commission",
+    "sourcePath": "packages/sales/src/commissions/models/Commission.ts",
+    "sourceSha256": "f8fa1a3ea59f0ffe57f709dbbbbb8ad7217f7d5be2cfc97cd920001af4fd96e3",
+    "labelKey": "sales.models.Commission.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:CommissionAdjustment",
+    "sourcePath": "packages/sales/src/commissions/models/CommissionAdjustment.ts",
+    "sourceSha256": "25a8170ab7e583412c6c4db388ef9774a6d557f89a713aabff48ba33e5329989",
+    "labelKey": "sales.models.CommissionAdjustment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:CommissionPayout",
+    "sourcePath": "packages/sales/src/commissions/models/CommissionPayout.ts",
+    "sourceSha256": "1f19468555de34446482c0aa0a313a1c4f785b941ddeadbd7f04c7a86e58000a",
+    "labelKey": "sales.models.CommissionPayout.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:CommissionPlan",
+    "sourcePath": "packages/sales/src/commissions/models/CommissionPlan.ts",
+    "sourceSha256": "2a125024a7915459aff91c9829710d72c2e3b00399fa66a546447d3dafe5808c",
+    "labelKey": "sales.models.CommissionPlan.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Earner",
+    "sourcePath": "packages/sales/src/commissions/models/Earner.ts",
+    "sourceSha256": "688d6c2bd3ced2f5ca42a1effcc57dd576dbe8a595223ea6c5e87a43c7ab6b9e",
+    "labelKey": "sales.models.Earner.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:EarnerSourceAttribution",
+    "sourcePath": "packages/sales/src/commissions/models/EarnerSourceAttribution.ts",
+    "sourceSha256": "eea58196dd1acf9140a2ad512ee0a03fd59ceb0be3b72d156cbe709df5216425",
+    "labelKey": "sales.models.EarnerSourceAttribution.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:EarningEvent",
+    "sourcePath": "packages/sales/src/commissions/models/EarningEvent.ts",
+    "sourceSha256": "5da315b72d8029d0bd2e996c8b22fbf716095387d993617e68130f1a355dfc7d",
+    "labelKey": "sales.models.EarningEvent.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ExecutedAgreement",
+    "sourcePath": "packages/sales/src/agreements/models/ExecutedAgreement.ts",
+    "sourceSha256": "f4edfbf4314b6bc785989f51134735eeb4f02fa0d02c2bec28846fa4b2e19f3e",
+    "labelKey": "sales.models.ExecutedAgreement.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Lead",
+    "sourcePath": "packages/sales/src/crm/models/Lead.ts",
+    "sourceSha256": "76c1869a3d7811ca6751b7a5733b20802eeb05ec7f0f75bb5abb3d4d200219ed",
+    "labelKey": "sales.models.Lead.label",
+    "descriptionKey": "sales.models.Lead.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Opportunity",
+    "sourcePath": "packages/sales/src/crm/models/Opportunity.ts",
+    "sourceSha256": "d8f8f25cc5940cd51f54d22f60c919600e139820fa78e286e17eba96fe167e75",
+    "labelKey": "sales.models.Opportunity.label",
+    "descriptionKey": "sales.models.Opportunity.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:OpportunityConversion",
+    "sourcePath": "packages/sales/src/crm/models/OpportunityConversion.ts",
+    "sourceSha256": "834a0c2e8e9548cc118837d90421b4d7a1d70c5ec2daa9816e49a67aeb8e0c48",
+    "labelKey": "sales.models.OpportunityConversion.label",
+    "descriptionKey": "sales.models.OpportunityConversion.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:PipelineDefinition",
+    "sourcePath": "packages/sales/src/crm/models/PipelineDefinition.ts",
+    "sourceSha256": "8a44cbb103682a2664819c5f6018400c52f7cc4da5940ad656d40e9fcd557c76",
+    "labelKey": "sales.models.PipelineDefinition.label",
+    "descriptionKey": "sales.models.PipelineDefinition.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:PipelineStage",
+    "sourcePath": "packages/sales/src/crm/models/PipelineStage.ts",
+    "sourceSha256": "e186dc9968994ab25cc9e7bbbceb6b9f9e5d6acf1f45a5251442b7609f89d746",
+    "labelKey": "sales.models.PipelineStage.label",
+    "descriptionKey": "sales.models.PipelineStage.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Referral",
+    "sourcePath": "packages/sales/src/referrals/models/Referral.ts",
+    "sourceSha256": "654125282e68952b79af56a31c22ac95c75edae98bfde936e90d498bbd0bb6d0",
+    "labelKey": "sales.models.Referral.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ReferralAgreement",
+    "sourcePath": "packages/sales/src/referrals/models/ReferralAgreement.ts",
+    "sourceSha256": "f90fd94ebf97776b0f7e421c512a5950ace496eec6c810ed3a1406a5353a5079",
+    "labelKey": "sales.models.ReferralAgreement.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ReferralLink",
+    "sourcePath": "packages/sales/src/referrals/models/ReferralLink.ts",
+    "sourceSha256": "33260938301e844d8b2e70971e53e7c823b77f33facae6bfda7547c5e41a1d61",
+    "labelKey": "sales.models.ReferralLink.label",
+    "descriptionKey": "sales.models.ReferralLink.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ReferralProgram",
+    "sourcePath": "packages/sales/src/referrals/models/ReferralProgram.ts",
+    "sourceSha256": "a217855b3d83ab786c1dbceace6418feae2c2aa77eb592e9d99e771363d37b83",
+    "labelKey": "sales.models.ReferralProgram.label",
+    "descriptionKey": "sales.models.ReferralProgram.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ReferralTermSnapshot",
+    "sourcePath": "packages/sales/src/referrals/models/ReferralTermSnapshot.ts",
+    "sourceSha256": "6322bb97191d34b467b69acbf233bd558ac074ebda7b831fa466fae12efc7583",
+    "labelKey": "sales.models.ReferralTermSnapshot.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ReferralTouch",
+    "sourcePath": "packages/sales/src/referrals/models/ReferralTouch.ts",
+    "sourceSha256": "57a4db4e05a5169eb5e72ba30d70a4e162496e7e612f653fb8bfe0ffe40157d0",
+    "labelKey": "sales.models.ReferralTouch.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:Referrer",
+    "sourcePath": "packages/sales/src/referrals/models/Referrer.ts",
+    "sourceSha256": "d8e3b1849539060d116f7c4bfa8840077574b920dbb1a7ffee1abcd83ebb9633",
+    "labelKey": "sales.models.Referrer.label",
+    "descriptionKey": "sales.models.Referrer.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:ReferrerIdentifier",
+    "sourcePath": "packages/sales/src/referrals/models/ReferrerIdentifier.ts",
+    "sourceSha256": "c40ae0c89f2a8e798f2b56c65bacb96286445267339bb1eb99e89e1eed723d6d",
+    "labelKey": "sales.models.ReferrerIdentifier.label",
+    "descriptionKey": "sales.models.ReferrerIdentifier.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:SalesActivity",
+    "sourcePath": "packages/sales/src/crm/models/SalesActivity.ts",
+    "sourceSha256": "7e809a1b31fbc0f962fa79057380dae4f51bfcdcaddca8c66b758871dafb9ccd",
+    "labelKey": "sales.models.SalesActivity.label",
+    "descriptionKey": "sales.models.SalesActivity.description"
+  },
+  {
+    "package": "sales",
+    "objectRef": "@happyvertical/smrt-sales:SalesRepresentative",
+    "sourcePath": "packages/sales/src/crm/models/SalesRepresentative.ts",
+    "sourceSha256": "effe50c2352ae12be6af44f4e0543855331fdaa628142f94937ebd991c49477a",
+    "labelKey": "sales.models.SalesRepresentative.label",
+    "descriptionKey": "sales.models.SalesRepresentative.description"
+  },
+  {
+    "package": "secrets",
+    "objectRef": "@happyvertical/smrt-secrets:Secret",
+    "sourcePath": "packages/secrets/src/models/Secret.ts",
+    "sourceSha256": "521470332cc133bad84173a34ad51b0dcbc0cca4918ed66ac51bcba704db63ae",
+    "labelKey": "secrets.models.Secret.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "secrets",
+    "objectRef": "@happyvertical/smrt-secrets:SecretAuditLog",
+    "sourcePath": "packages/secrets/src/models/SecretAuditLog.ts",
+    "sourceSha256": "bbafda8de81bcc9aec763bf706b89a01033cb3a27b84eb6bea5cfc0a9e95a06d",
+    "labelKey": "secrets.models.SecretAuditLog.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "secrets",
+    "objectRef": "@happyvertical/smrt-secrets:TenantKey",
+    "sourcePath": "packages/secrets/src/models/TenantKey.ts",
+    "sourceSha256": "208f8c1b9480a306e8a0b30770deb25d13cdac9d13ab08640ce35c1021f82f8f",
+    "labelKey": "secrets.models.TenantKey.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sites",
+    "objectRef": "@happyvertical/smrt-sites:DnsZone",
+    "sourcePath": "packages/sites/src/models/DnsZone.ts",
+    "sourceSha256": "b6400804d80835f80e8edd174771e30435c271be3510d7280dea426979c38320",
+    "labelKey": "sites.models.DnsZone.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sites",
+    "objectRef": "@happyvertical/smrt-sites:Domain",
+    "sourcePath": "packages/sites/src/models/Domain.ts",
+    "sourceSha256": "658bf5550c3c89b69934f96c57c1ccef59df2700ac9a6b311d74ea7585c9a8a9",
+    "labelKey": "sites.models.Domain.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sites",
+    "objectRef": "@happyvertical/smrt-sites:ProjectDomain",
+    "sourcePath": "packages/sites/src/models/ProjectDomain.ts",
+    "sourceSha256": "0008216b2b005cad7d1700b1738de97a8518f3eef9e9b5d6a378cdcbd0719870",
+    "labelKey": "sites.models.ProjectDomain.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sites",
+    "objectRef": "@happyvertical/smrt-sites:Site",
+    "sourcePath": "packages/sites/src/models/Site.ts",
+    "sourceSha256": "6e297081213d4eefd83b2c9f273dcc69a787a0c7850d3940b9f67bb8578d5692",
+    "labelKey": "sites.models.Site.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "sites",
+    "objectRef": "@happyvertical/smrt-sites:SiteAgentBinding",
+    "sourcePath": "packages/sites/src/models/SiteAgentBinding.ts",
+    "sourceSha256": "545ddca02b159b8f2eb4e61161ba2f18f5576ab85be0201ce03cc78e20f098d2",
+    "labelKey": "sites.models.SiteAgentBinding.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "social",
+    "objectRef": "@happyvertical/smrt-social:OAuthState",
+    "sourcePath": "packages/social/src/oauth-state.ts",
+    "sourceSha256": "4693b8e3a491dd573ce5a2962454888ede5180fc052124ae16749ecc194d8839",
+    "labelKey": "social.models.OAuthState.label",
+    "descriptionKey": "social.models.OAuthState.description"
+  },
+  {
+    "package": "social",
+    "objectRef": "@happyvertical/smrt-social:SocialAccount",
+    "sourcePath": "packages/social/src/social-account.ts",
+    "sourceSha256": "0ec79d6b96d9c5b6bbc4cd05601ba08fddb05de1bd789be1b0c396b75a7a8ec4",
+    "labelKey": "social.models.SocialAccount.label",
+    "descriptionKey": "social.models.SocialAccount.description"
+  },
+  {
+    "package": "social",
+    "objectRef": "@happyvertical/smrt-social:SocialPost",
+    "sourcePath": "packages/social/src/social-post.ts",
+    "sourceSha256": "a44c961057c1077061648b8cc25985035c2106e3eeacf14eda436afef06131b6",
+    "labelKey": "social.models.SocialPost.label",
+    "descriptionKey": "social.models.SocialPost.description"
+  },
+  {
+    "package": "social",
+    "objectRef": "@happyvertical/smrt-social:SocialPostAnalyticsSnapshot",
+    "sourcePath": "packages/social/src/social-post-analytics-snapshot.ts",
+    "sourceSha256": "af0dcb3299909a69a061c653c6b887b1da87a422f97ea2cc2e584ba41169fe42",
+    "labelKey": "social.models.SocialPostAnalyticsSnapshot.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+    "sourcePath": "packages/subscriptions/src/models/commercial.ts",
+    "sourceSha256": "fec55bc87c2cf09ae6ba3039aa58c34865cbbfbd6c0057ac3a044a25f63c06e2",
+    "labelKey": "subscriptions.models.BillingAdjustment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+    "sourcePath": "packages/subscriptions/src/models/commercial.ts",
+    "sourceSha256": "fec55bc87c2cf09ae6ba3039aa58c34865cbbfbd6c0057ac3a044a25f63c06e2",
+    "labelKey": "subscriptions.models.ClientCharge.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+    "sourcePath": "packages/subscriptions/src/models/reseller.ts",
+    "sourceSha256": "a28211c96dc5fa354209d1ec6d0ed4314ec53a7fc50d8f208ca761749e6b2626",
+    "labelKey": "subscriptions.models.CreditGrant.label",
+    "descriptionKey": "subscriptions.models.CreditGrant.description"
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+    "sourcePath": "packages/subscriptions/src/models/commercial.ts",
+    "sourceSha256": "fec55bc87c2cf09ae6ba3039aa58c34865cbbfbd6c0057ac3a044a25f63c06e2",
+    "labelKey": "subscriptions.models.PricingRule.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+    "sourcePath": "packages/subscriptions/src/models/reseller.ts",
+    "sourceSha256": "a28211c96dc5fa354209d1ec6d0ed4314ec53a7fc50d8f208ca761749e6b2626",
+    "labelKey": "subscriptions.models.RetailCharge.label",
+    "descriptionKey": "subscriptions.models.RetailCharge.description"
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+    "sourcePath": "packages/subscriptions/src/models/commercial.ts",
+    "sourceSha256": "fec55bc87c2cf09ae6ba3039aa58c34865cbbfbd6c0057ac3a044a25f63c06e2",
+    "labelKey": "subscriptions.models.SpendingPolicy.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+    "sourcePath": "packages/subscriptions/src/models/SubscriptionPlan.ts",
+    "sourceSha256": "e22a2fd103d8211f2b588185139fdb65dfad0d3d857e0b45d30fe6492a196624",
+    "labelKey": "subscriptions.models.SubscriptionPlan.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+    "sourcePath": "packages/subscriptions/src/models/SubscriptionPlanVersion.ts",
+    "sourceSha256": "d6f31ee009e792443d51d2211ba704f94622f6af6fb7c04de1d391439f20e2a9",
+    "labelKey": "subscriptions.models.SubscriptionPlanVersion.label",
+    "descriptionKey": "subscriptions.models.SubscriptionPlanVersion.description"
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+    "sourcePath": "packages/subscriptions/src/models/TenantSubscription.ts",
+    "sourceSha256": "f5d7b6505d60bbbc5fda321cb842bdd89a3413a48e64a03afe0fad80289b9f17",
+    "labelKey": "subscriptions.models.TenantSubscription.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "subscriptions",
+    "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+    "sourcePath": "packages/subscriptions/src/models/TenantUsageMetric.ts",
+    "sourceSha256": "ceb8b9090a2b5daaf178c4fe880fcfe3e377b71cbc1cce8c9864c8c835ce3f3b",
+    "labelKey": "subscriptions.models.TenantUsageMetric.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:ServiceTimeEntry",
+    "sourcePath": "packages/support/src/models/service-time-entry.ts",
+    "sourceSha256": "4412588e6ac55b6d35e47490849056c0813045105eeb87f2774d5fd851bb8536",
+    "labelKey": "support.models.ServiceTimeEntry.label",
+    "descriptionKey": "support.models.ServiceTimeEntry.description"
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportAiRun",
+    "sourcePath": "packages/support/src/models/support-ai-run.ts",
+    "sourceSha256": "aa6621549774f4c86d9abcfb93f07af6af2a30c969267b7746c2a426b7fa2d94",
+    "labelKey": "support.models.SupportAiRun.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportAvailability",
+    "sourcePath": "packages/support/src/models/support-specialist.ts",
+    "sourceSha256": "12e38af4b7bd0a7f315052988aa801715c4785d852aa3afac1a0c2abb86aad3c",
+    "labelKey": "support.models.SupportAvailability.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportCase",
+    "sourcePath": "packages/support/src/models/support-case.ts",
+    "sourceSha256": "7f19ae6142d996491c12bd917220616098aead57590719dbb07ca6b03d0120ce",
+    "labelKey": "support.models.SupportCase.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportCaseEvent",
+    "sourcePath": "packages/support/src/models/support-case-event.ts",
+    "sourceSha256": "d647faaa60c918478e219a9a24cbde95a8794aa5ff2c13a668565ebe52e19ae3",
+    "labelKey": "support.models.SupportCaseEvent.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportChannelBinding",
+    "sourcePath": "packages/support/src/models/support-channel-binding.ts",
+    "sourceSha256": "3f351a974d9b57a8dc4f65dbdbc0140b13fd000ccfef0c1e6673a3b9c22c3139",
+    "labelKey": "support.models.SupportChannelBinding.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportCharge",
+    "sourcePath": "packages/support/src/models/support-settlement.ts",
+    "sourceSha256": "722da56c217477ac996a15e2f517f0a1f17aa286e912eb642ffb5891dd5cfe71",
+    "labelKey": "support.models.SupportCharge.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportCompensation",
+    "sourcePath": "packages/support/src/models/support-settlement.ts",
+    "sourceSha256": "722da56c217477ac996a15e2f517f0a1f17aa286e912eb642ffb5891dd5cfe71",
+    "labelKey": "support.models.SupportCompensation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportCompensationPlan",
+    "sourcePath": "packages/support/src/models/support-compensation-plan.ts",
+    "sourceSha256": "dbc70136fc3fb47552cb300b353a77e8f9ec443518baca64e2d56e754f13d63f",
+    "labelKey": "support.models.SupportCompensationPlan.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportEscalation",
+    "sourcePath": "packages/support/src/models/support-service-target.ts",
+    "sourceSha256": "d2a46f14023ee9532cf047423edc1e3671df1fb76e75bcd12ff0070078c8efac",
+    "labelKey": "support.models.SupportEscalation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportInteraction",
+    "sourcePath": "packages/support/src/models/support-interaction.ts",
+    "sourceSha256": "23e47cd4e7a4e5ac30dd17bf50d1e92adcf0785690f549a3907435acbad6560e",
+    "labelKey": "support.models.SupportInteraction.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportPlan",
+    "sourcePath": "packages/support/src/models/support-plan.ts",
+    "sourceSha256": "6461e8e0e28fed74581c4628798b3ab0b97e7dc21c10b65025095b28922de67c",
+    "labelKey": "support.models.SupportPlan.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportPolicy",
+    "sourcePath": "packages/support/src/models/support-policy.ts",
+    "sourceSha256": "ac1a4b3fe6cde15a08766efc1d2b9a76f62e8973b5b58182ce21ba19196089cd",
+    "labelKey": "support.models.SupportPolicy.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportQualification",
+    "sourcePath": "packages/support/src/models/support-specialist.ts",
+    "sourceSha256": "12e38af4b7bd0a7f315052988aa801715c4785d852aa3afac1a0c2abb86aad3c",
+    "labelKey": "support.models.SupportQualification.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportServiceTarget",
+    "sourcePath": "packages/support/src/models/support-service-target.ts",
+    "sourceSha256": "d2a46f14023ee9532cf047423edc1e3671df1fb76e75bcd12ff0070078c8efac",
+    "labelKey": "support.models.SupportServiceTarget.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportSpecialist",
+    "sourcePath": "packages/support/src/models/support-specialist.ts",
+    "sourceSha256": "12e38af4b7bd0a7f315052988aa801715c4785d852aa3afac1a0c2abb86aad3c",
+    "labelKey": "support.models.SupportSpecialist.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "support",
+    "objectRef": "@happyvertical/smrt-support:SupportWorkLink",
+    "sourcePath": "packages/support/src/models/support-work-link.ts",
+    "sourceSha256": "15494c501de96a140632e9e4178a23947a42abde8165dd798736a616e94c5fc4",
+    "labelKey": "support.models.SupportWorkLink.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "tags",
+    "objectRef": "@happyvertical/smrt-tags:Tag",
+    "sourcePath": "packages/tags/src/tag.ts",
+    "sourceSha256": "5789574e7a7518cd1a63977fd2abfce22d7760bd25de9897cdb2d75a249c4de4",
+    "labelKey": "tags.models.Tag.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "tags",
+    "objectRef": "@happyvertical/smrt-tags:TagAlias",
+    "sourcePath": "packages/tags/src/tag-alias.ts",
+    "sourceSha256": "dc84fac53c5e4b0d860007bb0ea9703e499a78967fbf2408bb8ccd59873cd9fc",
+    "labelKey": "tags.models.TagAlias.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:AttendanceBreak",
+    "sourcePath": "packages/timesheets/src/attendance/models.ts",
+    "sourceSha256": "2641a9d4728d1977d465dc011854d4e265eabd3f4185f6b5415542a356d71bab",
+    "labelKey": "timesheets.models.AttendanceBreak.label",
+    "descriptionKey": "timesheets.models.AttendanceBreak.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:AttendanceCorrection",
+    "sourcePath": "packages/timesheets/src/attendance/correction-models.ts",
+    "sourceSha256": "d53dcbdefd10accd14e3f949d578b06b59a3109acaf9928a73954428d057509e",
+    "labelKey": "timesheets.models.AttendanceCorrection.label",
+    "descriptionKey": "timesheets.models.AttendanceCorrection.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:AttendancePunch",
+    "sourcePath": "packages/timesheets/src/attendance/models.ts",
+    "sourceSha256": "2641a9d4728d1977d465dc011854d4e265eabd3f4185f6b5415542a356d71bab",
+    "labelKey": "timesheets.models.AttendancePunch.label",
+    "descriptionKey": "timesheets.models.AttendancePunch.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:AttendanceReplay",
+    "sourcePath": "packages/timesheets/src/attendance/models.ts",
+    "sourceSha256": "2641a9d4728d1977d465dc011854d4e265eabd3f4185f6b5415542a356d71bab",
+    "labelKey": "timesheets.models.AttendanceReplay.label",
+    "descriptionKey": "timesheets.models.AttendanceReplay.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:AttendanceSegment",
+    "sourcePath": "packages/timesheets/src/attendance/models.ts",
+    "sourceSha256": "2641a9d4728d1977d465dc011854d4e265eabd3f4185f6b5415542a356d71bab",
+    "labelKey": "timesheets.models.AttendanceSegment.label",
+    "descriptionKey": "timesheets.models.AttendanceSegment.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:PeriodTimecard",
+    "sourcePath": "packages/timesheets/src/rollup/models.ts",
+    "sourceSha256": "ed5bea232bfb910090a931856d7d83bcb70cf558fc984c5cc9393b235dd79054",
+    "labelKey": "timesheets.models.PeriodTimecard.label",
+    "descriptionKey": "timesheets.models.PeriodTimecard.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:ServiceChargeSnapshot",
+    "sourcePath": "packages/timesheets/src/models/service-snapshots.ts",
+    "sourceSha256": "00617f73311669b4a506e334cbaabbf5b1a07a610f3263b297bf26865f34d835",
+    "labelKey": "timesheets.models.ServiceChargeSnapshot.label",
+    "descriptionKey": "timesheets.models.ServiceChargeSnapshot.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:ServiceCompensationSnapshot",
+    "sourcePath": "packages/timesheets/src/models/service-snapshots.ts",
+    "sourceSha256": "00617f73311669b4a506e334cbaabbf5b1a07a610f3263b297bf26865f34d835",
+    "labelKey": "timesheets.models.ServiceCompensationSnapshot.label",
+    "descriptionKey": "timesheets.models.ServiceCompensationSnapshot.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:ServiceTimeEntry",
+    "sourcePath": "packages/timesheets/src/models/service-time-entry.ts",
+    "sourceSha256": "1fb2602ce375589d91b62dd4e5393e07deec642d8541684631625d6494e16764",
+    "labelKey": "timesheets.models.ServiceTimeEntry.label",
+    "descriptionKey": "timesheets.models.ServiceTimeEntry.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:TimecardAdjustment",
+    "sourcePath": "packages/timesheets/src/rollup/models.ts",
+    "sourceSha256": "ed5bea232bfb910090a931856d7d83bcb70cf558fc984c5cc9393b235dd79054",
+    "labelKey": "timesheets.models.TimecardAdjustment.label",
+    "descriptionKey": "timesheets.models.TimecardAdjustment.description"
+  },
+  {
+    "package": "timesheets",
+    "objectRef": "@happyvertical/smrt-timesheets:TimecardReopening",
+    "sourcePath": "packages/timesheets/src/rollup/models.ts",
+    "sourceSha256": "ed5bea232bfb910090a931856d7d83bcb70cf558fc984c5cc9393b235dd79054",
+    "labelKey": "timesheets.models.TimecardReopening.label",
+    "descriptionKey": "timesheets.models.TimecardReopening.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:AccessRequest",
+    "sourcePath": "packages/users/src/models/AccessRequest.ts",
+    "sourceSha256": "776417c2202f200d682fab74c5b5ca21f28e76d36fc5353905d070d242ea7876",
+    "labelKey": "users.models.AccessRequest.label",
+    "descriptionKey": "users.models.AccessRequest.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:CredentialDelegationBinding",
+    "sourcePath": "packages/users/src/models/CredentialDelegationBinding.ts",
+    "sourceSha256": "53826e8f6c26b284957acfd73f9f96590c1ed7b8758da11956cb1624ab55147c",
+    "labelKey": "users.models.CredentialDelegationBinding.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:CredentialIssuerAppointment",
+    "sourcePath": "packages/users/src/models/CredentialIssuerAppointment.ts",
+    "sourceSha256": "202c168a09dd0b243153659c572bf8adc5d61697f079ea736f595655a3946df3",
+    "labelKey": "users.models.CredentialIssuerAppointment.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:Group",
+    "sourcePath": "packages/users/src/models/Group.ts",
+    "sourceSha256": "50dfa57180e508fffbd82fde7c91eb8d769ce0f437076f927bb0e5254da1188c",
+    "labelKey": "users.models.Group.label",
+    "descriptionKey": "users.models.Group.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:GroupMember",
+    "sourcePath": "packages/users/src/models/GroupMember.ts",
+    "sourceSha256": "c65b13011e6c78e40d348d749071b98c826080eb1cb6f0f3c0beaf7026e2573a",
+    "labelKey": "users.models.GroupMember.label",
+    "descriptionKey": "users.models.GroupMember.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:GroupRole",
+    "sourcePath": "packages/users/src/models/GroupRole.ts",
+    "sourceSha256": "9298abbb31ef94da1c13221aa2bb76a6a725d844e38f2bef512a1f27e086256e",
+    "labelKey": "users.models.GroupRole.label",
+    "descriptionKey": "users.models.GroupRole.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:LegalMember",
+    "sourcePath": "packages/users/src/member-register/models.ts",
+    "sourceSha256": "7c4300909d4178327a81001e24da6f2f505cca9018c9ff6d56972bbda8e0b30e",
+    "labelKey": "users.models.LegalMember.label",
+    "descriptionKey": "users.models.LegalMember.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:LegalMemberReference",
+    "sourcePath": "packages/users/src/member-register/models.ts",
+    "sourceSha256": "7c4300909d4178327a81001e24da6f2f505cca9018c9ff6d56972bbda8e0b30e",
+    "labelKey": "users.models.LegalMemberReference.label",
+    "descriptionKey": "users.models.LegalMemberReference.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:LegalMemberStatusHistory",
+    "sourcePath": "packages/users/src/member-register/models.ts",
+    "sourceSha256": "7c4300909d4178327a81001e24da6f2f505cca9018c9ff6d56972bbda8e0b30e",
+    "labelKey": "users.models.LegalMemberStatusHistory.label",
+    "descriptionKey": "users.models.LegalMemberStatusHistory.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:MemberClass",
+    "sourcePath": "packages/users/src/member-register/models.ts",
+    "sourceSha256": "7c4300909d4178327a81001e24da6f2f505cca9018c9ff6d56972bbda8e0b30e",
+    "labelKey": "users.models.MemberClass.label",
+    "descriptionKey": "users.models.MemberClass.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:MemberEligibilitySnapshot",
+    "sourcePath": "packages/users/src/member-register/models.ts",
+    "sourceSha256": "7c4300909d4178327a81001e24da6f2f505cca9018c9ff6d56972bbda8e0b30e",
+    "labelKey": "users.models.MemberEligibilitySnapshot.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:MemberOfficerAppointment",
+    "sourcePath": "packages/users/src/member-register/models.ts",
+    "sourceSha256": "7c4300909d4178327a81001e24da6f2f505cca9018c9ff6d56972bbda8e0b30e",
+    "labelKey": "users.models.MemberOfficerAppointment.label",
+    "descriptionKey": "users.models.MemberOfficerAppointment.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:Membership",
+    "sourcePath": "packages/users/src/models/Membership.ts",
+    "sourceSha256": "b4ec181e7d916831c12cd789c7df62eec341ec52c179efc60b213dd210f836f5",
+    "labelKey": "users.models.Membership.label",
+    "descriptionKey": "users.models.Membership.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:MembershipOverride",
+    "sourcePath": "packages/users/src/models/MembershipOverride.ts",
+    "sourceSha256": "61036eec7646d4c098284ae9da842b7c79306da9dd383ea5a6144e3c292b3cb3",
+    "labelKey": "users.models.MembershipOverride.label",
+    "descriptionKey": "users.models.MembershipOverride.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:Permission",
+    "sourcePath": "packages/users/src/models/Permission.ts",
+    "sourceSha256": "aeac2551e806099916434922aa789bb87d267400118a80a6cb8cfc94e583751e",
+    "labelKey": "users.models.Permission.label",
+    "descriptionKey": "users.models.Permission.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:ResourceGrant",
+    "sourcePath": "packages/users/src/models/ResourceGrant.ts",
+    "sourceSha256": "d9334011e72207c745ec98873d28e14bb03eb723535fe446ebc5509c96fb1818",
+    "labelKey": "users.models.ResourceGrant.label",
+    "descriptionKey": "users.models.ResourceGrant.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:Role",
+    "sourcePath": "packages/users/src/models/Role.ts",
+    "sourceSha256": "b17d735b4693dea4ebf82c04f70458cf8cee34c49c6659b70fcfe0ae3ec25791",
+    "labelKey": "users.models.Role.label",
+    "descriptionKey": "users.models.Role.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:RolePermission",
+    "sourcePath": "packages/users/src/models/RolePermission.ts",
+    "sourceSha256": "81fb1324ffadfcb9a90ddb2af512ad0a3c71e2b0c927322ef7365573c01c0b02",
+    "labelKey": "users.models.RolePermission.label",
+    "descriptionKey": "users.models.RolePermission.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:Session",
+    "sourcePath": "packages/users/src/models/Session.ts",
+    "sourceSha256": "7843e631ca0d8f6dfac0f553200250af1a53734a4e0d99131a65210e6e47e63a",
+    "labelKey": "users.models.Session.label",
+    "descriptionKey": "users.models.Session.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:Tenant",
+    "sourcePath": "packages/users/src/models/Tenant.ts",
+    "sourceSha256": "32bad10fb8c6f89ccc783e342a6c66d4a3b6e77da34277040f47050eb3229089",
+    "labelKey": "users.models.Tenant.label",
+    "descriptionKey": "users.models.Tenant.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:TenantGuestGrant",
+    "sourcePath": "packages/users/src/models/TenantGuestGrant.ts",
+    "sourceSha256": "db4e7b0ba9585a93afffccb633be8bd4fc066194f196b1738d320f377f637dfe",
+    "labelKey": "users.models.TenantGuestGrant.label",
+    "descriptionKey": "users.models.TenantGuestGrant.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:TenantIntegration",
+    "sourcePath": "packages/users/src/models/TenantIntegration.ts",
+    "sourceSha256": "c6a67975f038cb0e0088773d6685e6902e02420660bfdc7a44e99149a66a06a1",
+    "labelKey": "users.models.TenantIntegration.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:TenantPermissionOverride",
+    "sourcePath": "packages/users/src/models/TenantPermissionOverride.ts",
+    "sourceSha256": "e5b77c855d131c21808a2f2a992e071528e50715f8548ce7532fa32a408c3178",
+    "labelKey": "users.models.TenantPermissionOverride.label",
+    "descriptionKey": "users.models.TenantPermissionOverride.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:User",
+    "sourcePath": "packages/users/src/models/User.ts",
+    "sourceSha256": "463c9a1ef1fb8a4916394a97711ca1cfa1d819ca6991b9b4a1951769a25cd2b6",
+    "labelKey": "users.models.User.label",
+    "descriptionKey": "users.models.User.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersCliAuthRequest",
+    "sourcePath": "packages/users/src/models/CliAuthRequest.ts",
+    "sourceSha256": "3506af207ef47f2ef625ec06b585aa5b129e737e66c2f160fc24493449ad74bd",
+    "labelKey": "users.models.UsersCliAuthRequest.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersMagicLinkToken",
+    "sourcePath": "packages/users/src/models/MagicLinkToken.ts",
+    "sourceSha256": "c935492c850bfe27acd6b1625ce67dc3394212e487c387f1f84f228059700ff3",
+    "labelKey": "users.models.UsersMagicLinkToken.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersOAuthAccessTokenRevocation",
+    "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
+    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "labelKey": "users.models.UsersOAuthAccessTokenRevocation.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersOAuthAuthorization",
+    "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
+    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "labelKey": "users.models.UsersOAuthAuthorization.label",
+    "descriptionKey": "users.models.UsersOAuthAuthorization.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersOAuthAuthorizationCode",
+    "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
+    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "labelKey": "users.models.UsersOAuthAuthorizationCode.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersOAuthClient",
+    "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
+    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "labelKey": "users.models.UsersOAuthClient.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersOAuthRefreshFamily",
+    "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
+    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "labelKey": "users.models.UsersOAuthRefreshFamily.label",
+    "descriptionKey": "users.models.UsersOAuthRefreshFamily.description"
+  },
+  {
+    "package": "users",
+    "objectRef": "@happyvertical/smrt-users:UsersOAuthRefreshGrant",
+    "sourcePath": "packages/users/src/models/OAuthAuthorization.ts",
+    "sourceSha256": "33bd4da1950e5639a87aa55a1859cc411ab6e0f58e9181c66bb304c7049224fb",
+    "labelKey": "users.models.UsersOAuthRefreshGrant.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:Character",
+    "sourcePath": "packages/video/src/character.ts",
+    "sourceSha256": "49a3444a887ee86f0f425badbb863d6f25f27604bef0b030b5eca6eccc5945d7",
+    "labelKey": "video.models.Character.label",
+    "descriptionKey": "video.models.Character.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:CharacterAsset",
+    "sourcePath": "packages/video/src/character-asset.ts",
+    "sourceSha256": "607605971d29c3f23ea4156c2725a299aa3a8f6e662343cfd4a14508cc28b428",
+    "labelKey": "video.models.CharacterAsset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:CompositeJob",
+    "sourcePath": "packages/video/src/composite-job.ts",
+    "sourceSha256": "5b031aa0d7ca7f94646e318f359d179505d04c7bc5500b1e599c4bd8dc669825",
+    "labelKey": "video.models.CompositeJob.label",
+    "descriptionKey": "video.models.CompositeJob.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:Performer",
+    "sourcePath": "packages/video/src/performer.ts",
+    "sourceSha256": "d2c60fb38c5edd5887857163c7fd4f040c60ca59d97d5ff0e94d08735a219cbc",
+    "labelKey": "video.models.Performer.label",
+    "descriptionKey": "video.models.Performer.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:PerformerAsset",
+    "sourcePath": "packages/video/src/performer-asset.ts",
+    "sourceSha256": "8e701200c1d3a165d2584075fb51241ee64e99bd744527fc1f29cb7364ba24c2",
+    "labelKey": "video.models.PerformerAsset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:Scene",
+    "sourcePath": "packages/video/src/scene.ts",
+    "sourceSha256": "3da7108cd3ad6c851d862eb7fcfb04f962d7e89c9bbe344bb92cc5093f32031b",
+    "labelKey": "video.models.Scene.label",
+    "descriptionKey": "video.models.Scene.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:SceneAsset",
+    "sourcePath": "packages/video/src/scene-asset.ts",
+    "sourceSha256": "7c5d3e0e1ceba4ba5e2bcaa58f38f2ede7675094ca9e2503996e5cdf9b4007d0",
+    "labelKey": "video.models.SceneAsset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoComposition",
+    "sourcePath": "packages/video/src/video-composition.ts",
+    "sourceSha256": "310160c00eabdff472a197dd0632deaa0994d585fbfb288130001bf5bfc67879",
+    "labelKey": "video.models.VideoComposition.label",
+    "descriptionKey": "video.models.VideoComposition.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoCompositionAsset",
+    "sourcePath": "packages/video/src/video-composition-asset.ts",
+    "sourceSha256": "c4e5380614e8ec680c073858098d329b0c2fe1f0f89eab58ed8d2784e6babd2c",
+    "labelKey": "video.models.VideoCompositionAsset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoSequence",
+    "sourcePath": "packages/video/src/video-sequence.ts",
+    "sourceSha256": "331aca2760973abe6da14acf00e49e0e657eddd3c8c2c58603afe064f2c62481",
+    "labelKey": "video.models.VideoSequence.label",
+    "descriptionKey": "video.models.VideoSequence.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoSequenceAsset",
+    "sourcePath": "packages/video/src/video-sequence-asset.ts",
+    "sourceSha256": "456c29c8c55887abc9416d957ac89be934c161849aed42e6d164aabdb0ded97d",
+    "labelKey": "video.models.VideoSequenceAsset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoShot",
+    "sourcePath": "packages/video/src/video-shot.ts",
+    "sourceSha256": "ede25219aceaa0a7e081175e87dea453d0fb56a8950b536fcac3a1580ed072a6",
+    "labelKey": "video.models.VideoShot.label",
+    "descriptionKey": "video.models.VideoShot.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoShotAsset",
+    "sourcePath": "packages/video/src/video-shot-asset.ts",
+    "sourceSha256": "d6fba8ce5143b801c73ef4c4cdb007f0655938833bdb171b890c81a9a64f8d72",
+    "labelKey": "video.models.VideoShotAsset.label",
+    "descriptionKey": null
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoShotCharacter",
+    "sourcePath": "packages/video/src/video-shot-character.ts",
+    "sourceSha256": "e87e99cc0b7fc50532ed8b3fc1b36b341b62e9affafee66b9b8150a204a48ff9",
+    "labelKey": "video.models.VideoShotCharacter.label",
+    "descriptionKey": "video.models.VideoShotCharacter.description"
+  },
+  {
+    "package": "video",
+    "objectRef": "@happyvertical/smrt-video:VideoWorkflow",
+    "sourcePath": "packages/video/src/video-workflow.ts",
+    "sourceSha256": "4defc0c96c9aa8f94185778835f90fcc9cace9dcab1120e1fcc86fe12a0903f0",
+    "labelKey": "video.models.VideoWorkflow.label",
+    "descriptionKey": "video.models.VideoWorkflow.description"
+  },
+  {
+    "package": "voice",
+    "objectRef": "@happyvertical/smrt-voice:VoiceOutput",
+    "sourcePath": "packages/voice/src/voice-output.ts",
+    "sourceSha256": "7410d770174b52c8786360321f8379ef3327b21ec2559e922f5ebe90272c8d10",
+    "labelKey": "voice.models.VoiceOutput.label",
+    "descriptionKey": "voice.models.VoiceOutput.description"
+  },
+  {
+    "package": "voice",
+    "objectRef": "@happyvertical/smrt-voice:VoiceProfile",
+    "sourcePath": "packages/voice/src/voice-profile.ts",
+    "sourceSha256": "a93440f29f90927f66e1ec6eef11e838f7244178dfc9e851b5d565a58ed11fc6",
+    "labelKey": "voice.models.VoiceProfile.label",
+    "descriptionKey": "voice.models.VoiceProfile.description"
+  },
+  {
+    "package": "voice",
+    "objectRef": "@happyvertical/smrt-voice:VoiceSample",
+    "sourcePath": "packages/voice/src/voice-sample.ts",
+    "sourceSha256": "1cb9b0295e1dee7d3c663ba6746e68085e45dba1a5ea845808e28f8773d542ab",
+    "labelKey": "voice.models.VoiceSample.label",
+    "descriptionKey": "voice.models.VoiceSample.description"
+  }
+]

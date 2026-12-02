@@ -1,0 +1,32 @@
+export const spanishMessages = {
+  'playground.host.title': 'Entorno de pruebas s-m-r-t',
+  'playground.host.subtitle':
+    'Vistas previas de paquetes compartidos con ajustes de la aplicación',
+  'playground.host.find': 'Buscar un componente',
+  'playground.host.search': 'Buscar',
+  'playground.host.not_found': 'No se encontraron componentes',
+  'playground.host.try_search': 'Prueba otro componente, paquete o etiqueta.',
+  'playground.host.catalog': 'Catálogo de componentes',
+  'playground.host.foundation': 'Elementos básicos',
+  'playground.host.package_components': 'Componentes de paquetes',
+  'playground.host.theme': 'Tema',
+  'playground.host.overview': 'Resumen',
+  'playground.host.mode': 'Modo de vista previa',
+  'playground.host.loading': 'Cargando {title}…',
+  'playground.host.unavailable': 'Vista previa no disponible',
+  'playground.host.select': 'Selecciona un componente para empezar.',
+  'playground.host.components': 'Componentes',
+  'playground.host.empty': 'No se encontraron módulos de vista previa',
+  'playground.host.empty_help':
+    'El entorno compartido está listo, pero todavía no hay paquetes que exporten vistas previas.',
+  'playground.host.no_component':
+    'Esta vista previa no declara ningún componente que se pueda mostrar.',
+  'playground.host.load_error': 'No se pudo cargar la vista previa.',
+  'playground.host.count_one': '{count} componente',
+  'playground.host.count_other': '{count} componentes',
+  'playground.host.mock': 'Datos de ejemplo',
+  'playground.host.live': 'Datos reales',
+  'playground.host.inputs': 'Entradas y controles',
+  'playground.host.feedback': 'Mensajes y paneles superpuestos',
+  'playground.host.collections': 'Colecciones y datos',
+};

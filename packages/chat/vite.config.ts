@@ -41,8 +41,7 @@ export default defineConfig(async ({ command, mode }) => {
         {
           name: 'internal/agent-runtime',
           source: 'src/internal/agent-runtime.ts',
-        },
-      ],
+        }, 'i18n/catalogs'],
       svelte: 'svelte',
       dtsExclude: ['src/lib/server/**/*', 'src/routes/**/*', 'src/app.html'],
     });

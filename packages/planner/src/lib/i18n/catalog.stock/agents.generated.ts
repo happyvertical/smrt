@@ -278,6 +278,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-agents',
     },
     {
+      key: 'agents.interface.cron_daily_one',
+      locale: 'en',
+      template: 'Daily at {hour}:00',
+      packageName: '@happyvertical/smrt-agents',
+    },
+    {
       key: 'agents.interface.cron_hour',
       locale: 'en',
       template: 'Every {count} hour',
@@ -485,6 +491,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'agents.interface.status_error',
       locale: 'en',
       template: 'Error',
+      packageName: '@happyvertical/smrt-agents',
+    },
+    {
+      key: 'agents.interface.status_failed',
+      locale: 'en',
+      template: 'Failed',
       packageName: '@happyvertical/smrt-agents',
     },
     {
@@ -1112,6 +1124,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-agents',
     },
     {
+      key: 'agents.interface.cron_daily_one',
+      locale: 'es',
+      template: 'Todos los días a la {hour}:00',
+      packageName: '@happyvertical/smrt-agents',
+    },
+    {
       key: 'agents.interface.cron_hour',
       locale: 'es',
       template: 'Cada {count} hora',
@@ -1319,6 +1337,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'agents.interface.status_error',
       locale: 'es',
       template: 'Error',
+      packageName: '@happyvertical/smrt-agents',
+    },
+    {
+      key: 'agents.interface.status_failed',
+      locale: 'es',
+      template: 'Fallido',
       packageName: '@happyvertical/smrt-agents',
     },
     {

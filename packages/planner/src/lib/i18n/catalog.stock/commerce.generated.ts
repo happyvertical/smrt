@@ -8269,6 +8269,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Subtotal (excl. tax)',
     },
     {
+      key: 'commerce.money_invoice_editor.tax_source_app',
+      locale: 'en',
+      template: 'app default',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_customer',
+      locale: 'en',
+      template: 'from customer',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_exempt_customer',
+      locale: 'en',
+      template: 'customer is exempt',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_product',
+      locale: 'en',
+      template: 'from product',
+    },
+    {
       key: 'commerce.money_invoice_editor.total',
       locale: 'en',
       template: 'Total',
@@ -8742,6 +8762,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.pricing.unknown',
       locale: 'en',
       template: 'Amount unavailable',
+    },
+    {
+      key: 'commerce.pricing_version_preview.decision_outcome',
+      locale: 'en',
+      template:
+        'Preview decision: {intent}. This example does not save or authorize a financial action.',
     },
     {
       key: 'commerce.pricing_version_preview.show_decision_controls',
@@ -10466,7 +10492,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.Agreement.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.Agreement.issueDate.label',
@@ -10696,7 +10722,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.Cart.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.Cart.issueDate.label',
@@ -10926,7 +10952,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.Contract.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.Contract.issueDate.label',
@@ -11521,7 +11547,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.Estimate.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.Estimate.issueDate.label',
@@ -12551,7 +12577,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.Lease.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.Lease.issueDate.label',
@@ -12781,7 +12807,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.LicenseSale.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.LicenseSale.issueDate.label',
@@ -13096,7 +13122,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.Order.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.Order.issueDate.label',
@@ -13896,7 +13922,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.ProductionOrder.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.ProductionOrder.issueDate.label',
@@ -14131,7 +14157,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.PurchaseContract.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.PurchaseContract.issueDate.label',
@@ -14366,7 +14392,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.PurchaseOrder.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.PurchaseOrder.issueDate.label',
@@ -14626,7 +14652,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.SalesContract.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.SalesContract.issueDate.label',
@@ -14851,7 +14877,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.SupplierQuote.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.SupplierQuote.issueDate.label',
@@ -15576,7 +15602,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.fields.WholesaleOrder.expiryDate.label',
       locale: 'es',
-      template: 'Fecha de vencimiento',
+      template: 'Fecha de caducidad',
     },
     {
       key: 'commerce.fields.WholesaleOrder.issueDate.label',
@@ -18161,6 +18187,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Subtotal (sin impuestos)',
     },
     {
+      key: 'commerce.money_invoice_editor.tax_source_app',
+      locale: 'es',
+      template: 'valor predeterminado de la aplicación',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_customer',
+      locale: 'es',
+      template: 'del cliente',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_exempt_customer',
+      locale: 'es',
+      template: 'cliente exento',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_product',
+      locale: 'es',
+      template: 'del producto',
+    },
+    {
       key: 'commerce.money_invoice_editor.total',
       locale: 'es',
       template: 'Total',
@@ -18635,6 +18681,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.pricing.unknown',
       locale: 'es',
       template: 'Importe no disponible',
+    },
+    {
+      key: 'commerce.pricing_version_preview.decision_outcome',
+      locale: 'es',
+      template:
+        'Decisión de vista previa: {intent}. Este ejemplo no guarda ni autoriza una acción financiera.',
     },
     {
       key: 'commerce.pricing_version_preview.show_decision_controls',

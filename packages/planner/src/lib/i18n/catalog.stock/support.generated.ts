@@ -2515,6 +2515,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-support',
     },
     {
+      key: 'support.ui.reopened_count_one',
+      locale: 'en',
+      template: 'Reopened {count} time',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
       key: 'support.ui.resolution',
       locale: 'en',
       template: 'Resolution',
@@ -5370,6 +5376,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.ui.reopened_count',
       locale: 'es',
       template: 'Reabierto {count} veces',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
+      key: 'support.ui.reopened_count_one',
+      locale: 'es',
+      template: 'Reabierto {count} vez',
       packageName: '@happyvertical/smrt-support',
     },
     {

@@ -1037,6 +1037,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-analytics',
     },
     {
+      key: 'analytics.ui.unique_visitors',
+      locale: 'en',
+      template: 'unique visitors',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
       key: 'analytics.ui.unknown',
       locale: 'en',
       template: 'Unknown',
@@ -2133,6 +2139,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.ui.time',
       locale: 'es',
       template: 'Hora',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.ui.unique_visitors',
+      locale: 'es',
+      template: 'visitantes únicos',
       packageName: '@happyvertical/smrt-analytics',
     },
     {

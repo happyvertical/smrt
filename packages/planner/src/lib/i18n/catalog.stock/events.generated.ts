@@ -947,7 +947,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'events.fields.EventParticipant.placement.label',
       locale: 'es',
-      template: 'Ubicación de visualización',
+      template: 'Posición',
       packageName: '@happyvertical/smrt-events',
     },
     {

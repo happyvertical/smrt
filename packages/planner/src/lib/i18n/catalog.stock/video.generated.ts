@@ -3744,7 +3744,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'video.fields.Scene.projection.values.equirectangular.label',
       locale: 'es',
-      template: 'Equirectangular',
+      template: 'Equirrectangular',
     },
     {
       key: 'video.fields.Scene.sourceAssetId.description',

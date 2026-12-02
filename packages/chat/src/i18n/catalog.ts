@@ -2,8 +2,18 @@
 import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
 import { spanishCatalog } from './catalog.es.js';
 import { messageCatalog as englishCatalog } from './catalog.generated.js';
+import { enumSpanishMessages } from './enum-catalog.es.js';
+import { enumEnglishMessages } from './enum-messages.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
 import { fieldEnglishMessages } from './field-messages.js';
+import { modelSpanishMessages } from './model-catalog.es.js';
+import { modelEnglishMessages } from './model-messages.js';
+import { modelPluralSpanishMessages } from './model-plural-catalog.es.js';
+import { modelPluralEnglishMessages } from './model-plural-messages.js';
+import { packageSpanishMessages } from './package-catalog.es.js';
+import { packageEnglishMessages } from './package-messages.js';
+import { plannerFieldSpanishMessages } from './planner-field-catalog.es.js';
+import { plannerFieldEnglishMessages } from './planner-field-messages.js';
 
 const fieldCatalog = {
   packageName: '@happyvertical/smrt-chat',
@@ -20,7 +30,65 @@ const fieldCatalog = {
     })),
   ],
 };
-export const messageCatalog = assembleApplicationCatalog(
+const baseMessageCatalog = assembleApplicationCatalog(
   [englishCatalog, spanishCatalog, fieldCatalog],
   '@happyvertical/smrt-chat',
 );
+
+/** Pure qualified presentation defaults join the owning inventory once. */
+export const messageCatalog = {
+  packageName: baseMessageCatalog.packageName,
+  messages: [
+    ...baseMessageCatalog.messages,
+    ...Object.entries(modelEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(modelSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(enumEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(enumSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(plannerFieldEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(plannerFieldSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(modelPluralEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(modelPluralSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(packageEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(packageSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+  ],
+};

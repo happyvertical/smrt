@@ -2,8 +2,14 @@
 import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
 import { spanishCatalog } from './catalog.es.js';
 import { messageCatalog as englishCatalog } from './catalog.generated.js';
+import { enumSpanishMessages } from './enum-catalog.es.js';
+import { enumEnglishMessages } from './enum-messages.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
 import { fieldEnglishMessages } from './field-messages.js';
+import { inheritedFieldSpanishMessages } from './inherited-field-catalog.es.js';
+import { inheritedFieldEnglishMessages } from './inherited-field-messages.js';
+import { packageSpanishMessages } from './package-catalog.es.js';
+import { packageEnglishMessages } from './package-messages.js';
 
 const fieldCatalog = {
   packageName: '@happyvertical/smrt-reactions',
@@ -20,7 +26,45 @@ const fieldCatalog = {
     })),
   ],
 };
-export const messageCatalog = assembleApplicationCatalog(
+const enumBaseMessageCatalog = assembleApplicationCatalog(
   [englishCatalog, spanishCatalog, fieldCatalog],
   '@happyvertical/smrt-reactions',
 );
+
+/** Pure qualified presentation defaults join the owning inventory once. */
+export const messageCatalog = {
+  packageName: enumBaseMessageCatalog.packageName,
+  messages: [
+    ...enumBaseMessageCatalog.messages,
+    ...Object.entries(enumEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(enumSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(inheritedFieldEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(inheritedFieldSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(packageEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(packageSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+  ],
+};

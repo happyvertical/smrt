@@ -46,6 +46,11 @@
     "./i18n/messages": {
       "types": "./dist/i18n/messages.d.ts",
       "import": "./dist/i18n/messages.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "scripts": {

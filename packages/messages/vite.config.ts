@@ -14,7 +14,6 @@ export default createPackageConfig('messages', {
     { name: 'providers/email', source: 'src/providers/email.ts' },
     { name: 'providers/slack', source: 'src/providers/slack.ts' },
     { name: 'providers/twitter', source: 'src/providers/twitter.ts' },
-    { name: 'providers/all', source: 'src/providers/all.ts' },
-  ],
+    { name: 'providers/all', source: 'src/providers/all.ts' }, 'i18n/catalogs'],
   svelte: 'svelte',
 });

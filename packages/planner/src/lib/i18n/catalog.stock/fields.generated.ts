@@ -1020,7 +1020,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_3',
       locale: 'es',
-      template: 'Widget Deluxe',
+      template: 'Producto de lujo',
     },
     {
       key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_4',

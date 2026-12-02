@@ -45,6 +45,11 @@
     "./vault-key-lifecycle": {
       "types": "./dist/vault-key-lifecycle.d.ts",
       "import": "./dist/vault-key-lifecycle.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "files": [

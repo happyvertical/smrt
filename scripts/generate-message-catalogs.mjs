@@ -1,67 +1,41 @@
 #!/usr/bin/env node
-/** Emit server-safe catalogs from static defineMessages literals, never executing UI code. */
+/** Generate pure English inventories, preserving separately authored translations. */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { authoredEnglishMessages, collectPackageMessages, discoverCatalogPackages, packageSourceRoot, workspaceRoot } from './message-catalogs.mjs';
 
-const root = path.resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
-const packages = process.argv.slice(2).filter((argument) => argument !== '--check');
-if (!packages.length) packages.push('smrt-ui', 'smrt-svelte');
-function files(directory) {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const name = path.join(directory, entry.name);
-    if (entry.isDirectory()) return files(name);
-    return name.endsWith('.ts') && !/\.(test|spec|generated|d)\.ts$/.test(name) ? [name] : [];
-  }).sort();
-}
+const requested = process.argv.slice(2).filter((argument) => argument !== '--check');
+const packages = requested.length ? requested : discoverCatalogPackages();
 let stale = false;
 for (const directory of packages) {
   if (!/^[a-z][a-z0-9-]*$/.test(directory)) throw new Error(`Invalid package directory: ${directory}`);
-  const packageRoot = path.join(root, 'packages', directory);
-  const packageName = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')).name;
-  const messages = new Map();
-  for (const file of files(path.join(packageRoot, 'src'))) {
-    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    // Only imported defineMessages bindings are catalogs, not similarly named methods.
-    const names = new Set();
-    for (const statement of source.statements) {
-      if (!ts.isImportDeclaration(statement)) continue;
-      const bindings = statement.importClause?.namedBindings;
-      if (bindings && ts.isNamedImports(bindings)) {
-        for (const binding of bindings.elements) {
-          if ((binding.propertyName ?? binding.name).text === 'defineMessages') names.add(binding.name.text);
-        }
-      }
-    }
-    function visit(node) {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) {
-        const object = node.arguments[0];
-        if (!object || !ts.isObjectLiteralExpression(object)) throw new Error(`${file}: defineMessages requires a static object for catalog extraction`);
-        for (const property of object.properties) {
-          if (!ts.isPropertyAssignment(property) || !ts.isStringLiteral(property.name) || !ts.isStringLiteralLike(property.initializer)) {
-            throw new Error(`${file}: catalog keys and templates must be string literals`);
-          }
-          const key = property.name.text;
-          const template = property.initializer.text;
-          if (messages.has(key) && messages.get(key) !== template) throw new Error(`Conflicting default ${key}`);
-          messages.set(key, template);
-        }
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(source);
+  const packageRoot = path.join(workspaceRoot, 'packages', directory);
+  const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+  const inputs = collectPackageMessages(packageRoot, { includeAuthored: false, includeSupplementalMaps: false });
+  const authored = authoredEnglishMessages(packageRoot, manifest);
+  const messages = new Map([...inputs, ...authored]);
+  const output = path.join(packageSourceRoot(packageRoot, manifest), 'i18n/catalog.generated.ts');
+  const wrapper = path.join(packageSourceRoot(packageRoot, manifest), 'i18n/catalog.ts');
+  // Manual pure catalogs compose their explicit literal/map sources directly.
+  // Do not create an unused generated companion or replace authored data.
+  if (!existsSync(output) && existsSync(wrapper) && !readFileSync(wrapper, 'utf8').includes('catalog.generated')) {
+    console.log(`${directory}: preserved authored pure catalog`);
+    continue;
   }
-  const output = path.join(packageRoot, 'src', 'i18n', 'catalog.generated.ts');
-  const typeImport = directory === 'smrt-ui' ? './catalog.js' : '@happyvertical/smrt-ui/i18n/catalog';
+  if (!inputs.size && !existsSync(output)) {
+    console.log(`${directory}: preserved authored pure catalog`);
+    continue;
+  }
+  const typeImport = directory === 'smrt-ui' ? './catalog.js' : ['dependencies', 'peerDependencies', 'devDependencies'].some((group) => manifest[group]?.['@happyvertical/smrt-ui']) ? '@happyvertical/smrt-ui/i18n/catalog' : null;
   const data = [...messages].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, template]) => ({ key, locale: 'en', template }));
-  const content = `// Generated by scripts/generate-message-catalogs.mjs. Do not edit.\nimport type { ApplicationMessageCatalog } from '${typeImport}';\nexport const messageCatalog: ApplicationMessageCatalog = ${JSON.stringify({ packageName, messages: data }, null, 2)};\n`;
-  const formatted = execFileSync(path.join(root, 'node_modules', '.bin', 'biome'), ['format', '--stdin-file-path', path.relative(root, output)], { cwd: root, input: content, encoding: 'utf8' });
+  const content = `// Generated by scripts/generate-message-catalogs.mjs. Do not edit.\n${typeImport ? `import type { ApplicationMessageCatalog } from '${typeImport}';\n` : ''}export const messageCatalog${typeImport ? ': ApplicationMessageCatalog' : ''} = ${JSON.stringify({ packageName: manifest.name, messages: data }, null, 2)};\n`;
+  const formatted = execFileSync(path.join(workspaceRoot, 'node_modules/.bin/biome'), ['format', '--stdin-file-path', path.relative(workspaceRoot, output)], { cwd: workspaceRoot, input: content, encoding: 'utf8' });
   if (check) {
     let current;
     try { current = readFileSync(output, 'utf8'); } catch { current = ''; }
-    if (current !== formatted) { console.error(`Stale catalog: ${path.relative(root, output)}`); stale = true; }
+    if (current !== formatted) { console.error(`Stale catalog: ${path.relative(workspaceRoot, output)}`); stale = true; }
   } else {
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, formatted);

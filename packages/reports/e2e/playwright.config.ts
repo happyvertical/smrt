@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: '.', testMatch: 'domains.spec.ts', workers: 1, retries: 0, use: { baseURL: 'http://127.0.0.1:47861', viewport: { width: 360, height: 800 } }, webServer: { command: 'pnpm exec vite --config packages/reports/e2e/vite.config.ts --host 127.0.0.1 --port 47861 --strictPort', cwd: new URL('../../..', import.meta.url).pathname, url: 'http://127.0.0.1:47861', reuseExistingServer: false } });

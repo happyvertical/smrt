@@ -7956,6 +7956,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Email',
     },
     {
+      key: 'content.token.error',
+      locale: 'en',
+      template: 'Error',
+    },
+    {
       key: 'content.token.facts',
       locale: 'en',
       template: 'Facts',
@@ -7981,6 +7986,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Highlighted',
     },
     {
+      key: 'content.token.info',
+      locale: 'en',
+      template: 'Information',
+    },
+    {
+      key: 'content.token.invalid',
+      locale: 'en',
+      template: 'Invalid',
+    },
+    {
+      key: 'content.token.irrelevant',
+      locale: 'en',
+      template: 'Irrelevant',
+    },
+    {
       key: 'content.token.manual',
       locale: 'en',
       template: 'Manual',
@@ -7999,6 +8019,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.needs_review',
       locale: 'en',
       template: 'Needs review',
+    },
+    {
+      key: 'content.token.passed',
+      locale: 'en',
+      template: 'Passed',
     },
     {
       key: 'content.token.pending',
@@ -8039,6 +8064,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.related',
       locale: 'en',
       template: 'Related',
+    },
+    {
+      key: 'content.token.retracted',
+      locale: 'en',
+      template: 'Retracted',
     },
     {
       key: 'content.token.review',
@@ -8091,6 +8121,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Trusted',
     },
     {
+      key: 'content.token.unclear',
+      locale: 'en',
+      template: 'Unclear',
+    },
+    {
       key: 'content.token.unsupported',
       locale: 'en',
       template: 'Unsupported',
@@ -8099,6 +8134,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.waived',
       locale: 'en',
       template: 'Waived',
+    },
+    {
+      key: 'content.token.warning',
+      locale: 'en',
+      template: 'Warning',
     },
     {
       key: 'content.token.web',
@@ -8126,6 +8166,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'corrections',
     },
     {
+      key: 'content.transparency_report.extracted_relationship',
+      locale: 'en',
+      template: 'Extracted from',
+    },
+    {
       key: 'content.transparency_report.facts_used',
       locale: 'en',
       template: 'facts used',
@@ -8134,6 +8179,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.transparency_report.facts_used_heading',
       locale: 'en',
       template: 'Facts Used',
+    },
+    {
+      key: 'content.transparency_report.linked_relationship',
+      locale: 'en',
+      template: 'linked',
     },
     {
       key: 'content.transparency_report.no_explicit_facts',
@@ -10091,7 +10141,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'content.content_governance_panel.dynamic_43',
       locale: 'es',
-      template: 'Listo para el control de bloqueo',
+      template: 'Sin requisitos bloqueantes pendientes',
     },
     {
       key: 'content.content_governance_panel.dynamic_44',
@@ -16388,6 +16438,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Correo electrónico',
     },
     {
+      key: 'content.token.error',
+      locale: 'es',
+      template: 'Error',
+    },
+    {
       key: 'content.token.facts',
       locale: 'es',
       template: 'Hechos',
@@ -16413,6 +16468,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Destacado',
     },
     {
+      key: 'content.token.info',
+      locale: 'es',
+      template: 'Información',
+    },
+    {
+      key: 'content.token.invalid',
+      locale: 'es',
+      template: 'Inválido',
+    },
+    {
+      key: 'content.token.irrelevant',
+      locale: 'es',
+      template: 'Irrelevante',
+    },
+    {
       key: 'content.token.manual',
       locale: 'es',
       template: 'Manual',
@@ -16431,6 +16501,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.needs_review',
       locale: 'es',
       template: 'Requiere revisión',
+    },
+    {
+      key: 'content.token.passed',
+      locale: 'es',
+      template: 'Aprobado',
     },
     {
       key: 'content.token.pending',
@@ -16471,6 +16546,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.related',
       locale: 'es',
       template: 'Relacionado',
+    },
+    {
+      key: 'content.token.retracted',
+      locale: 'es',
+      template: 'Retractado',
     },
     {
       key: 'content.token.review',
@@ -16523,6 +16603,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'De confianza',
     },
     {
+      key: 'content.token.unclear',
+      locale: 'es',
+      template: 'No está claro',
+    },
+    {
       key: 'content.token.unsupported',
       locale: 'es',
       template: 'Sin respaldo',
@@ -16531,6 +16616,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.waived',
       locale: 'es',
       template: 'Exento',
+    },
+    {
+      key: 'content.token.warning',
+      locale: 'es',
+      template: 'Advertencia',
     },
     {
       key: 'content.token.web',
@@ -16558,6 +16648,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'correcciones',
     },
     {
+      key: 'content.transparency_report.extracted_relationship',
+      locale: 'es',
+      template: 'Extraído de',
+    },
+    {
       key: 'content.transparency_report.facts_used',
       locale: 'es',
       template: 'hechos usados',
@@ -16566,6 +16661,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.transparency_report.facts_used_heading',
       locale: 'es',
       template: 'Hechos usados',
+    },
+    {
+      key: 'content.transparency_report.linked_relationship',
+      locale: 'es',
+      template: 'vinculado',
     },
     {
       key: 'content.transparency_report.no_explicit_facts',

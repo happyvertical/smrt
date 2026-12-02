@@ -691,6 +691,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-inference',
     },
     {
+      key: 'inference.interface.test_failed',
+      locale: 'en',
+      template: 'Failed',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
       key: 'inference.interface.testing',
       locale: 'en',
       template: 'Testing…',
@@ -2280,6 +2286,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.test_connection',
       locale: 'es',
       template: 'Probar conexión',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.test_failed',
+      locale: 'es',
+      template: 'Fallido',
       packageName: '@happyvertical/smrt-inference',
     },
     {

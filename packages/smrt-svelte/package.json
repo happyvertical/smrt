@@ -215,6 +215,11 @@
       "types": "./dist/i18n/catalog.d.ts",
       "import": "./dist/i18n/catalog.js",
       "default": "./dist/i18n/catalog.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "files": [

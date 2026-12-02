@@ -35,8 +35,7 @@ export default defineConfig(async ({ mode }) => {
         'playground',
         'workbench',
         'publish-readiness',
-        'server',
-      ],
+        'server', 'i18n/catalogs'],
       svelte: 'svelte',
       dtsExclude: ['src/lib/server/**/*', 'src/routes/**/*', 'src/hooks.server.ts'],
     });

@@ -149,6 +149,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Undone.',
     },
     {
+      key: 'planner.captions.add_cookbook',
+      locale: 'en',
+      template: 'Add {name} cookbook',
+    },
+    {
+      key: 'planner.captions.cookbook_title',
+      locale: 'en',
+      template: '{name} cookbook',
+    },
+    {
+      key: 'planner.captions.hidden_one',
+      locale: 'en',
+      template: ' ({count} hidden)',
+    },
+    {
+      key: 'planner.captions.model_records',
+      locale: 'en',
+      template: '{model} records',
+    },
+    {
       key: 'planner.copy.50_deposit_balance_on_completion_afc864',
       locale: 'en',
       template: '50% deposit, balance on completion',

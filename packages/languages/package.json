@@ -37,6 +37,11 @@
     "./fill-catalog": {
       "types": "./dist/fill-catalog.d.ts",
       "import": "./dist/fill-catalog.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "scripts": {

@@ -83,7 +83,10 @@
     "deps:graph": "(echo '```mermaid' && npx depcruise packages/*/src --config .dependency-cruiser.cjs --output-type mermaid --include-only '^packages' --collapse '^packages/[^/]+' && echo '```') > SKILL_TREE.md",
     "deps:modules": "for pkg in packages/*; do [ -d \"$pkg/src\" ] && (cd \"$pkg\" && (echo '```mermaid' && npx depcruise src --config ../../.dependency-cruiser.cjs --output-type mermaid --include-only '^src' && echo '```') > SKILL_TREE.md); done",
     "deps:all": "pnpm run deps:graph && pnpm run deps:modules",
-    "deps:check": "depcruise packages/*/src --config .dependency-cruiser.cjs --collapse '^packages/[^/]+'"
+    "deps:check": "depcruise packages/*/src --config .dependency-cruiser.cjs --collapse '^packages/[^/]+'",
+    "check:message-catalogs": "node scripts/generate-planner-stock-catalog.mjs --check && node scripts/generate-message-catalogs.mjs --check && node scripts/check-message-catalog-node.mjs",
+    "check:interface-localization": "pnpm check:hardcoded-strings && pnpm check:message-catalogs && pnpm check:application-catalogs && node scripts/check-interface-localization-scope.mjs && node scripts/check-localization-closure.mjs && node scripts/check-equal-message-templates.mjs && node scripts/check-field-localization.mjs && node scripts/check-projected-field-localization.mjs && node scripts/check-web-field-localization.mjs && node scripts/check-model-localization.mjs && node scripts/check-model-caption-projections.mjs && node scripts/check-field-surface-union.mjs && node scripts/check-planner-catalog-codec.mjs && node scripts/check-enum-localization.mjs",
+    "check:application-catalogs": "node scripts/generate-application-catalogs.mjs --check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.3",

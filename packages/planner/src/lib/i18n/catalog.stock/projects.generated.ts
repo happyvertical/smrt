@@ -6516,7 +6516,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.ui.value_open',
       locale: 'es',
-      template: 'Abrir',
+      template: 'Abierto',
       packageName: '@happyvertical/smrt-projects',
     },
     {

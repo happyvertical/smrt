@@ -18,6 +18,5 @@ export default createPackageConfig('agents', {
     {
       name: 'server/action-types',
       source: 'src/server/action-types.ts',
-    },
-  ],
+    }, 'i18n/catalogs'],
 });

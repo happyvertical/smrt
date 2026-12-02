@@ -1046,6 +1046,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Approved',
     },
     {
+      key: 'timesheets.status.corrected',
+      locale: 'en',
+      template: 'Corrected',
+    },
+    {
       key: 'timesheets.status.draft',
       locale: 'en',
       template: 'Draft',
@@ -2135,6 +2140,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'timesheets.status.approved',
       locale: 'es',
       template: 'Aprobado',
+    },
+    {
+      key: 'timesheets.status.corrected',
+      locale: 'es',
+      template: 'Corregido',
     },
     {
       key: 'timesheets.status.draft',
