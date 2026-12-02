@@ -145,7 +145,7 @@ export function createLocalizedReducer(
   shellTranslate: InterfaceTranslator = englishTranslate,
   locale = 'en',
 ) {
-  const { plainStep, versionSummary } = createLocalizedCommandSummary(
+  const { plainStep, parseVersionSummary } = createLocalizedCommandSummary(
     shellTranslate,
     locale,
   );
@@ -643,31 +643,35 @@ export function createLocalizedReducer(
       key: `${match[2].toLowerCase() === 'remove' ? 'delete' : match[2].toLowerCase()}:${wanted}`,
     };
   }
-  function structuralPhrase(summary: string, def: StepDefinition): string {
-    const card = versionSummary(summary, def, def);
-    if (card === 'Change your app') return summary;
-    return plainStep(card, 'past');
-  }
+  // Presentation-only provenance; never add flags to persisted messages or domain DTOs.
+  const literalRows = new WeakSet<StepRow>();
   function stepRow(
     item: ViewItem & { kind: 'tool' },
     def: StepDefinition,
   ): StepRow {
     const failures = 'failures' in item ? item.failures : 1;
+    const parsed =
+      item.state === 'ok' && item.summary
+        ? parseVersionSummary(item.summary, def, def)
+        : null;
+    const literal = parsed?.kind === 'unrecognized';
     const label =
       item.state === 'running'
         ? stepLabel(item.name)
-        : item.state === 'ok' && item.summary
-          ? structuralPhrase(item.summary, def)
+        : parsed?.kind === 'recognized'
+          ? plainStep(parsed.summary, 'past')
           : item.summary ||
             (item.state === 'ok'
               ? stepLabel(item.name)
               : shellTranslate('app_shell.reducer.this_did_not_work_001a2b'));
-    return {
+    const row: StepRow = {
       id: item.id,
-      label: upperFirst(label),
+      label: literal ? label : upperFirst(label),
       state: item.state,
       failures,
     };
+    if (literal) literalRows.add(row);
+    return row;
   }
   function stepRows(items: ViewItem[], def: StepDefinition): StepRow[] {
     const rows: StepRow[] = [];
@@ -716,18 +720,25 @@ export function createLocalizedReducer(
   function stepsLine(rows: StepRow[], failed: boolean): string {
     if (failed)
       return shellTranslate('app_shell.reducer.something_didnt_work_217fd6');
-    const done = [
-      ...new Set(
-        rows
-          .filter((r) => r.state === 'ok' && !r.narration)
-          .map((r) => r.label),
-      ),
-    ];
+    const done: StepRow[] = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+      if (row.state === 'ok' && !row.narration && !seen.has(row.label)) {
+        seen.add(row.label);
+        done.push(row);
+      }
+    }
     if (done.length === 0)
       return shellTranslate('app_shell.reducer.working_on_it_d55b6d');
     const shown = done
       .slice(0, PHRASES_SHOWN)
-      .map((label, i) => (i === 0 ? upperFirst(label) : lowerFirst(label)))
+      .map((row, i) =>
+        literalRows.has(row)
+          ? row.label
+          : i === 0
+            ? upperFirst(row.label)
+            : lowerFirst(row.label),
+      )
       .join(' · ');
     const more = done.length - PHRASES_SHOWN;
     return more > 0

@@ -269,11 +269,17 @@ export function createLocalizedApprovals(
                     value4: words(to),
                   },
                 )
-              : shellTranslate('app_shell.approvals.calculates_in_41b403', {
-                  field: field,
-                  model: model,
-                  value3: to ? ` as ${words(to)}` : '',
-                }),
+              : to
+                ? shellTranslate('app_shell.approvals.calculates_as', {
+                    field,
+                    model,
+                    expression: words(to),
+                  })
+                : shellTranslate('app_shell.approvals.calculates_in_41b403', {
+                    field,
+                    model,
+                    value3: '',
+                  }),
             shellTranslate('app_shell.approvals.will_be_recalculated_10af58', {
               value1: plural(num(preview.rows), 'record'),
             }),
@@ -636,8 +642,13 @@ export function createLocalizedApprovals(
               'app_shell.approvals.deletes_this_cannot_be_undone_from_history_6056dd',
               {
                 value1: preview.recordLabel
-                  ? `“${preview.recordLabel}” in ${preview.modelLabel ?? humanize(action.model)}`
-                  : `one record in ${preview.modelLabel ?? humanize(action.model)}`,
+                  ? shellTranslate('app_shell.approvals.record_in', {
+                      record: preview.recordLabel,
+                      model: preview.modelLabel ?? humanize(action.model),
+                    })
+                  : shellTranslate('app_shell.approvals.one_record_in', {
+                      model: preview.modelLabel ?? humanize(action.model),
+                    }),
               },
             ),
           ],
@@ -648,13 +659,21 @@ export function createLocalizedApprovals(
               value1: preview.recordLabel
                 ? `“${preview.recordLabel}”`
                 : shellTranslate('app_shell.vocabulary.the_selected_record'),
-              value2: preview.modelLabel ? ` in ${preview.modelLabel}` : '',
+              value2: preview.modelLabel
+                ? shellTranslate('app_shell.approvals.in_935a17', {
+                    value1: preview.modelLabel,
+                  })
+                : '',
             })
           : shellTranslate('app_shell.approvals.runs_83ea03', {
               value1:
                 preview.methodLabel ??
                 shellTranslate('app_shell.vocabulary.the_selected_action'),
-              value2: preview.modelLabel ? ` in ${preview.modelLabel}` : '',
+              value2: preview.modelLabel
+                ? shellTranslate('app_shell.approvals.in_935a17', {
+                    value1: preview.modelLabel,
+                  })
+                : '',
             });
         return {
           ...empty,
@@ -682,7 +701,9 @@ export function createLocalizedApprovals(
                           'app_shell.vocabulary.the_selected_record',
                         ),
                     value2: preview.modelLabel
-                      ? ` in ${preview.modelLabel}`
+                      ? shellTranslate('app_shell.approvals.in_935a17', {
+                          value1: preview.modelLabel,
+                        })
                       : '',
                   },
                 )

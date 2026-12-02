@@ -74,6 +74,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Builds the app from a template: {value1}, {value2}, {value3}.',
     },
     {
+      key: 'app_shell.approvals.calculates_as',
+      locale: 'en',
+      template: 'Calculates {field} in {model} as {expression}.',
+    },
+    {
       key: 'app_shell.approvals.calculates_in_41b403',
       locale: 'en',
       template: 'Calculates {field} in {model}{value3}.',
@@ -198,6 +203,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Merges {value1} in {model} into the kept record.',
     },
     {
+      key: 'app_shell.approvals.one_record_in',
+      locale: 'en',
+      template: 'one record in {model}',
+    },
+    {
       key: 'app_shell.approvals.outcome_unknown_164557',
       locale: 'en',
       template: 'Outcome unknown',
@@ -206,6 +216,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.approvals.publishes_b4fd51',
       locale: 'en',
       template: 'Publishes “{value1}”.',
+    },
+    {
+      key: 'app_shell.approvals.record_in',
+      locale: 'en',
+      template: '“{record}” in {model}',
     },
     {
       key: 'app_shell.approvals.removes_from_ffc204',
@@ -1861,6 +1876,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.import.an_identifier_was_proposed_as_a_number_184c6c',
       locale: 'en',
       template: 'An identifier was proposed as a number',
+    },
+    {
+      key: 'app_shell.import.blank',
+      locale: 'en',
+      template: 'blank',
     },
     {
       key: 'app_shell.import.checking_the_plan_7d4291',
@@ -3591,6 +3611,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your progress is saved. Resume to continue.',
     },
     {
+      key: 'app_shell.publish.add_calculated_field',
+      locale: 'en',
+      template: 'Add field {field}: calculated as {expression}.',
+    },
+    {
       key: 'app_shell.publish.add_field_0534b9',
       locale: 'en',
       template: 'Add field {value1}{value2}.',
@@ -3671,6 +3696,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Data',
     },
     {
+      key: 'app_shell.publish.disjunction',
+      locale: 'en',
+      template: '{head} or {last}',
+    },
+    {
       key: 'app_shell.publish.extract_from_records_distinct_values_folded_created_matched_cbc4f1',
       locale: 'en',
       template:
@@ -3704,6 +3734,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Merge {value1} {value2} in {model}; references repointed ({references}).',
     },
     {
+      key: 'app_shell.publish.merge_records_references',
+      locale: 'en',
+      template:
+        'Merge {records} in {model}; references repointed ({references}).',
+    },
+    {
       key: 'app_shell.publish.models_added_fields_added_e9d2bb',
       locale: 'en',
       template: 'Models added: {value1}. Fields added: {added}.',
@@ -3729,6 +3765,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Nothing {value1}.',
     },
     {
+      key: 'app_shell.publish.references_in',
+      locale: 'en',
+      template: '{references} in {model}',
+    },
+    {
       key: 'app_shell.publish.remove_field_726486',
       locale: 'en',
       template: 'Remove field {value1}.',
@@ -3752,6 +3793,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.publish.rename_field_in_1ba12c',
       locale: 'en',
       template: 'Rename field {from}{value2} in {value3}.',
+    },
+    {
+      key: 'app_shell.publish.rename_field_to',
+      locale: 'en',
+      template: 'Rename field {from} to {to} in {model}.',
     },
     {
       key: 'app_shell.publish.replayed_against_current_live_records_c642fe',
@@ -4192,6 +4238,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Average',
     },
     {
+      key: 'app_shell.reports.by_bucket',
+      locale: 'en',
+      template: ' by {bucket}',
+    },
+    {
       key: 'app_shell.reports.changed_report_608bc8',
       locale: 'en',
       template: 'Changed report {value1}.',
@@ -4215,6 +4266,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.reports.from_6459ba',
       locale: 'en',
       template: '{value1} from {value2}{value3}{value4}.',
+    },
+    {
+      key: 'app_shell.reports.grouped_by',
+      locale: 'en',
+      template: ', grouped by {dimensions}',
     },
     {
       key: 'app_shell.reports.highest_d402ef',
@@ -4320,6 +4376,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.reports.untitled_report_96b574',
       locale: 'en',
       template: 'Untitled report',
+    },
+    {
+      key: 'app_shell.reports.where',
+      locale: 'en',
+      template: ', where {conditions}',
     },
     {
       key: 'app_shell.settings_client.the_app_could_not_be_reached_30fdcd',

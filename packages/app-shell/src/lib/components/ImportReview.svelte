@@ -144,7 +144,7 @@ async function showAll(key: string) {
       <ul>{#each current.findings as finding, index (index)}
         <li>{findingLabel(finding)} · {fieldLabel(current.plan, finding.table)}{finding.field ? `, ${fieldLabel(current.plan, finding.table, finding.field)}` : ''}
           {#if finding.sheet} · {finding.sheet}{/if}{#if finding.cell} · {finding.cell}{/if} · {shellT(ShellM[finding.count===1?'app_shell.import.findings_one':'app_shell.import.findings_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(finding.count)})}
-          {#if finding.expected !== undefined} {shellT(ShellM["app_shell.import_review.expected"])} {finding.expected ?? 'blank'}{/if}{#if finding.actual !== undefined} {shellT(ShellM["app_shell.import_review.found"])} {finding.actual ?? 'blank'}{/if}
+          {#if finding.expected !== undefined} {shellT(ShellM["app_shell.import_review.expected"])} {finding.expected ?? shellT(ShellM['app_shell.import.blank'])}{/if}{#if finding.actual !== undefined} {shellT(ShellM["app_shell.import_review.found"])} {finding.actual ?? shellT(ShellM['app_shell.import.blank'])}{/if}
         </li>
       {/each}</ul>
     </section>

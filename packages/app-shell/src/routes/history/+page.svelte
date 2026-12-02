@@ -176,7 +176,7 @@ async function undo() {
             </p>
             {#if group.name && entry.changes.length}
               <details class="smrt-app-shell-history__changes" data-smrt-part="changes">
-                <summary>{entry.changes.length === 1 ? '1 change' : shellT(ShellM["app_shell.page.changes_c7563b"], { value1: entry.changes.length })}</summary>
+                <summary>{plural(entry.changes.length, 'change')}</summary>
                 <ul>
                   {#each entry.changes as change}<li>{change}</li>{/each}
                 </ul>

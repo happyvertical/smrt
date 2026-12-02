@@ -1208,4 +1208,20 @@ export const spanishMessages = {
     'Importe en {currency}, por ejemplo {example}',
   'app_shell.limit.refused_one': 'Rechazado una vez.',
   'app_shell.limit.refused_other': 'Rechazado {count} veces.',
+  'app_shell.approvals.calculates_as':
+    'Calcula {field} en {model} como {expression}.',
+  'app_shell.approvals.record_in': '“{record}” en {model}',
+  'app_shell.approvals.one_record_in': 'un registro en {model}',
+  'app_shell.publish.rename_field_to':
+    'Cambiar nombre del campo {from} a {to} en {model}.',
+  'app_shell.publish.add_calculated_field':
+    'Añadir campo {field}: calculado como {expression}.',
+  'app_shell.publish.references_in': '{references} en {model}',
+  'app_shell.publish.merge_records_references':
+    'Combinar {records} en {model}; referencias redirigidas ({references}).',
+  'app_shell.publish.disjunction': '{head} o {last}',
+  'app_shell.reports.grouped_by': ', agrupado por {dimensions}',
+  'app_shell.reports.by_bucket': ' por {bucket}',
+  'app_shell.reports.where': ', donde {conditions}',
+  'app_shell.import.blank': 'en blanco',
 };

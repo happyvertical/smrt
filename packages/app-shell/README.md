@@ -720,3 +720,8 @@ record values, method code and canonical persisted command grammar stay literal.
 Approval/undo status messages translate only their fixed interface fragments;
 returned human summaries remain literal. Assistant counts use canonical finite
 nouns, and batch-undo confirmation uses one complete plural-aware sentence.
+
+Assistant engine summaries carry explicit parser provenance in presentation helpers;
+unrecognized summaries stay literal, including text resembling fallback messages.
+Import finding nulls use a localized blank sentinel; supplied values and omitted
+undefined values retain their original meaning.

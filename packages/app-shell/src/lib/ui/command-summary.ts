@@ -4,6 +4,11 @@ import { interfaceCount } from '../../i18n/count.js';
 import { createLocalizedFields, fieldLabel, humanize } from './fields.ts';
 import { createLocalizedFormula } from './formula.ts';
 import type { FieldDef } from './types.ts';
+/** Presentation provenance only; never persisted on domain or transport objects. */
+export type ParsedVersionSummary =
+  | { kind: 'recognized'; summary: string }
+  | { kind: 'unrecognized'; raw: string }
+  | { kind: 'absent' };
 export interface SummaryDefinition {
   models: Record<
     string,
@@ -245,11 +250,11 @@ export function createLocalizedCommandSummary(
         );
     }
   }
-  function versionSummary(
+  function parsedVersionCaption(
     raw: string,
     before?: SummaryDefinition,
     after?: SummaryDefinition,
-  ): string {
+  ): string | null {
     const summary = raw.replace(/^\[[^\]]*\]\s*/, '');
     if (summary.startsWith('undo: ')) {
       const original = versionSummary(
@@ -346,7 +351,30 @@ export function createLocalizedCommandSummary(
       return shellTranslate('app_shell.command_summary.undo_changes_ba0624');
     if (summary.includes('published '))
       return shellTranslate('app_shell.command_summary.publish_draft_b59a5e');
-    return shellTranslate('app_shell.command_summary.change_your_app_e0964b');
+    return null;
+  }
+  function parseVersionSummary(
+    raw: string | null | undefined,
+    before?: SummaryDefinition,
+    after?: SummaryDefinition,
+  ): ParsedVersionSummary {
+    if (raw === null || raw === undefined || raw === '')
+      return { kind: 'absent' };
+    const summary = parsedVersionCaption(raw, before, after);
+    return summary === null
+      ? { kind: 'unrecognized', raw }
+      : { kind: 'recognized', summary };
+  }
+  /** Preserve the legacy public fallback; callers needing raw prose use parseVersionSummary. */
+  function versionSummary(
+    raw: string,
+    before?: SummaryDefinition,
+    after?: SummaryDefinition,
+  ): string {
+    return (
+      parsedVersionCaption(raw, before, after) ??
+      shellTranslate('app_shell.command_summary.change_your_app_e0964b')
+    );
   }
   const PAST: Record<string, string> = {
     Add: shellTranslate('app_shell.command_summary.added_6b02e0'),
@@ -392,7 +420,7 @@ export function createLocalizedCommandSummary(
     if (m) return `${verb(m[1])} ${lowerFirst(m[2])}`;
     return card;
   }
-  return { commandSummary, versionSummary, plainStep };
+  return { commandSummary, versionSummary, parseVersionSummary, plainStep };
 }
 export const { commandSummary, versionSummary, plainStep } =
   createLocalizedCommandSummary();

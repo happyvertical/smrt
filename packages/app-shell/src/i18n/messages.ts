@@ -1167,4 +1167,20 @@ export const M = defineMessages({
     'Amount in {currency}, for example {example}',
   'app_shell.limit.refused_one': 'Refused once.',
   'app_shell.limit.refused_other': 'Refused {count} times.',
+  'app_shell.approvals.calculates_as':
+    'Calculates {field} in {model} as {expression}.',
+  'app_shell.approvals.record_in': '“{record}” in {model}',
+  'app_shell.approvals.one_record_in': 'one record in {model}',
+  'app_shell.publish.rename_field_to':
+    'Rename field {from} to {to} in {model}.',
+  'app_shell.publish.add_calculated_field':
+    'Add field {field}: calculated as {expression}.',
+  'app_shell.publish.references_in': '{references} in {model}',
+  'app_shell.publish.merge_records_references':
+    'Merge {records} in {model}; references repointed ({references}).',
+  'app_shell.publish.disjunction': '{head} or {last}',
+  'app_shell.reports.grouped_by': ', grouped by {dimensions}',
+  'app_shell.reports.by_bucket': ' by {bucket}',
+  'app_shell.reports.where': ', where {conditions}',
+  'app_shell.import.blank': 'blank',
 });

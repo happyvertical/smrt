@@ -128,11 +128,17 @@ export function createLocalizedPublish(
           : rename.toLabel === rename.to
             ? humanize(rename.to)
             : rename.toLabel;
-      return shellTranslate('app_shell.publish.rename_field_in_1ba12c', {
-        from: from,
-        value2: from === to ? '' : ` to ${to}`,
-        value3: modelLabel(rename.model, preview),
-      });
+      return from === to
+        ? shellTranslate('app_shell.publish.rename_field_in_1ba12c', {
+            from,
+            value2: '',
+            value3: modelLabel(rename.model, preview),
+          })
+        : shellTranslate('app_shell.publish.rename_field_to', {
+            from,
+            to,
+            model: modelLabel(rename.model, preview),
+          });
     });
   }
   function renamed(
@@ -271,12 +277,15 @@ export function createLocalizedPublish(
   function addedField(model: string, field: string, preview: PublishPreview) {
     const fields = preview.fields?.[model] ?? {};
     const calculation = fields[field]?.calculated;
-    return shellTranslate('app_shell.publish.add_field_0534b9', {
-      value1: fieldSubject(model, field, preview),
-      value2: calculation
-        ? `: calculated as ${formulaWords(calculation, fields)}`
-        : '',
-    });
+    return calculation
+      ? shellTranslate('app_shell.publish.add_calculated_field', {
+          field: fieldSubject(model, field, preview),
+          expression: formulaWords(calculation, fields),
+        })
+      : shellTranslate('app_shell.publish.add_field_0534b9', {
+          value1: fieldSubject(model, field, preview),
+          value2: '',
+        });
   }
   function dataLine(
     step: NonNullable<PublishPreview['versions'][number]['dataSteps']>[number],
@@ -311,25 +320,27 @@ export function createLocalizedPublish(
     const references =
       Object.entries((c.references ?? {}) as Record<string, number>)
         .map(([model, count]) =>
-          shellTranslate('app_shell.publish.in_44c095', {
-            count: count,
-            value2: count === 1 ? 'reference' : 'references',
-            value3: modelLabel(model, preview),
+          shellTranslate('app_shell.publish.references_in', {
+            references: interfaceCount(
+              count,
+              'reference',
+              shellTranslate,
+              locale,
+            ),
+            model: modelLabel(model, preview),
           }),
         )
         .join(', ') || shellTranslate('app_shell.vocabulary.none');
-    return shellTranslate(
-      'app_shell.publish.merge_in_references_repointed_eb735b',
-      {
-        value1: c.removed,
-        value2:
-          c.removed === 1
-            ? 'record'
-            : shellTranslate('app_shell.vocabulary.records'),
-        model: model,
-        references: references,
-      },
-    );
+    return shellTranslate('app_shell.publish.merge_records_references', {
+      records: interfaceCount(
+        Number(c.removed),
+        'record',
+        shellTranslate,
+        locale,
+      ),
+      model: model,
+      references: references,
+    });
   }
   function publishDataLines(preview: PublishPreview): string[] {
     return preview.versions.flatMap((v) =>
@@ -469,7 +480,12 @@ export function createLocalizedPublish(
         : shellTranslate('app_shell.publish.no_changes_to_publish_01985e');
     const last = quiet.pop();
     return shellTranslate('app_shell.publish.nothing_f54497', {
-      value1: quiet.length ? `${quiet.join(', ')} or ${last}` : last,
+      value1: quiet.length
+        ? shellTranslate('app_shell.publish.disjunction', {
+            head: quiet.join(', '),
+            last,
+          })
+        : last,
     });
   }
   function publishCalculations(preview: PublishPreview): string[] {

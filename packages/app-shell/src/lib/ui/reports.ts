@@ -165,16 +165,27 @@ export function createLocalizedReports(
       value1: spec.measures
         .map(
           (m) =>
-            `${measures[m.fn]}${m.field ? ` of ${note(m.field)}` : shellTranslate('app_shell.vocabulary.of_records')}`,
+            `${measures[m.fn]}${m.field ? shellTranslate('app_shell.reports.of_c09641', { value1: note(m.field) }) : shellTranslate('app_shell.vocabulary.of_records')}`,
         )
         .join(', '),
       value2:
         model?.label ?? shellTranslate('app_shell.vocabulary.a_removed_model'),
       value3: spec.dimensions.length
-        ? `, grouped by ${spec.dimensions.map((d) => `${note(d.field)}${d.bucket ? ` by ${d.bucket}` : ''}`).join(', ')}`
+        ? shellTranslate('app_shell.reports.grouped_by', {
+            dimensions: spec.dimensions
+              .map(
+                (d) =>
+                  `${note(d.field)}${d.bucket ? shellTranslate('app_shell.reports.by_bucket', { bucket: d.bucket }) : ''}`,
+              )
+              .join(', '),
+          })
         : '',
       value4: conditions.length
-        ? `, where ${conditions.join(shellTranslate('app_shell.vocabulary.and'))}`
+        ? shellTranslate('app_shell.reports.where', {
+            conditions: conditions.join(
+              shellTranslate('app_shell.vocabulary.and'),
+            ),
+          })
         : '',
     });
     const how = [...calculated].flatMap((name) => {

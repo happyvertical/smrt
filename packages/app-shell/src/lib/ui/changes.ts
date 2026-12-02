@@ -143,9 +143,18 @@ export function createLocalizedChanges(
         : changes.checkState === 'stale' || changes.checkState === 'checking'
           ? 'checking'
           : 'ready';
-    const waiting = shellTranslate('app_shell.changes.waiting_2395f7', {
-      value1: plural(count, 'change'),
-    });
+    const one = new Intl.PluralRules(locale).select(count) === 'one';
+    const waiting = shellTranslate(
+      one ? 'app_shell.count.waiting_one' : 'app_shell.count.waiting_other',
+      {
+        count: new Intl.NumberFormat(locale).format(count),
+      },
+    );
+    const label = shellTranslate(
+      one
+        ? 'app_shell.count.waiting_label_one'
+        : 'app_shell.count.waiting_label_other',
+    );
     return {
       count,
       state,
@@ -157,22 +166,13 @@ export function createLocalizedChanges(
             })
           : state === 'checking'
             ? waiting
-            : shellTranslate('app_shell.changes.waiting_2395f7', {
-                value1: interfaceCount(
-                  count,
-                  'change',
-                  shellTranslate,
-                  locale,
-                ).replace(/^\S+\s/, ''),
-              }),
+            : label,
       short:
         state === 'blocked'
           ? shellTranslate('app_shell.changes.needs_a_look_5ce96f')
           : state === 'checking'
-            ? shellTranslate('app_shell.changes.waiting_15c46d', {
-                count: count,
-              })
-            : shellTranslate('app_shell.count.waiting_short'),
+            ? waiting
+            : label,
       label:
         state === 'blocked'
           ? shellTranslate('app_shell.changes.needs_a_look_review_e3ead4', {
@@ -394,9 +394,14 @@ export function createLocalizedChanges(
       // A question open means Review leads, even for a small addition.
       applyNow: changes.applyNow && questions === 0,
       canApply: changes.canApply,
-      label: shellTranslate('app_shell.changes.waiting_2395f7', {
-        value1: plural(changes.count, 'change'),
-      }),
+      label: shellTranslate(
+        new Intl.PluralRules(locale).select(changes.count) === 'one'
+          ? 'app_shell.count.waiting_one'
+          : 'app_shell.count.waiting_other',
+        {
+          count: new Intl.NumberFormat(locale).format(changes.count),
+        },
+      ),
     };
   }
   const openQuestions = (changes: ChangesState) =>
