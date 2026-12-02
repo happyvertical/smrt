@@ -32,7 +32,7 @@ const enumBaseMessageCatalog = assembleApplicationCatalog(
 );
 
 /** Pure qualified presentation defaults join the owning inventory once. */
-export const messageCatalog = {
+const completeMessageCatalog = {
   packageName: enumBaseMessageCatalog.packageName,
   messages: [
     ...enumBaseMessageCatalog.messages,
@@ -68,3 +68,8 @@ export const messageCatalog = {
     })),
   ],
 };
+
+export const messageCatalog = assembleApplicationCatalog(
+  [completeMessageCatalog],
+  '@happyvertical/smrt-reactions',
+);
