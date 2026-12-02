@@ -34,3 +34,27 @@ test('explicit embedded stock leaves retain owners through production diamonds w
   assert.match(source,/stockPackageCatalogs as embedded0/); assert.match(source,/\.\.\.embedded0/);
   assert.doesNotMatch(source,/stock-a\/|stock-b\/|smrt-core/);
 });
+
+test('native JavaScript inventories typecheck in strict generated consumers', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { default: ts } = await import('typescript');
+  const directory = mkdtempSync(join(tmpdir(), 'smrt-native-catalog-'));
+  try {
+    const inventory = join(directory, 'catalogs.js');
+    writeFileSync(inventory, aggregationSource([], true, true));
+    writeFileSync(join(directory, 'catalog.js'), `export const messageCatalog = {
+      packageName: 'fixture', messages: [{ key: 'fixture.title', locale: 'en', template: 'Title' }]
+    };`);
+    const program = ts.createProgram([inventory], {
+      allowJs: true, checkJs: true, strict: true, noEmit: true, types: [],
+      target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    });
+    const diagnostics = ts.getPreEmitDiagnostics(program);
+    assert.deepEqual(diagnostics.map((entry) => ts.flattenDiagnosticMessageText(entry.messageText, '\n')), []);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

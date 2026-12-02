@@ -116,3 +116,21 @@ narrow Node tests and the SSR/mounted Chromium fixture pass, including enâ†’esâ†
 with both temperature branches, absent/non-numeric readings, and unchanged
 physical units. Full logs: `/tmp/static-template-units-base.log`,
 `/tmp/static-template-units-tests.log`, `/tmp/static-template-units-runtime.log`.
+
+
+## SvelteKit 3 starter contract
+
+The generated reader uses the package's existing `#lib/*` import map; server
+layout imports must use that supported map. Hook types come from
+`@sveltejs/kit/hooks`. Neither a `$lib` compatibility alias nor a relaxed
+`checkJs` setting is required. The native catalog inventory generator emits its
+parameter type as JSDoc so the generated JavaScript remains compatible with the
+starter's strict TypeScript checks. `node --test scripts/catalog-graph.test.mjs`
+compiles the actual native inventory output with `allowJs`, `checkJs`, and
+`strict`; the regression fails on the former untyped helper.
+
+Validate a public CLI-generated consumer with normal workspace tarball overrides,
+`pnpm check`, and `pnpm build` under Node 26 / pnpm 11 / SvelteKit 3. This checks
+both the supported imports and hook type in the generated application. The
+independent #5886 missing-route boundary remains applicable after compilation;
+keep the host navigation and prerender settings intact when recording it.

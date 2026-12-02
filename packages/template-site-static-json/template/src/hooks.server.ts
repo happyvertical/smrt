@@ -1,4 +1,4 @@
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { resolveSiteLocale } from './lib/i18n/catalog.js';
 import { siteLocale } from './lib/i18n/site-locale.js';
 
