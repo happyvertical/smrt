@@ -51,20 +51,35 @@ export function requireRegisteredObject(objectRef: string): void {
   }
 }
 
-/** Load the full (inherited) field map for a registered objectRef. */
+/**
+ * Load inherited fields plus a validated read-only display projection. Explicit
+ * display.references may label a text ID without changing its registered type.
+ */
 export async function getObjectFieldMap(
   objectRef: string,
 ): Promise<FieldDefinitionMap> {
   requireRegisteredObject(objectRef);
   const fields = new Map(await ObjectRegistry.getAllFields(objectRef));
-  const projection = resolveDisplayLabelProjection(
-    ObjectRegistry.getConfig(objectRef).display?.label,
-  );
+  const display = ObjectRegistry.getConfig(objectRef).display;
+  const projection = resolveDisplayLabelProjection(display?.label);
   if (!projection) return fields;
   const edge = fields.get(projection.via);
+  const references = display?.references;
+  const displayTarget =
+    references &&
+    typeof references === 'object' &&
+    !Array.isArray(references) &&
+    Object.hasOwn(references, projection.via) &&
+    typeof references[projection.via] === 'string' &&
+    references[projection.via].includes(':')
+      ? references[projection.via]
+      : undefined;
+  const isRelationship = ['foreignKey', 'crossPackageRef'].includes(
+    edge?.type ?? '',
+  );
   if (
     !edge ||
-    !['foreignKey', 'crossPackageRef'].includes(edge.type) ||
+    (!isRelationship && !(edge.type === 'text' && displayTarget)) ||
     isSensitiveField(edge) ||
     isTransientField(edge) ||
     getFieldReadPermission(edge)
@@ -80,10 +95,11 @@ export async function getObjectFieldMap(
   ) {
     throw new Error('displayLabel is reserved for the projected label.');
   }
-  const target = ObjectRegistry.resolveRelationshipTarget(
-    objectRef,
-    projection.via,
-  );
+  const target = isRelationship
+    ? ObjectRegistry.resolveRelationshipTarget(objectRef, projection.via)
+    : displayTarget && ObjectRegistry.getClassByQualifiedName(displayTarget)
+      ? displayTarget
+      : undefined;
   if (!target)
     throw new Error(
       `Unresolved display label target ${objectRef}.${projection.via}`,
