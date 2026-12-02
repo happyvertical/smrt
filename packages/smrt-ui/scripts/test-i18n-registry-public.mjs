@@ -1,27 +1,3 @@
-[WARN] Unsupported engine: wanted: {"node":">=26.0.0"} (current: {"node":"v24.19.0","pnpm":"11.25.0"})
-packages/app-cli                         | [WARN] Unsupported engine: wanted: {"node":">=26.0.0"} (current: {"node":"v24.19.0","pnpm":"11.25.0"})
-packages/app-runtime                     | [WARN] Unsupported engine: wanted: {"node":">=26.0.0"} (current: {"node":"v24.19.0","pnpm":"11.25.0"})
-packages/app-shell                       | [WARN] Unsupported engine: wanted: {"node":">=26.0.0"} (current: {"node":"v24.19.0","pnpm":"11.25.0"})
-packages/core                            | [WARN] Unsupported engine: wanted: {"node":">=26.0.0"} (current: {"node":"v24.19.0","pnpm":"11.25.0"})
-packages/smrt-dev-mcp                    | [WARN] Unsupported engine: wanted: {"node":">=26.0.0"} (current: {"node":"v24.19.0","pnpm":"11.25.0"})
-Scope: all 92 workspace projects
-✓ Lockfile passes supply-chain policies (verified 17h ago)
-Lockfile is up to date, resolution step is skipped
-Already up to date
-[WARN] Failed to create bin at /Users/will/.codex/worktrees/component-localization-shared/smrt/packages/template-sveltekit/node_modules/.bin/smrt-app. ENOENT: no such file or directory, open '/Users/will/.codex/worktrees/component-localization-shared/smrt/packages/app-cli/dist/bin/smrt-app.js'
-[WARN] Failed to create bin at /Users/will/.codex/worktrees/component-localization-shared/smrt/packages/template-sveltekit/node_modules/.bin/smrt-mcp-bridge. ENOENT: no such file or directory, open '/Users/will/.codex/worktrees/component-localization-shared/smrt/packages/app-cli/dist/bin/smrt-mcp-bridge.js'
-
-. prepare$ git rev-parse --git-dir > /dev/null 2>&1 && lefthook install --force || echo 'Skipping lefthook install (not in a git repository)'
-. prepare: │  core.hooksPath is set locally to '/Users/will/Work/happyvertical/repos/smrt/.git/hooks'
-. prepare: │  Installing hooks anyway in '/Users/will/Work/happyvertical/repos/smrt/.git/hooks'
-. prepare: sync hooks: ✔️(pre-commit, commit-msg, pre-push)
-. prepare: Done
-packages/products prepare$ node scripts/prepare.mjs
-packages/products prepare: Deferring products build; workspace build outputs older than their sources: @happyvertical/smrt-assets. Run pnpm build after installation.
-packages/products prepare: Done
-[WARN] Failed to create bin at /Users/will/.codex/worktrees/component-localization-shared/smrt/packages/template-sveltekit/node_modules/.bin/smrt-app. ENOENT: no such file or directory, open '/Users/will/.codex/worktrees/component-localization-shared/smrt/packages/template-sveltekit/node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-app.js'
-[WARN] Failed to create bin at /Users/will/.codex/worktrees/component-localization-shared/smrt/packages/template-sveltekit/node_modules/.bin/smrt-mcp-bridge. ENOENT: no such file or directory, open '/Users/will/.codex/worktrees/component-localization-shared/smrt/packages/template-sveltekit/node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.js'
-Done in 1.2s using pnpm v11.25.0
 /** Public registry-only consumer contract; run after the normal package build. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
