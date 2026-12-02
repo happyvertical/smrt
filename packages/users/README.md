@@ -746,7 +746,9 @@ provisioning and binds identities itself:
   `gmail.com`/`googlemail.com` address, or a verified address whose domain equals
   the ID token's `hd`. It also needs exactly one active person User (not a
   service principal, not retired) owning the unique global Person with that
-  address, no other identity of the same issuer already on that User, and the
+  address (the claim must be printable ASCII, checked before email
+  canonicalization; whitespace-padded or Unicode-lookalike addresses never
+  link), no other identity of the same issuer already on that User, and the
   app's `resolveProfile` (the hook `completeLink` applies, for example to admit
   guardians and not learners) to agree. It never creates an account; any refusal
   writes nothing, and a successful link records a login-audit event with

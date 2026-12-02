@@ -595,13 +595,16 @@ describe.each([
     const boundTo = async () =>
       (await identityRows()).map((row) => row.profile_id);
 
-    it('matches case and surrounding space the canonical key ignores', async () => {
-      for (const claim of ['Name@GMAIL.com', '  name@gmail.com  ']) {
-        await db.query('DELETE FROM oidc_identities');
+    it('matches case, and refuses padded or non-printable claims', async () => {
+      server.setEmail('Name@GMAIL.com');
+      const result = await signIn(build());
+      expect(result.user.id).toBe(userId);
+      expect(await identityRows()).toHaveLength(1);
+      await db.query('DELETE FROM oidc_identities');
+      audit.length = 0;
+      for (const claim of ['  name@gmail.com  ', 'name@gmail.com\t']) {
         server.setEmail(claim);
-        const result = await signIn(build());
-        expect(result.user.id).toBe(userId);
-        expect(await identityRows()).toHaveLength(1);
+        await expectRefusedWithoutWrites(build());
       }
     });
 
@@ -634,15 +637,15 @@ describe.each([
       }
     });
 
-    it('matches only by lowercase folding, which is the canonical rule', async () => {
-      // U+212A KELVIN SIGN lowercases to "k": the existing identity-email
-      // normalization treats it as the same address, so it does here too.
-      // Google only asserts addresses it issued; this documents the rule.
+    it('refuses lookalikes that case folding would merge into another key', async () => {
+      // U+212A KELVIN SIGN lowercases to "k", so the canonical key alone would
+      // map it onto kim@gmail.com. Authority linking requires printable ASCII.
       const kim = await seedPerson(db, 'kim@gmail.com');
-      const kimUser = await seedUser(db, kim, 'kim@gmail.com');
-      server.setEmail('\u212Aim@gmail.com');
-      const result = await signIn(build());
-      expect(result.user.id).toBe(kimUser);
+      await seedUser(db, kim, 'kim@gmail.com');
+      for (const claim of ['\u212Aim@gmail.com', 'kim@gmail.com\u00e9']) {
+        server.setEmail(claim);
+        await expectRefusedWithoutWrites(build());
+      }
     });
   });
 

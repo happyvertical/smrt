@@ -125,6 +125,9 @@ OIDC handlers, or identity migrations. The canonical scenario matrix is
   through the existing owner-authorized binding, so identity, email and
   profile-owner locks and the User/identity unique arbiters apply as for
   `completeLink`; any refusal leaves no row. `hd` is read from the ID token only.
-  The audit event is written after commit and never blocks sign-in. Never widen
+  The raw claim email must be printable ASCII (`/^[\x21-\x7e]+$/`) before
+  canonicalization, so lookalikes such as the Kelvin sign never fold onto
+  another account's key. The audit event is written after commit and never blocks sign-in. A failed audit write logs a warning with no
+  address or subject. Never widen
   the built-in predicate to another issuer; hosts supply their own. `'open'` is
   untouched.

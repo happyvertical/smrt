@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import { createLogger } from '@happyvertical/logger';
 import { getPackageConfig } from '@happyvertical/smrt-config';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import {
@@ -46,6 +47,8 @@ import {
   DurableLoginAuditSink,
   type LoginAuditSink,
 } from './LoginAttemptLimiter.js';
+
+const logger = createLogger({ level: 'info' });
 
 const DEFAULT_SCOPES = ['openid', 'profile', 'email'] as const;
 const DEFAULT_CLOCK_TOLERANCE_SECONDS = 15;
@@ -651,6 +654,7 @@ export class OidcLoginService {
   private readonly now: () => Date;
   private readonly authorizeProfileOwner?: OidcProfileOwnerAuthorizer;
   private readonly resolveProfile?: OidcProfileResolver;
+  private readonly existingOnly: boolean;
   /** The app's own resolver, kept raw: `completeLink` applies it too. */
   private readonly appResolveProfile?: OidcProfileResolver;
   /** Email-authority predicate for `existing-only` auto-link; null when off. */
@@ -700,6 +704,7 @@ export class OidcLoginService {
         : DEFAULT_STEP_UP_MAX_AGE_SECONDS;
     this.authorizeProfileOwner = authorizeProfileOwner;
     this.appResolveProfile = resolveProfile;
+    this.existingOnly = provisioning === 'existing-only';
     this.autoLink =
       provisioning !== 'existing-only' || emailAuthority === false
         ? null
@@ -1181,7 +1186,7 @@ export class OidcLoginService {
     // Set by the owner authorizer on the attempt that binds by email
     // authority; reset on every attempt because a conflict retries the callback.
     let linkedByEmailAuthority = false;
-    const autoLink = this.autoLinkContext();
+    const autoLink = this.autoLinkContext(claims.email);
     const authorizeProfileOwner: OidcProfileOwnerAuthorizer | undefined =
       autoLink
         ? async (context) => {
@@ -1201,7 +1206,9 @@ export class OidcLoginService {
         : this.authorizeProfileOwner;
     const result = await users.getOrCreateFromOidc(claims, this.providerName, {
       authorizeProfileOwner,
-      resolveProfile: this.resolveProfile,
+      resolveProfile: this.existingOnly
+        ? existingOnlyProfileResolver(this.appResolveProfile, autoLink)
+        : this.resolveProfile,
     });
     if (linkedByEmailAuthority) await this.recordEmailAuthorityLink(result);
 
@@ -1212,7 +1219,7 @@ export class OidcLoginService {
     };
   }
 
-  private autoLinkContext(): EmailAuthorityContext | null {
+  private autoLinkContext(rawEmail?: string): EmailAuthorityContext | null {
     if (!this.autoLink) return null;
     return {
       authority: this.autoLink,
@@ -1221,6 +1228,7 @@ export class OidcLoginService {
         providerName: this.providerName,
       },
       appResolveProfile: this.appResolveProfile,
+      ...(rawEmail !== undefined ? { rawEmail } : {}),
     };
   }
 
@@ -1246,8 +1254,14 @@ export class OidcLoginService {
           oidcIdentityId: result.oidcIdentity.id,
         },
       });
-    } catch {
-      // Audit is best effort here: the binding is already committed.
+    } catch (error) {
+      // Best effort: the binding is already committed. No address, subject or
+      // claim value goes into the message, only the error class.
+      logger.warn(
+        `OIDC email-authority link was not audited for provider "${this.providerName}" (${
+          error instanceof Error ? error.name : 'unknown error'
+        }).`,
+      );
     }
   }
 
@@ -1529,6 +1543,8 @@ interface EmailAuthorityContext {
   provider: { issuer: string; providerName: string };
   /** The app's own resolver, as `completeLink` applies it. */
   appResolveProfile?: OidcProfileResolver;
+  /** The email exactly as the provider sent it, before canonicalization. */
+  rawEmail?: string;
 }
 
 /**
@@ -1547,6 +1563,11 @@ async function findEmailAuthorityCandidate(
 ): Promise<{ profile: Profile; user: User } | null> {
   const { claims, db } = context;
   if (claims.email_verified !== true || !claims.email) return null;
+  // Printable ASCII only, checked on the claim as the provider sent it (the
+  // resolver context already carries the canonical form): no whitespace
+  // padding, and no lookalike that case folding could merge into another
+  // account's key (Kelvin sign, fullwidth forms, ...).
+  if (!/^[\x21-\x7e]+$/u.test(authority.rawEmail ?? claims.email)) return null;
   try {
     if (!authority.authority(claims, authority.provider)) return null;
   } catch {
