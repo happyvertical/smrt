@@ -35,10 +35,12 @@ import {
   DEFAULT_SESSION_TTL,
   type SessionAuthMethod,
 } from '../models/Session.js';
+import type { LoginAuditSink } from '../services/LoginAttemptLimiter.js';
 import {
   decodeOidcTransaction,
   encodeOidcTransaction,
   getUsersOidcConfig,
+  type OidcEmailAuthority,
   type OidcLinkResult,
   type OidcLinkStart,
   OidcLoginError,
@@ -279,6 +281,15 @@ export interface OidcSvelteKitOptions
    * Default `'open'` keeps the provisioning rules.
    */
   provisioning?: 'open' | 'existing-only';
+  /**
+   * With `provisioning: 'existing-only'`, link an unbound identity to the one
+   * existing account whose email the provider owns (#5849). Default
+   * `'provider-authoritative'` (Google only); `false` disables it; a function
+   * names the providers and domains this app trusts. Never creates an account.
+   */
+  emailAuthority?: 'provider-authoritative' | false | OidcEmailAuthority;
+  /** Sink for the email-authority link event; `false` disables it. */
+  audit?: LoginAuditSink | false;
   /** Redirect target after successful callback. */
   successRedirect?: OidcStringResolver<string>;
   /** Redirect target after failed callback. If omitted, failures return 401. */

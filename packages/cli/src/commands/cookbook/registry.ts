@@ -10,7 +10,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
 import { extract } from 'tar';
 
 export type FetchLike = (
@@ -233,10 +232,9 @@ export async function extractTarball(
   cwd: string,
   filter?: (path: string) => boolean,
 ): Promise<void> {
-  await new Promise<void>((done, fail) => {
-    const sink = extract({ cwd, ...(filter ? { filter } : {}) });
-    sink.on('close', () => done());
-    sink.on('error', fail);
-    Readable.from(Buffer.from(data)).pipe(sink);
+  await extract({
+    input: new Uint8Array(data),
+    cwd,
+    ...(filter ? { filter } : {}),
   });
 }
