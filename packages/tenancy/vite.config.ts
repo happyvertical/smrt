@@ -10,7 +10,6 @@ export default createPackageConfig('tenancy', {
     {
       name: 'adapters/index',
       source: 'src/adapters/index.ts',
-    },
-  ],
+    }, 'i18n/catalogs'],
   svelte: 'svelte',
 });
