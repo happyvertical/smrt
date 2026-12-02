@@ -672,6 +672,34 @@ describe.each([
     expect(audit).toHaveLength(1);
   });
 
+  it('re-checks one identity per issuer after the owner row lock', async () => {
+    // Stands in for another process committing a different subject of this
+    // issuer between the candidate check and the locked binding: the second
+    // hook call (the owner authorizer's) writes it, on the same transaction,
+    // right before the framework takes the owner lock and re-reads.
+    let calls = 0;
+    const svc = build({
+      resolveProfile: async (context: { db: DatabaseInterface }) => {
+        calls += 1;
+        if (calls === 2) {
+          await seedIdentity(
+            context.db,
+            profileId,
+            GOOGLE_OIDC_ISSUER,
+            'racing-other-subject',
+            EMAIL,
+          );
+        }
+        return undefined;
+      },
+    });
+    const before = await snapshot(db);
+    await expect(signIn(svc)).rejects.toThrow();
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(await snapshot(db)).toEqual(before);
+    expect(audit).toHaveLength(0);
+  });
+
   it('rolls everything back when the sign-in fails after the identity row', async () => {
     const guard =
       backend === 'sqlite'

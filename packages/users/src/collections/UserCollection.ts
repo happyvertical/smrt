@@ -190,6 +190,12 @@ export interface OidcProfileOwnerAuthorization {
   profile: Profile;
   /** Existing User the application authorizes as that Profile's owner. */
   user: User;
+  /**
+   * Refuse the binding when the Profile already holds an identity of this
+   * issuer with another subject. Checked again after the owner's row lock is
+   * held, so it also serializes concurrent first bindings across processes.
+   */
+  oneIdentityPerIssuer?: boolean;
 }
 
 /** Transaction-bound context supplied to the owner authorization callback. */
@@ -904,6 +910,30 @@ export class UserCollection extends SmrtCollection<User> {
         'profile_owned',
         `Authorized User ${authorizedUserId} is not the owner of Profile ${profileId}.`,
       );
+    }
+    if (authorization.oneIdentityPerIssuer) {
+      // `findProfileOwners` holds the owner's row lock (FOR UPDATE on
+      // PostgreSQL) in this transaction, so a concurrent binding of another
+      // subject either committed before this read or waits behind it. The
+      // callback's earlier check ran without that lock.
+      const held = await withSystemContext(async () =>
+        (
+          await OidcIdentityCollection.create({
+            db: this.requireProvisioningDatabase(),
+          })
+        ).findByProfile(profileId),
+      );
+      if (
+        held.some(
+          (identity) =>
+            identity.issuer === claims.iss && identity.subject !== claims.sub,
+        )
+      ) {
+        throw new OidcProvisioningError(
+          'rejected',
+          'The Profile already holds another identity of this issuer.',
+        );
+      }
     }
 
     const emailUsers = await this.findUsersByNormalizedEmail(claims.email);

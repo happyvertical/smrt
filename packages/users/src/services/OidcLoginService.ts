@@ -1161,7 +1161,7 @@ export class OidcLoginService {
               )
             )
               return null;
-            return { profile, user: owner };
+            return { profile, user: owner, oneIdentityPerIssuer: true };
           },
         },
       );
@@ -1201,7 +1201,11 @@ export class OidcLoginService {
             );
             if (!candidate) return undefined;
             linkedByEmailAuthority = true;
-            return { profile: candidate.profile, user: candidate.user };
+            return {
+              profile: candidate.profile,
+              user: candidate.user,
+              oneIdentityPerIssuer: true,
+            };
           }
         : this.authorizeProfileOwner;
     const result = await users.getOrCreateFromOidc(claims, this.providerName, {
