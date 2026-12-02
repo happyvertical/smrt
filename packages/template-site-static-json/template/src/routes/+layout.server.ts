@@ -7,6 +7,8 @@ export const trailingSlash = 'always';
 import type { LayoutServerLoad } from './$types';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { siteLocale } from '$lib/i18n/site-locale.js';
+import { resolveSiteLocale } from '$lib/i18n/catalog.js';
 import { initSiteConfig } from '../site.config';
 
 interface ForecastPeriod {
@@ -189,5 +191,7 @@ export const load: LayoutServerLoad = async () => {
   return {
     siteConfig,
     weather,
+    locale: resolveSiteLocale(siteLocale),
+    timeZone: siteConfig.location.timezone || 'UTC',
   };
 };

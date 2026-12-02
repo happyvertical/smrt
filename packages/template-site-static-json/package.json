@@ -6,10 +6,13 @@
   "main": "index.js",
   "exports": {
     ".": "./index.js",
-    "./template/*": "./template/*"
+    "./template/*": "./template/*",
+    "./i18n/catalog": "./template/src/lib/i18n/catalog.js"
   },
   "smrt": {
-    "resourceExports": ["./template/*"]
+    "resourceExports": [
+      "./template/*"
+    ]
   },
   "files": [
     "CLAUDE.md",

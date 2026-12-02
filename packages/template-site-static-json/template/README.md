@@ -57,3 +57,14 @@ Deploy the `build/` directory to any static host (S3, Netlify, Vercel, etc.).
     ├── routes/         # SvelteKit pages
     └── lib/            # Shared utilities
 ```
+
+## Interface language and dates
+
+Set `src/lib/i18n/site-locale.js` to `en` (default) or `es`. Regional tags use
+the matching base language; unsupported tags fall back to English. The static
+build uses this explicit host setting for both SSR and hydration. Article dates
+use the site's configured location timezone, with UTC fallback; language never
+selects the timezone or temperature units. Sample About/Contact pages and site
+navigation are publisher content to customize separately. The homepage shows a
+reader-facing empty state until articles exist; ingestion setup stays in the
+workflow instructions above.
