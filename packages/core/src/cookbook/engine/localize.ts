@@ -1,11 +1,19 @@
-import type { RecipeDefinition } from '@happyvertical/smrt-types';
-
-/** Presentation projection accepted by both full and compact browser catalogs. */
-export type LocalizableRecipe = Pick<
-  RecipeDefinition,
-  'id' | 'label' | 'nav' | 'models'
-> &
-  Partial<RecipeDefinition>;
+/** Open presentation projection; future slots/metadata remain transport data. */
+export interface LocalizableRecipe {
+  id: string;
+  label: string;
+  models: readonly string[];
+  nav: readonly object[];
+  group?: object;
+  section?: object;
+  surfaces?: readonly {
+    kind?: string;
+    options?: readonly { choices?: readonly object[] }[];
+  }[];
+  options?: Readonly<
+    Record<string, { fields?: Readonly<Record<string, object>> }>
+  >;
+}
 
 /**
  * Copy shipped recipe presentation for one request/locale. Never changes IDs,
