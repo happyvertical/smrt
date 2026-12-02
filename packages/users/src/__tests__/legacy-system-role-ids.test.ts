@@ -416,6 +416,26 @@ describe.each(backends)('legacy system role ids ($type)', ({ type }) => {
     );
   });
 
+  it('checks every reserved id before migrating any legacy role', async () => {
+    await buildLegacyDatabase();
+    // Only the owner is legacy; the admin's reserved id is held by an impostor.
+    await db.query('DELETE FROM role_permissions WHERE role_id = ?', ids.admin);
+    await db.query('DELETE FROM memberships WHERE role_id = ?', ids.admin);
+    await db.query('DELETE FROM roles WHERE id = ?', ids.admin);
+    await insertRole(fixedId('admin'), 'impostor', 'Impostor', false);
+    const before = await snapshot();
+    await expect(migrateLegacySystemRoleIds(db)).rejects.toMatchObject({
+      code: 'fixed_id_occupied',
+    });
+    expect(await snapshot()).toEqual(before);
+    expect(
+      await count(
+        'SELECT COUNT(*) AS count FROM roles WHERE id = ?',
+        ids.owner,
+      ),
+    ).toBe(1);
+  });
+
   it('fails closed when two legacy roles share a system slug', async () => {
     await buildLegacyDatabase();
     await db.query('DROP INDEX IF EXISTS roles_tenant_id_slug_idx');

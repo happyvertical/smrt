@@ -149,6 +149,7 @@ export async function migrateLegacySystemRoleIdsInTransaction(
 
   // Decide everything before writing anything.
   const plans: Plan[] = [];
+  let occupiedBy: string | null = null;
   for (const def of DEFAULT_ROLES) {
     const legacy = rows.filter(
       (row) =>
@@ -156,24 +157,21 @@ export async function migrateLegacySystemRoleIdsInTransaction(
         row.slug === def.slug &&
         !sameId(row.id, def.id),
     );
+    const occupant = rows.find((row) => sameId(row.id, def.id));
+    const occupantInvalid =
+      occupant &&
+      (occupant.tenant_id != null ||
+        occupant.slug !== def.slug ||
+        !truthy(occupant.is_system));
+    // Every reserved id counts, even for a slug with no legacy role: the seed
+    // that follows refuses it, and a caller that catches that refusal inside
+    // its own transaction must not also commit a partial migration.
+    if (occupantInvalid) occupiedBy ??= def.slug;
     if (legacy.length === 0) continue;
     if (legacy.length > 1) {
       refuse(
         'ambiguous_legacy_role',
         `${legacy.length} global roles share the system slug '${def.slug}'.`,
-      );
-    }
-    const occupant = rows.find((row) => sameId(row.id, def.id));
-    if (
-      occupant &&
-      (occupant.tenant_id != null ||
-        occupant.slug !== def.slug ||
-        !truthy(occupant.is_system))
-    ) {
-      refuse(
-        'fixed_id_occupied',
-        `the reserved id belongs to a role that is not the global system role.`,
-        def.slug,
       );
     }
     plans.push({
@@ -184,6 +182,13 @@ export async function migrateLegacySystemRoleIdsInTransaction(
     });
   }
   if (plans.length === 0) return result;
+  if (occupiedBy) {
+    refuse(
+      'fixed_id_occupied',
+      'the reserved id belongs to a role that is not the global system role.',
+      occupiedBy,
+    );
+  }
 
   const roleColumns = await columnTypes(tx, dialect, 'roles');
   for (const needed of ['id', 'slug', 'tenant_id', 'is_system', 'created_at']) {
