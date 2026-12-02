@@ -192,8 +192,7 @@
   separate processes; the web process does not start them automatically. A
   task worker polls `default`, `SCHEDULED_JOB_QUEUE` (`agents`, where
   `ScheduleRunner` enqueues), and `languages` (translation tasks) unless
-  `queues` is passed (#3141, #5856). The
-  worker process must import the app's compiled registration
+  `queues` is passed (#3141, #5856). Import the app's compiled registration
   (`.smrt/runtime/register.js`, #3117) first; runners resolve `objectType`
   through the registry and never load application source themselves.
 - `close()` drains in-flight readiness/session/worker initialization and
