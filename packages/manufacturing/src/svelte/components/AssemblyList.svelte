@@ -12,6 +12,7 @@
 
 import { Button, CurrencyDisplay } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import {
   type AssemblyFieldPolicy,
@@ -19,7 +20,8 @@ import {
   splitLabourMinutes,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface AssemblyListProps {
   /** Assemblies to show, in the host's order. */
@@ -81,8 +83,19 @@ function labour(minutes: number): string {
     return t(M['manufacturing.labour.not_estimated']);
   const split = splitLabourMinutes(minutes);
   return split.hours === 0
-    ? t(M['manufacturing.labour.minutes'], { minutes: split.minutes })
-    : t(M['manufacturing.labour.hours_minutes'], split);
+    ? t(M['manufacturing.labour.minutes'], {
+        minutes: displayQuantity(split.minutes),
+      })
+    : t(M['manufacturing.labour.hours_minutes'], {
+        hours: displayQuantity(split.hours),
+        minutes: displayQuantity(split.minutes),
+      });
+}
+function displayQuantity(value: number): string {
+  return formatLocalizedNumber(value, {
+    locale: i18n.locale,
+    options: { maximumFractionDigits: 6 },
+  });
 }
 </script>
 
@@ -211,7 +224,7 @@ function labour(minutes: number): string {
   }
   .smrt-assembly-list__table th,
   .smrt-assembly-list__table td {
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-assembly-list__table thead th {
@@ -220,7 +233,7 @@ function labour(minutes: number): string {
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-assembly-list__table .smrt-assembly-list__numeric {
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
   }
   .smrt-assembly-list__name {

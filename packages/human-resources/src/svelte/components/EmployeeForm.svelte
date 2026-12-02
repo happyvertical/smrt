@@ -339,7 +339,7 @@ function handleSubmit() {
   }
   .smrt-employee-form__errors ul {
     margin: 0;
-    padding-left: 1.25rem;
+    padding-inline-start: 1.25rem;
   }
   .smrt-employee-form__actions {
     display: flex;
