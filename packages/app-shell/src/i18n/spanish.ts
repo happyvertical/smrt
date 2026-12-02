@@ -967,6 +967,12 @@ export const spanishMessages = {
   'app_shell.count.change_other': '{count} cambios',
   'app_shell.count.waiting_change_one': '{count} cambio pendiente',
   'app_shell.count.waiting_change_other': '{count} cambios pendientes',
+  'app_shell.count.question_one': '{count} pregunta',
+  'app_shell.count.question_other': '{count} preguntas',
+  'app_shell.history.batch_undo_one':
+    'Este {count} cambio se deshará. Los registros añadidos o editados después se conservarán y se recuperará todo lo que los cambios apartaron.',
+  'app_shell.history.batch_undo_other':
+    'Estos {count} cambios se desharán juntos. Los registros añadidos o editados después se conservarán y se recuperará todo lo que los cambios apartaron.',
   'app_shell.count.more_column_one': '{count} columna más',
   'app_shell.count.more_column_other': '{count} columnas más',
   'app_shell.format.now': 'ahora mismo',

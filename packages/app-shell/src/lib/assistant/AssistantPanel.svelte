@@ -417,7 +417,7 @@ onDestroy(() => controller?.abort());
             <ReportResult result={shown.result} fit formatCell={reportCell} cellHref={reportCellHref} />
             {#if shown.hidden > 0 || item.report.href}
               <p class="smrt-assistant-panel__result-f">
-                {#if shown.hidden > 0}<span class="smrt-app-shell__muted">{plural(shown.hidden, shellT(ShellM["app_shell.assistant_panel.more_column"]))}</span>{/if}
+                {#if shown.hidden > 0}<span class="smrt-app-shell__muted">{plural(shown.hidden, 'more column')}</span>{/if}
                 {#if item.report.href}<a href={item.report.href}>{shellT(ShellM["app_shell.assistant_panel.open_report"])}</a>{/if}
               </p>
             {/if}

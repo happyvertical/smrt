@@ -717,3 +717,6 @@ Each request builds its own snapshot; data navigation updates the mounted contex
 and document language/direction. Date display uses an explicit UTC default;
 format helpers accept a caller-supplied locale and time zone. Domain labels,
 record values, method code and canonical persisted command grammar stay literal.
+Approval/undo status messages translate only their fixed interface fragments;
+returned human summaries remain literal. Assistant counts use canonical finite
+nouns, and batch-undo confirmation uses one complete plural-aware sentence.

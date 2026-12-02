@@ -1301,6 +1301,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} original text values',
     },
     {
+      key: 'app_shell.count.question_one',
+      locale: 'en',
+      template: '{count} question',
+    },
+    {
+      key: 'app_shell.count.question_other',
+      locale: 'en',
+      template: '{count} questions',
+    },
+    {
       key: 'app_shell.count.record_one',
       locale: 'en',
       template: '{count} record',
@@ -1759,6 +1769,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.greeting.hello_c1e302',
       locale: 'en',
       template: 'Hello, {name}.',
+    },
+    {
+      key: 'app_shell.history.batch_undo_one',
+      locale: 'en',
+      template:
+        'This {count} change will be taken back. Records you added or edited since stay as they are, and anything the changes set aside comes back.',
+    },
+    {
+      key: 'app_shell.history.batch_undo_other',
+      locale: 'en',
+      template:
+        'All {count} of these changes will be taken back together. Records you added or edited since stay as they are, and anything the changes set aside comes back.',
     },
     {
       key: 'app_shell.home.records_one',

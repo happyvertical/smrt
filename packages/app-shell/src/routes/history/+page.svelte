@@ -5,9 +5,13 @@ import { localizeStoredMessage } from '../../i18n/stored.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
-const { CHANGES_WAITING_NAME, changesApi, plural, undoBlockedNote } = $derived(
-  createLocalizedChanges(shellT, shellI18n.locale),
-);
+const {
+  CHANGES_WAITING_NAME,
+  batchUndoConfirmation,
+  changesApi,
+  plural,
+  undoBlockedNote,
+} = $derived(createLocalizedChanges(shellT, shellI18n.locale));
 const { groupHistory, historyEntries } = $derived(
   createLocalizedPublish(shellT, shellI18n.locale),
 );
@@ -102,7 +106,9 @@ async function undo() {
     }
     awaitingApproval = false;
     status = shellT(ShellM['app_shell.page.undone_08e472'], {
-      value1: out.humanSummary ?? ShellM['app_shell.page.the_selected_change'],
+      value1:
+        out.humanSummary ??
+        shellT(ShellM['app_shell.page.the_selected_change']),
     });
     await Promise.all([
       invalidate(DEPENDS.history),
@@ -219,7 +225,7 @@ async function undo() {
 >
   {#if batchUndo}
     <p>
-      {shellT(ShellM["app_shell.page.all"])} {applied?.count ?? ''} {shellT(ShellM["app_shell.page.of_these_changes_will_be_taken_back_together_records_you_added_or_edited_si"])}
+      {batchUndoConfirmation(applied?.count ?? 0)}
     </p>
   {:else}
     <p>

@@ -76,6 +76,13 @@ export function createLocalizedChanges(
   }
   const plural = (count: number, word: string): string =>
     interfaceCount(count, word, shellTranslate, locale);
+  const batchUndoConfirmation = (count: number): string =>
+    shellTranslate(
+      new Intl.PluralRules(locale).select(count) === 'one'
+        ? 'app_shell.history.batch_undo_one'
+        : 'app_shell.history.batch_undo_other',
+      { count: new Intl.NumberFormat(locale).format(count) },
+    );
   const call = <T>(path: string, method: string, body?: unknown) =>
     api<T>(`/api/shell/changes${path}`, { method, body, target: null });
   const changesApi = {
@@ -401,6 +408,7 @@ export function createLocalizedChanges(
     applySummary,
     isApplySummary,
     plural,
+    batchUndoConfirmation,
     changesApi,
     planPill,
     cardKind,

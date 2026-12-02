@@ -59,7 +59,7 @@ async function decide(id: string, summary: string, approve: boolean) {
         summary: summary,
       });
     } else {
-      status = `${approve ? ShellM['app_shell.page.approved'] : ShellM['app_shell.page.denied']}: ${summary}`;
+      status = `${shellT(approve ? ShellM['app_shell.page.approved'] : ShellM['app_shell.page.denied'])}: ${summary}`;
     }
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {

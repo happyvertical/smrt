@@ -24,6 +24,7 @@ const nouns: Record<string, string> = {
   change: 'app_shell.count.change',
   'waiting change': 'app_shell.count.waiting_change',
   'more column': 'app_shell.count.more_column',
+  question: 'app_shell.count.question',
 };
 /** Counts use CLDR categories; labels outside this finite interface vocabulary remain user text. */
 export function interfaceCount(

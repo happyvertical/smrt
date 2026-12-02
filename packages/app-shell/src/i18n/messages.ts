@@ -936,6 +936,12 @@ export const M = defineMessages({
   'app_shell.count.change_other': '{count} changes',
   'app_shell.count.waiting_change_one': '{count} waiting change',
   'app_shell.count.waiting_change_other': '{count} waiting changes',
+  'app_shell.count.question_one': '{count} question',
+  'app_shell.count.question_other': '{count} questions',
+  'app_shell.history.batch_undo_one':
+    'This {count} change will be taken back. Records you added or edited since stay as they are, and anything the changes set aside comes back.',
+  'app_shell.history.batch_undo_other':
+    'All {count} of these changes will be taken back together. Records you added or edited since stay as they are, and anything the changes set aside comes back.',
   'app_shell.count.more_column_one': '{count} more column',
   'app_shell.count.more_column_other': '{count} more columns',
   'app_shell.format.now': 'just now',
