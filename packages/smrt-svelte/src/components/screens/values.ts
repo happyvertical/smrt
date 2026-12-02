@@ -1,14 +1,16 @@
 /**
  * Pure value handling for the manifest-derived record screens (#3718):
  * draft <-> payload conversion for edit forms and display formatting for list
- * and view screens. No DOM and no i18n: components map error codes and the
- * Yes/No labels through `useI18n`.
+ * and view screens. No DOM or global locale: components supply request-local
+ * translation callbacks for finite enum hints and Yes/No labels.
  *
  * Money is integer minor units end to end. Editing shows major units, but the
  * conversion is exact string math (never `* 100` on a float), and anything
  * that is not a JavaScript-safe integer is rejected rather than rounded.
  */
+
 import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
+import { type DeriveScreenFieldsOptions, screenEnumLabel } from './fields.js';
 import type {
   ScreenDraft,
   ScreenDraftValue,
@@ -275,12 +277,17 @@ export interface FormatValueContext extends ScreenValueContext {
   /** Labels for boolean values (the component supplies localized ones). */
   yes?: string;
   no?: string;
+  translate?: DeriveScreenFieldsOptions['translate'];
+  hasMessage?: DeriveScreenFieldsOptions['hasMessage'];
 }
 
 /** A record value as display text for a list cell or a view row. */
 export function formatScreenValue(
   field: Pick<ScreenField, 'kind'> & {
-    definition?: Pick<ScreenField['definition'], 'format' | 'ui'>;
+    definition?: Pick<
+      ScreenField['definition'],
+      'format' | 'ui' | 'enum' | 'enumLabels' | 'enumLabelKeys'
+    >;
   },
   value: unknown,
   context: FormatValueContext = {},
@@ -343,6 +350,14 @@ export function formatScreenValue(
         return typeof parsed === 'string' ? parsed : JSON.stringify(parsed);
       }
       default:
+        if (
+          !format &&
+          (field.kind === 'text' || field.kind === 'select') &&
+          typeof value === 'string' &&
+          field.definition &&
+          (field.definition.enumLabels || field.definition.enumLabelKeys)
+        )
+          return screenEnumLabel(value, field.definition, context);
         return String(value);
     }
   } catch {

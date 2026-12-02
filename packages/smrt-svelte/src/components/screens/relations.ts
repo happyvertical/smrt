@@ -20,6 +20,7 @@ import {
 import { deriveFieldRoles, hasLineItemRoles } from './roles.js';
 import type {
   ScreenCollectionDefinition,
+  ScreenPolicy,
   ScreenReferenceSource,
   ScreenRelationshipDefinition,
 } from './types.js';
@@ -69,8 +70,28 @@ const FK_KINDS: ReadonlySet<ScreenRelationshipDefinition['kind']> = new Set([
 function fieldLabel(
   field: string,
   definition: ScreenCollectionDefinition,
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> & {
+    policies?: Readonly<Record<string, ScreenPolicy>>;
+  },
 ): string {
-  return humanizeLabel(field, definition.fields[field]);
+  const raw = definition.fields[field];
+  const policy = options.policies?.[definition.objectRef]?.fields[field];
+  const key = policy
+    ? Object.hasOwn(policy, 'labelKey')
+      ? policy.labelKey
+      : undefined
+    : typeof raw?.label === 'string'
+      ? undefined
+      : raw && Object.hasOwn(raw, 'labelKey')
+        ? raw.labelKey
+        : undefined;
+  if (typeof key === 'string' && options.translate && options.hasMessage?.(key))
+    return options.translate(key);
+  return typeof policy?.label === 'string'
+    ? policy.label
+    : typeof raw?.label === 'string'
+      ? raw.label
+      : humanizeLabel(field, raw);
 }
 
 /** Resolve a definition or reference source by collection key, then by model name. */
@@ -97,7 +118,9 @@ export function targetOf<
 export function deriveScreenRelations(
   definitions: Readonly<Record<string, ScreenCollectionDefinition>>,
   model: string,
-  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> & {
+    policies?: Readonly<Record<string, ScreenPolicy>>;
+  } = {},
 ): ScreenRelation[] {
   const self =
     Object.values(definitions).find((d) => d.objectRef === model) ??
@@ -120,7 +143,7 @@ export function deriveScreenRelations(
     const list: ScreenRelation[] = edges.map((edge) => {
       const label =
         edges.length > 1
-          ? `${titles.plural} (${fieldLabel(edge.field, child)})`
+          ? `${titles.plural} (${fieldLabel(edge.field, child, options)})`
           : titles.plural;
       if (edge.role === 'items' || (lineLike && edges.length === 1)) {
         return {
@@ -128,7 +151,11 @@ export function deriveScreenRelations(
           field: edge.field,
           label,
           kind: 'items',
-          columns: lineItemColumns(child, roles, { exclude: [edge.field] }),
+          columns: lineItemColumns(child, roles, {
+            ...options,
+            policy: options.policies?.[child.objectRef],
+            exclude: [edge.field],
+          }),
           sort:
             LINE_ORDER_FIELDS.find((name) => name in child.fields) ??
             'createdAt',
@@ -139,7 +166,11 @@ export function deriveScreenRelations(
         field: edge.field,
         label,
         kind: 'children',
-        columns: relatedColumns(child, roles, { exclude: [edge.field] }),
+        columns: relatedColumns(child, roles, {
+          ...options,
+          policy: options.policies?.[child.objectRef],
+          exclude: [edge.field],
+        }),
       };
     });
     if (list.length > 0) perChild.set(child.objectRef, list);
@@ -162,7 +193,7 @@ export function deriveScreenRelations(
     references.push({
       model: target.objectRef,
       field: edge.field,
-      label: fieldLabel(edge.field, self),
+      label: fieldLabel(edge.field, self, options),
       kind: 'reference',
     });
   }

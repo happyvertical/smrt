@@ -12,6 +12,7 @@ import { onDestroy } from 'svelte';
 import { M } from '../../i18n/strings.import-export.js';
 import { L } from '../../i18n/strings.localization.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
+import { screenTitles } from '../screens/fields.js';
 import { CsvParseError, parseTable } from './csv.js';
 import { downloadFile } from './download.js';
 import { buildExportFile, type ExportFormat } from './export.js';
@@ -21,6 +22,7 @@ import type { ImportExportProps } from './props.js';
 import { buildErrorReport, type IssueMessages } from './report.js';
 import { runImport } from './runner.js';
 import type {
+  ImportExportField,
   ImportIssue,
   ImportIssueCode,
   ImportRunResult,
@@ -79,9 +81,27 @@ const fields = $derived(
     ? fieldsFromCollectionDefinition(definition, { policy: policy?.fields })
     : (suppliedFields ?? []),
 );
-const collectionLabel = $derived(suppliedCollectionLabel ?? definition?.label);
 const i18n = useI18n();
 const { t } = i18n;
+const collectionLabel = $derived(
+  suppliedCollectionLabel ??
+    (definition
+      ? screenTitles(definition, { translate: t, hasMessage: i18n.hasMessage })
+          .plural
+      : undefined),
+);
+
+function displayFieldLabel(field: ImportExportField): string {
+  return field.labelKey && i18n.hasMessage(field.labelKey)
+    ? t(field.labelKey)
+    : field.label;
+}
+
+function displayFieldHelp(field: ImportExportField): string | undefined {
+  return field.helpKey && i18n.hasMessage(field.helpKey)
+    ? t(field.helpKey)
+    : field.help;
+}
 
 const canImport = $derived(mode !== 'export' && createRecord !== undefined);
 const canExport = $derived(mode !== 'import' && loadRows !== undefined);
@@ -303,7 +323,8 @@ function issueText(issue: ImportIssue): string {
 }
 
 function fieldLabel(name: string | undefined): string {
-  return (name && fieldByName.get(name)?.label) || name || '';
+  const field = name ? fieldByName.get(name) : undefined;
+  return field ? displayFieldLabel(field) : name || '';
 }
 
 // ---- export ---------------------------------------------------------------
@@ -440,10 +461,10 @@ async function startExport() {
                       >
                         <option value="">{t(M['ui.importExport.map.ignore'])}</option>
                         {#each importable as field (field.name)}
-                          <option value={field.name}>
+                          <option value={field.name} title={displayFieldHelp(field)}>
                             {field.required
-                              ? t(M['ui.importExport.map.required'], { label: field.label })
-                              : field.label}
+                              ? t(M['ui.importExport.map.required'], { label: displayFieldLabel(field) })
+                              : displayFieldLabel(field)}
                           </option>
                         {/each}
                       </Select>
@@ -628,7 +649,8 @@ async function startExport() {
           <legend>{t(M['ui.importExport.export.columns'])}</legend>
           {#each exportable as field (field.name)}
             <Checkbox
-              label={field.label}
+              label={displayFieldLabel(field)}
+              title={displayFieldHelp(field)}
               checked={selectedColumns.includes(field.name)}
               disabled={exporting}
               onchange={(event) => toggleColumn(field.name, event.currentTarget.checked)}

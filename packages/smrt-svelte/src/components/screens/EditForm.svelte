@@ -39,6 +39,7 @@ import { statusLabel } from '../overview/widgets/record-table.js';
 import {
   deriveScreenFields,
   groupScreenFields,
+  screenEnumLabel,
   screenSourceError,
   screenTitles,
 } from './fields.js';
@@ -301,7 +302,7 @@ const formError = $derived(error ?? failed);
             <option value="">{t(M['ui.screens.select_none'])}</option>
           {/if}
           {#each field.options ?? [] as option (option)}
-            <option value={option}>{statusLabel(option)}</option>
+            <option value={option}>{screenEnumLabel(option, field.definition, {translate:t,hasMessage:screenI18n.hasMessage}, statusLabel)}</option>
           {/each}
           {#if text(field.name) !== '' && !(field.options ?? []).includes(text(field.name))}
             <option value={text(field.name)}>{text(field.name)}</option>

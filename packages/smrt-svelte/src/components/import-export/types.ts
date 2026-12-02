@@ -33,6 +33,9 @@ export interface ImportExportField {
   name: string;
   /** Human label (default for header matching and `headerStyle: 'label'`). */
   label: string;
+  /** Display-only code-origin hints; CSV headers and matching use canonical label. */
+  labelKey?: string;
+  helpKey?: string;
   type: ImportExportFieldType;
   /** Required with no default: an empty or unmapped cell fails validation. */
   required: boolean;
@@ -42,6 +45,8 @@ export interface ImportExportField {
   exportable: boolean;
   /** Allowed values for `type: 'enum'` (matched case-insensitively). */
   options?: readonly string[];
+  enumLabels?: Readonly<Record<string, string>>;
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
   widget?: ImportExportWidget;
   /** Help text surfaced beside the mapping row. */
   help?: string;

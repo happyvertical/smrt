@@ -61,7 +61,8 @@ let {
   label,
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface TableRow {
   id: string;
@@ -84,7 +85,13 @@ const tableRows = $derived(
 const byKey = $derived(new Map(columns.map((c) => [c.key, c])));
 const firstKey = $derived(columns[0]?.key);
 const complete = $derived(total === null || total <= rows.length);
-const context = $derived({ currency, locale, timeZone });
+const context = $derived({
+  currency,
+  locale,
+  timeZone,
+  translate: t,
+  hasMessage: i18n.hasMessage,
+});
 
 const tableColumns = $derived(
   columns.map(

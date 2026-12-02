@@ -80,6 +80,8 @@ export interface ScreenFieldDefinition {
   role?: FieldRole | readonly FieldRole[];
   /** Allowed values; a text field with an enum edits as a select. */
   enum?: readonly string[];
+  enumLabels?: Readonly<Record<string, string>>;
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
   /** Presentation format; wins over `ui.format`. */
   format?: ScreenFieldFormat;
   /** This field is the record's display label (the `title` role). */

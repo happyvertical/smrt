@@ -103,6 +103,8 @@ const formatContext = $derived({
   locale,
   yes: t(M['ui.screens.yes']),
   no: t(M['ui.screens.no']),
+  translate: t,
+  hasMessage: screenI18n.hasMessage,
 });
 
 const displayRows = $derived<DisplayRow[]>(

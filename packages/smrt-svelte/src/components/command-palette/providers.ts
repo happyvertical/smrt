@@ -1,3 +1,7 @@
+import {
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 /**
  * Providers the shell ships with (#3713):
  *
@@ -167,6 +171,7 @@ export interface PaletteRecordSearch {
 export interface ModelProvidersOptions {
   /** Request-local translator; caller-authored labels remain literal. */
   translate?: I18nStore['t'];
+  hasMessage?: I18nStore['hasMessage'];
   /** The app manifest. */
   manifest: PaletteManifestLike;
   /**
@@ -276,7 +281,12 @@ function isSearchableField(field: PaletteManifestFieldLike | undefined) {
 export function paletteModelsFromManifest(
   options: Pick<
     ModelProvidersOptions,
-    'manifest' | 'permittedResources' | 'searchFields' | 'fieldsPerModel'
+    | 'manifest'
+    | 'permittedResources'
+    | 'searchFields'
+    | 'fieldsPerModel'
+    | 'translate'
+    | 'hasMessage'
   >,
 ): PaletteModel[] {
   const perModel = Math.max(1, options.fieldsPerModel ?? 1);
@@ -303,10 +313,20 @@ export function paletteModelsFromManifest(
       return {
         entry,
         qualifier,
-        label:
-          entry.decoratorConfig?.ui?.label ??
-          pluralizeClassName(humanize(entry.className)),
-        singular: humanize(entry.className),
+        get label() {
+          const literal = entry.decoratorConfig?.ui?.label;
+          if (typeof literal === 'string') return literal;
+          const key = modelPluralLabelMessageKey(qualifier);
+          return key && options.translate && options.hasMessage?.(key)
+            ? options.translate(key)
+            : pluralizeClassName(humanize(entry.className));
+        },
+        get singular() {
+          const key = modelLabelMessageKey(qualifier);
+          return key && options.translate && options.hasMessage?.(key)
+            ? options.translate(key)
+            : humanize(entry.className);
+        },
         collection: entry.collection ?? kebab(entry.className),
         creatable,
         searchFields: candidates.slice(0, perModel),
@@ -464,7 +484,7 @@ export function createModelProviders(
                   model: model.singular.toLowerCase(),
                 }),
               subtitle: model.label,
-              keywords: ['create', 'add', model.singular],
+              keywords: ['create', 'add', humanize(model.entry.className)],
               icon: 'add',
               kind: 'create',
               href,
@@ -477,7 +497,7 @@ export function createModelProviders(
             items.push({
               id: `list:${model.qualifier}`,
               title: options.listTitle?.(model) ?? model.label,
-              keywords: [model.singular],
+              keywords: [humanize(model.entry.className)],
               kind: 'navigation',
               href,
             });

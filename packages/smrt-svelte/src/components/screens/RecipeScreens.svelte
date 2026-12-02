@@ -127,6 +127,14 @@ const relations = $derived(
     ? deriveScreenRelations(definitions, definition.objectRef, {
         translate: t,
         hasMessage: screenI18n.hasMessage,
+        policies: Object.fromEntries(
+          Object.values(definitions).flatMap((definition) => {
+            const policy =
+              cookbookContext?.fieldPolicy?.(definition) ??
+              cookbookContext?.fieldPolicies?.[definition.objectRef];
+            return policy ? [[definition.objectRef, policy]] : [];
+          }),
+        ),
       })
     : [],
 );

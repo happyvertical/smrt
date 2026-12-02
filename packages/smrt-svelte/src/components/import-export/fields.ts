@@ -14,6 +14,8 @@ export interface ImportExportFieldPolicy {
   visibility?: 'basic' | 'advanced' | 'hidden';
   label?: string | null;
   help?: string | null;
+  labelKey?: string | null;
+  helpKey?: string | null;
   order?: number | null;
   /** An org-locked field keeps its resolved default and is never overwritten by import. */
   locked?: boolean;
@@ -113,13 +115,37 @@ export function fieldsFromCollectionDefinition(
       (p?.hasDefault === true ||
         (p?.hasDefault === undefined && def.default !== undefined));
     const defaultValue = p?.hasDefault === true ? p.defaultValue : def.default;
+    const labelKey = p
+      ? Object.hasOwn(p, 'labelKey')
+        ? p.labelKey
+        : undefined
+      : Object.hasOwn(def, 'labelKey')
+        ? def.labelKey
+        : undefined;
+    const helpKey = p
+      ? Object.hasOwn(p, 'helpKey')
+        ? p.helpKey
+        : undefined
+      : Object.hasOwn(def, 'descriptionKey')
+        ? def.descriptionKey
+        : undefined;
     const required =
       p?.required ?? (def.required === true && def.nullable !== true);
 
     entries.push({
       field: {
         name,
-        label: p?.label || humanizeFieldName(name),
+        label:
+          typeof p?.label === 'string'
+            ? p.label
+            : typeof def.label === 'string'
+              ? def.label
+              : humanizeFieldName(name),
+        ...((p !== undefined || typeof def.label !== 'string') &&
+        typeof labelKey === 'string'
+          ? { labelKey }
+          : {}),
+        ...(typeof helpKey === 'string' ? { helpKey } : {}),
         type: enumValues ? 'enum' : TYPE_MAP[def.type],
         required: required && !hasDefault,
         importable:
@@ -129,7 +155,13 @@ export function fieldsFromCollectionDefinition(
           def.readonly !== true &&
           p?.readOnly !== true,
         exportable: !tenant && !hidden,
-        ...(enumValues ? { options: enumValues } : {}),
+        ...(enumValues
+          ? {
+              options: enumValues,
+            }
+          : {}),
+        ...(def.enumLabels ? { enumLabels: def.enumLabels } : {}),
+        ...(def.enumLabelKeys ? { enumLabelKeys: def.enumLabelKeys } : {}),
         ...(def.ui?.widget ? { widget: def.ui.widget } : {}),
         ...((p?.help ?? def.description)
           ? { help: (p?.help ?? def.description) as string }

@@ -4077,6 +4077,106 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Select a setting to edit.',
     },
     {
+      key: 'ui.shell_icon.archive',
+      locale: 'en',
+      template: 'archive',
+    },
+    {
+      key: 'ui.shell_icon.bank',
+      locale: 'en',
+      template: 'bank',
+    },
+    {
+      key: 'ui.shell_icon.book',
+      locale: 'en',
+      template: 'book',
+    },
+    {
+      key: 'ui.shell_icon.briefcase',
+      locale: 'en',
+      template: 'briefcase',
+    },
+    {
+      key: 'ui.shell_icon.calendar',
+      locale: 'en',
+      template: 'calendar',
+    },
+    {
+      key: 'ui.shell_icon.credit_card',
+      locale: 'en',
+      template: 'credit card',
+    },
+    {
+      key: 'ui.shell_icon.file_text',
+      locale: 'en',
+      template: 'file text',
+    },
+    {
+      key: 'ui.shell_icon.folder',
+      locale: 'en',
+      template: 'folder',
+    },
+    {
+      key: 'ui.shell_icon.home',
+      locale: 'en',
+      template: 'home',
+    },
+    {
+      key: 'ui.shell_icon.layers',
+      locale: 'en',
+      template: 'layers',
+    },
+    {
+      key: 'ui.shell_icon.package',
+      locale: 'en',
+      template: 'package',
+    },
+    {
+      key: 'ui.shell_icon.receipt',
+      locale: 'en',
+      template: 'receipt',
+    },
+    {
+      key: 'ui.shell_icon.repeat',
+      locale: 'en',
+      template: 'repeat',
+    },
+    {
+      key: 'ui.shell_icon.school',
+      locale: 'en',
+      template: 'school',
+    },
+    {
+      key: 'ui.shell_icon.settings',
+      locale: 'en',
+      template: 'settings',
+    },
+    {
+      key: 'ui.shell_icon.shopping_bag',
+      locale: 'en',
+      template: 'shopping bag',
+    },
+    {
+      key: 'ui.shell_icon.tag',
+      locale: 'en',
+      template: 'tag',
+    },
+    {
+      key: 'ui.shell_icon.truck',
+      locale: 'en',
+      template: 'truck',
+    },
+    {
+      key: 'ui.shell_icon.users',
+      locale: 'en',
+      template: 'users',
+    },
+    {
+      key: 'ui.shell_icon.wrench',
+      locale: 'en',
+      template: 'wrench',
+    },
+    {
       key: 'ui.shell_layout_editor.delete',
       locale: 'en',
       template: 'Delete',

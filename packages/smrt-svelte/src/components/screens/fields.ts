@@ -136,6 +136,37 @@ export function screenTitles(
   };
 }
 
+/** Only an actual owning enum member may use its supplied presentation hint. */
+export function screenEnumLabel(
+  value: string,
+  field: Pick<ScreenFieldDefinition, 'enum' | 'enumLabels' | 'enumLabelKeys'>,
+  options: Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
+  fallback: (value: string) => string = (value) => value,
+): string {
+  if (!field.enum && !field.enumLabels && !field.enumLabelKeys)
+    return fallback(value);
+  const member = field.enum
+    ? field.enum.includes(value)
+    : (field.enumLabels && Object.hasOwn(field.enumLabels, value)) ||
+      (field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value));
+  if (!member) return value;
+  if (
+    field.enumLabels &&
+    Object.hasOwn(field.enumLabels, value) &&
+    typeof field.enumLabels[value] === 'string'
+  )
+    return field.enumLabels[value];
+  const key =
+    field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value)
+      ? field.enumLabelKeys[value]
+      : undefined;
+  return typeof key === 'string' &&
+    options.translate &&
+    options.hasMessage?.(key)
+    ? options.translate(key)
+    : fallback(value);
+}
+
 /**
  * Which control renders a field, from its wire type, its `enum`, its widget
  * hint and its roles (`deriveFieldRoles`): a text field with an `enum` is a

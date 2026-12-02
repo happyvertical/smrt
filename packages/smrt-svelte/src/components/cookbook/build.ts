@@ -8,7 +8,10 @@
  * `overviews/*`) with the planner-only pieces left out: option and help pages,
  * the package browser and the sample data source.
  */
-import { modelLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
+import {
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 import type { Cookbook, RecipeWidgetSurface } from '@happyvertical/smrt-types';
 import {
   defineOverview,
@@ -132,6 +135,19 @@ export function buildCookbookShell(
   const entryPath = options.entryPath ?? defaultEntryPath;
   const sectionPath = options.sectionPath ?? defaultSectionPath;
   const models = new Map(catalog.models.map((m) => [m.id, m]));
+  const modelCaption = (model: CookbookModelInfo, plural = false) => {
+    const key = plural
+      ? modelPluralLabelMessageKey(model.id)
+      : modelLabelMessageKey(model.id);
+    return model.labelKey === modelLabelMessageKey(model.id) &&
+      key &&
+      options.translate &&
+      options.hasMessage?.(key)
+      ? options.translate(key)
+      : plural
+        ? pluralize(humanize(model.name))
+        : humanize(model.name);
+  };
   const recipes = selectRecipes(options, issues);
 
   const entries = new Map<string, CookbookEntry>();
@@ -165,12 +181,12 @@ export function buildCookbookShell(
         cookbook.layout?.items?.[id]?.icon ?? spec.icon ?? DEFAULT_ENTRY_ICON,
       description: entryDescription(
         spec.description,
-        {
-          ...spec.model,
-          name: cookbook.layout?.items?.[id]?.label ?? spec.noun ?? spec.label,
-        },
+        spec.model,
         options.translate,
         options.hasMessage,
+        cookbook.layout?.items?.[id]?.label ??
+          spec.noun ??
+          (recipe ? spec.label : undefined),
       ),
       model: spec.model,
       path,
@@ -277,7 +293,7 @@ export function buildCookbookShell(
       options.hasMessage?.(model.labelKey)
         ? (options.translate?.(model.labelKey) ?? canonicalLabel)
         : canonicalLabel;
-    const entry = addEntry(null, { model, label });
+    const entry = addEntry(null, { model, label, noun: modelCaption(model) });
     if (entry) featureItems.push(entry);
   }
   if (featureItems.length > 0) {
@@ -319,8 +335,21 @@ export function buildCookbookShell(
         lead: lead
           ? {
               id: lead.id,
-              name: leadEntry?.label ?? humanize(lead.name),
-              plural: leadEntry?.label ?? pluralize(humanize(lead.name)),
+              name:
+                cookbook.layout?.items?.[leadEntry?.id ?? '']?.singularLabel ??
+                leadEntry?.noun ??
+                (leadEntry?.recipeId ? leadEntry.label : modelCaption(lead)),
+              plural:
+                leadEntry &&
+                (leadEntry.recipeId ||
+                  typeof cookbook.layout?.items?.[leadEntry.id]?.label ===
+                    'string')
+                  ? leadEntry.label
+                  : options.hasMessage?.(
+                        modelPluralLabelMessageKey(lead.id) ?? '',
+                      ) && lead.labelKey === modelLabelMessageKey(lead.id)
+                    ? modelCaption(lead, true)
+                    : (leadEntry?.label ?? modelCaption(lead, true)),
             }
           : undefined,
         dataWidgets: options.dataWidgets === true,
@@ -406,8 +435,9 @@ export function cookbookScreenDefinition(
   definition: ScreenCollectionDefinition,
   entryId?: string,
   translate?: (key: string, variables?: Record<string, unknown>) => string,
+  hasMessage?: (key: string) => boolean,
 ): ScreenCollectionDefinition {
-  if (definition.label) return definition;
+  if (typeof definition.label === 'string') return definition;
   const entry = entryId
     ? shell.entries.get(entryId)
     : [...shell.entries.values()].find(
@@ -421,6 +451,48 @@ export function cookbookScreenDefinition(
       !definition.replacedQualifiedNames?.includes(entry.model.id))
   )
     return definition;
+  if (translate && hasMessage) {
+    const owningKey = modelLabelMessageKey(entry.model.id);
+    const caption = (plural = false) => {
+      const key = plural
+        ? modelPluralLabelMessageKey(entry.model.id)
+        : owningKey;
+      return entry.model.labelKey === owningKey && key && hasMessage(key)
+        ? translate(key)
+        : plural
+          ? pluralize(humanize(entry.model.name))
+          : humanize(entry.model.name);
+    };
+    const pluralKey = modelPluralLabelMessageKey(entry.model.id);
+    const known =
+      entry.model.labelKey === owningKey &&
+      owningKey &&
+      (hasMessage(owningKey) || (pluralKey && hasMessage(pluralKey)));
+    const override = shell.layout?.items?.[entry.id];
+    const singular =
+      typeof override?.singularLabel === 'string'
+        ? override.singularLabel
+        : typeof override?.label === 'string'
+          ? singularScreenLabel(override.label)
+          : (entry.noun ??
+            (known || entry.recipeId
+              ? caption()
+              : singularScreenLabel(entry.label)));
+    return {
+      ...definition,
+      fields: definition.fields,
+      label:
+        typeof override?.label === 'string'
+          ? override.label
+          : entry.recipeId || !known
+            ? entry.label
+            : caption(true),
+      singularLabel:
+        typeof definition.singularLabel === 'string'
+          ? definition.singularLabel
+          : singular,
+    };
+  }
   const singular =
     shell.layout?.items?.[entry.id]?.singularLabel ??
     (shell.layout?.items?.[entry.id]?.label
