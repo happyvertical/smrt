@@ -1141,6 +1141,12 @@ describe('buildWebFieldDefinitions', () => {
               labelKey: 'app.runtime.label',
             },
           },
+          cleared: {
+            type: 'text',
+            labelKey: null,
+            descriptionKey: null,
+            _meta: { labelKey: 'parent.label', descriptionKey: 'parent.help' },
+          },
           secret: {
             type: 'text',
             sensitive: true,
@@ -1158,6 +1164,10 @@ describe('buildWebFieldDefinitions', () => {
       description: 'Runtime help',
       descriptionKey: 'app.runtime.help',
       labelKey: 'app.runtime.label',
+    });
+    expect(fields.cleared).toMatchObject({
+      labelKey: null,
+      descriptionKey: null,
     });
     expect(fields).not.toHaveProperty('secret');
   });

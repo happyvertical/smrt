@@ -254,8 +254,8 @@ export interface SmrtWebFieldDefinition {
   default?: unknown;
   /** Developer-authored `@field({ description })` (#2046) — end-user help seed. */
   description?: string;
-  descriptionKey?: string;
-  labelKey?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   /** Static `@field({ ui })` hints (#2046). */
   ui?: SmrtWebFieldUIHints;
 }

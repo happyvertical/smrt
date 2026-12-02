@@ -368,8 +368,8 @@ export interface WebFieldDefinition {
    */
   description?: string;
   /** Code-owned interface keys; policy overrides remain supplied content. */
-  descriptionKey?: string;
-  labelKey?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   /** Static `@field({ ui })` hints (#2046) — the field-policy rail seed. */
   ui?: FieldUIHints;
 }
@@ -1317,7 +1317,8 @@ function readFieldPresentationKeys(
   const result: Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey'> = {};
   for (const key of ['descriptionKey', 'labelKey'] as const) {
     const value = field[key] !== undefined ? field[key] : field._meta?.[key];
-    if (typeof value === 'string' && value.trim()) result[key] = value;
+    if (value === null || (typeof value === 'string' && value.trim()))
+      result[key] = value;
   }
   return result;
 }
