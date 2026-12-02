@@ -262,6 +262,12 @@ Spanish. Standalone components fall back to registered English. Regenerate the
 English snapshot with `node scripts/generate-message-catalogs.mjs languages`
 after changing `src/svelte/messages.ts`.
 
+Manual wording and AI results use the shared catalog placeholder validator.
+Reordering and repeating names are allowed; the exact set of renderer-recognized
+names (including hyphens, dots and spaces) must match the source. Review also
+checks this contract before approving older generated wording. Reset remains
+available to remove invalid overrides.
+
 ### Scoped AI fill
 
 Import `LanguageFillCoordinator` from `@happyvertical/smrt-languages/jobs` on

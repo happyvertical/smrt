@@ -3,6 +3,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LanguageOverrideCollection } from './collections/LanguageOverrideCollection.js';
 import { LanguageSettingsService } from './language-settings.js';
+import { renderTemplate } from './utils.js';
 import './models/LanguagePreferences.js';
 import { defineLanguageString } from './language-registry.js';
 import { resolveLanguageString } from './language-resolver.js';
@@ -189,6 +190,82 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
       await expect(a.list({ locale: 'bad locale' })).rejects.toThrow();
       await a.resetPreferences();
       expect((await a.getPreferences()).defaultLocale).toBe('es');
+    });
+    it('uses renderer-compatible exact name sets for manual wording, review and reset', async () => {
+      await setup();
+      const source = 'Hello {name} {first-name} {user.id} {display name}';
+      const translated =
+        'Hola {display name} {name} {first-name} {name} {user.id}';
+      const definitions = [
+        {
+          packageName: 'test',
+          messages: [{ key: 'test.names', locale: 'en', template: source }],
+        },
+      ];
+      for (const scope of scopes) {
+        const svc = await service(scope, true, definitions);
+        expect(await svc.preview('test.names', 'es', translated)).toEqual({
+          template: translated,
+        });
+        await svc.saveOverride('test.names', 'es', translated);
+        expect(
+          (await svc.list({ locale: 'es' })).rows[0].overrideTemplate,
+        ).toBe(translated);
+        expect(
+          renderTemplate(translated, {
+            name: 'A',
+            'first-name': 'B',
+            'user.id': 'C',
+            'display name': 'D',
+          }),
+        ).toBe('Hola D A B A C');
+        for (const invalid of [
+          `${translated} {extra-name}`,
+          translated.replace('{first-name}', ''),
+          translated.replaceAll('{name}', ''),
+        ]) {
+          await expect(
+            svc.preview('test.names', 'es', invalid),
+          ).rejects.toThrow('placeholders');
+          await expect(
+            svc.saveOverride('test.names', 'es', invalid),
+          ).rejects.toThrow('placeholders');
+          expect(
+            (await svc.list({ locale: 'es' })).rows[0].overrideTemplate,
+          ).toBe(translated);
+        }
+        await svc.resetOverride('test.names', 'es');
+        const collection = await LanguageOverrideCollection.create({ db });
+        await collection.create({
+          key: 'test.names',
+          locale: 'es',
+          tenantId: scope.type === 'tenant' ? scope.tenantId : null,
+          template: translated,
+          auto_generated: true,
+        });
+        await svc.reviewOverride('test.names', 'es', 'verified-reviewer');
+        expect((await svc.list({ locale: 'es' })).rows[0].pendingReview).toBe(
+          false,
+        );
+        await svc.resetOverride('test.names', 'es');
+        await collection.create({
+          key: 'test.names',
+          locale: 'es',
+          tenantId: scope.type === 'tenant' ? scope.tenantId : null,
+          template: `${translated} {extra-name}`,
+          auto_generated: true,
+        });
+        await expect(
+          svc.reviewOverride('test.names', 'es', 'verified-reviewer'),
+        ).rejects.toThrow('placeholders');
+        expect((await svc.list({ locale: 'es' })).rows[0].pendingReview).toBe(
+          true,
+        );
+        await svc.resetOverride('test.names', 'es');
+        expect(
+          (await svc.list({ locale: 'es' })).rows[0].overrideTemplate,
+        ).toBeNull();
+      }
     });
     it('enforces actor × ownership × active context for every management operation', async () => {
       await setup();

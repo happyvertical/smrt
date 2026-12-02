@@ -9,6 +9,7 @@ import {
 import { FeatureResolver } from '@happyvertical/smrt-features';
 import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
 import { definePrompt, resolvePrompt } from '@happyvertical/smrt-prompts';
+import { validateMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog';
 import { invalidateLanguageCache } from '../cache.js';
 import { LanguageOverrideCollection } from '../collections/LanguageOverrideCollection.js';
 import { buildTenantGlossary } from '../glossary.js';
@@ -291,7 +292,7 @@ export class LanguageTranslationTask extends SmrtObject {
       );
     }
 
-    if (!samePlaceholders(args.sourceTemplate, translated)) {
+    if (!validateMessagePlaceholders(args.sourceTemplate, translated)) {
       throw new Error('Translation placeholders do not match the source');
     }
 
@@ -583,10 +584,4 @@ function translationScope(args: TranslationJobPayload): LanguageMutationScope {
     );
   }
   return scope;
-}
-
-function samePlaceholders(source: string, translated: string): boolean {
-  const names = (value: string) =>
-    [...value.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1].trim()).sort();
-  return JSON.stringify(names(source)) === JSON.stringify(names(translated));
 }

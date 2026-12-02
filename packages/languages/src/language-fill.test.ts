@@ -318,6 +318,57 @@ for (const dialect of ['sqlite', 'duckdb', 'pglite'] as const) {
       expect(mocks.glossary).not.toContain('A secret');
       expect(mocks.glossary).not.toContain('B secret');
     });
+    it('accepts repeated renderer names and rejects added or missing recognized names before AI writeback', async () => {
+      const worker = await task();
+      const cases = [
+        ['Hello {name}', 'Hola {name} {name}', true],
+        ['Hello {name} {name}', 'Hola {name}', true],
+        [
+          'Hello {first-name} {user.id}',
+          'Hola {user.id} {first-name} {first-name}',
+          true,
+        ],
+        ['Hello {name}', 'Hola {name} {extra-name}', false],
+        ['Hello {name} {first-name}', 'Hola {name}', false],
+        ['Hello {name}', 'Hola {different-name}', false],
+      ] as const;
+      for (const scope of [app, tenant]) {
+        for (const [index, [source, translated, valid]] of cases.entries()) {
+          const key = `test.placeholder.${scope.type}.${index}`;
+          const args: TranslationJobPayload = {
+            ...(await payload(scope)),
+            key,
+            sourceTemplate: source,
+            sourceHash: computeSourceHash(source),
+            expectedRevision: await captureLanguageRevision(
+              { db },
+              scope,
+              key,
+              'es',
+            ),
+            expectedAppRevision:
+              scope.type === 'tenant'
+                ? await captureLanguageRevision({ db }, app, key, 'es')
+                : undefined,
+          };
+          mocks.message.mockResolvedValueOnce(
+            JSON.stringify({ translation: translated }),
+          );
+          if (valid)
+            expect(await worker.execute(args)).toEqual({
+              template: translated,
+            });
+          else
+            await expect(worker.execute(args)).rejects.toThrow('placeholders');
+          const collection = await LanguageOverrideCollection.create({ db });
+          const stored =
+            scope.type === 'tenant'
+              ? await collection.getTenantOverride(key, 'es', scope.tenantId)
+              : await collection.getAppOverride(key, 'es');
+          expect(stored?.template ?? null).toBe(valid ? translated : null);
+        }
+      }
+    });
     it('rejects mismatched scopes, placeholders and provider failure without partial writes', async () => {
       const worker = await task();
       const args = await payload();

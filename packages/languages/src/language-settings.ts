@@ -3,6 +3,7 @@ import {
   type SmrtClassOptions,
   SmrtCollection,
 } from '@happyvertical/smrt-core';
+import { validateMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog';
 import { LanguageOverrideCollection } from './collections/LanguageOverrideCollection.js';
 import { LanguageSettingsAuthorizationError } from './language-authorization.js';
 import { withLanguageMutation } from './language-mutations.js';
@@ -42,22 +43,15 @@ function preferences(
     throw new Error('Default locale must be enabled');
   return { defaultLocale, enabledLocales };
 }
-/** Placeholder names must be preserved exactly, including plural/select variables. */
+/** Reuse the catalog/renderer exact-name-set contract, allowing repetition. */
 export function validateLanguagePlaceholders(
   source: string,
   template: string,
 ): void {
-  const names = (text: string) =>
-    [
-      ...new Set(
-        [...text.matchAll(/\{([a-zA-Z_][\w]*)(?:\}|\s*,)/g)].map(
-          (match) => match[1],
-        ),
-      ),
-    ]
-      .sort()
-      .join(',');
-  if (typeof template !== 'string' || names(source) !== names(template))
+  if (
+    typeof template !== 'string' ||
+    !validateMessagePlaceholders(source, template)
+  )
     throw new Error('Translation placeholders must match the source');
 }
 export interface LanguageSettingsServiceOptions {
@@ -428,6 +422,7 @@ export class LanguageSettingsService {
         const row = await scoped.selected(key, lang);
         if (!row || !row.auto_generated)
           throw new Error('No generated override in selected scope');
+        validateLanguagePlaceholders(this.source(key), row.template);
         await row.approve(reviewerId);
       },
     );
