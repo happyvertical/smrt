@@ -1,5 +1,15 @@
 # @happyvertical/smrt-human-resources
 
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-tenancy@0.74.7
+  - @happyvertical/smrt-ui@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
 ## 0.74.6
 
 ### Patch Changes

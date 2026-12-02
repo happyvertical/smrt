@@ -1,5 +1,13 @@
 # @happyvertical/smrt-ads
 
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-tenancy@0.74.7
+
 ## 0.74.6
 
 ### Patch Changes
