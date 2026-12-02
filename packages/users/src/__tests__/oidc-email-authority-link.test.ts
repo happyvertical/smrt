@@ -4,6 +4,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import {
+  ensureSystemTables,
+  migratePostgresSystemTimestamps,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import {
   normalizeIdentityEmail,
@@ -110,10 +114,62 @@ async function snapshot(db: DatabaseInterface) {
   return out;
 }
 
-describe('OIDC email-authority link under existing-only (#5849)', () => {
+const AUDIT_TABLE_DDL = `CREATE TABLE IF NOT EXISTS "users_login_audit_events" (
+  "id" TEXT PRIMARY KEY NOT NULL,
+  "slug" TEXT NOT NULL,
+  "context" TEXT NOT NULL DEFAULT '',
+  "created_at" TIMESTAMP NOT NULL DEFAULT current_timestamp,
+  "updated_at" TIMESTAMP NOT NULL DEFAULT current_timestamp,
+  "_sync_origin_device_id" TEXT,
+  "_sync_revision" BIGINT,
+  "kind" TEXT,
+  "outcome" TEXT,
+  "subject_key_hash" TEXT,
+  "source_key_hash" TEXT,
+  "retry_after_seconds" INTEGER,
+  "occurred_at" TIMESTAMP,
+  "metadata" TEXT DEFAULT '{}'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "users_login_audit_events_slug_context_idx" ON "users_login_audit_events" ("slug", "context")`;
+
+type Backend = 'sqlite' | 'pglite';
+
+async function openBackend(
+  backend: Backend,
+): Promise<{ db: DatabaseInterface; cleanup: () => Promise<void> }> {
+  if (backend === 'sqlite') {
+    const isolated = await createIsolatedTestDb({
+      schema: OIDC_USERS_TEST_SCHEMA,
+    });
+    await prepareOidcEmailKeyBackfills(isolated.db);
+    return { db: isolated.db, cleanup: isolated.cleanup };
+  }
+  // Postgres semantics (real MVCC, row locks, transactions) in process.
+  const { getDatabase, syncSchema } = await import('@happyvertical/sql');
+  const pg = (await getDatabase({
+    type: 'pglite',
+    cache: false,
+  } as never)) as unknown as DatabaseInterface & {
+    close?: () => Promise<void>;
+  };
+  await syncSchema({ db: pg as never, schema: OIDC_USERS_TEST_SCHEMA });
+  await migratePostgresSystemTimestamps(pg as never, {
+    legacyTimezone: 'UTC',
+  });
+  await pg.query(
+    'CREATE UNIQUE INDEX profile_types_slug_context_meta_type_global_idx ON profile_types (slug, context, _meta_type)',
+  );
+  await ensureSystemTables(pg as never);
+  await prepareOidcEmailKeyBackfills(pg);
+  return { db: pg, cleanup: async () => void (await pg.close?.()) };
+}
+
+describe.each([
+  'sqlite',
+  'pglite',
+] as const)('OIDC email-authority link under existing-only (#5849) on %s', (backend) => {
   const cleanup: Array<() => Promise<void>> = [];
   let server: OidcTestServer;
-  let isolated: IsolatedTestDbResult;
   let db: DatabaseInterface;
   let audit: LoginAuditEntry[];
   let profileId: string;
@@ -180,10 +236,11 @@ describe('OIDC email-authority link under existing-only (#5849)', () => {
     audit = [];
     server = await startOidcServer({ issuerClaim: GOOGLE_OIDC_ISSUER });
     cleanup.push(server.close);
-    isolated = await createIsolatedTestDb({ schema: OIDC_USERS_TEST_SCHEMA });
-    await prepareOidcEmailKeyBackfills(isolated.db);
-    cleanup.push(isolated.cleanup);
-    db = isolated.db;
+    const opened = await openBackend(backend);
+    cleanup.push(opened.cleanup);
+    db = opened.db;
+    for (const statement of AUDIT_TABLE_DDL.split(';\n'))
+      await db.query(statement);
     server.setSubject(GOOGLE_SUB);
     server.setEmail(EMAIL);
     profileId = await seedPerson(db, EMAIL);
@@ -294,6 +351,11 @@ describe('OIDC email-authority link under existing-only (#5849)', () => {
 
   it('refuses when two Users own the Profile', async () => {
     await db.query('DROP INDEX IF EXISTS "users_profile_id_idx"');
+    if (backend === 'pglite') {
+      await db.query(
+        'ALTER TABLE users DROP CONSTRAINT IF EXISTS users_profile_id_key',
+      );
+    }
     await db.query(
       `INSERT INTO users (id, slug, context, profile_id, email, email_key, status)
        VALUES (?, ?, '', ?, ?, NULL, 'active')`,
@@ -323,7 +385,8 @@ describe('OIDC email-authority link under existing-only (#5849)', () => {
 
   it('refuses a tenant-scoped Person', async () => {
     await db.query(
-      `UPDATE profiles SET tenant_id = 'tenant-1' WHERE id = ?`,
+      `UPDATE profiles SET tenant_id = ? WHERE id = ?`,
+      randomUUID(),
       profileId,
     );
     await expectRefusedWithoutWrites(build());
@@ -459,6 +522,220 @@ describe('OIDC email-authority link under existing-only (#5849)', () => {
     expect((await signIn(build({ emailAuthority: false }))).user.id).toBe(
       userId,
     );
+    expect(await identityRows()).toHaveLength(1);
+  });
+
+  /** Replace the Google-claiming server (the builders read `server`). */
+  const useServer = async (options: Parameters<typeof startOidcServer>[0]) => {
+    server = await startOidcServer({
+      issuerClaim: GOOGLE_OIDC_ISSUER,
+      ...options,
+    });
+    cleanup.push(server.close);
+    server.setSubject(GOOGLE_SUB);
+  };
+
+  describe('hosted domain comes from the ID token only', () => {
+    const WORKSPACE = 'teacher@school.example.org';
+    beforeEach(async () => {
+      const workspaceProfile = await seedPerson(db, WORKSPACE);
+      await seedUser(db, workspaceProfile, WORKSPACE);
+    });
+
+    it('refuses an hd that only userinfo supplies, even when it matches', async () => {
+      await useServer({
+        includeEmailInIdToken: false,
+        userInfoHostedDomain: 'school.example.org',
+      });
+      server.setEmail(WORKSPACE);
+      await expectRefusedWithoutWrites(build());
+    });
+
+    it('refuses an ID token without hd while userinfo has one', async () => {
+      await useServer({
+        includeEmailInIdToken: false,
+        userInfoHostedDomain: 'school.example.org',
+      });
+      server.setEmail(WORKSPACE);
+      server.setHostedDomain(undefined);
+      await expectRefusedWithoutWrites(build());
+    });
+
+    it('refuses an ID token hd that differs from the address domain', async () => {
+      server.setEmail(WORKSPACE);
+      server.setHostedDomain('other.example.org');
+      await expectRefusedWithoutWrites(build());
+    });
+
+    it('still honours the ID token hd when the email came from userinfo', async () => {
+      await useServer({
+        includeEmailInIdToken: false,
+        userInfoHostedDomain: 'evil.example.org',
+      });
+      server.setEmail(WORKSPACE);
+      server.setHostedDomain('school.example.org');
+      const result = await signIn(build());
+      expect(result.user.email).toBe(WORKSPACE);
+      expect(await identityRows()).toHaveLength(1);
+    });
+  });
+
+  describe('email canonicalization', () => {
+    let other: string;
+    beforeEach(async () => {
+      // A neighbouring account whose address a trick must never reach.
+      const plusProfile = await seedPerson(db, 'name+x@gmail.com');
+      other = await seedUser(db, plusProfile, 'name+x@gmail.com');
+      const dotted = await seedPerson(db, 'n.ame@gmail.com');
+      await seedUser(db, dotted, 'n.ame@gmail.com');
+      const base = await seedPerson(db, 'name@gmail.com');
+      userId = await seedUser(db, base, 'name@gmail.com');
+    });
+
+    const boundTo = async () =>
+      (await identityRows()).map((row) => row.profile_id);
+
+    it('matches case and surrounding space the canonical key ignores', async () => {
+      for (const claim of ['Name@GMAIL.com', '  name@gmail.com  ']) {
+        await db.query('DELETE FROM oidc_identities');
+        server.setEmail(claim);
+        const result = await signIn(build());
+        expect(result.user.id).toBe(userId);
+        expect(await identityRows()).toHaveLength(1);
+      }
+    });
+
+    it('treats plus-addresses and dots as different accounts, never folding them', async () => {
+      server.setEmail('name+x@gmail.com');
+      const plus = await signIn(build());
+      expect(plus.user.id).toBe(other);
+      expect(plus.user.id).not.toBe(userId);
+      await db.query('DELETE FROM oidc_identities');
+      audit.length = 0;
+      server.setEmail('name+y@gmail.com');
+      await expectRefusedWithoutWrites(build());
+      server.setEmail('na.me@gmail.com');
+      await expectRefusedWithoutWrites(build());
+      server.setEmail('n.ame@gmail.com');
+      const dotted = await signIn(build());
+      expect(dotted.user.id).not.toBe(userId);
+      expect(await boundTo()).toHaveLength(1);
+    });
+
+    it('does not apply Unicode compatibility folding', async () => {
+      for (const claim of [
+        '\uFF4Eame@gmail.com', // fullwidth n
+        'name@gma\u0131l.com', // dotless i in the domain
+        'name@gmail.com\u200b', // zero-width space
+        'name@gmail.com.', // trailing dot
+      ]) {
+        server.setEmail(claim);
+        await expectRefusedWithoutWrites(build());
+      }
+    });
+
+    it('matches only by lowercase folding, which is the canonical rule', async () => {
+      // U+212A KELVIN SIGN lowercases to "k": the existing identity-email
+      // normalization treats it as the same address, so it does here too.
+      // Google only asserts addresses it issued; this documents the rule.
+      const kim = await seedPerson(db, 'kim@gmail.com');
+      const kimUser = await seedUser(db, kim, 'kim@gmail.com');
+      server.setEmail('\u212Aim@gmail.com');
+      const result = await signIn(build());
+      expect(result.user.id).toBe(kimUser);
+    });
+  });
+
+  it('binds exactly one of two different subjects racing for one account', async () => {
+    const svc = build();
+    const start = (sub: string, n: number) => {
+      const tx = { ...svc.createTransaction(), nonce: `race-${n}` };
+      const callback = new URL(`${server.issuer}/auth/cb`);
+      callback.searchParams.set('code', `sub:${sub}|nonce:race-${n}`);
+      callback.searchParams.set('state', tx.state);
+      return svc.completeLogin(callback, tx);
+    };
+    const results = await Promise.allSettled([
+      start('subject-a', 1),
+      start('subject-b', 2),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    const rows = await identityRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].profile_id).toBe(profileId);
+    expect((await db.query('SELECT id FROM users')).rows).toHaveLength(1);
+    expect((await db.query('SELECT id FROM profiles')).rows).toHaveLength(1);
+    expect(audit).toHaveLength(1);
+  });
+
+  it('rolls everything back when the sign-in fails after the identity row', async () => {
+    const guard =
+      backend === 'sqlite'
+        ? [
+            `CREATE TRIGGER fail_user_write BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'injected failure'); END`,
+          ]
+        : [
+            `CREATE FUNCTION fail_user_write() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'injected failure'; END $$ LANGUAGE plpgsql`,
+            `CREATE TRIGGER fail_user_write BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION fail_user_write()`,
+          ];
+    for (const statement of guard) await db.query(statement);
+    const before = await snapshot(db);
+    await expect(signIn(build())).rejects.toThrow();
+    expect(await snapshot(db)).toEqual(before);
+    expect(await identityRows()).toHaveLength(0);
+    expect(audit).toHaveLength(0);
+    // Once the fault is gone the same sign-in links normally.
+    await db.query(
+      backend === 'sqlite'
+        ? 'DROP TRIGGER fail_user_write'
+        : 'DROP TRIGGER fail_user_write ON users',
+    );
+    expect((await signIn(build())).user.id).toBe(userId);
+    expect(await identityRows()).toHaveLength(1);
+  });
+
+  it('refuses a replayed callback: one binding and no extra rows', async () => {
+    await useServer({ singleUseCodes: true });
+    server.setEmail(EMAIL);
+    const svc = build();
+    const tx = svc.createTransaction();
+    server.setNonce(tx.nonce);
+    const callback = new URL(`${server.issuer}/auth/cb`);
+    callback.searchParams.set('code', 'one-shot');
+    callback.searchParams.set('state', tx.state);
+    await svc.completeLogin(callback, tx);
+    const after = await snapshot(db);
+    await expect(svc.completeLogin(callback, tx)).rejects.toThrow();
+    expect(await snapshot(db)).toEqual(after);
+    expect(await identityRows()).toHaveLength(1);
+    expect(audit).toHaveLength(1);
+  });
+
+  it('writes the default durable audit event when no sink is supplied', async () => {
+    const result = await signIn(build({ audit: undefined }));
+    expect(result.user.id).toBe(userId);
+    const events = (await db.query('SELECT * FROM users_login_audit_events'))
+      .rows;
+    expect(events).toHaveLength(1);
+    expect(events[0].kind).toBe('oidc');
+    expect(events[0].outcome).toBe('succeeded');
+    expect(JSON.parse(String(events[0].metadata))).toMatchObject({
+      linkedBy: 'email-authority',
+      provider: 'google',
+      issuer: GOOGLE_OIDC_ISSUER,
+    });
+    // The next sign-in uses the binding and records no second link.
+    await signIn(build({ audit: undefined }));
+    expect(
+      (await db.query('SELECT id FROM users_login_audit_events')).rows,
+    ).toHaveLength(1);
+  });
+
+  it('still signs in when the default audit table is missing', async () => {
+    await db.query('DROP TABLE users_login_audit_events');
+    const result = await signIn(build({ audit: undefined }));
+    expect(result.user.id).toBe(userId);
     expect(await identityRows()).toHaveLength(1);
   });
 });

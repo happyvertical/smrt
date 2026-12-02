@@ -33,6 +33,10 @@ export interface OidcTestServerOptions {
    */
   issuerClaim?: string;
   userInfoEmailVerified?: boolean;
+  /** `hd` returned by userinfo only (never in the ID token). */
+  userInfoHostedDomain?: string;
+  /** Reject an authorization code the second time it is exchanged. */
+  singleUseCodes?: boolean;
 }
 
 export interface OidcTestServer {
@@ -254,6 +258,7 @@ export async function startOidcServer(
   const userinfoRequests: Array<{
     authorization?: string;
   }> = [];
+  const usedCodes = new Set<string>();
 
   const server: Server = createServer(async (request, response) => {
     if (!request.url) {
@@ -292,6 +297,15 @@ export async function startOidcServer(
         authorization: request.headers.authorization,
         params,
       });
+
+      const exchanged = params.get('code') ?? '';
+      if (options.singleUseCodes) {
+        if (usedCodes.has(exchanged)) {
+          sendJson(response, 400, { error: 'invalid_grant' });
+          return;
+        }
+        usedCodes.add(exchanged);
+      }
 
       // `code=sub:<sub>|nonce:<nonce>` selects both for one exchange, so
       // concurrent exchanges do not share the server-wide setters.
@@ -353,6 +367,9 @@ export async function startOidcServer(
         email_verified: options.userInfoEmailVerified ?? true,
         name: 'Dex User',
         preferred_username: 'dex-user',
+        ...(options.userInfoHostedDomain
+          ? { hd: options.userInfoHostedDomain }
+          : {}),
         sub: subject,
       });
       return;
