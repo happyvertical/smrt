@@ -13,7 +13,7 @@ import type {
   InferenceOverrideScopeType,
 } from '../models/InferenceOverrideCollection.js';
 import {
-  InferenceBindingValueError,
+  bindingValueError,
   inferenceTargetRef,
   isAllowedByList,
   normalizeAliasDefinition,
@@ -155,7 +155,7 @@ export function normalizeBindingValue(
 ): unknown {
   const parsed = parseInferenceBinding(binding);
   if (!parsed) {
-    throw new InferenceBindingValueError(String(binding), 'unknown binding id');
+    throw bindingValueError(String(binding), 29);
   }
   switch (parsed.kind) {
     case 'tier':
@@ -257,17 +257,11 @@ export class InferenceOverrideService {
       scopeType === 'tenant' &&
       (parsed?.kind === 'alias' || parsed?.kind === 'fusion')
     ) {
-      throw new InferenceBindingValueError(
-        binding,
-        'aliases and fusions are defined at the app scope only',
-      );
+      throw bindingValueError(binding, 30);
     }
     // Tenants cannot override transcripts (owner decision, #4781).
     if (scopeType === 'tenant' && parsed?.kind === 'transcripts') {
-      throw new InferenceBindingValueError(
-        binding,
-        'the transcript setting is app scope only',
-      );
+      throw bindingValueError(binding, 31);
     }
     await this.require({
       operation: normalized === null ? 'remove' : 'set',
@@ -312,10 +306,7 @@ export class InferenceOverrideService {
   ): Promise<void> {
     const parsed = parseInferenceBinding(binding);
     if (!parsed || (parsed.kind !== 'tier' && parsed.kind !== 'default-tier')) {
-      throw new InferenceBindingValueError(
-        String(binding),
-        'only tier and default-tier bindings carry a tenant allow-list',
-      );
+      throw bindingValueError(String(binding), 32);
     }
     const normalized = normalizeAllowList(binding, allowList);
     await this.require({
@@ -338,10 +329,7 @@ export class InferenceOverrideService {
   ): Promise<boolean> {
     assertValidInferenceScope(scopeType, scopeId);
     if (!parseInferenceBinding(binding)) {
-      throw new InferenceBindingValueError(
-        String(binding),
-        'unknown binding id',
-      );
+      throw bindingValueError(String(binding), 29);
     }
     await this.require({ operation: 'remove', binding, scopeType, scopeId });
     return this.overrides.removeOverride(binding, scopeType, scopeId);

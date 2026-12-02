@@ -15,7 +15,10 @@ import {
   inferenceTargetKind,
   isInferenceTier,
 } from '@happyvertical/smrt-core';
-import { withInferencePresentation } from '../i18n/presentation.js';
+import {
+  inferenceMessage,
+  withInferencePresentation,
+} from '../i18n/presentation.js';
 
 /** How a user or app gets inference. Stored as a user choice, never a binding. */
 export const INFERENCE_MODES = ['byo', 'local', 'hosted', 'off'] as const;
@@ -66,6 +69,54 @@ export class InferenceBindingValueError extends Error {
     this.name = 'InferenceBindingValueError';
     withInferencePresentation(this, 'message');
   }
+}
+
+/** Internal producer choice: arbitrary constructor reasons never acquire this identity. */
+export function bindingValueError(
+  binding: string,
+  reason:
+    | 0
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 29
+    | 30
+    | 31
+    | 32
+    | 33
+    | 34,
+  variables: Record<string, string | number> = {},
+): InferenceBindingValueError {
+  const key = `inference.presentation.binding_reason_${reason}`;
+  return withInferencePresentation(
+    new InferenceBindingValueError(binding, inferenceMessage(key, variables)),
+    'message',
+    (t) =>
+      inferenceMessage(
+        'inference.presentation.invalid_binding',
+        {
+          binding,
+          reason: inferenceMessage(key, variables, t),
+        },
+        t,
+      ),
+  );
 }
 
 /** Parse a binding id, or `null` when it is not one this package stores. */
@@ -170,14 +221,11 @@ export function normalizeTierTarget(
 ): InferenceTarget | null {
   if (value === null || value === undefined) return null;
   if (!isRecord(value)) {
-    throw new InferenceBindingValueError(binding, 'a tier target is an object');
+    throw bindingValueError(binding, 0);
   }
   const keyMember = findKeyMember(value);
   if (keyMember) {
-    throw new InferenceBindingValueError(
-      binding,
-      `"${keyMember}" looks like a credential; keys are stored only through smrt-secrets`,
-    );
+    throw bindingValueError(binding, 1, { keyMember: keyMember });
   }
   const fusion = text(value.fusion);
   const alias = text(value.alias);
@@ -187,38 +235,32 @@ export function normalizeTierTarget(
   const allowed = new Set(['kind', 'fusion', 'alias', 'model', 'provider']);
   const extra = Object.keys(value).filter((member) => !allowed.has(member));
   if (extra.length > 0) {
-    throw new InferenceBindingValueError(
-      binding,
-      `unsupported member(s) ${extra.join(', ')} (endpoints and inline candidates belong in an alias)`,
-    );
+    throw bindingValueError(binding, 2, { value1: extra.join(', ') });
   }
   const shapes = [fusion, alias, model].filter(Boolean).length;
   if (shapes !== 1) {
-    throw new InferenceBindingValueError(
-      binding,
-      'a tier target is exactly one of { model, provider? }, { alias } or { kind: "fusion", fusion }',
-    );
+    throw bindingValueError(binding, 3);
   }
   if (fusion) {
     if (kind !== undefined && kind !== 'fusion') {
-      throw new InferenceBindingValueError(binding, 'fusion kind mismatch');
+      throw bindingValueError(binding, 4);
     }
     if (!INFERENCE_BINDING_NAME_PATTERN.test(fusion)) {
-      throw new InferenceBindingValueError(binding, 'invalid fusion name');
+      throw bindingValueError(binding, 5);
     }
     return { kind: 'fusion', fusion } as unknown as InferenceTarget;
   }
   if (alias) {
     if (kind !== undefined && kind !== 'alias') {
-      throw new InferenceBindingValueError(binding, 'alias kind mismatch');
+      throw bindingValueError(binding, 6);
     }
     if (!INFERENCE_BINDING_NAME_PATTERN.test(alias)) {
-      throw new InferenceBindingValueError(binding, 'invalid alias name');
+      throw bindingValueError(binding, 7);
     }
     return { alias };
   }
   if (kind !== undefined && kind !== 'single') {
-    throw new InferenceBindingValueError(binding, 'model kind mismatch');
+    throw bindingValueError(binding, 8);
   }
   return provider ? { provider, model } : { model };
 }
@@ -236,20 +278,14 @@ export function normalizeAliasDefinition(
 ): InferenceAlias | null {
   if (value === null || value === undefined) return null;
   if (!isRecord(value) || !Array.isArray(value.candidates)) {
-    throw new InferenceBindingValueError(
-      binding,
-      'an alias is { candidates: [...], description? }',
-    );
+    throw bindingValueError(binding, 9);
   }
   const keyMember = findKeyMember(value);
   if (keyMember) {
-    throw new InferenceBindingValueError(
-      binding,
-      `"${keyMember}" looks like a credential; keys are stored only through smrt-secrets`,
-    );
+    throw bindingValueError(binding, 1, { keyMember: keyMember });
   }
   if (value.candidates.length === 0) {
-    throw new InferenceBindingValueError(binding, 'an alias needs candidates');
+    throw bindingValueError(binding, 10);
   }
   const allowed = new Set([
     'provider',
@@ -263,19 +299,16 @@ export function normalizeAliasDefinition(
   const candidates: InferenceCandidate[] = value.candidates.map(
     (candidate: unknown, index: number) => {
       if (!isRecord(candidate)) {
-        throw new InferenceBindingValueError(
-          binding,
-          `candidates[${index}] must be an object`,
-        );
+        throw bindingValueError(binding, 11, { index: index });
       }
       const extra = Object.keys(candidate).filter(
         (member) => !allowed.has(member),
       );
       if (extra.length > 0) {
-        throw new InferenceBindingValueError(
-          binding,
-          `candidates[${index}] has unsupported member(s) ${extra.join(', ')}`,
-        );
+        throw bindingValueError(binding, 12, {
+          index: index,
+          value1: extra.join(', '),
+        });
       }
       const out: InferenceCandidate = {};
       for (const member of allowed) {
@@ -285,10 +318,7 @@ export function normalizeAliasDefinition(
       }
       if (candidate.params !== undefined) {
         if (!isRecord(candidate.params)) {
-          throw new InferenceBindingValueError(
-            binding,
-            `candidates[${index}].params must be an object`,
-          );
+          throw bindingValueError(binding, 13, { index: index });
         }
         out.params = { ...candidate.params };
       }
@@ -310,14 +340,11 @@ export function normalizeFusionDefinition(
 ): Record<string, unknown> | null {
   if (value === null || value === undefined) return null;
   if (!isRecord(value)) {
-    throw new InferenceBindingValueError(binding, 'a fusion is a JSON object');
+    throw bindingValueError(binding, 14);
   }
   const keyMember = findKeyMember(value);
   if (keyMember) {
-    throw new InferenceBindingValueError(
-      binding,
-      `"${keyMember}" looks like a credential; keys are stored only through smrt-secrets`,
-    );
+    throw bindingValueError(binding, 1, { keyMember: keyMember });
   }
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 }
@@ -330,10 +357,9 @@ export function normalizeDefaultTier(
   if (value === null || value === undefined) return null;
   const tier = isRecord(value) ? value.tier : value;
   if (!isInferenceTier(tier)) {
-    throw new InferenceBindingValueError(
-      binding,
-      `the default tier must be one of ${INFERENCE_TIERS.join(', ')}`,
-    );
+    throw bindingValueError(binding, 15, {
+      value1: INFERENCE_TIERS.join(', '),
+    });
   }
   return tier;
 }
@@ -360,19 +386,13 @@ export function normalizeTranscriptSettings(
 ): InferenceTranscriptSettingsValue | null {
   if (value === null || value === undefined) return null;
   if (!isRecord(value)) {
-    throw new InferenceBindingValueError(
-      binding,
-      'the transcript setting must be an object',
-    );
+    throw bindingValueError(binding, 16);
   }
   const extra = Object.keys(value).filter(
     (member) => !TRANSCRIPT_SETTING_MEMBERS.has(member),
   );
   if (extra.length > 0) {
-    throw new InferenceBindingValueError(
-      binding,
-      `the transcript setting carries enabled, sample and maxBytes only (got ${extra.join(', ')})`,
-    );
+    throw bindingValueError(binding, 17, { value1: extra.join(', ') });
   }
   try {
     assertInferenceTranscriptsConfig(value);
@@ -432,10 +452,7 @@ export function normalizeAllowList(
 ): string[] | null {
   if (value === null || value === undefined) return null;
   if (!Array.isArray(value)) {
-    throw new InferenceBindingValueError(
-      binding,
-      'an allow-list is an array of references',
-    );
+    throw bindingValueError(binding, 18);
   }
   const out: string[] = [];
   for (const entry of value) {
@@ -443,10 +460,9 @@ export function normalizeAllowList(
       typeof entry !== 'string' ||
       !/^(\*|(model|alias|fusion|tier):[A-Za-z0-9._/:*-]{1,160})$/.test(entry)
     ) {
-      throw new InferenceBindingValueError(
-        binding,
-        `invalid allow-list entry ${JSON.stringify(entry)}`,
-      );
+      throw bindingValueError(binding, 19, {
+        value1: String(JSON.stringify(entry)),
+      });
     }
     if (!out.includes(entry)) out.push(entry);
   }

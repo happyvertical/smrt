@@ -41,6 +41,22 @@ const patterns = messageCatalog.messages
     (a, b) => b.literalLength - a.literalLength || a.key.localeCompare(b.key),
   );
 
+/** Render an explicit producer-selected key, with the canonical English fallback. */
+export function inferenceMessage(
+  key: string,
+  variables: Record<string, string | number> = {},
+  translate?: InferenceTranslate,
+): string {
+  const localized = translate?.(key, variables);
+  if (localized !== undefined && localized !== key) return localized;
+  const template =
+    messageCatalog.messages.find((message) => message.key === key)?.template ??
+    key;
+  return template.replace(/\{([A-Za-z]\w*)\}/g, (raw, name: string) =>
+    String(variables[name] ?? raw),
+  );
+}
+
 /** Private, non-enumerable presentation metadata; never part of a DTO. */
 const presentation = Symbol('inference presentation');
 type Hint = { text: string; render: (translate: InferenceTranslate) => string };

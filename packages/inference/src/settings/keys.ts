@@ -13,7 +13,10 @@
  * resolver's `write()` (one secret type for every key).
  */
 import { isInferencePresetId } from '@happyvertical/smrt-core';
-import { withInferencePresentation } from '../i18n/presentation.js';
+import {
+  inferenceMessage,
+  withInferencePresentation,
+} from '../i18n/presentation.js';
 import { inferenceProbeUrl } from '../node.js';
 
 /** What the host stores in smrt-secrets for one provider key. */
@@ -35,6 +38,26 @@ export class InferenceKeyOriginError extends Error {
     this.name = 'InferenceKeyOriginError';
     withInferencePresentation(this, 'message');
   }
+}
+
+/** The key validator selects a known reason before any user text is interpolated. */
+function keyOriginError(
+  reason: 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28,
+  variables: Record<string, string | number> = {},
+): InferenceKeyOriginError {
+  const key = `inference.presentation.binding_reason_${reason}`;
+  return withInferencePresentation(
+    new InferenceKeyOriginError(inferenceMessage(key, variables)),
+    'message',
+    (t) =>
+      inferenceMessage(
+        'inference.presentation.key_refused',
+        {
+          reason: inferenceMessage(key, variables, t),
+        },
+        t,
+      ),
+  );
 }
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
@@ -63,18 +86,16 @@ function originOf(url: string): string {
   try {
     parsed = new URL(url);
   } catch {
-    throw new InferenceKeyOriginError('the base URL is not a URL');
+    throw keyOriginError(20);
   }
   if (parsed.username || parsed.password) {
-    throw new InferenceKeyOriginError('the base URL carries credentials');
+    throw keyOriginError(21);
   }
   if (parsed.protocol === 'https:') return parsed.origin;
   if (parsed.protocol === 'http:' && LOOPBACK.has(parsed.hostname)) {
     return parsed.origin;
   }
-  throw new InferenceKeyOriginError(
-    'a key travels only over https (plain http is allowed for loopback servers)',
-  );
+  throw keyOriginError(22);
 }
 
 /**
@@ -114,13 +135,11 @@ export function bindInferenceKey(input: {
 }): InferenceKeyRecord {
   const provider = text(input.provider);
   const apiKey = text(input.key);
-  if (!provider) throw new InferenceKeyOriginError('no provider');
-  if (!apiKey) throw new InferenceKeyOriginError('the key is empty');
+  if (!provider) throw keyOriginError(23);
+  if (!apiKey) throw keyOriginError(24);
   const origin = inferenceKeyOrigin(input);
   if (!origin) {
-    throw new InferenceKeyOriginError(
-      `no endpoint is known for "${provider}"; enter its base URL first`,
-    );
+    throw keyOriginError(25, { provider: provider });
   }
   const record: InferenceKeyRecord = { provider, origin, apiKey };
   const preset = text(input.preset);
@@ -159,16 +178,14 @@ export function inferenceProviderConfigFromKey(
     text(record.preset) ??
     (isInferencePresetId(record.provider) ? record.provider : undefined);
   if (preset) {
-    if (!model) throw new InferenceKeyOriginError('a preset key needs a model');
+    if (!model) throw keyOriginError(26);
     const custom = text(record.baseUrl);
     const presetUrl = isInferencePresetId(preset)
       ? inferenceProbeUrl({ preset })
       : undefined;
     const endpoint = custom ?? presetUrl;
     if (!endpoint || originOf(endpoint) !== record.origin) {
-      throw new InferenceKeyOriginError(
-        `no endpoint on ${record.origin} is known for preset "${preset}"`,
-      );
+      throw keyOriginError(27, { value1: record.origin, preset: preset });
     }
     // A preset always calls its own endpoint, so a key entered for a custom
     // base URL on another origin is stored as the OpenAI-compatible endpoint
@@ -192,9 +209,10 @@ export function inferenceProviderConfigFromKey(
       : url?.replace(/\/(?:models|api\/tags)$/, '');
   }
   if (!baseUrl || originOf(baseUrl) !== record.origin) {
-    throw new InferenceKeyOriginError(
-      `no endpoint on ${record.origin} is known for "${record.provider}"; enter its base URL`,
-    );
+    throw keyOriginError(28, {
+      value1: record.origin,
+      value2: record.provider,
+    });
   }
   return {
     provider: record.provider,
