@@ -3,6 +3,8 @@ export const KITCHEN_BRIDGE = `<script>
 (() => {
   const pending = new Map();
   const listeners = new Set();
+  const hostContextListeners = new Set();
+  let hostContext;
   let sequence = 0;
   let latest;
   let hostOrigin = '*';
@@ -38,7 +40,11 @@ export const KITCHEN_BRIDGE = `<script>
     send({ method: 'ui/notifications/size-changed', params: { height } });
   }
   function applyHostContext(context) {
-    if (!context || typeof context !== 'object') return;
+    if (!context || typeof context !== 'object' || Array.isArray(context)) return;
+    hostContext = { ...hostContext, ...context };
+    for (const listener of hostContextListeners) {
+      try { listener(structuredClone(hostContext)); } catch { /* A view cannot break the bridge. */ }
+    }
     const next = context.containerDimensions;
     if (next && typeof next === 'object') dimensions = next;
     if (typeof context.displayMode === 'string') displayMode = context.displayMode;
@@ -83,6 +89,13 @@ export const KITCHEN_BRIDGE = `<script>
   });
   ready.catch(() => {});
   window.smrtKitchen = {
+    subscribeHostContext(listener) {
+      hostContextListeners.add(listener);
+      if (hostContext) {
+        try { listener(structuredClone(hostContext)); } catch { /* Keep other views alive. */ }
+      }
+      return () => hostContextListeners.delete(listener);
+    },
     async callTool(name, args) {
       if (!['get_plan', 'run_commands', 'export_plan', 'validate_plan', 'planner_ui_update'].includes(name)) {
         throw new Error('This tool is not available from the Planner UI');
