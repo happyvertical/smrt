@@ -492,3 +492,5 @@ The assistant message wire adds optional `contentKey` for a finite set of explic
 The catalog also includes stock field-policy captions under `chat.fields.<Class>.<property>.label`, with concrete registry identities. Explicit help keys live on their actual declaring fields and inherit normally; canonical schema descriptions stay English. No property, identifier, policy value, or missing description is invented or rewritten.
 
 Helper offerings and styles may opt into code-authored labels with `labelKey`; offerings additionally accept scalar `labelVariables` and an explicit `labelDate`. The panel resolves these against its current locale and formatting preferences while preserving the required literal fallback, saved names, IDs, and unhinted host labels.
+
+After `pnpm --filter @happyvertical/smrt-chat build`, run `pnpm --filter @happyvertical/smrt-chat verify:pack`. The packed assistant graph check resolves both published Svelte consumers to their root `interface-messages.js` companion, exercises that contract from the extracted archive, and proves a missing companion fails without borrowing workspace source.
