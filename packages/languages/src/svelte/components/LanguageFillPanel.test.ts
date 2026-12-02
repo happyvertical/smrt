@@ -49,6 +49,10 @@ async function click(text: string) {
   button?.click();
   await tick();
   await tick();
+  // Batched progress introduces another async boundary; settle a completed
+  // request while still allowing deliberately pending preview race fixtures.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await tick();
 }
 it('renders Spanish, previews before enqueue, refreshes scoped progress and navigates review', async () => {
   const panel = props();
@@ -120,6 +124,8 @@ for (const [name, patch] of [
   ['locale', { locale: 'fr' }],
   ['selected keys', { keys: ['test.other'] }],
   ['scope', { scopeLabel: 'Tenant B' }],
+  ['search', { search: 'different' }],
+  ['package', { packageName: 'other-package' }],
 ] as const) {
   it(`discards a pending preview after the ${name} changes`, async () => {
     const pending = deferred<{ eligibleCount: number }>();

@@ -262,6 +262,12 @@ Spanish. Standalone components fall back to registered English. Regenerate the
 English snapshot with `node scripts/generate-message-catalogs.mjs languages`
 after changing `src/svelte/messages.ts`.
 
+Manual wording and AI results use the shared catalog placeholder validator.
+Reordering and repeating names are allowed; the exact set of renderer-recognized
+names (including hyphens, dots and spaces) must match the source. Review also
+checks this contract before approving older generated wording. Reset remains
+available to remove invalid overrides.
+
 ### Scoped AI fill
 
 Import `LanguageFillCoordinator` from `@happyvertical/smrt-languages/jobs` on
@@ -297,6 +303,11 @@ be retried. Generated rows stay pending review. The callback-only
 `LanguageFillPanel` uses registered `languages.fill.*` messages from the full
 `@happyvertical/smrt-languages/i18n/catalog` (English and Spanish). It previews the selected count and scope before enqueueing and
 exposes progress refresh, failures, retry preview, and review navigation.
+The generated panel sends search/package selectors, omitting explicit keys for
+all missing strings. Catalog size does not truncate selection: the server
+rechecks every matching gap. Explicit API/MCP key selections remain bounded to
+1,000 keys; progress reads use batches of at most 1,000 job IDs and retain all
+accepted IDs for refresh if any batch fails.
 
 Resolver jobs now keep tenant glossary, prompt bindings, billing, dedup identity
 and output in that tenant. App jobs use app inputs and write app overrides.
