@@ -25,7 +25,7 @@ export const fieldSpanishMessages = {
     'El idioma que habla la voz.',
   'voice.fields.VoiceProfile.gender.label': 'Género',
   'voice.fields.VoiceProfile.gender.description':
-    'Si la voz suena masculina, femenina o neutra.',
+    'Si la voz suena male (masculina), female (femenina) o neutral (neutra).',
   'voice.fields.VoiceProfile.designPrompt.label': 'Descripción de la voz',
   'voice.fields.VoiceProfile.designPrompt.description':
     'Describa con sus propias palabras la voz que desea cuando no haya una grabación que copiar.',
@@ -54,7 +54,7 @@ export const fieldSpanishMessages = {
     'Las palabras de la grabación, por escrito.',
   'voice.fields.VoiceSample.quality.label': 'Calidad',
   'voice.fields.VoiceSample.quality.description':
-    'La calidad de la grabación: baja, media o alta. Una de calidad baja no puede utilizarse para copiar una voz.',
+    'La calidad de la grabación: low (baja), medium (media) o high (alta). Una de calidad baja no puede utilizarse para copiar una voz.',
   'voice.fields.VoiceSample.sampleRate.label': 'Frecuencia de muestreo',
   'voice.fields.VoiceSample.channels.label': 'Canales',
   'voice.fields.VoiceSample.format.label': 'Formato',

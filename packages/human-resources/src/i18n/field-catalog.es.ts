@@ -85,7 +85,7 @@ export const fieldSpanishMessages = {
     'El número impreso en el certificado.',
   'human_resources.fields.HeldQualification.status.label': 'Estado',
   'human_resources.fields.HeldQualification.status.description':
-    'Si es válida, ha caducado, está suspendida o ha sido revocada.',
+    'Si es valid (válida), expired (caducada), suspended (suspendida) o revoked (revocada).',
   'human_resources.fields.HeldQualification.verifiedByProfileId.label':
     'Verificado por',
   'human_resources.fields.HeldQualification.verifiedAt.label':

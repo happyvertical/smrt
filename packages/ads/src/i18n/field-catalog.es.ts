@@ -42,7 +42,7 @@ export const fieldSpanishMessages = {
     'Cómo llama a la campaña, por ejemplo Rebajas de verano.',
   'ads.fields.AdGroup.verticalSlug.label': 'Identificador de categoría',
   'ads.fields.AdGroup.verticalSlug.description':
-    'La categoría de la campaña, por ejemplo comercio minorista.',
+    'La categoría de la campaña, por ejemplo retail (comercio minorista).',
   'ads.fields.AdGroup.targeting.label': 'Segmentación',
   'ads.fields.AdGroup.zoneIds.label': 'Zonas',
   'ads.fields.AdGroup.startDate.label': 'Fecha de inicio',
@@ -59,7 +59,7 @@ export const fieldSpanishMessages = {
     'El gasto máximo de toda la campaña.',
   'ads.fields.AdGroup.status.label': 'Estado',
   'ads.fields.AdGroup.status.description':
-    'El estado de la campaña: borrador, activa, pausada o completada. Solo las campañas activas muestran anuncios.',
+    'El estado de la campaña: draft (borrador), active (activa), paused (pausada) o completed (completada). Solo las campañas activas muestran anuncios.',
   'ads.fields.AdVariation.groupId.label': 'Campaña',
   'ads.fields.AdVariation.groupId.description':
     'La campaña a la que pertenece este anuncio.',
@@ -82,7 +82,7 @@ export const fieldSpanishMessages = {
     'La frecuencia con la que se muestra este anuncio respecto a los demás de su campaña: un anuncio con peso 2 se muestra el doble que uno con peso 1.',
   'ads.fields.AdVariation.status.label': 'Estado',
   'ads.fields.AdVariation.status.description':
-    'El estado del anuncio: borrador, activo o pausado. Solo se muestran los anuncios activos.',
+    'El estado del anuncio: draft (borrador), active (activo) o paused (pausado). Solo se muestran los anuncios activos.',
   'ads.fields.AdVariation.impressions.label': 'Impresiones',
   'ads.fields.AdVariation.impressions.description':
     'Cuántas veces se ha mostrado el anuncio. La aplicación lleva la cuenta al publicar anuncios y la actualiza un poco después.',

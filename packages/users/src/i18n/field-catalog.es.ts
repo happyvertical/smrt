@@ -194,7 +194,7 @@ export const fieldSpanishMessages = {
     'El rol que determina los permisos de este miembro.',
   'users.fields.Membership.status.label': 'Estado',
   'users.fields.Membership.status.description':
-    'Si esta afiliación está activa, pendiente o inactiva.',
+    'Si esta afiliación está active (activa), pending (pendiente) o inactive (inactiva).',
   'users.fields.Membership.lastSelectedAt.label': 'Última selección',
   'users.fields.Membership.lastSelectedAt.description':
     'Cuándo esta persona seleccionó esta organización por última vez, para retomarla al iniciar sesión.',
@@ -374,7 +374,7 @@ export const fieldSpanishMessages = {
     'El nombre de usuario normalizado utilizado para reconocer esta cuenta; se mantiene automáticamente.',
   'users.fields.User.status.label': 'Estado',
   'users.fields.User.status.description':
-    'Si esta cuenta está activa, inactiva, pendiente o suspendida.',
+    'Si esta cuenta está active (activa), inactive (inactiva), pending (pendiente) o suspended (suspendida).',
   'users.fields.User.lastLoginAt.label': 'Último inicio de sesión',
   'users.fields.User.lastLoginAt.description':
     'Cuándo esta persona inició sesión por última vez.',
