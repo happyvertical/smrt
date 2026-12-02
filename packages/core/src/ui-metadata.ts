@@ -291,3 +291,23 @@ export function fieldDescriptionMessageKey(
     '.description',
   );
 }
+
+/** Convention for a shipped model's caption, using its actual qualified identity.
+ * A matching convention is not catalog availability or user-copy provenance.
+ */
+export function modelLabelMessageKey(objectRef: string): string | undefined {
+  const match =
+    /^@happyvertical\/smrt-([a-z0-9-]+):([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(
+      objectRef,
+    );
+  return match
+    ? `${match[1].replaceAll('-', '_')}.models.${match[2]}.label`
+    : undefined;
+}
+
+/** Only attach this hint when the model actually supplies a sourced description. */
+export function modelDescriptionMessageKey(
+  objectRef: string,
+): string | undefined {
+  return modelLabelMessageKey(objectRef)?.replace(/\.label$/, '.description');
+}

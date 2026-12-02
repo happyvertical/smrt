@@ -3,6 +3,9 @@ import type { EngineCatalog, EngineModel } from './types.js';
 
 /** A menu entry after the layout is applied. */
 export interface NavItem {
+  /** Present only for a known model with an explicit factory caption hint. */
+  labelKey?: string;
+  defaultLabelKey?: string;
   id: string;
   label: string;
   defaultLabel: string;
@@ -66,7 +69,7 @@ interface RawSection {
   labelKey?: string;
   id: string;
   label: string;
-  items: { id: string; label: string; icon: string }[];
+  items: { id: string; label: string; labelKey?: string; icon: string }[];
 }
 
 /** The menu a document generates, before its layout. */
@@ -114,8 +117,18 @@ function generated(
       labelKey: FEATURE_SECTION.labelKey,
       items: features.map((id) => {
         const { packageId, name } = modelParts(catalog, id);
+        const model = catalog.models.find((model) => model.id === id);
+        const labelKey =
+          typeof model?.labelKey === 'string' && model.labelKey.trim()
+            ? model.labelKey
+            : undefined;
+        const customList =
+          doc.models?.packageName === id.split(':')[0]
+            ? doc.models.lists[name]
+            : undefined;
         return {
           id: navItemId(packageId, name),
+          ...(!customList && labelKey ? { labelKey } : {}),
           label:
             doc.models?.packageName === id.split(':')[0]
               ? (doc.models.lists[name]?.label ?? humanize(name))
@@ -165,6 +178,9 @@ export function buildNav(
       id: i.id,
       label: i.label,
       defaultLabel: i.label,
+      ...(i.labelKey
+        ? { labelKey: i.labelKey, defaultLabelKey: i.labelKey }
+        : {}),
       icon: layout?.items?.[i.id]?.icon ?? i.icon,
       hidden: false,
     })),
@@ -199,7 +215,10 @@ export function buildNav(
     section.items = order(section.items, layout?.itemOrder?.[section.id]);
     for (const item of section.items) {
       const own = layout?.items?.[item.id]?.label?.trim();
-      if (own) item.label = own;
+      if (own) {
+        item.label = own;
+        delete item.labelKey;
+      }
       item.hidden = hidden.has(item.id);
     }
   }
@@ -262,7 +281,7 @@ export function withSectionRenamed(
   return compact(base);
 }
 
-/** An item rename; `null`, blank or the default label removes the override. */
+/** An item rename; null/blank restores defaults. Keyed defaults preserve explicit copy. */
 export function withItemRenamed(
   layout: CookbookLayout | undefined,
   item: NavItem,
@@ -274,7 +293,8 @@ export function withItemRenamed(
   const clean = label?.trim() ?? '';
   const items = { ...(base.items ?? {}) };
   const entry = { ...(items[item.id] ?? {}) };
-  if (!clean || clean === item.defaultLabel) delete entry.label;
+  if (!clean || (clean === item.defaultLabel && !item.defaultLabelKey))
+    delete entry.label;
   else entry.label = clean;
   if (Object.keys(entry).length) items[item.id] = entry;
   else delete items[item.id];

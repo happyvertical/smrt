@@ -180,3 +180,30 @@ preservation, same-English custom override, undo/reset, imported/custom labels;
 the existing engine suite protects unkeyed rename behavior. These pure navigation
 changes add no SQL, transactions, authority, or external service calls. Locale
 switching belongs to the consuming guide's reactive presentation.
+
+Model caption hints use actual qualified model identity. The browser-safe
+`modelLabelMessageKey(objectRef)` and `modelDescriptionMessageKey(objectRef)`
+helpers in `ui-metadata` define shipped npm-package key conventions; matching a
+convention does not prove catalog availability or provenance. Manifest catalog
+factories attach optional `EngineModel.labelKey` and `descriptionKey`; only
+models with actual sourced descriptions receive description hints. Hosts check
+message availability and retain the canonical caption/help when a key is absent.
+
+The feature navigation factory copies a nonempty string `labelKey` only from
+its known catalog model and carries it into snapshot items. It never guesses a
+hint from a bare class name, package alias, item id, or English caption. Missing,
+malformed and host/unknown model hints keep existing literal/humanized captions.
+A custom cookbook list label suppresses the generated hint, even when equal to
+the default. Explicit imported layout labels also suppress it. `rename_item`
+preserves explicit same-English copy for keyed defaults; its existing `null`
+reset or undo restores factory provenance. Unkeyed items retain their existing
+reset-by-default-name behavior. These presentation hints never enter the
+canonical cookbook/model records, and no translated text is persisted.
+
+`model-caption-presentation.test.ts` checks the 323 actual qualified model keys
+and 148 sourced description keys against a fixture pinned to dictionary commit
+`29cd81178964336876858d6d333d76ab5384edf3`, then tests factory/snapshot identity,
+custom/imported/same-English/null-reset/undo controls and unchanged legacy
+unkeyed behavior. This is pure catalog/navigation projection: SQL, transactions,
+authority and external-service tests are N/A; rendering/locale-switch tests
+belong to the consuming catalog and shell.

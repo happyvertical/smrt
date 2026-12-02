@@ -290,6 +290,7 @@ export function createCookbookEngine(
         items: s.items.map((i) => ({
           id: i.id,
           label: i.label,
+          ...(i.labelKey ? { labelKey: i.labelKey } : {}),
           icon: i.icon,
           hidden: i.hidden,
         })),

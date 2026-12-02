@@ -42,6 +42,9 @@ export interface EngineField {
 
 /** One catalog model. Same shape as smrt-svelte's `CookbookModelInfo`, plus fields. */
 export interface EngineModel {
+  /** Code-origin presentation hints from the manifest catalog factory. */
+  labelKey?: string;
+  descriptionKey?: string;
   /** Qualified name, `@scope/pkg:Class`. */
   id: string;
   name: string;
@@ -233,7 +236,13 @@ export interface PlanSnapshot {
     /** Shipped presentation only; absent after an explicit custom label. */
     labelKey?: string;
     hidden: boolean;
-    items: { id: string; label: string; icon: string; hidden: boolean }[];
+    items: {
+      id: string;
+      label: string;
+      labelKey?: string;
+      icon: string;
+      hidden: boolean;
+    }[];
   }[];
   policies: number;
   /** Undo ids still available, newest last. */
