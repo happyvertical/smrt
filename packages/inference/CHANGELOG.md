@@ -1,5 +1,17 @@
 # @happyvertical/smrt-inference
 
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-prompts@0.74.7
+  - @happyvertical/smrt-secrets@0.74.7
+  - @happyvertical/smrt-tenancy@0.74.7
+  - @happyvertical/smrt-users@0.74.7
+  - @happyvertical/smrt-config@0.74.7
+
 ## 0.74.6
 
 ### Patch Changes

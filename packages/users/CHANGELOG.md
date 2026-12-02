@@ -1,5 +1,18 @@
 # @happyvertical/smrt-users
 
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-profiles@0.74.7
+  - @happyvertical/smrt-mobile-contract@0.74.7
+  - @happyvertical/smrt-tenancy@0.74.7
+  - @happyvertical/smrt-config@0.74.7
+  - @happyvertical/smrt-ui@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
 ## 0.74.6
 
 ### Patch Changes
