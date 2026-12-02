@@ -143,6 +143,8 @@ export interface DisplayLabelProjection {
   via: string;
   field: string;
   fallback: string;
+  /** Shipped presentation key, only used with explicit fallback provenance. */
+  fallbackKey?: string;
 }
 
 /** Reserved DTO field for a declared linked display label. */
@@ -166,15 +168,24 @@ export function resolveDisplayLabelProjection(
     !('fallback' in label) ||
     typeof label.fallback !== 'string' ||
     !label.fallback.trim() ||
+    ('fallbackKey' in label &&
+      (typeof label.fallbackKey !== 'string' || !label.fallbackKey.trim())) ||
     Object.keys(label).some(
-      (key) => !['via', 'field', 'fallback'].includes(key),
+      (key) => !['via', 'field', 'fallback', 'fallbackKey'].includes(key),
     )
   ) {
     throw new Error(
       'display.label must be an own field name or { via, field, fallback } with one relationship hop and a non-empty fallback.',
     );
   }
-  return { via: label.via, field: label.field, fallback: label.fallback };
+  return {
+    via: label.via,
+    field: label.field,
+    fallback: label.fallback,
+    ...('fallbackKey' in label
+      ? { fallbackKey: label.fallbackKey as string }
+      : {}),
+  };
 }
 
 /**
@@ -231,4 +242,52 @@ export function findSelectorFor(
     }
   }
   return undefined;
+}
+
+/** Ephemeral read provenance, never read from model fields or request JSON. */
+const displayLabelOrigins = new WeakMap<object, boolean>();
+
+/** @internal Owning collection hydration only. */
+export function setDisplayLabelProjectionOrigin(
+  value: object,
+  isFallback: boolean,
+): void {
+  displayLabelOrigins.set(value, isFallback);
+}
+
+/** Explicit opt-in presentation sidecar for a hydrated computed label. */
+export function getDisplayLabelProjectionOrigin(
+  value: unknown,
+): boolean | undefined {
+  return value !== null && typeof value === 'object'
+    ? displayLabelOrigins.get(value)
+    : undefined;
+}
+
+/** Conventional key for shipped package field labels; callers check availability.
+ * Explicit labelKey metadata wins. This never identifies app or user copy.
+ */
+export function fieldLabelMessageKey(
+  objectRef: string,
+  fieldName: string,
+): string | undefined {
+  const match =
+    /^@happyvertical\/smrt-([a-z0-9-]+):([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(
+      objectRef,
+    );
+  if (!match || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fieldName)) return undefined;
+  return `${match[1].replaceAll('-', '_')}.fields.${match[2]}.${fieldName}.label`;
+}
+
+/** Conventional key for shipped code-owned field descriptions. Explicit
+ * descriptionKey metadata wins; consumers also require code provenance.
+ */
+export function fieldDescriptionMessageKey(
+  objectRef: string,
+  fieldName: string,
+): string | undefined {
+  return fieldLabelMessageKey(objectRef, fieldName)?.replace(
+    /\.label$/,
+    '.description',
+  );
 }

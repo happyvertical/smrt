@@ -617,7 +617,7 @@ function generateAuthGuardHelper(
   return `
 // Fail-closed authorization (#1540): generated routes require an authenticated
 // principal on \`locals\` unless explicitly marked \`@smrt({ api: { public } })\`.
-import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, toPublicJSONValue } from '@happyvertical/smrt-core';
+import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, toPublicJSONProjection, toPublicJSONValue } from '@happyvertical/smrt-core';
 // The registry key guest operation checks resolve the model's config by (#5196).
 const GUEST_MODEL = ${JSON.stringify(readScopeModelName(permissionObjectDef, permissionObjectDef.className))};
 // The qualified name the guest ceiling admits a slug for (#5196).
@@ -3591,13 +3591,13 @@ ${
     : listUsesPermissionScopedBody
       ? `${listAndCount}
   // Field read permissions make the body vary by caller permissions → v1 body-hash ETag (#1565).
-  const items_public = items.map((item) => toPublicJSONValue(item, publicJsonOptions));
+  const items_public = items.map((item) => ${objectDef.displayLabelProjection ? "(new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel' ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))" : 'toPublicJSONValue(item, publicJsonOptions)'});
   return conditionalJson(request, { items: items_public, count, limit, offset });`
       : `  // ETag v2 (#1765): the table-version ETag is checked first; on a concrete
   // If-None-Match the list query below never runs (zero-query 304).
   return conditionalVersionedRead(request, collection.db, collection.tableName, async () => {
 ${listAndCount}
-    const items_public = items.map((item) => toPublicJSONValue(item, publicJsonOptions));
+    const items_public = items.map((item) => ${objectDef.displayLabelProjection ? "(new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel' ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))" : 'toPublicJSONValue(item, publicJsonOptions)'});
     return { items: items_public, count, limit, offset };
   });`
 }
@@ -3792,14 +3792,14 @@ ${generateNotFoundError(className)}
       ? `${getForRead}
 ${generateNotFoundError(className)}
   // Field read permissions make the body vary by caller permissions → v1 body-hash ETag (#1565).
-  return conditionalJson(request, toPublicJSONValue(item, publicJsonOptions));`
+  return conditionalJson(request, ${objectDef.displayLabelProjection ? "(new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel' ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))" : 'toPublicJSONValue(item, publicJsonOptions)'});`
       : `  // ETag v2 (#1765): a concrete If-None-Match answers 304 without the row fetch
   // (a delete advances the version, so a since-deleted row can't false-match);
   // a wildcard \`*\` is deferred until the fetch confirms the row exists.
   return conditionalVersionedRead(request, collection.db, collection.tableName, async () => {
 ${getForRead}
 ${generateNotFoundError(className)}
-    return toPublicJSONValue(item, publicJsonOptions);
+    return ${objectDef.displayLabelProjection ? "(new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel' ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))" : 'toPublicJSONValue(item, publicJsonOptions)'};
   });`
 }
 };

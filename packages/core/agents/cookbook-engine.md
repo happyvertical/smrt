@@ -154,3 +154,12 @@ Linked display fallback translation remains separate: its existing public string
 projection loses fallback provenance; translating by equality would corrupt a
 real linked name equal to the fallback. No speculative fallback keys or SQL
 markers are added by this receipt slice.
+
+Overview generated titles use the separate cookbook widget hints `titleKey` and
+`titleVariables` (finite string/number values). Sparse widget changes may set
+both to `null` to clear generated provenance on an explicit custom title,
+including a custom title equal to the generated fallback. Validation and v1
+schema retain valid hints and reject malformed values; overview adapters own
+reactive rendering and override resolution. Canonical title/options remain
+unchanged. `cookbook.test.ts` covers valid hints, null clears and malformed
+variable rejection against both the validator and JSON Schema.
