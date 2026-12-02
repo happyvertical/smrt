@@ -51,6 +51,7 @@ import {
   type AssistantQuestionAnswer,
   assistantQuestionFromMessage,
 } from './assistant-question.js';
+import { formatAssistantDockStatus } from './assistant-status.js';
 import type {
   AssistantAttachmentRef,
   AssistantMessage,
@@ -1176,7 +1177,7 @@ async function handleConfirmAction(requestId: string) {
 
       {#if controller.status.state === 'working' || (controller.status.state === 'idle' && controller.status.label)}
         <div class="smrt-assistant-dock__status" role="status" aria-live="polite">
-          <span class="smrt-assistant-dock__status-label">{feedbackText(controller.status.label, t)}</span>
+          <span class="smrt-assistant-dock__status-label">{formatAssistantDockStatus(controller.status, t, i18n.locale, i18n.hasMessage)}</span>
           {#if controller.workflowRun?.status === 'stopped'}
             <Button type="button" size="sm" variant="ghost" onclick={() => controller.resumeWorkflowRun()}>{t(M['chat.assistant_dock.resume_workflow'])}</Button>
           {/if}

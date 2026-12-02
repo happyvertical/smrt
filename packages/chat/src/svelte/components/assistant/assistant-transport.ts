@@ -148,11 +148,23 @@ export interface AssistantSendMessageResult {
   };
 }
 
+export type AssistantPresentationVariables = Record<
+  string,
+  string | number | boolean | null
+>;
+
 /** Durable workflow run progress, supplied by an authenticated host. */
 export interface AssistantWorkflowRun {
   runId: string;
   /** The step the run is on (one-based) and the host's plain name for it. */
-  step: { index: number; count: number; name: string };
+  step: {
+    index: number;
+    count: number;
+    name: string;
+    /** Explicit code-authored presentation; an absent or unknown key preserves name. */
+    nameKey?: string;
+    nameVariables?: AssistantPresentationVariables;
+  };
   status:
     | 'running'
     | 'checking'
@@ -161,6 +173,85 @@ export interface AssistantWorkflowRun {
     | 'failed'
     | 'done';
   note?: string;
+  /** Explicit code-authored presentation; never inferred from note equality. */
+  noteKey?: string;
+  noteVariables?: AssistantPresentationVariables;
+}
+
+/** Copy only bounded public workflow presentation hints, retaining canonical data. */
+export function normalizeAssistantWorkflowRun(
+  value: unknown,
+): AssistantWorkflowRun | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const row = value as Record<string, unknown>;
+  const step = row.step;
+  if (!step || typeof step !== 'object' || Array.isArray(step))
+    return undefined;
+  const part = step as Record<string, unknown>;
+  const statuses = [
+    'running',
+    'checking',
+    'waiting-approval',
+    'stopped',
+    'failed',
+    'done',
+  ] as const;
+  if (
+    typeof row.runId !== 'string' ||
+    !row.runId ||
+    !statuses.includes(row.status as AssistantWorkflowRun['status']) ||
+    typeof part.name !== 'string' ||
+    !Number.isSafeInteger(part.index) ||
+    Number(part.index) < 1 ||
+    !Number.isSafeInteger(part.count) ||
+    Number(part.count) < 1
+  )
+    return undefined;
+  const key = (input: unknown) =>
+    typeof input === 'string' && input.length > 0 && input.length <= 200
+      ? input
+      : undefined;
+  const variables = (
+    input: unknown,
+  ): AssistantPresentationVariables | undefined => {
+    if (!input || typeof input !== 'object' || Array.isArray(input))
+      return undefined;
+    return Object.fromEntries(
+      Object.entries(input)
+        .slice(0, 64)
+        .filter(
+          ([name, item]) =>
+            name.length <= 100 &&
+            (item === null ||
+              typeof item === 'boolean' ||
+              (typeof item === 'string' && item.length <= 2000) ||
+              (typeof item === 'number' && Number.isFinite(item))),
+        ),
+    );
+  };
+  return {
+    runId: row.runId,
+    status: row.status as AssistantWorkflowRun['status'],
+    step: {
+      index: Number(part.index),
+      count: Number(part.count),
+      name: part.name,
+      ...(key(part.nameKey)
+        ? {
+            nameKey: key(part.nameKey),
+            nameVariables: variables(part.nameVariables),
+          }
+        : {}),
+    },
+    ...(typeof row.note === 'string' ? { note: row.note } : {}),
+    ...(key(row.noteKey)
+      ? {
+          noteKey: key(row.noteKey),
+          noteVariables: variables(row.noteVariables),
+        }
+      : {}),
+  };
 }
 
 export interface AssistantTransport {

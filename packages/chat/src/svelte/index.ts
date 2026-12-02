@@ -133,6 +133,7 @@ export {
 export {
   type AssistantAttachmentRef,
   type AssistantMessage,
+  type AssistantPresentationVariables,
   type AssistantResumeTurnInput,
   type AssistantSendMessageInput,
   type AssistantSendMessageResult,
@@ -146,6 +147,7 @@ export {
   type FullAssistantTransport,
   type InMemoryAssistantTransportOptions,
   type ModelOption,
+  normalizeAssistantWorkflowRun,
   readAssistantTurnResult,
   type SmrtAssistantTransportOptions,
 } from './components/assistant/assistant-transport.js';

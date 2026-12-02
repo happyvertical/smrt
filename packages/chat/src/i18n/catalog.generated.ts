@@ -3190,5 +3190,15 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'Voice gateway / {target}',
     },
+    {
+      key: 'chat.workflow.thinking_step',
+      locale: 'en',
+      template: 'Thinking this through · {step} ({index}/{count})',
+    },
+    {
+      key: 'chat.workflow.thinking_step_note',
+      locale: 'en',
+      template: 'Thinking this through · {step} ({index}/{count}) · {note}',
+    },
   ],
 };

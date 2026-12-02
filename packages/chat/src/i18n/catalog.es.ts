@@ -3207,5 +3207,15 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template: 'Pasarela de voz / {target}',
     },
+    {
+      key: 'chat.workflow.thinking_step',
+      locale: 'es',
+      template: 'Analizando esto · {step} ({index}/{count})',
+    },
+    {
+      key: 'chat.workflow.thinking_step_note',
+      locale: 'es',
+      template: 'Analizando esto · {step} ({index}/{count}) · {note}',
+    },
   ],
 };

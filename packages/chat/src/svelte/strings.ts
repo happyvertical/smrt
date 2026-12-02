@@ -1,6 +1,10 @@
 /** Package-owned complete interface messages. */
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const L = defineMessages({
+  'chat.workflow.thinking_step':
+    'Thinking this through · {step} ({index}/{count})',
+  'chat.workflow.thinking_step_note':
+    'Thinking this through · {step} ({index}/{count}) · {note}',
   'chat.page.chat_dev': 'Chat Dev',
   'chat.page.development_workbenches': 'Development workbenches',
   'chat.page.happyvertical_smrt_chat': '@happyvertical/smrt-chat',
