@@ -42,8 +42,12 @@ remain subject to the packed runtime import and Svelte-condition checks.
 `@happyvertical/smrt-template-sveltekit/host/server` exports
 `createCookbookHost({ runtime, root?, title?, app?, assistant?, cli?, chatgpt? })`.
 Construct it beside `createSmrtSvelteKitRuntime()` before startup. It registers
-inference preferences/permissions before owner seeding. Export `host.handle` and
-`host.init` from the app hooks. Mount `host.load` in the layout and these handlers:
+inference preferences/permissions before owner seeding. Export `host.init` and wrap `host.handle` with the scaffold’s shared
+`withLanguageDocument` hook. The cookbook root layout composes `host.load` with
+`loadLanguageState`, retaining verified session/tenant authority, tracked locale
+selection and the strict inherited language-settings contract. Both starter
+layouts use the locale-only `LanguageLayout` context and pass the snapshot into
+their AppShell; it adds no second app-state or WebMCP Provider. Mount these handlers:
 
 | Route | Mount |
 | --- | --- |
@@ -56,7 +60,10 @@ inference preferences/permissions before owner seeding. Export `host.handle` and
 This composition supports the **local single-owner SQLite profile**. It refuses
 other profiles at startup; it does not claim PostgreSQL, hosted credentials or
 cross-process engine sessions. Ordinary app model migrations remain the runtime's
-responsibility. Host system tables store versioned cookbook engine state, per-user
+responsibility. The canonical fixed-graph activation bootstrap includes Languages
+with the other always-on framework packages, so locale preferences, overrides
+and mutation revisions exist before the first page. It retains `createSchema: false` and `prepareDatabase` → `ActivationCoordinator.boot()`; request handlers
+never create those tables. Host system tables store versioned cookbook engine state, per-user
 engine selection and audit. Cookbook CAS and its change audit commit in one
 transaction before publishing an engine. Each authenticated request re-reads
 persisted state and the existing tenant pre-built-components preference. An

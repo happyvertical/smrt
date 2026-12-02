@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { registerLocaleTool } from '#lib/i18n/locale-tool.js';
+  import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
   import { page } from '$app/state';
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
@@ -17,18 +16,6 @@
     { href: '/settings', label: data.i18n.messages['app.nav.settings'], icon: 'settings', description: data.i18n.messages['app.nav.settingsDescription'] },
   ]);
 
-  $effect(() => {
-    document.documentElement.lang = data.i18n.locale;
-    document.documentElement.dir = data.direction;
-  });
-
-  $effect(() => {
-    const dispose = registerLocaleTool(async (location) => {
-      await goto(location, { refreshAll: true });
-    });
-    return dispose;
-  });
-
   // Generated read-only WebMCP tools, only in browsers that expose WebMCP.
   const webmcp = $derived(
     typeof document !== 'undefined' && 'modelContext' in document
@@ -37,6 +24,7 @@
   );
 </script>
 
+<LanguageLayout snapshot={data.i18n} direction={data.direction}>
 <AppShell
   title="s-m-r-t app"
   i18n={data.i18n}
@@ -55,3 +43,4 @@
   <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
   {@render children()}
 </AppShell>
+</LanguageLayout>

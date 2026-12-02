@@ -5,6 +5,8 @@ import { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-c
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
+import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
+import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
@@ -20,8 +22,10 @@ async function saveEdits(next: Cookbook) {
 }
 </script>
 
+<LanguageLayout snapshot={data.i18n} direction={data.direction}>
 {#if data.cookbookApp}
   <CookbookApp
+    i18n={data.i18n}
     cookbook={data.cookbookApp.cookbook}
     catalog={data.cookbookApp.catalog}
     href={(path: string) => path.replace(/(.)\/$/, '$1')}
@@ -42,6 +46,8 @@ async function saveEdits(next: Cookbook) {
     oncookbookchange={data.session.authenticated ? saveEdits : undefined}
     chrome={!page.route.id?.startsWith('/setup') && !page.route.id?.startsWith('/onboarding')}
   >
+    <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
     {@render children()}
   </CookbookApp>
 {/if}
+</LanguageLayout>
