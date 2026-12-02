@@ -242,5 +242,7 @@ pnpm --filter @happyvertical/smrt-inference build
 ```
 
 `./i18n/catalog` is a pure-data inventory of registered interface strings, generated
-with `node scripts/generate-message-catalogs.mjs inference`. It may be empty until
-the package's interface strings are adopted; it never imports components.
+with `node scripts/generate-message-catalogs.mjs inference`. It includes every
+shipped English and Spanish interface message, including lazy components, and
+never imports components. Spanish messages are authored in
+`src/i18n/catalog.es.ts`; regenerate English inventory after changing defaults.

@@ -1,7 +1,5 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
-
 export const M = defineMessages({
-  // AgentDashboard
   'agents.dashboard.total_schedules': 'Total Schedules',
   'agents.dashboard.running_now': 'Running Now',
   'agents.dashboard.total_runs': 'Total Runs',
@@ -11,12 +9,8 @@ export const M = defineMessages({
   'agents.dashboard.no_scheduled_agents': 'No scheduled agents',
   'agents.dashboard.create_first_schedule': 'Create First Schedule',
   'agents.dashboard.recent_runs': 'Recent Runs',
-
-  // AgentRunHistory
   'agents.run_history.loading_history': 'Loading history...',
   'agents.run_history.no_run_history': 'No run history',
-
-  // AgentScheduleForm
   'agents.schedule_form.agent_type': 'Agent Type *',
   'agents.schedule_form.select_agent_type': 'Select agent type...',
   'agents.schedule_form.agent_type_placeholder': 'e.g., Praeco, Scraper',
@@ -35,28 +29,92 @@ export const M = defineMessages({
     'Maximum concurrent runs (prevents overlapping)',
   'agents.schedule_form.enable_schedule_immediately':
     'Enable schedule immediately',
-
-  // AgentScheduleList
   'agents.schedule_list.last_run': 'Last Run',
   'agents.schedule_list.next_run': 'Next Run',
   'agents.schedule_list.success_rate': 'Success Rate',
   'agents.schedule_list.loading_schedules': 'Loading schedules...',
   'agents.schedule_list.no_schedules_found': 'No schedules found',
   'agents.schedule_list.run_now': 'Run Now',
-
-  // components/AgentAdminPanel.svelte
   'ui.agent_admin_panel.no_panel_message': 'No admin panel registered for',
   'ui.agent_admin_panel.no_panel_hint':
     "Import the agent's admin package to register its panels.",
-
-  // components/AgentAdminTabs.svelte
   'ui.agent_admin_tabs.no_slots':
     'No configuration slots available for this agent.',
   'ui.agent_admin_tabs.tablist_label': 'Agent configuration tabs',
-
-  // components/AgentSettingsShell.svelte
   'ui.agent_settings_shell.no_agents_message':
     'No agents configured for this site.',
   'ui.agent_settings_shell.no_agents_hint':
     'Agents are discovered by matching their context field to the site domain.',
+  'agents.interface.active': 'Active',
+  'agents.interface.errors': 'Errors',
+  'agents.interface.status': 'Status',
+  'agents.interface.agent': 'Agent',
+  'agents.interface.started': 'Started',
+  'agents.interface.duration': 'Duration',
+  'agents.interface.error': 'Error',
+  'agents.interface.success': 'Success',
+  'agents.interface.failed': 'Failed',
+  'agents.interface.method': 'Method',
+  'agents.interface.timezone': 'Timezone',
+  'agents.interface.timeout_ms': 'Timeout (ms)',
+  'agents.interface.minutes': 'minutes',
+  'agents.interface.cancel': 'Cancel',
+  'agents.interface.edit_schedule': 'Edit Schedule',
+  'agents.interface.create_schedule': 'Create Schedule',
+  'agents.interface.saving': 'Saving…',
+  'agents.interface.saving_dots': 'Saving...',
+  'agents.interface.update_schedule': 'Update Schedule',
+  'agents.interface.every_hour': 'Every hour',
+  'agents.interface.every_15_minutes': 'Every 15 minutes',
+  'agents.interface.daily_at_midnight': 'Daily at midnight',
+  'agents.interface.daily_at_2_am': 'Daily at 2 AM',
+  'agents.interface.weekly_on_sunday': 'Weekly on Sunday',
+  'agents.interface.monthly_on_1st': 'Monthly on 1st',
+  'agents.interface.schedule': 'Schedule',
+  'agents.interface.runs': 'Runs',
+  'agents.interface.actions': 'Actions',
+  'agents.interface.disable': 'Disable',
+  'agents.interface.enable': 'Enable',
+  'agents.interface.select': 'Select…',
+  'agents.interface.save_settings': 'Save settings',
+  'agents.interface.agents': 'Agents',
+  'agents.interface.status_active': 'Active',
+  'agents.interface.status_paused': 'Paused',
+  'agents.interface.status_disabled': 'Disabled',
+  'agents.interface.status_error': 'Error',
+  'agents.interface.status_other': 'Unknown',
+  'agents.interface.required': '{label} is required',
+  'agents.interface.number_error': '{label} must be a number',
+  'agents.interface.json_error': '{label} must contain valid JSON',
+  'agents.interface.running_count': '({count} running)',
+  'agents.interface.cron_daily': 'Daily at {hour}:00',
+  'agents.interface.cron_weekly': 'Weekly on Sunday at {hour}:{minute}',
+  'agents.interface.cron_monthly': 'Monthly on 1st at {hour}:{minute}',
+  'agents.interface.cron_minutes': 'Every {count} minutes',
+  'agents.interface.cron_hours': 'Every {count} hours',
+  'agents.interface.cron_minute': 'Every {count} minute',
+  'agents.interface.cron_hour': 'Every {count} hour',
+  'agents.metadata.agent_dashboard': 'Agent Dashboard',
+  'agents.metadata.combined_overview_panel_for_agent_schedules':
+    'Combined overview panel for agent schedules',
+  'agents.metadata.agent_schedule_list': 'Agent Schedule List',
+  'agents.metadata.list_of_scheduled_agents': 'List of scheduled agents',
+  'agents.metadata.agent_schedule_form': 'Agent Schedule Form',
+  'agents.metadata.form_for_creating_or_editing_agent_schedules':
+    'Form for creating or editing agent schedules',
+  'agents.metadata.agent_run_history': 'Agent Run History',
+  'agents.metadata.history_of_agent_runs': 'History of agent runs',
+  'agents.metadata.schedule_status_badge': 'Schedule Status Badge',
+  'agents.metadata.status_indicator_for_schedule_states':
+    'Status indicator for schedule states',
+  'agents.metadata.agents': 'Agents',
+  'agents.metadata.agent_framework_for_building_autonomous_actors':
+    'Agent framework for building autonomous actors',
+  'agents.metadata.overview_of_active_schedules_run_health_and_recent_execution_history.':
+    'Overview of active schedules, run health, and recent execution history.',
+  'agents.metadata.mock': 'Mock',
+  'agents.metadata.configuration_form_for_a_scheduled_agent_run_with_presets_and_execution_controls.':
+    'Configuration form for a scheduled agent run, with presets and execution controls.',
+  'agents.metadata.execution_history_table_for_recent_schedule_runs_and_failures.':
+    'Execution history table for recent schedule runs and failures.',
 });

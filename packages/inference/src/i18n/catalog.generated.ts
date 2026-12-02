@@ -2,5 +2,668 @@
 import type { ApplicationMessageCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
 export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-inference',
-  messages: [],
+  messages: [
+    {
+      key: 'inference.interface.a_chat_message_in_this_app_can_then_run_commands_and_change_files_on_this_computer_including_this_app_s_own_data_without_asking_you_first',
+      locale: 'en',
+      template:
+        "A chat message in this app can then run commands and change files on this computer, including this app's own data, without asking you first.",
+    },
+    {
+      key: 'inference.interface.a_fusion_is_a_json_object',
+      locale: 'en',
+      template: 'A fusion is a JSON object.',
+    },
+    {
+      key: 'inference.interface.add',
+      locale: 'en',
+      template: 'Add',
+    },
+    {
+      key: 'inference.interface.add_candidate',
+      locale: 'en',
+      template: 'Add candidate',
+    },
+    {
+      key: 'inference.interface.add_key',
+      locale: 'en',
+      template: 'Add key',
+    },
+    {
+      key: 'inference.interface.advanced',
+      locale: 'en',
+      template: 'Advanced',
+    },
+    {
+      key: 'inference.interface.alias',
+      locale: 'en',
+      template: 'Alias',
+    },
+    {
+      key: 'inference.interface.aliases',
+      locale: 'en',
+      template: 'Aliases',
+    },
+    {
+      key: 'inference.interface.api_key',
+      locale: 'en',
+      template: 'API key:',
+    },
+    {
+      key: 'inference.interface.app',
+      locale: 'en',
+      template: 'App',
+    },
+    {
+      key: 'inference.interface.app_setting',
+      locale: 'en',
+      template: 'App setting',
+    },
+    {
+      key: 'inference.interface.app_wide_setting_tenants_cannot_change_it',
+      locale: 'en',
+      template: 'App-wide setting; tenants cannot change it.',
+    },
+    {
+      key: 'inference.interface.applies_to_chat_in_this_app_deleted_records_cannot_be_restored_requests_from_outside_this_app_and_permanent_purges_always_need_owner_approval',
+      locale: 'en',
+      template:
+        'Applies to chat in this app. Deleted records cannot be restored. Requests from outside this app and permanent purges always need owner approval.',
+    },
+    {
+      key: 'inference.interface.ask_before_deleting_or_removing',
+      locale: 'en',
+      template: 'Ask before deleting or removing',
+    },
+    {
+      key: 'inference.interface.assistant',
+      locale: 'en',
+      template: 'Assistant',
+    },
+    {
+      key: 'inference.interface.auto_resolves_to',
+      locale: 'en',
+      template: 'auto resolves to',
+    },
+    {
+      key: 'inference.interface.base_url',
+      locale: 'en',
+      template: 'Base URL',
+    },
+    {
+      key: 'inference.interface.bring_your_own_key',
+      locale: 'en',
+      template: 'Bring your own key',
+    },
+    {
+      key: 'inference.interface.calls',
+      locale: 'en',
+      template: 'Calls',
+    },
+    {
+      key: 'inference.interface.choose_a_fusion',
+      locale: 'en',
+      template: 'Choose a fusion',
+    },
+    {
+      key: 'inference.interface.choose_a_provider',
+      locale: 'en',
+      template: 'Choose a provider',
+    },
+    {
+      key: 'inference.interface.choose_an_alias',
+      locale: 'en',
+      template: 'Choose an alias',
+    },
+    {
+      key: 'inference.interface.config',
+      locale: 'en',
+      template: 'Config',
+    },
+    {
+      key: 'inference.interface.configured_provider',
+      locale: 'en',
+      template: 'Configured provider',
+    },
+    {
+      key: 'inference.interface.connected',
+      locale: 'en',
+      template: 'Connected',
+    },
+    {
+      key: 'inference.interface.default',
+      locale: 'en',
+      template: 'Default',
+    },
+    {
+      key: 'inference.interface.default_tier',
+      locale: 'en',
+      template: 'default tier',
+    },
+    {
+      key: 'inference.interface.env_transcripts',
+      locale: 'en',
+      template:
+        'SMRT_INFERENCE_TRANSCRIPTS turns transcripts {state} over this setting.',
+    },
+    {
+      key: 'inference.interface.est_cost',
+      locale: 'en',
+      template: 'Est. cost',
+    },
+    {
+      key: 'inference.interface.evaluations',
+      locale: 'en',
+      template: 'Evaluations',
+    },
+    {
+      key: 'inference.interface.failed',
+      locale: 'en',
+      template: 'Failed',
+    },
+    {
+      key: 'inference.interface.find_local_models',
+      locale: 'en',
+      template: 'Find local models',
+    },
+    {
+      key: 'inference.interface.fusion',
+      locale: 'en',
+      template: 'Fusion',
+    },
+    {
+      key: 'inference.interface.fusion_json',
+      locale: 'en',
+      template: '{name} JSON',
+    },
+    {
+      key: 'inference.interface.fusions',
+      locale: 'en',
+      template: 'Fusions',
+    },
+    {
+      key: 'inference.interface.group_by',
+      locale: 'en',
+      template: 'Group by',
+    },
+    {
+      key: 'inference.interface.hand_changes_to_the_app_s_structure_to_a_workflow_run',
+      locale: 'en',
+      template: "Hand changes to the app's structure to a workflow run",
+    },
+    {
+      key: 'inference.interface.hosted_by_this_app',
+      locale: 'en',
+      template: 'Hosted by this app',
+    },
+    {
+      key: 'inference.interface.i_understand_turn_off_local_ai_protection',
+      locale: 'en',
+      template: 'I understand: turn off local AI protection',
+    },
+    {
+      key: 'inference.interface.inference',
+      locale: 'en',
+      template: 'Inference',
+    },
+    {
+      key: 'inference.interface.inherit',
+      locale: 'en',
+      template: 'Inherit ({tier})',
+    },
+    {
+      key: 'inference.interface.key_from',
+      locale: 'en',
+      template: 'key from',
+    },
+    {
+      key: 'inference.interface.key_variable',
+      locale: 'en',
+      template: 'Key variable',
+    },
+    {
+      key: 'inference.interface.key_variable_e_g_openrouter_api_key',
+      locale: 'en',
+      template: 'key variable (e.g. OPENROUTER_API_KEY)',
+    },
+    {
+      key: 'inference.interface.level_app',
+      locale: 'en',
+      template: 'App override',
+    },
+    {
+      key: 'inference.interface.level_config',
+      locale: 'en',
+      template: 'Config',
+    },
+    {
+      key: 'inference.interface.level_default',
+      locale: 'en',
+      template: 'Default',
+    },
+    {
+      key: 'inference.interface.level_tenant',
+      locale: 'en',
+      template: 'Tenant override',
+    },
+    {
+      key: 'inference.interface.local_model_server',
+      locale: 'en',
+      template: 'Local model server',
+    },
+    {
+      key: 'inference.interface.max_bytes_per_call',
+      locale: 'en',
+      template: 'Max bytes per call',
+    },
+    {
+      key: 'inference.interface.model',
+      locale: 'en',
+      template: 'Model',
+    },
+    {
+      key: 'inference.interface.move_down',
+      locale: 'en',
+      template: 'Move {candidate} down',
+    },
+    {
+      key: 'inference.interface.move_up',
+      locale: 'en',
+      template: 'Move {candidate} up',
+    },
+    {
+      key: 'inference.interface.nested_alias',
+      locale: 'en',
+      template: 'Nested alias',
+    },
+    {
+      key: 'inference.interface.new_alias_name',
+      locale: 'en',
+      template: 'New alias name',
+    },
+    {
+      key: 'inference.interface.new_config_entry',
+      locale: 'en',
+      template: 'New config entry',
+    },
+    {
+      key: 'inference.interface.new_fusion_json',
+      locale: 'en',
+      template: 'New fusion JSON',
+    },
+    {
+      key: 'inference.interface.no_aliases_are_defined',
+      locale: 'en',
+      template: 'No aliases are defined.',
+    },
+    {
+      key: 'inference.interface.no_candidates_yet',
+      locale: 'en',
+      template: 'No candidates yet.',
+    },
+    {
+      key: 'inference.interface.no_fusions_are_defined',
+      locale: 'en',
+      template: 'No fusions are defined.',
+    },
+    {
+      key: 'inference.interface.no_tier_rows_were_provided',
+      locale: 'en',
+      template: 'No tier rows were provided.',
+    },
+    {
+      key: 'inference.interface.no_usage_recorded_yet',
+      locale: 'en',
+      template: 'No usage recorded yet.',
+    },
+    {
+      key: 'inference.interface.not_pruned',
+      locale: 'en',
+      template: 'not pruned',
+    },
+    {
+      key: 'inference.interface.not_set',
+      locale: 'en',
+      template: 'not set',
+    },
+    {
+      key: 'inference.interface.not_tested',
+      locale: 'en',
+      template: 'Not tested',
+    },
+    {
+      key: 'inference.interface.not_valid_json',
+      locale: 'en',
+      template: 'Not valid JSON.',
+    },
+    {
+      key: 'inference.interface.now',
+      locale: 'en',
+      template: 'Now',
+    },
+    {
+      key: 'inference.interface.off',
+      locale: 'en',
+      template: 'Off',
+    },
+    {
+      key: 'inference.interface.on',
+      locale: 'en',
+      template: 'On',
+    },
+    {
+      key: 'inference.interface.preset',
+      locale: 'en',
+      template: 'Preset',
+    },
+    {
+      key: 'inference.interface.preview_a_workflow_run_s_changes_before_applying_them',
+      locale: 'en',
+      template: "Preview a workflow run's changes before applying them",
+    },
+    {
+      key: 'inference.interface.prompt_key',
+      locale: 'en',
+      template: 'Prompt key',
+    },
+    {
+      key: 'inference.interface.prompt_samples_one',
+      locale: 'en',
+      template: 'Config sets its own sample rate for {count} prompt key.',
+    },
+    {
+      key: 'inference.interface.prompt_samples_other',
+      locale: 'en',
+      template: 'Config sets its own sample rate for {count} prompt keys.',
+    },
+    {
+      key: 'inference.interface.protect_this_computer_from_local_ai_tools',
+      locale: 'en',
+      template: 'Protect this computer from local AI tools',
+    },
+    {
+      key: 'inference.interface.provider',
+      locale: 'en',
+      template: 'Provider',
+    },
+    {
+      key: 'inference.interface.provider_default',
+      locale: 'en',
+      template: 'Provider default',
+    },
+    {
+      key: 'inference.interface.reachable',
+      locale: 'en',
+      template: 'Reachable',
+    },
+    {
+      key: 'inference.interface.remove',
+      locale: 'en',
+      template: 'Remove',
+    },
+    {
+      key: 'inference.interface.remove_alias',
+      locale: 'en',
+      template: 'Remove alias',
+    },
+    {
+      key: 'inference.interface.remove_candidate',
+      locale: 'en',
+      template: 'Remove {candidate}',
+    },
+    {
+      key: 'inference.interface.replace_key',
+      locale: 'en',
+      template: 'Replace key',
+    },
+    {
+      key: 'inference.interface.replaces',
+      locale: 'en',
+      template: 'replaces',
+    },
+    {
+      key: 'inference.interface.reset_to_defaults',
+      locale: 'en',
+      template: 'Reset to defaults',
+    },
+    {
+      key: 'inference.interface.retention',
+      locale: 'en',
+      template: 'Retention',
+    },
+    {
+      key: 'inference.interface.retention_one',
+      locale: 'en',
+      template: '{count} day',
+    },
+    {
+      key: 'inference.interface.retention_other',
+      locale: 'en',
+      template: '{count} days',
+    },
+    {
+      key: 'inference.interface.revert_to_config',
+      locale: 'en',
+      template: 'Revert to config',
+    },
+    {
+      key: 'inference.interface.same_as_default',
+      locale: 'en',
+      template: 'Same as default',
+    },
+    {
+      key: 'inference.interface.same_as_default_reverts_to',
+      locale: 'en',
+      template: '"Same as default" reverts to:',
+    },
+    {
+      key: 'inference.interface.save',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'inference.interface.save_alias',
+      locale: 'en',
+      template: 'Save alias',
+    },
+    {
+      key: 'inference.interface.save_assistant_settings',
+      locale: 'en',
+      template: 'Save assistant settings',
+    },
+    {
+      key: 'inference.interface.save_key',
+      locale: 'en',
+      template: 'Save key',
+    },
+    {
+      key: 'inference.interface.set',
+      locale: 'en',
+      template: 'set',
+    },
+    {
+      key: 'inference.interface.set_by',
+      locale: 'en',
+      template: 'Set by',
+    },
+    {
+      key: 'inference.interface.settings',
+      locale: 'en',
+      template: 'Settings',
+    },
+    {
+      key: 'inference.interface.source_app',
+      locale: 'en',
+      template: 'App',
+    },
+    {
+      key: 'inference.interface.source_config',
+      locale: 'en',
+      template: 'Config',
+    },
+    {
+      key: 'inference.interface.source_registry',
+      locale: 'en',
+      template: 'Registry',
+    },
+    {
+      key: 'inference.interface.store_transcripts',
+      locale: 'en',
+      template: 'Store transcripts',
+    },
+    {
+      key: 'inference.interface.stored',
+      locale: 'en',
+      template: 'Stored',
+    },
+    {
+      key: 'inference.interface.success_sample_rate',
+      locale: 'en',
+      template: 'Success sample rate',
+    },
+    {
+      key: 'inference.interface.success_sample_rate_0_1',
+      locale: 'en',
+      template: 'Success sample rate (0–1)',
+    },
+    {
+      key: 'inference.interface.target_alias',
+      locale: 'en',
+      template: 'Alias {name}',
+    },
+    {
+      key: 'inference.interface.target_candidate_one',
+      locale: 'en',
+      template: '{count} inline candidate',
+    },
+    {
+      key: 'inference.interface.target_candidate_other',
+      locale: 'en',
+      template: '{count} inline candidates',
+    },
+    {
+      key: 'inference.interface.target_default',
+      locale: 'en',
+      template: 'Same as default (configured client)',
+    },
+    {
+      key: 'inference.interface.target_for',
+      locale: 'en',
+      template: 'Target for',
+    },
+    {
+      key: 'inference.interface.target_fusion',
+      locale: 'en',
+      template: 'Fusion {name}',
+    },
+    {
+      key: 'inference.interface.template',
+      locale: 'en',
+      template: 'Template',
+    },
+    {
+      key: 'inference.interface.test',
+      locale: 'en',
+      template: 'Test',
+    },
+    {
+      key: 'inference.interface.test_connection',
+      locale: 'en',
+      template: 'Test connection',
+    },
+    {
+      key: 'inference.interface.testing',
+      locale: 'en',
+      template: 'Testing…',
+    },
+    {
+      key: 'inference.interface.the_key_is_stored_on_the_server_and_only_ever_sent_to_this_provider_s_endpoint',
+      locale: 'en',
+      template:
+        "The key is stored on the server and only ever sent to this provider's endpoint.",
+    },
+    {
+      key: 'inference.interface.the_key_was_not_saved',
+      locale: 'en',
+      template: 'The key was not saved.',
+    },
+    {
+      key: 'inference.interface.the_test_could_not_run',
+      locale: 'en',
+      template: 'The test could not run.',
+    },
+    {
+      key: 'inference.interface.this_tenant_binding_is_no_longer_on_the_allow_list_and_is_not_in_effect',
+      locale: 'en',
+      template:
+        'This tenant binding is no longer on the allow-list and is not in effect.',
+    },
+    {
+      key: 'inference.interface.tier',
+      locale: 'en',
+      template: 'Tier',
+    },
+    {
+      key: 'inference.interface.tier_best',
+      locale: 'en',
+      template: 'best',
+    },
+    {
+      key: 'inference.interface.tier_cheap',
+      locale: 'en',
+      template: 'cheap',
+    },
+    {
+      key: 'inference.interface.tier_good',
+      locale: 'en',
+      template: 'good',
+    },
+    {
+      key: 'inference.interface.tier_great',
+      locale: 'en',
+      template: 'great',
+    },
+    {
+      key: 'inference.interface.tier_ladder',
+      locale: 'en',
+      template: 'Tier ladder',
+    },
+    {
+      key: 'inference.interface.tokens',
+      locale: 'en',
+      template: 'Tokens',
+    },
+    {
+      key: 'inference.interface.transcripts',
+      locale: 'en',
+      template: 'Transcripts',
+    },
+    {
+      key: 'inference.interface.transcripts_off',
+      locale: 'en',
+      template:
+        'Transcripts are off; turn them on with inference.transcripts.enabled (Advanced, Transcripts) or SMRT_INFERENCE_TRANSCRIPTS=1.',
+    },
+    {
+      key: 'inference.interface.unattributed',
+      locale: 'en',
+      template: '(unattributed)',
+    },
+    {
+      key: 'inference.interface.uncosted',
+      locale: 'en',
+      template: '({count} uncosted)',
+    },
+    {
+      key: 'inference.interface.usage',
+      locale: 'en',
+      template: 'Usage',
+    },
+    {
+      key: 'inference.interface.when_on_claude_code_and_codex_use_the_app_s_protected_tool_setup_when_off_they_can_use_their_own_tools_settings_and_plugins_in_the_app_s_data_folder',
+      locale: 'en',
+      template:
+        "When on, Claude Code and Codex use the app's protected tool setup. When off, they can use their own tools, settings and plugins in the app's data folder.",
+    },
+  ],
 };

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n.js';
+
+const { t } = useI18n();
+
 /**
  * One alias: its ordered candidates, a per-candidate test, and (when
  * editable) reorder, remove, add and save. Candidates name `apiKeyEnv`
@@ -87,7 +92,10 @@ async function test(index: number): Promise<void> {
   } catch {
     results = {
       ...results,
-      [index]: { reachable: false, detail: 'The test could not run.' },
+      [index]: {
+        reachable: false,
+        detail: M['inference.interface.the_test_could_not_run'],
+      },
     };
   }
 }
@@ -108,12 +116,12 @@ function save(event: SubmitEvent): void {
   <div class="smrt-inference-alias-editor__header" data-smrt-part="header">
     {#if isNew}
       <label>
-        <span class="smrt-inference-alias-editor__label" data-smrt-part="label">New alias name</span>
+        <span class="smrt-inference-alias-editor__label" data-smrt-part="label">{t(M["inference.interface.new_alias_name"])}</span>
         <input name="aliasName" bind:value={name} required disabled={busy} />
       </label>
     {:else}
       <strong>{alias.name}</strong>
-      <span class="smrt-inference-alias-editor__label" data-smrt-part="label">{alias.source === 'app' ? 'App' : 'Config'}</span>
+      <span class="smrt-inference-alias-editor__label" data-smrt-part="label">{alias.source === 'app' ? t(M["inference.interface.app"]) : t(M["inference.interface.config"])}</span>
       {#if alias.description}<span class="smrt-inference-alias-editor__label" data-smrt-part="label">{alias.description}</span>{/if}
     {/if}
   </div>
@@ -122,47 +130,47 @@ function save(event: SubmitEvent): void {
       {@const result = results[index]}
       <li class="smrt-inference-alias-editor__candidate" data-smrt-part="row">
         <code>{candidateViewLabel(candidate)}</code>
-        {#if candidate.apiKeyEnv}<span class="smrt-inference-alias-editor__label" data-smrt-part="label">key from {candidate.apiKeyEnv}</span>{/if}
+        {#if candidate.apiKeyEnv}<span class="smrt-inference-alias-editor__label" data-smrt-part="label">{t(M["inference.interface.key_from"])} {candidate.apiKeyEnv}</span>{/if}
         {#if onTestCandidate && !candidate.alias}
           <button type="button" onclick={() => test(index)} disabled={busy || result === 'pending'}>
-            Test
+            {t(M["inference.interface.test"])}
           </button>
         {/if}
         {#if editable}
-          <button type="button" aria-label={`Move ${candidateViewLabel(candidate)} up`} onclick={() => move(index, -1)} disabled={busy || index === 0}>↑</button>
-          <button type="button" aria-label={`Move ${candidateViewLabel(candidate)} down`} onclick={() => move(index, 1)} disabled={busy || index === candidates.length - 1}>↓</button>
-          <button type="button" aria-label={`Remove ${candidateViewLabel(candidate)}`} onclick={() => remove(index)} disabled={busy}>Remove</button>
+          <button type="button" aria-label={t(M["inference.interface.move_up"], { candidate: candidateViewLabel(candidate) })} onclick={() => move(index, -1)} disabled={busy || index === 0}>↑</button>
+          <button type="button" aria-label={t(M["inference.interface.move_down"], { candidate: candidateViewLabel(candidate) })} onclick={() => move(index, 1)} disabled={busy || index === candidates.length - 1}>↓</button>
+          <button type="button" aria-label={t(M["inference.interface.remove_candidate"], { candidate: candidateViewLabel(candidate) })} onclick={() => remove(index)} disabled={busy}>{t(M["inference.interface.remove"])}</button>
         {/if}
         {#if result && result !== 'pending'}
           <span class="smrt-inference-alias-editor__label" data-smrt-part="label" role="status">
-            {result.reachable ? 'Reachable' : result.skipped ? 'Not tested' : 'Failed'}: {result.detail}
+            {result.reachable ? t(M["inference.interface.reachable"]) : result.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.failed"])}: {result.detail === M["inference.interface.the_test_could_not_run"] ? t(result.detail) : result.detail}
           </span>
         {/if}
       </li>
     {:else}
-      <li class="smrt-inference-alias-editor__label" data-smrt-part="label">No candidates yet.</li>
+      <li class="smrt-inference-alias-editor__label" data-smrt-part="label">{t(M["inference.interface.no_candidates_yet"])}</li>
     {/each}
   </ol>
   {#if editable}
     <fieldset class="smrt-inference-alias-editor__add" data-smrt-part="field" disabled={busy}>
-      <legend class="smrt-inference-alias-editor__label" data-smrt-part="label">Add candidate</legend>
-      <input aria-label="Provider" placeholder="provider" bind:value={draft.provider} />
-      <input aria-label="Preset" placeholder="preset" bind:value={draft.preset} />
-      <input aria-label="Nested alias" placeholder="alias" bind:value={draft.alias} />
-      <input aria-label="Model" placeholder="model" bind:value={draft.model} />
-      <input aria-label="Base URL" placeholder="base URL" bind:value={draft.baseUrl} />
-      <input aria-label="Key variable" placeholder="key variable (e.g. OPENROUTER_API_KEY)" bind:value={draft.apiKeyEnv} />
-      <button type="button" onclick={add}>Add</button>
+      <legend class="smrt-inference-alias-editor__label" data-smrt-part="label">{t(M["inference.interface.add_candidate"])}</legend>
+      <input aria-label={t(M["inference.interface.provider"])} placeholder={t(M["inference.interface.provider"])} bind:value={draft.provider} />
+      <input aria-label={t(M["inference.interface.preset"])} placeholder={t(M["inference.interface.preset"])} bind:value={draft.preset} />
+      <input aria-label={t(M["inference.interface.nested_alias"])} placeholder={t(M["inference.interface.alias"])} bind:value={draft.alias} />
+      <input aria-label={t(M["inference.interface.model"])} placeholder={t(M["inference.interface.model"])} bind:value={draft.model} />
+      <input aria-label={t(M["inference.interface.base_url"])} placeholder={t(M["inference.interface.base_url"])} bind:value={draft.baseUrl} />
+      <input aria-label={t(M["inference.interface.key_variable"])} placeholder={t(M["inference.interface.key_variable_e_g_openrouter_api_key"])} bind:value={draft.apiKeyEnv} />
+      <button type="button" onclick={add}>{t(M["inference.interface.add"])}</button>
     </fieldset>
     <div class="smrt-inference-alias-editor__actions" data-smrt-part="actions">
-      <button type="submit" disabled={busy || !onSaveAlias || candidates.length === 0}>Save alias</button>
+      <button type="submit" disabled={busy || !onSaveAlias || candidates.length === 0}>{t(M["inference.interface.save_alias"])}</button>
       {#if !isNew && alias.source === 'app'}
         <button
           type="button"
           disabled={busy || !onSaveAlias}
           onclick={() => onSaveAlias?.({ name: alias.name, candidates: null })}
         >
-          {alias.inConfig ? 'Revert to config' : 'Remove alias'}
+          {alias.inConfig ? t(M["inference.interface.revert_to_config"]) : t(M["inference.interface.remove_alias"])}
         </button>
       {/if}
     </div>
@@ -172,6 +180,10 @@ function save(event: SubmitEvent): void {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-inference-alias-editor__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-inference-alias-editor__root :global(input), .smrt-inference-alias-editor__root :global(select), .smrt-inference-alias-editor__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-inference-alias-editor__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-inference-alias-editor__root {
     display: flex;
     flex-direction: column;
@@ -188,7 +200,7 @@ function save(event: SubmitEvent): void {
   }
   .smrt-inference-alias-editor__list {
     margin: 0;
-    padding-left: 1.25rem;
+    padding-inline-start: 1.25rem;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;

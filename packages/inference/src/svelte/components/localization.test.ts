@@ -1,0 +1,281 @@
+// @vitest-environment jsdom
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog as agentCatalog } from '../../../../agents/src/i18n/catalog.js';
+import AgentScheduleForm from '../../../../agents/src/svelte/components/AgentScheduleForm.svelte';
+import AgentSettingsForm from '../../../../agents/src/svelte/components/AgentSettingsForm.svelte';
+import ScheduleStatusBadge from '../../../../agents/src/svelte/components/ScheduleStatusBadge.svelte';
+import { messageCatalog as jobCatalog } from '../../../../jobs/src/i18n/catalog.js';
+import JobStatusBadge from '../../../../jobs/src/svelte/components/JobStatusBadge.svelte';
+import { messageCatalog as personaCatalog } from '../../../../personas/src/i18n/catalog.js';
+import DirectiveReviewQueue from '../../../../personas/src/svelte/components/DirectiveReviewQueue.svelte';
+import { messageCatalog as promptCatalog } from '../../../../prompts/src/i18n/catalog.js';
+import PromptSettingsPanel from '../../../../prompts/src/svelte/components/PromptSettingsPanel.svelte';
+import { messageCatalog as inferenceCatalog } from '../../i18n/catalog.js';
+import Harness from './__tests__/LocalizationHarness.svelte';
+import InferenceAliasEditor from './InferenceAliasEditor.svelte';
+import InferenceDefaultView from './InferenceDefaultView.svelte';
+import InferenceTranscriptSettings from './InferenceTranscriptSettings.svelte';
+
+const catalogs = [
+  inferenceCatalog,
+  promptCatalog,
+  agentCatalog,
+  jobCatalog,
+  personaCatalog,
+];
+function snapshot(locale: string) {
+  return {
+    locale,
+    messages: Object.fromEntries(
+      catalogs.flatMap((c) =>
+        c.messages
+          .filter((m) => m.locale === locale)
+          .map((m) => [m.key, m.template]),
+      ),
+    ),
+  };
+}
+const mounted: ReturnType<typeof mount>[] = [];
+function render(
+  panel: any,
+  panelProps: Record<string, unknown>,
+  locale = 'en',
+) {
+  const target = document.createElement('div');
+  document.body.append(target);
+  const harness = mount(Harness, {
+    target,
+    props: { panel, panelProps, snapshot: snapshot(locale) },
+  });
+  mounted.push(harness);
+  flushSync();
+  return {
+    target,
+    switchLocale(locale: string) {
+      harness.switchLocale(snapshot(locale));
+      flushSync();
+    },
+  };
+}
+afterEach(async () => {
+  for (const component of mounted.splice(0)) await unmount(component);
+  document.body.innerHTML = '';
+});
+
+describe('owned interface localization', () => {
+  it('localizes tier display labels while preserving submitted wire values', () => {
+    const onSaveDefaults = vi.fn();
+    const view = render(
+      InferenceDefaultView,
+      {
+        defaults: { mode: 'off', defaultTier: 'good' },
+        providers: [],
+        discoveredModels: [],
+        busy: false,
+        onSaveDefaults,
+      },
+      'es',
+    );
+    const select = view.target.querySelector<HTMLSelectElement>(
+      '[name="defaultTier"]',
+    )!;
+    expect(select.value).toBe('good');
+    expect(select.selectedOptions[0].textContent).toBe('bueno');
+    view.target
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSaveDefaults).toHaveBeenCalledWith({
+      mode: 'off',
+      defaultTier: 'good',
+    });
+  });
+  it('switches prompt controls after mount without translating content or losing edits', () => {
+    const view = render(PromptSettingsPanel, {
+      prompts: [
+        {
+          key: 'billing.invoice',
+          description: 'Invoice drafts',
+          effectiveTemplate: 'Draft invoice for {customer}',
+          supplyingLevel: 'default',
+        },
+      ],
+      showApp: true,
+      appEditable: true,
+      onSave() {},
+    });
+    const area = view.target.querySelector<HTMLTextAreaElement>(
+      '[name="tenantTemplate"]',
+    )!;
+    area.value = 'User draft {customer}';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    view.switchLocale('es');
+    expect(view.target.textContent).toContain('Personalización del inquilino');
+    expect(view.target.textContent).toContain(
+      'Valor predeterminado del registro',
+    );
+    expect(view.target.textContent).toContain('Invoice drafts');
+    expect(view.target.textContent).toContain('Draft invoice for {customer}');
+    expect(area.value).toBe('User draft {customer}');
+    expect(area.getAttribute('aria-label')).toBe(
+      'Personalización del inquilino',
+    );
+    view.switchLocale('en');
+    expect(view.target.textContent).toContain('Tenant override');
+  });
+  it('preserves custom prompt labels while localizing empty and loading controls', () => {
+    const view = render(
+      PromptSettingsPanel,
+      { emptyMessage: 'Host empty message' },
+      'es',
+    );
+    expect(view.target.textContent?.trim()).toBe('Host empty message');
+    const form = render(AgentScheduleForm, { loading: true }, 'es');
+    expect(form.target.textContent).toContain('Guardando...');
+    expect(form.target.textContent).toContain('Todos los días a medianoche');
+    expect(
+      form.target
+        .querySelector('button[type="submit"]')
+        ?.hasAttribute('disabled'),
+    ).toBe(true);
+  });
+  it('switches mode maps, error messages, and candidate accessibility labels', async () => {
+    const defaults = render(InferenceDefaultView, {
+      defaults: { provider: 'openai' },
+      providers: [
+        {
+          id: 'openai',
+          label: 'OpenAI',
+          kind: 'provider',
+          requiresApiKey: true,
+        },
+      ],
+      discoveredModels: [],
+      busy: false,
+      onTestConnection: async () => {
+        throw new Error('upstream');
+      },
+    });
+    expect(defaults.target.textContent).toContain('Bring your own key');
+    defaults.switchLocale('es');
+    expect(defaults.target.textContent).toContain('Usar su propia clave');
+    expect(defaults.target.textContent).toContain('OpenAI');
+    [...defaults.target.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Probar conexión'))!
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+    flushSync();
+    expect(defaults.target.textContent).toContain(
+      'No se pudo ejecutar la prueba.',
+    );
+    defaults.switchLocale('en');
+    expect(defaults.target.textContent).toContain('The test could not run.');
+    const alias = render(
+      InferenceAliasEditor,
+      {
+        alias: {
+          name: 'customer-chain',
+          source: 'app',
+          candidates: [{ provider: 'openai', model: 'gpt-test' }],
+        },
+        editable: true,
+        busy: false,
+      },
+      'es',
+    );
+    expect(
+      alias.target.querySelector('[aria-label="Subir openai/gpt-test"]'),
+    ).not.toBeNull();
+    expect(alias.target.textContent).toContain('customer-chain');
+  });
+  it('localizes status vocabularies and uses an explicit unknown fallback', () => {
+    const job = render(JobStatusBadge, { status: 'running' }, 'es');
+    expect(job.target.textContent).toContain('En ejecución');
+    job.switchLocale('en');
+    expect(job.target.textContent).toContain('Running');
+    expect(
+      render(JobStatusBadge, { status: 'future-status' }, 'es').target
+        .textContent,
+    ).toContain('Desconocido');
+    expect(
+      render(ScheduleStatusBadge, { status: 'paused' }, 'es').target
+        .textContent,
+    ).toContain('En pausa');
+    const persona = render(
+      DirectiveReviewQueue,
+      {
+        proposals: [
+          {
+            id: 'p',
+            status: 'pending',
+            personaName: 'Custom persona',
+            rationale: 'User rationale',
+            currentInstructions: '',
+            proposedInstructions: 'User instruction',
+            confidence: 0.85,
+          },
+        ],
+      },
+      'es',
+    );
+    expect(persona.target.textContent).toContain('Pendiente');
+    expect(persona.target.textContent).toContain('de confianza');
+    expect(persona.target.textContent).not.toContain('{value}');
+    expect(persona.target.textContent).toContain('User rationale');
+    expect(persona.target.textContent).toContain('(ninguna)');
+  });
+  it('translates generated field validation with preserved schema labels', () => {
+    const view = render(
+      AgentSettingsForm,
+      {
+        config: {},
+        schema: {
+          fields: [
+            {
+              id: 'title',
+              label: 'Custom field',
+              type: 'text',
+              required: true,
+            },
+          ],
+        },
+        onSave: async () => {},
+      },
+      'es',
+    );
+    view.target
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    flushSync();
+    expect(view.target.textContent).toContain('Custom field es obligatorio');
+    view.switchLocale('en');
+    expect(view.target.textContent).toContain('Custom field is required');
+  });
+  it('formats transcript percentages and plural retention using the active locale', () => {
+    const view = render(
+      InferenceTranscriptSettings,
+      {
+        settings: {
+          enabled: true,
+          sample: 0.125,
+          maxBytes: 12345,
+          retentionDays: 1,
+          supplyingLevel: 'config',
+          promptOverrides: ['p'],
+        },
+        editable: false,
+        busy: false,
+      },
+      'es',
+    );
+    expect(view.target.textContent).toContain('1 día');
+    expect(view.target.textContent).toContain('12,5');
+    expect(view.target.textContent).toContain('1 clave de prompt.');
+    expect(view.target.textContent).toContain('Configuración');
+    view.switchLocale('en');
+    expect(view.target.textContent).toContain('1 day');
+    expect(view.target.textContent).toContain('12.5');
+  });
+});

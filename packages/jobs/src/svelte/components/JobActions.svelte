@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n.js';
+
+const { t } = useI18n();
+
 /**
  * JobActions - Action buttons for job management
  */
@@ -63,7 +68,7 @@ function handleDelete() {
       size={compact ? 'sm' : 'md'}
       onclick={handleRetry}
     >
-      Retry
+      {t(M["jobs.interface.retry"])}
     </Button>
   {/if}
 
@@ -73,7 +78,7 @@ function handleDelete() {
       size={compact ? 'sm' : 'md'}
       onclick={handleCancel}
     >
-      Cancel
+      {t(M["jobs.interface.cancel"])}
     </Button>
   {/if}
 
@@ -83,7 +88,7 @@ function handleDelete() {
       size={compact ? 'sm' : 'md'}
       onclick={handleDelete}
     >
-      Delete
+      {t(M["jobs.interface.delete"])}
     </Button>
   {/if}
 </div>
@@ -91,6 +96,10 @@ function handleDelete() {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-job-actions__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-job-actions__root :global(input), .smrt-job-actions__root :global(select), .smrt-job-actions__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-job-actions__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-job-actions__root {
     display: flex;
     gap: var(--smrt-spacing-sm, 0.5rem);

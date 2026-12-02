@@ -9,7 +9,8 @@ import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 import type { ScheduleFormData } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Initial form data (for editing) */
@@ -78,12 +79,12 @@ $effect(() => {
 
 // Common cron presets
 const cronPresets = [
-  { label: 'Every hour', value: '0 * * * *' },
-  { label: 'Every 15 minutes', value: '*/15 * * * *' },
-  { label: 'Daily at midnight', value: '0 0 * * *' },
-  { label: 'Daily at 2 AM', value: '0 2 * * *' },
-  { label: 'Weekly on Sunday', value: '0 0 * * 0' },
-  { label: 'Monthly on 1st', value: '0 0 1 * *' },
+  { label: M['agents.interface.every_hour'], value: '0 * * * *' },
+  { label: M['agents.interface.every_15_minutes'], value: '*/15 * * * *' },
+  { label: M['agents.interface.daily_at_midnight'], value: '0 0 * * *' },
+  { label: M['agents.interface.daily_at_2_am'], value: '0 2 * * *' },
+  { label: M['agents.interface.weekly_on_sunday'], value: '0 0 * * 0' },
+  { label: M['agents.interface.monthly_on_1st'], value: '0 0 1 * *' },
 ];
 
 // Common timezones
@@ -130,7 +131,7 @@ function handleCronPreset(preset: string) {
 
 <Card>
   {#snippet header()}
-    <h2>{editMode ? 'Edit Schedule' : 'Create Schedule'}</h2>
+    <h2>{editMode ? t(M["agents.interface.edit_schedule"]) : t(M["agents.interface.create_schedule"])}</h2>
   {/snippet}
 
   <div class="smrt-agent-schedule-form__root" data-smrt-part="body">
@@ -173,7 +174,7 @@ function handleCronPreset(preset: string) {
 
       <!-- Method -->
       <div class="smrt-agent-schedule-form__field" data-smrt-part="field">
-        <label for="method">Method</label>
+        <label for="method">{t(M["agents.interface.method"])}</label>
         <Input
           type="text"
           id="method"
@@ -203,7 +204,7 @@ function handleCronPreset(preset: string) {
               onclick={() => handleCronPreset(preset.value)}
               disabled={loading}
             >
-              {preset.label}
+              {t(preset.label)}
             </Button>
           {/each}
         </div>
@@ -212,7 +213,7 @@ function handleCronPreset(preset: string) {
 
       <!-- Timezone -->
       <div class="smrt-agent-schedule-form__field" data-smrt-part="field">
-        <label for="timezone">Timezone</label>
+        <label for="timezone">{t(M["agents.interface.timezone"])}</label>
         <Select id="timezone" bind:value={timezone} disabled={loading}>
           {#each timezones as tz}
             <option value={tz}>{tz}</option>
@@ -236,7 +237,7 @@ function handleCronPreset(preset: string) {
 
       <!-- Timeout -->
       <div class="smrt-agent-schedule-form__field" data-smrt-part="field">
-        <label for="timeout">Timeout (ms)</label>
+        <label for="timeout">{t(M["agents.interface.timeout_ms"])}</label>
         <Input
           type="number"
           id="timeout"
@@ -245,7 +246,7 @@ function handleCronPreset(preset: string) {
           step="60000"
           disabled={loading}
         />
-        <small>{(timeout / 60000).toFixed(0)} minutes</small>
+        <small>{new Intl.NumberFormat(i18n.locale, { style: "unit", unit: "minute", unitDisplay: "long", maximumFractionDigits: 0 }).format(timeout / 60000)}</small>
       </div>
 
       <!-- Enabled -->
@@ -262,11 +263,11 @@ function handleCronPreset(preset: string) {
     <div class="smrt-agent-schedule-form__actions" data-smrt-part="actions">
       {#if onCancel}
         <Button variant="secondary" onclick={onCancel} disabled={loading}>
-          Cancel
+          {t(M["agents.interface.cancel"])}
         </Button>
       {/if}
       <Button type="submit" disabled={!isValid || loading}>
-        {loading ? 'Saving...' : editMode ? 'Update Schedule' : 'Create Schedule'}
+        {loading ? t(M["agents.interface.saving_dots"]) : editMode ? t(M["agents.interface.update_schedule"]) : t(M["agents.interface.create_schedule"])}
       </Button>
     </div>
   </Form>
@@ -276,12 +277,16 @@ function handleCronPreset(preset: string) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-agent-schedule-form__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-agent-schedule-form__root :global(input), .smrt-agent-schedule-form__root :global(select), .smrt-agent-schedule-form__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-agent-schedule-form__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-agent-schedule-form__root :global(.schedule-form) {
     padding: var(--smrt-spacing-sm, 0.5rem) 0;
   }
   .smrt-agent-schedule-form__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
     gap: var(--smrt-spacing-md, 1rem);
   }
   .smrt-agent-schedule-form__field {

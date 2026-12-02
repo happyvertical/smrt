@@ -1,4 +1,11 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n.js';
+import { targetLabel, tierLabel } from '../labels.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * One rung of the tier ladder: "same as default", a model, an alias or a
  * fusion. In the tenant scope, targets the allow-list does not open are
@@ -14,12 +21,7 @@ import type {
   InferenceTierChange,
   InferenceTierView,
 } from '../types.js';
-import {
-  inferenceLevelLabel,
-  isRefAllowed,
-  targetViewRef,
-  tierRevertPreview,
-} from '../types.js';
+import { isRefAllowed, targetViewRef, tierRevertPreview } from '../types.js';
 
 interface InferenceTierRowProps {
   row: InferenceTierView;
@@ -90,48 +92,57 @@ function submit(event: SubmitEvent): void {
   event.preventDefault();
   onSaveTier?.({ tier: row.tier, scope, target: target() });
 }
+function localizedLevel(level: string | undefined): string {
+  const levels: Record<string, string> = {
+    tenant: M['inference.interface.level_tenant'],
+    app: M['inference.interface.level_app'],
+    config: M['inference.interface.level_config'],
+    default: M['inference.interface.level_default'],
+  };
+  return t(levels[level ?? 'default'] ?? levels.default);
+}
 </script>
 
 <form class="smrt-inference-tier-row__root" onsubmit={submit} data-testid={`inference-tier-${row.tier}`} data-smrt-component="InferenceTierRow">
   <div class="smrt-inference-tier-row__header" data-smrt-part="header">
-    <strong class="smrt-inference-tier-row__tier" data-smrt-part="title">{row.tier}</strong>
-    <span class="smrt-inference-tier-row__effective" data-smrt-part="value">{row.effectiveLabel}</span>
-    <span class="smrt-inference-tier-row__level" data-smrt-part="progress">{inferenceLevelLabel(row.supplyingLevel)}</span>
+    <strong class="smrt-inference-tier-row__tier" data-smrt-part="title">{tierLabel(row.tier, t)}</strong>
+    <span class="smrt-inference-tier-row__effective" data-smrt-part="value">{targetLabel(row.effectiveLabel, t, i18n.locale)}</span>
+    <span class="smrt-inference-tier-row__level" data-smrt-part="progress">{localizedLevel(row.supplyingLevel)}</span>
   </div>
   {#if restricted && row.tenantBlocked}
     <p class="smrt-inference-tier-row__note" data-smrt-part="description" role="note">
-      This tenant binding is no longer on the allow-list and is not in effect.
+      {t(M["inference.interface.this_tenant_binding_is_no_longer_on_the_allow_list_and_is_not_in_effect"])}
     </p>
   {/if}
   <div class="smrt-inference-tier-row__controls" data-smrt-part="actions">
     <label>
-      <span class="smrt-inference-tier-row__label" data-smrt-part="label">Target for {row.tier}</span>
+      <span class="smrt-inference-tier-row__label" data-smrt-part="label">{t(M["inference.interface.target_for"])} {tierLabel(row.tier, t)}</span>
       <select name="kind" bind:value={kind} disabled={busy}>
-        <option value="default">Same as default</option>
-        <option value="model" disabled={!modelAllowed}>Model</option>
-        <option value="alias" disabled={!aliasAllowed}>Alias</option>
-        <option value="fusion" disabled={!fusionAllowed}>Fusion</option>
+        <option value="default">{t(M["inference.interface.same_as_default"])}</option>
+        <option value="model" disabled={!modelAllowed}>{t(M["inference.interface.model"])}</option>
+        <option value="alias" disabled={!aliasAllowed}>{t(M["inference.interface.alias"])}</option>
+        <option value="fusion" disabled={!fusionAllowed}>{t(M["inference.interface.fusion"])}</option>
       </select>
     </label>
     {#if kind === 'model'}
       <label>
-        <span class="smrt-inference-tier-row__label" data-smrt-part="label">Provider</span>
+        <span class="smrt-inference-tier-row__label" data-smrt-part="label">{t(M["inference.interface.provider"])}</span>
         <select name="provider" bind:value={provider} disabled={busy}>
-          <option value="">Configured provider</option>
+          <option value="">{t(M["inference.interface.configured_provider"])}</option>
           {#each providers.filter((option) => option.kind === 'provider') as option (option.id)}
             <option value={option.id}>{option.label}</option>
           {/each}
         </select>
       </label>
       <label>
-        <span class="smrt-inference-tier-row__label" data-smrt-part="label">Model</span>
+        <span class="smrt-inference-tier-row__label" data-smrt-part="label">{t(M["inference.interface.model"])}</span>
         <input name="model" bind:value={model} required disabled={busy} />
       </label>
     {:else if kind === 'alias'}
       <label>
-        <span class="smrt-inference-tier-row__label" data-smrt-part="label">Alias</span>
+        <span class="smrt-inference-tier-row__label" data-smrt-part="label">{t(M["inference.interface.alias"])}</span>
         <select name="alias" bind:value={alias} required disabled={busy}>
-          <option value="" disabled>Choose an alias</option>
+          <option value="" disabled>{t(M["inference.interface.choose_an_alias"])}</option>
           {#each aliases as entry (entry.name)}
             <option value={entry.name} disabled={!allowed({ alias: entry.name })}>{entry.name}</option>
           {/each}
@@ -139,9 +150,9 @@ function submit(event: SubmitEvent): void {
       </label>
     {:else if kind === 'fusion'}
       <label>
-        <span class="smrt-inference-tier-row__label" data-smrt-part="label">Fusion</span>
+        <span class="smrt-inference-tier-row__label" data-smrt-part="label">{t(M["inference.interface.fusion"])}</span>
         <select name="fusion" bind:value={fusion} required disabled={busy}>
-          <option value="" disabled>Choose a fusion</option>
+          <option value="" disabled>{t(M["inference.interface.choose_a_fusion"])}</option>
           {#each fusions as entry (entry.name)}
             <option value={entry.name} disabled={!allowed({ kind: 'fusion', fusion: entry.name })}>
               {entry.name}
@@ -150,14 +161,18 @@ function submit(event: SubmitEvent): void {
         </select>
       </label>
     {/if}
-    <button type="submit" disabled={busy || !onSaveTier}>Save</button>
+    <button type="submit" disabled={busy || !onSaveTier}>{t(M["inference.interface.save"])}</button>
   </div>
-  <p class="smrt-inference-tier-row__hint" data-smrt-part="description">"Same as default" reverts to: {tierRevertPreview(row, scope)}</p>
+  <p class="smrt-inference-tier-row__hint" data-smrt-part="description">{t(M["inference.interface.same_as_default_reverts_to"])} {targetLabel(tierRevertPreview(row, scope), t, i18n.locale)}</p>
 </form>
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-inference-tier-row__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-inference-tier-row__root :global(input), .smrt-inference-tier-row__root :global(select), .smrt-inference-tier-row__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-inference-tier-row__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-inference-tier-row__root {
     display: flex;
     flex-direction: column;
@@ -180,6 +195,8 @@ function submit(event: SubmitEvent): void {
   .smrt-inference-tier-row__label {
     display: block;
   }
+  .smrt-inference-tier-row__controls > label { min-inline-size: 0; max-inline-size: 100%; flex: 1 1 12rem; }
+  .smrt-inference-tier-row__controls select { inline-size: 100%; }
   .smrt-inference-tier-row__controls {
     display: flex;
     gap: 0.5rem;
