@@ -17,7 +17,6 @@ import {
   searchPackages,
   surfaceCount,
 } from '#lib/catalog/index.ts';
-import { humanize } from '#lib/data/format.ts';
 import { motionDuration } from '#lib/motion/tokens.ts';
 import { appHref } from '#lib/planner/app.svelte.ts';
 import { selection } from '#lib/planner/selection.svelte.ts';
@@ -32,25 +31,27 @@ function toggle(id: string) {
   const wasSelected = before.has(id);
   selection.toggle(id);
   const pulled = selection.ids.filter((x) => !before.has(x) && x !== id);
-  notice = wasSelected
-    ? {
-        key: M['planner.copy.removed_value1_fa1912'],
-        vars: { value1: presentPackageLabel(id, i18n) },
-      }
-    : pulled.length
-      ? {
-          key: M[
-            'planner.copy.added_value1_and_the_packages_it_needs_value2_dc719d'
-          ],
-          vars: {
-            value1: presentPackageLabel(id, i18n),
-            value2: pulled.map(humanize).join(', '),
-          },
-        }
-      : {
-          key: M['planner.copy.added_value1_069f3d'],
-          vars: { value1: presentPackageLabel(id, i18n) },
-        };
+  notice = {
+    present: (t) => {
+      const captions = { t, hasMessage: i18n.hasMessage };
+      const value1 = presentPackageLabel(id, captions);
+      if (wasSelected)
+        return t(M['planner.copy.removed_value1_fa1912'], { value1 });
+      return pulled.length
+        ? t(
+            M[
+              'planner.copy.added_value1_and_the_packages_it_needs_value2_dc719d'
+            ],
+            {
+              value1,
+              value2: pulled
+                .map((key) => presentPackageLabel(key, captions))
+                .join(', '),
+            },
+          )
+        : t(M['planner.copy.added_value1_069f3d'], { value1 });
+    },
+  };
 }
 </script>
 
@@ -115,7 +116,7 @@ function toggle(id: string) {
           </p>
           {#if pkg.dependencies.length}
             <p class="smrt-packages-page__meta" data-smrt-part="meta">
-              {i18n.t(M["planner.copy.needs_771ff6"])} {pkg.dependencies.map(humanize).join(', ')}
+              {i18n.t(M["planner.copy.needs_771ff6"])} {pkg.dependencies.map((id) => presentPackageLabel(id, i18n)).join(', ')}
             </p>
           {/if}
           <Switch
@@ -124,7 +125,7 @@ function toggle(id: string) {
             onchange={() => toggle(pkg.id)}
             aria-label={i18n.t(M["planner.copy.include_value1_in_my_app_4c7f5d"], { value1: presentPackageLabel(pkg.id, i18n) })}
             label={selected && lockedBy.length > 0
-              ? i18n.t(M["planner.copy.in_your_app_needed_by_value1_32530d"], { value1: lockedBy.map(humanize).join(', ') })
+              ? i18n.t(M["planner.copy.in_your_app_needed_by_value1_32530d"], { value1: lockedBy.map((id) => presentPackageLabel(id, i18n)).join(', ') })
               : selected
                 ? i18n.t(M["planner.copy.in_your_app_4b1c38"])
                 : i18n.t(M["planner.copy.add_to_my_app_bc6013"])}
