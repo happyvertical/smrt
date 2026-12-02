@@ -6,4 +6,5 @@ export const modelPluralSpanishMessages: Record<string, string> = {
   'assets.models.AssetStatus.plural_label': 'Estados de recursos',
   'assets.models.AssetType.plural_label': 'Tipos de recursos',
   'assets.models.Folder.plural_label': 'Carpetas',
+  'assets.models.AssetTag.plural_label': 'Etiquetas de recursos',
 };

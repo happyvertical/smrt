@@ -6,4 +6,5 @@ export const modelSpanishMessages = {
   'assets.models.AssetStatus.label': 'Estado de recurso',
   'assets.models.AssetType.label': 'Tipo de recurso',
   'assets.models.Folder.label': 'Carpeta',
+  'assets.models.AssetTag.label': 'Etiqueta de recurso',
 } as const;

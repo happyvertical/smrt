@@ -32,4 +32,17 @@ export const modelPluralSpanishMessages: Record<string, string> = {
   'commerce.models.TenantPaymentAccount.plural_label':
     'Cuentas de pagos de organizaciones',
   'commerce.models.Vendor.plural_label': 'Proveedores',
+  'commerce.models.Agreement.plural_label': 'Acuerdos',
+  'commerce.models.Cart.plural_label': 'Carritos',
+  'commerce.models.Estimate.plural_label': 'Presupuestos',
+  'commerce.models.Lease.plural_label': 'Contratos de arrendamiento',
+  'commerce.models.LicenseSale.plural_label': 'Ventas de licencias',
+  'commerce.models.Order.plural_label': 'Pedidos',
+  'commerce.models.ProductionOrder.plural_label': 'Órdenes de producción',
+  'commerce.models.PurchaseContract.plural_label': 'Contratos de compra',
+  'commerce.models.PurchaseOrder.plural_label': 'Órdenes de compra',
+  'commerce.models.SalesContract.plural_label': 'Contratos de venta',
+  'commerce.models.SupplierQuote.plural_label': 'Cotizaciones de proveedores',
+  'commerce.models.TaxSettings.plural_label': 'Configuraciones fiscales',
+  'commerce.models.WholesaleOrder.plural_label': 'Pedidos mayoristas',
 };

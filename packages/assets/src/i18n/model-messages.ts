@@ -6,4 +6,5 @@ export const modelEnglishMessages = {
   'assets.models.AssetStatus.label': 'Asset Status',
   'assets.models.AssetType.label': 'Asset Type',
   'assets.models.Folder.label': 'Folder',
+  'assets.models.AssetTag.label': 'Asset tag',
 } as const;

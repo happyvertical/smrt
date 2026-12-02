@@ -14,4 +14,8 @@ export const modelPluralSpanishMessages: Record<string, string> = {
     'Tipos de relaciones entre perfiles',
   'profiles.models.Profile.plural_label': 'Perfiles',
   'profiles.models.ProfileType.plural_label': 'Tipos de perfiles',
+  'profiles.models.Bot.plural_label': 'Bots',
+  'profiles.models.MagicLinkToken.plural_label': 'Tokens de enlace mágico',
+  'profiles.models.Organization.plural_label': 'Organizaciones',
+  'profiles.models.Person.plural_label': 'Personas',
 };

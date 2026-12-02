@@ -4,4 +4,5 @@ export const modelPluralSpanishMessages: Record<string, string> = {
   'products.models.Product.plural_label': 'Productos',
   'products.models.ProductVariant.plural_label': 'Variantes de productos',
   'products.models.Sku.plural_label': 'Referencias SKU',
+  'products.models.Material.plural_label': 'Materiales',
 };

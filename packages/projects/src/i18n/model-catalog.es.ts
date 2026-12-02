@@ -7,4 +7,5 @@ export const modelSpanishMessages = {
   'projects.models.ProjectIntegration.label': 'Integración de proyecto',
   'projects.models.PullRequest.label': 'Solicitud de incorporación de cambios',
   'projects.models.Repository.label': 'Repositorio',
+  'projects.models.ProjectRepository.label': 'Repositorio de proyecto',
 } as const;

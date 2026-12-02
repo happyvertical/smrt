@@ -1,6 +1,6 @@
 /** English captions and sourced help for exposed stock Cookbook models. */
 export const modelEnglishMessages = {
-  'social.models.OAuthState.label': 'OAuth State',
+  'social.models.OAuthState.label': 'OAuth state',
   'social.models.OAuthState.description':
     'Temporary OAuth state for social account connection',
   'social.models.SocialAccount.label': 'Social Account',

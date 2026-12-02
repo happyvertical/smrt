@@ -14,4 +14,5 @@ export const modelPluralEnglishMessages: Record<string, string> = {
     'Tenant permission overrides',
   'users.models.Tenant.plural_label': 'Tenants',
   'users.models.User.plural_label': 'Users',
+  'users.models.Session.plural_label': 'Sessions',
 };

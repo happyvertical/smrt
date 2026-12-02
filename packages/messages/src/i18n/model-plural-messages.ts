@@ -9,4 +9,12 @@ export const modelPluralEnglishMessages: Record<string, string> = {
   'messages.models.MessagingEndpoint.plural_label': 'Messaging endpoints',
   'messages.models.PersonaMessageRoute.plural_label': 'Persona message routes',
   'messages.models.Whitelist.plural_label': 'Whitelists',
+  'messages.models.Email.plural_label': 'Emails',
+  'messages.models.EmailAccount.plural_label': 'Email accounts',
+  'messages.models.SlackAccount.plural_label': 'Slack accounts',
+  'messages.models.SlackMessage.plural_label': 'Slack messages',
+  'messages.models.TelegramAccount.plural_label': 'Telegram accounts',
+  'messages.models.Tweet.plural_label': 'Tweets',
+  'messages.models.TwitterAccount.plural_label': 'Twitter accounts',
+  'messages.models.ZulipAccount.plural_label': 'Zulip accounts',
 };

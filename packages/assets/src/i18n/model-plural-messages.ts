@@ -6,4 +6,5 @@ export const modelPluralEnglishMessages: Record<string, string> = {
   'assets.models.AssetStatus.plural_label': 'Asset statuses',
   'assets.models.AssetType.plural_label': 'Asset types',
   'assets.models.Folder.plural_label': 'Folders',
+  'assets.models.AssetTag.plural_label': 'Asset tags',
 };

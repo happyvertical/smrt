@@ -16,4 +16,5 @@ export const modelPluralSpanishMessages: Record<string, string> = {
     'Excepciones de permisos de organizaciones',
   'users.models.Tenant.plural_label': 'Organizaciones',
   'users.models.User.plural_label': 'Usuarios',
+  'users.models.Session.plural_label': 'Sesiones',
 };

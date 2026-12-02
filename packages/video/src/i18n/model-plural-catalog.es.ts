@@ -9,4 +9,13 @@ export const modelPluralSpanishMessages: Record<string, string> = {
   'video.models.VideoShotCharacter.plural_label':
     'Personajes de planos de vídeo',
   'video.models.VideoWorkflow.plural_label': 'Flujos de trabajo de vídeo',
+  'video.models.PerformerAsset.plural_label': 'Recursos de intérpretes',
+  'video.models.SceneAsset.plural_label': 'Recursos de escenas',
+  'video.models.VideoCompositionAsset.plural_label':
+    'Recursos de composiciones de vídeo',
+  'video.models.VideoSequence.plural_label': 'Secuencias de vídeo',
+  'video.models.VideoSequenceAsset.plural_label':
+    'Recursos de secuencias de vídeo',
+  'video.models.VideoShot.plural_label': 'Planos de vídeo',
+  'video.models.VideoShotAsset.plural_label': 'Recursos de planos de vídeo',
 };

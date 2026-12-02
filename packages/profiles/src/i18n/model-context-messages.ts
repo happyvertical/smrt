@@ -1,0 +1,35 @@
+/** Explicit English captions for qualified stock UI identities. */
+export const modelContextEnglishMessages: Record<string, string> = {
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Bot.label':
+    'Metadata',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Bot.plural_label':
+    'Metadatas',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Bot.label':
+    'Relationship',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Bot.plural_label':
+    'Relationships',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Organization.label':
+    'Metadata',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Organization.plural_label':
+    'Metadatas',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Organization.label':
+    'Relationship',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Organization.plural_label':
+    'Relationships',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Person.label':
+    'Metadata',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Person.plural_label':
+    'Metadatas',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Person.label':
+    'Relationship',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Person.plural_label':
+    'Relationships',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Profile.label':
+    'Metadata',
+  'profiles.models.ProfileMetadata.contexts.profiles.models.Profile.plural_label':
+    'Metadatas',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Profile.label':
+    'Relationship',
+  'profiles.models.ProfileRelationship.contexts.profiles.models.Profile.plural_label':
+    'Relationships',
+};
