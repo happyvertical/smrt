@@ -421,6 +421,42 @@ test('case evaluation is per suite and names a failing match', () => {
   assert.equal(browser[0].observed, 1);
 });
 
+test('browser inventory verdict follows the authored discovery title and rejects nonpassing reports', () => {
+  const source = readFileSync(join(packageRoot, 'e2e/discovery.spec.ts'), 'utf8');
+  const titles = [...source.matchAll(/^test\('([^']+)'/gm)]
+    .map((match) => match[1])
+    .filter((title) => title.startsWith('registers the bounded domain inventory'));
+  assert.equal(titles.length, 1, 'exactly one authored bounded inventory case');
+  const [title] = titles;
+  const inventory = (entries) => evaluateBrowserCases(entries)
+    .find((entry) => entry.id === 'browser-discovery-inventory');
+
+  // Match gate.mjs's Playwright report projection: spec.title, not suite titles.
+  const report = { title, tests: [{ results: [{ status: 'passed' }] }] };
+  const entries = report.tests.map((entry) => ({
+    name: report.title,
+    status: entry.results.at(-1)?.status ?? 'skipped',
+  }));
+  assert.deepEqual(inventory(entries), {
+    id: 'browser-discovery-inventory', profile: 'sqlite', passed: true, observed: 1,
+  });
+  for (const status of ['skipped', 'failed', 'timedOut', 'interrupted']) {
+    assert.deepEqual(inventory([{ name: title, status }]), {
+      id: 'browser-discovery-inventory', profile: 'sqlite', passed: false, observed: 1,
+    });
+  }
+  for (const name of [
+    'registers the bounded domain inventory plus exactly one diagnostic tool',
+    'registers the bounded domain inventory plus one diagnostic and extra locale tools',
+  ]) {
+    assert.equal(inventory([{ name, status: 'passed' }]).observed, 0);
+  }
+  assert.deepEqual(inventory([]), {
+    id: 'browser-discovery-inventory', profile: 'sqlite', passed: false, observed: 0,
+  });
+  assert.equal(inventory([...entries, { name: title, status: 'failed' }]).passed, false);
+});
+
 test('the verdict CLI runs from a bare checkout and reads one folder per artifact', () => {
   const root = mkdtempSync(join(tmpdir(), 'm5-verdict-'));
   const write = (parts) => {
