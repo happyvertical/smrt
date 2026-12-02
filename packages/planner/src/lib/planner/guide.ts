@@ -98,6 +98,7 @@ export function guideHold(holdMs: unknown): number {
 export function createPlannerGuide(options: {
   targets?: ShellTargets;
   t?: PlannerTranslate;
+  hasMessage?: (key: string) => boolean;
   isMounted: () => boolean;
   revealMenu?: () => void;
 }): PlannerGuideHandle {
@@ -188,14 +189,21 @@ export function createPlannerGuide(options: {
       node.addEventListener('click', dismiss, { once: true });
       document.addEventListener('keydown', onKey);
       timer = setTimeout(clear, hold);
+      // Only an explicit code-origin key can opt a section label into presentation.
+      // Resolve on each request through the current store, never the persisted label.
+      const sectionKey = added?.section.labelKey;
+      const sectionLabel =
+        sectionKey && options.hasMessage?.(sectionKey)
+          ? t(sectionKey)
+          : added?.section.label;
       return {
         ok: true,
         targetId: node.dataset.smrtTarget ?? targetId,
-        label: added?.section.label ?? stock(control.label),
+        label: sectionLabel ?? stock(control.label),
         description: added
           ? t(
               'planner.copy.find_item_under_section_in_the_planner_s_main_menu_bca17b',
-              { item: added.item.label, section: added.section.label },
+              { item: added.item.label, section: sectionLabel },
             )
           : stock(control.description),
       };

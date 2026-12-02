@@ -77,6 +77,7 @@ onMount(() => {
   const guide = nativeAssistant
     ? createPlannerGuide({
         t: i18n.t,
+        hasMessage: i18n.hasMessage,
         targets,
         isMounted: () => mounted,
         revealMenu: () => shell?.expandPanel('left'),
