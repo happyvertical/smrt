@@ -305,6 +305,15 @@ export function modelLabelMessageKey(objectRef: string): string | undefined {
     : undefined;
 }
 
+/** Authored plural display text; this never inflects a translated singular.
+ * Consumers require known catalog membership and preserve supplied labels.
+ */
+export function modelPluralLabelMessageKey(
+  objectRef: string,
+): string | undefined {
+  return modelLabelMessageKey(objectRef)?.replace(/\.label$/, '.plural_label');
+}
+
 /** Only attach this hint when the model actually supplies a sourced description. */
 export function modelDescriptionMessageKey(
   objectRef: string,

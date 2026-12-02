@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   modelDescriptionMessageKey,
   modelLabelMessageKey,
+  modelPluralLabelMessageKey,
 } from '../../../ui-metadata.js';
 import { createCookbookEngine } from '../engine.js';
 import { buildNav, withItemRenamed } from '../nav.js';
@@ -42,6 +43,9 @@ describe('qualified model caption conventions', () => {
     fixture.models,
   )('maps qualified $objectRef without class or English inference', (model) => {
     expect(modelLabelMessageKey(model.objectRef)).toBe(model.labelKey);
+    expect(modelPluralLabelMessageKey(model.objectRef)).toBe(
+      model.labelKey.replace(/\.label$/, '.plural_label'),
+    );
     if (model.descriptionKey)
       expect(modelDescriptionMessageKey(model.objectRef)).toBe(
         model.descriptionKey,
@@ -58,6 +62,7 @@ describe('qualified model caption conventions', () => {
     ]) {
       expect(modelLabelMessageKey(id)).toBeUndefined();
       expect(modelDescriptionMessageKey(id)).toBeUndefined();
+      expect(modelPluralLabelMessageKey(id)).toBeUndefined();
     }
     expect(modelLabelMessageKey('@happyvertical/smrt-products:Customer')).toBe(
       'products.models.Customer.label',
