@@ -19,13 +19,13 @@ export default {
 
   // Dependencies to add to generated project
   dependencies: {
-    '@happyvertical/smrt-app-mcp': '^0.74.6',
+    '@happyvertical/smrt-app-mcp': '^0.74.7',
     '@happyvertical/smrt-app-runtime': '^0.74.7',
     '@happyvertical/smrt-config': '^0.74.7',
     '@happyvertical/smrt-core': '^0.74.7',
     '@happyvertical/smrt-inference': '^0.74.7',
     '@happyvertical/smrt-jobs': '^0.74.7',
-    '@happyvertical/smrt-languages': '^0.74.6',
+    '@happyvertical/smrt-languages': '^0.74.7',
     '@happyvertical/smrt-preferences': '^0.74.7',
     '@happyvertical/smrt-profiles': '^0.74.7',
     '@happyvertical/smrt-prompts': '^0.74.7',
