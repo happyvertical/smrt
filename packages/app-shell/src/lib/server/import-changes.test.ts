@@ -29,15 +29,20 @@ afterEach(async () => {
   await h.close();
 });
 const asOwner = <T>(fn: () => Promise<T>) => runAs(h.owner, fn);
-const settle = async () => {
-  await asOwner(() => changesState());
+const settle = async (fixture = h) => {
+  await runAs(fixture.owner, () => changesState());
   await flushChecks();
-  return asOwner(() => changesState());
+  return runAs(fixture.owner, () => changesState());
 };
 
 /** What the workflow does: hold a copy, load through the hook, prove, seal, release the hold. */
-async function runAnImport() {
-  await startDraft('Workbook import', h.owner, undefined, 'being checked');
+async function runAnImport(fixture = h) {
+  await startDraft(
+    'Workbook import',
+    fixture.owner,
+    undefined,
+    'being checked',
+  );
   const slot = (await getDraftSlot())!;
   const host = slot.host!;
   const target = createEngineImportTarget(
@@ -46,15 +51,15 @@ async function runAnImport() {
     async () => {},
     async () => {},
     ({ command, run }) =>
-      recordImportCommand(h.owner, {
+      recordImportCommand(fixture.owner, {
         host,
         group: 'import:one',
         command,
         run,
       }),
   );
-  const fixture = businessWorkbook();
-  const proof = await runImport({ ...fixture, target });
+  const workbook = businessWorkbook();
+  const proof = await runImport({ ...workbook, target });
   expect(proof.ok).toBe(true);
   await target.seal();
   slot.hold = null;
@@ -142,36 +147,64 @@ describe('an import becomes cards grouped by table', () => {
     );
   });
 
-  it('applies through the batch route: a stale digest is a 409, the pinned one applies, old routes are gone', async () => {
-    await runAnImport();
-    const state = await settle();
-    const send = (body: unknown) => {
-      const url = new URL('/api/shell/changes/apply', 'http://shell');
-      return applyRoute.POST({
-        url,
-        params: {},
-        request: new Request(url, {
-          method: 'POST',
-          headers: { origin: url.origin, 'content-type': 'application/json' },
-          body: JSON.stringify(body),
-        }),
-        locals: {
-          user: { id: h.owner.id },
-          tenantId: h.owner.tenantId,
-          permissions: [],
-        },
-      } as never);
-    };
-    expect((await send({ expect: 'not-the-digest' })).status).toBe(409);
-    expect(Object.keys((await getHost()).describe().models)).toEqual([]);
-    const ok = await send({ expect: state.digest });
-    expect(ok.status).toBe(200);
-    const live = await getHost();
-    expect(await live.countRows(hostOwner(live), 'Orders')).toBe(2);
-    expect(await live.countRows(hostOwner(live), 'Customers')).toBe(2);
-    expect(live.def.models.Orders.fields.workbookLookup.hidden).toBe(true);
-    // The GET still answers; the old draft routes do not exist.
-    expect(typeof changesRoute.GET).toBe('function');
+  // Import/proof, exact checks, stale-digest refusal and publish rehearsal are
+  // one compound engine lifecycle. This took 13.8s alone; sibling import tests
+  // ran about 4x slower in CI and this case exhausted 60s. Match the scoped
+  // 180s lifecycle budget in import-workflow.test.ts; pair our drain hook below.
+  const compoundImportTimeout = 180_000;
+  describe('batch-route import lifecycle', () => {
+    let work: Promise<void> | undefined;
+    afterEach(async () => {
+      // Vitest timing out does not cancel an async body. Join it before the
+      // outer hook closes/resetShell and the next attempt replaces the fixture.
+      // The body promise is still returned to Vitest: its failure is not hidden.
+      await work?.catch(() => {});
+      work = undefined;
+    }, compoundImportTimeout);
+    it(
+      'applies through the batch route: a stale digest is a 409, the pinned one applies, old routes are gone',
+      () => {
+        const fixture = h;
+        work = (async () => {
+          await runAnImport(fixture);
+          const state = await settle(fixture);
+          const send = (body: unknown) => {
+            const url = new URL('/api/shell/changes/apply', 'http://shell');
+            return applyRoute.POST({
+              url,
+              params: {},
+              request: new Request(url, {
+                method: 'POST',
+                headers: {
+                  origin: url.origin,
+                  'content-type': 'application/json',
+                },
+                body: JSON.stringify(body),
+              }),
+              locals: {
+                user: { id: fixture.owner.id },
+                tenantId: fixture.owner.tenantId,
+                permissions: [],
+              },
+            } as never);
+          };
+          expect((await send({ expect: 'not-the-digest' })).status).toBe(409);
+          expect(Object.keys((await getHost()).describe().models)).toEqual([]);
+          const ok = await send({ expect: state.digest });
+          expect(ok.status).toBe(200);
+          const live = await getHost();
+          expect(await live.countRows(hostOwner(live), 'Orders')).toBe(2);
+          expect(await live.countRows(hostOwner(live), 'Customers')).toBe(2);
+          expect(live.def.models.Orders.fields.workbookLookup.hidden).toBe(
+            true,
+          );
+          // The GET still answers; the old draft routes do not exist.
+          expect(typeof changesRoute.GET).toBe('function');
+        })();
+        return work;
+      },
+      compoundImportTimeout,
+    );
   });
 });
 

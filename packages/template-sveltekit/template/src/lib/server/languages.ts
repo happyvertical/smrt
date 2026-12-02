@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { LanguageSettingsService } from '@happyvertical/smrt-languages';
-import { applicationCatalogs } from '$lib/i18n/catalog';
-import { defaultLanguageConfiguration } from '$lib/i18n/locales';
-import { runtime } from './smrt';
+import { applicationCatalogs } from '#lib/i18n/catalog.js';
+import { defaultLanguageConfiguration } from '#lib/i18n/locales.js';
+import { runtime } from './smrt.js';
 
 /** Preferences are public UI policy; overrides remain scoped to the verified tenant. */
 export function languagePreferences(tenantId: string | null) {
@@ -14,7 +14,7 @@ export function languagePreferences(tenantId: string | null) {
   });
 }
 
-import { requireSettingsSession } from './settings';
+import { requireSettingsSession } from './settings.js';
 
 /** The app context is explicit; tenant identity always comes from the verified session. */
 export async function applicationLanguagePermission(locals: App.Locals): Promise<boolean> {
@@ -38,7 +38,7 @@ export async function languageSettings(locals: App.Locals, appScope: boolean) {
 
 import { createLanguageOperationExecutor } from '@happyvertical/smrt-languages';
 import { LanguageFillCoordinator } from '@happyvertical/smrt-languages/jobs';
-import { applicationCatalog } from '$lib/i18n/catalog';
+import { applicationCatalog } from '#lib/i18n/catalog.js';
 
 /** One request, one verified actor and current runtime transaction. Never cache this executor. */
 export function languageOperations(locals: App.Locals) {

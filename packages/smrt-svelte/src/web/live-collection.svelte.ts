@@ -183,7 +183,7 @@ function toLiveStatus(
  * duplicate fetch. The live view starts populated at `ready`.
  * ```ts
  * // +page.server.ts — read the collection server-side, return plain rows.
- * import { getCollection } from '$lib/server/smrt';
+ * import { getCollection } from '#lib/server/smrt.js';
  * import type { PageServerLoad } from './$types';
  *
  * export const load: PageServerLoad = async () => {

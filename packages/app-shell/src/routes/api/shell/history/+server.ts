@@ -8,8 +8,8 @@
  * from is left out.
  */
 
-import { historyFor } from '$lib/server/drafts';
-import { guarded, json, ownerOf } from '$lib/server/http';
+import { historyFor } from '#lib/server/drafts.js';
+import { guarded, json, ownerOf } from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {

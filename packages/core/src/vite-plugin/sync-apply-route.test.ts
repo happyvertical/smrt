@@ -209,7 +209,7 @@ describe('generateSyncApplyRouteTemplate', () => {
     expect(content).toContain("from '@happyvertical/smrt-core'");
     // #3416: collections resolve through the generated access prelude.
     expect(content).toContain(
-      "import * as smrtApplication from '$lib/server/smrt';",
+      "import * as smrtApplication from '#lib/server/smrt.js';",
     );
     expect(content).toContain(
       'const { getCollection } = createGeneratedCollectionAccess(',
@@ -457,7 +457,7 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
       routePath,
       generateSyncApplyRouteTemplate(
         targets,
-        "import { getCollection } from '$lib/server/smrt';",
+        "import { getCollection } from '#lib/server/smrt.js';",
       ),
     );
     const kitShim = join(projectRoot, 'kit-shim.ts');
@@ -580,7 +580,7 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
             b.onResolve({ filter: /^@sveltejs\/kit$/ }, () => ({
               path: kitShim,
             }));
-            b.onResolve({ filter: /^\$lib\/server\/smrt$/ }, () => ({
+            b.onResolve({ filter: /^#lib\/server\/smrt\.js$/ }, () => ({
               path: smrtShim,
             }));
             b.onResolve({ filter: /^@happyvertical\/smrt-core$/ }, () => ({

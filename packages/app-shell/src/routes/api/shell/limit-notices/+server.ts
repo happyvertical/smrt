@@ -5,12 +5,12 @@
  * `DELETE` (no body): the owner has seen them. -> { notices: [] }
  */
 
-import { shellProfile } from '$lib/server/host';
-import { guarded, json, ownerOf } from '$lib/server/http';
+import { shellProfile } from '#lib/server/host.js';
+import { guarded, json, ownerOf } from '#lib/server/http.js';
 import {
   dismissLimitNotices,
   readLimitNotices,
-} from '$lib/server/limit-notices';
+} from '#lib/server/limit-notices.js';
 import type { RequestHandler } from './$types';
 
 async function keyOf(tenantId: string): Promise<string | null> {

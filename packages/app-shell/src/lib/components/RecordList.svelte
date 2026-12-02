@@ -1,17 +1,17 @@
 <script lang="ts">
-import { invalidate } from '$app/navigation';
-import { can } from '$lib/ui/access';
-import { ApiError, records as api, isPendingApproval } from '$lib/ui/api';
+import { can } from '#lib/ui/access.js';
+import { ApiError, records as api, isPendingApproval } from '#lib/ui/api.js';
 import {
   cellText,
   indexReferences,
   orderRows,
   selectColumns,
-} from '$lib/ui/columns';
-import { DEPENDS } from '$lib/ui/events';
-import { recordLabel, singularLabel } from '$lib/ui/fields';
-import { modelHref } from '$lib/ui/menu';
-import type { Description, PendingApproval, RecordRow } from '$lib/ui/types';
+} from '#lib/ui/columns.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { recordLabel, singularLabel } from '#lib/ui/fields.js';
+import { modelHref } from '#lib/ui/menu.js';
+import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
+import { invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import MethodRunner from './MethodRunner.svelte';
 

@@ -33,7 +33,8 @@ import {
   UserCollection,
 } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { type Handle, isActionFailure, isRedirect } from '@sveltejs/kit';
+import { isActionFailure, isRedirect } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import {
   afterAll,
   afterEach,

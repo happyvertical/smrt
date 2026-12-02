@@ -1,5 +1,5 @@
 // `build/migrate.js`, run by `smrt-app-shell migrate-schema` (#5767). Source of
-// the file `svelte.config.js` writes next to the adapter-node output.
+// the file `tools/kit-config.ts` writes next to the adapter-node output.
 //
 // Migrates the hosted shell's complete schema and exits. It loads the server
 // bundle (every model the shell uses, and this build's schema stamp) WITHOUT

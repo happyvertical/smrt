@@ -1,5 +1,11 @@
-import { guarded, HttpError, json, ownerOf, readJson } from '$lib/server/http';
-import { importSettings } from '$lib/server/import-settings';
+import {
+  guarded,
+  HttpError,
+  json,
+  ownerOf,
+  readJson,
+} from '#lib/server/http.js';
+import { importSettings } from '#lib/server/import-settings.js';
 import type { RequestHandler } from './$types';
 export const GET: RequestHandler = guarded(async (event) =>
   json(await importSettings(await ownerOf(event))),

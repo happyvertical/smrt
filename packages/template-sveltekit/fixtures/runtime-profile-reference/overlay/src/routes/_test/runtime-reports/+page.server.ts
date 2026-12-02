@@ -4,8 +4,8 @@ import {
   type RuntimeReportAwaitingConfirmation,
 } from '@happyvertical/smrt-reports';
 import { error } from '@sveltejs/kit';
-import type { Note } from '$lib/objects/Note';
-import { runtime } from '$lib/server/smrt';
+import type { Note } from '#lib/objects/Note.js';
+import { runtime } from '#lib/server/smrt.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

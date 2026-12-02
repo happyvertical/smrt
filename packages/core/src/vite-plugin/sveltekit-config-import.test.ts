@@ -5,19 +5,19 @@ describe('resolveSvelteKitConfigImport', () => {
   const projectRoot = '/consumer';
   const routeDir = '/consumer/src/routes/api/widgets/[id]';
 
-  it('preserves the default SvelteKit $lib specifier', () => {
+  it('preserves the default SvelteKit #lib specifier', () => {
     expect(resolveSvelteKitConfigImport(projectRoot, routeDir, {})).toBe(
-      '$lib/server/smrt',
+      '#lib/server/smrt.js',
     );
   });
 
-  it('uses $lib for custom config files beneath src/lib', () => {
+  it('uses #lib for custom config files beneath src/lib', () => {
     expect(
       resolveSvelteKitConfigImport(projectRoot, routeDir, {
         configPath: 'src/lib/server/infra',
         configFileName: 'custom.mts',
       }),
-    ).toBe('$lib/server/infra/custom.mts');
+    ).toBe('#lib/server/infra/custom.mts');
   });
 
   it('uses a portable route-relative specifier outside src/lib', () => {
@@ -35,6 +35,6 @@ describe('resolveSvelteKitConfigImport', () => {
         configPath: 'src\\lib\\server',
         configFileName: 'custom.ts',
       }),
-    ).toBe('$lib/server/custom');
+    ).toBe('#lib/server/custom.js');
   });
 });

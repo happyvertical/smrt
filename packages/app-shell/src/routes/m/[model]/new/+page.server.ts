@@ -1,9 +1,9 @@
 import { redirect } from '@sveltejs/kit';
-import { callerOf, loadError } from '$lib/server/http';
-import { DEPENDS } from '$lib/ui/events';
-import { loadReferences, needModel, needOwner } from '$lib/ui/load';
-import { modelHref } from '$lib/ui/menu';
-import { parseLinkParam } from '$lib/ui/related';
+import { callerOf, loadError } from '#lib/server/http.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { loadReferences, needModel, needOwner } from '#lib/ui/load.js';
+import { modelHref } from '#lib/ui/menu.js';
+import { parseLinkParam } from '#lib/ui/related.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

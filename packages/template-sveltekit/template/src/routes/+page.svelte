@@ -1,6 +1,6 @@
 <script lang="ts">
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { M } from '$lib/i18n/messages';
+  import { M } from '#lib/i18n/messages.js';
   const { t } = useI18n();
   import { EmptyState } from '@happyvertical/smrt-ui/layout';
 </script>

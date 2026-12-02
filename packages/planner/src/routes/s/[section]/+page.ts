@@ -1,7 +1,7 @@
-import { libraryCookbooks } from '$lib/library/index.ts';
-import { FEATURE_SECTION } from '$lib/recipes/features.ts';
-import { buildNavSections, recipes } from '$lib/recipes/index.ts';
-import { sectionIdFromSlug, sectionSlug } from '$lib/sections/path.ts';
+import { libraryCookbooks } from '#lib/library/index.ts';
+import { FEATURE_SECTION } from '#lib/recipes/features.ts';
+import { buildNavSections, recipes } from '#lib/recipes/index.ts';
+import { sectionIdFromSlug, sectionSlug } from '#lib/sections/path.ts';
 import type { EntryGenerator, PageLoad } from './$types';
 
 // Pages for every section the app can suggest: the recipes' nav sections, More,

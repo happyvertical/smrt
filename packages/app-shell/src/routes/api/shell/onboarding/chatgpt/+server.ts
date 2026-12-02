@@ -7,7 +7,7 @@
  * authorizationUrl? }; { action: 'sign-out' }; { action: 'model', model }.
  * No token is ever returned.
  */
-import { onboardingRoutes } from '$lib/server/onboarding';
+import { onboardingRoutes } from '#lib/server/onboarding.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = (event) =>

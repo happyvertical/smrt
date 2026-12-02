@@ -1,6 +1,6 @@
 <script lang="ts">
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
-import { page } from '$app/stores';
+import { page } from '$app/state';
 import { CONTENT_DEFAULT_ROUTE_NAVIGATION } from '../svelte/routes/shared.js';
 
 let { children } = $props();
@@ -37,7 +37,7 @@ const navItems = [
             href={item.href}
             class="smrt-app-layout__tab"
             data-smrt-part="tab"
-            class:smrt-app-layout__active={$page.url.pathname === item.href || (item.href !== '/' && $page.url.pathname.startsWith(item.href))}
+            class:smrt-app-layout__active={page.url.pathname === item.href || (item.href !== '/' && page.url.pathname.startsWith(item.href))}
           >
             <span class="smrt-app-layout__icon" data-smrt-part="icon">{item.icon}</span>
             {item.label}

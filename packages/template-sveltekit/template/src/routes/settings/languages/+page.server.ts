@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { canonicalLocale } from '$lib/i18n/locales';
-import { languageOperations } from '$lib/server/languages';
+import { canonicalLocale } from '#lib/i18n/locales.js';
+import { languageOperations } from '#lib/server/languages.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url, depends, parent }) => {

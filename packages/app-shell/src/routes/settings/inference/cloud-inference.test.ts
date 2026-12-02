@@ -19,14 +19,14 @@ import {
   assertPublicProviderEndpoint,
   assistantStatus,
   resolveAssistantOptions,
-} from '$lib/server/assistant/config';
+} from '#lib/server/assistant/config.js';
 import {
   type CloudHarness,
   openCloudShell,
-} from '$lib/server/cloud-test-support';
-import { installShellInference } from '$lib/server/inference';
-import { hideDeploymentRows } from '$lib/server/inference-hosted-view';
-import { runAs } from '$lib/server/owner';
+} from '#lib/server/cloud-test-support.js';
+import { installShellInference } from '#lib/server/inference.js';
+import { hideDeploymentRows } from '#lib/server/inference-hosted-view.js';
+import { runAs } from '#lib/server/owner.js';
 import { actions, load } from './+page.server';
 
 const OPERATOR_KEY = 'sk-operator-env-0123456789';

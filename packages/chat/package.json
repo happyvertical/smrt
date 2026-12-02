@@ -130,7 +130,7 @@
     "@happyvertical/smrt-inference": "workspace:*"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {
@@ -144,8 +144,8 @@
     "@happyvertical/smrt-web": "workspace:*",
     "@mlc-ai/web-llm": "^0.2.85",
     "bitgpu": "0.19.1",
-    "@sveltejs/kit": "2.69.1",
-    "@sveltejs/package": "^2.5.8",
+    "@sveltejs/kit": "3.4.1",
+    "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "svelte": "^5.57.1",
@@ -153,5 +153,8 @@
     "typescript": "6.0.3",
     "vite": "8.1.6",
     "vitest": "4.1.10"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

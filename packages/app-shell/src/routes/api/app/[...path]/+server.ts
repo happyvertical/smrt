@@ -9,7 +9,7 @@
  * on the draft it runs.
  */
 
-import { isPending, runRest } from '$lib/server/builder';
+import { isPending, runRest } from '#lib/server/builder.js';
 import {
   GUEST_MAX_LIST_LIMIT,
   guestPreflight,
@@ -17,8 +17,8 @@ import {
   runGuestCreate,
   runGuestRead,
   withGuestCors,
-} from '$lib/server/guest-access';
-import { hostFor } from '$lib/server/host';
+} from '#lib/server/guest-access.js';
+import { hostFor } from '#lib/server/host.js';
 import {
   type Caller,
   callerOf,
@@ -29,8 +29,8 @@ import {
   MAX_BODY_BYTES,
   ownerOf,
   principalOfCaller,
-} from '$lib/server/http';
-import type { VerifiedGuest } from '$lib/server/owner';
+} from '#lib/server/http.js';
+import type { VerifiedGuest } from '#lib/server/owner.js';
 import {
   EngineError,
   PermissionDeniedError,

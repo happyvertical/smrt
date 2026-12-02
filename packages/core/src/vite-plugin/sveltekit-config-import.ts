@@ -1,7 +1,7 @@
 /**
  * Resolve the import specifier for the generated application's SMRT config.
  *
- * SvelteKit maps `src/lib` to `$lib`; preserve that concise public convention
+ * SvelteKit maps `src/lib` to `#lib`; preserve that concise public convention
  * where possible. Configurations outside `src/lib` remain supported through a
  * route-relative import so generated server routes do not assume an alias the
  * consumer did not configure.
@@ -28,8 +28,8 @@ function moduleSpecifierPath(fileName: string): string {
 }
 
 /**
- * Return an extensionless specifier because Vite resolves generated route
- * imports through its source-module resolver. `routeDir` is the absolute
+ * Node import-map specifiers need file extensions. Relative paths retain
+ * their existing Vite source-module resolution. `routeDir` is the absolute
  * directory which will contain the generated `+server.ts` file.
  */
 export function resolveSvelteKitConfigImport(
@@ -42,7 +42,10 @@ export function resolveSvelteKitConfigImport(
 
   if (configPath === 'src/lib' || configPath.startsWith('src/lib/')) {
     const libPath = configPath.slice('src/lib'.length).replace(/^\//, '');
-    return libPath ? `$lib/${libPath}/${configModule}` : `$lib/${configModule}`;
+    const libModule = /\.[^/]+$/.test(configModule)
+      ? configModule
+      : `${configModule}.js`;
+    return libPath ? `#lib/${libPath}/${libModule}` : `#lib/${libModule}`;
   }
 
   const configFile = join(projectRoot, configPath, configModule);

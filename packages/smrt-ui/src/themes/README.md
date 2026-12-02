@@ -65,7 +65,7 @@ export { brandTheme };
   import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
   import '@happyvertical/smrt-ui/themes/styles/base.css';
   import '@happyvertical/smrt-ui/themes/styles/all.css';
-  import '$lib/themes/brand'; // Import to register
+  import '#lib/themes/brand.js'; // Import to register
 </script>
 
 <ThemeProvider preset="brand" colorScheme="system">

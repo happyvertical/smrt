@@ -63,7 +63,7 @@ export interface DevPlaneOptions {
   projectRoot?: string;
   /**
    * The app's database configuration (typically `getSmrtConfig(name).db`
-   * from the generated `$lib/server/smrt`). Passed to the runtime tools as
+   * from the generated `#lib/server/smrt`). Passed to the runtime tools as
    * `dbUrl`/`dbType`, so the SDK's connection cache hands back the same
    * handle the app uses. `:memory:` or absent means static-only answers.
    */
@@ -121,7 +121,7 @@ function json(
 
 /**
  * `registry-live`: snapshot the registry as the app has it right now. No
- * manifest boot; the app's own imports (via `$lib/server/smrt`) registered
+ * manifest boot; the app's own imports (via `#lib/server/smrt`) registered
  * these classes, and Vite's SSR HMR re-registers them on change.
  */
 async function registryLive(

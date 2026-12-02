@@ -4,9 +4,9 @@ import {
 } from '@happyvertical/smrt-app-runtime/sveltekit';
 
 import { error } from '@sveltejs/kit';
-import { isDesktopWrapper } from '$lib/server/desktop';
-import { shellProfile } from '$lib/server/host';
-import { runtime } from '$lib/server/smrt';
+import { isDesktopWrapper } from '#lib/server/desktop.js';
+import { shellProfile } from '#lib/server/host.js';
+import { runtime } from '#lib/server/smrt.js';
 
 /**
  * Local-profile, loopback-only, single-use owner bootstrap for terminal use

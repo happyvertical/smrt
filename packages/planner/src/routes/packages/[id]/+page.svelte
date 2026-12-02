@@ -1,6 +1,6 @@
 <script lang="ts">
-import PackagePage from '$lib/components/PackagePage.svelte';
-import { humanize } from '$lib/data/format.ts';
+import PackagePage from '#lib/components/PackagePage.svelte';
+import { humanize } from '#lib/data/format.ts';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

@@ -1,10 +1,10 @@
 import { error } from '@sveltejs/kit';
-import { callerOf, loadError } from '$lib/server/http';
-import { ApiError, api } from '$lib/ui/api';
-import { DEPENDS } from '$lib/ui/events';
-import { needOwner } from '$lib/ui/load';
-import { reportApi } from '$lib/ui/reports';
-import type { AppReportResult } from '$lib/ui/types';
+import { callerOf, loadError } from '#lib/server/http.js';
+import { ApiError, api } from '#lib/ui/api.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { needOwner } from '#lib/ui/load.js';
+import { reportApi } from '#lib/ui/reports.js';
+import type { AppReportResult } from '#lib/ui/types.js';
 import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async (event) => {
   await callerOf(event).catch(loadError);

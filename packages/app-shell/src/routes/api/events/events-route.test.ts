@@ -10,16 +10,16 @@ const mocks = vi.hoisted(() => ({
     principal: { id: 'o', tenantId: 't' },
   })),
 }));
-vi.mock('$lib/server/http', () => ({
+vi.mock('#lib/server/http.js', () => ({
   callerOf: mocks.owner,
   errorResponse: (e: unknown) => new Response(String(e), { status: 500 }),
 }));
 
-let events: typeof import('$lib/server/events');
+let events: typeof import('#lib/server/events.js');
 let GET: typeof import('./+server').GET;
 beforeEach(async () => {
   vi.resetModules();
-  events = await import('$lib/server/events');
+  events = await import('#lib/server/events.js');
   ({ GET } = await import('./+server'));
 });
 

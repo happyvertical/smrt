@@ -1,8 +1,13 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
-    "types": ["node"],
-    "lib": ["ES2023", "DOM"],
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
     "experimentalDecorators": true,
     "emitDecoratorMetadata": false,
     "resolveJsonModule": true,
@@ -18,5 +23,11 @@
     "*.config.js",
     "svelte.config.js",
     "workspace-aliases.js"
+  ],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.js",
+    "src/**/*.svelte",
+    ".svelte-kit/types/**/*.ts"
   ]
 }

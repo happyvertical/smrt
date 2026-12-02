@@ -52,7 +52,8 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   extend the shared package chain that sets it for other packages), so every `dist/**/*.d.ts` has a
   `.d.ts.map` whose `sources` name its `src/lib` file; consumers such as the docs site (smrt.happyvertical.com) resolve
   component source links through them. Code in `src/lib` imports relatively,
-  never through `$lib` (svelte-package does not resolve kit aliases here). The components that import
+  never through `#lib`, whose app-source targets are not package-relative
+  published imports. The components that import
   `$app/*` (section and model pages, the palette) are app-only: packaged but not reachable from
   either entry, so `@sveltejs/kit` is an optional peer. Everything the entries reach reads its base
   path from `planner/app.svelte.ts` (`setBasePath`), which the layout sets from `$app/paths`. The

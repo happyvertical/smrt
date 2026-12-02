@@ -64,7 +64,7 @@ import { POST as queryRoute } from './routes/api/v1/contents/query/+server';
 
 let routeContents: Contents | undefined;
 
-vi.mock('$lib/server/smrt', () => ({
+vi.mock('#lib/server/smrt.js', () => ({
   // Defined but absent, as in the real module: generated routes probe the
   // deprecated accessors before falling back to `runtime`.
   getCollection: undefined,

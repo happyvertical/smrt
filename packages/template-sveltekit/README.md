@@ -243,3 +243,5 @@ rejects Authorization headers. Set-Cookie is carried on the real MCP HTTP respon
 The language MCP route opts into the public `awaitResponseCompletion` mount
 option: its finite operation finishes before SvelteKit finalizes cookie headers
 or releases the request context. Other MCP routes retain default streaming.
+
+Existing applications: follow the [SvelteKit 3 migration guide](../../docs/content/sveltekit-3-migration.md) before upgrading.

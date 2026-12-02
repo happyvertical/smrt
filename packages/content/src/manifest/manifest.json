@@ -12710,7 +12710,7 @@
           },
           "serializers": {
             "item": {
-              "importPath": "$lib/server/content-api-serializers",
+              "importPath": "#lib/server/content-api-serializers.js",
               "exportName": "serializeContent"
             }
           }

@@ -51,7 +51,7 @@ export interface ApiSerializerReference {
   /**
    * Module specifier to import the serializer from.
    *
-   * Supports package imports and project aliases such as `$lib/...`.
+   * Supports package imports and project aliases such as `#lib/...`.
    */
   importPath: string;
 

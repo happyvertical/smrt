@@ -25,6 +25,11 @@ is the only new surface. It takes a plain `Request` and returns a plain
 `Response` — it has no `@sveltejs/kit` dependency — so a SvelteKit
 `RequestHandler` is a one-line adapter around it.
 
+These examples target Kit 3. Configure `"#lib/*": "./src/lib/*"` in the
+application package's `imports` map; the examples use concrete `.js` specifiers
+that TypeScript resolves to the authored `.ts` files. See the
+[Kit 3 migration guide](content/sveltekit-3-migration.md).
+
 ## 1. Define the action
 
 An action definition is application-owned: it declares its `tool`/`operation`
@@ -34,7 +39,7 @@ and mutate one row. Keep it in a server-only module.
 ```typescript
 // src/lib/server/data-surfaces/candidates-actions.ts
 import type { DataSurfaceServerActionDefinition } from '@happyvertical/smrt-agents/server';
-import { CandidateCollection } from '$lib/server/candidates';
+import { CandidateCollection } from '#lib/server/candidates.js';
 
 export const approveCandidate: DataSurfaceServerActionDefinition = {
   descriptor: {
@@ -140,8 +145,8 @@ import {
   createJobsDataSurfaceBackgroundQueue,
   createSqlDataSurfaceActionStateStore,
 } from '@happyvertical/smrt-agents/server';
-import { getAppDb } from '$lib/server/db';
-import { DATA_SURFACE_ENVELOPE_SIGNING_KEY } from '$lib/server/secrets';
+import { getAppDb } from '#lib/server/db.js';
+import { DATA_SURFACE_ENVELOPE_SIGNING_KEY } from '#lib/server/secrets.js';
 import { resolveReferencePhotosSurface, resolveReferencePhotosSelection } from './reference-photos-surface';
 
 const db = await getAppDb();
@@ -178,7 +183,7 @@ the request itself. Put the shared handlers in one server-only module:
 // src/lib/server/data-surfaces/reference-photos-routes.ts
 import { createDataSurfaceActionRouteHandlers } from '@happyvertical/smrt-agents/server';
 import { referencePhotosAdapter } from './adapter';
-import { resolvePrincipalFromEvent } from '$lib/server/auth';
+import { resolvePrincipalFromEvent } from '#lib/server/auth.js';
 
 export const referencePhotosActionHandlers = createDataSurfaceActionRouteHandlers({
   adapter: referencePhotosAdapter,
@@ -197,7 +202,7 @@ something parsed from the request:
 ```typescript
 // src/routes/api/reference-photos/actions/preview/+server.ts
 import type { RequestHandler } from './$types';
-import { referencePhotosActionHandlers } from '$lib/server/data-surfaces/reference-photos-routes';
+import { referencePhotosActionHandlers } from '#lib/server/data-surfaces/reference-photos-routes.js';
 
 export const POST: RequestHandler = ({ request }) =>
   referencePhotosActionHandlers.preview(request);
@@ -206,7 +211,7 @@ export const POST: RequestHandler = ({ request }) =>
 ```typescript
 // src/routes/api/reference-photos/actions/apply/+server.ts
 import type { RequestHandler } from './$types';
-import { referencePhotosActionHandlers } from '$lib/server/data-surfaces/reference-photos-routes';
+import { referencePhotosActionHandlers } from '#lib/server/data-surfaces/reference-photos-routes.js';
 
 export const POST: RequestHandler = ({ request }) =>
   referencePhotosActionHandlers.apply(request);

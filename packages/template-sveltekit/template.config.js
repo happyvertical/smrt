@@ -43,8 +43,8 @@ export default {
 
   devDependencies: {
     '@happyvertical/smrt-cli': '^0.74.7',
-    '@sveltejs/adapter-node': '^5.5.7',
-    '@sveltejs/kit': '2.70.3',
+    '@sveltejs/adapter-node': '^6.0.6',
+    '@sveltejs/kit': '3.4.1',
     '@sveltejs/vite-plugin-svelte': '^7.3.0',
     '@types/node': '^24.13.6',
     'svelte': '^5.57.1',

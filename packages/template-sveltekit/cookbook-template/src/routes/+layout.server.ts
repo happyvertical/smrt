@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { loadCookbook } from '$lib/server/cookbook';
-import { host } from '$lib/server/smrt';
+import { loadCookbook } from '#lib/server/cookbook.js';
+import { host } from '#lib/server/smrt.js';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async (event) => {

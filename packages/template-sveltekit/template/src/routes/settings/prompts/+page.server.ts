@@ -4,7 +4,7 @@ import {
   promptSettingsService,
   requireSettingsSession,
   settingsFailure,
-} from '$lib/server/settings';
+} from '#lib/server/settings.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, depends }) => {

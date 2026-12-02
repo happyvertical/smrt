@@ -623,7 +623,7 @@ for (const type of ['sqlite', 'duckdb', 'postgres'] as const) {
                 builder.onResolve(
                   {
                     filter:
-                      /^(@sveltejs\/kit|@happyvertical\/smrt-core|\$lib\/server\/smrt(?:-register)?)$/,
+                      /^(@sveltejs\/kit|@happyvertical\/smrt-core|#lib\/server\/smrt(?:-register)?\.js)$/,
                   },
                   (args) => ({ path: args.path, namespace: 'audit-host' }),
                 );
@@ -642,7 +642,7 @@ for (const type of ['sqlite', 'duckdb', 'postgres'] as const) {
                           'const host = globalThis[Symbol.for("smrt.issue3460.generated-route")]; export const isRuntimeModelEnabled = host.isRuntimeModelEnabled; export const hasRuntimeExposureGate = host.hasRuntimeExposureGate; export const createGeneratedCollectionAccess = host.createGeneratedCollectionAccess; export const normalizeTypedHttpError = host.normalizeTypedHttpError; export const reportUnexpectedHttpError = host.reportUnexpectedHttpError; export const ObjectRegistry = host.ObjectRegistry; export const enterRequestTenancy = host.enterRequestTenancy; export const tenancyReadScope = host.tenancyReadScope; export const boundTenancyCacheScoped = host.boundTenancyCacheScoped; export const boundTenancyEtagDiscriminator = host.boundTenancyEtagDiscriminator; export const getRequestTenantContext = host.getRequestTenantContext; export const applyUpdateInput = host.applyUpdateInput; export const prepareWriteInput = host.prepareWriteInput; export const publicSerializerOf = host.publicSerializerOf; export const toPublicJSONValue = host.toPublicJSONValue; export const apiPrincipalFromLocals = host.apiPrincipalFromLocals; export const authorize = host.authorize; export const enforceRouteLimits = host.enforceRouteLimits; export const meterRequest = () => {}; export const refusalOfStatus = () => null; export const modelRoutePolicy = host.modelRoutePolicy; export const foreignRowModel = host.foreignRowModel; export const RequestPrincipalRefusal = host.RequestPrincipalRefusal; export const GUEST_MAX_LIST_LIMIT = host.GUEST_MAX_LIST_LIMIT; export const guestPrincipalOf = host.guestPrincipalOf; export const isGuestOperationAllowed = host.isGuestOperationAllowed; export const isGuestAllowedOnRoute = host.isGuestAllowedOnRoute; export const guestCreateAdmission = host.guestCreateAdmission; export const guestReadThrottle = host.guestReadThrottle; export const handleGuestCreate = host.handleGuestCreate;',
                         loader: 'js',
                       };
-                    if (args.path.endsWith('smrt-register'))
+                    if (args.path.endsWith('smrt-register.js'))
                       return { contents: '', loader: 'js' };
                     return {
                       contents:

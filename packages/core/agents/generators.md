@@ -1077,7 +1077,7 @@ Generated reads (`list`/`get`) on the REST and SvelteKit generators support cond
 only when `svelteKit.devPlaneRoute.enabled === true` and
 `@happyvertical/smrt-dev-mcp/dev-plane` resolves from the consumer under ESM
 import conditions (the shared `consumerResolvesImport` guard used by
-`_resources`; the subpath is `types`/`import`-only, #3913). The route is dev-only (`$app/environment`
+`_resources`; the subpath is `types`/`import`-only, #3913). The route is dev-only (`$app/env`
 `dev`, else 404), refuses to start without `SMRT_DEV_MCP_TOKEN` (503), and
 delegates everything else to `createDevPlane`, passing `getSmrtConfig(...).db`
 from the embedded access prelude (below) so the plane shares the app's
@@ -1158,7 +1158,7 @@ that needs collections (CRUD, custom actions, `_changes`, `_events`,
 `sync/apply`, `_dev`) embeds the prelude from
 `generateCollectionAccessImports()` (`sveltekit-config-import.ts`): it imports
 the generated `smrt-register` module, then the app's config module
-(`$lib/server/smrt` by default) as `* as smrtApplication`, and destructures
+(`#lib/server/smrt.js` by default) as `* as smrtApplication`, and destructures
 `getCollection`/`getSmrtConfig` from `createGeneratedCollectionAccess()`
 (`src/generated-collection-access.ts`). Generation fails before writing
 anything when `configFileName` resolves to the registration module

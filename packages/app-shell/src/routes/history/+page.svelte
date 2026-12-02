@@ -1,27 +1,27 @@
 <script lang="ts">
 import { Button } from '@happyvertical/smrt-ui';
-import { invalidate } from '$app/navigation';
-import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 import {
   ApiError,
   isPendingApproval,
   undoLast,
   undoPublish,
-} from '$lib/ui/api';
+} from '#lib/ui/api.js';
 import {
   CHANGES_WAITING_NAME,
   changesApi,
   plural,
   undoBlockedNote,
-} from '$lib/ui/changes';
-import { DEPENDS } from '$lib/ui/events';
-import { authorName, fullTime, timeAgo } from '$lib/ui/format';
+} from '#lib/ui/changes.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { authorName, fullTime, timeAgo } from '#lib/ui/format.js';
 import {
   groupHistory,
   type HistoryEntry,
   type HistoryGroup,
   historyEntries,
-} from '$lib/ui/publish';
+} from '#lib/ui/publish.js';
+import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

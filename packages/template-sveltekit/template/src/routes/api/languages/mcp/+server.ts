@@ -1,9 +1,9 @@
 import { languageOperationDefinitions, languageOperationSchema } from '@happyvertical/smrt-languages';
 import { mountMcpAppRoute, principalFromSessionLocals } from '@happyvertical/smrt-app-mcp/sveltekit';
 import type { McpWorkflowToolDefinition } from '@happyvertical/smrt-app-mcp';
-import { languageOperationFailure, languageOperations } from '$lib/server/languages';
-import { setLanguagePreference } from '$lib/server/language-preference';
-import { runtime } from '$lib/server/smrt';
+import { languageOperationFailure, languageOperations } from '#lib/server/languages.js';
+import { setLanguagePreference } from '#lib/server/language-preference.js';
+import { runtime } from '#lib/server/smrt.js';
 import type { RequestHandler } from './$types';
 
 /** Session-only management endpoint. A bearer must NEVER inherit an accompanying cookie. */
