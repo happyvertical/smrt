@@ -72,16 +72,10 @@ const locale = $derived(requestedLocale ?? i18n.locale);
 const valid = $derived(validReportResult(result));
 const columnLabel = (column: Column) =>
   presentReportCaption(column, t, i18n.hasMessage);
-const measures = $derived(
-  valid
-    ? measureColumns(result).map((column) => ({
-        ...column,
-        label: columnLabel(column),
-      }))
-    : [],
-);
+const measures = $derived(valid ? measureColumns(result) : []);
 let picked = $state<string | null>(null);
 const measure = $derived(measures.find((c) => c.id === picked) ?? measures[0]);
+const measureLabel = $derived(measure ? columnLabel(measure) : '');
 const xColumn = $derived(
   valid
     ? result.chart.x
@@ -113,7 +107,7 @@ function cell(
         reportCell(value, column, locale, currency));
 }
 const groupLabel = (row: RuntimeReportResult['rows'][number]) =>
-  xColumn ? cell(row[xColumn.id], xColumn, row) : (measure?.label ?? '');
+  xColumn ? cell(row[xColumn.id], xColumn, row) : measureLabel;
 const figures = $derived(
   variant === 'full' && valid && measure
     ? reportFigures(result, measure, {
@@ -121,6 +115,7 @@ const figures = $derived(
         locale,
         currency,
         groupLabel,
+        measureLabel,
         fn: spec?.measures.find((m) => m.as === measure.id)?.fn,
         formatValue:
           measure.format === 'money' && formatCell
@@ -148,21 +143,21 @@ const seriesLabel = $derived(
   measure
     ? axis?.bucket
       ? t(M['reports.dimension_bucket'], {
-          field: measure.label,
+          field: measureLabel,
           bucket: t(`reports.bucket_unit.${axis.bucket}`),
         })
       : xColumn
         ? t(M['reports.dimension_bucket'], {
-            field: measure.label,
+            field: measureLabel,
             bucket: columnLabel(xColumn).toLowerCase(),
           })
-        : measure.label
+        : measureLabel
     : '',
 );
 const numeric = (column: Column) =>
   column.type === 'integer' || column.type === 'decimal';
 const measureOptions = $derived(
-  measures.map((c) => ({ value: c.id, label: c.label })),
+  measures.map((c) => ({ value: c.id, label: columnLabel(c) })),
 );
 </script>
 
@@ -247,7 +242,7 @@ const measureOptions = $derived(
         <p class="smrt-report-result__series" data-smrt-part="meta">{seriesLabel}</p>
       {/if}
       <Chart
-        title={measure.label}
+        title={measureLabel}
         style={result.chart.type}
         size={variant === 'full' ? 'tall' : 'regular'}
         valueAxis={variant === 'full'}
@@ -258,7 +253,7 @@ const measureOptions = $derived(
       />
       {#if variant === 'compact' && measures.length > 1}
         <p class="smrt-report-result__more" data-smrt-part="description">
-          {measures.slice(1).map((c) => c.label).join(', ')} · {t(M['reports.table']).toLowerCase()}
+          {measures.slice(1).map(columnLabel).join(', ')} · {t(M['reports.table']).toLowerCase()}
         </p>
       {/if}
     {/if}

@@ -275,6 +275,8 @@ export function reportFigures(
     currency: string;
     /** How a group reads ("Sep 2025" for a time bucket). */
     groupLabel: (row: RuntimeReportResult['rows'][number]) => string;
+    /** Display-only caption; the canonical measure remains available to host formatting. */
+    measureLabel?: string;
     /** The measure's function, when the spec is known. */
     fn?: string;
     /** Host-owned formatting, including units and precision. */
@@ -303,7 +305,12 @@ export function reportFigures(
     );
   const grouped = result.columns.some((c) => c.role === 'dimension');
   if (!grouped || values.length === 1) {
-    return [{ label: measure.label, value: show(values[0].value) }];
+    return [
+      {
+        label: options.measureLabel ?? measure.label,
+        value: show(values[0].value),
+      },
+    ];
   }
   const sum = values.reduce((total, entry) => total + entry.value, 0);
   const peak = values.reduce((best, entry) =>
