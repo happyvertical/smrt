@@ -40,7 +40,7 @@ export const enumSpanishMessages = {
   'video.fields.Scene.sourceType.values.panorama_180.label':
     'Panorama de 180 grados',
   'video.fields.Scene.projection.values.equirectangular.label':
-    'Equirectangular',
+    'Equirrectangular',
   'video.fields.Scene.projection.values.cubemap.label': 'Mapa cúbico',
   'video.fields.Scene.status.values.pending.label': 'Pendiente',
   'video.fields.Scene.status.values.processing.label': 'Procesando',

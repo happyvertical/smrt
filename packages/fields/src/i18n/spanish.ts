@@ -158,7 +158,7 @@ export const spanishMessages: Record<string, string> = {
   'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_2':
     'Un formulario de producto creado por un desarrollador. Dos campos (nombre y SKU) usan PolicyField para la ayuda, los valores predeterminados y la visualización progresiva; el resto se escribe a mano. Cambia el modo para mostrar los campos avanzados.',
   'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_3':
-    'Widget Deluxe',
+    'Producto de lujo',
   'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_4':
     'Notas (sin envolver, escritas a mano)',
   'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_5':
