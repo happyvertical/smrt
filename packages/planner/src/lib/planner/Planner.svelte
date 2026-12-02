@@ -624,6 +624,7 @@ const dockToggles = $derived(
           modelName={modelRoute.modelName}
           recordId={modelRoute.recordId}
           mode={modelRoute.mode}
+          backLabel={entryWords.label}
           href={hashHref}
           {navigate}
         />

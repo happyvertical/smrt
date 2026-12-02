@@ -321,6 +321,7 @@ const inApp = $derived(
           {modelName}
           {recordId}
           {mode}
+          backLabel={listTitle}
           navigate={(path) => void goto(appHref(path))}
         />
       {/key}

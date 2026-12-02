@@ -52,7 +52,7 @@ import {
 } from '../data/derived.ts';
 import { recordHeading } from '../data/display.ts';
 import type { ModelRecord } from '../data/fakes.ts';
-import { humanize, labelKey } from '../data/format.ts';
+import { labelKey } from '../data/format.ts';
 import {
   isProfileLabelled,
   recordLabel,
@@ -85,6 +85,8 @@ interface RecordViewProps {
   modelName: string;
   recordId: string;
   mode?: RecordMode;
+  /** An explicit navigation label, retained independently from generic model captions. */
+  backLabel?: string;
   /** An in-app path as a link; the planner's `appHref` by default. */
   href?: (path: string) => string;
   /** Go to an in-app path; defaults to following `href`. */
@@ -96,6 +98,7 @@ let {
   modelName,
   recordId,
   mode = 'view',
+  backLabel: labelOverride,
   href = appHref,
   navigate = (path) => {
     location.assign(href(path));
@@ -191,10 +194,12 @@ $effect(() => {
   ]).then(([name, labels]) => {
     if (active) {
       labelMap = labels;
-      title =
-        recordHeading(model, current, name, humanize(modelName)) === name
-          ? name
-          : undefined;
+      title = recordHeading(
+        model,
+        current,
+        name,
+        presentModelLabel(model, i18n),
+      );
     }
   });
   return () => {
@@ -215,10 +220,12 @@ async function load() {
       recordLabel(source, catalogModel, found, 0, undefined, i18n.locale),
       relationLabels(source, catalogModel.fields, [found], i18n.locale),
     ]);
-    title =
-      recordHeading(catalogModel, found, name, humanize(modelName)) === name
-        ? name
-        : undefined;
+    title = recordHeading(
+      catalogModel,
+      found,
+      name,
+      presentModelLabel(catalogModel, i18n),
+    );
   }
   loaded = true;
 }
@@ -238,7 +245,7 @@ const backLabel = $derived(
   presentModelLabel(
     catalogModel ?? { id: '', name: modelName },
     i18n,
-    undefined,
+    labelOverride,
     true,
   ),
 );
@@ -367,7 +374,7 @@ const widgetContext = $derived({
     <h1>{i18n.t(M["planner.copy.record_not_found_60de36"])}</h1>
     <p>
       {i18n.t(M["planner.copy.this_record_is_not_in_your_app_s_sample_data_7ed59b"])}
-      <a href={href(listPath)}>{i18n.t(M["planner.copy.back_to_cd9182"])} {backLabel.toLowerCase()}</a>
+      <a href={href(listPath)}>{i18n.t(M["planner.copy.back_to_cd9182"])} {labelOverride === undefined ? backLabel.toLowerCase() : backLabel}</a>
     </p>
   </div>
 {:else}

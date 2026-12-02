@@ -12,6 +12,7 @@ import {
   hasScreen,
 } from '../src/lib/catalog/index.ts';
 import { modelLabel } from '../src/lib/cookbook/describe.ts';
+import { recordHeading } from '../src/lib/data/display.ts';
 import {
   childCaptionMessageKey,
   presentChildCaptions,
@@ -171,6 +172,34 @@ describe('qualified Planner caption projection', () => {
         .every((r) => r.label === 'Líneas'),
     ).toBe(true);
     expect(JSON.stringify(catalog)).toBe(before);
+  });
+  it('presents a real identifier kind while retaining literal record labels unchanged', () => {
+    const row = Object.freeze({
+      id: 'invoice-caption',
+      invoiceNumber: 'INV-OWN',
+    });
+    const before = JSON.stringify(row);
+    expect(
+      recordHeading(invoice, row, 'INV-OWN', presentModelLabel(invoice, es)),
+    ).toBe('INV-OWN');
+    const identifierOnly = Object.freeze({ ...invoice, display: undefined });
+    expect(
+      recordHeading(
+        identifierOnly,
+        row,
+        'INV-OWN',
+        presentModelLabel(identifierOnly, es),
+      ),
+    ).toBe('Factura INV-OWN');
+    const product = getModelByQualifiedName(
+      '@happyvertical/smrt-products:Product',
+    )!.model;
+    const named = Object.freeze({ id: 'product-caption', name: 'Invoice' });
+    expect(
+      recordHeading(product, named, 'Invoice', presentModelLabel(product, es)),
+    ).toBe('Invoice');
+    expect(JSON.stringify(row)).toBe(before);
+    expect(named.name).toBe('Invoice');
   });
   it('keeps the named stock English display corrections separate from raw identities', () => {
     expect(
