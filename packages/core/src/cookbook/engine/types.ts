@@ -20,7 +20,15 @@ export type EngineRecipe = Pick<
   'id' | 'label' | 'models' | 'nav' | 'requires'
 > &
   Partial<
-    Pick<RecipeDefinition, 'requiresAny' | 'group' | 'section' | 'options'>
+    Pick<
+      RecipeDefinition,
+      | 'requiresAny'
+      | 'group'
+      | 'section'
+      | 'options'
+      | 'labelKey'
+      | 'summaryKey'
+    >
   >;
 
 /** One field of a catalog model, for `set_policy` and settings defaults. */

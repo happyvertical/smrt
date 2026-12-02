@@ -31,7 +31,9 @@ export const RECIPE_WIDGET_KEYS = [
   'type',
   'export',
   'label',
+  'labelKey',
   'description',
+  'descriptionKey',
   'icon',
   'version',
   'migrate',
@@ -69,7 +71,9 @@ const OPTION_KEYS = new Set([
   'key',
   'type',
   'label',
+  'labelKey',
   'help',
+  'helpKey',
   'required',
   'default',
   'min',
@@ -124,6 +128,9 @@ function readOption(
     return undefined;
   }
   if (!nonEmpty(raw.label)) bad('.label must be a non-empty string');
+  for (const key of ['labelKey', 'helpKey'])
+    if (raw[key] !== undefined && !nonEmpty(raw[key]))
+      bad(`.${key} must be a non-empty string`);
   if (raw.help !== undefined && !nonEmpty(raw.help)) {
     bad('.help must be a non-empty string');
   }
@@ -171,7 +178,9 @@ function readOption(
         const where = `.choices[${index}]`;
         if (
           !isRecord(choice) ||
-          Object.keys(choice).some((k) => k !== 'value' && k !== 'label')
+          Object.keys(choice).some(
+            (k) => k !== 'value' && k !== 'label' && k !== 'labelKey',
+          )
         ) {
           bad(`${where} must be { value, label } and nothing else`);
         } else if (!nonEmpty(choice.value) || !nonEmpty(choice.label)) {
@@ -248,7 +257,9 @@ function readOption(
     'key',
     'type',
     'label',
+    'labelKey',
     'help',
+    'helpKey',
     'required',
     'default',
     'min',
@@ -260,7 +271,11 @@ function readOption(
   }
   if (type === 'enum') {
     out.choices = (raw.choices as Array<Record<string, string>>).map(
-      (choice) => ({ value: choice.value, label: choice.label }),
+      (choice) => ({
+        value: choice.value,
+        label: choice.label,
+        ...(choice.labelKey !== undefined ? { labelKey: choice.labelKey } : {}),
+      }),
     );
   }
   return out as unknown as RecipeWidgetOption;
@@ -376,6 +391,11 @@ export function readWidgetSurface(
     bad('.type must be a lowercase kebab id of at most 32 characters');
   } else {
     out.type = type;
+  }
+  if (entry.descriptionKey !== undefined) {
+    if (nonEmpty(entry.descriptionKey))
+      out.descriptionKey = entry.descriptionKey;
+    else bad('.descriptionKey must be a non-empty string');
   }
   if (entry.description !== undefined) {
     if (nonEmpty(entry.description)) out.description = entry.description;

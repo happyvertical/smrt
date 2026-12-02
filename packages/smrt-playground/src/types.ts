@@ -10,7 +10,9 @@ export type PlaygroundComponentLoader =
 export interface PlaygroundModuleMeta {
   name: string;
   displayName: string;
+  displayNameKey?: string;
   description?: string;
+  descriptionKey?: string;
   uiSlots?: Record<string, unknown>;
   models?: string[];
   collections?: string[];
@@ -20,14 +22,18 @@ export type SmrtPlaygroundMode = 'mock' | 'live';
 
 export interface SmrtPlaygroundModeConfig {
   label?: string;
+  labelKey?: string;
   description?: string;
+  descriptionKey?: string;
   props?: Record<string, unknown>;
 }
 
 export interface SmrtPlaygroundEntry {
   id: string;
   title: string;
+  titleKey?: string;
   description?: string;
+  descriptionKey?: string;
   component?: PlaygroundComponentType;
   loadComponent?: PlaygroundComponentLoader;
   slotId?: string;
@@ -40,9 +46,13 @@ export interface SmrtPlaygroundEntry {
 export interface SmrtPlaygroundModule {
   packageName: string;
   displayName?: string;
+  displayNameKey?: string;
   description?: string;
+  descriptionKey?: string;
   moduleMeta?: PlaygroundModuleMeta;
   entries: SmrtPlaygroundEntry[];
+  /** Pure package factory retained by discovery; called on every locale change. */
+  localize?: (t: (key: string) => string) => SmrtPlaygroundModule;
 }
 
 export type SmrtPlaygroundModuleExport =

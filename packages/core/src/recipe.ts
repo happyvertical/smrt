@@ -52,11 +52,13 @@ export type SmrtRecipeModel = abstract new (...args: never[]) => object;
 /** One navigation entry a recipe contributes. */
 export interface SmrtRecipeNavEntry {
   label: string;
+  labelKey?: string;
   model: SmrtRecipeModel;
   /** A shell icon name (`users`, `calendar`...) drawn on the entry's row. */
   icon?: string;
   /** One friendly line for a business owner, shown on the section card. */
   description?: string;
+  descriptionKey?: string;
   /**
    * Fixed key making the entry's layout id `item:<pkg>:<Model>:<key>`. Needed
    * for a second entry over the same model, and for a `filter`.
@@ -64,6 +66,7 @@ export interface SmrtRecipeNavEntry {
   key?: string;
   /** What "New" creates when the label is not a countable noun. */
   noun?: string;
+  nounKey?: string;
   /**
    * Narrow the entry to rows whose `field` equals `value`; new rows from the
    * view carry the value. Needs a `key`.
@@ -75,15 +78,19 @@ export interface SmrtRecipeNavEntry {
 export interface SmrtRecipeGroup {
   id: string;
   label: string;
+  labelKey?: string;
   summary?: string;
+  summaryKey?: string;
 }
 
 /** The navigation section a recipe suggests; same `id` shares a section. */
 export interface SmrtRecipeSection {
   id: string;
   label: string;
+  labelKey?: string;
   icon?: string;
   description?: string;
+  descriptionKey?: string;
 }
 
 /**
@@ -105,8 +112,12 @@ export abstract class SmrtRecipe {
   static id: string;
   /** Display name, e.g. `Sales`. */
   static label: string;
+  /** Stable interface key; English label remains a standalone fallback. */
+  static labelKey?: string;
   /** One sentence on what the unit gives the user. */
   static summary: string;
+  /** Stable interface key for the recipe summary. */
+  static summaryKey?: string;
   /** Other words someone might use to ask for it. */
   static synonyms: readonly string[] = [];
   /** Models the unit brings. They must belong to the declaring package. */
