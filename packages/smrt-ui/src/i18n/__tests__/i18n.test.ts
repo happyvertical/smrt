@@ -185,3 +185,27 @@ describe('untrusted message lookup', () => {
     expect(store.t('object')).toBe('Registered default');
   });
 });
+
+it('reports exact own-string and inherited availability while isolating explicit children', () => {
+  defineMessages({ 'app.default': 'Default' });
+  const parent = createI18nContext({
+    locale: 'es',
+    messages: JSON.parse(
+      '{"app.parent":"Padre","__proto__":"Propio","object":{}}',
+    ),
+  });
+  const child = createI18nContext(undefined, parent);
+  expect(child.hasMessage('app.parent')).toBe(true);
+  expect(child.hasMessage('__proto__')).toBe(true);
+  expect(child.hasMessage('app.default')).toBe(true);
+  expect(child.hasMessage('constructor')).toBe(false);
+  expect(child.hasMessage('object')).toBe(false);
+  expect(child.hasMessage('unknown')).toBe(false);
+  child.snapshot = { locale: 'en', messages: { 'app.child': 'Child' } };
+  expect(child.hasMessage('app.child')).toBe(true);
+  expect(child.hasMessage('app.parent')).toBe(false);
+  expect(child.hasMessage('__proto__')).toBe(false);
+  expect(parent.hasMessage('app.parent')).toBe(true);
+  child.snapshot = undefined;
+  expect(child.hasMessage('app.parent')).toBe(true);
+});

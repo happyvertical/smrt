@@ -52,6 +52,17 @@ export class I18nStore {
     this.#messages = snapshot?.messages ?? {};
   }
 
+  /** Exact available-message membership without resolving user text as a key. */
+  hasMessage = (key: string): boolean => {
+    if (!this.#explicit && this.#inherited)
+      return this.#inherited.hasMessage(key);
+    return (
+      (Object.hasOwn(this.#messages, key) &&
+        typeof this.#messages[key] === 'string') ||
+      getRegisteredDefault(key) !== undefined
+    );
+  };
+
   /**
    * Resolve and interpolate a message. Resolution order: server-snapshot
    * template → registered English default → the key itself (a loud,
