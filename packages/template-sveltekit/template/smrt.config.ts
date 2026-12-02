@@ -26,6 +26,7 @@ export default {
       '@happyvertical/smrt-preferences',
       '@happyvertical/smrt-inference',
       '@happyvertical/smrt-prompts',
+      '@happyvertical/smrt-languages',
       '@happyvertical/smrt-tenancy',
       '@happyvertical/smrt-users',
       '@happyvertical/smrt-reports',

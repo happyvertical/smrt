@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '../../../test-support/a11y';
 import DateDisplay from '../DateDisplay.svelte';
 
-const LOCALE = 'en-CA';
+const LOCALE = 'en';
 
 /** Build the component's expected output for an absolute format. */
 function expected(
@@ -206,17 +206,17 @@ describe('DateDisplay', () => {
 
   it('renders the fallback for an invalid Date instance', () => {
     render(DateDisplay, { props: { date: new Date(Number.NaN) } });
-    expect(screen.getByText('N/A')).toBeInTheDocument();
+    expect(screen.getByText('–')).toBeInTheDocument();
   });
 
   it('renders the default fallback for an invalid date string', () => {
     render(DateDisplay, { props: { date: 'not-a-date' } });
-    expect(screen.getByText('N/A')).toBeInTheDocument();
+    expect(screen.getByText('–')).toBeInTheDocument();
   });
 
-  it('renders "just now" for the current time in relative mode', () => {
+  it('renders "now" for the current time in relative mode', () => {
     render(DateDisplay, { props: { date: new Date(), format: 'relative' } });
-    expect(screen.getByText('just now')).toBeInTheDocument();
+    expect(screen.getByText('now')).toBeInTheDocument();
   });
 
   it('renders "yesterday" for ~1 day ago in relative mode', () => {

@@ -5,6 +5,11 @@
  * Supports various format options and relative time display.
  */
 
+import { formatLocalizedDate } from '../../i18n/format.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 /** Props for DateDisplay component */
 export interface Props {
   /** Date to display (Date, ISO string, or timestamp) */
@@ -15,7 +20,7 @@ export interface Props {
   fallback?: string;
   /** Show time along with date */
   showTime?: boolean;
-  /** Locale for formatting (defaults to en-CA) */
+  /** Explicit formatting locale (defaults to the active interface locale) */
   locale?: string;
   /** IANA zone for timestamps and relative calendar-day boundaries. */
   timeZone?: string;
@@ -26,9 +31,9 @@ export interface Props {
 const {
   date,
   format = 'medium',
-  fallback = 'N/A',
+  fallback = '–',
   showTime = false,
-  locale = 'en-CA',
+  locale,
   timeZone,
   class: className = '',
 }: Props = $props();
@@ -69,21 +74,28 @@ function calendarDay(d: Date, zone?: string): number {
   return midnight.getTime() / 86400000;
 }
 
+function relative(amount: number, unit: Intl.RelativeTimeFormatUnit): string {
+  return new Intl.RelativeTimeFormat(locale ?? i18n.locale, {
+    numeric: 'auto',
+    style: 'short',
+  }).format(amount, unit);
+}
+
 function formatCalendarRelative(d: Date): string {
   const now = new Date();
   const days =
     calendarDay(now, timeZone) -
     (isCalendarDate ? d.getTime() / 86400000 : calendarDay(d, timeZone));
   if (days === 0) {
-    if (isCalendarDate || d > now) return 'today';
+    if (isCalendarDate || d > now) return relative(0, 'day');
     const minutes = Math.floor((now.getTime() - d.getTime()) / 60000);
-    if (minutes === 0) return 'just now';
+    if (minutes === 0) return relative(0, 'second');
     return minutes < 60
-      ? `${minutes}m ago`
-      : `${Math.floor(minutes / 60)}h ago`;
+      ? relative(-minutes, 'minute')
+      : relative(-Math.floor(minutes / 60), 'hour');
   }
-  if (days === 1) return 'yesterday';
-  if (days === -1) return 'tomorrow';
+  if (days === 1) return relative(-1, 'day');
+  if (days === -1) return relative(1, 'day');
   const count = Math.abs(days);
   const [amount, unit] =
     count < 7
@@ -93,7 +105,10 @@ function formatCalendarRelative(d: Date): string {
         : count < 365
           ? [Math.floor(count / 30), 'months']
           : [Math.floor(count / 365), 'years'];
-  return days < 0 ? `in ${amount} ${unit}` : `${amount} ${unit} ago`;
+  return relative(
+    days < 0 ? amount : -amount,
+    unit as Intl.RelativeTimeFormatUnit,
+  );
 }
 
 // Preserve duration-based relative defaults for instant inputs without a zone.
@@ -113,23 +128,23 @@ function formatRelative(d: Date): string {
   // Future dates
   if (diffMs < 0) {
     const absDiffDays = Math.abs(diffDays);
-    if (absDiffDays === 0) return 'today';
-    if (absDiffDays === 1) return 'tomorrow';
-    if (absDiffDays < 7) return `in ${absDiffDays} days`;
-    if (absDiffDays < 30) return `in ${Math.abs(diffWeeks)} weeks`;
-    if (absDiffDays < 365) return `in ${Math.abs(diffMonths)} months`;
-    return `in ${Math.abs(diffYears)} years`;
+    if (absDiffDays === 0) return relative(0, 'day');
+    if (absDiffDays === 1) return relative(1, 'day');
+    if (absDiffDays < 7) return relative(absDiffDays, 'day');
+    if (absDiffDays < 30) return relative(Math.abs(diffWeeks), 'week');
+    if (absDiffDays < 365) return relative(Math.abs(diffMonths), 'month');
+    return relative(Math.abs(diffYears), 'year');
   }
 
   // Past dates
-  if (diffSec < 60) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays === 1) return 'yesterday';
-  if (diffDays < 7) return `${diffDays} days ago`;
-  if (diffWeeks < 4) return `${diffWeeks} weeks ago`;
-  if (diffMonths < 12) return `${diffMonths} months ago`;
-  return `${diffYears} years ago`;
+  if (diffSec < 60) return relative(0, 'second');
+  if (diffMin < 60) return relative(-diffMin, 'minute');
+  if (diffHours < 24) return relative(-diffHours, 'hour');
+  if (diffDays === 1) return relative(-1, 'day');
+  if (diffDays < 7) return relative(-diffDays, 'day');
+  if (diffWeeks < 4) return relative(-diffWeeks, 'week');
+  if (diffMonths < 12) return relative(-diffMonths, 'month');
+  return relative(-diffYears, 'year');
 }
 
 // Format the date
@@ -147,7 +162,12 @@ const formatted = $derived.by(() => {
       options.hour = 'numeric';
       options.minute = '2-digit';
     }
-    return new Intl.DateTimeFormat(locale, options).format(parsedDate);
+    return formatLocalizedDate(parsedDate, {
+      locale: i18n.locale,
+      formatLocale: locale,
+      options,
+      fallback,
+    });
   } catch (error) {
     if (error instanceof RangeError) return fallback;
     throw error;

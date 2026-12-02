@@ -184,7 +184,7 @@ export function copyRuntimeProfileReference(
   // the overlay objects in it, and link the example page from the nav.
   const layoutPath = join(destination, 'src', 'routes', '+layout.svelte');
   const layout = readFileSync(layoutPath, 'utf8');
-  const navAnchor = 'const nav: ShellNavItem[] = [\n';
+  const navAnchor = 'const nav: ShellNavItem[] = $derived([\n';
   if (!layout.includes(navAnchor)) {
     throw new Error('Reference fixture requires the template nav array.');
   }

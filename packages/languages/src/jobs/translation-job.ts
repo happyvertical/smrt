@@ -1,5 +1,4 @@
 import { type GetAIOptions, getAI } from '@happyvertical/ai';
-import { createLogger } from '@happyvertical/logger';
 import { getPackageConfig } from '@happyvertical/smrt-config';
 import {
   resolveInferenceTarget,
@@ -8,11 +7,23 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { FeatureResolver } from '@happyvertical/smrt-features';
-import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import {
+  getActiveJobExecutionContext,
+  isRunnerExecutionContext,
+  type JobExecutionContext,
+  SmrtJobCollection,
+} from '@happyvertical/smrt-jobs';
 import { definePrompt, resolvePrompt } from '@happyvertical/smrt-prompts';
+import { validateMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog';
 import { invalidateLanguageCache } from '../cache.js';
 import { LanguageOverrideCollection } from '../collections/LanguageOverrideCollection.js';
 import { buildTenantGlossary } from '../glossary.js';
+import {
+  captureLanguageRevision,
+  capturePristineLanguageRevision,
+  commitGeneratedLanguage,
+  type LanguageMutationScope,
+} from '../language-mutations.js';
 import { LanguageRegistry } from '../language-registry.js';
 import type {
   LanguagesPackageConfig,
@@ -23,8 +34,6 @@ import {
   computeSourceHash,
   normalizeLocale,
 } from '../utils.js';
-
-const logger = createLogger({ level: 'info' });
 
 /** Feature flag key honored as the kill-switch for AI auto-translation. */
 export const AUTO_TRANSLATE_FEATURE_KEY = 'smrt-languages.auto_translate';
@@ -82,15 +91,46 @@ export class LanguageTranslationTask extends SmrtObject {
     skipped?: 'feature_disabled' | 'not_supported' | 'budget' | 'stale';
     template?: string;
   }> {
-    if (!args?.key || !args.targetLocale || !args.sourceTemplate) {
+    if (
+      !args ||
+      [
+        'key',
+        'targetLocale',
+        'sourceLocale',
+        'sourceTemplate',
+        'sourceHash',
+      ].some(
+        (field) =>
+          typeof args[field] !== 'string' || !(args[field] as string).trim(),
+      )
+    ) {
       throw new Error(
         'LanguageTranslationTask.execute requires a translation payload',
       );
     }
 
+    for (const field of [
+      'expectedRevision',
+      'expectedAppRevision',
+      'glossarySnapshot',
+      'glossaryHash',
+      'model',
+    ] as const) {
+      if (args[field] !== undefined && typeof args[field] !== 'string')
+        throw new TypeError(`Invalid translation ${field}`);
+    }
+    if (args.expectedRevision === '' || args.expectedAppRevision === '')
+      throw new TypeError('Invalid translation revision');
+    const scope = await translationScope(args, this.options);
     const config = getLanguagesConfig();
     const targetLocale = normalizeLocale(args.targetLocale);
     const sourceLocale = normalizeLocale(args.sourceLocale);
+    try {
+      Intl.getCanonicalLocales(args.targetLocale);
+      Intl.getCanonicalLocales(args.sourceLocale);
+    } catch {
+      throw new TypeError('Invalid translation locale');
+    }
 
     // Locale allowlist (cheap pre-check before any AI / DB work).
     if (
@@ -108,16 +148,38 @@ export class LanguageTranslationTask extends SmrtObject {
 
     const overrides = await LanguageOverrideCollection.create(this.options);
 
-    // Source-hash gate: if a translation already exists with the same source,
-    // do nothing. Only re-translate when the source changed.
-    const existing = await overrides.getAppOverride(args.key, targetLocale);
-    if (existing?.auto_generated && existing.source_hash === args.sourceHash) {
+    // Fill only exact gaps. Existing human or generated wording remains reviewable.
+    const existing =
+      scope.type === 'tenant'
+        ? await overrides.getTenantOverride(
+            args.key,
+            targetLocale,
+            scope.tenantId,
+          )
+        : await overrides.getAppOverride(args.key, targetLocale);
+    if (existing) {
       return { skipped: 'stale', template: existing.template };
     }
-    if (existing && !existing.auto_generated) {
-      // Human-edited rows are never overwritten.
-      return { skipped: 'stale', template: existing.template };
+    const capture =
+      args._dedupId === buildTranslationJobId(args.key, targetLocale)
+        ? capturePristineLanguageRevision
+        : captureLanguageRevision;
+    const expectedRevision =
+      typeof args.expectedRevision === 'string'
+        ? args.expectedRevision
+        : await capture(this.options, scope, args.key, targetLocale);
+    const expectedAppRevision =
+      scope.type === 'tenant'
+        ? typeof args.expectedAppRevision === 'string'
+          ? args.expectedAppRevision
+          : await capture(this.options, { type: 'app' }, args.key, targetLocale)
+        : undefined;
+    if (expectedRevision === null || expectedAppRevision === null) {
+      return { skipped: 'stale' };
     }
+
+    if (args.sourceHash !== computeSourceHash(args.sourceTemplate))
+      throw new TypeError('Translation source fingerprint mismatch');
 
     // Per-tenant daily budget.
     if (
@@ -135,7 +197,11 @@ export class LanguageTranslationTask extends SmrtObject {
 
     // Build glossary from tenant overrides (no-op when no tenant context).
     let glossary = '';
-    if (args.tenantId) {
+    if (typeof args.glossarySnapshot === 'string') {
+      if (computeSourceHash(args.glossarySnapshot) !== args.glossaryHash)
+        throw new Error('Translation glossary snapshot integrity mismatch');
+      glossary = args.glossarySnapshot;
+    } else if (args.tenantId) {
       const tenantOverrides = await overrides.listTenantOverrides(
         args.tenantId,
       );
@@ -229,6 +295,10 @@ export class LanguageTranslationTask extends SmrtObject {
       );
     }
 
+    if (!validateMessagePlaceholders(args.sourceTemplate, translated)) {
+      throw new Error('Translation placeholders do not match the source');
+    }
+
     if (containsObviousMarkupLeak(translated)) {
       throw new Error(
         `LanguageTranslationTask: refusing to persist suspicious translation for "${args.key}"`,
@@ -238,66 +308,72 @@ export class LanguageTranslationTask extends SmrtObject {
     // Persist the model that actually produced the translation, not just the
     // prompt's default — `args.model` overrides the prompt's `ai.model`.
     const aiModel =
-      (args.model as string | undefined) ??
+      (clientConfig.model as string | undefined) ??
       (promptAi.model as string | undefined) ??
       null;
     const sourceHash =
       args.sourceHash || computeSourceHash(args.sourceTemplate);
 
-    if (existing) {
-      existing.template = translated;
-      existing.auto_generated = true;
-      existing.source_hash = sourceHash;
-      existing.ai_model = aiModel;
-      existing.reviewed_at = null;
-      existing.reviewed_by = null;
-      await existing.save();
-    } else {
-      // Use the collection's create() so the new row is initialized against
-      // the same DB the task is running on. Constructing `new LanguageOverride`
-      // directly leaves it un-initialized and `.save()` then trips on the
-      // "Database accessed before initialization" guard.
-      await overrides.create({
-        key: args.key,
-        locale: targetLocale,
-        tenantId: null,
-        template: translated,
-        auto_generated: true,
-        source_hash: sourceHash,
-        ai_model: aiModel,
-        reviewed_at: null,
-        reviewed_by: null,
-      });
-    }
-
-    invalidateLanguageCache(args.key, targetLocale, null, this.db);
+    const written = await commitGeneratedLanguage(this.options, scope, {
+      key: args.key,
+      locale: targetLocale,
+      template: translated,
+      expectedRevision,
+      expectedAppRevision,
+      sourceHash,
+      aiModel,
+    });
+    if (!written) return { skipped: 'stale' };
+    invalidateLanguageCache(
+      args.key,
+      targetLocale,
+      args.tenantId ?? null,
+      this.db,
+    );
     return { template: translated };
   }
 }
 
-interface EnqueueTranslationOptions {
+export interface EnqueueTranslationOptions {
   key: string;
   targetLocale: string;
   sourceLocale?: string;
   tenantId?: string | null;
   db: SmrtClassOptions['db'];
-  /** When true, skip the dedup check and force a fresh job. */
+  /** Trusted admin source snapshot; never accept templates from a request body. */
+  sourceTemplate?: string;
+  /**
+   * Trusted in-process persistence boundary supplied only after authorization.
+   * Not a JSON option or bypass flag; never included in job identity or args.
+   * Preparation (feature flags, revisions and glossary) remains in caller context.
+   */
+  runJobPersistence?: <T>(persist: () => Promise<T>) => Promise<T>;
+  /** @deprecated Completed/failed attempts can always retry; active jobs always deduplicate. */
   force?: boolean;
 }
 
 /**
  * Enqueue a translation job for `(key, targetLocale)`, deduplicated against
  * any already-pending job for the same target. Returns the (possibly existing)
- * job's deterministic ID.
+ * job's database ID, suitable for scoped progress queries.
  */
 export async function enqueueTranslationJob(
   options: EnqueueTranslationOptions,
 ): Promise<{ id: string; status: 'enqueued' | 'duplicate' | 'skipped' }> {
   const targetLocale = normalizeLocale(options.targetLocale);
   const sourceLocale = normalizeLocale(options.sourceLocale ?? 'en');
-  const dedupId = buildTranslationJobId(options.key, targetLocale);
+  const scope: LanguageMutationScope = options.tenantId
+    ? { type: 'tenant', tenantId: options.tenantId }
+    : { type: 'app' };
+  const dedupId = scopedTranslationJobId(options.key, targetLocale, scope);
 
-  const definition = LanguageRegistry.get(options.key, sourceLocale);
+  const definition =
+    options.sourceTemplate !== undefined
+      ? {
+          template: options.sourceTemplate,
+          sourceHash: computeSourceHash(options.sourceTemplate),
+        }
+      : LanguageRegistry.get(options.key, sourceLocale);
   if (!definition) {
     return { id: dedupId, status: 'skipped' };
   }
@@ -311,26 +387,49 @@ export async function enqueueTranslationJob(
     return { id: dedupId, status: 'skipped' };
   }
 
-  const jobs = await SmrtJobCollection.create({ db: options.db });
-
-  if (!options.force) {
-    const existing = await findPendingTranslationJob(
-      jobs,
-      options.key,
-      targetLocale,
-    );
-    if (existing) {
-      return { id: dedupId, status: 'duplicate' };
-    }
+  if (
+    await isAutoTranslateDisabled(options.tenantId ?? null, { db: options.db })
+  ) {
+    return { id: dedupId, status: 'skipped' };
   }
+  const expectedRevision = await captureLanguageRevision(
+    { db: options.db },
+    scope,
+    options.key,
+    targetLocale,
+  );
 
+  const expectedAppRevision =
+    scope.type === 'tenant'
+      ? await captureLanguageRevision(
+          { db: options.db },
+          { type: 'app' },
+          options.key,
+          targetLocale,
+        )
+      : undefined;
+  const overrides = await LanguageOverrideCollection.create({ db: options.db });
+  const glossarySnapshot =
+    scope.type === 'tenant'
+      ? buildTenantGlossary(
+          await overrides.listTenantOverrides(scope.tenantId),
+          { sourceLocale, targetLocale, max: 25 },
+        )
+      : '';
+  const enqueueToken = crypto.randomUUID();
   const payload: TranslationJobPayload = {
+    enqueueToken,
+    expectedAppRevision,
+    glossarySnapshot,
+    glossaryHash: computeSourceHash(glossarySnapshot),
     key: options.key,
     sourceLocale,
     sourceTemplate: definition.template,
     sourceHash: definition.sourceHash,
     targetLocale,
     tenantId: options.tenantId ?? null,
+    scope,
+    expectedRevision,
   };
 
   // Stamp tenantId on the SmrtJob row so the per-tenant daily budget query
@@ -338,77 +437,25 @@ export async function enqueueTranslationJob(
   // will fall back to `getTenantId()` from AsyncLocalStorage when undefined,
   // but we may be enqueueing from outside a tenant context (e.g. resolver
   // miss with an explicit tenantId option), so set it explicitly here.
-  const job = await jobs.create({
-    queue: 'languages',
-    objectType: 'LanguageTranslationTask',
-    objectId: null,
-    method: 'execute',
-    tenantId: options.tenantId ?? null,
-    args: { ...payload, _dedupId: dedupId },
-    runAt: new Date(),
-    priority: 25,
-  });
-  await job.save();
-
-  return { id: dedupId, status: 'enqueued' };
-}
-
-/**
- * In-memory match cap for the dedup scan. We pull the most recently-queued
- * language jobs and check them in JS because querying inside a JSON column
- * portably across SQLite/Postgres is fiddly. If the working queue is deeper
- * than this, the scan truncates — when that happens we log a warning instead
- * of silently letting duplicate jobs slip through, and the handler's
- * source-hash gate (`execute()`) still prevents redundant AI calls. Tune via
- * `packages.languages.dedupScanLimit` if your steady-state pending queue
- * regularly exceeds the default.
- */
-const DEFAULT_DEDUP_SCAN_LIMIT = 500;
-
-async function findPendingTranslationJob(
-  jobs: SmrtJobCollection,
-  key: string,
-  targetLocale: string,
-): Promise<unknown | null> {
-  const dedupId = buildTranslationJobId(key, targetLocale);
-  const config = getLanguagesConfig();
-  const scanLimit =
-    typeof (config as { dedupScanLimit?: number }).dedupScanLimit === 'number'
-      ? (config as { dedupScanLimit: number }).dedupScanLimit
-      : DEFAULT_DEDUP_SCAN_LIMIT;
-
-  const rows = await jobs.list({
-    where: {
-      objectType: 'LanguageTranslationTask',
-      method: 'execute',
-      status: ['pending', 'running'],
+  const persist = async () => {
+    const jobs = await SmrtJobCollection.create({ db: options.db });
+    return jobs.enqueueJob({
+      dedupeKey: dedupId,
       queue: 'languages',
-    },
-    orderBy: 'createdAt DESC',
-    limit: scanLimit,
-  });
-
-  for (const row of rows) {
-    const args = (row as { args?: Record<string, unknown> }).args ?? {};
-    if (args._dedupId === dedupId) return row;
-    if (
-      args.key === key &&
-      typeof args.targetLocale === 'string' &&
-      normalizeLocale(args.targetLocale as string) === targetLocale
-    ) {
-      return row;
-    }
-  }
-
-  if (rows.length === scanLimit) {
-    // Don't crash; the handler's source-hash gate is the durable safeguard.
-    // But surface a warning so operators notice when the queue depth has
-    // outgrown the in-memory match window.
-    logger.warn(
-      `[smrt-languages] translation-job dedup scan hit its limit (${scanLimit}); raise packages.languages.dedupScanLimit if duplicate jobs appear`,
-    );
-  }
-  return null;
+      objectType: 'LanguageTranslationTask',
+      objectId: null,
+      method: 'execute',
+      tenantId: options.tenantId ?? null,
+      args: { ...payload, _dedupId: dedupId },
+      runAt: new Date(),
+      priority: 25,
+    });
+  };
+  const job = options.runJobPersistence
+    ? await options.runJobPersistence(persist)
+    : await persist();
+  const duplicate = job.args?.enqueueToken !== enqueueToken;
+  return { id: String(job.id), status: duplicate ? 'duplicate' : 'enqueued' };
 }
 
 async function countTodayTenantTranslations(
@@ -503,4 +550,123 @@ function containsObviousMarkupLeak(value: string): boolean {
   // Cheap defense: refuse responses that look like raw HTML/system tags. We
   // can tighten this in v1.1 once we have telemetry on real failure modes.
   return /<\/?(script|html|body|iframe|system)/i.test(value);
+}
+
+/** Scope participates in the durable dedup slot, payload, glossary and writeback. */
+export function scopedTranslationJobId(
+  key: string,
+  locale: string,
+  scope: LanguageMutationScope,
+): string {
+  return `${buildTranslationJobId(key, locale)}:${computeSourceHash(JSON.stringify(scope)).slice(7)}`;
+}
+
+async function translationScope(
+  args: TranslationJobPayload,
+  options: SmrtClassOptions,
+): Promise<LanguageMutationScope> {
+  const tenantId = args.tenantId ?? null;
+  if (
+    tenantId !== null &&
+    (typeof tenantId !== 'string' || !tenantId.trim() || tenantId === '__app__')
+  ) {
+    throw new TypeError('Invalid translation tenant');
+  }
+  const context = getActiveJobExecutionContext();
+  const native = isRunnerExecutionContext(context)
+    ? { ...context.job }
+    : undefined;
+  if (native && native.tenantId !== tenantId) {
+    throw new TypeError(
+      'Translation payload scope does not match native job owner',
+    );
+  }
+  const scope: LanguageMutationScope = tenantId
+    ? { type: 'tenant', tenantId }
+    : { type: 'app' };
+  if (
+    args.scope !== undefined &&
+    JSON.stringify(args.scope) !== JSON.stringify(scope)
+  ) {
+    throw new TypeError('Translation payload scope does not match job tenant');
+  }
+  // Persisted jobs need either the scoped producer identity+scope or the
+  // exact baseline contract. Missing identity must not bypass compatibility.
+  const scopedIdentity =
+    args._dedupId ===
+      scopedTranslationJobId(args.key, args.targetLocale, scope) &&
+    (!native || args.scope !== undefined);
+  if (
+    (native || args._dedupId !== undefined) &&
+    !scopedIdentity &&
+    !(await isBaselineTranslation(args, native, options))
+  ) {
+    throw new TypeError(
+      'Translation payload scope does not match job identity',
+    );
+  }
+  return scope;
+}
+
+/**
+ * The baseline producer persisted exactly these fields and the unscoped ID.
+ * Only authentic dispatch can supply native ownership; JSON callers cannot opt
+ * into compatibility. Never downgrade a mixed/new payload or restore app writes
+ * for tenant jobs. Revision/source/exact-gap guards still run in execute().
+ */
+async function isBaselineTranslation(
+  args: TranslationJobPayload,
+  native: JobExecutionContext['job'] | undefined,
+  options: SmrtClassOptions,
+): Promise<boolean> {
+  const fields = [
+    'key',
+    'sourceLocale',
+    'sourceTemplate',
+    'sourceHash',
+    'targetLocale',
+    'tenantId',
+    '_dedupId',
+  ];
+  if (
+    !native?.jobId ||
+    native.queue !== 'languages' ||
+    native.objectType !== 'LanguageTranslationTask' ||
+    native.method !== 'execute' ||
+    native.tenantId !== args.tenantId ||
+    Object.keys(args).length !== fields.length ||
+    !fields.every((field) => Object.hasOwn(args, field)) ||
+    args.sourceLocale !== normalizeLocale(args.sourceLocale) ||
+    args.targetLocale !== normalizeLocale(args.targetLocale) ||
+    args._dedupId !== buildTranslationJobId(args.key, args.targetLocale)
+  )
+    return false;
+  // Dispatch strips internal constructor/schedule markers. Validate the raw
+  // persisted payload too, and require the native pre-dedup-slot shape so a
+  // new job cannot drop its revision/scope JSON and downgrade into this path.
+  const jobs = await SmrtJobCollection.create({ db: options.db });
+  const rows = await jobs.list({
+    where: {
+      id: native.jobId,
+      tenantId: native.tenantId,
+      queue: 'languages',
+      objectType: 'LanguageTranslationTask',
+      method: 'execute',
+      objectId: null,
+      dedupeKey: null,
+      status: 'running',
+      attempts: native.attempt,
+    },
+    limit: 1,
+    cache: false, // Native dispatch proof must bypass model read-through caches.
+  });
+  const raw = rows[0]?.args;
+  return (
+    rows.length === 1 &&
+    !!raw &&
+    Object.keys(raw).length === fields.length &&
+    fields.every(
+      (field) => Object.hasOwn(raw, field) && raw[field] === args[field],
+    )
+  );
 }

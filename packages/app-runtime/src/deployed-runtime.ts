@@ -814,10 +814,11 @@ class InitializedDeployedApplicationRuntime
     try {
       // Poll the schedule queue by default: the runtime's own schedule worker
       // enqueues there, so a task worker on `['default']` alone leaves
-      // scheduled jobs pending forever (#3141).
+      // scheduled jobs pending forever (#3141). Language management enqueues
+      // translation tasks on languages; the shipped worker must serve it too.
       runner = new TaskRunner({
         ...config,
-        queues: config.queues ?? ['default', SCHEDULED_JOB_QUEUE],
+        queues: config.queues ?? ['default', SCHEDULED_JOB_QUEUE, 'languages'],
       });
       await runner.initialize(this.db);
     } catch {

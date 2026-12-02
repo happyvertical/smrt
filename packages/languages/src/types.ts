@@ -37,6 +37,12 @@ export interface LanguagesPackageConfig {
 export type LanguageVariables = Record<string, unknown>;
 
 export interface ResolveLanguageStringOptions {
+  /** Request-local persisted default locale, without global configuration mutation. */
+  defaultLocale?: string;
+  /** Explicit request-local shipped defaults; never mutates the process registry. */
+  codeDefaults?: readonly LanguageStringDefinitionInput[];
+  /** Disable implicit translation queueing for SSR snapshots and catalog browsing. */
+  suppressAutoTranslate?: boolean;
   db?: SmrtClassOptions['db'];
   tenantId?: string | null;
   locale?: string;
@@ -49,6 +55,16 @@ export interface ResolveLanguageStringOptions {
    * template. When `false` (default), return the key as the rendered string and
    * enqueue an AI translation job for the missing (key, locale).
    */
+  strict?: boolean;
+}
+
+/** Read-only bulk resolution; never enqueues work, including fallback/missing entries. */
+export interface ResolveLanguageStringsOptions
+  extends Omit<
+    ResolveLanguageStringOptions,
+    'strict' | 'suppressAutoTranslate'
+  > {
+  /** Throw on a missing key; otherwise return the key itself. */
   strict?: boolean;
 }
 
@@ -103,6 +119,14 @@ export interface TranslationJobPayload {
   sourceHash: string;
   targetLocale: string;
   tenantId?: string | null;
+  /** Immutable server-authorized scope, repeated to validate tenant identity. */
+  scope?: { type: 'app' } | { type: 'tenant'; tenantId: string };
+  /** Durable edit/reset tombstones captured when queued. */
+  expectedRevision?: string;
+  expectedAppRevision?: string;
+  /** Scope-local glossary snapshot and digest captured when queued. */
+  glossarySnapshot?: string;
+  glossaryHash?: string;
   /** Optional model override; defaults to config / @happyvertical/ai default. */
   model?: string;
   [key: string]: unknown;

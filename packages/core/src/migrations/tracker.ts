@@ -611,8 +611,21 @@ export class MigrationTracker {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
 
-    for (const statement of statements) {
-      await this.db.query(statement);
+    if (this.dbEngine === 'postgres') {
+      // CREATE INDEX takes ShareLock; history writes need RowExclusiveLock.
+      // Order bootstrap before either lock can be held by competing callers
+      // (#5895). One statement also pins pooled, standalone initialization;
+      // inside a caller-owned transaction the lock lasts until its end.
+      // The atomic batch's SET LOCAL bounds apply here without leaking.
+      // Share the system-table initializers' key, distinct from the CLI lock.
+      await this.db.query(`DO $smrt_migration_bootstrap$ BEGIN
+        PERFORM pg_advisory_xact_lock(hashtext('smrt'), hashtext('system-tables'));
+        ${statements.join(';\n')};
+      END $smrt_migration_bootstrap$`);
+    } else {
+      for (const statement of statements) {
+        await this.db.query(statement);
+      }
     }
 
     try {

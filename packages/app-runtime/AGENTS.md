@@ -1,8 +1,5 @@
 # @happyvertical/smrt-app-runtime
 
-Application infrastructure composition for the validated runtime profiles in
-`@happyvertical/smrt-config`.
-
 ## Local profile
 
 - `validateApplicationId()` is the canonical strict validator for explicit app
@@ -193,9 +190,9 @@ Application infrastructure composition for the validated runtime profiles in
 - `createTaskWorker()` and `createScheduleWorker()` initialize the normal jobs
   package runners against the shared PostgreSQL database. They are intended for
   separate processes; the web process does not start them automatically. A
-  task worker polls `default` plus `SCHEDULED_JOB_QUEUE` (`agents`, where
-  `ScheduleRunner` enqueues) unless `queues` is passed (#3141). The
-  worker process must import the app's compiled registration
+  task worker polls `default`, `SCHEDULED_JOB_QUEUE` (`agents`, where
+  `ScheduleRunner` enqueues), and `languages` (translation tasks) unless
+  `queues` is passed (#3141, #5856). Import the app's compiled registration
   (`.smrt/runtime/register.js`, #3117) first; runners resolve `objectType`
   through the registry and never load application source themselves.
 - `close()` drains in-flight readiness/session/worker initialization and
@@ -345,6 +342,8 @@ pnpm --filter @happyvertical/smrt-app-runtime build
 pnpm --filter @happyvertical/smrt-app-runtime test
 pnpm --filter @happyvertical/smrt-app-runtime typecheck
 ```
+
+Application authorization: [contract and tests](agents/application-permissions.md).
 
 ## Owner tool approvals
 

@@ -158,7 +158,8 @@
     "@happyvertical/smrt-types": "workspace:*",
     "@happyvertical/smrt-commerce": "workspace:*",
     "@happyvertical/smrt-events": "workspace:*",
-    "@happyvertical/smrt-inventory": "workspace:*"
+    "@happyvertical/smrt-inventory": "workspace:*",
+    "@happyvertical/smrt-languages": "workspace:*"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

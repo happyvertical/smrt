@@ -321,7 +321,7 @@ export function createCookbookApplication(
         alwaysOn:
           graph.alwaysOn ??
           Object.keys(graph.manifest.models).filter((id) =>
-            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs):/.test(
+            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
               id,
             ),
           ),

@@ -10,11 +10,10 @@
  * Configure the runtime in `#lib/server/smrt`.
  */
 
+import { withLanguageDocument } from '#lib/server/i18n.js';
 import { installInferenceOverrides } from '#lib/server/settings.js';
 import { runtime } from '#lib/server/smrt.js';
 
-export const { handle, init } = runtime;
-
-// Tier bindings, aliases and fusions saved on the Inference settings page
-// apply to every inference call (lazy: the database resolves in `init`).
+export const { init } = runtime;
+export const handle = withLanguageDocument(runtime.handle);
 installInferenceOverrides();

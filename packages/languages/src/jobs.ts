@@ -15,4 +15,10 @@ export {
   LanguageTranslationTask,
   TRANSLATION_PROMPT_KEY,
 } from './jobs/translation-job.js';
+export type {
+  FillSettings,
+  LanguageFillProgress,
+  LanguageFillSelection,
+} from './language-fill.js';
+export { LanguageFillCoordinator } from './language-fill.js';
 export type { TranslationJobPayload } from './types.js';

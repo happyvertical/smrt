@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { loadLanguageState } from '#lib/server/i18n.js';
 import { loadCookbook } from '#lib/server/cookbook.js';
 import { host } from '#lib/server/smrt.js';
 import type { LayoutServerLoad } from './$types';
@@ -13,6 +14,7 @@ export const load: LayoutServerLoad = async (event) => {
     redirect(303, '/onboarding');
   return {
     ...data,
+    ...await loadLanguageState(event),
     embed: event.url.searchParams.get('embed') === '1',
     /** The project's cookbook and recipe catalog; `null` without a cookbook. */
     cookbookApp: data.session.authenticated

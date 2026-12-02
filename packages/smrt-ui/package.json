@@ -148,6 +148,19 @@
       "svelte": "./dist/analytics/index.js",
       "import": "./dist/analytics/index.js",
       "default": "./dist/analytics/index.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
+    },
+    "./i18n/format": {
+      "types": "./dist/i18n/format.d.ts",
+      "import": "./dist/i18n/format.js"
+    },
+    "./i18n/server": {
+      "types": "./dist/i18n/server.d.ts",
+      "import": "./dist/i18n/server.js"
     }
   },
   "files": [

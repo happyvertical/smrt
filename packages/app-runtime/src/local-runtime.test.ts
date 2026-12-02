@@ -18,12 +18,13 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { JobHandle, SmrtJobCollection } from '@happyvertical/smrt-jobs';
 import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
-import { withSystemContext } from '@happyvertical/smrt-tenancy';
+import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import {
   MembershipCollection,
   MembershipStatus,
   PasswordCredentialService,
   RoleCollection,
+  SessionCollection,
   TenantCollection,
   UserCollection,
   UserStatus,
@@ -192,6 +193,16 @@ async function localDirectories(label: string, parent = tmpdir()) {
   await mkdir(sourceRoot);
   await initializationLockPath(dataDirectory);
   return { root, sourceRoot, dataDirectory };
+}
+
+async function seedTenant(
+  db: Parameters<typeof TenantCollection.create>[0]['db'],
+  values: { name: string; slug: string; parentTenantId?: string },
+) {
+  const tenants = await TenantCollection.create({ db });
+  const tenant = await tenants.create(values);
+  await tenant.save();
+  return tenant.id as string;
 }
 
 async function initializationLockPath(dataDirectory: string): Promise<string> {
@@ -420,6 +431,146 @@ describe('local application runtime', () => {
     );
   });
 
+  it.each([
+    'default',
+    'configured',
+    'adopted',
+  ])('authorizes only installation authority with %s owner tenant', async (mode) => {
+    const initialized = await initializeLocalApplicationRuntime({
+      appId: 'application-permission',
+      ...(await localDirectories(`application-permission-${mode}`)),
+      ...(mode === 'default'
+        ? {}
+        : {
+            ownerTenant: {
+              slug: 'workspace',
+              adoptExisting: mode === 'adopted',
+            },
+          }),
+    });
+    const runtime = initialized.runtime;
+    if (mode === 'adopted')
+      await seedTenant(runtime.db, { name: 'Workspace', slug: 'workspace' });
+    const owner = await runtime.claimOwner({
+      token: initialized.bootstrap!.token,
+      name: 'Owner',
+      email: 'owner@example.com',
+    });
+    const permission = (await runtime.restoreSession(owner.sessionId))!
+      .permissions[0];
+    expect(permission).toBeTruthy();
+    expect(
+      await runtime.hasApplicationPermission(owner.sessionId, permission),
+    ).toBe(true);
+    expect(
+      await runtime.hasApplicationPermission(
+        owner.sessionId,
+        'unknown.application_permission',
+      ),
+    ).toBe(false);
+    expect(await runtime.hasApplicationPermission('invalid', permission)).toBe(
+      false,
+    );
+    const sessions = await SessionCollection.create({ db: runtime.db });
+    const allowedCeiling = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      data: { permissionCeiling: [permission] },
+    });
+    expect(
+      await runtime.hasApplicationPermission(allowedCeiling.id!, permission),
+    ).toBe(true);
+    const capped = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      data: { permissionCeiling: [] },
+    });
+    expect(await runtime.hasApplicationPermission(capped.id!, permission)).toBe(
+      false,
+    );
+    const malformed = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      data: { permissionCeiling: '*' },
+    });
+    expect(
+      await runtime.hasApplicationPermission(malformed.id!, permission),
+    ).toBe(false);
+    const expired = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      ttl: -1,
+    });
+    expect(
+      await runtime.hasApplicationPermission(expired.id!, permission),
+    ).toBe(false);
+
+    const users = await UserCollection.create({ db: runtime.db });
+    const memberships = await MembershipCollection.create({ db: runtime.db });
+    const roles = await RoleCollection.create({ db: runtime.db });
+    const otherTenant = await seedTenant(runtime.db, {
+      name: 'Other',
+      slug: 'other',
+    });
+    for (const roleSlug of ['owner', 'admin']) {
+      const user = await users.create({
+        email: `${roleSlug}-other@example.com`,
+        status: UserStatus.ACTIVE,
+      });
+      const role = await roles.findSystemRoleBySlug(roleSlug);
+      expect(role?.id).toBeTruthy();
+      await memberships.create({
+        userId: user.id!,
+        tenantId: otherTenant,
+        roleId: role!.id!,
+        status: MembershipStatus.ACTIVE,
+      });
+      const session = await sessions.createSession({
+        userId: user.id!,
+        tenantId: otherTenant,
+        data: { appScope: true, installationOwner: true },
+      });
+      expect(
+        await runtime.hasApplicationPermission(session.id!, permission),
+      ).toBe(false);
+    }
+    // A selected/ambient tenant is not installation identity. The exact owner
+    // row supplies the authoritative tenant even when the session is tenantless.
+    expect(
+      await withTenant({ tenantId: otherTenant }, () =>
+        runtime.hasApplicationPermission(owner.sessionId, permission),
+      ),
+    ).toBe(true);
+    const tenantless = await sessions.createSession({ userId: owner.userId });
+    expect(
+      await runtime.hasApplicationPermission(tenantless.id!, permission),
+    ).toBe(true);
+    const membership = await memberships.get(owner.membershipId);
+    membership!.status = MembershipStatus.INACTIVE;
+    await membership!.save();
+    expect(
+      await runtime.hasApplicationPermission(owner.sessionId, permission),
+    ).toBe(false);
+    membership!.status = MembershipStatus.ACTIVE;
+    const admin = await roles.findSystemRoleBySlug('admin');
+    membership!.roleId = admin!.id!;
+    await membership!.save();
+    expect(
+      await runtime.hasApplicationPermission(owner.sessionId, permission),
+    ).toBe(false);
+    await membership!.delete();
+    const canonicalOwner = await roles.findSystemRoleBySlug('owner');
+    await memberships.create({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      roleId: canonicalOwner!.id!,
+      status: MembershipStatus.ACTIVE,
+    });
+    expect(
+      await runtime.hasApplicationPermission(owner.sessionId, permission),
+    ).toBe(false);
+  });
+
   it('rolls back an invalid initial password and allows retry with the same bootstrap token', async () => {
     const initialized = await initializeLocalApplicationRuntime({
       appId: 'owner-password',
@@ -533,16 +684,6 @@ describe('local application runtime', () => {
   });
 
   describe('owner tenant (#3032)', () => {
-    async function seedTenant(
-      db: Parameters<typeof TenantCollection.create>[0]['db'],
-      values: { name: string; slug: string; parentTenantId?: string },
-    ) {
-      const tenants = await TenantCollection.create({ db });
-      const tenant = await tenants.create(values);
-      await tenant.save();
-      return tenant.id as string;
-    }
-
     it('fails closed instead of replacing an existing default tenant, and stays claimable', async () => {
       const directories = await localDirectories('tenant-conflict');
       const initialized = await initializeLocalApplicationRuntime({

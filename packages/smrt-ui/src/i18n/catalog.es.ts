@@ -1,0 +1,46 @@
+import type { ApplicationMessage } from './catalog.js';
+
+/** Spanish defaults for the stock table and its accessible controls. */
+export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
+  'ui.data_table.select_all': 'Seleccionar todas las filas',
+  'ui.data_table.select_current_page':
+    'Seleccionar todas las filas de esta página',
+  'ui.data_table.select_row': 'Seleccionar {row}',
+  'ui.data_table.deselect_row': 'Deseleccionar {row}',
+  'ui.data_table.row_number': 'fila {number}',
+  'ui.data_table.expand': 'Expandir',
+  'ui.data_table.expand_row': 'Expandir {row}',
+  'ui.data_table.collapse_row': 'Contraer {row}',
+  'ui.data_table.sort_ascending': 'Ordenar {column} de forma ascendente',
+  'ui.data_table.sort_descending': 'Ordenar {column} de forma descendente',
+  'ui.data_table.clear_sort': 'Quitar la ordenación de {column}',
+  'ui.data_table.loading': 'Cargando datos de la tabla',
+  'ui.data_table.refreshing': 'Actualizando datos de la tabla',
+  'ui.data_table.stale': 'Se muestran resultados desactualizados',
+  'ui.data_table.partial_results': 'Se muestran resultados parciales',
+  'ui.data_table.load_error': 'No se pudieron cargar los datos de la tabla',
+  'ui.data_table.retry': 'Reintentar',
+  'ui.data_table.empty': 'No hay datos disponibles',
+  'ui.data_table.virtual_region': 'Filas de {caption}',
+  'ui.data_table.default_virtual_region': 'Filas de la tabla de datos',
+  'ui.data_table.pagination': 'Páginas de la tabla',
+  'ui.data_table.overflow_region':
+    'Tabla {caption}, desplácese horizontalmente para ver más columnas',
+  'ui.data_table.default_overflow_region':
+    'Tabla de datos, desplácese horizontalmente para ver más columnas',
+  'ui.data_table.more_columns': 'Más columnas',
+  'ui.data_table.resize_column': 'Cambiar el tamaño de {column}',
+  'ui.data_table.structural_row': '{kind}: {label}',
+  'ui.data_table.summary': 'Resumen',
+  'ui.data_table.subtotal': 'Subtotal',
+  'ui.data_table.aggregate': 'Agregado',
+  'ui.data_table.footer_row': 'Pie de tabla',
+  'ui.data_table.total': 'Total',
+  'ui.modal.close': 'Cerrar ventana',
+  'ui.pagination.first_page': 'Primera página',
+  'ui.pagination.previous_page': 'Página anterior',
+  'ui.pagination.page_current': 'Página {page}, actual',
+  'ui.pagination.go_to_page': 'Ir a la página {page}',
+  'ui.pagination.next_page': 'Página siguiente',
+  'ui.pagination.last_page': 'Última página ({totalPages})',
+}).map(([key, template]) => ({ key, locale: 'es', template }));

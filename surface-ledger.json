@@ -1456,6 +1456,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-fields#./i18n/catalog",
+    "issue": 5810,
+    "nearest": [
+      "@happyvertical/smrt-fields#."
+    ],
+    "reason": "Explicit server-safe fields message data supports deterministic catalog assembly before component imports. The package root loads runtime/model dependencies and cannot serve as the isolated catalog entry point (#5810; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-fields#./manifest",
     "grandfathered": true
   },
@@ -1563,6 +1572,15 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-inference#./gate",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./i18n/catalog",
+    "issue": 5807,
+    "nearest": [
+      "@happyvertical/smrt-inference#."
+    ],
+    "reason": "The bilingual scaffold assembles inference defaults explicitly on the server. A dedicated pure-data catalog avoids loading the package root and its model/runtime dependencies during catalog discovery (#5807; registration #5824)."
   },
   {
     "kind": "entry-point",
@@ -1721,6 +1739,24 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./fill-catalog",
+    "issue": 5809,
+    "nearest": [
+      "@happyvertical/smrt-languages#."
+    ],
+    "reason": "Explicit pure-data English/Spanish translation-fill messages must be assembled without importing language jobs, models or Svelte panels through the package root (#5809; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./i18n/catalog",
+    "issue": 5808,
+    "nearest": [
+      "@happyvertical/smrt-languages#."
+    ],
+    "reason": "The language settings inventory needs explicit server-safe message defaults independent of panel imports. The root owns persistence/resolution and cannot be the pure catalog loading boundary (#5808; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-languages#./jobs",
     "grandfathered": true
   },
@@ -1733,6 +1769,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-languages#./manifest.json",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./svelte",
+    "issue": 5808,
+    "nearest": [
+      "@happyvertical/smrt-languages#.",
+      "@happyvertical/smrt-svelte#./settings"
+    ],
+    "reason": "Reusable scoped language settings and fill panels belong to languages; the generic settings layout cannot own language permissions and catalog workflows. A separate Svelte entry preserves the plain Node model root (#5808, #5809; registration #5824)."
   },
   {
     "kind": "entry-point",
@@ -2219,6 +2265,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-prompts#./i18n/catalog",
+    "issue": 5807,
+    "nearest": [
+      "@happyvertical/smrt-prompts#."
+    ],
+    "reason": "The bilingual scaffold assembles prompts defaults explicitly on the server. A dedicated pure-data catalog avoids loading the package root and its model/runtime dependencies during catalog discovery (#5807; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-prompts#./manifest",
     "grandfathered": true
   },
@@ -2648,6 +2703,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./i18n/catalog",
+    "issue": 5806,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./i18n/server"
+    ],
+    "reason": "Deterministic shared-component catalogs must load before any Svelte component or lazy route. The existing server entry builds resolved snapshots through the language resolver and cannot provide an isolated pure-data inventory of shipped defaults (#5806; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./i18n/server",
     "grandfathered": true
   },
@@ -2988,6 +3052,35 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-ui#./i18n/catalog",
+    "issue": 5806,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n"
+    ],
+    "reason": "Deterministic shared-component catalogs must load before any Svelte component or lazy route. The existing i18n entry provides runtime registration/context rather than a complete explicit inventory of shipped message data (#5806; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ui#./i18n/format",
+    "issue": 5810,
+    "nearest": [
+      "@happyvertical/smrt-ui#./display",
+      "@happyvertical/smrt-ui#./i18n"
+    ],
+    "reason": "Request-local Intl number, date and integer-minor-unit currency formatting is reusable without loading display components or Svelte locale context; those existing entries cannot provide this plain Node import boundary (#5810; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ui#./i18n/server",
+    "issue": 5807,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n",
+      "@happyvertical/smrt-svelte#./i18n/server"
+    ],
+    "reason": "The request-scoped scaffold needs the owning UI registry API under plain Node. The UI i18n entry includes Svelte context, while the smrt-svelte server entry builds resolved snapshots and imports the language resolver rather than exposing the isolated registry (#5807; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-ui#./layout",
     "grandfathered": true
   },
@@ -3060,6 +3153,15 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-users#./app-contract",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./i18n/catalog",
+    "issue": 5810,
+    "nearest": [
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "Explicit server-safe users message data supports deterministic catalog assembly before component imports. The package root loads runtime/model dependencies and cannot serve as the isolated catalog entry point (#5810; registration #5824)."
   },
   {
     "kind": "entry-point",
@@ -4968,8 +5070,26 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-languages:LanguageMutationRevision",
+    "issue": 5808,
+    "nearest": [
+      "@happyvertical/smrt-languages:LanguageOverride"
+    ],
+    "reason": "A durable per-key/locale/context revision tombstone invalidates stale work after RESET even when no override row remains. An override cannot retain that deleted-row revision; scoped mutations own access and generated API, CLI and MCP exposure all remain false (#5808; registration #5824)."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-languages:LanguageOverride",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-languages:LanguagePreferences",
+    "issue": 5808,
+    "nearest": [
+      "@happyvertical/smrt-languages:LanguageOverride"
+    ],
+    "reason": "One atomic default/enabled-locale document per application or tenant context is distinct from per-key translation overrides. The owning settings service enforces scoped read/write permissions; generated API, CLI and MCP exposure all remain false (#5808; registration #5824)."
   },
   {
     "kind": "model",
