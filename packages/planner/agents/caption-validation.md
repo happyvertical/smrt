@@ -19,3 +19,21 @@ contexts, and explicit equal-English/empty overrides. The no-install
 public packed aggregate and serves the packaged standalone route in Chrome,
 using existing declared dependency ancestors. It supplements the release
 pipeline's fresh dependency/isolation gate, and does not replace that gate.
+
+The MCP iframe owns an explicit default-English Provider snapshot because its
+public Kitchen bridge exposes plan subscriptions and tool calls, not locale.
+Embedded HostPlanner continues inheriting its caller. Before iframe mount, the
+public async compressed-catalog loader restores the complete bilingual owner
+inventory through native gzip; the public assembler and pure snapshot selector
+then resolve it. No keys/locales are pruned and no raw catalog arrays enter the
+iframe bundle. Cancellation aborts the load, drops queued bridge payloads, and
+prevents late mount; shutdown is idempotent. The browser gate checks a payload
+cached before decode, canonical stock captions, and cleanup alongside the
+existing theme/retry/conflict scenarios. The 5,500,000-byte widget limit stays
+unchanged. Public packed proof compares decoded and raw catalogs exactly.
+
+Field presentation hints distinguish absent from explicit `null`: absent stock
+fields may infer their qualified key; null suppresses inference in extraction,
+view projection and report adapters. Literal and empty host values remain
+unchanged. Frozen public commerce manifests exercise direct and metadata null
+overrides without changing fields, route data or canonical report records.

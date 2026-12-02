@@ -77,15 +77,16 @@ export function reportSourceFor(
 ): PlannerReportSource {
   const idField = model.fields.find((field) => field.name === 'id');
   const idLabelKey =
-    idField?.labelKey ??
-    (idField && model.labelKey
-      ? fieldLabelMessageKey(model.id, 'id')
-      : undefined);
+    idField?.labelKey !== undefined
+      ? idField.labelKey
+      : idField && model.labelKey
+        ? fieldLabelMessageKey(model.id, 'id')
+        : undefined;
   const schema: RuntimeReportMemoryField[] = [
     {
       name: 'id',
       type: 'string',
-      ...(idLabelKey ? { labelKey: idLabelKey } : {}),
+      ...(idLabelKey !== undefined ? { labelKey: idLabelKey } : {}),
     },
   ];
   for (const field of model.fields) {
@@ -107,7 +108,7 @@ export function reportSourceFor(
       type,
       label: fieldLabel(field),
       // Only a source-created qualified model/field can supply this presentation hint.
-      ...(field.labelKey
+      ...(field.labelKey !== undefined
         ? { labelKey: field.labelKey }
         : model.labelKey
           ? { labelKey: fieldLabelMessageKey(model.id, field.name) }

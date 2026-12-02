@@ -8,7 +8,7 @@ import { labelKey } from './format.ts';
 /** A list column: a field, or a value worked out from the row (Amount due). */
 export interface ListColumn extends ViewField {
   /** Explicit authored default; user policy labels do not acquire this key. */
-  labelKey?: string;
+  labelKey?: string | null;
   /** A datetime that shows its time of day, not only the date (a class start). */
   showTime?: boolean;
   derive?: (row: Readonly<Record<string, unknown>>) => unknown;

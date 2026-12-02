@@ -244,16 +244,16 @@ function extractFields(
     const ui = extractUi(field._meta?.ui);
     if (ui) entry.ui = ui;
     const labelKey =
-      typeof field.labelKey === 'string' && field.labelKey.trim()
-        ? field.labelKey
-        : field._meta?.labelKey;
-    if (typeof labelKey === 'string' && labelKey.trim())
+      field.labelKey !== undefined ? field.labelKey : field._meta?.labelKey;
+    if (labelKey === null) entry.labelKey = null;
+    else if (typeof labelKey === 'string' && labelKey.trim())
       entry.labelKey = labelKey.trim();
     const descriptionKey =
-      typeof field.descriptionKey === 'string' && field.descriptionKey.trim()
+      field.descriptionKey !== undefined
         ? field.descriptionKey
         : field._meta?.descriptionKey;
-    if (typeof descriptionKey === 'string' && descriptionKey.trim())
+    if (descriptionKey === null) entry.descriptionKey = null;
+    else if (typeof descriptionKey === 'string' && descriptionKey.trim())
       entry.descriptionKey = descriptionKey.trim();
     const described = field.description ?? field._meta?.description;
     if (typeof described === 'string' && described.trim()) {

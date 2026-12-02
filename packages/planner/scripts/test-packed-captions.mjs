@@ -23,12 +23,15 @@ try{
   import assert from 'node:assert/strict';
   import {createRequire} from 'node:module';
   import {packageCatalogs} from '@happyvertical/smrt-planner/i18n/catalogs';
+  import {loadPlannerCatalogs} from '@happyvertical/smrt-planner/i18n/compressed-catalogs';
   import {assembleApplicationCatalog} from '@happyvertical/smrt-ui/i18n/catalog';
   import {appDir} from '@happyvertical/smrt-planner/app';
   const require=createRequire(import.meta.url);
   const publicPath=require.resolve('@happyvertical/smrt-planner/i18n/catalogs');
   assert(publicPath.startsWith(${JSON.stringify(packageRoot)}));
   assert(appDir.startsWith(${JSON.stringify(packageRoot)}));
+  const decoded=await loadPlannerCatalogs();
+  assert.deepEqual(decoded,packageCatalogs);
   const catalog=assembleApplicationCatalog(packageCatalogs);
   const snapshot=(locale,overrides={})=>({locale,messages:{...Object.fromEntries(catalog.messages.filter(m=>m.locale==='en').map(m=>[m.key,m.template])),...Object.fromEntries(catalog.messages.filter(m=>m.locale===locale).map(m=>[m.key,m.template])),...overrides}});
   const es=snapshot('es'),host=snapshot('es',{'commerce.package.label':'Commerce','commerce.package.description':''});
@@ -39,7 +42,7 @@ try{
   assert.equal(host.messages['commerce.package.description'],'');
   assert.equal(snapshot('es').messages['commerce.package.label'],'Comercio');
   assert.equal(catalog.messages.find(m=>m.key==='commerce.package.label'&&m.locale==='es').packageName,'@happyvertical/smrt-commerce');
-  console.log(JSON.stringify({publicPath,uiCatalogDependency:require.resolve('@happyvertical/smrt-ui/i18n/catalog'),catalogEntries:catalog.messages.length,appDir}));
+  console.log(JSON.stringify({publicPath,uiCatalogDependency:require.resolve('@happyvertical/smrt-ui/i18n/catalog'),catalogEntries:catalog.messages.length,decodedOwners:decoded.length,decodedRows:decoded.reduce((count,owner)=>count+owner.messages.length,0),appDir}));
  `);
  execFileSync(process.execPath,[resolve(packageRoot,'verify-captions.mjs')],{cwd:packageRoot,stdio:'inherit'});
  const app=resolve(packageRoot,'app');

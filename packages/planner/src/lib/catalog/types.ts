@@ -55,8 +55,8 @@ export type CatalogFieldWidget =
   | 'phone';
 
 export interface CatalogField {
-  labelKey?: string;
-  descriptionKey?: string;
+  labelKey?: string | null;
+  descriptionKey?: string | null;
   /** Set only while extracting an original code-owned package manifest description. */
   descriptionSource?: 'code';
   name: string;

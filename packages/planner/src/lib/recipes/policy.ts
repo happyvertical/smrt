@@ -36,7 +36,7 @@ export interface FieldPolicyRow {
 
 /** A field's merged policy: catalog hints, then recipe hints, then rows. */
 export interface ResolvedField {
-  labelKey?: string;
+  labelKey?: string | null;
   helpKey?: string;
   labelSource?: 'schema' | 'hint' | 'policy';
   helpSource?: 'schema' | 'hint' | 'policy';

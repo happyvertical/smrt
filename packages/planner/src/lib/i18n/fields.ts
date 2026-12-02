@@ -13,7 +13,7 @@ export interface PlannerFieldTranslator {
 }
 
 function resolve(
-  key: string | undefined,
+  key: string | null | undefined,
   fallback: string,
   i18n: PlannerFieldTranslator,
 ): string {
@@ -27,8 +27,11 @@ export function presentFieldLabel(
   i18n: PlannerFieldTranslator,
 ): string {
   const key =
-    field.labelKey ??
-    (objectRef ? fieldLabelMessageKey(objectRef, field.name) : undefined);
+    field.labelKey !== undefined
+      ? field.labelKey
+      : objectRef
+        ? fieldLabelMessageKey(objectRef, field.name)
+        : undefined;
   return resolve(key, fieldLabel(field), i18n);
 }
 
@@ -40,10 +43,11 @@ export function presentFieldDescription(
 ): string | undefined {
   if (!field.description) return field.description;
   const key =
-    field.descriptionKey ??
-    (field.descriptionSource === 'code'
-      ? fieldDescriptionMessageKey(objectRef, field.name)
-      : undefined);
+    field.descriptionKey !== undefined
+      ? field.descriptionKey
+      : field.descriptionSource === 'code'
+        ? fieldDescriptionMessageKey(objectRef, field.name)
+        : undefined;
   return resolve(key, field.description, i18n);
 }
 
@@ -56,10 +60,11 @@ export function presentViewField(
   const key =
     field.labelSource === 'policy'
       ? undefined
-      : (field.labelKey ??
-        (field.labelSource === 'schema'
+      : field.labelKey !== undefined
+        ? field.labelKey
+        : field.labelSource === 'schema'
           ? fieldLabelMessageKey(objectRef, field.name)
-          : undefined));
+          : undefined;
   const helpKey = field.helpSource === 'policy' ? undefined : field.helpKey;
   return {
     ...field,
