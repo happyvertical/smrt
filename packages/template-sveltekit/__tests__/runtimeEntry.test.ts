@@ -72,7 +72,7 @@ describe('template runtime entry', () => {
     expect(typeof hooks.handle).toBe('function');
     // The locale wrapper resolves only after runtime authorization.
     const source = readFileSync(join(process.cwd(), 'template/src/hooks.server.ts'), 'utf8');
-    expect(source).toContain('runtime.handle({');
+    expect(source).toContain('withLanguageDocument(runtime.handle)');
     expect(hooks.init).toBe(runtime.init);
     expect(Object.keys(hooks).sort()).toEqual(['handle', 'init']);
   });
