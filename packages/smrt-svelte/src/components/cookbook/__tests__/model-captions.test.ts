@@ -319,3 +319,55 @@ it('updates the mounted bare-model navigation and description en→es→en while
   expect(JSON.stringify(esSnapshot)).toBe(snapshotBefore);
   expect(JSON.stringify(manifest)).toBe(canonical);
 });
+
+it('preserves model captions when foreign or wrong-model keys exist in the active dictionary', () => {
+  const store = new I18nStore(snapshot('es'));
+  store.snapshot = {
+    ...snapshot('es'),
+    messages: {
+      ...snapshot('es').messages,
+      'foreign.Customer.label': 'Nombre ajeno',
+      'foreign.Customer.description': 'Descripción ajena',
+      'commerce.models.Invoice.label': 'Factura',
+      'commerce.models.Invoice.description': 'Otra clase',
+    },
+  };
+  const build = (model: CookbookCatalog['models'][number]) =>
+    buildCookbookShell({
+      cookbook: { ...book, features: [model.id] },
+      catalog: { recipes: [], models: [model] },
+      translate: store.t,
+      hasMessage: store.hasMessage,
+    }).entries.get(itemId);
+  for (const [wrongLabel, wrongDescription] of [
+    ['foreign.Customer.label', 'foreign.Customer.description'],
+    ['commerce.models.Invoice.label', 'commerce.models.Invoice.description'],
+  ]) {
+    expect(store.hasMessage(wrongLabel)).toBe(true);
+    expect(store.hasMessage(wrongDescription)).toBe(true);
+    expect(
+      build({
+        ...catalog.models[0],
+        labelKey: wrongLabel,
+        descriptionKey: wrongDescription,
+      }),
+    ).toMatchObject({
+      label: 'Customer',
+      description: modelEnglishMessages[descriptionKey],
+    });
+  }
+  expect(
+    build({ ...catalog.models[0], id: '@foreign/app:Customer' }),
+  ).toMatchObject({
+    label: 'Customer',
+    description: modelEnglishMessages[descriptionKey],
+  });
+  const { id: _id, ...withoutIdentity } = catalog.models[0];
+  expect(
+    entryDescription(undefined, withoutIdentity, store.t, store.hasMessage),
+  ).toBe(modelEnglishMessages[descriptionKey]);
+  expect(build(catalog.models[0])).toMatchObject({
+    label: modelSpanishMessages[labelKey],
+    description: modelSpanishMessages[descriptionKey],
+  });
+});

@@ -1,6 +1,5 @@
 <script lang="ts" generics="Item extends SortableItem, Container extends SortableContainer">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { pluralMessageKey } from '@happyvertical/smrt-ui/i18n/catalog';
 import { M } from '../../i18n/strings.sortable.js';
 import { flipRow } from '../workspace/admin-shell/motion.js';
 import { formatSortableAnnouncement } from './announce.js';
@@ -163,7 +162,7 @@ function containerRank(id: string): number {
   <div
     class="smrt-sortable__items"
     role="list"
-    aria-label={t(pluralMessageKey('ui.sortable.group', count, i18n.locale), { label: container.label, count: new Intl.NumberFormat(i18n.locale).format(count) })}
+    aria-label={t(M[new Intl.PluralRules(i18n.locale).select(count) === 'one' ? 'ui.sortable.group_one' : 'ui.sortable.group_other'], { label: container.label, count: new Intl.NumberFormat(i18n.locale).format(count) })}
     data-smrt-part="list"
   >
     {#each list as entry, index (entry.id)}

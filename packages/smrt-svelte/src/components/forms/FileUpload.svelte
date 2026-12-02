@@ -26,7 +26,6 @@ import { L } from '../../i18n/strings.localization.js';
  */
 
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { pluralMessageKey } from '@happyvertical/smrt-ui/i18n/catalog';
 import { M } from '../../i18n/strings.forms.js';
 
 const i18n = useI18n();
@@ -209,11 +208,11 @@ function addFiles(newFiles: File[]) {
   if (rejected.length > 0) {
     errorMessages.push(
       t(
-        pluralMessageKey(
-          'ui.file_upload.rejected_type',
-          rejected.length,
-          i18n.locale,
-        ),
+        M[
+          new Intl.PluralRules(i18n.locale).select(rejected.length) === 'one'
+            ? 'ui.file_upload.rejected_type_one'
+            : 'ui.file_upload.rejected_type_other'
+        ],
         { count: new Intl.NumberFormat(i18n.locale).format(rejected.length) },
       ),
     );
@@ -227,11 +226,11 @@ function addFiles(newFiles: File[]) {
     if (oversized.length > 0) {
       errorMessages.push(
         t(
-          pluralMessageKey(
-            'ui.file_upload.exceeds_max_size',
-            oversized.length,
-            i18n.locale,
-          ),
+          M[
+            new Intl.PluralRules(i18n.locale).select(oversized.length) === 'one'
+              ? 'ui.file_upload.exceeds_max_size_one'
+              : 'ui.file_upload.exceeds_max_size_other'
+          ],
           {
             count: new Intl.NumberFormat(i18n.locale).format(oversized.length),
             size: formatFileSize(limit),

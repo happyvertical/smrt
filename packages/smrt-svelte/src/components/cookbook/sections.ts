@@ -3,6 +3,7 @@
  * `recipes/sections.ts` so a generated app and the planner derive the same
  * ids: a saved layout names them, so they must stay stable.
  */
+import { modelDescriptionMessageKey } from '@happyvertical/smrt-core/ui-metadata';
 import type { RecipeSection } from '@happyvertical/smrt-types';
 import type { CookbookRecipe } from './types.js';
 
@@ -116,7 +117,12 @@ function humanizeName(name: string): string {
  */
 export function entryDescription(
   own: string | null | undefined,
-  model: { description?: string | null; descriptionKey?: string; name: string },
+  model: {
+    id?: string;
+    description?: string | null;
+    descriptionKey?: string;
+    name: string;
+  },
   translate?: (key: string, variables?: Record<string, unknown>) => string,
   hasMessage?: (key: string) => boolean,
 ): string {
@@ -124,7 +130,12 @@ export function entryDescription(
   if (own !== undefined) return own ?? '';
   if (model.description !== undefined) {
     if (model.description === null) return '';
-    if (model.descriptionKey && hasMessage?.(model.descriptionKey))
+    if (
+      model.descriptionKey &&
+      typeof model.id === 'string' &&
+      model.descriptionKey === modelDescriptionMessageKey(model.id) &&
+      hasMessage?.(model.descriptionKey)
+    )
       return translate?.(model.descriptionKey) ?? model.description;
     return model.description;
   }

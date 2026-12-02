@@ -8,6 +8,7 @@
  * `overviews/*`) with the planner-only pieces left out: option and help pages,
  * the package browser and the sample data source.
  */
+import { modelLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
 import type { Cookbook, RecipeWidgetSurface } from '@happyvertical/smrt-types';
 import {
   defineOverview,
@@ -271,7 +272,9 @@ export function buildCookbookShell(
     }
     const canonicalLabel = humanize(model.name);
     const label =
-      model.labelKey && options.hasMessage?.(model.labelKey)
+      model.labelKey &&
+      model.labelKey === modelLabelMessageKey(model.id) &&
+      options.hasMessage?.(model.labelKey)
         ? (options.translate?.(model.labelKey) ?? canonicalLabel)
         : canonicalLabel;
     const entry = addEntry(null, { model, label });
