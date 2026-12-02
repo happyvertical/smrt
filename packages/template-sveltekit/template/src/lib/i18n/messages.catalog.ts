@@ -1,5 +1,11 @@
 /** Pure starter defaults: safe to inventory without a Svelte loader. */
 export const english = {
+  'app.setup.setup_disabled': 'Local owner setup is disabled.',
+  'app.setup.setup_unavailable': 'Local owner setup is available only from this device.',
+  'app.setup.setup_invalid_input': 'Name, email, and a valid setup token are required.',
+  'app.setup.setup_invalid': 'The setup invitation is invalid, expired, or already used. Reopen the desktop app, or run smrt app stop before smrt app recover, smrt app start, and smrt app open from the app folder.',
+  'app.setup.setup_conflict': 'A workspace with the configured owner tenant slug already exists. Configure ownerTenant with another slug or adoptExisting.',
+
   'app.language.forbidden': 'Forbidden',
   'app.language.invalidPreference': 'Invalid language preference',
   'app.settings.languageInvalid': 'Invalid language',
@@ -53,6 +59,12 @@ export const english = {
   'app.settings.languagesDescription': 'Manage languages and interface translations.',
 };
 export const spanish: Record<keyof typeof english, string> = {
+  'app.setup.setup_disabled': 'La configuración local del propietario está desactivada.',
+  'app.setup.setup_unavailable': 'La configuración local del propietario solo está disponible desde este dispositivo.',
+  'app.setup.setup_invalid_input': 'Se requieren un nombre, un correo electrónico y un token de configuración válido.',
+  'app.setup.setup_invalid': 'La invitación de configuración no es válida, ha caducado o ya se ha utilizado. Vuelve a abrir la aplicación de escritorio, o ejecuta smrt app stop antes de smrt app recover, smrt app start y smrt app open desde la carpeta de la aplicación.',
+  'app.setup.setup_conflict': 'Ya existe un espacio de trabajo con el identificador de propietario configurado. Configura ownerTenant con otro identificador o adoptExisting.',
+
   'app.language.forbidden': 'Acceso prohibido',
   'app.language.invalidPreference': 'Preferencia de idioma no válida',
   'app.settings.languageInvalid': 'Idioma no válido',
