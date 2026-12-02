@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.74.7
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - migrate legacy random system-role ids to the fixed 0.62 ids (#5859) (users)
+- @happyvertical/smrt-config@0.74.7
+  - @happyvertical/smrt-scanner@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
 ## 0.74.6
 
 ### Patch Changes
