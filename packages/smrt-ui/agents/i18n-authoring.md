@@ -147,3 +147,17 @@ Node/browser export and declaration contracts. The test bundles public imports
 without aliases, records the actual browser/SSR module graphs, and uses the old
 catalog import as a positive control for default-data retention. This small
 consumer proof does not replace the application's widget size gate.
+
+Registry-only producers can import `defineMessages`, `getRegisteredDefault`,
+`getRegisteredDefaults`, and `MessageCatalog` from
+`@happyvertical/smrt-ui/i18n/registry`. This is the same registry used by the
+existing i18n and server entries, without importing components, rune contexts,
+or shipped catalog data. The registry holds English code defaults; request and
+tenant translations belong in scoped snapshots. Its existing
+`clearRegisteredMessages` test API remains available.
+
+After the normal package build, run
+`pnpm --filter @happyvertical/smrt-ui test:i18n-registry` for plain Node identity,
+namespace/conflict/snapshot tests, public declarations, and actual alias-free
+browser/SSR dependency graphs. Application backend and widget builds remain
+separate integration gates.
