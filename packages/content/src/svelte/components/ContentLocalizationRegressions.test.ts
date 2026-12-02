@@ -422,3 +422,73 @@ it('describes completed blocking checks distinctly from blocked checks in Spanis
     'Incidencias bloqueantes',
   );
 });
+
+it('localizes transparency kind and relationship identities, separating absent fallbacks from custom equal text', async () => {
+  const relationships = [
+    ['supports', 'Supports', 'Respalda'],
+    ['contradicts', 'Contradicts', 'Contradice'],
+    ['referenced_in', 'Referenced in', 'Referenciado en'],
+    ['related', 'Related', 'Relacionado'],
+    ['extracted_from', 'Extracted from', 'Extraído de'],
+    [undefined, 'linked', 'vinculado'],
+    [null, 'linked', 'vinculado'],
+    ['', 'linked', 'vinculado'],
+    ['linked', 'linked', 'linked'],
+    ['vendor-relationship', 'vendor-relationship', 'vendor-relationship'],
+    ['manual', 'manual', 'manual'],
+    ['toString', 'toString', 'toString'],
+  ] as const;
+  const kinds = [
+    ['manual', 'Manual', 'Manual'],
+    ['draft', 'Draft', 'Borrador'],
+    ['review', 'Review', 'Revisión'],
+    ['publication', 'Publication', 'Publicación'],
+    ['correction', 'Correction', 'Corrección'],
+    ['auto-generated', 'Auto-generated', 'Generado automáticamente'],
+    [undefined, 'Manual', 'Manual'],
+    [null, 'Manual', 'Manual'],
+    ['', 'Manual', 'Manual'],
+    ['vendor-kind', 'vendor-kind', 'vendor-kind'],
+    ['supports', 'supports', 'supports'],
+    ['__proto__', '__proto__', '__proto__'],
+  ] as const;
+  const transparency = {
+    generation: { aiAssisted: false },
+    references: [],
+    otherExtractedFacts: [],
+    corrections: [],
+    reviews: [],
+    factsUsed: relationships.map(([relationship], index) => ({
+      id: `fact-${index}`,
+      textRaw: `fact-${index}`,
+      relationship,
+    })),
+    versionHistory: kinds.map(([kind], index) => ({
+      id: `version-${index}`,
+      version: index,
+      kind,
+      summary: 'publication',
+    })),
+  };
+  const original = JSON.stringify(transparency);
+  const { container } = render(Fixture, {
+    component: ContentTransparencyReport,
+    componentProps: { transparency },
+  });
+  for (const column of [1, 2, 1]) {
+    for (const [index, row] of relationships.entries()) {
+      const label = Array.from(container.querySelectorAll('strong'))
+        .find((node) => node.textContent === `fact-${index}`)
+        ?.parentElement?.querySelector('span');
+      expect(label).toHaveTextContent(row[column]);
+    }
+    const versions = container.querySelectorAll(
+      '.smrt-content-transparency-report__item-card-header span',
+    );
+    for (const [index, row] of kinds.entries())
+      expect(versions[index]?.textContent?.split(' · ')[0]).toBe(row[column]);
+    expect(JSON.stringify(transparency)).toBe(original);
+    expect(container.textContent).toContain('publication'); // user-authored summary
+    await switchLocale();
+  }
+});

@@ -7390,6 +7390,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'corrections',
     },
     {
+      key: 'content.transparency_report.extracted_relationship',
+      locale: 'en',
+      template: 'Extracted from',
+    },
+    {
       key: 'content.transparency_report.facts_used',
       locale: 'en',
       template: 'facts used',
@@ -7398,6 +7403,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.transparency_report.facts_used_heading',
       locale: 'en',
       template: 'Facts Used',
+    },
+    {
+      key: 'content.transparency_report.linked_relationship',
+      locale: 'en',
+      template: 'linked',
     },
     {
       key: 'content.transparency_report.no_explicit_facts',

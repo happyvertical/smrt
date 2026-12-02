@@ -1,4 +1,6 @@
 export const spanishMessages: Record<string, string> = {
+  'content.transparency_report.linked_relationship': 'vinculado',
+  'content.transparency_report.extracted_relationship': 'Extraído de',
   'content.article_list.aria_label': 'Artículos',
   'content.contribution_form.heading': 'Enviar una contribución',
   'content.contribution_form.contribution_type': 'Tipo de contribución',
