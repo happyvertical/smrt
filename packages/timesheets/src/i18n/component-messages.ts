@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'timesheets.time_entry_card.hourly_rate': '@ {rate}/hr',
   'timesheets.time_summary.entry': 'entry',
   'timesheets.time_summary.entries': 'entries',
   'timesheets.time_summary.approved': 'Approved',

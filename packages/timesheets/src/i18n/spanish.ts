@@ -1,5 +1,6 @@
 /** Exact Spanish defaults; named placeholders match the English catalog. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'timesheets.time_entry_card.hourly_rate': '@ {rate}/h',
   'timesheets.time_summary.entry': 'registro',
   'timesheets.time_summary.entries': 'registros',
   'timesheets.time_summary.approved': 'Aprobado',

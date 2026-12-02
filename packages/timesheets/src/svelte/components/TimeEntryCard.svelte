@@ -6,6 +6,7 @@
 
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
+import { M as B, localizeStatus } from '../../i18n/component-messages.js';
 import { M } from '../i18n.js';
 import {
   type Currency,
@@ -135,7 +136,7 @@ function handleKeydown(event: KeyboardEvent) {
   <div class="smrt-time-entry-card__header" data-smrt-part="header">
     <span class="smrt-time-entry-card__date" data-smrt-part="meta">{formatDate(entry.date, i18n.locale)}</span>
     <span class="smrt-time-entry-card__status" data-smrt-part="badge" style="--smrt-time-entry-card-status-color: {statusColors[entry.status]}">
-      {entry.status.toUpperCase()}
+      {localizeStatus(entry.status, t)}
     </span>
   </div>
 
@@ -150,7 +151,7 @@ function handleKeydown(event: KeyboardEvent) {
     <div class="smrt-time-entry-card__hours" data-smrt-part="value">
       <span class="smrt-time-entry-card__hours-value" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(entry.hours, i18n.locale) : hoursFormatter(entry.hours))}</span>
       {#if entry.hourlyRate}
-        <span class="smrt-time-entry-card__rate" data-smrt-part="meta">@ {formatCurrency(entry.hourlyRate, currency, i18n.locale)}/hr</span>
+        <span class="smrt-time-entry-card__rate" data-smrt-part="meta">{t(B['timesheets.time_entry_card.hourly_rate'], { rate: formatCurrency(entry.hourlyRate, currency, i18n.locale) })}</span>
       {/if}
     </div>
     {#if entry.amount !== undefined}

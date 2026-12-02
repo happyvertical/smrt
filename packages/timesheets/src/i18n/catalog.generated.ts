@@ -265,6 +265,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} entries',
     },
     {
+      key: 'timesheets.time_entry_card.hourly_rate',
+      locale: 'en',
+      template: '@ {rate}/hr',
+    },
+    {
       key: 'timesheets.time_summary.approved',
       locale: 'en',
       template: 'Approved',
