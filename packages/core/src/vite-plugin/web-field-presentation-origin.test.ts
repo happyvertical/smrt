@@ -19,6 +19,72 @@ const object = (
   decoratorConfig: {},
 });
 describe('owning generated web schema presentation hints', () => {
+  it('retains enum caption provenance without changing values, controls or literals', () => {
+    const source = object({
+      state: Object.assign(
+        {
+          type: 'text' as const,
+          enum: ['DRAFT', 'singleDevice', 'custom', 'cleared', '', 2],
+          _meta: { enumLabelKeys: { cleared: 'inherited.key' } },
+        },
+        {
+          enumLabels: { custom: '', unknown: 'Must not leak' },
+          enumLabelKeys: {
+            cleared: null,
+            singleDevice: 'explicit.key',
+            unknown: 'bad.key',
+          },
+        },
+      ),
+    });
+    const before = structuredClone(source);
+    const field = buildWebFieldDefinitions(source).state;
+    expect(field).toMatchObject({
+      enumLabels: { custom: '' },
+      enumLabelKeys: {
+        DRAFT: 'assets.fields.Asset.state.values.DRAFT.label',
+        singleDevice: 'explicit.key',
+        cleared: null,
+      },
+    });
+    expect(Object.keys(field?.enumLabelKeys ?? {})).toEqual([
+      'DRAFT',
+      'singleDevice',
+      'cleared',
+    ]);
+    expect(field).not.toHaveProperty('enum');
+    expect(field).not.toHaveProperty('role');
+    expect(source).toEqual(before);
+  });
+  it('keeps enum hints literal for host identities and ignores malformed inherited maps', () => {
+    const source = object({
+      state: {
+        type: 'text',
+        enum: ['draft'],
+        _meta: {
+          enumLabels: { draft: 'Custom draft' },
+          enumLabelKeys: { draft: null },
+        },
+      },
+    });
+    source.qualifiedName = '@example/app:Asset';
+    expect(buildWebFieldDefinitions(source).state).toMatchObject({
+      enumLabels: { draft: 'Custom draft' },
+      enumLabelKeys: { draft: null },
+    });
+    source.fields.state = {
+      type: 'text',
+      enum: ['draft'],
+      _meta: {
+        enumLabels: ['bad'],
+        enumLabelKeys: ['bad'],
+      },
+    };
+    expect(
+      buildWebFieldDefinitions(source).state?.enumLabelKeys,
+    ).toBeUndefined();
+  });
+
   it('creates qualified default hints for actual schema fields and source help', () => {
     const fields = {
       created_at: { type: 'datetime' },

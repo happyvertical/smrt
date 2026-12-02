@@ -60,6 +60,7 @@ import type {
   SmartObjectManifest,
 } from '../scanner/types.js';
 import {
+  enumValueLabelMessageKey,
   fieldDescriptionMessageKey,
   fieldLabelMessageKey,
   isFieldUIFormat,
@@ -374,6 +375,9 @@ export interface WebFieldDefinition {
   /** Code-owned interface keys; policy overrides remain supplied content. */
   descriptionKey?: string | null;
   labelKey?: string | null;
+  /** Presentation only; canonical enum values and control roles are unchanged. */
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
+  enumLabels?: Readonly<Record<string, string>>;
   /** Static `@field({ ui })` hints (#2046) — the field-policy rail seed. */
   ui?: FieldUIHints;
 }
@@ -1319,10 +1323,13 @@ function readFieldPresentationKeys(
   field: FieldDefinition,
   objectRef?: string,
   name?: string,
-): Pick<WebFieldDefinition, 'descriptionKey' | 'labelKey' | 'label'> {
+): Pick<
+  WebFieldDefinition,
+  'descriptionKey' | 'labelKey' | 'label' | 'enumLabelKeys' | 'enumLabels'
+> {
   const result: Pick<
     WebFieldDefinition,
-    'descriptionKey' | 'labelKey' | 'label'
+    'descriptionKey' | 'labelKey' | 'label' | 'enumLabelKeys' | 'enumLabels'
   > = {};
   const literalLabel =
     'label' in field && typeof field.label === 'string'
@@ -1359,6 +1366,44 @@ function readFieldPresentationKeys(
   ) {
     const key = fieldDescriptionMessageKey(objectRef, name);
     if (key) result.descriptionKey = key;
+  }
+  const values = readFieldEnum(field);
+  if (values) {
+    const hints =
+      'enumLabelKeys' in field && field.enumLabelKeys !== undefined
+        ? field.enumLabelKeys
+        : field._meta?.enumLabelKeys;
+    const literals =
+      'enumLabels' in field && field.enumLabels !== undefined
+        ? field.enumLabels
+        : field._meta?.enumLabels;
+    const hintMap =
+      hints && typeof hints === 'object' && !Array.isArray(hints)
+        ? hints
+        : undefined;
+    const literalMap =
+      literals && typeof literals === 'object' && !Array.isArray(literals)
+        ? literals
+        : undefined;
+    const keys = new Map<string, string | null>();
+    const labels = new Map<string, string>();
+    for (const value of values) {
+      if (typeof value !== 'string' || !value) continue;
+      if (literalMap && Object.hasOwn(literalMap, value)) {
+        const literal = Reflect.get(literalMap, value);
+        if (typeof literal === 'string') labels.set(value, literal);
+      }
+      if (hintMap && Object.hasOwn(hintMap, value)) {
+        const hint = Reflect.get(hintMap, value);
+        if (hint === null || typeof hint === 'string') keys.set(value, hint);
+        continue;
+      }
+      if (labels.has(value) || !objectRef || !name) continue;
+      const key = enumValueLabelMessageKey(objectRef, name, value);
+      if (key) keys.set(value, key);
+    }
+    if (keys.size) result.enumLabelKeys = Object.fromEntries(keys);
+    if (labels.size) result.enumLabels = Object.fromEntries(labels);
   }
   return result;
 }

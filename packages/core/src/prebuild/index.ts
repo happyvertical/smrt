@@ -372,6 +372,9 @@ declare module '@smrt/web' {
   descriptionKey?: string | null;
   label?: string;
   labelKey?: string | null;
+  /** Presentation only; canonical enum values and control roles are unchanged. */
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
+  enumLabels?: Readonly<Record<string, string>>;
     /** Static \`@field({ ui })\` hints (#2046). */
     ui?: SmrtWebFieldUIHints;
   }
