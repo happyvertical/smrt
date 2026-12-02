@@ -316,27 +316,28 @@ async function downloadTarball(url: string, dest: string): Promise<string> {
         );
       }
 
-      // Monitor response size
-      response.on('data', (chunk) => {
-        receivedBytes += chunk.length;
-        if (receivedBytes > MaxTarballSize) {
-          response.destroy(new Error('Tarball size exceeds limit'));
+      // Count while tar pulls input, preserving backpressure. A separate data
+      // listener would start flowing before the asynchronous extractor is ready.
+      async function* input() {
+        for await (const chunk of response) {
+          receivedBytes += chunk.length;
+          if (receivedBytes > MaxTarballSize) {
+            throw new Error('Tarball size exceeds limit');
+          }
+          yield chunk;
         }
-      });
-
-      // Extract tarball to destination
-      const extractStream = extract({
+      }
+      void extract({
+        input: input(),
         cwd: dest,
         strip: 1, // Remove top-level directory from tarball
-      });
-
-      response.pipe(extractStream);
-
-      extractStream.on('finish', () => resolve(dest));
-      extractStream.on('error', (err) => {
-        response.destroy();
-        reject(err);
-      });
+      }).then(
+        () => resolve(dest),
+        (err) => {
+          response.destroy();
+          reject(err);
+        },
+      );
     });
 
     req.setTimeout(RequestTimeout, () => {
