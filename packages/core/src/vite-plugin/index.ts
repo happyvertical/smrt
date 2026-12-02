@@ -2771,6 +2771,9 @@ declare module '@happyvertical/smrt-virt-web' {
     className: string;
     endpoint: string;
     idField: string;
+    displayLabelField?: string;
+    listFields?: string[];
+    displayLabelProjection?: { via: string; field: string; fallback: string; fallbackKey?: string };
     actions: string[];
     fields: Record<string, SmrtWebFieldDefinition>;
     /** Manifest-derived relationship edges to sibling REST collections. */
