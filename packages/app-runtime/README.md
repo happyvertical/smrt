@@ -1874,3 +1874,9 @@ permission)` on the server. Local installation identity is authoritative; hosted
 profiles deny unless a trusted `applicationPermissionAuthorizer` is configured.
 Both enforce persisted session validation and permission ceilings. See
 [application permission contract](agents/application-permissions.md).
+
+Deployed task workers serve `default`, `agents` (scheduled work), and `languages`
+(translation tasks) by default. Passing `createTaskWorker({ queues })` replaces
+that list; custom workers must explicitly include each queue they serve. The
+shipped app worker imports generated registration before claiming jobs, including
+`LanguageTranslationTask` from `@happyvertical/smrt-languages/jobs` when consumed.

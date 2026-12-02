@@ -7,7 +7,12 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { FeatureResolver } from '@happyvertical/smrt-features';
-import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import {
+  getActiveJobExecutionContext,
+  isRunnerExecutionContext,
+  type JobExecutionContext,
+  SmrtJobCollection,
+} from '@happyvertical/smrt-jobs';
 import { definePrompt, resolvePrompt } from '@happyvertical/smrt-prompts';
 import { validateMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog';
 import { invalidateLanguageCache } from '../cache.js';
@@ -15,6 +20,7 @@ import { LanguageOverrideCollection } from '../collections/LanguageOverrideColle
 import { buildTenantGlossary } from '../glossary.js';
 import {
   captureLanguageRevision,
+  capturePristineLanguageRevision,
   commitGeneratedLanguage,
   type LanguageMutationScope,
 } from '../language-mutations.js';
@@ -115,7 +121,7 @@ export class LanguageTranslationTask extends SmrtObject {
     }
     if (args.expectedRevision === '' || args.expectedAppRevision === '')
       throw new TypeError('Invalid translation revision');
-    const scope = translationScope(args);
+    const scope = await translationScope(args, this.options);
     const config = getLanguagesConfig();
     const targetLocale = normalizeLocale(args.targetLocale);
     const sourceLocale = normalizeLocale(args.sourceLocale);
@@ -151,28 +157,25 @@ export class LanguageTranslationTask extends SmrtObject {
             scope.tenantId,
           )
         : await overrides.getAppOverride(args.key, targetLocale);
+    if (existing) {
+      return { skipped: 'stale', template: existing.template };
+    }
+    const capture =
+      args._dedupId === buildTranslationJobId(args.key, targetLocale)
+        ? capturePristineLanguageRevision
+        : captureLanguageRevision;
     const expectedRevision =
       typeof args.expectedRevision === 'string'
         ? args.expectedRevision
-        : await captureLanguageRevision(
-            this.options,
-            scope,
-            args.key,
-            targetLocale,
-          );
+        : await capture(this.options, scope, args.key, targetLocale);
     const expectedAppRevision =
       scope.type === 'tenant'
         ? typeof args.expectedAppRevision === 'string'
           ? args.expectedAppRevision
-          : await captureLanguageRevision(
-              this.options,
-              { type: 'app' },
-              args.key,
-              targetLocale,
-            )
+          : await capture(this.options, { type: 'app' }, args.key, targetLocale)
         : undefined;
-    if (existing) {
-      return { skipped: 'stale', template: existing.template };
+    if (expectedRevision === null || expectedAppRevision === null) {
+      return { skipped: 'stale' };
     }
 
     if (args.sourceHash !== computeSourceHash(args.sourceTemplate))
@@ -558,13 +561,25 @@ export function scopedTranslationJobId(
   return `${buildTranslationJobId(key, locale)}:${computeSourceHash(JSON.stringify(scope)).slice(7)}`;
 }
 
-function translationScope(args: TranslationJobPayload): LanguageMutationScope {
+async function translationScope(
+  args: TranslationJobPayload,
+  options: SmrtClassOptions,
+): Promise<LanguageMutationScope> {
   const tenantId = args.tenantId ?? null;
   if (
     tenantId !== null &&
     (typeof tenantId !== 'string' || !tenantId.trim() || tenantId === '__app__')
   ) {
     throw new TypeError('Invalid translation tenant');
+  }
+  const context = getActiveJobExecutionContext();
+  const native = isRunnerExecutionContext(context)
+    ? { ...context.job }
+    : undefined;
+  if (native && native.tenantId !== tenantId) {
+    throw new TypeError(
+      'Translation payload scope does not match native job owner',
+    );
   }
   const scope: LanguageMutationScope = tenantId
     ? { type: 'tenant', tenantId }
@@ -575,13 +590,83 @@ function translationScope(args: TranslationJobPayload): LanguageMutationScope {
   ) {
     throw new TypeError('Translation payload scope does not match job tenant');
   }
+  // Persisted jobs need either the scoped producer identity+scope or the
+  // exact baseline contract. Missing identity must not bypass compatibility.
+  const scopedIdentity =
+    args._dedupId ===
+      scopedTranslationJobId(args.key, args.targetLocale, scope) &&
+    (!native || args.scope !== undefined);
   if (
-    args._dedupId !== undefined &&
-    args._dedupId !== scopedTranslationJobId(args.key, args.targetLocale, scope)
+    (native || args._dedupId !== undefined) &&
+    !scopedIdentity &&
+    !(await isBaselineTranslation(args, native, options))
   ) {
     throw new TypeError(
       'Translation payload scope does not match job identity',
     );
   }
   return scope;
+}
+
+/**
+ * The baseline producer persisted exactly these fields and the unscoped ID.
+ * Only authentic dispatch can supply native ownership; JSON callers cannot opt
+ * into compatibility. Never downgrade a mixed/new payload or restore app writes
+ * for tenant jobs. Revision/source/exact-gap guards still run in execute().
+ */
+async function isBaselineTranslation(
+  args: TranslationJobPayload,
+  native: JobExecutionContext['job'] | undefined,
+  options: SmrtClassOptions,
+): Promise<boolean> {
+  const fields = [
+    'key',
+    'sourceLocale',
+    'sourceTemplate',
+    'sourceHash',
+    'targetLocale',
+    'tenantId',
+    '_dedupId',
+  ];
+  if (
+    !native?.jobId ||
+    native.queue !== 'languages' ||
+    native.objectType !== 'LanguageTranslationTask' ||
+    native.method !== 'execute' ||
+    native.tenantId !== args.tenantId ||
+    Object.keys(args).length !== fields.length ||
+    !fields.every((field) => Object.hasOwn(args, field)) ||
+    args.sourceLocale !== normalizeLocale(args.sourceLocale) ||
+    args.targetLocale !== normalizeLocale(args.targetLocale) ||
+    args._dedupId !== buildTranslationJobId(args.key, args.targetLocale)
+  )
+    return false;
+  // Dispatch strips internal constructor/schedule markers. Validate the raw
+  // persisted payload too, and require the native pre-dedup-slot shape so a
+  // new job cannot drop its revision/scope JSON and downgrade into this path.
+  const jobs = await SmrtJobCollection.create({ db: options.db });
+  const rows = await jobs.list({
+    where: {
+      id: native.jobId,
+      tenantId: native.tenantId,
+      queue: 'languages',
+      objectType: 'LanguageTranslationTask',
+      method: 'execute',
+      objectId: null,
+      dedupeKey: null,
+      status: 'running',
+      attempts: native.attempt,
+    },
+    limit: 1,
+    cache: false, // Native dispatch proof must bypass model read-through caches.
+  });
+  const raw = rows[0]?.args;
+  return (
+    rows.length === 1 &&
+    !!raw &&
+    Object.keys(raw).length === fields.length &&
+    fields.every(
+      (field) => Object.hasOwn(raw, field) && raw[field] === args[field],
+    )
+  );
 }
