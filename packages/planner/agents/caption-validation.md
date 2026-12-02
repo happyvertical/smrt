@@ -37,3 +37,11 @@ fields may infer their qualified key; null suppresses inference in extraction,
 view projection and report adapters. Literal and empty host values remain
 unchanged. Frozen public commerce manifests exercise direct and metadata null
 overrides without changing fields, route data or canonical report records.
+
+Review-cycle regressions mount browser providers with 0/1/2 options, pending
+cookbook offers, real feature searches (`AdEvent`, `userId`, `kind`) yielding
+0/1/2 hidden records, and the actual `#/ai/` route. Each switches en/es/en;
+whole offer phrases preserve cookbook names and literal assistant replies.
+`test-review-captions-browser.mjs` repeats these triggers in Chrome, including
+the reactive document title. Three additional contextual pairs bring the own
+catalog to 885 pairs; the full bilingual compressed snapshot must match it.

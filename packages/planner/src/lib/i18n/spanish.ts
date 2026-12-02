@@ -601,8 +601,8 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.one_of_value1_95bdef': 'uno de {value1}',
   'planner.copy.recipes_63b8bd': 'recetas',
   'planner.copy.record_70ce87': 'registro',
-  'planner.copy.run_acba25': 'ejecución',
-  'planner.copy.runs_1f64ff': 'ejecuciones',
+  'planner.copy.run_acba25': 'se ejecutan',
+  'planner.copy.runs_1f64ff': 'se ejecuta',
   'planner.copy.you_bb0347': 'tú',
   'planner.copy.value1_added_value2_menu_sections_explore_them_in_the_l_cc9f81':
     '{value1} ha añadido {value2} secciones al menú. Explóralas en la barra lateral izquierda.',

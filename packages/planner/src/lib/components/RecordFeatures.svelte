@@ -2,6 +2,7 @@
 import { presentPackageLabel } from '../i18n/packages.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import type { PlannerDisplayMessage } from '../i18n/stock.js';
+import { captionMessages } from '../i18n/strings.captions.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
@@ -111,7 +112,9 @@ function toggle(entry: FeatureEntry, on: boolean) {
   <div class="smrt-record-features__bar" data-smrt-part="actions">
     <h2 class="smrt-record-features__count" data-smrt-part="count">
       {plannerCount(results.length, 'features', i18n.locale, i18n.t)}{hidden
-        ? i18n.t(M["planner.copy.value1_hidden_7ef88a"], { value1: hidden })
+        ? hidden === 1
+          ? i18n.t(captionMessages["planner.captions.hidden_one"], { count: hidden })
+          : i18n.t(M["planner.copy.value1_hidden_7ef88a"], { value1: hidden })
         : ''}
     </h2>
     <Switch

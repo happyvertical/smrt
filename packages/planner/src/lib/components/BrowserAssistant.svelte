@@ -1,5 +1,6 @@
 <script lang="ts">
 import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { captionMessages } from '../i18n/strings.captions.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
@@ -167,7 +168,7 @@ $effect(() => {
         {@const menu = previewMenu(cookbook.document)}
         <div class="smrt-browser-assistant__offer" data-smrt-part="status" role="group" aria-label={i18n.t(M["planner.copy.add_the_name_cookbook_17b671"], { name: cookbook.name })}>
           <div class="smrt-browser-assistant__offer-text" data-smrt-part="description">
-            <strong>{cookbook.name} {i18n.t(M["planner.copy.cookbook_ec134b"])}</strong>
+            <strong>{i18n.t(captionMessages["planner.captions.cookbook_title"], { name: cookbook.name })}</strong>
             <span>{cookbook.summary}</span>
             {#if menu.length}
               <ul class="smrt-browser-assistant__offer-menu" data-smrt-part="list">
@@ -181,7 +182,7 @@ $effect(() => {
             {/if}
           </div>
           <Button onclick={() => session.offers.accept(offer.id)}>
-            {i18n.t(M["planner.copy.add_9fd728"])} {cookbook.name} {i18n.t(M["planner.copy.cookbook_ec134b"])}
+            {i18n.t(captionMessages["planner.captions.add_cookbook"], { name: cookbook.name })}
           </Button>
           <Button variant="secondary" onclick={() => session.offers.decline(offer.id)}>
             {i18n.t(M["planner.copy.no_thanks_497807"])}

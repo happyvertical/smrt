@@ -312,7 +312,7 @@ const pageTitle = $derived.by(() => {
   if (packageId) return presentPackageLabel(packageId, i18n);
   if (pathParts[0] === 'advanced-styles')
     return i18n.t(M['planner.copy.advanced_styles_692f0c']);
-  if (pathParts[0] === 'ai') return 'AI models';
+  if (pathParts[0] === 'ai') return i18n.t(M['planner.copy.ai_models_35b8cb']);
   return title;
 });
 const listNoun = $derived(
