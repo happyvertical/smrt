@@ -17,6 +17,10 @@
   // Each rendered layout owns its store, including during concurrent SSR.
   const i18n = setI18nContext(createI18nContext(snapshot()));
   $effect.pre(() => { i18n.snapshot = snapshot(); });
+  $effect(() => {
+    document.documentElement.lang = i18n.locale;
+    document.documentElement.dir = 'ltr';
+  });
 </script>
 
 <div lang={i18n.locale}>

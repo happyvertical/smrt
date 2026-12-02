@@ -21,3 +21,11 @@ test('host locale fallback is deliberate and snapshots remain isolated', () => {
   assert.equal(b.messages['static_site.home.latest'], 'Latest News');
   assert.equal(siteSnapshot('es').messages['static_site.home.latest'], 'Últimas noticias');
 });
+
+test('server HTML attributes use the same explicit host locale without global state', async () => {
+  const { handle } = await import('../template/src/hooks.server.ts');
+  const result = await handle({ event: {}, resolve: async (_event, options) =>
+    options.transformPageChunk({ html: '<html lang="%smrt.locale%" dir="%smrt.direction%">', done: true }),
+  });
+  assert.equal(result, '<html lang="en" dir="ltr">');
+});

@@ -57,6 +57,8 @@ try {
   await page.getByRole('button', { name: 'Switch fixture locale' }).click();
   await page.getByRole('heading', { name: 'Últimas noticias' }).waitFor();
   assert.equal(await page.locator('[aria-label="Tiempo actual"]').count(), 1);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'es');
+  assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
   assert.ok((await page.locator('.temp').textContent()).includes('1235'));
   assert.equal(await page.locator('.summary').textContent(), 'Upstream clear');
   await page.screenshot({ path: '/tmp/static-template-es.png', fullPage: true });
