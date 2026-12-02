@@ -11,6 +11,10 @@ export interface NavItem {
 }
 
 export interface NavSection {
+  /** Shipped label provenance; absent for explicit user section names. */
+  labelKey?: string;
+  /** Immutable origin of the generated default, retained after a custom rename. */
+  defaultLabelKey?: string;
   /** `section:<id>`, or the id of a custom section. */
   id: string;
   label: string;
@@ -21,7 +25,11 @@ export interface NavSection {
 }
 
 /** The section that holds feature models no recipe covers. */
-export const FEATURE_SECTION = { id: 'more', label: 'More' } as const;
+export const FEATURE_SECTION = {
+  id: 'more',
+  label: 'More',
+  labelKey: 'ui.cookbook.features_label',
+} as const;
 
 const QUALIFIED = /^@[^/]+\/(?:smrt-)?([^:]+):(.+)$/;
 
@@ -55,6 +63,7 @@ export const modelLabel = (catalog: EngineCatalog, id: string): string =>
   humanize(modelParts(catalog, id).name);
 
 interface RawSection {
+  labelKey?: string;
   id: string;
   label: string;
   items: { id: string; label: string; icon: string }[];
@@ -102,6 +111,7 @@ function generated(
     out.push({
       id: `section:${FEATURE_SECTION.id}`,
       label: FEATURE_SECTION.label,
+      labelKey: FEATURE_SECTION.labelKey,
       items: features.map((id) => {
         const { packageId, name } = modelParts(catalog, id);
         return {
@@ -146,6 +156,9 @@ export function buildNav(
     id: s.id,
     label: s.label,
     defaultLabel: s.label,
+    ...(s.labelKey
+      ? { labelKey: s.labelKey, defaultLabelKey: s.labelKey }
+      : {}),
     custom: false,
     hidden: false,
     items: s.items.map((i) => ({
@@ -178,7 +191,10 @@ export function buildNav(
   const hidden = new Set(layout?.hidden ?? []);
   for (const section of sections) {
     const label = layout?.sections?.[section.id]?.label?.trim();
-    if (label && !section.custom) section.label = label;
+    if (label && !section.custom) {
+      section.label = label;
+      delete section.labelKey;
+    }
     section.hidden = hidden.has(section.id);
     section.items = order(section.items, layout?.itemOrder?.[section.id]);
     for (const item of section.items) {
@@ -218,7 +234,7 @@ const compact = (layout: CookbookLayout): CookbookLayout | undefined => {
   return Object.keys(out).length > 1 ? out : undefined;
 };
 
-/** A section rename; blank or the default label removes the override. */
+/** A section rename; blank restores defaults. Keyed defaults preserve explicit copy. */
 export function withSectionRenamed(
   layout: CookbookLayout | undefined,
   section: NavSection,
@@ -237,7 +253,8 @@ export function withSectionRenamed(
   }
   const sections = { ...(base.sections ?? {}) };
   const entry = { ...(sections[section.id] ?? {}) };
-  if (!clean || clean === section.defaultLabel) delete entry.label;
+  if (!clean || (clean === section.defaultLabel && !section.defaultLabelKey))
+    delete entry.label;
   else entry.label = clean;
   if (Object.keys(entry).length) sections[section.id] = entry;
   else delete sections[section.id];

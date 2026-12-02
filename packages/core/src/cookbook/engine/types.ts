@@ -230,6 +230,8 @@ export interface PlanSnapshot {
   sections: {
     id: string;
     label: string;
+    /** Shipped presentation only; absent after an explicit custom label. */
+    labelKey?: string;
     hidden: boolean;
     items: { id: string; label: string; icon: string; hidden: boolean }[];
   }[];

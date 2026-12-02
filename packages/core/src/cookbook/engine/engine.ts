@@ -285,6 +285,7 @@ export function createCookbookEngine(
       sections: buildNav(effectiveCatalog, doc).map((s) => ({
         id: s.id,
         label: s.label,
+        ...(s.labelKey ? { labelKey: s.labelKey } : {}),
         hidden: s.hidden,
         items: s.items.map((i) => ({
           id: i.id,

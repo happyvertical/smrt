@@ -163,3 +163,20 @@ schema retain valid hints and reject malformed values; overview adapters own
 reactive rendering and override resolution. Canonical title/options remain
 unchanged. `cookbook.test.ts` covers valid hints, null clears and malformed
 variable rejection against both the validator and JSON Schema.
+
+The engine's generated feature section carries `labelKey:
+'ui.cookbook.features_label'` from its code factory through navigation and the
+snapshot. The canonical `label: 'More'` remains unchanged. Consumers render the
+key at their presentation boundary and keep labels literal when a catalog lacks
+the key. Imported/custom section labels and explicit nonblank layout overrides
+have no active key, including an override equal to `More`. The internal
+`defaultLabelKey` keeps the factory provenance after a rename so later edits do
+not mistake custom copy for a reset. Undo, removing the layout override, or the
+internal blank-label reset intentionally restores the generated key. Existing
+unkeyed sections retain their default-label reset contract.
+
+`nav-presentation.test.ts` covers factory→snapshot propagation, canonical document
+preservation, same-English custom override, undo/reset, imported/custom labels;
+the existing engine suite protects unkeyed rename behavior. These pure navigation
+changes add no SQL, transactions, authority, or external service calls. Locale
+switching belongs to the consuming guide's reactive presentation.
