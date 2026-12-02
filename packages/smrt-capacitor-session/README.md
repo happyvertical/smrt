@@ -91,7 +91,7 @@ otherwise the call rejects, and without `updates` nothing is allowed. The file i
 into the app's cache (`smrt-updates/`, capped at 300 MB), its SHA-256 must equal `sha256`, and the
 installer is started with an explicit `ACTION_VIEW` on a `content://` URI of the plugin's own
 `SmrtSessionFileProvider`, the APK MIME type, a read grant, pinned to a system package handler.
-Do not list the same path in `external`.
+An `external` entry for the same path stays useful as the link fallback.
 
 The plugin manifest adds `REQUEST_INSTALL_PACKAGES`, a `<queries>` entry for the installer and
 the FileProvider (authority `${applicationId}.smrt.session.fileprovider`); hosts merge them. Apps
