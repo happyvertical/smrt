@@ -2,6 +2,7 @@ import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('messages', {
   entries: [
+        { name: 'i18n/catalog', source: 'src/i18n/catalog.ts' },
     // Stable private host entries keep Node-only primitives outside browser graphs.
     'host',
     'host.browser',

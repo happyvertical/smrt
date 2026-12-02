@@ -6,7 +6,8 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Users who have read the message */
@@ -25,7 +26,7 @@ function getInitial(name: string): string {
 }
 </script>
 
-<span class="smrt-read-receipts__root" aria-label={t(M['chat.read_receipts.read_status'], { readCount: readBy.length, total: totalParticipants })} data-smrt-component="ReadReceipts">
+<span class="smrt-read-receipts__root" aria-label={t(M['chat.read_receipts.read_status'], { readCount: new Intl.NumberFormat(i18n.locale).format(readBy.length), total: new Intl.NumberFormat(i18n.locale).format(totalParticipants) })} data-smrt-component="ReadReceipts">
   {#if readBy.length === 0}
     <!-- Single check: sent -->
     <svg class="smrt-read-receipts__icon" data-smrt-part="indicator" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -85,12 +86,12 @@ function getInitial(name: string): string {
   .smrt-read-receipts__mini-avatar {
     width: 16px;
     height: 16px;
-    margin-left: -4px;
+    margin-inline-start: -4px;
     object-fit: cover;
     flex-shrink: 0;
   }
   .smrt-read-receipts__mini-avatar:first-child {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .smrt-read-receipts__mini-avatar--initials {
     display: inline-flex;

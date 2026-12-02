@@ -25,10 +25,13 @@ import {
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy, untrack } from 'svelte';
+import { feedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
+import { L } from '../../strings.js';
 import type { AssistantAttachmentRef } from './assistant-transport.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** A containing dock owns the send error and retry; standalone composers show it locally. */
@@ -114,7 +117,7 @@ let {
   onsend,
   onupload,
   disabled = false,
-  placeholder = 'Ask the assistant…',
+  placeholder,
   value: content = $bindable(''),
   dictation: dictationSource = null,
   transcribe = null,
@@ -176,7 +179,10 @@ function cancelAutoSend() {
 // One dictation per composer; the source is read when listening starts.
 const dictation = new Dictation({
   source: () => {
-    if (!dictationSource) throw new Error('Speech input is not available.');
+    if (!dictationSource)
+      throw new Error(
+        t(L['chat.assistantcomposer.speech_input_is_not_available']),
+      );
     return dictationSource();
   },
   onText: (text) => {
@@ -295,7 +301,7 @@ async function handleFileChange(event: Event) {
     uploadError =
       error instanceof Error
         ? error.message
-        : t(M['chat.assistant_composer.upload_failed']);
+        : M['chat.assistant_composer.upload_failed'];
   } finally {
     uploading = false;
     input.value = '';
@@ -319,7 +325,7 @@ async function handleDrop(event: DragEvent) {
     uploadError =
       error instanceof Error
         ? error.message
-        : t(M['chat.assistant_composer.upload_failed']);
+        : M['chat.assistant_composer.upload_failed'];
   } finally {
     uploading = false;
   }
@@ -356,7 +362,7 @@ async function handleSend(keepListening = false) {
     sendError =
       error instanceof Error
         ? error.message
-        : t(M['chat.assistant_composer.send_failed']);
+        : M['chat.assistant_composer.send_failed'];
   } finally {
     sending = false;
   }
@@ -399,12 +405,12 @@ function removeAttachment(id: string) {
 >
   {#if sendError && showSendError}
     <p class="smrt-assistant-composer__error" role="alert">
-      {t(M['chat.assistant_composer.send_error'], { message: sendError })}
+      {t(M['chat.assistant_composer.send_error'], { message: feedbackText(t(sendError), t) })}
     </p>
   {/if}
   {#if uploadError}
     <p class="smrt-assistant-composer__error" data-smrt-part="error" role="alert">
-      {t(M['chat.assistant_composer.upload_error'], { message: uploadError })}
+      {t(M['chat.assistant_composer.upload_error'], { message: feedbackText(t(uploadError), t) })}
     </p>
   {/if}
   {#if stagedAttachments.length > 0}
@@ -480,7 +486,7 @@ function removeAttachment(id: string) {
         bind:this={textareaComponent}
         bind:value={content}
         class="smrt-assistant-composer__textarea"
-        {placeholder}
+        placeholder={placeholder ?? t(L['chat.assistantcomposer.ask_the_assistant'])}
         disabled={disabled || uploading}
         rows={1}
         onkeydown={handleKeydown}

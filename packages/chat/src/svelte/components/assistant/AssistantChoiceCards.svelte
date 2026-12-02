@@ -17,7 +17,9 @@
  */
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { feedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
+import { L } from '../../strings.js';
 import type { AssistantChoiceSet } from './assistant-choices.svelte.js';
 
 export interface Props {
@@ -58,7 +60,8 @@ function onkeydown(event: KeyboardEvent, set: AssistantChoiceSet) {
     cancel(set);
   }
 }
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 </script>
 
 {#each choices.filter((set) => set.status !== 'dismissed') as set (set.id)}
@@ -73,13 +76,13 @@ const { t } = useI18n();
   <div
     class="smrt-assistant-choice-cards__root"
     role="group"
-    aria-label={set.title}
+    aria-label={set.defaultTitle ? t(L['chat.feedback.pick_one']) : set.title}
     aria-busy={making ? 'true' : undefined}
     onkeydown={(event) => onkeydown(event, set)} data-smrt-component="AssistantChoiceCards"
   >
-    <p class="smrt-assistant-choice-cards__title" data-smrt-part="title">{set.title}</p>
+    <p class="smrt-assistant-choice-cards__title" data-smrt-part="title">{set.defaultTitle ? t(L['chat.feedback.pick_one']) : set.title}</p>
     {#if making}
-      <p class="smrt-assistant-choice-cards__status smrt-assistant-choice-cards__making" data-smrt-part="status" role="status">{making.message}</p>
+      <p class="smrt-assistant-choice-cards__status smrt-assistant-choice-cards__making" data-smrt-part="status" role="status">{making.defaultMessage ? t(L['chat.feedback.making_options']) : making.message}</p>
     {/if}
     {#if !(preview && set.status === 'applied')}
     <ul class="smrt-assistant-choice-cards__list" data-smrt-part="list">
@@ -127,15 +130,15 @@ const { t } = useI18n();
           disabled={previewing || !previewed || previewed === set.original?.id}
           onclick={() => oncommit?.(set.id)}
         >
-          {set.commitLabel}
+          {set.defaultCommitLabel ? t(L['chat.feedback.use_this']) : set.commitLabel}
         </Button>
         <Button type="button" variant="ghost" onclick={() => cancel(set)}>
-          {set.cancelLabel}
+          {set.defaultCancelLabel ? t(L['chat.feedback.cancel']) : set.cancelLabel}
         </Button>
       </div>
       {#if set.status === 'failed'}
         <p class="smrt-assistant-choice-cards__status smrt-assistant-choice-cards__error" data-smrt-part="error" role="alert">
-          {t(M['chat.assistant_dock.choices_failed'], { message: set.error ?? '' })}
+          {t(M['chat.assistant_dock.choices_failed'], { message: feedbackText(set.error, t) })}
         </p>
       {/if}
     {:else if set.status === 'waiting'}
@@ -153,12 +156,12 @@ const { t } = useI18n();
       </p>
     {:else if set.status === 'failed' && !preview}
       <p class="smrt-assistant-choice-cards__status smrt-assistant-choice-cards__error" data-smrt-part="error" role="alert">
-        {t(M['chat.assistant_dock.choices_failed'], { message: set.error ?? '' })}
+        {t(M['chat.assistant_dock.choices_failed'], { message: feedbackText(set.error, t) })}
       </p>
     {:else if set.status === 'unavailable'}
       <div class="smrt-assistant-choice-cards__actions" data-smrt-part="actions">
         <p class="smrt-assistant-choice-cards__status smrt-assistant-choice-cards__error" data-smrt-part="error" role="alert">
-          {t(M['chat.assistant_dock.choices_unavailable'], { message: set.error ?? '' })}
+          {t(M['chat.assistant_dock.choices_unavailable'], { message: feedbackText(set.error, t) })}
         </p>
         <Button type="button" size="sm" variant="ghost" onclick={() => ondismiss(set.id)}>
           {t(M['chat.assistant_dock.choices_none'])}
@@ -255,7 +258,7 @@ const { t } = useI18n();
     background: var(--smrt-color-surface);
     color: var(--smrt-color-on-surface);
     font: inherit;
-    text-align: left;
+    text-align: start;
   }
   .smrt-assistant-choice-cards__card:hover:not(:disabled),
   .smrt-assistant-choice-cards__card:focus-visible {

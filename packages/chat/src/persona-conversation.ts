@@ -489,7 +489,12 @@ export async function runPersonaConversationTurn(
       threadId: options.threadId ?? null,
       result,
       reply,
-      metadata: replyMetadataFor(result, turnReply),
+      metadata: {
+        ...replyMetadataFor(result, turnReply),
+        ...(turnReply.fallback && !options.emptyAnswerFallback?.trim()
+          ? { _smrtInterfaceMessage: 'empty-answer' }
+          : {}),
+      },
     });
   }
 

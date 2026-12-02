@@ -6,6 +6,7 @@ import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.messages.js';
+import { L } from '../strings.js';
 import type {
   AccountData,
   MessageFilterState,
@@ -13,7 +14,8 @@ import type {
   MessageType,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Current filter state to display and edit. */
@@ -99,7 +101,7 @@ const _hasActiveFilters = $derived(
       onkeydown={(e) => { if (e.key === 'Enter') handleSearch(); }}
       aria-label={t(M['messages.message_filters.search_label'])}
     />
-    <Button variant="primary" class="search-btn" onclick={handleSearch}>Search</Button>
+    <Button variant="primary" class="search-btn" onclick={handleSearch}>{t(L['messages.messagefilters.search'])}</Button>
   </div>
 
   <div class="smrt-message-filters__filters" data-smrt-part="filters">
@@ -111,7 +113,7 @@ const _hasActiveFilters = $derived(
     >
       <option value="">{t(M['messages.message_filters.all_types'])}</option>
       {#each availableTypes as type}
-        <option value={type}>{type === 'email' ? 'Email' : type === 'tweet' ? 'Tweet' : type === 'slack' ? 'Slack' : type}</option>
+        <option value={type}>{type === 'email' ? t(L['messages.messagefilters.email']) : type === 'tweet' ? t(L['messages.messagefilters.tweet']) : type === 'slack' ? t(L['messages.messagefilters.slack']) : t(L['messages.type.other'])}</option>
       {/each}
     </Select>
 
@@ -138,7 +140,7 @@ const _hasActiveFilters = $derived(
       }}
       aria-label={t(M['messages.message_filters.filter_by_read_status'])}
     >
-      <option value="">Read & unread</option>
+      <option value="">{t(L['messages.messagefilters.read_unread'])}</option>
       <option value="unread">{t(M['messages.message_filters.unread_only'])}</option>
       <option value="read">{t(M['messages.message_filters.read_only'])}</option>
     </Select>
@@ -150,7 +152,7 @@ const _hasActiveFilters = $derived(
         checked={filters.isFlagged === true}
         onchange={(e) => updateFilter('isFlagged', (e.currentTarget as HTMLInputElement).checked ? true : undefined)}
       />
-      Flagged
+      {t(L['messages.messagefilters.flagged'])}
     </label>
 
     {#if _hasActiveFilters}

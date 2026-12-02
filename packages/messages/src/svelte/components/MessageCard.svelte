@@ -1,9 +1,10 @@
 <script lang="ts">
+import { L } from '../strings.js';
 /**
  * MessageCard - Single message row with type-adaptive rendering
  */
 
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import { M } from '../i18n.messages.js';
@@ -11,9 +12,14 @@ import type { AccountData, MessageData } from '../types.js';
 import MessageStatusIndicator from './MessageStatusIndicator.svelte';
 import MessageTypeBadge from './MessageTypeBadge.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Message data to render as a list row. */
   message: MessageData;
   /** Highlights the row to show it is currently selected. */
@@ -37,6 +43,8 @@ export interface Props {
 }
 
 const {
+  formatLocale,
+  timeZone,
   message,
   selected = false,
   compact = false,
@@ -54,14 +62,31 @@ const _formattedDate = $derived.by(() => {
   const d =
     typeof message.date === 'string' ? new Date(message.date) : message.date;
   const now = new Date();
-  const isToday = d.toDateString() === now.toDateString();
+  const isToday =
+    formatLocalizedDate(d, { locale: i18n.locale, formatLocale, timeZone }) ===
+    formatLocalizedDate(now, { locale: i18n.locale, formatLocale, timeZone });
   if (isToday) {
-    return d.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
+    return formatLocalizedDate(d, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+      options: {
+        timeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+      },
     });
   }
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      month: 'short',
+      day: 'numeric',
+    },
+  });
 });
 
 const _preview = $derived.by(() => {
@@ -149,7 +174,7 @@ const _slackMeta = $derived.by(() => {
         <MessageTypeBadge type={message.type} />
       {/if}
       <span class="smrt-message-card__subject-text" class:smrt-message-card__subject-text--unread={!message.isRead} data-smrt-part="title">
-        {message.subject || '(no subject)'}
+        {message.subject || t(L['messages.messagecard.no_subject'])}
       </span>
     </div>
 
@@ -180,8 +205,8 @@ const _slackMeta = $derived.by(() => {
       variant="ghost"
       class="flag-btn"
       onclick={() => onflag?.(message)}
-      title={message.isFlagged ? 'Unflag' : 'Flag'}
-      aria-label={message.isFlagged ? 'Unflag' : 'Flag'}
+      title={message.isFlagged ? t(L['messages.messagecard.unflag']) : t(L['messages.messagecard.flag'])}
+      aria-label={message.isFlagged ? t(L['messages.messagecard.unflag']) : t(L['messages.messagecard.flag'])}
     >
       {message.isFlagged ? '⚑' : '⚐'}
     </Button>
@@ -301,7 +326,7 @@ const _slackMeta = $derived.by(() => {
   .smrt-message-card__content {
     border: none;
     background: none;
-    text-align: left;
+    text-align: start;
     color: inherit;
     font: inherit;
   }

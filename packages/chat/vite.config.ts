@@ -13,6 +13,7 @@ export default defineConfig(async ({ command, mode }) => {
     const { createPackageConfig } = await import('../../vite.config.base.js');
     const config = createPackageConfig('chat', {
       entries: [
+        { name: 'i18n/catalog', source: 'src/i18n/catalog.ts' },
         'ui',
         'playground',
         // Browser-safe SSE client for the streaming chat route (the consume

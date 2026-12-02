@@ -84,24 +84,37 @@ const loadMessageList = () => import('./components/MessageList.svelte');
 export default {
   packageName: '@happyvertical/smrt-messages',
   displayName: MESSAGES_MODULE_META.displayName,
+  displayNameKey: MESSAGES_MODULE_META.displayNameKey,
   description: MESSAGES_MODULE_META.description,
+  descriptionKey: MESSAGES_MODULE_META.descriptionKey,
   moduleMeta: MESSAGES_MODULE_META,
   entries: [
     {
       id: 'mailbox',
       title: 'Mailbox',
+      titleKey: 'messages.metadata.mailbox',
       description:
         'Interactive fictional inbox. Compose and send are mocked; no mail is delivered.',
+      descriptionKey:
+        'messages.metadata.interactive_fictional_inbox_compose_and_send_are_mocked_no_mail_is_delivere',
       loadComponent: () => import('./components/MailboxDemo.svelte'),
       order: 0,
       props: {},
-      modes: { mock: { label: 'Mock sending' } },
+      modes: {
+        mock: {
+          label: 'Mock sending',
+          labelKey: 'messages.metadata.mock_sending',
+        },
+      },
     },
     {
       id: 'account-list',
       title: 'Account List',
+      titleKey: 'messages.metadata.account_list',
       description:
         'Connected messaging accounts with sync state and unread counts.',
+      descriptionKey:
+        'messages.metadata.connected_messaging_accounts_with_sync_state_and_unread_counts',
       loadComponent: loadAccountList,
       order: 1,
       props: {
@@ -113,14 +126,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'messages.metadata.mock',
         },
       },
     },
     {
       id: 'message-list',
       title: 'Message List',
+      titleKey: 'messages.metadata.message_list',
       description:
         'Inbox-style message listing with selection, account context, and type-aware cards.',
+      descriptionKey:
+        'messages.metadata.inbox_style_message_listing_with_selection_account_context_and_type_aware_c',
       loadComponent: loadMessageList,
       order: 2,
       props: {
@@ -135,14 +152,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'messages.metadata.mock',
         },
       },
     },
     {
       id: 'message-detail',
       title: 'Message Detail',
+      titleKey: 'messages.metadata.message_detail',
       description:
         'Full message view for reading, attachments, and follow-up actions.',
+      descriptionKey:
+        'messages.metadata.full_message_view_for_reading_attachments_and_follow_up_actions',
       loadComponent: loadMessageDetail,
       order: 3,
       props: {
@@ -156,14 +177,18 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'messages.metadata.mock',
         },
       },
     },
     {
       id: 'compose-form',
       title: 'Compose Form',
+      titleKey: 'messages.metadata.compose_form',
       description:
         'Channel-aware compose experience for email, Slack, and short-form posts.',
+      descriptionKey:
+        'messages.metadata.channel_aware_compose_experience_for_email_slack_and_short_form_posts',
       loadComponent: loadComposeForm,
       order: 4,
       props: {
@@ -184,6 +209,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'messages.metadata.mock',
         },
       },
     },

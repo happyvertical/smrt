@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from './strings.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 export interface RecordCommentView {
   id: string;
   body: string;
@@ -13,13 +19,7 @@ export interface Props {
   onreply?: (parentCommentId: string, body: string) => void | Promise<void>;
   heading?: string;
 }
-let {
-  contextKey,
-  comments,
-  onsubmit,
-  onreply,
-  heading = 'Comments',
-}: Props = $props();
+let { contextKey, comments, onsubmit, onreply, heading }: Props = $props();
 const inputId = $props.id();
 let generation = 0;
 $effect(() => {
@@ -42,7 +42,7 @@ async function submit() {
   const submittedGeneration = generation;
   const value = body.trim();
   if (!value) {
-    error = 'Write a comment before posting.';
+    error = L['comments.recordcomments.write_a_comment_before_posting'];
     return;
   }
   if (replyTo ? !onreply : !onsubmit) return;
@@ -58,27 +58,29 @@ async function submit() {
   } catch {
     if (generation === submittedGeneration)
       error =
-        'Could not confirm your comment was posted. Refresh and check the discussion before posting again.';
+        L[
+          'comments.recordcomments.could_not_confirm_your_comment_was_posted_refresh_and_check_the_discussion_'
+        ];
   } finally {
     if (generation === submittedGeneration) pending = false;
   }
 }
 </script>
 
-<section aria-label={heading} class="smrt-record-comments__root" data-smrt-component="RecordComments">
-  <h2 data-smrt-part="title">{heading}</h2>
+<section aria-label={heading ?? t(L['comments.recordcomments.comments'])} class="smrt-record-comments__root" data-smrt-component="RecordComments">
+  <h2 data-smrt-part="title">{heading ?? t(L['comments.recordcomments.comments'])}</h2>
   <ol data-smrt-part="list" aria-live="polite">
     {#each comments as comment (comment.id)}
-      <li data-smrt-part="row" data-parent={comment.parentCommentId ?? undefined}><strong>{comment.authorLabel}</strong><p>{comment.body}</p>{#if comment.createdAtLabel}<small>{comment.createdAtLabel}</small>{/if}{#if comment.parentCommentId}<small>Reply to {comments.find(parent => parent.id === comment.parentCommentId)?.authorLabel ?? 'comment'}</small>{/if}{#if onreply}<button type="button" disabled={pending} onclick={() => { replyTo = comment.id; }}>Reply to {comment.authorLabel}</button>{/if}</li>
+      <li data-smrt-part="row" data-parent={comment.parentCommentId ?? undefined}><strong>{comment.authorLabel}</strong><p>{comment.body}</p>{#if comment.createdAtLabel}<small>{comment.createdAtLabel}</small>{/if}{#if comment.parentCommentId}<small>{t(L['comments.recordcomments.reply_to'], { name: comments.find(parent => parent.id === comment.parentCommentId)?.authorLabel ?? t(L['comments.recordcomments.comment']) })}</small>{/if}{#if onreply}<button type="button" disabled={pending} onclick={() => { replyTo = comment.id; }}>{t(L['comments.recordcomments.reply_to_2'], { authorLabel: comment.authorLabel })}</button>{/if}</li>
     {/each}
   </ol>
   {#if onsubmit || (onreply && replyTo)}
     <form data-smrt-part="body" onsubmit={(event) => { event.preventDefault(); void submit(); }}>
-      {#if replyTo}<p>Replying to {comments.find(comment => comment.id === replyTo)?.authorLabel ?? 'comment'} <button type="button" disabled={pending} onclick={() => { replyTo = null; }}>Cancel reply</button></p>{/if}
-      <label for={inputId}>Add a comment</label>
+      {#if replyTo}<p>{t(L['comments.recordcomments.replying_to'], { name: comments.find(comment => comment.id === replyTo)?.authorLabel ?? t(L['comments.recordcomments.comment']) })} <button type="button" disabled={pending} onclick={() => { replyTo = null; }}>{t(L['comments.recordcomments.cancel_reply'])}</button></p>{/if}
+      <label for={inputId}>{t(L['comments.recordcomments.add_a_comment'])}</label>
       <textarea id={inputId} bind:value={body} disabled={pending}></textarea>
-      {#if error}<p role="alert">{error}</p>{/if}
-      <button disabled={pending} type="submit">{pending ? 'Posting…' : 'Post comment'}</button>
+      {#if error}<p role="alert">{t(error)}</p>{/if}
+      <button disabled={pending} type="submit">{pending ? t(L['comments.recordcomments.posting']) : t(L['comments.recordcomments.post_comment'])}</button>
     </form>
   {/if}
 </section>
@@ -87,6 +89,8 @@ async function submit() {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-record-comments__root {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     display: grid;
     gap: var(--smrt-spacing-3, 0.75rem);
   }
@@ -98,6 +102,7 @@ async function submit() {
     padding: 0;
   }
   textarea {
+    box-sizing: border-box;
     display: block;
     min-height: 5rem;
     width: 100%;

@@ -66,6 +66,38 @@ describe('ChatLayout', () => {
     ).toBeNull();
   });
 
+  it.each([
+    'ltr',
+    'rtl',
+  ])('resizes from the logical inline edge in %s', async (direction) => {
+    const { container } = render(ChatLayout, {
+      props: {
+        rooms: ROOMS,
+        currentProfileId: 'p1',
+        onselectroom: vi.fn(),
+        children: content,
+      },
+    });
+    const handle = screen.getByRole('button', { name: 'Resize sidebar' });
+    handle.style.direction = direction;
+    handle.focus();
+    await userEvent.keyboard(
+      direction === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}',
+    );
+    const sidebar = container.querySelector<HTMLElement>(
+      '.smrt-chat-layout__sidebar',
+    );
+    expect(
+      sidebar?.style.getPropertyValue('--smrt-chat-layout-sidebar-width'),
+    ).toBe('270px');
+    await userEvent.keyboard(
+      direction === 'rtl' ? '{ArrowRight}' : '{ArrowLeft}',
+    );
+    expect(
+      sidebar?.style.getPropertyValue('--smrt-chat-layout-sidebar-width'),
+    ).toBe('260px');
+  });
+
   it('is axe-clean', async () => {
     const { container } = render(ChatLayout, {
       props: {

@@ -9,7 +9,8 @@ import { M } from '../../i18n.messages.js';
 import type { ChatTabState } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Collapsed/minimized tabs */
@@ -41,7 +42,7 @@ const { tabs, onselect, onclose }: Props = $props();
             size="sm"
           />
           {#if tab.unreadCount > 0}
-            <span class="smrt-chat-tab-list__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab_list.unread'], { count: tab.unreadCount })}>
+            <span class="smrt-chat-tab-list__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab_list.unread'], { count: new Intl.NumberFormat(i18n.locale).format(tab.unreadCount) })}>
               {tab.unreadCount > 99 ? '99+' : tab.unreadCount}
             </span>
           {/if}
@@ -89,7 +90,7 @@ const { tabs, onselect, onclose }: Props = $props();
   .smrt-chat-tab-list__badge {
     position: absolute;
     top: -2px;
-    right: -2px;
+    inset-inline-end: -2px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -102,7 +103,7 @@ const { tabs, onselect, onclose }: Props = $props();
     display: none;
     position: absolute;
     top: -4px;
-    right: -4px;
+    inset-inline-end: -4px;
     width: 18px;
     height: 18px;
     padding: 0;

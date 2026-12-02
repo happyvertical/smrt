@@ -27,10 +27,12 @@ import type {
 } from '../../svelte/components/helper/registry.js';
 import { M } from '../../svelte/i18n.js';
 import { M as helperMessages } from '../../svelte/i18n.messages.js';
+import { L } from '../../svelte/strings.js';
 import { DEV_CHARACTER_MAX_DRAFT_LENGTH } from '../api/dev-character-conversation/protocol.js';
 import CharacterConversationVoice from './CharacterConversationVoice.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   active?: boolean;
@@ -86,7 +88,7 @@ registry.register({
     version: 1,
     identity,
     schemaVersion: 1,
-    label: 'Character conversation controls',
+    label: t(L['chat.characterconversation.character_conversation_controls']),
     rowKey: 'id',
     columns: [
       { id: 'id', label: 'ID', capabilities: ['read'], role: 'row-key' },
@@ -101,15 +103,19 @@ registry.register({
     actions: [
       {
         id: 'navigate',
-        label: 'Navigate workbench',
-        description: 'Open a known local workbench section.',
+        label: t(L['chat.characterconversation.navigate_workbench']),
+        description: t(
+          L['chat.characterconversation.open_a_known_local_workbench_section'],
+        ),
         selectionScopes: ['current-page'],
         requiresConfirmation: true,
       },
       {
         id: 'stage-draft',
-        label: 'Stage draft subject',
-        description: 'Stage a draft subject for review.',
+        label: t(L['chat.characterconversation.stage_draft_subject']),
+        description: t(
+          L['chat.characterconversation.stage_a_draft_subject_for_review'],
+        ),
         selectionScopes: ['current-page'],
         requiresConfirmation: true,
       },
@@ -117,9 +123,12 @@ registry.register({
     controls: [
       {
         id: 'data-surface.action.navigate',
-        label: 'Apply navigation proposal',
+        label: t(L['chat.characterconversation.apply_navigation_proposal']),
       },
-      { id: 'data-surface.action.stage-draft', label: 'Apply draft proposal' },
+      {
+        id: 'data-surface.action.stage-draft',
+        label: t(L['chat.characterconversation.apply_draft_proposal']),
+      },
     ],
     limits: { maxQueryRows: 1, maxQueryBytes: 1024, maxSelectionSize: 1 },
   },
@@ -196,12 +205,12 @@ const actionClient: AssistantActionClient = {
       details:
         request.actionId === 'stage-draft'
           ? {
-              target: 'Draft subject',
+              target: t(L['chat.characterconversation.draft_subject']),
               before: workbenchAction?.draftSubject?.() ?? '',
               after: String(payload.value ?? ''),
             }
           : {
-              target: 'Workbench section',
+              target: t(L['chat.characterconversation.workbench_section']),
               before: workbenchAction?.section?.() ?? 'conversation',
               after: String(payload.section ?? ''),
             },
@@ -343,7 +352,10 @@ function toggleListening() {
   listening = true;
 }
 async function sendSpokenTurn(text: string) {
-  if (!controller) throw new Error('Open the assistant before speaking.');
+  if (!controller)
+    throw new Error(
+      t(L['chat.characterconversation.open_the_assistant_before_speaking']),
+    );
   if (turnPending || !active || attentionRequired) return;
   voiceTurnPending = true;
   try {
@@ -440,8 +452,11 @@ async function refreshCharacter() {
       // enabled helper preferences.
       const saved = await createDevCharacterPersistenceClient().load();
       if (!saved) {
-        unavailable =
-          'Save a character in Character setup to bring it into this conversation.';
+        unavailable = t(
+          L[
+            'chat.characterconversation.save_a_character_in_character_setup_to_bring_it_into_this_conversation'
+          ],
+        );
         return;
       }
       const match = /^data:image\/png;base64,(.+)$/.exec(saved.pngDataUrl);
@@ -529,10 +544,10 @@ onMount(() => {
   {#if unavailable}<p role="status">{unavailable}</p>{/if}
   <div class="smrt-character-conversation__controls" data-smrt-part="actions">
     <Button type="button" variant="secondary" aria-pressed={listening} onclick={toggleListening}>
-      {listening ? 'Leave listening mode' : 'Listening mode'}
+      {listening ? t(L['chat.characterconversation.leave_listening_mode']) : t(L['chat.characterconversation.listening_mode'])}
     </Button>
     <Button type="button" variant="secondary" aria-pressed={audioEnabled} onclick={toggleSpeech}>
-      {audioEnabled ? 'Disable spoken replies' : 'Enable spoken replies'}
+      {audioEnabled ? t(L['chat.characterconversation.disable_spoken_replies']) : t(L['chat.characterconversation.enable_spoken_replies'])}
     </Button>
     {#if listening}<p role="status">{conversationError ?? (conversationReady ? t(M['chat.character_conversation.listening_notice']) : t(helperMessages['chat.helper.opening_assistant']))}</p>{/if}
     {#if speechError}<p role="alert">{speechError}</p>{/if}
@@ -545,7 +560,7 @@ onMount(() => {
       <p>{latestReply}</p>
     </section>
   {/if}
-  <FloatingAssistant bind:expanded={assistantExpanded} visible={active} hideIdleControls={listening} placement={helperPreferences?.placement ?? 'bottom-right'} composerDisabled={turnPending} {registry} {transport} {actionClient} presentation={listening ? 'controls' : 'full'} contextMode="server" launcherLabel="Talk to your assistant" panelLabel="Character assistant" oncontroller={connect} onattentionchange={(required) => (attentionRequired = required)} />
+  <FloatingAssistant bind:expanded={assistantExpanded} visible={active} hideIdleControls={listening} placement={helperPreferences?.placement ?? 'bottom-right'} composerDisabled={turnPending} {registry} {transport} {actionClient} presentation={listening ? 'controls' : 'full'} contextMode="server" launcherLabel={t(L['chat.characterconversation.talk_to_your_assistant'])} panelLabel={t(L['chat.characterconversation.character_assistant'])} oncontroller={connect} onattentionchange={(required) => (attentionRequired = required)} />
   <SpokenCaptions placement="inline" enabled={helperPreferences?.spokenSubtitles ?? true} lines={spoken.lines} interim={spoken.interim} />
 </section>
 

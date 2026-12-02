@@ -41,47 +41,64 @@ export class ChatRoom extends SmrtObject {
 
   @field({
     description: 'A recognizable name that helps teammates find this room.',
+    descriptionKey: 'chat.fields.ChatRoom.name.description',
   })
   name: string = '';
   @field({
     description: 'Explain the purpose of the room and who should join.',
+    descriptionKey: 'chat.fields.ChatRoom.description.description',
   })
   description: string = '';
   @field({
     required: true,
     description:
       'Whether the room is public, private, a direct message, or an assistant conversation.',
+    descriptionKey: 'chat.fields.ChatRoom.roomType.description',
   })
   roomType: ChatRoomType = 'public';
   @field({
     required: true,
     description: 'Whether this room is active, archived, or deleted.',
+    descriptionKey: 'chat.fields.ChatRoom.status.description',
   })
   status: ChatRoomStatus = 'active';
-  @field({ description: 'The current subject or focus of the room.' })
+  @field({
+    description: 'The current subject or focus of the room.',
+    descriptionKey: 'chat.fields.ChatRoom.topic.description',
+  })
   topic: string = '';
   @field({
     description: 'The address of the image used to represent this room.',
+    descriptionKey: 'chat.fields.ChatRoom.avatarUrl.description',
   })
   avatarUrl: string = '';
   @field({
     description:
       'Whether the room has been archived from active conversations.',
+    descriptionKey: 'chat.fields.ChatRoom.isArchived.description',
   })
   isArchived: boolean = false;
   @field({
     description:
       'The maximum number of members; zero means no configured limit.',
+    descriptionKey: 'chat.fields.ChatRoom.maxParticipants.description',
   })
   maxParticipants: number = 0;
   @field({
     description: 'Additional room details maintained by the application.',
+    descriptionKey: 'chat.fields.ChatRoom.metadata.description',
   })
   metadata: string = '{}';
   @crossPackageRef('@happyvertical/smrt-profiles:Profile')
-  @field({ description: 'The person who originally created this room.' })
+  @field({
+    description: 'The person who originally created this room.',
+    descriptionKey: 'chat.fields.ChatRoom.createdByProfileId.description',
+  })
   createdByProfileId: string = '';
-  @field({ description: 'When the most recent message was sent in this room.' })
+  @field({
+    description: 'When the most recent message was sent in this room.',
+    descriptionKey: 'chat.fields.ChatRoom.lastMessageAt.description',
+  })
   lastMessageAt: Date | null = null;
 
   constructor(options: ChatRoomOptions = {}) {

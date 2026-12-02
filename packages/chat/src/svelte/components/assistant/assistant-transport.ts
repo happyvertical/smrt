@@ -1,3 +1,4 @@
+import { isAssistantContentKey } from '../../../interface-messages.js';
 /**
  * AssistantDock transport contract (#2904).
  *
@@ -57,6 +58,8 @@ export interface AssistantThreadSummary {
 }
 
 export interface AssistantMessage {
+  /** Optional explicit package fallback presentation, never inferred from content. */
+  contentKey?: string;
   id: string;
   threadId: string;
   content: string;
@@ -445,6 +448,7 @@ export interface AssistantThreadSummaryWire {
 }
 
 export interface AssistantMessageWire {
+  contentKey?: string;
   id: string;
   toolCallData?: unknown;
   threadId?: string;
@@ -541,6 +545,9 @@ export function normalizeAssistantMessage(
     id: raw.id,
     threadId: raw.threadId ?? raw.thread_id ?? '',
     content: raw.content ?? '',
+    ...(raw.role === 'assistant' && isAssistantContentKey(raw.contentKey)
+      ? { contentKey: raw.contentKey }
+      : {}),
     role: raw.role ?? 'assistant',
     createdAt: raw.createdAt ?? raw.created_at ?? new Date(),
     attachments: normalizeAssistantAttachments(raw.attachments),

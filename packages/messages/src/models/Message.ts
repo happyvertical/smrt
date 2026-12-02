@@ -278,6 +278,7 @@ export class Message extends SmrtObject {
   @foreignKey('Account')
   @field({
     description: 'The connected account used to receive or send this message.',
+    descriptionKey: 'messages.fields.Message.accountId.description',
   })
   accountId = '';
   @crossPackageRef('@happyvertical/smrt-personas:AgentPersona', {
@@ -286,40 +287,79 @@ export class Message extends SmrtObject {
   @field({
     description:
       'The assistant identity associated with this message, when one was used.',
+    descriptionKey: 'messages.fields.Message.personaId.description',
   })
   personaId: string | null = null;
   @foreignKey('MessagingEndpoint')
-  @field({ description: 'The saved destination used to deliver this message.' })
+  @field({
+    description: 'The saved destination used to deliver this message.',
+    descriptionKey: 'messages.fields.Message.endpointId.description',
+  })
   endpointId: string | null = null;
   @field({
     description:
       'A tracking reference that connects this message to related activity.',
+    descriptionKey: 'messages.fields.Message.correlationId.description',
   })
   correlationId = '';
-  @field({ description: 'The conversation this message belongs to.' })
+  @field({
+    description: 'The conversation this message belongs to.',
+    descriptionKey: 'messages.fields.Message.threadId.description',
+  })
   threadId = '';
-  @field({ description: 'The subject shown in the message list.' })
+  @field({
+    description: 'The subject shown in the message list.',
+    descriptionKey: 'messages.fields.Message.subject.description',
+  })
   subject = '';
-  @field({ description: 'The message content in plain text.' })
+  @field({
+    description: 'The message content in plain text.',
+    descriptionKey: 'messages.fields.Message.body.description',
+  })
   body = ''; // Normalized plain text
-  @field({ description: 'The address the message was sent from.' })
+  @field({
+    description: 'The address the message was sent from.',
+    descriptionKey: 'messages.fields.Message.fromAddress.description',
+  })
   fromAddress = '';
-  @field({ description: 'The sender name shown beside their address.' })
+  @field({
+    description: 'The sender name shown beside their address.',
+    descriptionKey: 'messages.fields.Message.fromName.description',
+  })
   fromName = '';
-  @field({ description: 'The people or addresses receiving this message.' })
+  @field({
+    description: 'The people or addresses receiving this message.',
+    descriptionKey: 'messages.fields.Message.toAddresses.description',
+  })
   toAddresses = ''; // JSON array of {address, name}
-  @field({ description: 'When the message was sent or received.' })
+  @field({
+    description: 'When the message was sent or received.',
+    descriptionKey: 'messages.fields.Message.date.description',
+  })
   date: Date | null = null;
-  @field({ description: 'Whether this message has been marked as read.' })
+  @field({
+    description: 'Whether this message has been marked as read.',
+    descriptionKey: 'messages.fields.Message.isRead.description',
+  })
   isRead = false;
-  @field({ description: 'Whether this message is flagged for follow-up.' })
+  @field({
+    description: 'Whether this message is flagged for follow-up.',
+    descriptionKey: 'messages.fields.Message.isFlagged.description',
+  })
   isFlagged = false;
-  @field({ description: 'Whether files are attached to this message.' })
+  @field({
+    description: 'Whether files are attached to this message.',
+    descriptionKey: 'messages.fields.Message.hasAttachments.description',
+  })
   hasAttachments = false;
-  @field({ description: 'The size of the message in bytes.' })
+  @field({
+    description: 'The size of the message in bytes.',
+    descriptionKey: 'messages.fields.Message.size.description',
+  })
   size = 0;
   @field({
     description: 'Additional details supplied by the messaging connection.',
+    descriptionKey: 'messages.fields.Message.metadata.description',
   })
   metadata = ''; // JSON extension bag
 
@@ -327,20 +367,39 @@ export class Message extends SmrtObject {
   @field({
     description:
       'The latest sending state: draft, sending, sent, or failed. Received mail may also show draft here.',
+    descriptionKey: 'messages.fields.Message.sendStatus.description',
   })
   sendStatus: SendStatus = 'draft';
-  @field({ description: 'When the message was successfully sent.' })
+  @field({
+    description: 'When the message was successfully sent.',
+    descriptionKey: 'messages.fields.Message.sentAt.description',
+  })
   sentAt: Date | null = null;
-  @field({ description: 'The reason the latest send attempt failed.' })
+  @field({
+    description: 'The reason the latest send attempt failed.',
+    descriptionKey: 'messages.fields.Message.sendError.description',
+  })
   sendError = '';
-  @field({ description: 'How many times delivery has been retried.' })
+  @field({
+    description: 'How many times delivery has been retried.',
+    descriptionKey: 'messages.fields.Message.retryCount.description',
+  })
   retryCount = 0;
-  @field({ description: 'The maximum number of delivery retries allowed.' })
+  @field({
+    description: 'The maximum number of delivery retries allowed.',
+    descriptionKey: 'messages.fields.Message.maxRetries.description',
+  })
   maxRetries = 3;
-  @field({ description: 'When this message is scheduled to be sent.' })
+  @field({
+    description: 'When this message is scheduled to be sent.',
+    descriptionKey: 'messages.fields.Message.scheduledSendAt.description',
+  })
   scheduledSendAt: Date | null = null;
   @foreignKey('Message')
-  @field({ description: 'The earlier message this one replies to.' })
+  @field({
+    description: 'The earlier message this one replies to.',
+    descriptionKey: 'messages.fields.Message.inReplyToMessageId.description',
+  })
   inReplyToMessageId = '';
 
   // Who handled this message last (a person or an agent), recorded from the
@@ -348,16 +407,19 @@ export class Message extends SmrtObject {
   @field({
     readonly: true,
     description: 'The person or assistant who last acted on this message.',
+    descriptionKey: 'messages.fields.Message.handledById.description',
   })
   handledById: string | null = null;
   @field({
     readonly: true,
     description: 'Whether a person or an assistant last acted on this message.',
+    descriptionKey: 'messages.fields.Message.handledByKind.description',
   })
   handledByKind: string | null = null;
   @field({
     readonly: true,
     description: 'When someone last acted on this message.',
+    descriptionKey: 'messages.fields.Message.handledAt.description',
   })
   handledAt: Date | null = null;
 

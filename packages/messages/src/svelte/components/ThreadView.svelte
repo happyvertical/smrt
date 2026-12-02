@@ -2,15 +2,21 @@
 /**
  * ThreadView - Conversation thread with collapsible messages
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.messages.js';
+import { L } from '../strings.js';
 import type { MessageData } from '../types.js';
 import MessageDetail from './MessageDetail.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Messages in the thread to display. */
   messages: MessageData[];
   /** ID of the currently active or expanded message. */
@@ -24,6 +30,8 @@ export interface Props {
 }
 
 const {
+  formatLocale,
+  timeZone,
   messages,
   activeMessageId,
   initialCollapsed = new Set<string>(),
@@ -118,12 +126,10 @@ const _sortedMessages = $derived(
             {message.senderName || message.senderAddress}
           </span>
           <span class="smrt-thread-view__preview" data-smrt-part="panel">
-            {message.body?.slice(0, 80) || '(no content)'}...
+            {message.body?.slice(0, 80) || t(L['messages.threadview.no_content'])}...
           </span>
           <span class="smrt-thread-view__date" data-smrt-part="time">
-            {typeof message.date === 'string'
-              ? new Date(message.date).toLocaleDateString()
-              : message.date?.toLocaleDateString() || ''}
+            {formatLocalizedDate(message.date, { locale: i18n.locale, formatLocale, timeZone, fallback: '' })}
           </span>
         </Button>
       {:else}
@@ -147,6 +153,8 @@ const _sortedMessages = $derived(
               onkeydown={(event) => handleMessageKeydown(event, message)}
             >
               <MessageDetail
+            {formatLocale}
+            {timeZone}
                 {message}
                 onreply={onreply}
               />
@@ -154,6 +162,8 @@ const _sortedMessages = $derived(
           {:else}
             <div>
               <MessageDetail
+            {formatLocale}
+            {timeZone}
                 {message}
                 onreply={onreply}
               />
@@ -183,7 +193,7 @@ const _sortedMessages = $derived(
   .smrt-thread-view__connector {
     width: 2px;
     height: 1rem;
-    margin-left: 1.5rem;
+    margin-inline-start: 1.5rem;
   }
   .smrt-thread-view__content {
     position: relative;
@@ -198,7 +208,7 @@ const _sortedMessages = $derived(
   .smrt-thread-view__content :global(.collapse-btn) {
     position: absolute;
     top: 0.75rem;
-    right: 0.75rem;
+    inset-inline-end: 0.75rem;
     z-index: 1;
     padding: 0.25rem;
   }
@@ -251,7 +261,7 @@ const _sortedMessages = $derived(
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-medium, 0.5rem);
     background: var(--smrt-color-surface-variant);
-    text-align: left;
+    text-align: start;
     color: inherit;
     font: inherit;
   }

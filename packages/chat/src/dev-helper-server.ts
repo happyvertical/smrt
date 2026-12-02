@@ -111,6 +111,14 @@ export async function openDevHelperService(
           label: entry.name
             ? `${entry.name} (${new Date(entry.savedAt).toLocaleDateString('en-CA')}, ${saved.length - index})`
             : `Saved photo helper ${saved.length - index}`,
+          labelKey: entry.name
+            ? 'chat.helper.saved_photo_named'
+            : 'chat.helper.saved_photo_number',
+          labelVariables: {
+            name: entry.name ?? '',
+            count: saved.length - index,
+          },
+          labelDate: entry.savedAt,
           styleId: 'photo-cutout',
           source: 'saved' as const,
           assetId: entry.assetId,

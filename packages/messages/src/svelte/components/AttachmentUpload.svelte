@@ -14,11 +14,13 @@ export interface Props {
 </script>
 
 <script lang="ts">
+import { L } from '../strings.js';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
   import { Button } from '@happyvertical/smrt-ui/ui';
   import { M } from '../i18n.js';
 
-  const { t } = useI18n();
+  const i18n = useI18n();
+const { t } = i18n;
 
   let {
     attachments = [],
@@ -52,8 +54,8 @@ export interface Props {
 
   function formatSize(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024 * 1024) return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+    return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
   }
 </script>
 
@@ -67,7 +69,7 @@ export interface Props {
           <Button
             variant="ghost"
             size="sm"
-            class="remove"
+            class="remove" aria-label={t(L['messages.attachment_upload.remove'], { name: attachment.filename })}
             onclick={() => onremove?.(i)}
           >×</Button>
         </div>

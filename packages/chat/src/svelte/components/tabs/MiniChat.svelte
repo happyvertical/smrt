@@ -5,15 +5,21 @@
  * No thread panel, no reactions. Just messages and a send box.
  */
 import { Form, Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
+import { L } from '../../strings.js';
 import type { ChatMessageData } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Messages to display */
   messages: ChatMessageData[];
   /** Current user's profile ID */
@@ -24,7 +30,14 @@ export interface Props {
   maxHeight?: number;
 }
 
-const { messages, currentProfileId, onsend, maxHeight = 360 }: Props = $props();
+const {
+  formatLocale,
+  timeZone,
+  messages,
+  currentProfileId,
+  onsend,
+  maxHeight = 360,
+}: Props = $props();
 
 let inputValue = $state('');
 let messageContainer: HTMLDivElement | undefined = $state();
@@ -46,7 +59,16 @@ function handleKeydown(event: KeyboardEvent) {
 
 function formatTime(date: string | Date): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+    },
+  });
 }
 
 $effect(() => {

@@ -4,7 +4,10 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'chat-layout': {
     id: 'chat-layout',
     label: 'Chat Layout',
+    labelKey: 'chat.metadata.chat_layout',
     description: 'Discord/Slack-style chat layout with sidebar',
+    descriptionKey:
+      'chat.metadata.discord_slack_style_chat_layout_with_sidebar',
     icon: 'message-square',
     category: 'display',
     order: 1,
@@ -13,7 +16,9 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'room-list': {
     id: 'room-list',
     label: 'Room List',
+    labelKey: 'chat.metadata.room_list',
     description: 'Sidebar room navigation with unread badges',
+    descriptionKey: 'chat.metadata.sidebar_room_navigation_with_unread_badges',
     icon: 'list',
     category: 'list',
     order: 2,
@@ -22,7 +27,9 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'message-list': {
     id: 'message-list',
     label: 'Message List',
+    labelKey: 'chat.metadata.message_list',
     description: 'Scrollable chat message feed',
+    descriptionKey: 'chat.metadata.scrollable_chat_message_feed',
     icon: 'message-circle',
     category: 'list',
     order: 3,
@@ -31,7 +38,9 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'message-input': {
     id: 'message-input',
     label: 'Message Input',
+    labelKey: 'chat.metadata.message_input',
     description: 'Chat message input with attachments',
+    descriptionKey: 'chat.metadata.chat_message_input_with_attachments',
     icon: 'edit-2',
     category: 'form',
     order: 4,
@@ -40,7 +49,9 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'chat-tabs': {
     id: 'chat-tabs',
     label: 'Chat Tabs',
+    labelKey: 'chat.metadata.chat_tabs',
     description: 'Facebook-style expandable chat tabs',
+    descriptionKey: 'chat.metadata.facebook_style_expandable_chat_tabs',
     icon: 'columns',
     category: 'display',
     order: 5,
@@ -49,7 +60,9 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'agent-chat': {
     id: 'agent-chat',
     label: 'Agent Chat',
+    labelKey: 'chat.metadata.agent_chat',
     description: 'Full agent conversation interface',
+    descriptionKey: 'chat.metadata.full_agent_conversation_interface',
     icon: 'bot',
     category: 'display',
     order: 6,
@@ -58,7 +71,9 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
   'thread-panel': {
     id: 'thread-panel',
     label: 'Thread Panel',
+    labelKey: 'chat.metadata.thread_panel',
     description: 'Threaded conversation side panel',
+    descriptionKey: 'chat.metadata.threaded_conversation_side_panel',
     icon: 'git-branch',
     category: 'display',
     order: 7,
@@ -69,7 +84,10 @@ export const CHAT_UI_SLOTS: Record<string, ModuleUISlot> = {
 export const CHAT_MODULE_META: SmrtModuleMeta = {
   name: '@happyvertical/smrt-chat',
   displayName: 'Chat',
+  displayNameKey: 'chat.metadata.chat',
   description: 'Real-time chat rooms, DMs, threads, and agent conversations',
+  descriptionKey:
+    'chat.metadata.real_time_chat_rooms_dms_threads_and_agent_conversations',
   uiSlots: CHAT_UI_SLOTS,
   models: [
     'ChatRoom',
