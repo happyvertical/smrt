@@ -14,19 +14,24 @@ const packageBaseMessageCatalog = assembleApplicationCatalog(
 );
 
 /** Pure qualified presentation defaults join the owning inventory once. */
-export const messageCatalog = {
-  packageName: packageBaseMessageCatalog.packageName,
-  messages: [
-    ...packageBaseMessageCatalog.messages,
-    ...Object.entries(packageEnglishMessages).map(([key, template]) => ({
-      key,
-      locale: 'en',
-      template,
-    })),
-    ...Object.entries(packageSpanishMessages).map(([key, template]) => ({
-      key,
-      locale: 'es',
-      template,
-    })),
+export const messageCatalog = assembleApplicationCatalog(
+  [
+    {
+      packageName: packageBaseMessageCatalog.packageName,
+      messages: [
+        ...packageBaseMessageCatalog.messages,
+        ...Object.entries(packageEnglishMessages).map(([key, template]) => ({
+          key,
+          locale: 'en',
+          template,
+        })),
+        ...Object.entries(packageSpanishMessages).map(([key, template]) => ({
+          key,
+          locale: 'es',
+          template,
+        })),
+      ],
+    },
   ],
-};
+  packageBaseMessageCatalog.packageName,
+);
