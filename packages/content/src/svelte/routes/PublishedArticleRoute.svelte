@@ -1,8 +1,18 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+const { t } = useI18n();
+
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import ContentBodyRenderer from '../components/ContentBodyRenderer.svelte';
 import ContentTransparencyReport from '../components/ContentTransparencyReport.svelte';
 import { M } from '../i18n.routes.js';
+import { useI18n } from '../i18n-context.js';
 import {
   CONTENT_ROUTE_IDS,
   getContentRouteDefaultPath,
@@ -21,17 +31,21 @@ interface PublishedArticleRouteProps {
 let {
   data,
   backHref = getContentRouteDefaultPath(CONTENT_ROUTE_IDS.workspace),
-  backLabel = 'Back to content workspace',
+  backLabel: backLabelProp,
 }: PublishedArticleRouteProps = $props();
 
-const { t } = useI18n();
+const backLabel = $derived(
+  backLabelProp ?? uiText(L['content.published_article_route.dynamic_1']),
+);
 
 function formatTimestamp(value: string | null | undefined) {
   if (!value) {
-    return 'Unscheduled';
+    return uiText(L['content.published_article_route.dynamic_2']);
   }
 
-  return new Date(value).toLocaleString();
+  return localeStore.date(value, {
+    timeZone: 'UTC',
+  });
 }
 </script>
 

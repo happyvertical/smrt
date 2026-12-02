@@ -1,4 +1,12 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+
+import { useI18n as useUIText } from '../i18n-context.js';
+import { fieldPolicyInterfaceError } from '../interface-text.js';
+
+const localeStore = useUIText();
+const { t: uiText } = localeStore;
+
 /** Accessible, host-transport-neutral review queue for pending suggestions. */
 import { Button } from '@happyvertical/smrt-ui/ui';
 import {
@@ -22,9 +30,13 @@ export interface FieldPolicySuggestionQueueProps {
 let {
   adapter,
   objectRefs,
-  heading = 'Pending field suggestions',
+  heading: headingProp,
   onchanged,
 }: FieldPolicySuggestionQueueProps = $props();
+
+const heading = $derived(
+  headingProp ?? uiText(L['fields.field_policy_suggestion_queue.dynamic_1']),
+);
 
 let suggestions = $state<FieldPolicySuggestion[]>([]);
 let total = $state(0);
@@ -52,8 +64,8 @@ async function load(): Promise<void> {
     total = 0;
     error =
       cause instanceof Error
-        ? cause.message
-        : 'Unable to load pending field suggestions.';
+        ? fieldPolicyInterfaceError(cause.message)
+        : L['fields.field_policy_suggestion_queue.dynamic_2'];
   } finally {
     if (token === generation) loading = false;
   }
@@ -77,8 +89,8 @@ async function decide(
   } catch (cause) {
     error =
       cause instanceof Error
-        ? cause.message
-        : 'Unable to update this field suggestion.';
+        ? fieldPolicyInterfaceError(cause.message)
+        : L['fields.field_policy_suggestion_queue.dynamic_3'];
   } finally {
     busyId = null;
   }
@@ -92,22 +104,22 @@ $effect(() => {
 
 function description(suggestion: FieldPolicySuggestion): string {
   return suggestion.kind === 'promote'
-    ? `Promote ${suggestion.fieldName} to the basic form.`
-    : `Set an organization default for ${suggestion.fieldName}.`;
+    ? uiText(L['fields.policy.promote'], { field: suggestion.fieldName })
+    : uiText(L['fields.policy.default'], { field: suggestion.fieldName });
 }
 </script>
 
 <section class="smrt-field-policy-suggestion-queue__root" aria-label={heading} data-smrt-component="FieldPolicySuggestionQueue">
   <header data-smrt-part="header">
     <h2>{heading}</h2>
-    {#if !loading}<span class="smrt-field-policy-suggestion-queue__count" data-smrt-part="count">{total}</span>{/if}
+    {#if !loading}<span class="smrt-field-policy-suggestion-queue__count" data-smrt-part="count">{localeStore.number(total)}</span>{/if}
   </header>
   {#if loading}
-    <p role="status" aria-live="polite">Loading pending suggestions…</p>
+    <p role="status" aria-live="polite">{uiText(L["fields.field_policy_suggestion_queue.copy_1"])}</p>
   {:else if error}
-    <p role="alert">{error}</p>
+    <p role="alert">{uiText(error)}</p>
   {:else if suggestions.length === 0}
-    <p>No pending field suggestions.</p>
+    <p>{uiText(L["fields.field_policy_suggestion_queue.copy_2"])}</p>
   {:else}
     <ul data-smrt-part="list">
       {#each suggestions as suggestion (suggestion.id)}
@@ -115,10 +127,10 @@ function description(suggestion: FieldPolicySuggestion): string {
           <article>
             <h3>{suggestion.objectRef} · {suggestion.fieldName}</h3>
             <p>{description(suggestion)}</p>
-            <p>{fieldPolicySuggestionEvidence(suggestion)}</p>
+            <p>{fieldPolicySuggestionEvidence(suggestion, uiText, localeStore.locale)}</p>
             <div class="smrt-field-policy-suggestion-queue__actions" data-smrt-part="actions">
-              <Button type="button" disabled={busyId !== null} onclick={() => decide(suggestion, 'approve')}>Approve</Button>
-              <Button type="button" variant="ghost" disabled={busyId !== null} onclick={() => decide(suggestion, 'dismiss')}>Dismiss</Button>
+              <Button type="button" disabled={busyId !== null} onclick={() => decide(suggestion, 'approve')}>{uiText(L["fields.field_policy_suggestion_queue.copy_3"])}</Button>
+              <Button type="button" variant="ghost" disabled={busyId !== null} onclick={() => decide(suggestion, 'dismiss')}>{uiText(L["fields.field_policy_suggestion_queue.copy_4"])}</Button>
             </div>
           </article>
         </li>

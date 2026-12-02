@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 /**
  * ContentAgentChat
  * Renders an AI chat interface alongside a specific piece of content,
@@ -12,7 +17,6 @@ import type {
 } from '@happyvertical/smrt-chat/svelte';
 import { AgentChat } from '@happyvertical/smrt-chat/svelte';
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   ContentEditorAssistantContext,
@@ -24,6 +28,7 @@ import {
 } from '../../content-editor-assistant';
 import { joinApiUrl } from '../api';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 
 const AI_MODELS = [
   { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
@@ -82,6 +87,7 @@ let loadingSession = $state(true);
 let loadingMessages = $state(false);
 let sendingMessage = $state(false);
 let error = $state<string | null>(null);
+let threadFailureStatus = $state<number | null>(null);
 
 // New Topic State
 let isCreatingTopic = $state(false);
@@ -138,7 +144,7 @@ $effect(() => {
     messages = [];
     loadingSession = false;
     allowedModelIds = [];
-    error = 'Save this draft first to start editorial chat.';
+    error = L['content.content_agent_chat.dynamic_1'];
     return;
   }
 
@@ -175,8 +181,7 @@ interface RawAgentMessage extends Partial<ChatMessageData> {
 function normalizeMessage(msg: RawAgentMessage): ChatMessageData {
   return {
     ...msg,
-    senderName:
-      msg.senderName || (msg.role === 'user' ? 'You' : 'AI Assistant'),
+    senderName: msg.senderName || '',
     senderAvatarUrl: msg.senderAvatarUrl || '',
     reactions: msg.reactions || [],
     attachments: msg.attachments
@@ -270,12 +275,12 @@ async function loadSession() {
     const res = await fetch(
       joinApiUrl(apiBaseUrl, `/contents/${resolvedContentId}/chat`),
     );
-    if (!res.ok) throw new Error('Failed to load chat session.');
+    if (!res.ok) throw new Error(L['content.content_agent_chat.dynamic_4']);
     const data = await res.json();
 
     if (!data.session) {
       // Chat tables not yet provisioned — show a friendly message
-      error = data.notice || 'Chat is not yet available for this content.';
+      error = data.notice || L['content.content_agent_chat.dynamic_5'];
       return;
     }
 
@@ -287,7 +292,6 @@ async function loadSession() {
       }
     }
     data.session.allowedTools = data.session.allowedTools || [];
-    data.session.agentName = data.session.agentName || 'AI Assistant';
 
     session = data.session;
     sessionProfileId = data.session?.participantProfileId || '';
@@ -298,7 +302,7 @@ async function loadSession() {
     if (threads.length > 0) {
       await loadThread(threads[0].id);
     } else {
-      newTopicTitle = 'General';
+      newTopicTitle = 'General'; // Canonical persisted thread title, not UI chrome.
       await createNewTopic();
     }
   } catch (err) {
@@ -327,8 +331,10 @@ async function loadThread(threadId: string) {
       ),
     );
 
-    if (!res.ok)
-      throw new Error(`Failed to load thread messages. Status: ${res.status}`);
+    if (!res.ok) {
+      threadFailureStatus = res.status;
+      throw new Error(L['content.interface.thread_failure']);
+    }
 
     const data = await res.json();
 
@@ -363,7 +369,7 @@ async function createNewTopic() {
       },
     );
 
-    if (!res.ok) throw new Error('Failed to create topic.');
+    if (!res.ok) throw new Error(L['content.content_agent_chat.dynamic_8']);
     const data = await res.json();
 
     threads = [data.thread, ...threads];
@@ -410,7 +416,7 @@ async function handleSendMessage(content: string) {
       },
     );
 
-    if (!res.ok) throw new Error('Failed to send message.');
+    if (!res.ok) throw new Error(L['content.content_agent_chat.dynamic_9']);
     const data = await res.json();
 
     messages = messages.filter((m) => m.id !== tempId);
@@ -442,7 +448,7 @@ async function handleSendMessage(content: string) {
     }
   } catch (err) {
     messages = messages.filter((m) => m.id !== tempId);
-    error = 'Failed to send message.';
+    error = L['content.content_agent_chat.dynamic_10'];
   } finally {
     sendingMessage = false;
   }
@@ -454,9 +460,9 @@ async function handleSendMessage(content: string) {
     <div class="smrt-content-agent-chat__loading-state" data-smrt-part="status">{t(M['content.content_agent_chat.loading_ai_assistant'])}</div>
   {:else if error && !session}
     <div class="smrt-content-agent-chat__error-state" data-smrt-part="error">
-      <p>{error}</p>
+      <p>{uiText(error, {status: threadFailureStatus})}</p>
       {#if canRetrySessionLoad}
-        <Button variant="primary" type="button" onclick={loadSession}>Retry</Button>
+        <Button variant="primary" type="button" onclick={loadSession}>{uiText(L["content.content_agent_chat.copy_1"])}</Button>
       {/if}
     </div>
   {:else if session}
@@ -479,8 +485,8 @@ async function handleSendMessage(content: string) {
             <div class="smrt-content-agent-chat__loading-state" data-smrt-part="status">{t(M['content.content_agent_chat.loading_participant'])}</div>
           {:else}
           <AgentChat 
-            session={session} 
-            messages={messages} 
+            session={{ ...session, agentName: session.agentName || uiText(L['content.content_agent_chat.dynamic_6']) }}
+            messages={messages.map((message) => ({ ...message, senderName: message.senderName || uiText(L[message.role === 'user' ? 'content.content_agent_chat.dynamic_2' : 'content.content_agent_chat.dynamic_3']) }))}
             currentProfileId={resolvedCurrentProfileId}
             loading={sendingMessage}
             onsend={handleSendMessage}
@@ -502,7 +508,7 @@ async function handleSendMessage(content: string) {
             onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') { createNewTopic(); showNewTopicInput = false; } }}
           />
           <Button variant="ghost" size="sm" type="button" class="topic-action-btn" onclick={() => { createNewTopic(); showNewTopicInput = false; }} disabled={isCreatingTopic}>
-            {isCreatingTopic ? '...' : 'Create'}
+            {isCreatingTopic ? '...' : uiText(L["content.content_agent_chat.dynamic_11"])}
           </Button>
           <Button variant="ghost" size="sm" type="button" class="topic-action-btn topic-cancel-btn" onclick={() => { showNewTopicInput = false; }} aria-label={t(M['content.content_agent_chat.cancel'])} title={t(M['content.content_agent_chat.cancel'])}>✕</Button>
         </div>

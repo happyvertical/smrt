@@ -1,7 +1,20 @@
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceMessage,
+  contentTokenText,
+  renderContentInterfaceMessage,
+} from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
 import { Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import {
   type ContentCorrectionData,
@@ -21,6 +34,7 @@ import {
 } from '../../mock-smrt-client';
 import { normalizeApiBaseUrl } from '../api';
 import { M } from '../i18n.governance.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -86,7 +100,7 @@ let {
   selectedFacts = [],
   defaultRelationship = 'supports',
   reviewProfileKey = 'publication',
-  customReviewLabel = 'Custom Review',
+  customReviewLabel: customReviewLabelProp,
   customReviewInstructions = '',
   customReviewPolicyKey = 'custom',
   showFactCatalog = false,
@@ -95,6 +109,11 @@ let {
   onFactAuditChange = undefined,
   hiddenSections = [],
 }: Props = $props();
+
+const customReviewLabel = $derived(
+  customReviewLabelProp ??
+    uiText(L['content.content_governance_panel.dynamic_2']),
+);
 
 const client = $derived(createClient(normalizeApiBaseUrl(apiBaseUrl)));
 
@@ -129,7 +148,7 @@ let selectedClaimIds = $state<string[]>([]);
 
 let catalogError = $state<string | null>(null);
 let workflowError = $state<string | null>(null);
-let workflowNotice = $state<string | null>(null);
+let workflowNotice = $state<string | ContentInterfaceMessage | null>(null);
 let pendingRestoreVersion = $state<number | null>(null);
 let catalogLoaded = $state(false);
 let loadedContentId = $state<string | null>(null);
@@ -354,30 +373,30 @@ function getRequirementStateLabel(requirement: {
   latestStatus: string | null;
 }) {
   if (requirement.satisfied) {
-    return 'Satisfied';
+    return uiText(L['content.content_governance_panel.dynamic_3']);
   }
 
   if (requirement.stale) {
-    return 'Stale';
+    return uiText(L['content.content_governance_panel.dynamic_4']);
   }
 
   if (requirement.missing) {
-    return 'Missing';
+    return uiText(L['content.content_governance_panel.dynamic_5']);
   }
 
   if (requirement.latestStatus === 'failed') {
-    return 'Failed';
+    return uiText(L['content.content_governance_panel.dynamic_6']);
   }
 
   if (requirement.latestStatus === 'flagged') {
-    return 'Flagged';
+    return uiText(L['content.content_governance_panel.dynamic_7']);
   }
 
   if (requirement.latestStatus === 'waived') {
-    return 'Waived';
+    return uiText(L['content.content_governance_panel.dynamic_8']);
   }
 
-  return 'Pending';
+  return uiText(L['content.content_governance_panel.dynamic_9']);
 }
 
 function getRequirementStateTone(requirement: {
@@ -404,11 +423,11 @@ function getRequirementStateCopy(requirement: {
   latestSummary: string | null;
 }) {
   if (requirement.missing) {
-    return 'No review run yet.';
+    return uiText(L['content.content_governance_panel.dynamic_10']);
   }
 
   if (requirement.stale) {
-    return 'This review is stale because the content or linked evidence changed. Rerun required.';
+    return uiText(L['content.content_governance_panel.dynamic_11']);
   }
 
   if (requirement.latestSummary) {
@@ -416,10 +435,12 @@ function getRequirementStateCopy(requirement: {
   }
 
   if (requirement.latestStatus) {
-    return `Latest status: ${requirement.latestStatus}.`;
+    return uiText(L['content.interface.latest_status'], {
+      status: requirement.latestStatus,
+    });
   }
 
-  return 'Review pending.';
+  return uiText(L['content.content_governance_panel.dynamic_12']);
 }
 
 function getReviewTone(review: ContentReviewData) {
@@ -450,7 +471,11 @@ function getTransparencyReferenceLabel(reference: {
   title?: string | null;
   url?: string | null;
 }) {
-  return reference.title || reference.url || 'Untitled reference';
+  return (
+    reference.title ||
+    reference.url ||
+    uiText(L['content.content_governance_panel.dynamic_13'])
+  );
 }
 
 function isNonActionableFactAuditWarning(warning: string) {
@@ -534,8 +559,16 @@ function getReviewActions(
   const requirements = profile?.requirements ?? [];
   if (requirements.length === 0) {
     return [
-      createReviewAction('facts', 'facts', 'Facts Review'),
-      createReviewAction('safety', 'safety', 'Safety Review'),
+      createReviewAction(
+        'facts',
+        'facts',
+        uiText(L['content.content_governance_panel.dynamic_14']),
+      ),
+      createReviewAction(
+        'safety',
+        'safety',
+        uiText(L['content.content_governance_panel.dynamic_15']),
+      ),
     ];
   }
 
@@ -588,7 +621,8 @@ async function searchFacts(query = factQuery, page = 1) {
     catalogFacts = [];
     catalogHasNextPage = false;
     catalogError =
-      (err instanceof Error ? err.message : '') || 'Failed to browse facts';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_governance_panel.dynamic_16'];
   } finally {
     catalogLoading = false;
   }
@@ -637,10 +671,11 @@ async function syncFactsIfSaved(nextFacts: FactData[]) {
     });
     updateSelectedFacts(response.data.facts || nextFacts);
     await Promise.all([refreshGovernanceState(), refreshTransparency()]);
-    workflowNotice = 'Saved fact associations.';
+    workflowNotice = L['content.content_governance_panel.dynamic_17'];
   } catch (err) {
     workflowError =
-      (err instanceof Error ? err.message : '') || 'Failed to sync facts';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_governance_panel.dynamic_18'];
   } finally {
     syncingFacts = false;
   }
@@ -658,14 +693,17 @@ async function repairFactAudit() {
   try {
     const response = await client.contents.repairFactAudit(savedContentId);
     factAudit = response.data;
-    workflowNotice = `Fact audit repaired: ${response.data.counts.total} claim(s) checked.`;
+    workflowNotice = contentInterfaceMessage(
+      L['content.interface.audit_repaired'],
+      { count: response.data.counts.total },
+    );
     onFactAuditChange?.(response.data);
     const factsResponse = await client.contents.getFacts(savedContentId);
     updateSelectedFacts(factsResponse.data.facts || []);
   } catch (err) {
     workflowError =
       (err instanceof Error ? err.message : '') ||
-      'Failed to repair fact audit';
+      L['content.content_governance_panel.dynamic_19'];
   } finally {
     factAuditBusy = false;
   }
@@ -685,13 +723,16 @@ async function recheckFactClaims(claimIds: string[]) {
       claimFactIds: claimIds,
     });
     factAudit = response.data;
-    workflowNotice = `Rechecked ${claimIds.length} claim${claimIds.length === 1 ? '' : 's'} against current evidence.`;
+    workflowNotice = contentInterfaceMessage(
+      L['content.interface.claims_rechecked'],
+      { count: claimIds.length },
+    );
     selectedClaimIds = selectedClaimIds.filter((id) => !claimIds.includes(id));
     onFactAuditChange?.(response.data);
   } catch (err) {
     workflowError =
       (err instanceof Error ? err.message : '') ||
-      'Failed to recheck claim support';
+      L['content.content_governance_panel.dynamic_20'];
   } finally {
     factAuditBusy = false;
   }
@@ -760,7 +801,7 @@ async function loadDraftGovernance() {
     onGovernanceStateChange?.(null);
     workflowError =
       (err instanceof Error ? err.message : '') ||
-      'Failed to resolve content governance';
+      L['content.content_governance_panel.dynamic_21'];
   } finally {
     workflowLoading = false;
   }
@@ -822,7 +863,7 @@ async function loadSavedWorkflow() {
   } catch (err) {
     workflowError =
       (err instanceof Error ? err.message : '') ||
-      'Failed to load governance workflow state';
+      L['content.content_governance_panel.dynamic_22'];
   } finally {
     workflowLoading = false;
   }
@@ -875,12 +916,15 @@ async function runReview(action: ReviewAction) {
     const response = await client.contents.runReview(savedContentId, payload);
     reviews = [response.data, ...reviews];
     await Promise.all([refreshGovernanceState(), refreshTransparency()]);
-    workflowNotice = `${action.label} completed.`;
+    workflowNotice = contentInterfaceMessage(
+      L['content.interface.action_completed'],
+      { action: action.label },
+    );
     await refreshVersions();
   } catch (err) {
     workflowError =
       (err instanceof Error ? err.message : '') ||
-      'Failed to run content review';
+      L['content.content_governance_panel.dynamic_23'];
   } finally {
     reviewBusy = null;
   }
@@ -909,11 +953,12 @@ async function issueCorrection() {
     correctionPublicNote = '';
     publishCorrection = true;
 
-    workflowNotice = 'Correction issued.';
+    workflowNotice = L['content.content_governance_panel.dynamic_24'];
     await loadSavedWorkflow();
   } catch (err) {
     workflowError =
-      (err instanceof Error ? err.message : '') || 'Failed to issue correction';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_governance_panel.dynamic_25'];
   } finally {
     correctionBusy = false;
   }
@@ -933,12 +978,12 @@ async function createSnapshot() {
       kind: 'manual',
       summary: 'Manual editorial snapshot',
     });
-    workflowNotice = 'Snapshot created.';
+    workflowNotice = L['content.content_governance_panel.dynamic_27'];
     await Promise.all([refreshVersions(), refreshTransparency()]);
   } catch (err) {
     workflowError =
       (err instanceof Error ? err.message : '') ||
-      'Failed to create version snapshot';
+      L['content.content_governance_panel.dynamic_28'];
   } finally {
     versionBusy = false;
   }
@@ -977,11 +1022,15 @@ async function restoreVersion(versionNumber: number) {
       savedContentId,
       versionNumber,
     );
-    workflowNotice = `Restored version ${versionNumber}.`;
+    workflowNotice = contentInterfaceMessage(
+      L['content.interface.version_restored'],
+      { version: versionNumber },
+    );
     await loadSavedWorkflow();
   } catch (err) {
     workflowError =
-      (err instanceof Error ? err.message : '') || 'Failed to restore version';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_governance_panel.dynamic_29'];
   } finally {
     versionBusy = false;
   }
@@ -1041,18 +1090,23 @@ async function refreshGovernanceState() {
 
 function formatPercent(value: number | null | undefined) {
   if (value === null || value === undefined || Number.isNaN(value)) {
-    return 'n/a';
+    return uiText(L['content.interface.not_available']);
   }
 
-  return `${Math.round(value * 100)}%`;
+  return localeStore.number(value, {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  });
 }
 
 function formatTimestamp(value: string | null | undefined) {
   if (!value) {
-    return 'Not published';
+    return uiText(L['content.content_governance_panel.dynamic_30']);
   }
 
-  return new Date(value).toLocaleString();
+  return localeStore.date(value, {
+    timeZone: 'UTC',
+  });
 }
 
 function canRunCustomReview() {
@@ -1063,7 +1117,9 @@ function getCorrectionProvenanceCopy(correction: ContentCorrectionData) {
   const metadata = correction.metadata || {};
 
   if (metadata.draftVersionNumber) {
-    return `Auto-created draft v${metadata.draftVersionNumber} for editorial follow-up.`;
+    return uiText(L['content.interface.draft_created'], {
+      version: metadata.draftVersionNumber,
+    });
   }
 
   return null;
@@ -1073,15 +1129,19 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
   const metadata = version.metadata || {};
 
   if (metadata.sourceCorrectionVersionNumber) {
-    return `Generated from correction version v${metadata.sourceCorrectionVersionNumber}.`;
+    return uiText(L['content.interface.from_correction'], {
+      version: metadata.sourceCorrectionVersionNumber,
+    });
   }
 
   if (metadata.policyKey) {
-    return `Created from the ${metadata.policyKey} review flow.`;
+    return uiText(L['content.interface.from_review'], {
+      policy: metadata.policyKey,
+    });
   }
 
   if (version.kind === 'publication') {
-    return 'Frozen public transparency snapshot.';
+    return uiText(L['content.content_governance_panel.dynamic_31']);
   }
 
   return null;
@@ -1089,13 +1149,13 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
 </script>
 
 <div class="smrt-content-governance-panel__root" data-smrt-component="ContentGovernancePanel">
-  {#if isSectionVisible('factAudit')}
+  {#if isSectionVisible("factAudit")}
     <details class="smrt-content-governance-panel__drawer" data-smrt-part="panel" open={(factAudit?.counts.total ?? 0) > 0}>
     <summary class="smrt-content-governance-panel__drawer-header" data-smrt-part="trigger">
       <div style="display: flex; align-items: center; gap: 0.5rem;">
         {t(M['content.governance_panel.article_claim_audit'])}
         {#if factAuditBusy}
-          <span class="smrt-content-governance-panel__section-status" data-smrt-part="status" style="font-size: 0.875rem; font-weight: 400; color: var(--smrt-color-outline);">Repairing...</span>
+          <span class="smrt-content-governance-panel__section-status" data-smrt-part="status" style="font-size: 0.875rem; font-weight: 400; color: var(--smrt-color-outline);">{uiText(L["content.content_governance_panel.copy_1"])}</span>
         {/if}
       </div>
       <svg class="smrt-content-governance-panel__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -1107,10 +1167,10 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
         <div class="smrt-content-governance-panel__claim-audit-toolbar" data-smrt-part="actions">
           <div class="smrt-content-governance-panel__claim-audit-counts" data-smrt-part="meta">
             <span><strong>{factAudit?.counts.total ?? 0}</strong> {t(M['content.governance_panel.article_claims'])}</span>
-            <span><strong>{factAudit?.counts.supported ?? 0}</strong> supported</span>
-            <span><strong>{factAudit?.counts.unsupported ?? 0}</strong> unsupported</span>
-            <span><strong>{factAudit?.counts.contradicted ?? 0}</strong> contradicted</span>
-            <span><strong>{factAudit?.counts.needs_review ?? 0}</strong> review</span>
+            <span><strong>{factAudit?.counts.supported ?? 0}</strong> {uiText(L["content.content_governance_panel.copy_2"])}</span>
+            <span><strong>{factAudit?.counts.unsupported ?? 0}</strong> {uiText(L["content.content_governance_panel.copy_3"])}</span>
+            <span><strong>{factAudit?.counts.contradicted ?? 0}</strong> {uiText(L["content.content_governance_panel.copy_4"])}</span>
+            <span><strong>{factAudit?.counts.needs_review ?? 0}</strong> {uiText(L["content.content_governance_panel.copy_5"])}</span>
           </div>
           <Button
             variant="secondary"
@@ -1118,7 +1178,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             disabled={factAuditBusy || selectedClaimCount === 0}
             onclick={() => void recheckSelectedClaims()}
           >
-            {factAuditBusy ? 'Checking...' : `Recheck selected (${selectedClaimCount})`}
+            {factAuditBusy ? uiText(L["content.content_governance_panel.dynamic_33"]) : uiText(L["content.interface.recheck_selected"], { count: selectedClaimCount })}
           </Button>
           <Button
             variant="secondary"
@@ -1126,7 +1186,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             disabled={factAuditBusy}
             onclick={() => void repairFactAudit()}
           >
-            {factAuditBusy ? 'Repairing...' : 'Repair audit'}
+            {factAuditBusy ? uiText(L["content.content_governance_panel.dynamic_34"]) : uiText(L["content.content_governance_panel.dynamic_35"])}
           </Button>
         </div>
         <p class="smrt-content-governance-panel__claim-audit-help" data-smrt-part="description">
@@ -1147,10 +1207,10 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
           </p>
         {:else}
           {#each [
-            ['contradicted', 'Contradicted'],
-            ['unsupported', 'Unsupported'],
-            ['needs_review', 'Needs review'],
-            ['supported', 'Supported']
+            ['contradicted', uiText(L["content.content_governance_panel.dynamic_36"])],
+            ['unsupported', uiText(L["content.content_governance_panel.dynamic_37"])],
+            ['needs_review', uiText(L["content.content_governance_panel.dynamic_38"])],
+            ['supported', uiText(L["content.content_governance_panel.dynamic_39"])]
           ] as group}
             {@const groupKey = group[0] as keyof typeof factAuditGroups}
             {@const groupClaims = factAuditGroups[groupKey]}
@@ -1170,7 +1230,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                         />
                       </label>
                       <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${claim.supportStatus === 'supported' ? 'passed' : claim.supportStatus === 'contradicted' ? 'failed' : 'flagged'}`} data-smrt-part="badge">
-                        {claim.supportStatus.replace('_', ' ')}
+                        {contentTokenText(claim.supportStatus.replace('_', ' '), uiText)}
                       </span>
                       <strong>{claim.fact.textRefined || claim.claimQuote || claim.id}</strong>
                     </summary>
@@ -1210,7 +1270,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                               <strong>{t(M['content.governance_panel.source_claim_label'])} {matched.fact.textRefined || matched.fact.textRaw || matched.fact.id}</strong>
                               {#each matched.evidence ?? [] as evidence (evidence.id ?? evidence.evidenceKey)}
                                 <span>
-                                  {evidence.sourceTitle || 'Source'}
+                                  {evidence.sourceTitle || uiText(L["content.content_governance_panel.dynamic_40"])}
                                   {#if evidence.locator}
                                     · {evidence.locator}
                                   {/if}
@@ -1265,7 +1325,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                     <div class="smrt-content-governance-panel__fact-chip-body" data-smrt-part="body">
                       <strong>{fact.textRefined}</strong>
                       <span>
-                        {fact.status} · confidence {formatPercent(fact.confidence)}
+                        {contentTokenText(fact.status, uiText)} {uiText(L["content.content_governance_panel.copy_6"])} {formatPercent(fact.confidence)}
                       </span>
                     </div>
                     <Button
@@ -1275,7 +1335,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                       class="fact-chip__remove"
                       onclick={() => fact.id && removeFact(fact.id)}
                     >
-                      Remove
+                      {uiText(L["content.content_governance_panel.copy_7"])}
                     </Button>
                   </div>
                 {/each}
@@ -1291,12 +1351,12 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                 placeholder={t(M['content.governance_panel.search_fact_catalog'])}
               />
               <Button variant="primary" type="button" onclick={searchFactsFirstPage}>
-                Search
+                {uiText(L["content.content_governance_panel.copy_8"])}
               </Button>
             </div>
 
             {#if catalogError}
-              <p class="smrt-content-governance-panel__workflow-error" data-smrt-part="error" role="alert" aria-live="assertive">{catalogError}</p>
+              <p class="smrt-content-governance-panel__workflow-error" data-smrt-part="error" role="alert" aria-live="assertive">{uiText(catalogError)}</p>
             {/if}
 
             <div class="smrt-content-governance-panel__fact-catalog" data-smrt-part="panel">
@@ -1312,7 +1372,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                       <div class="smrt-content-governance-panel__fact-result-body" data-smrt-part="body">
                         <strong>{fact.textRefined}</strong>
                         <span>
-                          {fact.status} · {fact.domain || 'general'} · confidence {formatPercent(fact.confidence)}
+                          {contentTokenText(fact.status, uiText)} · {fact.domain || 'general'} {uiText(L["content.content_governance_panel.copy_9"])} {formatPercent(fact.confidence)}
                         </span>
                       </div>
                       <Button
@@ -1322,7 +1382,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                         disabled={!fact.id || selectedFactIds.includes(fact.id ?? '')}
                         onclick={() => addFact(fact)}
                       >
-                        {!fact.id || selectedFactIds.includes(fact.id ?? '') ? 'Selected' : 'Add'}
+                        {!fact.id || selectedFactIds.includes(fact.id ?? '') ? uiText(L["content.content_governance_panel.dynamic_41"]) : uiText(L["content.content_governance_panel.dynamic_42"])}
                       </Button>
                     </div>
                   {/each}
@@ -1332,7 +1392,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
               {#if catalogFacts.length > 0 || catalogPage > 1}
                 <div class="smrt-content-governance-panel__fact-pagination" data-smrt-part="nav" aria-label={t(M['content.governance_panel.fact_catalog_pagination'])}>
                   <span>
-                    Page {catalogPage}
+                    {uiText(L["content.content_governance_panel.copy_10"])} {catalogPage}
                     {#if catalogFacts.length > 0}
                       · {factCatalogRangeStart}-{factCatalogRangeEnd}
                     {/if}
@@ -1345,7 +1405,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                       disabled={catalogLoading || catalogPage <= 1}
                       onclick={browsePreviousFacts}
                     >
-                      Previous
+                      {uiText(L["content.content_governance_panel.copy_11"])}
                     </Button>
                     <Button
                       variant="ghost"
@@ -1354,7 +1414,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                       disabled={catalogLoading || !catalogHasNextPage}
                       onclick={browseNextFacts}
                     >
-                      Next
+                      {uiText(L["content.content_governance_panel.copy_12"])}
                     </Button>
                   </div>
                 </div>
@@ -1370,9 +1430,9 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
     <details class="smrt-content-governance-panel__drawer" data-smrt-part="panel">
     <summary class="smrt-content-governance-panel__drawer-header" data-smrt-part="trigger">
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        Review
+        {uiText(L["content.content_governance_panel.copy_13"])}
         {#if workflowLoading}
-          <span class="smrt-content-governance-panel__section-status" data-smrt-part="status" style="font-size: 0.875rem; font-weight: 400; color: var(--smrt-color-outline);">Loading...</span>
+          <span class="smrt-content-governance-panel__section-status" data-smrt-part="status" style="font-size: 0.875rem; font-weight: 400; color: var(--smrt-color-outline);">{uiText(L["content.content_governance_panel.copy_14"])}</span>
         {/if}
       </div>
       <svg class="smrt-content-governance-panel__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -1380,11 +1440,11 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
     <div class="smrt-content-governance-panel__drawer-body" data-smrt-part="body">
 
     {#if workflowError}
-      <p class="smrt-content-governance-panel__workflow-error" data-smrt-part="error" role="alert" aria-live="assertive">{workflowError}</p>
+      <p class="smrt-content-governance-panel__workflow-error" data-smrt-part="error" role="alert" aria-live="assertive">{uiText(workflowError)}</p>
     {/if}
 
     {#if workflowNotice}
-      <p class="smrt-content-governance-panel__workflow-notice" data-smrt-part="status" role="status" aria-live="polite">{workflowNotice}</p>
+      <p class="smrt-content-governance-panel__workflow-notice" data-smrt-part="status" role="status" aria-live="polite">{renderContentInterfaceMessage(workflowNotice, uiText)}</p>
     {/if}
 
     {#if !savedContentId}
@@ -1411,10 +1471,10 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             <strong>{formatProfileLabel(activeReviewProfile.profileKey)}</strong>
             <div class="smrt-content-governance-panel__review-profile-card-badges" data-smrt-part="badge">
               <span class={`smrt-content-governance-panel__pill ${activeReviewProfile.ready ? 'smrt-content-governance-panel__pill--passed' : 'smrt-content-governance-panel__pill--failed'}`} data-smrt-part="badge">
-                {activeReviewProfile.ready ? 'Blocking-ready' : 'Blocking issues'}
+                {activeReviewProfile.ready ? uiText(L["content.content_governance_panel.dynamic_43"]) : uiText(L["content.content_governance_panel.dynamic_44"])}
               </span>
               <span class={`smrt-content-governance-panel__pill ${activeReviewProfile.complete ? 'smrt-content-governance-panel__pill--neutral' : 'smrt-content-governance-panel__pill--flagged'}`} data-smrt-part="badge">
-                {activeReviewProfile.complete ? 'All reviews run' : 'Reviews missing'}
+                {activeReviewProfile.complete ? uiText(L["content.content_governance_panel.dynamic_45"]) : uiText(L["content.content_governance_panel.dynamic_46"])}
               </span>
             </div>
           </div>
@@ -1440,7 +1500,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                   </div>
                   <div class="smrt-content-governance-panel__review-profile-item-meta" data-smrt-part="meta">
                     {#if requirement.blocking}
-                      <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--neutral" data-smrt-part="badge">Blocking</span>
+                      <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--neutral" data-smrt-part="badge">{uiText(L["content.content_governance_panel.copy_15"])}</span>
                     {/if}
                     <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${getRequirementStateTone(requirement)}`} data-smrt-part="badge">
                       {getRequirementStateLabel(requirement)}
@@ -1462,9 +1522,9 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             onclick={() => void runReview(action)}
           >
             {#if reviewBusy === getReviewActionBusyKey(action)}
-              Running {action.label.toLowerCase()}...
+              {uiText(L["content.content_governance_panel.copy_16"])} {action.label.toLowerCase()}...
             {:else}
-              Run {action.label}
+              {uiText(L["content.content_governance_panel.copy_17"])} {action.label}
             {/if}
           </Button>
         {/each}
@@ -1507,9 +1567,9 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             )}
         >
           {#if reviewBusy === (activeCustomPolicy?.key || customReviewPolicyKey)}
-            Running {customReviewButtonLabel.toLowerCase()}...
+            {uiText(L["content.content_governance_panel.copy_18"])} {customReviewButtonLabel.toLowerCase()}...
           {:else}
-            Run {customReviewButtonLabel}
+            {uiText(L["content.content_governance_panel.copy_19"])} {customReviewButtonLabel}
           {/if}
         </Button>
       </div>
@@ -1527,7 +1587,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                   {review.status || 'pending'}
                 </span>
               </div>
-              <p>{review.summary || 'Review completed.'}</p>
+              <p>{review.summary || uiText(L["content.content_governance_panel.dynamic_47"])}</p>
               {#if review.findings && review.findings.length > 0}
                 <div class="smrt-content-governance-panel__review-findings" data-smrt-part="list">
                   {#each review.findings.slice(0, 2) as finding (`${review.id}-${finding.title ?? finding.detail}`)}
@@ -1536,8 +1596,8 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                         {finding.severity || 'warning'}
                       </span>
                       <div class="smrt-content-governance-panel__review-finding-body" data-smrt-part="body">
-                        <strong>{finding.title || 'Finding'}</strong>
-                        <span>{finding.detail || 'No detail provided.'}</span>
+                        <strong>{finding.title || uiText(L["content.content_governance_panel.dynamic_48"])}</strong>
+                        <span>{finding.detail || uiText(L["content.content_governance_panel.dynamic_49"])}</span>
                       </div>
                     </div>
                   {/each}
@@ -1546,7 +1606,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                   {/if}
                 </div>
               {:else}
-                <span>0 finding(s)</span>
+                <span>{uiText(L["content.content_governance_panel.copy_20"])}</span>
               {/if}
             </div>
           {/each}
@@ -1561,9 +1621,9 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
     <details class="smrt-content-governance-panel__drawer" data-smrt-part="panel">
     <summary class="smrt-content-governance-panel__drawer-header" data-smrt-part="trigger">
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        Transparency
+        {uiText(L["content.content_governance_panel.copy_21"])}
         {#if transparencyLoading}
-          <span class="smrt-content-governance-panel__section-status" data-smrt-part="status" style="font-size: 0.875rem; font-weight: 400; color: var(--smrt-color-outline);">Loading...</span>
+          <span class="smrt-content-governance-panel__section-status" data-smrt-part="status" style="font-size: 0.875rem; font-weight: 400; color: var(--smrt-color-outline);">{uiText(L["content.content_governance_panel.copy_22"])}</span>
         {/if}
       </div>
       <svg class="smrt-content-governance-panel__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -1587,19 +1647,19 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
 
       <div class="smrt-content-governance-panel__transparency-stats" data-smrt-part="list">
         <div class="smrt-content-governance-panel__transparency-stat" data-smrt-part="item">
-          <strong>{transparencyPreview.factsUsed.length}</strong>
+          <strong>{localeStore.number(transparencyPreview.factsUsed.length)}</strong>
           <span>{t(M['content.governance_panel.facts_used'])}</span>
         </div>
         <div class="smrt-content-governance-panel__transparency-stat" data-smrt-part="item">
-          <strong>{transparencyPreview.references.length}</strong>
-          <span>References</span>
+          <strong>{localeStore.number(transparencyPreview.references.length)}</strong>
+          <span>{uiText(L["content.content_governance_panel.copy_23"])}</span>
         </div>
         <div class="smrt-content-governance-panel__transparency-stat" data-smrt-part="item">
-          <strong>{transparencyPreview.otherExtractedFacts.length}</strong>
+          <strong>{localeStore.number(transparencyPreview.otherExtractedFacts.length)}</strong>
           <span>{t(M['content.governance_panel.other_extracted_facts'])}</span>
         </div>
         <div class="smrt-content-governance-panel__transparency-stat" data-smrt-part="item">
-          <strong>{transparencyPreview.corrections.length}</strong>
+          <strong>{localeStore.number(transparencyPreview.corrections.length)}</strong>
           <span>{t(M['content.governance_panel.public_corrections'])}</span>
         </div>
       </div>
@@ -1635,7 +1695,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                     <span>
                       {fact.relationship || 'linked'}
                       {#if fact.sources && fact.sources.length > 0}
-                        · {fact.sources.length} source(s)
+                        · {localeStore.number(fact.sources.length)} {uiText(L["content.content_governance_panel.copy_24"])}
                       {/if}
                     </span>
                   </div>
@@ -1665,13 +1725,13 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
           <div class="smrt-content-governance-panel__transparency-card-header" data-smrt-part="header">
             <strong>{t(M['content.governance_panel.latest_published_snapshot'])}</strong>
             {#if publishedTransparency?.publicationVersion?.version !== null && publishedTransparency?.publicationVersion?.version !== undefined}
-              <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--passed" data-smrt-part="badge">v{publishedTransparency.publicationVersion.version}</span>
+              <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--passed" data-smrt-part="badge">{uiText(L["content.content_governance_panel.copy_25"])}{publishedTransparency.publicationVersion.version}</span>
             {/if}
           </div>
 
           {#if publishedTransparency}
             <span>
-              Published {formatTimestamp(publishedTransparency.publicationVersion?.createdAt || publishedTransparency.generatedAt)}
+              {uiText(L["content.content_governance_panel.copy_26"])} {formatTimestamp(publishedTransparency.publicationVersion?.createdAt || publishedTransparency.generatedAt)}
             </span>
             <span>
               {t(M['content.governance_panel.timeline_and_corrections'], { events: publishedTransparency.versionHistory.length, corrections: publishedTransparency.corrections.length })}
@@ -1692,14 +1752,14 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
       <details class="smrt-content-governance-panel__drawer" data-smrt-part="panel">
         <summary class="smrt-content-governance-panel__drawer-header" data-smrt-part="trigger">
           <div style="display: flex; align-items: center; gap: 0.5rem;">
-            Corrections
+            {uiText(L["content.content_governance_panel.copy_27"])}
           </div>
           <svg class="smrt-content-governance-panel__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </summary>
         <div class="smrt-content-governance-panel__drawer-body" data-smrt-part="body">
 
         <label class="smrt-content-governance-panel__workflow-field" data-smrt-part="field">
-          Summary
+          {uiText(L["content.content_governance_panel.copy_28"])}
           <Input
             type="text"
             bind:value={correctionSummary}
@@ -1747,7 +1807,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
           disabled={correctionBusy || correctionSummary.trim().length === 0}
           onclick={() => void issueCorrection()}
         >
-          {correctionBusy ? 'Issuing correction...' : 'Issue Correction'}
+          {correctionBusy ? uiText(L["content.content_governance_panel.dynamic_50"]) : uiText(L["content.content_governance_panel.dynamic_51"])}
         </Button>
 
         <div class="smrt-content-governance-panel__review-list" data-smrt-part="list">
@@ -1759,7 +1819,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
               <div class="smrt-content-governance-panel__review-card" data-smrt-part="item">
                 <div class="smrt-content-governance-panel__review-card-header" data-smrt-part="header">
                   <strong>{correction.correctionType}</strong>
-                  <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${correction.status}`} data-smrt-part="badge">{correction.status}</span>
+                  <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${contentTokenText(correction.status, uiText)}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
                 </div>
                 <p>{correction.summary}</p>
                 <span>{formatTimestamp(correction.publishedAt)}</span>
@@ -1779,7 +1839,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
         <summary class="smrt-content-governance-panel__drawer-header" data-smrt-part="trigger">
           <div style="display: flex; align-items: center; justify-content: space-between; flex: 1;">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-              Versions
+              {uiText(L["content.content_governance_panel.copy_29"])}
             </div>
             <Button
               variant="secondary"
@@ -1787,7 +1847,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
               disabled={versionBusy}
               onclick={(e) => { e.preventDefault(); void createSnapshot(); }}
             >
-              {versionBusy ? 'Working...' : 'Create Snapshot'}
+              {versionBusy ? uiText(L["content.content_governance_panel.dynamic_52"]) : uiText(L["content.content_governance_panel.dynamic_53"])}
             </Button>
           </div>
           <svg class="smrt-content-governance-panel__drawer-icon" data-smrt-part="icon" style="margin-left: 1rem;" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -1801,10 +1861,10 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             {#each versions as version (version.id ?? `version-${version.version ?? 0}`)}
               <div class="smrt-content-governance-panel__review-card" data-smrt-part="item">
                 <div class="smrt-content-governance-panel__review-card-header" data-smrt-part="header">
-                  <strong>v{version.version}</strong>
-                  <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--neutral" data-smrt-part="badge">{version.kind}</span>
+                  <strong>{uiText(L["content.content_governance_panel.copy_30"])}{version.version}</strong>
+                  <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--neutral" data-smrt-part="badge">{contentTokenText(version.kind, uiText)}</span>
                 </div>
-                <p>{version.summary || 'Snapshot saved'}</p>
+                <p>{version.summary || uiText(L["content.content_governance_panel.dynamic_54"])}</p>
                 {#if getVersionProvenanceCopy(version)}
                   <span>{getVersionProvenanceCopy(version)}</span>
                 {/if}
@@ -1823,7 +1883,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                       }
                     }}
                   >
-                    Restore
+                    {uiText(L["content.content_governance_panel.copy_31"])}
                   </Button>
                 </div>
               </div>

@@ -603,3 +603,71 @@ describe('content list data surface descriptor', () => {
     expect(() => normalizeDataSurfaceDescriptor(descriptor)).not.toThrow();
   });
 });
+
+it('localizes package descriptor chrome while retaining identity, permissions and host labels', async () => {
+  const { spanishMessages } = await import('../i18n/spanish.js');
+  const base = buildContentListSurfaceDescriptor({
+    lifecycle: true,
+    lifecycleMode: 'trash',
+    includeWorkflows: true,
+  });
+  const translated = buildContentListSurfaceDescriptor({
+    lifecycle: true,
+    lifecycleMode: 'trash',
+    includeWorkflows: true,
+    translate: (key) => spanishMessages[key] ?? key,
+  });
+  expect(translated.identity).toEqual(base.identity);
+  expect(translated.query).toEqual(base.query);
+  expect(translated.label).toBe('Contenido');
+  expect(
+    translated.columns.find((column) => column.id === 'title')?.description,
+  ).toBe('El titular que ven los lectores.');
+  expect(
+    translated.actions.find((action) => action.id === 'permanent-delete')
+      ?.label,
+  ).toBe('Eliminar permanentemente');
+  expect(
+    translated.controls.find((control) => control.id === 'set-page')?.label,
+  ).toBe('Cambiar página');
+  expect(
+    buildContentListSurfaceDescriptor({
+      label: 'Host label',
+      columnLabels: { title: 'Host title' },
+      translate: (key) => spanishMessages[key] ?? key,
+    }).label,
+  ).toBe('Host label');
+});
+
+it('translates known lifecycle failures without rewriting host explanations', async () => {
+  const { contentFailureText } = await import('./interface-text.js');
+  const { spanishMessages } = await import('../i18n/spanish.js');
+  const translate = (key: string, variables?: Record<string, unknown>) =>
+    (spanishMessages[key] ?? key).replace(/\{(\w+)\}/g, (_, name) =>
+      String(variables?.[name] ?? ''),
+    );
+  expect(
+    contentFailureText(
+      'The lifecycle preview expired and must be renewed.',
+      translate,
+    ),
+  ).toBe('La vista previa del ciclo de vida caducó y debe renovarse.');
+  expect(
+    contentFailureText(
+      'The content query failed with HTTP 503. (CONTENT_QUERY_HTTP_ERROR)',
+      translate,
+    ),
+  ).toBe(
+    'La consulta de contenido falló con HTTP 503. (CONTENT_QUERY_HTTP_ERROR)',
+  );
+  expect(contentFailureText('not_deleted', translate)).toBe('no eliminado');
+  expect(contentFailureText('Custom host explanation', translate)).toBe(
+    'Custom host explanation',
+  );
+});
+
+it('preserves English descriptor defaults when a host has not supplied that catalog', () => {
+  expect(
+    buildContentListSurfaceDescriptor({ translate: (key) => key }).label,
+  ).toBe('Contents');
+});

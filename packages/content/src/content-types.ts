@@ -1,3 +1,4 @@
+import { field } from '@happyvertical/smrt-core';
 /**
  * Content subclasses for STI (Single Table Inheritance)
  *
@@ -75,13 +76,20 @@ function parseOptionalDate(
   cli: false,
 })
 export class Mirror extends Content {
+  @field({ labelKey: 'content.schema.Mirror.feedSourceId.label' })
   @foreignKey('ContentFeedSource')
   feedSourceId: string | null = null;
+  @field({ labelKey: 'content.schema.Mirror.sourceGuid.label' })
   sourceGuid: string | null = null;
+  @field({ labelKey: 'content.schema.Mirror.sourceName.label' })
   sourceName: string | null = null;
+  @field({ labelKey: 'content.schema.Mirror.sourceHomepageUrl.label' })
   sourceHomepageUrl: string | null = null;
+  @field({ labelKey: 'content.schema.Mirror.externalUrl.label' })
   externalUrl: string | null = null;
+  @field({ labelKey: 'content.schema.Mirror.originalPublishedAt.label' })
   originalPublishedAt: Date | null = null;
+  @field({ labelKey: 'content.schema.Mirror.dedupeKey.label' })
   dedupeKey: string | null = null;
 
   constructor(options: MirrorOptions = {}) {

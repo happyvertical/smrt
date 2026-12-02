@@ -162,7 +162,12 @@ function inferAssetTypeSlug(mimeType: string): string {
 })
 export class ContentContribution extends SmrtObject {
   @foreignKey('ContentContributor', { nullable: true })
-  @field({ description: 'The person who sent this in.' })
+  @field({
+    description: 'The person who sent this in.',
+    descriptionKey:
+      'content.schema.ContentContribution.contributorId.description',
+    labelKey: 'content.schema.ContentContribution.contributorId.label',
+  })
   contributorId: string | null = null;
 
   @field({
@@ -170,47 +175,101 @@ export class ContentContribution extends SmrtObject {
     requiredFor: 'identity',
     description:
       'What kind of submission it is, such as an article or a letter.',
+    descriptionKey:
+      'content.schema.ContentContribution.contributionTypeKey.description',
+    labelKey: 'content.schema.ContentContribution.contributionTypeKey.label',
   })
   contributionTypeKey = '';
 
   @field({
     description:
       'Where the submission stands, from submitted to approved, rejected or published.',
+    descriptionKey: 'content.schema.ContentContribution.status.description',
+    labelKey: 'content.schema.ContentContribution.status.label',
   })
   status: ContentContributionStatus = 'submitted';
+  @field({
+    labelKey: 'content.schema.ContentContribution.intakeDecision.label',
+  })
   intakeDecision: ContentContributionIntakeDecision = 'accepted';
 
-  @field({ description: 'How it arrived: through the website or by email.' })
+  @field({
+    description: 'How it arrived: through the website or by email.',
+    descriptionKey: 'content.schema.ContentContribution.channel.description',
+    labelKey: 'content.schema.ContentContribution.channel.label',
+  })
   channel: ContentContributionChannel = 'web';
 
-  @field({ description: 'The headline the contributor gave it.' })
+  @field({
+    description: 'The headline the contributor gave it.',
+    descriptionKey: 'content.schema.ContentContribution.title.description',
+    labelKey: 'content.schema.ContentContribution.title.label',
+  })
   title = '';
 
-  @field({ description: 'A short summary of the submission.' })
+  @field({
+    description: 'A short summary of the submission.',
+    descriptionKey:
+      'content.schema.ContentContribution.description.description',
+    labelKey: 'content.schema.ContentContribution.description.label',
+  })
   description = '';
 
-  @field({ description: 'The full text as it was sent in.' })
+  @field({
+    description: 'The full text as it was sent in.',
+    descriptionKey: 'content.schema.ContentContribution.body.description',
+    labelKey: 'content.schema.ContentContribution.body.label',
+  })
   body = '';
+  @field({
+    labelKey: 'content.schema.ContentContribution.contributorEmail.label',
+  })
   contributorEmail = '';
 
-  @field({ description: 'The name the contributor gave.' })
+  @field({
+    description: 'The name the contributor gave.',
+    descriptionKey:
+      'content.schema.ContentContribution.contributorName.description',
+    labelKey: 'content.schema.ContentContribution.contributorName.label',
+  })
   contributorName = '';
+  @field({ labelKey: 'content.schema.ContentContribution.threadKey.label' })
   threadKey = '';
 
+  @field({
+    labelKey: 'content.schema.ContentContribution.sourceMessageId.label',
+  })
   @crossPackageRef('@happyvertical/smrt-messages:Message')
   sourceMessageId = '';
 
-  @field({ description: 'Notes from your team about this submission.' })
+  @field({
+    description: 'Notes from your team about this submission.',
+    descriptionKey:
+      'content.schema.ContentContribution.editorNotes.description',
+    labelKey: 'content.schema.ContentContribution.editorNotes.label',
+  })
   editorNotes = '';
 
+  @field({
+    labelKey: 'content.schema.ContentContribution.promotedContentId.label',
+  })
   @foreignKey('Content', { nullable: true, onDelete: 'SET NULL' })
   promotedContentId: string | null = null;
+  @field({ labelKey: 'content.schema.ContentContribution.revisionCount.label' })
   revisionCount = 0;
+  @field({ labelKey: 'content.schema.ContentContribution.approvedAt.label' })
   approvedAt: Date | null = null;
+  @field({ labelKey: 'content.schema.ContentContribution.promotedAt.label' })
   promotedAt: Date | null = null;
+  @field({ labelKey: 'content.schema.ContentContribution.rejectedAt.label' })
   rejectedAt: Date | null = null;
+  @field({ labelKey: 'content.schema.ContentContribution.withdrawnAt.label' })
   withdrawnAt: Date | null = null;
+  @field({
+    labelKey: 'content.schema.ContentContribution.requestedChangesAt.label',
+  })
   requestedChangesAt: Date | null = null;
+  @field({ labelKey: 'content.schema.ContentContribution.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })

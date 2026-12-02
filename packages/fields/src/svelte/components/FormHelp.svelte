@@ -1,4 +1,6 @@
 <script lang="ts">
+import { getFieldPolicyContext } from '../context.svelte.js';
+import { M } from '../i18n.js';
 /**
  * FormHelp — a `?` affordance assembling the object description + per-field
  * glossary from the manifest (org-overridden text where present).
@@ -26,9 +28,8 @@
  * — it renders within that provider, so the glossary resolves. There is no
  * header seam, so it lands below the fields; tracked in #2289.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { getFieldPolicyContext } from '../context.svelte.js';
-import { M } from '../i18n.js';
+import { useI18n } from '../i18n-context.js';
+import { fieldPolicyHelp, fieldPolicyLabel } from '../interface-text.js';
 
 export interface Props {
   /**
@@ -62,11 +63,13 @@ const glossary = $derived.by(() => {
   for (const field of Object.values(context.policy.fields)) {
     if (field.visibility === 'hidden') continue;
     if (field.visibility === 'advanced' && mode !== 'advanced') continue;
-    const labelText = field.label ?? field.fieldName;
-    if (field.help) {
+    const labelText =
+      fieldPolicyLabel(field, t, field.fieldName) ?? field.fieldName;
+    const helpText = fieldPolicyHelp(field, t);
+    if (helpText) {
       entries.push({
         label: labelText,
-        help: field.help,
+        help: helpText,
         order: field.order ?? Number.MAX_SAFE_INTEGER,
       });
     }

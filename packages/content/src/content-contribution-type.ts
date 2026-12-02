@@ -59,17 +59,38 @@ function parseJSON<T>(raw: unknown, fallback: T): T {
   cli: { skipApiCheck: true },
 })
 export class ContentContributionType extends SmrtObject {
-  @field({ required: true, requiredFor: 'identity' })
+  @field({
+    required: true,
+    requiredFor: 'identity',
+    labelKey: 'content.schema.ContentContributionType.key.label',
+  })
   key = '';
 
+  @field({ labelKey: 'content.schema.ContentContributionType.label.label' })
   label = '';
+  @field({ labelKey: 'content.schema.ContentContributionType.enabled.label' })
   enabled = true;
+  @field({
+    labelKey: 'content.schema.ContentContributionType.allowedChannels.label',
+  })
   allowedChannels = '';
+  @field({ labelKey: 'content.schema.ContentContributionType.allowText.label' })
   allowText = true;
+  @field({
+    labelKey: 'content.schema.ContentContributionType.allowFiles.label',
+  })
   allowFiles = false;
+  @field({
+    labelKey: 'content.schema.ContentContributionType.allowEmptyText.label',
+  })
   allowEmptyText = false;
+  @field({
+    labelKey: 'content.schema.ContentContributionType.intakeRules.label',
+  })
   intakeRules = '';
+  @field({ labelKey: 'content.schema.ContentContributionType.promotion.label' })
   promotion = '';
+  @field({ labelKey: 'content.schema.ContentContributionType.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })

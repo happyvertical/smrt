@@ -1,9 +1,18 @@
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentContributionData } from '../../mock-smrt-client';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -38,13 +47,17 @@ export interface Props {
 let {
   contributions = [],
   selectedId = null,
-  emptyMessage = 'No contributions need review right now.',
+  emptyMessage: emptyMessageProp,
   workflowFormAction = undefined,
   onSelect = undefined,
   onApprove = undefined,
   onRequestChanges = undefined,
   onReject = undefined,
 }: Props = $props();
+
+const emptyMessage = $derived(
+  emptyMessageProp ?? uiText(L['content.content_contribution_inbox.dynamic_1']),
+);
 
 let note = $state('');
 let targetStatus = $state<'draft' | 'review'>('draft');
@@ -68,8 +81,8 @@ function workflowStatus(
 
 function approveActionLabel(contribution: ContentContributionData) {
   return workflowStatus(contribution) === 'approved'
-    ? 'Promote'
-    : 'Approve and promote';
+    ? uiText(L['content.content_contribution_inbox.dynamic_2'])
+    : uiText(L['content.content_contribution_inbox.dynamic_3']);
 }
 
 function isWorkflowIntent(
@@ -133,7 +146,7 @@ $effect(() => {
       <h3>{t(M['content.contribution_inbox.heading'])}</h3>
       <p>{t(M['content.contribution_inbox.intro'])}</p>
     </div>
-    <span class="smrt-content-contribution-inbox__pill" data-smrt-part="badge">{contributions.length}</span>
+    <span class="smrt-content-contribution-inbox__pill" data-smrt-part="badge">{localeStore.number(contributions.length)}</span>
   </header>
 
   {#if contributions.length === 0}
@@ -149,9 +162,9 @@ $effect(() => {
             data-smrt-part="item"
             onclick={() => onSelect?.(contribution)}
           >
-            <strong>{contribution.title || contribution.contributionTypeKey || 'Untitled submission'}</strong>
-            <span>{contribution.contributorName || contribution.contributorEmail || 'Unknown contributor'}</span>
-            <span class="smrt-content-contribution-inbox__pill" data-smrt-part="badge">{workflowStatus(contribution)}</span>
+            <strong>{contribution.title || contribution.contributionTypeKey || uiText(L["content.content_contribution_inbox.dynamic_4"])}</strong>
+            <span>{contribution.contributorName || contribution.contributorEmail || uiText(L["content.content_contribution_inbox.dynamic_5"])}</span>
+            <span class="smrt-content-contribution-inbox__pill" data-smrt-part="badge">{contentTokenText(workflowStatus(contribution), uiText)}</span>
           </button>
         {/each}
       </div>
@@ -160,10 +173,10 @@ $effect(() => {
         <article class="smrt-content-contribution-inbox__detail" data-smrt-part="panel">
           <header>
             <div>
-              <h4>{selectedContribution.title || 'Untitled submission'}</h4>
-              <p>{selectedContribution.contributorName || selectedContribution.contributorEmail || 'Unknown contributor'}</p>
+              <h4>{selectedContribution.title || uiText(L["content.content_contribution_inbox.dynamic_6"])}</h4>
+              <p>{selectedContribution.contributorName || selectedContribution.contributorEmail || uiText(L["content.content_contribution_inbox.dynamic_7"])}</p>
             </div>
-            <span class="smrt-content-contribution-inbox__pill" data-smrt-part="badge">{workflowStatus(selectedContribution)}</span>
+            <span class="smrt-content-contribution-inbox__pill" data-smrt-part="badge">{contentTokenText(workflowStatus(selectedContribution), uiText)}</span>
           </header>
 
           {#if selectedContribution.body}
@@ -174,21 +187,21 @@ $effect(() => {
 
           <dl>
             <div>
-              <dt>Type</dt>
+              <dt>{uiText(L["content.content_contribution_inbox.copy_1"])}</dt>
               <dd>{selectedContribution.contributionTypeKey || 'n/a'}</dd>
             </div>
             <div>
-              <dt>Revisions</dt>
+              <dt>{uiText(L["content.content_contribution_inbox.copy_2"])}</dt>
               <dd>{selectedContribution.revisionCount || 0}</dd>
             </div>
             <div>
               <dt>{t(M['content.contribution_inbox.promoted_content'])}</dt>
-              <dd>{selectedContribution.promotedContentId || 'Not promoted yet'}</dd>
+              <dd>{selectedContribution.promotedContentId || uiText(L["content.content_contribution_inbox.dynamic_8"])}</dd>
             </div>
             {#if selectedContribution.intakeDecision}
               <div>
                 <dt>{t(M['content.contribution_inbox.intake_decision'])}</dt>
-                <dd>{selectedContribution.intakeDecision}</dd>
+                <dd>{contentTokenText(selectedContribution.intakeDecision, uiText)}</dd>
               </div>
             {/if}
           </dl>
@@ -213,8 +226,8 @@ $effect(() => {
                 <label class="smrt-content-contribution-inbox__inline" data-smrt-part="field">
                   {t(M['content.contribution_inbox.promote_to'])}
                   <Select name="targetStatus" bind:value={targetStatus}>
-                    <option value="draft">draft</option>
-                    <option value="review">review</option>
+                    <option value="draft">{uiText(L["content.content_contribution_inbox.copy_3"])}</option>
+                    <option value="review">{uiText(L["content.content_contribution_inbox.copy_4"])}</option>
                   </Select>
                 </label>
                 <Button
@@ -248,7 +261,7 @@ $effect(() => {
                   value="reject"
                   disabled={!canSubmitWorkflow}
                 >
-                  Reject
+                  {uiText(L["content.content_contribution_inbox.copy_5"])}
                 </Button>
               {/if}
             </div>

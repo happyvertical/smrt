@@ -28,19 +28,24 @@ export class ContentAsset extends SmrtObject {
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
+  @field({ labelKey: 'content.schema.ContentAsset.contentId.label' })
   @foreignKey('Content', { required: true, requiredFor: 'identity' })
   contentId = '';
 
+  @field({ labelKey: 'content.schema.ContentAsset.assetId.label' })
   @crossPackageRef('@happyvertical/smrt-assets:Asset', {
     required: true,
     requiredFor: 'identity',
   })
   assetId = '';
 
-  @field({ required: true })
+  @field({
+    required: true,
+    labelKey: 'content.schema.ContentAsset.relationship.label',
+  })
   relationship = 'attachment';
 
-  @field()
+  @field({ labelKey: 'content.schema.ContentAsset.sortOrder.label' })
   sortOrder = 0;
 
   constructor(options: ContentAssetOptions = {}) {

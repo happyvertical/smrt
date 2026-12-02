@@ -378,14 +378,18 @@ const governancePlaygroundClient = createGovernancePlaygroundClient();
 export default {
   packageName: '@happyvertical/smrt-content',
   displayName: 'Content',
+  displayNameKey: 'content.metadata.playground_displayName_1',
   description: CONTENT_MODULE_META.description,
+  descriptionKey: CONTENT_MODULE_META.descriptionKey,
   moduleMeta: CONTENT_MODULE_META,
   entries: [
     {
       id: 'article-card',
       slotId: 'article-card',
       title: 'Article Card',
+      titleKey: 'content.metadata.playground_title_2',
       description: 'Editorial teaser card with tags and metadata.',
+      descriptionKey: 'content.metadata.playground_description_3',
       loadComponent: loadArticleCard,
       order: 1,
       props: {
@@ -395,6 +399,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_4',
         },
       },
     },
@@ -402,7 +407,9 @@ export default {
       id: 'article-list',
       slotId: 'article-list',
       title: 'Article List',
+      titleKey: 'content.metadata.playground_title_5',
       description: 'Reference list/grid layout for published content.',
+      descriptionKey: 'content.metadata.playground_description_6',
       loadComponent: loadArticleList,
       order: 2,
       props: {
@@ -412,6 +419,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_7',
         },
       },
     },
@@ -419,7 +427,9 @@ export default {
       id: 'markdown',
       slotId: 'markdown',
       title: 'Markdown Renderer',
+      titleKey: 'content.metadata.playground_title_8',
       description: 'Safe markdown rendering with a small editorial snippet.',
+      descriptionKey: 'content.metadata.playground_description_9',
       loadComponent: loadMarkdown,
       order: 3,
       props: {
@@ -428,13 +438,16 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_10',
         },
       },
     },
     {
       id: 'content-editor',
       title: 'Content Editor',
+      titleKey: 'content.metadata.playground_title_11',
       description: 'Authoring surface for body copy, references, and media.',
+      descriptionKey: 'content.metadata.playground_description_12',
       loadComponent: loadContentEditor,
       order: 4,
       props: {
@@ -450,13 +463,16 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_13',
         },
       },
     },
     {
       id: 'contribution-portal',
       title: 'Contribution Portal',
+      titleKey: 'content.metadata.playground_title_14',
       description: 'Contributor-facing inbox and submission status view.',
+      descriptionKey: 'content.metadata.playground_description_15',
       loadComponent: loadContentContributionPortal,
       order: 5,
       props: {
@@ -465,14 +481,17 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_16',
         },
       },
     },
     {
       id: 'contribution-inbox',
       title: 'Contribution Inbox',
+      titleKey: 'content.metadata.playground_title_17',
       description:
         'Editorial review queue for approving, rejecting, or requesting changes.',
+      descriptionKey: 'content.metadata.playground_description_18',
       loadComponent: loadContentContributionInbox,
       order: 6,
       props: {
@@ -481,29 +500,36 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_19',
         },
       },
     },
     {
       id: 'governance-manager',
       title: 'Governance Manager',
+      titleKey: 'content.metadata.playground_title_20',
       description:
         'Administrative view with in-memory mock data and optional live package routes.',
+      descriptionKey: 'content.metadata.playground_description_21',
       loadComponent: loadContentGovernanceManager,
       order: 7,
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'content.metadata.playground_label_22',
           description:
             'Uses an in-memory governance client so the shared playground works without a package-local dev server.',
+          descriptionKey: 'content.metadata.playground_description_23',
           props: {
             client: governancePlaygroundClient,
           },
         },
         live: {
           label: 'Live',
+          labelKey: 'content.metadata.playground_label_24',
           description:
             'Requires the content package dev server and generated routes. Override the base URL with ?smrtContentApiBaseUrl=... or window.__SMRT_CONTENT_PLAYGROUND_API_BASE_URL__ when needed.',
+          descriptionKey: 'content.metadata.playground_description_25',
           props: {
             apiBaseUrl: resolveContentPlaygroundApiBaseUrl(),
           },

@@ -1,12 +1,17 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   ContentGovernanceAssignmentData,
   ContentGovernanceProfileData,
 } from '../../mock-smrt-client';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -106,7 +111,7 @@ function handleSubmit() {
     handleSubmit();
   }}>
     <label>
-      Label
+      {uiText(L["content.content_governance_assignment_editor.copy_1"])}
       <Input type="text" bind:value={draft.label} />
     </label>
     <label>
@@ -138,10 +143,10 @@ function handleSubmit() {
     <label>
       {t(M['content.governance_assignment_editor.default_fact_relationship'])}
       <Select bind:value={draft.defaultFactRelationship}>
-        <option value="supports">supports</option>
-        <option value="referenced_in">referenced_in</option>
-        <option value="contradicts">contradicts</option>
-        <option value="related">related</option>
+        <option value="supports">{uiText(L["content.content_governance_assignment_editor.copy_2"])}</option>
+        <option value="referenced_in">{uiText(L["content.content_governance_assignment_editor.copy_3"])}</option>
+        <option value="contradicts">{uiText(L["content.content_governance_assignment_editor.copy_4"])}</option>
+        <option value="related">{uiText(L["content.content_governance_assignment_editor.copy_5"])}</option>
       </Select>
     </label>
 
@@ -149,7 +154,7 @@ function handleSubmit() {
       <label class="smrt-content-governance-assignment-editor__checkbox" data-smrt-part="field">
         <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
         <input type="checkbox" bind:checked={draft.enabled} />
-        Enabled
+        {uiText(L["content.content_governance_assignment_editor.copy_6"])}
       </label>
       <label class="smrt-content-governance-assignment-editor__checkbox" data-smrt-part="field">
         <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
@@ -159,7 +164,7 @@ function handleSubmit() {
       <label class="smrt-content-governance-assignment-editor__checkbox" data-smrt-part="field">
         <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
         <input type="checkbox" bind:checked={draft.transparencyEnabled} />
-        Transparency
+        {uiText(L["content.content_governance_assignment_editor.copy_7"])}
       </label>
       <label class="smrt-content-governance-assignment-editor__checkbox" data-smrt-part="field">
         <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
@@ -172,7 +177,7 @@ function handleSubmit() {
       <Button variant="primary" type="submit">{t(M['content.governance_assignment_editor.save_assignment'])}</Button>
       {#if onCancel}
         <Button variant="secondary" type="button" onclick={() => onCancel?.()}>
-          Cancel
+          {uiText(L["content.content_governance_assignment_editor.copy_8"])}
         </Button>
       {/if}
     </div>

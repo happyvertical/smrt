@@ -1,7 +1,15 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import type { ContentTransparencyData } from '../../mock-smrt-client';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -16,23 +24,36 @@ export interface Props {
 
 let {
   transparency = null,
-  title = 'Transparency report',
-  emptyCopy = 'No transparency snapshot is available.',
+  title: titleProp,
+  emptyCopy: emptyCopyProp,
 }: Props = $props();
+
+const title = $derived(
+  titleProp ?? uiText(L['content.content_transparency_report.dynamic_1']),
+);
+const emptyCopy = $derived(
+  emptyCopyProp ?? uiText(L['content.content_transparency_report.dynamic_2']),
+);
 
 function formatTimestamp(value: string | null | undefined) {
   if (!value) {
-    return 'Unknown';
+    return uiText(L['content.content_transparency_report.dynamic_3']);
   }
 
-  return new Date(value).toLocaleString();
+  return localeStore.date(value, {
+    timeZone: 'UTC',
+  });
 }
 
 function getReferenceLabel(reference: {
   title?: string | null;
   url?: string | null;
 }) {
-  return reference.title || reference.url || 'Untitled reference';
+  return (
+    reference.title ||
+    reference.url ||
+    uiText(L['content.content_transparency_report.dynamic_4'])
+  );
 }
 
 function getFactLabel(fact: {
@@ -40,7 +61,12 @@ function getFactLabel(fact: {
   textRaw?: string | null;
   id?: string | null;
 }) {
-  return fact.textRefined || fact.textRaw || fact.id || 'Untitled fact';
+  return (
+    fact.textRefined ||
+    fact.textRaw ||
+    fact.id ||
+    uiText(L['content.content_transparency_report.dynamic_5'])
+  );
 }
 </script>
 
@@ -50,19 +76,19 @@ function getFactLabel(fact: {
       <h3>{title}</h3>
       {#if transparency}
         <p>
-          {transparency.snapshotKind} snapshot
+          {transparency.snapshotKind} {uiText(L["content.content_transparency_report.copy_1"])}
           {#if transparency.publicationVersion?.version !== null && transparency.publicationVersion?.version !== undefined}
-            · v{transparency.publicationVersion.version}
+            {uiText(L["content.content_transparency_report.copy_2"])}{transparency.publicationVersion.version}
           {/if}
-          · updated {formatTimestamp(transparency.generatedAt)}
+          {uiText(L["content.content_transparency_report.copy_3"])} {formatTimestamp(transparency.generatedAt)}
         </p>
       {/if}
     </div>
     {#if transparency}
       <div class="smrt-content-transparency-report__badges" data-smrt-part="meta">
-        <span class="smrt-content-transparency-report__badge" data-smrt-part="badge">{transparency.factsUsed.length} {t(M['content.transparency_report.facts_used'])}</span>
-        <span class="smrt-content-transparency-report__badge" data-smrt-part="badge">{transparency.references.length} {t(M['content.transparency_report.references'])}</span>
-        <span class="smrt-content-transparency-report__badge" data-smrt-part="badge">{transparency.corrections.length} {t(M['content.transparency_report.corrections'])}</span>
+        <span class="smrt-content-transparency-report__badge" data-smrt-part="badge">{localeStore.number(transparency.factsUsed.length)} {t(M['content.transparency_report.facts_used'])}</span>
+        <span class="smrt-content-transparency-report__badge" data-smrt-part="badge">{localeStore.number(transparency.references.length)} {t(M['content.transparency_report.references'])}</span>
+        <span class="smrt-content-transparency-report__badge" data-smrt-part="badge">{localeStore.number(transparency.corrections.length)} {t(M['content.transparency_report.corrections'])}</span>
       </div>
     {/if}
   </div>
@@ -72,7 +98,7 @@ function getFactLabel(fact: {
   {:else}
     <div class="smrt-content-transparency-report__grid" data-smrt-part="grid">
       <article class="smrt-content-transparency-report__panel" data-smrt-part="panel">
-        <h4>Generation</h4>
+        <h4>{uiText(L["content.content_transparency_report.copy_4"])}</h4>
         <p>
           {#if transparency.generation.aiAssisted}
             {t(M['content.transparency_report.ai_assisted'])}
@@ -102,7 +128,7 @@ function getFactLabel(fact: {
                 <span>
                   {fact.relationship || 'linked'}
                   {#if fact.sources && fact.sources.length > 0}
-                    · {fact.sources.length} source(s)
+                    · {localeStore.number(fact.sources.length)} {uiText(L["content.content_transparency_report.copy_5"])}
                   {/if}
                 </span>
               </div>
@@ -122,7 +148,7 @@ function getFactLabel(fact: {
             <div class="smrt-content-transparency-report__item-card" data-smrt-part="item">
               <div class="smrt-content-transparency-report__item-card-header" data-smrt-part="header">
                 <strong>{getReferenceLabel(reference)}</strong>
-                <span>{reference.usedFactIds.length} used · {reference.extractedFacts.length} extracted</span>
+                <span>{localeStore.number(reference.usedFactIds.length)} {uiText(L["content.content_transparency_report.copy_6"])} {localeStore.number(reference.extractedFacts.length)} {uiText(L["content.content_transparency_report.copy_7"])}</span>
               </div>
               {#if reference.url}
                 <a href={reference.url} target="_blank" rel="noreferrer">{reference.url}</a>
@@ -153,7 +179,7 @@ function getFactLabel(fact: {
 
     <div class="smrt-content-transparency-report__grid" data-smrt-part="grid">
       <article class="smrt-content-transparency-report__panel" data-smrt-part="panel">
-        <h4>Reviews</h4>
+        <h4>{uiText(L["content.content_transparency_report.copy_8"])}</h4>
         {#if transparency.reviews.length === 0}
           <p class="smrt-content-transparency-report__empty" data-smrt-part="empty">{t(M['content.transparency_report.no_reviews_captured'])}</p>
         {:else}
@@ -164,7 +190,7 @@ function getFactLabel(fact: {
                   <strong>{review.policyKey || review.kind || 'review'}</strong>
                   <span>{review.status || 'pending'}</span>
                 </div>
-                <p>{review.summary || 'No summary provided.'}</p>
+                <p>{review.summary || uiText(L["content.content_transparency_report.dynamic_6"])}</p>
               </div>
             {/each}
           </div>
@@ -172,7 +198,7 @@ function getFactLabel(fact: {
       </article>
 
       <article class="smrt-content-transparency-report__panel" data-smrt-part="panel">
-        <h4>Corrections</h4>
+        <h4>{uiText(L["content.content_transparency_report.copy_9"])}</h4>
         {#if transparency.corrections.length === 0}
           <p class="smrt-content-transparency-report__empty" data-smrt-part="empty">{t(M['content.transparency_report.no_public_corrections'])}</p>
         {:else}
@@ -180,7 +206,7 @@ function getFactLabel(fact: {
             {#each transparency.corrections as correction (`${correction.id ?? correction.summary}-${correction.publishedAt ?? ''}`)}
               <div class="smrt-content-transparency-report__item-card" data-smrt-part="item">
                 <div class="smrt-content-transparency-report__item-card-header" data-smrt-part="header">
-                  <strong>{correction.summary || 'Correction'}</strong>
+                  <strong>{correction.summary || uiText(L["content.content_transparency_report.dynamic_7"])}</strong>
                   <span>{formatTimestamp(correction.publishedAt)}</span>
                 </div>
                 {#if correction.publicNote}
@@ -202,10 +228,10 @@ function getFactLabel(fact: {
           {#each transparency.versionHistory as version (`${version.id ?? version.version}-${version.createdAt ?? ''}`)}
             <div class="smrt-content-transparency-report__item-card" data-smrt-part="item">
               <div class="smrt-content-transparency-report__item-card-header" data-smrt-part="header">
-                <strong>v{version.version ?? '?'}</strong>
+                <strong>{uiText(L["content.content_transparency_report.copy_10"])}{version.version ?? '?'}</strong>
                 <span>{version.kind || 'manual'} · {formatTimestamp(version.createdAt)}</span>
               </div>
-              <p>{version.summary || 'No summary provided.'}</p>
+              <p>{version.summary || uiText(L["content.content_transparency_report.dynamic_8"])}</p>
             </div>
           {/each}
         </div>

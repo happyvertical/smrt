@@ -1,5 +1,13 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
 import {
@@ -12,6 +20,7 @@ import {
 import { normalizeApiBaseUrl } from '../api';
 import type { ContentGovernanceManagerClient } from '../governance-manager-client';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 import ContentGovernanceAssignmentEditor from './ContentGovernanceAssignmentEditor.svelte';
 import ContentGovernancePolicyEditor from './ContentGovernancePolicyEditor.svelte';
 import ContentGovernanceProfileEditor from './ContentGovernanceProfileEditor.svelte';
@@ -62,7 +71,7 @@ async function loadDefinitions() {
   } catch (err) {
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to load governance definitions';
+      L['content.content_governance_manager.dynamic_1'];
   } finally {
     loading = false;
   }
@@ -148,19 +157,19 @@ function cancelEditing() {
       <p>{t(M['content.governance_manager.manage_governed_content'])}</p>
     </div>
     <Button variant="secondary" type="button" onclick={() => void loadDefinitions()}>
-      Refresh
+      {uiText(L["content.content_governance_manager.copy_1"])}
     </Button>
   </div>
 
   {#if loading}
     <p>{t(M['content.governance_manager.loading_governance_definitions'])}</p>
   {:else if error}
-    <p class="smrt-content-governance-manager__error" data-smrt-part="error">{error}</p>
+    <p class="smrt-content-governance-manager__error" data-smrt-part="error">{uiText(error)}</p>
   {:else if definitions}
     <div class="smrt-content-governance-manager__grid" data-smrt-part="grid">
       <section>
         <div class="smrt-content-governance-manager__section-header" data-smrt-part="header">
-          <h4>Policies</h4>
+          <h4>{uiText(L["content.content_governance_manager.copy_2"])}</h4>
           <Button variant="primary" type="button" onclick={() => {
             editMode = 'policy';
             editingPolicy = null;
@@ -182,14 +191,14 @@ function cancelEditing() {
             <article class="smrt-content-governance-manager__card" data-smrt-part="item">
               <div>
                 <strong>{policy.label}</strong>
-                <span>{policy.key} · {policy.kind}</span>
+                <span>{policy.key} · {contentTokenText(policy.kind, uiText)}</span>
               </div>
               <div class="smrt-content-governance-manager__actions" data-smrt-part="actions">
                 <Button variant="secondary" type="button" onclick={() => {
                   editMode = 'policy';
                   editingPolicy = policy;
                 }}>
-                  Edit
+                  {uiText(L["content.content_governance_manager.copy_3"])}
                 </Button>
                 {#if definitions.persisted.policies.some((item) => item.key === policy.key)}
                   <Button variant="danger" type="button" onclick={() => void deletePolicy(policy.id)}>
@@ -204,7 +213,7 @@ function cancelEditing() {
 
       <section>
         <div class="smrt-content-governance-manager__section-header" data-smrt-part="header">
-          <h4>Profiles</h4>
+          <h4>{uiText(L["content.content_governance_manager.copy_4"])}</h4>
           <Button variant="primary" type="button" onclick={() => {
             editMode = 'profile';
             editingProfile = null;
@@ -227,14 +236,14 @@ function cancelEditing() {
             <article class="smrt-content-governance-manager__card" data-smrt-part="item">
               <div>
                 <strong>{profile.label}</strong>
-                <span>{profile.key} · {profile.requirements.length} requirement(s)</span>
+                <span>{profile.key} · {localeStore.number(profile.requirements.length)} {uiText(L["content.content_governance_manager.copy_5"])}</span>
               </div>
               <div class="smrt-content-governance-manager__actions" data-smrt-part="actions">
                 <Button variant="secondary" type="button" onclick={() => {
                   editMode = 'profile';
                   editingProfile = profile;
                 }}>
-                  Edit
+                  {uiText(L["content.content_governance_manager.copy_6"])}
                 </Button>
                 {#if definitions.persisted.profiles.some((item) => item.key === profile.key)}
                   <Button variant="danger" type="button" onclick={() => void deleteProfile(profile.id)}>
@@ -249,7 +258,7 @@ function cancelEditing() {
 
       <section>
         <div class="smrt-content-governance-manager__section-header" data-smrt-part="header">
-          <h4>Assignments</h4>
+          <h4>{uiText(L["content.content_governance_manager.copy_7"])}</h4>
           <Button variant="primary" type="button" onclick={() => {
             editMode = 'assignment';
             editingAssignment = null;
@@ -282,11 +291,11 @@ function cancelEditing() {
                   editMode = 'assignment';
                   editingAssignment = assignment;
                 }}>
-                  Edit
+                  {uiText(L["content.content_governance_manager.copy_8"])}
                 </Button>
                 {#if assignment.id}
                   <Button variant="danger" type="button" onclick={() => void deleteAssignment(assignment.id)}>
-                    Delete
+                    {uiText(L["content.content_governance_manager.copy_9"])}
                   </Button>
                 {/if}
               </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { fieldPolicyLabel } from '../interface-text.js';
+
 /**
  * ObjectForm renders the safe intersection of a generated web definition and
  * its resolved field policy. It remains transport-neutral: callers own the
@@ -7,11 +9,11 @@
  */
 
 import { Form } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Component, Snippet } from 'svelte';
 import type { ResolvedObjectFieldPolicy } from '../../types.js';
 import { tryGetFieldPolicyGearContext } from '../gear-context.svelte.js';
 import { M } from '../i18n.js';
+import { useI18n } from '../i18n-context.js';
 import type {
   FieldInputComponent,
   FieldInputRegistry,
@@ -208,7 +210,7 @@ function setValue(name: string, next: unknown): void {
 /** Generated fields need a stable accessible label even when policy omits one. */
 function fieldLabel(field: ObjectFormField): string {
   return (
-    resolvedPolicy?.fields[field.name].label ??
+    fieldPolicyLabel(resolvedPolicy?.fields[field.name], t) ??
     field.name
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .replace(/[-_]+/g, ' ')

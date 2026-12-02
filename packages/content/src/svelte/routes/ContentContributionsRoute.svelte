@@ -1,6 +1,21 @@
 <script lang="ts">
+const { t } = useI18n();
+
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceMessage,
+  renderContentInterfaceMessage,
+} from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+import { validationMessages } from '../i18n.validation.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
 import {
@@ -18,10 +33,12 @@ import ContentContributionPortal from '../components/ContentContributionPortal.s
 import ContentContributionTypeManager from '../components/ContentContributionTypeManager.svelte';
 import ContentContributorManager from '../components/ContentContributorManager.svelte';
 import { M } from '../i18n.routes.js';
+import { useI18n } from '../i18n-context.js';
 import {
-  CONTENT_DEFAULT_ROUTE_NAVIGATION,
   CONTENT_ROUTE_IDS,
   type ContentRouteNavigationItem,
+  createContentRouteNavigation,
+  localizeContentRouteNavigation,
 } from './shared.js';
 
 interface ContentContributionsRouteProps {
@@ -36,14 +53,19 @@ interface ContentContributionsRouteProps {
 }
 
 let {
-  navigation = CONTENT_DEFAULT_ROUTE_NAVIGATION,
+  navigation: navigationProp,
   apiBaseUrl = '/api/v1',
   embedded = false,
   client = undefined,
 }: ContentContributionsRouteProps = $props();
+const navigation = $derived(
+  localizeContentRouteNavigation(
+    navigationProp ?? createContentRouteNavigation(),
+    t,
+  ),
+);
 
 const apiClient = $derived(client ?? createClient(apiBaseUrl));
-const { t } = useI18n();
 
 let contributionTypes = $state<ContentContributionTypeConfigStateData | null>(
   null,
@@ -58,7 +80,7 @@ let loading = $state(true);
 let refreshingPortal = $state(false);
 let busyMessage = $state<string | null>(null);
 let error = $state<string | null>(null);
-let notice = $state<string | null>(null);
+let notice = $state<string | ContentInterfaceMessage | null>(null);
 
 onMount(async () => {
   await refreshContributionOperations();
@@ -132,7 +154,7 @@ async function refreshContributionOperations() {
   } catch (err) {
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to load contribution operations.';
+      L['content.content_contributions_route.dynamic_1'];
   } finally {
     loading = false;
   }
@@ -147,7 +169,7 @@ async function refreshPortalOnly() {
   } catch (err) {
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to load contributor submissions.';
+      L['content.content_contributions_route.dynamic_2'];
   } finally {
     refreshingPortal = false;
   }
@@ -182,7 +204,7 @@ async function handleSubmitContribution(
   payload: ContentContributionFormSubmitData,
 ) {
   await runContributionAction(
-    'Submitting contribution...',
+    L['content.content_contributions_route.dynamic_3'],
     async () => {
       const response =
         await apiClient.contentContributions.submitWebContribution({
@@ -204,68 +226,98 @@ async function handleSubmitContribution(
         response.data?.data?.contribution ||
         response.data;
       selectedPortalId = contribution?.id || null;
-      notice = `Submitted "${payload.title || payload.typeKey}" for ${portalEmail}.`;
+      notice = contentInterfaceMessage(L['content.interface.submitted'], {
+        title: payload.title || payload.typeKey,
+        email: portalEmail,
+      });
     },
     { refreshContributors: true },
   );
 }
 
 async function handleWithdraw(contribution: ContentContributionData) {
-  await runContributionAction('Withdrawing contribution...', async () => {
-    await apiClient.contentContributions.withdraw(contribution.id || '', {
-      reason: 'Withdrawn from the contribution route.',
-    });
-    notice = `Withdrew "${contribution.title || contribution.id}".`;
-  });
+  await runContributionAction(
+    L['content.content_contributions_route.dynamic_4'],
+    async () => {
+      await apiClient.contentContributions.withdraw(contribution.id || '', {
+        reason: 'Withdrawn from the contribution route.',
+      });
+      notice = contentInterfaceMessage(L['content.interface.withdrawn'], {
+        title: contribution.title || contribution.id,
+      });
+    },
+  );
 }
 
 async function handleApprove(
   contribution: ContentContributionData,
   options: { targetStatus: 'draft' | 'review'; note: string },
 ) {
-  await runContributionAction('Approving contribution...', async () => {
-    await apiClient.contentContributions.approve(contribution.id || '', {
-      editorNote: options.note,
-      targetStatus: options.targetStatus,
-    });
-    notice = `Approved "${contribution.title || contribution.id}" into ${options.targetStatus}.`;
-  });
+  await runContributionAction(
+    L['content.content_contributions_route.dynamic_6'],
+    async () => {
+      await apiClient.contentContributions.approve(contribution.id || '', {
+        editorNote: options.note,
+        targetStatus: options.targetStatus,
+      });
+      notice = contentInterfaceMessage(L['content.interface.approved'], {
+        title: contribution.title || contribution.id,
+        status: options.targetStatus,
+      });
+    },
+  );
 }
 
 async function handleRequestChanges(
   contribution: ContentContributionData,
   options: { note: string },
 ) {
-  await runContributionAction('Requesting changes...', async () => {
-    await apiClient.contentContributions.requestChanges(contribution.id || '', {
-      editorNote: options.note,
-    });
-    notice = `Requested changes for "${contribution.title || contribution.id}".`;
-  });
+  await runContributionAction(
+    L['content.content_contributions_route.dynamic_7'],
+    async () => {
+      await apiClient.contentContributions.requestChanges(
+        contribution.id || '',
+        {
+          editorNote: options.note,
+        },
+      );
+      notice = contentInterfaceMessage(
+        L['content.interface.changes_requested'],
+        { title: contribution.title || contribution.id },
+      );
+    },
+  );
 }
 
 async function handleReject(
   contribution: ContentContributionData,
   options: { note: string },
 ) {
-  await runContributionAction('Rejecting contribution...', async () => {
-    await apiClient.contentContributions.reject(contribution.id || '', {
-      editorNote: options.note,
-    });
-    notice = `Rejected "${contribution.title || contribution.id}".`;
-  });
+  await runContributionAction(
+    L['content.content_contributions_route.dynamic_8'],
+    async () => {
+      await apiClient.contentContributions.reject(contribution.id || '', {
+        editorNote: options.note,
+      });
+      notice = contentInterfaceMessage(L['content.interface.rejected'], {
+        title: contribution.title || contribution.id,
+      });
+    },
+  );
 }
 
 async function handleSaveType(data: Partial<ContentContributionTypeData>) {
   await runContributionAction(
-    'Saving contribution type...',
+    L['content.content_contributions_route.dynamic_9'],
     async () => {
       if (data.id) {
         await apiClient.contentContributionTypes.update(data.id, data);
       } else {
         await apiClient.contentContributionTypes.create(data);
       }
-      notice = `Saved contribution type "${data.label || data.key}".`;
+      notice = contentInterfaceMessage(L['content.interface.type_saved'], {
+        label: data.label || data.key,
+      });
     },
     { refreshTypes: true },
   );
@@ -273,10 +325,12 @@ async function handleSaveType(data: Partial<ContentContributionTypeData>) {
 
 async function handleDeleteType(data: Partial<ContentContributionTypeData>) {
   await runContributionAction(
-    'Deleting contribution type...',
+    L['content.content_contributions_route.dynamic_10'],
     async () => {
       await apiClient.contentContributionTypes.delete(data.id || '');
-      notice = `Deleted contribution type "${data.label || data.key}".`;
+      notice = contentInterfaceMessage(L['content.interface.type_deleted'], {
+        label: data.label || data.key,
+      });
     },
     { refreshTypes: true },
   );
@@ -284,7 +338,7 @@ async function handleDeleteType(data: Partial<ContentContributionTypeData>) {
 
 async function handleSaveContributor(data: Partial<ContentContributorData>) {
   await runContributionAction(
-    'Saving contributor...',
+    L['content.content_contributions_route.dynamic_11'],
     async () => {
       if (data.id) {
         await apiClient.contentContributors.update(data.id, data);
@@ -292,7 +346,10 @@ async function handleSaveContributor(data: Partial<ContentContributorData>) {
         await apiClient.contentContributors.create(data);
       }
       portalEmail = data.email || portalEmail;
-      notice = `Saved contributor "${data.name || data.email}".`;
+      notice = contentInterfaceMessage(
+        L['content.interface.contributor_saved'],
+        { name: data.name || data.email },
+      );
     },
     { refreshContributors: true },
   );
@@ -300,13 +357,16 @@ async function handleSaveContributor(data: Partial<ContentContributorData>) {
 
 async function handleDeleteContributor(data: Partial<ContentContributorData>) {
   await runContributionAction(
-    'Deleting contributor...',
+    L['content.content_contributions_route.dynamic_12'],
     async () => {
       await apiClient.contentContributors.delete(data.id || '');
       if (portalEmail === data.email) {
         portalEmail = '';
       }
-      notice = `Deleted contributor "${data.name || data.email}".`;
+      notice = contentInterfaceMessage(
+        L['content.interface.contributor_deleted'],
+        { name: data.name || data.email },
+      );
     },
     { refreshContributors: true },
   );
@@ -348,7 +408,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
             {t(M['content.contributions.callout_body'])}
           </p>
         </div>
-        <span class="smrt-content-contributions-route__pill" data-smrt-part="badge">Live</span>
+        <span class="smrt-content-contributions-route__pill" data-smrt-part="badge">{uiText(L["content.content_contributions_route.copy_1"])}</span>
       </div>
 
       <div class="smrt-content-contributions-route__callout-chips" data-smrt-part="list" aria-label={t(M['content.contributions.chips_aria'])}>
@@ -360,7 +420,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
 
       <p class="smrt-content-contributions-route__callout-note" data-smrt-part="description">
         {t(M['content.contributions.email_note_prefix'])}
-        <code>/api/v1/contentcontributions/ingest-email</code> {t(M['content.contributions.email_note_suffix'])}
+        <code>{uiText(L["content.content_contributions_route.copy_2"])}</code> {t(M['content.contributions.email_note_suffix'])}
       </p>
     </section>
 
@@ -371,21 +431,21 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
     {:else}
       {#if error}
         <section class="smrt-content-contributions-route__panel smrt-content-contributions-route__panel--error" data-smrt-part="panel">
-          <strong>Error</strong>
-          <p>{error}</p>
+          <strong>{uiText(L["content.content_contributions_route.copy_3"])}</strong>
+          <p>{uiText(error)}</p>
         </section>
       {/if}
 
       {#if notice}
         <section class="smrt-content-contributions-route__panel smrt-content-contributions-route__panel--notice" data-smrt-part="panel">
           <strong>{t(M['content.contributions.latest_action'])}</strong>
-          <p>{notice}</p>
+          <p>{renderContentInterfaceMessage(notice, uiText)}</p>
         </section>
       {/if}
 
       {#if busyMessage}
         <section class="smrt-content-contributions-route__panel" data-smrt-part="panel">
-          <p>{busyMessage}</p>
+          <p>{uiText(busyMessage)}</p>
         </section>
       {/if}
 
@@ -402,7 +462,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
 
           <ContentContributionForm
             types={contributionTypes?.effective || []}
-            submitLabel="Submit to holding queue"
+            submitLabel={uiText(validationMessages["content.interface.submit_holding"])}
             onSubmit={handleSubmitContribution}
           />
         </section>
@@ -434,7 +494,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
                   class="load-button"
                   disabled={refreshingPortal}
                 >
-                  {refreshingPortal ? 'Loading...' : 'Load'}
+                  {refreshingPortal ? uiText(L["content.content_contributions_route.dynamic_13"]) : uiText(L["content.content_contributions_route.dynamic_14"])}
                 </Button>
               </Form>
             </div>
@@ -443,7 +503,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
           <ContentContributionPortal
             contributions={portalContributions}
             selectedId={selectedPortalId}
-            emptyMessage="No submissions found for that contributor yet."
+            emptyMessage={uiText(L["content.content_contributions_route.copy_4"])}
             onSelect={(contribution) => {
               selectedPortalId = contribution.id || null;
             }}
@@ -501,7 +561,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
                 {t(M['content.contributions.trust_body'])}
               </p>
             </div>
-            <span class="smrt-content-contributions-route__pill" data-smrt-part="badge">{contributors.length}</span>
+            <span class="smrt-content-contributions-route__pill" data-smrt-part="badge">{localeStore.number(contributors.length)}</span>
           </div>
 
           <ContentContributorManager

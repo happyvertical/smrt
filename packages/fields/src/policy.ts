@@ -1,6 +1,8 @@
 /** Browser-safe field definitions and the canonical layered policy resolver. */
 import type { FieldUIHints } from '@happyvertical/smrt-core';
 import {
+  fieldDescriptionMessageKey,
+  fieldLabelMessageKey,
   isFieldUIFormat,
   isFieldUIWidget,
 } from '@happyvertical/smrt-core/ui-metadata';
@@ -17,6 +19,9 @@ export interface PolicyFieldDefinition {
   type: string;
   default?: unknown;
   description?: string;
+  /** Explicit package-authored presentation hints, never inferred from text. */
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   required?: boolean;
   nullable?: boolean;
   readonly?: boolean;
@@ -176,6 +181,12 @@ export function buildCodeSeedDelta(
       : typeof field._meta?.description === 'string'
         ? field._meta.description
         : undefined;
+  const helpKey =
+    field.descriptionKey !== undefined
+      ? field.descriptionKey
+      : field._meta?.descriptionKey;
+  const labelKey =
+    field.labelKey !== undefined ? field.labelKey : field._meta?.labelKey;
   const codeDefault = getCodeDefault(field);
 
   return {
@@ -183,6 +194,10 @@ export function buildCodeSeedDelta(
     ...(field.readonly === true ? { readOnly: true } : {}),
     visibility,
     ...(help !== undefined ? { help } : {}),
+    ...(help !== undefined && typeof helpKey === 'string' && helpKey.trim()
+      ? { helpKey }
+      : {}),
+    ...(typeof labelKey === 'string' && labelKey.trim() ? { labelKey } : {}),
     ...(ui?.order !== undefined ? { order: ui.order } : {}),
     ...(ui?.locked === true ? { locked: true } : {}),
   };
@@ -306,6 +321,8 @@ interface MergedPolicyState {
   visibility: FieldPolicyVisibility;
   help?: string;
   label?: string;
+  helpKey?: string;
+  labelKey?: string;
   order?: number;
   locked?: boolean;
   readOnly?: boolean;
@@ -353,6 +370,23 @@ export function resolveFieldPolicyLayers(
       fieldDef,
       codeVisibility.get(fieldName) ?? 'basic',
     );
+    const inferredLabelKey = fieldLabelMessageKey(objectRef, fieldName);
+    if (
+      !codeDelta.labelKey &&
+      inferredLabelKey &&
+      fieldDef.labelKey === undefined &&
+      fieldDef._meta?.labelKey === undefined
+    )
+      codeDelta.labelKey = inferredLabelKey;
+    const inferredHelpKey = fieldDescriptionMessageKey(objectRef, fieldName);
+    if (
+      codeDelta.help !== undefined &&
+      !codeDelta.helpKey &&
+      inferredHelpKey &&
+      fieldDef.descriptionKey === undefined &&
+      fieldDef._meta?.descriptionKey === undefined
+    )
+      codeDelta.helpKey = inferredHelpKey;
     contributions.push({ layer: 'code', delta: codeDelta });
 
     let state: MergedPolicyState = applyDelta(
@@ -418,6 +452,8 @@ export function resolveFieldPolicyLayers(
       visibility: state.visibility,
       help: state.help ?? null,
       label: state.label ?? null,
+      ...(state.helpKey ? { helpKey: state.helpKey } : {}),
+      ...(state.labelKey ? { labelKey: state.labelKey } : {}),
       order: state.order ?? null,
       group: getCodeSeedGroup(fieldDef),
       locked: state.locked === true,
@@ -527,8 +563,46 @@ function applyDelta(
     visibility: delta.visibility ?? state.visibility,
     help: delta.help ?? state.help,
     label: delta.label ?? state.label,
+    // Any literal override owns its text, including an identical or empty string.
+    helpKey:
+      delta.help !== undefined
+        ? delta.helpKey
+        : (delta.helpKey ?? state.helpKey),
+    labelKey:
+      delta.label !== undefined
+        ? delta.labelKey
+        : (delta.labelKey ?? state.labelKey),
     order: delta.order ?? state.order,
     locked: delta.locked ?? state.locked,
     readOnly: delta.readOnly ?? state.readOnly,
   };
+}
+
+/** A translator may expose catalog membership without comparing translated content. */
+export interface FieldPolicyTranslator {
+  (key: string): string;
+  hasMessage?: (key: string) => boolean;
+}
+/** Only explicit surviving origin keys authorize translating resolved policy text. */
+export function fieldPolicyLabel(
+  field: Pick<ResolvedFieldPolicy, 'label' | 'labelKey'> | undefined,
+  translate: FieldPolicyTranslator,
+  fallback: string | null = null,
+): string | null {
+  const source = field?.label ?? fallback;
+  if (!field?.labelKey) return source;
+  return translate.hasMessage && !translate.hasMessage(field.labelKey)
+    ? source
+    : translate(field.labelKey);
+}
+export function fieldPolicyHelp(
+  field: Pick<ResolvedFieldPolicy, 'help' | 'helpKey'> | undefined,
+  translate: FieldPolicyTranslator,
+  fallback: string | null = null,
+): string | null {
+  const source = field?.help ?? fallback;
+  if (!field?.helpKey) return source;
+  return translate.hasMessage && !translate.hasMessage(field.helpKey)
+    ? source
+    : translate(field.helpKey);
 }

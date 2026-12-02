@@ -1,9 +1,14 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentContributorData } from '../../mock-smrt-client';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -47,7 +52,7 @@ function handleSubmit() {
 <section class="smrt-content-contributor-manager__root" data-smrt-component="ContentContributorManager">
   <header>
     <div>
-      <h3>Contributors</h3>
+      <h3>{uiText(L["content.content_contributor_manager.copy_1"])}</h3>
       <p>{t(M['content.contributor_manager.intro'])}</p>
     </div>
     <Button variant="ghost" type="button" onclick={() => (editing = {})}>{t(M['content.contributor_manager.add_contributor'])}</Button>
@@ -62,9 +67,9 @@ function handleSubmit() {
             <div>{contributor.trustLevel || 'standard'}</div>
           </div>
           <div class="smrt-content-contributor-manager__actions" data-smrt-part="actions">
-            <Button variant="secondary" type="button" onclick={() => (editing = contributor)}>Edit</Button>
+            <Button variant="secondary" type="button" onclick={() => (editing = contributor)}>{uiText(L["content.content_contributor_manager.copy_2"])}</Button>
             {#if onDelete}
-              <Button variant="danger" type="button" onclick={() => onDelete?.(contributor)}>Delete</Button>
+              <Button variant="danger" type="button" onclick={() => onDelete?.(contributor)}>{uiText(L["content.content_contributor_manager.copy_3"])}</Button>
             {/if}
           </div>
         </article>
@@ -80,19 +85,19 @@ function handleSubmit() {
         }}
       >
         <label>
-          Email
+          {uiText(L["content.content_contributor_manager.copy_4"])}
           <Input type="email" bind:value={draft.email} required />
         </label>
         <label>
-          Name
+          {uiText(L["content.content_contributor_manager.copy_5"])}
           <Input type="text" bind:value={draft.name} />
         </label>
         <label>
           {t(M['content.contributor_manager.trust_level'])}
           <Select bind:value={draft.trustLevel}>
-            <option value="standard">standard</option>
-            <option value="trusted">trusted</option>
-            <option value="blocked">blocked</option>
+            <option value="standard">{uiText(L["content.content_contributor_manager.copy_6"])}</option>
+            <option value="trusted">{uiText(L["content.content_contributor_manager.copy_7"])}</option>
+            <option value="blocked">{uiText(L["content.content_contributor_manager.copy_8"])}</option>
           </Select>
         </label>
 

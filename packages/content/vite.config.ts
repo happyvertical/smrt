@@ -27,6 +27,7 @@ export default defineConfig(async ({ mode }) => {
     // externals, dts generation, and svelte-package exclusion.
     const config = createPackageConfig('content', {
       entries: [
+        'i18n/catalog',
         'body-format',
         'content-editor-assistant',
         'ui',

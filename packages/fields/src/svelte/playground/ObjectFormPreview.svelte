@@ -1,4 +1,9 @@
 <script lang="ts">
+import { E } from '../i18n.examples.js';
+import { useI18n as useExampleI18n } from '../i18n-context.js';
+
+const { t: exampleText } = useExampleI18n();
+
 /** Generated-form showcase for ObjectForm, including a custom field snippet. */
 import { Input } from '@happyvertical/smrt-ui/forms';
 import type { ResolvedObjectFieldPolicy } from '../../types.js';
@@ -100,17 +105,15 @@ let record = $state<Record<string, unknown>>({});
     name="sku"
     value={String(props.value ?? '')}
     disabled={props.disabled}
-    aria-label="Custom SKU"
+    aria-label={exampleText(E["fields.examples.svelte_playground_objectformpreview_svelte_1"])}
     oninput={(event) => props.setValue((event.currentTarget as HTMLInputElement).value.toUpperCase())}
   />
 {/snippet}
 
 <section class="smrt-object-form-preview__root" data-smrt-component="ObjectFormPreview">
-  <h2>Generated ObjectForm</h2>
+  <h2>{exampleText(E["fields.examples.svelte_playground_objectformpreview_svelte_2"])}</h2>
   <p>
-    This single form is driven by browser-safe fields and resolved policy. Basic
-    fields render immediately; advanced grouped fields appear after switching mode.
-    SKU is a per-field custom snippet.
+    {exampleText(E["fields.examples.svelte_playground_objectformpreview_svelte_3"])}
   </p>
   <ObjectFormSourceProvider {source}>
     <ObjectForm

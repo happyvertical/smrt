@@ -1,5 +1,10 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const localeStore = useUIText();
+const { t: uiText } = useUIText();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import {
   type ContentBodyFormat,
@@ -7,6 +12,7 @@ import {
   resolveBodyFormat,
 } from '../../body-format';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -75,8 +81,8 @@ function cycle(delta: number) {
       aria-label={t(M['content.content_image_chooser.focus_selected_body_image'])}
       onclick={() => onSelect?.(normalizedIndex)}
     >
-      <img src={activeImage.src} alt={activeImage.alt || 'Body image'} />
-      <span>{normalizedIndex + 1} / {images.length}</span>
+      <img src={activeImage.src} alt={activeImage.alt || uiText(L["content.interface.body_image"])} />
+      <span>{normalizedIndex + 1} / {localeStore.number(images.length)}</span>
     </Button>
 
     {#if hasMultiple}

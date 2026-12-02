@@ -185,3 +185,25 @@ describe('field-policy control-panel adapters', () => {
     });
   });
 });
+
+it('localizes settings navigation while keeping host labels and permission gates authoritative', async () => {
+  const { spanishMessages } = await import('../../i18n/spanish.js');
+  const translate = (key: string) => spanishMessages[key] ?? key;
+  expect(
+    fieldPolicyControlPanelNavItem({ href: '/admin/fields', translate })?.label,
+  ).toBe('Ajustes de campos');
+  expect(
+    fieldPolicyControlPanelNavItem({
+      href: '/admin/fields',
+      translate,
+      label: 'Host custom title',
+    })?.label,
+  ).toBe('Host custom title');
+  expect(
+    fieldPolicyControlPanelNavItem({
+      href: '/admin/fields',
+      translate,
+      permissions: [],
+    }),
+  ).toBeNull();
+});

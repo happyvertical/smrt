@@ -197,6 +197,41 @@ describe('resolveFieldPolicy', () => {
       if (!profile.id) throw new Error('Profile fixture id missing');
       await customers.create({ profileId: profile.id });
       const customerRef = '@happyvertical/smrt-commerce:Customer';
+      const { getObjectFieldMap } = await import('./field-definitions.js');
+      const { fieldPolicyLabel, resolveFieldPolicyLayers } = await import(
+        './policy.js'
+      );
+      const { spanishMessages } = await import('./i18n/spanish.js');
+      const labelTranslator = Object.assign(
+        (key: string) => spanishMessages[key] ?? key,
+        {
+          hasMessage: (key: string) => Object.hasOwn(spanishMessages, key),
+        },
+      );
+      const sourceFields = await getObjectFieldMap(customerRef);
+      const codeLabel = resolveFieldPolicyLayers(customerRef, sourceFields, [])
+        .fields.displayLabel;
+      expect(codeLabel.readOnly).toBe(true);
+      expect(codeLabel.labelKey).toBe('fields.synthetic.displayLabel.label');
+      expect(fieldPolicyLabel(codeLabel, labelTranslator)).toBe(
+        'Etiqueta de visualización',
+      );
+      const customLabel = resolveFieldPolicyLayers(customerRef, sourceFields, [
+        {
+          layer: 'user',
+          rows: new Map([
+            [
+              'displayLabel',
+              { fieldName: 'displayLabel', label: 'Display label' },
+            ],
+          ]),
+        },
+      ]).fields.displayLabel;
+      expect(customLabel.labelKey).toBeUndefined();
+      expect(fieldPolicyLabel(customLabel, labelTranslator)).toBe(
+        'Display label',
+      );
+
       const registeredFields = Object.fromEntries(
         await ObjectRegistry.getAllFields(customerRef),
       );

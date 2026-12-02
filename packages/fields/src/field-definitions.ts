@@ -102,6 +102,7 @@ export async function getObjectFieldMap(
   }
   fields.set(DISPLAY_LABEL_FIELD, {
     type: 'text',
+    labelKey: 'fields.synthetic.displayLabel.label',
     readonly: true,
     ui: { basic: true },
   });
