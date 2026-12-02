@@ -1,4 +1,6 @@
 <script lang="ts">
+import { M as B } from '../../i18n/component-messages.js';
+
 /**
  * TimeSummary - Summary statistics for time entries
  * Shows total hours, amounts, and pending items
@@ -56,36 +58,37 @@ let {
   layout = 'grid',
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 </script>
 
 <div class="smrt-time-summary__root" class:smrt-time-summary__horizontal={layout === 'horizontal'} data-smrt-component="TimeSummary">
   <div class="smrt-time-summary__card" data-smrt-part="item">
     <span class="smrt-time-summary__label" data-smrt-part="label">{t(M['projects.time_summary.total_hours'])}</span>
-    <span class="smrt-time-summary__value" data-smrt-part="value">{hoursFormatter(totalHours)}</span>
+    <span class="smrt-time-summary__value" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(totalHours, i18n.locale) : hoursFormatter(totalHours))}</span>
     {#if entryCount !== undefined}
-      <span class="smrt-time-summary__count" data-smrt-part="count">{entryCount} {entryCount === 1 ? 'entry' : 'entries'}</span>
+      <span class="smrt-time-summary__count" data-smrt-part="count">{t(B[new Intl.PluralRules(i18n.locale).select(entryCount) === 'one' ? 'timesheets.summary.entries_one' : 'timesheets.summary.entries_other'], {count:new Intl.NumberFormat(i18n.locale).format(entryCount)})}</span>
     {/if}
   </div>
 
   <div class="smrt-time-summary__card" data-smrt-part="item">
     <span class="smrt-time-summary__label" data-smrt-part="label">{t(M['projects.time_summary.total_value'])}</span>
-    <span class="smrt-time-summary__value" data-smrt-part="value">{formatCurrency(totalAmount, currency)}</span>
+    <span class="smrt-time-summary__value" data-smrt-part="value">{formatCurrency(totalAmount, currency, i18n.locale)}</span>
   </div>
 
   {#if showPending && (pendingHours > 0 || pendingAmount > 0)}
     <div class="smrt-time-summary__card smrt-time-summary__highlight" data-smrt-part="item">
       <span class="smrt-time-summary__label" data-smrt-part="label">{t(M['projects.time_summary.pending_approval'])}</span>
-      <span class="smrt-time-summary__value" data-smrt-part="value">{hoursFormatter(pendingHours)}</span>
-      <span class="smrt-time-summary__sub-value" data-smrt-part="meta">{formatCurrency(pendingAmount, currency)}</span>
+      <span class="smrt-time-summary__value" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(pendingHours, i18n.locale) : hoursFormatter(pendingHours))}</span>
+      <span class="smrt-time-summary__sub-value" data-smrt-part="meta">{formatCurrency(pendingAmount, currency, i18n.locale)}</span>
     </div>
   {/if}
 
   {#if showApproved && (approvedHours > 0 || approvedAmount > 0)}
     <div class="smrt-time-summary__card smrt-time-summary__success" data-smrt-part="item">
-      <span class="smrt-time-summary__label" data-smrt-part="label">Approved</span>
-      <span class="smrt-time-summary__value" data-smrt-part="value">{hoursFormatter(approvedHours)}</span>
-      <span class="smrt-time-summary__sub-value" data-smrt-part="meta">{formatCurrency(approvedAmount, currency)}</span>
+      <span class="smrt-time-summary__label" data-smrt-part="label">{t(B["timesheets.time_summary.approved"])}</span>
+      <span class="smrt-time-summary__value" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(approvedHours, i18n.locale) : hoursFormatter(approvedHours))}</span>
+      <span class="smrt-time-summary__sub-value" data-smrt-part="meta">{formatCurrency(approvedAmount, currency, i18n.locale)}</span>
     </div>
   {/if}
 </div>

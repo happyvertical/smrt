@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * PayoutBatchReview — operator settlement approvals (#1933).
  *
@@ -82,58 +92,58 @@ function reject(payoutId: string) {
 }
 
 function methodLabel(method: string): string {
-  return method.replace(/_/g, ' ');
+  return localizeTerm(method, t);
 }
 </script>
 
 <section class="smrt-payout-batch-review__root" data-smrt-component="PayoutBatchReview">
   {#if payouts.length === 0}
-    <p class="smrt-payout-batch-review__empty" data-smrt-part="empty">No payout batches to review.</p>
+    <p class="smrt-payout-batch-review__empty" data-smrt-part="empty">{t(B["sales.payout_batch_review.no_payout_batches_to_review"])}</p>
   {:else}
     {#each payouts as payout (payout.id)}
       {@const actions = payoutActionsFor(payout.status)}
       <Card variant="outlined">
         <div class="smrt-payout-batch-review__header" data-smrt-part="header">
-          <span class="smrt-payout-batch-review__earner" data-smrt-part="author">{payout.earnerName ?? 'Earner'}</span>
+          <span class="smrt-payout-batch-review__earner" data-smrt-part="author">{payout.earnerName ?? t(B["sales.payout_batch_review.earner"])}</span>
           <Badge variant={payoutStatusBadgeVariant(payout.status)} size="sm">
-            {payout.status}
+            {localizeStatus(payout.status, t)}
           </Badge>
         </div>
 
         <dl class="smrt-payout-batch-review__facts" data-smrt-part="meta">
           <div class="smrt-payout-batch-review__fact" data-smrt-part="item">
-            <dt>Period</dt>
+            <dt>{t(B["sales.payout_batch_review.period"])}</dt>
             <dd>
-              {formatDate(payout.periodStart, locale)} – {formatDate(payout.periodEnd, locale)}
+              {formatDate(payout.periodStart, locale ?? i18n.locale)} – {formatDate(payout.periodEnd, locale ?? i18n.locale)}
             </dd>
           </div>
           <div class="smrt-payout-batch-review__fact" data-smrt-part="item">
-            <dt>Method</dt>
+            <dt>{t(B["sales.payout_batch_review.method"])}</dt>
             <dd>{methodLabel(payout.payoutMethod)}</dd>
           </div>
           <div class="smrt-payout-batch-review__fact" data-smrt-part="item">
-            <dt>Commissions</dt>
-            <dd>{formatCents(payout.commissionTotalCents, payout.currency, locale)}</dd>
+            <dt>{t(B["sales.payout_batch_review.commissions"])}</dt>
+            <dd>{formatCents(payout.commissionTotalCents, payout.currency, locale ?? i18n.locale)}</dd>
           </div>
           <div class="smrt-payout-batch-review__fact" data-smrt-part="item">
-            <dt>Adjustments</dt>
+            <dt>{t(B["sales.payout_batch_review.adjustments"])}</dt>
             <dd class:smrt-payout-batch-review__negative={payout.adjustmentTotalCents < 0} data-smrt-part="value">
-              {formatCents(payout.adjustmentTotalCents, payout.currency, locale)}
+              {formatCents(payout.adjustmentTotalCents, payout.currency, locale ?? i18n.locale)}
             </dd>
           </div>
           <div class="smrt-payout-batch-review__fact smrt-payout-batch-review__fact--net" data-smrt-part="item">
-            <dt>Net</dt>
+            <dt>{t(B["sales.payout_batch_review.net"])}</dt>
             <dd class:smrt-payout-batch-review__negative={payout.totalAmountCents < 0} data-smrt-part="value">
-              {formatCents(payout.totalAmountCents, payout.currency, locale)}
+              {formatCents(payout.totalAmountCents, payout.currency, locale ?? i18n.locale)}
             </dd>
           </div>
         </dl>
 
         {#if payout.status === 'completed' && payout.paymentReference}
           <p class="smrt-payout-batch-review__settled" data-smrt-part="message">
-            Settled with reference <code>{payout.paymentReference}</code>
+            {t(B["sales.payout_batch_review.settled_with_reference"])} <code>{payout.paymentReference}</code>
             {#if payout.paidAt}
-              on {formatDate(payout.paidAt, locale)}
+              {t(B["sales.payout_batch_review.on"])} {formatDate(payout.paidAt, locale ?? i18n.locale)}
             {/if}
           </p>
         {/if}
@@ -150,7 +160,7 @@ function methodLabel(method: string): string {
               disabled={busy}
               onclick={() => onApprove?.(payout.id)}
             >
-              Approve
+              {t(B["sales.payout_batch_review.approve"])}
             </Button>
           </div>
         {/if}
@@ -163,7 +173,7 @@ function methodLabel(method: string): string {
               disabled={busy}
               onclick={() => onMarkProcessing?.(payout.id)}
             >
-              Start processing
+              {t(B["sales.payout_batch_review.start_processing"])}
             </Button>
           </div>
         {/if}
@@ -171,9 +181,9 @@ function methodLabel(method: string): string {
         {#if actions.canComplete && onComplete}
           <div class="smrt-payout-batch-review__actions smrt-payout-batch-review__actions--form" data-smrt-part="actions">
             <FormGroup
-              label="Payment reference"
+              label={t(B["sales.payout_batch_review.payment_reference"])}
               required
-              hint="Bank/provider reference recorded on the completed batch."
+              hint={t(B["sales.payout_batch_review.bank_provider_reference_recorded_on_the_completed_batch"])}
             >
               <Input
                 value={referenceDrafts[payout.id] ?? ''}
@@ -191,14 +201,14 @@ function methodLabel(method: string): string {
               disabled={busy || (referenceDrafts[payout.id] ?? '').trim() === ''}
               onclick={() => complete(payout.id)}
             >
-              Complete
+              {t(B["sales.payout_batch_review.complete"])}
             </Button>
           </div>
         {/if}
 
         {#if actions.canFail && onFail}
           <div class="smrt-payout-batch-review__actions smrt-payout-batch-review__actions--form" data-smrt-part="actions">
-            <FormGroup label="Failure reason" required>
+            <FormGroup label={t(B["sales.payout_batch_review.failure_reason"])} required>
               <Input
                 value={failReasonDrafts[payout.id] ?? ''}
                 disabled={busy}
@@ -215,7 +225,7 @@ function methodLabel(method: string): string {
               disabled={busy || (failReasonDrafts[payout.id] ?? '').trim() === ''}
               onclick={() => fail(payout.id)}
             >
-              Mark failed
+              {t(B["sales.payout_batch_review.mark_failed"])}
             </Button>
           </div>
         {/if}
@@ -223,9 +233,9 @@ function methodLabel(method: string): string {
         {#if actions.canReject && onReject}
           <div class="smrt-payout-batch-review__actions smrt-payout-batch-review__actions--form" data-smrt-part="actions">
             <FormGroup
-              label="Rejection reason"
+              label={t(B["sales.payout_batch_review.rejection_reason"])}
               required
-              hint="Terminal decline — the batch's rows return to unsettled for a future batch."
+              hint={t(B["sales.payout_batch_review.terminal_decline_the_batch_s_rows_return_to_unsettled_for_a_futur"])}
             >
               <Input
                 value={rejectReasonDrafts[payout.id] ?? ''}
@@ -244,7 +254,7 @@ function methodLabel(method: string): string {
                 (rejectReasonDrafts[payout.id] ?? '').trim() === ''}
               onclick={() => reject(payout.id)}
             >
-              Reject
+              {t(B["sales.payout_batch_review.reject"])}
             </Button>
           </div>
         {/if}

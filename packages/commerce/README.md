@@ -1020,3 +1020,27 @@ Use `recordPurchasePriceObservation`, `readPurchasePriceObservation`, and
 net/tax/gross facts. Unknown totals remain null and no calculated or reportable
 Contract exists until explicit reviewed completion. See
 [observed purchase prices](agents/observed-purchase-prices.md).
+
+## Localization
+
+The server-safe `@happyvertical/smrt-commerce/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.
+
+`MoneyInvoiceEditor` supplies its context translator to
+`calculateMoneyEditorDraft`; direct calculator callers may provide the optional
+third argument or retain the existing English diagnostics. Validation codes,
+submitted decimal text and monetary values are unchanged. Tax-summary drilldown
+presentations include stable label/message keys and variables alongside their
+English fallbacks, so report hosts can translate presentation without rewriting
+materialized financial evidence.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.

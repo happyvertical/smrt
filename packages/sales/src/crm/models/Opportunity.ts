@@ -74,35 +74,56 @@ export class Opportunity extends SmrtObject {
   tenantId: string | null = null;
 
   /** Deal name shown on boards and lists. */
-  @field({ description: 'What you call this deal.' })
+  @field({
+    description: 'What you call this deal.',
+    descriptionKey: 'sales.fields.opportunity.name.description',
+  })
   name: string = '';
 
   /** Originating lead (empty for opportunities created directly). */
-  @field({ description: 'The lead it came from.' })
+  @field({
+    description: 'The lead it came from.',
+    descriptionKey: 'sales.fields.opportunity.leadid.description',
+  })
   @foreignKey('Lead')
   leadId: string = '';
 
   /** Owning sales rep. */
-  @field({ description: 'The sales representative who owns this deal.' })
+  @field({
+    description: 'The sales representative who owns this deal.',
+    descriptionKey: 'sales.fields.opportunity.ownerrepid.description',
+  })
   @foreignKey('SalesRepresentative')
   ownerRepId: string = '';
 
   /** Pipeline the deal moves through. */
-  @field({ description: 'The pipeline it moves through.' })
+  @field({
+    description: 'The pipeline it moves through.',
+    descriptionKey: 'sales.fields.opportunity.pipelineid.description',
+  })
   @foreignKey('PipelineDefinition')
   pipelineId: string = '';
 
   /** Current stage within the pipeline. */
-  @field({ description: 'The stage it is at now.' })
+  @field({
+    description: 'The stage it is at now.',
+    descriptionKey: 'sales.fields.opportunity.stageid.description',
+  })
   @foreignKey('PipelineStage')
   stageId: string = '';
 
   /** Expected deal value in integer cents (INTEGER column). */
-  @field({ description: 'What you expect the deal to be worth, in cents.' })
+  @field({
+    description: 'What you expect the deal to be worth, in cents.',
+    descriptionKey: 'sales.fields.opportunity.expectedvaluecents.description',
+  })
   expectedValueCents: number = 0;
 
   /** ISO 4217 currency code for `expectedValueCents`. */
-  @field({ description: 'The currency of that value.' })
+  @field({
+    description: 'The currency of that value.',
+    descriptionKey: 'sales.fields.opportunity.currency.description',
+  })
   currency: string = 'USD';
 
   /**
@@ -111,15 +132,22 @@ export class Opportunity extends SmrtObject {
    */
   @field({
     description: 'How likely it is to close, as a decimal (0.5 is 50%).',
+    descriptionKey: 'sales.fields.opportunity.probability.description',
   })
   probability: number = 0.0;
 
   /** Forecasted close date. */
-  @field({ description: 'When you expect it to close.' })
+  @field({
+    description: 'When you expect it to close.',
+    descriptionKey: 'sales.fields.opportunity.expectedcloseat.description',
+  })
   expectedCloseAt: Date | null = null;
 
   /** Lifecycle status; `open → won|lost` is save-guarded, terminal after. */
-  @field({ description: 'open, won or lost.' })
+  @field({
+    description: 'open, won or lost.',
+    descriptionKey: 'sales.fields.opportunity.status.description',
+  })
   status: OpportunityStatus = 'open';
 
   /**

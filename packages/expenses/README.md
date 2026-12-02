@@ -402,3 +402,19 @@ to multiple authorized same-tenant cost objects, without cloning its spend or
 receipt evidence. See [the allocation contract](agents/reviewed-allocations.md)
 for current actor/target authority, retries, corrections, reporting and canonical
 draft-to-issued billing reservations. Existing unsplit expense APIs remain valid.
+
+## Localization
+
+The server-safe `@happyvertical/smrt-expenses/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.

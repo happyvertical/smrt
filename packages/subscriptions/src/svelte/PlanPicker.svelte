@@ -1,8 +1,10 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../i18n/component-messages.js';
 import { M } from './i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 /**
  * Serializable plan shape accepted by PlanPicker. `SubscriptionPlan` model
  * instances satisfy it structurally, but it can also be plain data returned
@@ -43,7 +45,7 @@ export interface PlanPickerPlan {
  * zero-decimal currencies (JPY, KRW) are not divided by anything.
  */
 function formatPrice(plan: PlanPickerPlan, amount = plan.priceAmount): string {
-  const format = new Intl.NumberFormat(undefined, {
+  const format = new Intl.NumberFormat(i18n.locale, {
     style: 'currency',
     currency: plan.currency,
   });
@@ -51,6 +53,10 @@ function formatPrice(plan: PlanPickerPlan, amount = plan.priceAmount): string {
   return format.format(amount / 10 ** digits);
 }
 
+function intervalLabel(value: string): string {
+  const key = 'subscriptions.interval.' + value;
+  return Object.hasOwn(B, key) ? t(key) : value;
+}
 function featureCount(plan: PlanPickerPlan): number {
   if (plan.featureKeys) return plan.featureKeys.length;
   if (plan.getFeatureKeys) return plan.getFeatureKeys().length;
@@ -102,20 +108,20 @@ let {
           {t(M['subscriptions.picker.free'])}
         {:else if plan.pricingMode === 'pay_what_you_can'}
           {t(M['subscriptions.picker.pay_what_you_can'])}
-          <small>{t(M['subscriptions.picker.minimum'], { amount: formatPrice(plan, plan.minimumAmount ?? 0), interval: plan.billingInterval })}</small>
+          <small>{t(M['subscriptions.picker.minimum'], { amount: formatPrice(plan, plan.minimumAmount ?? 0), interval: intervalLabel(plan.billingInterval) })}</small>
           {#if plan.suggestedAmount}
-            <small>{t(M['subscriptions.picker.suggested'], { amount: formatPrice(plan, plan.suggestedAmount), interval: plan.billingInterval })}</small>
+            <small>{t(M['subscriptions.picker.suggested'], { amount: formatPrice(plan, plan.suggestedAmount), interval: intervalLabel(plan.billingInterval) })}</small>
           {/if}
         {:else}
           {formatPrice(plan)}
-          <small>/ {plan.billingInterval}</small>
+          <small>/ {intervalLabel(plan.billingInterval)}</small>
         {/if}
       </span>
       {#if plan.description}
         <span class="smrt-plan-picker__description" data-smrt-part="description">{plan.description}</span>
       {/if}
       <span class="smrt-plan-picker__features" data-smrt-part="group">
-        {featureCount(plan)} features
+        {t(B[new Intl.PluralRules(i18n.locale).select(featureCount(plan)) === 'one' ? 'subscriptions.picker.features_one' : 'subscriptions.picker.features_other'], {count: new Intl.NumberFormat(i18n.locale).format(featureCount(plan))})}
       </span>
     </button>
   {/each}

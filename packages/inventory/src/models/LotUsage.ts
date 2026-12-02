@@ -85,6 +85,7 @@ export class LotUsage extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'What kind of record used the lot.',
+    descriptionKey: 'inventory.fields.lotusage.consumertype.description',
   })
   consumerType: string = '';
 
@@ -93,23 +94,38 @@ export class LotUsage extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The record that used the lot.',
+    descriptionKey: 'inventory.fields.lotusage.consumerid.description',
   })
   consumerId: string = '';
 
   /** Quantity used; null means unspecified (the whole lot, or not tracked). */
-  @field({ type: 'decimal', nullable: true, description: 'How much was used.' })
+  @field({
+    type: 'decimal',
+    nullable: true,
+    description: 'How much was used.',
+    descriptionKey: 'inventory.fields.lotusage.qty.description',
+  })
   qty: number | null = null;
 
   /** Unit of measure for `qty`. */
-  @field({ description: 'The unit of measure.' })
+  @field({
+    description: 'The unit of measure.',
+    descriptionKey: 'inventory.fields.lotusage.unit.description',
+  })
   unit: string = '';
 
   /** `active`, or `unlinked` once a correction removed the link. */
-  @field({ description: 'Whether the link still stands: active or unlinked.' })
+  @field({
+    description: 'Whether the link still stands: active or unlinked.',
+    descriptionKey: 'inventory.fields.lotusage.status.description',
+  })
   status: LotUsageStatus = 'active';
 
   /** When the usage was recorded. */
-  @field({ description: 'When the lot was linked.' })
+  @field({
+    description: 'When the lot was linked.',
+    descriptionKey: 'inventory.fields.lotusage.linkedat.description',
+  })
   linkedAt: Date = new Date();
 
   /** Profile that recorded the usage. */
@@ -125,13 +141,18 @@ export class LotUsage extends SmrtObject {
   unlinkedByProfileId: string | null = null;
 
   /** Why the link was removed. */
-  @field({ type: 'text', description: 'Why the link was removed.' })
+  @field({
+    type: 'text',
+    description: 'Why the link was removed.',
+    descriptionKey: 'inventory.fields.lotusage.unlinkreason.description',
+  })
   unlinkReason: string = '';
 
   /** Optional StockMovement that took this quantity out. */
   @field({
     nullable: true,
     description: 'The stock movement for this use, if any.',
+    descriptionKey: 'inventory.fields.lotusage.movementid.description',
   })
   movementId: string | null = null;
 

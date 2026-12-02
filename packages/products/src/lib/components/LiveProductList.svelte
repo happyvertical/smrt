@@ -1,4 +1,5 @@
 <script lang="ts">
+import { M as B } from '../component-messages.js';
 /**
  * Live products list backed by the `@happyvertical/smrt-web` runtime (#1761,
  * slice D) — the reference "live collection" surface for the products package.
@@ -62,7 +63,7 @@ let lastError = $state<string | null>(null);
 // the Provider's `webmcp` opt-in and the submit tool comes from `<Form>`.
 useWebMcpTool(() => ({
   name: 'filter_products',
-  description: 'Filter the products currently loaded in this browser surface',
+  description: t(B['products.live_list.filter_description']),
   inputSchema: {
     type: 'object',
     properties: { query: { type: 'string' } },
@@ -110,7 +111,7 @@ async function addProduct() {
 
   <Form
     collection="products"
-    webmcp={{ name: 'create_product', description: 'Create a product from this form' }}
+    webmcp={{ name: 'create_product', description: t(B['products.live_list.create_description']) }}
     onsubmit={() => addProduct()}
     class="smrt-live-product-list__form"
   >

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { M as B } from '../../i18n/component-messages.js';
+
 /**
  * InvoiceLineItems - Line items table for invoices/estimates
  *
@@ -17,7 +19,8 @@ import {
 } from '../invoice-display.js';
 import type { LineItem } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for InvoiceLineItems component */
 export interface LegacyInvoiceLineItemsProps {
@@ -64,12 +67,14 @@ const currency = $derived(legacy?.currency ?? 'CAD');
 const ondelete = $derived(legacy?.ondelete);
 const onadd = $derived(legacy?.onadd);
 const showSource = $derived(legacy?.showSource ?? false);
-const emptyMessage = $derived(props.emptyMessage ?? 'No line items');
+const emptyMessage = $derived(
+  props.emptyMessage ?? t(B['commerce.labels.no_line_items']),
+);
 
 // This legacy branch receives decimal-major values from its historical API.
 // Exact retained views above use integer minor units through formatInvoiceMinorUnits.
 function formatMoney(amount: number): string {
-  return new Intl.NumberFormat('en-CA', {
+  return new Intl.NumberFormat(i18n.locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
@@ -77,11 +82,11 @@ function formatMoney(amount: number): string {
 }
 
 // Source type labels
-const sourceLabels: Record<string, string> = {
-  expense: 'Expense',
-  time: 'Time',
-  manual: 'Manual',
-};
+const sourceLabels: Record<string, string> = $derived({
+  expense: t(B['commerce.invoice_line_items.source_expense']),
+  time: t(B['commerce.invoice_line_items.source_time']),
+  manual: t(B['commerce.invoice_line_items.source_manual']),
+});
 
 // Calculate total
 const total = $derived(items.reduce((sum, item) => sum + item.amount, 0));
@@ -93,7 +98,7 @@ const total = $derived(items.reduce((sum, item) => sum + item.amount, 0));
       <div class="smrt-invoice-line-items__empty" data-smrt-part="empty"><p>{emptyMessage}</p></div>
     {:else}
       <table class="smrt-invoice-line-items__table" data-smrt-part="list">
-        <thead><tr><th class="smrt-invoice-line-items__cell-description" data-smrt-part="cell">Description</th><th class="smrt-invoice-line-items__cell-source" data-smrt-part="cell">Source</th><th class="smrt-invoice-line-items__cell-qty" data-smrt-part="cell">Qty</th><th class="smrt-invoice-line-items__cell-price" data-smrt-part="cell">{t(M['commerce.invoice_line_items.unit_price'])}</th><th class="smrt-invoice-line-items__cell-amount" data-smrt-part="cell">Amount</th></tr></thead>
+        <thead><tr><th class="smrt-invoice-line-items__cell-description" data-smrt-part="cell">{t(B["commerce.invoice_line_items.description"])}</th><th class="smrt-invoice-line-items__cell-source" data-smrt-part="cell">{t(B["commerce.invoice_line_items.source"])}</th><th class="smrt-invoice-line-items__cell-qty" data-smrt-part="cell">{t(B["commerce.invoice_line_items.qty"])}</th><th class="smrt-invoice-line-items__cell-price" data-smrt-part="cell">{t(M['commerce.invoice_line_items.unit_price'])}</th><th class="smrt-invoice-line-items__cell-amount" data-smrt-part="cell">{t(B["commerce.invoice_line_items.amount"])}</th></tr></thead>
         <tbody>
           {#each retained.lines as line (line.id)}
             <tr>
@@ -112,7 +117,7 @@ const total = $derived(items.reduce((sum, item) => sum + item.amount, 0));
             </tr>
           {/each}
         </tbody>
-        <tfoot><tr class="smrt-invoice-line-items__total-row" data-smrt-part="row"><td colspan="4" class="smrt-invoice-line-items__total-label" data-smrt-part="label">Subtotal</td><td class="smrt-invoice-line-items__cell-amount" data-smrt-part="cell">{formatInvoiceMinorUnits(retained.subtotalMinor, retained.currency)}</td></tr></tfoot>
+        <tfoot><tr class="smrt-invoice-line-items__total-row" data-smrt-part="row"><td colspan="4" class="smrt-invoice-line-items__total-label" data-smrt-part="label">{t(B["commerce.invoice_line_items.subtotal"])}</td><td class="smrt-invoice-line-items__cell-amount" data-smrt-part="cell">{formatInvoiceMinorUnits(retained.subtotalMinor, retained.currency)}</td></tr></tfoot>
       </table>
     {/if}
   {:else if items.length === 0}
@@ -128,13 +133,13 @@ const total = $derived(items.reduce((sum, item) => sum + item.amount, 0));
     <table class="smrt-invoice-line-items__table" data-smrt-part="list">
       <thead>
         <tr>
-          <th class="smrt-invoice-line-items__cell-description" data-smrt-part="cell">Description</th>
+          <th class="smrt-invoice-line-items__cell-description" data-smrt-part="cell">{t(B["commerce.invoice_line_items.description"])}</th>
           {#if showSource}
-            <th class="smrt-invoice-line-items__cell-source" data-smrt-part="cell">Source</th>
+            <th class="smrt-invoice-line-items__cell-source" data-smrt-part="cell">{t(B["commerce.invoice_line_items.source"])}</th>
           {/if}
-          <th class="smrt-invoice-line-items__cell-qty" data-smrt-part="cell">Qty</th>
+          <th class="smrt-invoice-line-items__cell-qty" data-smrt-part="cell">{t(B["commerce.invoice_line_items.qty"])}</th>
           <th class="smrt-invoice-line-items__cell-price" data-smrt-part="cell">{t(M['commerce.invoice_line_items.unit_price'])}</th>
-          <th class="smrt-invoice-line-items__cell-amount" data-smrt-part="cell">Amount</th>
+          <th class="smrt-invoice-line-items__cell-amount" data-smrt-part="cell">{t(B["commerce.invoice_line_items.amount"])}</th>
           {#if editable}
             <th class="smrt-invoice-line-items__cell-actions" data-smrt-part="cell"></th>
           {/if}
@@ -152,7 +157,7 @@ const total = $derived(items.reduce((sum, item) => sum + item.amount, 0));
             {#if showSource}
               <td class="smrt-invoice-line-items__cell-source" data-smrt-part="cell">
                 <span class="smrt-invoice-line-items__badge smrt-invoice-line-items__source-{item.sourceType ?? 'manual'}" data-smrt-part="badge">
-                  {sourceLabels[item.sourceType ?? 'manual']}
+                  {sourceLabels[item.sourceType ?? 'manual'] ?? item.sourceType}
                 </span>
               </td>
             {/if}

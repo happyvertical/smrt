@@ -116,6 +116,8 @@ const libEntries = {
 	// `import { M } from '../i18n.js'` that never resolves.
 	'lib/mock-smrt-client': resolve(packageDir, 'src/lib/mock-smrt-client.ts'),
 	'lib/i18n': resolve(packageDir, 'src/lib/i18n.ts'),
+ 'i18n/catalog': resolve(packageDir, 'src/i18n/catalog.ts'),
+ 'lib/component-messages': resolve(packageDir, 'src/lib/component-messages.ts'),
 } as const;
 
 /**

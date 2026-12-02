@@ -578,3 +578,14 @@ pnpm --filter @happyvertical/smrt-subscriptions build
 ```
 
 See [`AGENTS.md`](./AGENTS.md) for provider, threshold, and resolver guidance.
+
+## Localization
+
+The server-safe `@happyvertical/smrt-subscriptions/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.

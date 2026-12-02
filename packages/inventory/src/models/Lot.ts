@@ -81,12 +81,14 @@ export class Lot extends SmrtObject {
   @field({
     nullable: true,
     description: 'The item this lot is of, if catalogued.',
+    descriptionKey: 'inventory.fields.lot.skuid.description',
   })
   skuId: string | null = null;
 
   /** `lot` for a quantity of material, `serial` for one unit. */
   @field({
     description: 'Whether this is a batch (lot) or a single unit (serial).',
+    descriptionKey: 'inventory.fields.lot.kind.description',
   })
   kind: LotKind = 'lot';
 
@@ -94,6 +96,7 @@ export class Lot extends SmrtObject {
   @field({
     maxLength: 128,
     description: 'The batch code, supplier lot or serial number.',
+    descriptionKey: 'inventory.fields.lot.lotnumber.description',
   })
   lotNumber: string = '';
 
@@ -101,6 +104,7 @@ export class Lot extends SmrtObject {
   @field({
     maxLength: 160,
     description: 'The number in normal form, used for lookup.',
+    descriptionKey: 'inventory.fields.lot.searchkey.description',
   })
   searchKey: string = '';
 
@@ -110,33 +114,51 @@ export class Lot extends SmrtObject {
     requiredFor: 'identity',
     maxLength: 160,
     description: 'Internal identity that keeps lots from being created twice.',
+    descriptionKey: 'inventory.fields.lot.identitykey.description',
   })
   identityKey: string = '';
 
   /** Whether `identityKey` derives from the number (true for serials). */
-  @field({ description: 'Whether the number must be unique for this item.' })
+  @field({
+    description: 'Whether the number must be unique for this item.',
+    descriptionKey: 'inventory.fields.lot.uniquenumber.description',
+  })
   uniqueNumber: boolean = false;
 
   /** Quantity on the receipt that created the lot (1 for a serial). */
-  @field({ type: 'decimal', description: 'How many came in on the receipt.' })
+  @field({
+    type: 'decimal',
+    description: 'How many came in on the receipt.',
+    descriptionKey: 'inventory.fields.lot.receivedqty.description',
+  })
   receivedQty: number = 0.0;
 
   /** Unit of measure for `receivedQty`, free text. */
-  @field({ description: 'The unit of measure.' })
+  @field({
+    description: 'The unit of measure.',
+    descriptionKey: 'inventory.fields.lot.unit.description',
+  })
   unit: string = '';
 
   /** Receipt attribution, same convention as {@link StockMovement.sourceType}. */
-  @field({ description: 'What kind of record received this lot.' })
+  @field({
+    description: 'What kind of record received this lot.',
+    descriptionKey: 'inventory.fields.lot.sourcetype.description',
+  })
   sourceType: string = '';
 
   /** Id of the record that received this lot. */
-  @field({ description: 'The record that received this lot.' })
+  @field({
+    description: 'The record that received this lot.',
+    descriptionKey: 'inventory.fields.lot.sourceid.description',
+  })
   sourceId: string = '';
 
   /** Free-form properties as a JSON string; see {@link getAttributes}. */
   @field({
     type: 'text',
     description: 'Anything else worth knowing about this lot, stored as JSON.',
+    descriptionKey: 'inventory.fields.lot.attributes.description',
   })
   attributes: string = '{}';
 
@@ -146,11 +168,15 @@ export class Lot extends SmrtObject {
    */
   @field({
     description: 'Where the lot stands: active, quarantined, consumed or void.',
+    descriptionKey: 'inventory.fields.lot.status.description',
   })
   status: string = 'active';
 
   /** When the lot arrived. */
-  @field({ description: 'When the lot was received.' })
+  @field({
+    description: 'When the lot was received.',
+    descriptionKey: 'inventory.fields.lot.receivedat.description',
+  })
   receivedAt: Date = new Date();
 
   /** Profile that received the lot. */

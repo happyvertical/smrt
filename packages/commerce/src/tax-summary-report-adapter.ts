@@ -92,9 +92,14 @@ const MEASURE_LABELS: Record<TaxSummaryReportMeasure, string> = {
 function warningPresentation(
   pending: readonly string[],
 ): MaterializedReportDrilldownWarning[] {
-  return pending.map((code) => ({
+  return pending.map<MaterializedReportDrilldownWarning>((code) => ({
     code,
     kind: code === 'source-state-diverged' ? 'drift' : 'incomplete',
+    messageKey:
+      code === 'source-state-diverged'
+        ? 'commerce.tax_summary.warning.drift'
+        : 'commerce.tax_summary.warning.incomplete',
+    messageVariables: code === 'source-state-diverged' ? undefined : { code },
     message:
       code === 'source-state-diverged'
         ? 'The current source evidence no longer matches this materialized report cell.'
@@ -154,6 +159,7 @@ export function presentTaxSummaryDrilldown(
     selectedMeasure: {
       id: drilldown.measure,
       label: MEASURE_LABELS[drilldown.measure],
+      labelKey: 'commerce.tax_summary.measure.' + drilldown.measure,
     },
     currency: drilldown.row.currency,
     contributors: drilldown.contributors.map(presentContributor),

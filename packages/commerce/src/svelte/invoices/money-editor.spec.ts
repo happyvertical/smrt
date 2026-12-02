@@ -1,9 +1,11 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import { messageCatalog } from '../../i18n/catalog.js';
 import InvoiceActions from '../components/InvoiceActions.svelte';
 import InvoiceEditor from '../components/InvoiceEditor.svelte';
 import {
   calculateMoneyEditorDraft,
+  formatMoneyEditorPercent,
   type MoneyEditorProps,
   moneyEditorSubmission,
 } from './money-editor.js';
@@ -223,4 +225,44 @@ describe('v2 money editor adapter', () => {
     expect(body).not.toContain('Subtotal (excl. tax)');
     expect(body).toContain('Total');
   });
+});
+
+describe('localized editor validation', () => {
+  it('localizes owned invalid input while preserving protocol codes, source text, and legacy English', () => {
+    const draft = {
+      ...money.draft,
+      lines: [{ ...money.draft.lines[0], unitPrice: 'invalid' }],
+    };
+    const spanish = Object.fromEntries(
+      messageCatalog.messages
+        .filter((message) => message.locale === 'es')
+        .map((message) => [message.key, message.template]),
+    );
+    expect(calculateMoneyEditorDraft(draft, money.taxCodes)).toMatchObject({
+      valid: false,
+      code: 'INVALID_EDITOR_INPUT',
+      message: 'Amounts must be non-negative decimal text.',
+    });
+    expect(
+      calculateMoneyEditorDraft(
+        draft,
+        money.taxCodes,
+        (key) => spanish[key] ?? key,
+      ),
+    ).toMatchObject({
+      valid: false,
+      code: 'INVALID_EDITOR_INPUT',
+      message: 'Los importes deben ser texto decimal no negativo.',
+    });
+    expect(draft.lines[0].description).toBe('Consulting');
+    expect(draft.lines[0].unitPrice).toBe('invalid');
+  });
+});
+
+it('retains exact percentage digits while localizing separators and percent placement', () => {
+  expect(formatMoneyEditorPercent('7.125', 'es')).toMatch(/7,125\s*%/);
+  expect(formatMoneyEditorPercent('7.1250000000000000000001', 'en')).toBe(
+    '7.1250000000000000000001%',
+  );
+  expect(formatMoneyEditorPercent('not a rate', 'es')).toBe('not a rate');
 });

@@ -1,12 +1,17 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import { Progress } from '@happyvertical/smrt-ui/feedback';
 import { Badge, Card } from '@happyvertical/smrt-ui/ui';
-import {
-  formatCents,
-  formatNumber,
-  formatPercent,
-  humanizeKey,
-} from '../format.js';
+import { formatCents, formatNumber, formatPercent } from '../format.js';
 import type { CampaignChannelView } from '../types.js';
 import { calculateChannelMix, campaignStatusBadgeVariant } from '../types.js';
 
@@ -24,36 +29,36 @@ const mix = $derived(calculateChannelMix(channels));
 </script>
 
 <section class="smrt-channel-mix__root" data-smrt-component="ChannelMix">
-  <h3>Channel mix</h3>
+  <h3>{t(B["marketing.channel_mix.channel_mix"])}</h3>
   {#if mix.length === 0}
-    <p class="smrt-channel-mix__empty" data-smrt-part="empty">No channel performance yet.</p>
+    <p class="smrt-channel-mix__empty" data-smrt-part="empty">{t(B["marketing.channel_mix.no_channel_performance_yet"])}</p>
   {:else}
     <div class="smrt-channel-mix__rows" data-smrt-part="list">
       {#each mix as channel (channel.id)}
         <Card padding="sm">
           <div class="smrt-channel-mix__head" data-smrt-part="header">
             <div>
-              <span class="smrt-channel-mix__name" data-smrt-part="title">{channel.label ?? humanizeKey(channel.channelKind)}</span>
+              <span class="smrt-channel-mix__name" data-smrt-part="title">{channel.label ?? localizeTerm(channel.channelKind,t)}</span>
               <span class="smrt-channel-mix__secondary" data-smrt-part="meta">{channel.channelRef}</span>
             </div>
             <Badge variant={campaignStatusBadgeVariant(channel.status)} size="sm">
-              {humanizeKey(channel.status)}
+              {localizeStatus(channel.status, t)}
             </Badge>
           </div>
           <div class="smrt-channel-mix__progress-label" data-smrt-part="label">
-            <span>{formatCents(channel.spendCents, currency, locale)} spent</span>
-            <span>{formatPercent(channel.spendFraction, locale)} of mix</span>
+            <span>{formatCents(channel.spendCents, currency, locale ?? i18n.locale)} {t(B["marketing.channel_mix.spent"])}</span>
+            <span>{formatPercent(channel.spendFraction, locale ?? i18n.locale)} {t(B["marketing.channel_mix.of_mix"])}</span>
           </div>
           <Progress
             value={channel.spendFraction}
             max={1}
-            label={`${channel.label ?? channel.channelKind} spend share`}
+            label={t(B["marketing.channel_mix.spend_share_for_label"], {label: channel.label ?? channel.channelKind})}
           />
           <dl class="smrt-channel-mix__metrics" data-smrt-part="group">
-            <div><dt>Allocation</dt><dd>{formatCents(channel.allocatedBudgetCents, currency, locale)}</dd></div>
-            <div><dt>Impressions</dt><dd>{formatNumber(channel.impressions ?? 0, locale)}</dd></div>
-            <div><dt>Clicks</dt><dd>{formatNumber(channel.clicks ?? 0, locale)}</dd></div>
-            <div><dt>Leads</dt><dd>{formatNumber(channel.leads ?? 0, locale)}</dd></div>
+            <div><dt>{t(B["marketing.channel_mix.allocation"])}</dt><dd>{formatCents(channel.allocatedBudgetCents, currency, locale ?? i18n.locale)}</dd></div>
+            <div><dt>{t(B["marketing.channel_mix.impressions"])}</dt><dd>{formatNumber(channel.impressions ?? 0, locale ?? i18n.locale)}</dd></div>
+            <div><dt>{t(B["marketing.channel_mix.clicks"])}</dt><dd>{formatNumber(channel.clicks ?? 0, locale ?? i18n.locale)}</dd></div>
+            <div><dt>{t(B["marketing.channel_mix.leads"])}</dt><dd>{formatNumber(channel.leads ?? 0, locale ?? i18n.locale)}</dd></div>
           </dl>
         </Card>
       {/each}

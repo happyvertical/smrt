@@ -56,7 +56,11 @@
       "default": "./dist/lib/collections.js"
     },
     "./manifest": "./dist/lib/manifest.json",
-    "./manifest.json": "./dist/lib/manifest.json"
+    "./manifest.json": "./dist/lib/manifest.json",
+    "./i18n/catalog": {
+      "types": "./dist/lib/i18n/catalog.d.ts",
+      "import": "./dist/lib/i18n/catalog.js"
+    }
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",

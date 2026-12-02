@@ -83,6 +83,7 @@ export class DocumentTax extends SmrtObject {
   @field({
     description:
       'Actual component taxable basis, including prior compound taxes.',
+    descriptionKey: 'commerce.fields.documenttax.taxableminor.description',
     ui: { format: 'money' },
   })
   taxableMinor = 0;
@@ -91,18 +92,21 @@ export class DocumentTax extends SmrtObject {
     type: 'integer',
     nullable: true,
     description: 'Net basis when different from the component taxable basis.',
+    descriptionKey: 'commerce.fields.documenttax.netminor.description',
     ui: { format: 'money' },
   })
   netMinor: number | null = null;
 
   @field({
     description: 'Tax total in integer minor units.',
+    descriptionKey: 'commerce.fields.documenttax.taxminor.description',
     ui: { format: 'money' },
   })
   taxMinor = 0;
 
   @field({
     description: 'Recoverable purchase tax in integer minor units.',
+    descriptionKey: 'commerce.fields.documenttax.recoverableminor.description',
     ui: { format: 'money' },
   })
   recoverableMinor = 0;

@@ -35,7 +35,11 @@ export class CampaignMetricSnapshot extends SmrtObject {
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  @field({ description: 'The campaign these results belong to.' })
+  @field({
+    description: 'The campaign these results belong to.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.campaignid.description',
+  })
   @foreignKey(Campaign, { required: true, requiredFor: 'identity' })
   campaignId: string = '';
 
@@ -43,6 +47,8 @@ export class CampaignMetricSnapshot extends SmrtObject {
   @field({
     description:
       'The channel these results came from. Empty when they cover the whole campaign.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.campaignchannelid.description',
   })
   @foreignKey(CampaignChannel, { nullable: true })
   campaignChannelId: string | null = null;
@@ -50,36 +56,59 @@ export class CampaignMetricSnapshot extends SmrtObject {
   @field({
     required: true,
     description: 'The first day of the period these results cover.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.periodstart.description',
   })
   periodStart: Date = new Date();
 
   @field({
     required: true,
     description: 'The last day of the period these results cover.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.periodend.description',
   })
   periodEnd: Date = new Date();
 
-  @field({ description: 'What was spent in the period, in cents.' })
+  @field({
+    description: 'What was spent in the period, in cents.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.spendcents.description',
+  })
   spendCents: number = 0;
 
-  @field({ description: 'How many times the campaign was shown.' })
+  @field({
+    description: 'How many times the campaign was shown.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.impressions.description',
+  })
   impressions: number = 0;
 
-  @field({ description: 'How many times someone clicked through.' })
+  @field({
+    description: 'How many times someone clicked through.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.clicks.description',
+  })
   clicks: number = 0;
 
   @field({
     description: 'How many people did what the campaign asked, such as buying.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.conversions.description',
   })
   conversions: number = 0;
 
-  @field({ description: 'How many new leads came in.' })
+  @field({
+    description: 'How many new leads came in.',
+    descriptionKey: 'marketing.fields.campaignmetricsnapshot.leads.description',
+  })
   leads: number = 0;
 
   @field({
     type: 'integer',
     nullable: true,
     description: 'The sales brought in during the period, in cents, if known.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.revenuecents.description',
   })
   revenueCents: number | null = null;
 
@@ -87,6 +116,8 @@ export class CampaignMetricSnapshot extends SmrtObject {
   @field({
     required: false,
     description: 'Where these results were reported from.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.source.description',
   })
   source: string = '';
 
@@ -95,6 +126,8 @@ export class CampaignMetricSnapshot extends SmrtObject {
     requiredFor: 'idempotency',
     description:
       'The reference this result is filed under, so the same report is never counted twice.',
+    descriptionKey:
+      'marketing.fields.campaignmetricsnapshot.dedupekey.description',
   })
   dedupeKey: string = '';
 

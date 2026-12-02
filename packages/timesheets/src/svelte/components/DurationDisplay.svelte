@@ -1,4 +1,8 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+
 /**
  * DurationDisplay - Formats hours for display
  * Supports decimal (8.5) or HH:MM (8:30) formats
@@ -32,7 +36,12 @@ let {
 
 // $derived creates a reactive value, not a function - no wrapper or parentheses needed
 const formattedValue = $derived(
-  format === 'hhmm' ? formatHoursHHMM(hours) : hours.toFixed(1),
+  format === 'hhmm'
+    ? formatHoursHHMM(hours)
+    : new Intl.NumberFormat(i18n.locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(hours),
 );
 
 // Only the decimal form needs a unit appended: `8:30` already reads as hours

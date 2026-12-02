@@ -38,6 +38,10 @@ export interface MaterializedReportDrilldownWarning {
   code: string;
   kind: 'incomplete' | 'drift';
   message: string;
+  /** Optional authored presentation key; message remains the canonical fallback. */
+  messageKey?: string;
+  /** Named variables for the presentation template; protocol codes stay verbatim. */
+  messageVariables?: Readonly<Record<string, string | number | boolean | null>>;
 }
 
 /**
@@ -48,7 +52,7 @@ export interface MaterializedReportDrilldownWarning {
  */
 export interface MaterializedReportDrilldownPresentation {
   version: 1;
-  selectedMeasure: { id: string; label: string };
+  selectedMeasure: { id: string; label: string; labelKey?: string };
   currency: string;
   contributors: readonly MaterializedReportDrilldownContributor[];
   complete: boolean;

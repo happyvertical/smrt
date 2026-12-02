@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * CommissionBreakdown — the explainable-amount surface (#1933).
  *
@@ -40,20 +50,20 @@ function detailsId(id: string): string {
 
 <div class="smrt-commission-breakdown__root" data-smrt-component="CommissionBreakdown">
   {#if commissions.length === 0}
-    <p class="smrt-commission-breakdown__empty" data-smrt-part="empty">No commissions yet.</p>
+    <p class="smrt-commission-breakdown__empty" data-smrt-part="empty">{t(B["sales.commission_breakdown.no_commissions_yet"])}</p>
   {:else}
     <table data-smrt-part="table">
       <thead data-smrt-part="header">
         <tr>
-          <th scope="col">Event</th>
-          <th scope="col">Basis</th>
-          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">Base</th>
-          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">Rate</th>
-          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">Share</th>
-          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">Amount</th>
-          <th scope="col">Status</th>
-          <th scope="col">Clears</th>
-          <th scope="col"><span class="smrt-commission-breakdown__visually-hidden" data-smrt-part="label">Explanation</span></th>
+          <th scope="col">{t(B["sales.commission_breakdown.event"])}</th>
+          <th scope="col">{t(B["sales.commission_breakdown.basis"])}</th>
+          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">{t(B["sales.commission_breakdown.base"])}</th>
+          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">{t(B["sales.commission_breakdown.rate"])}</th>
+          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">{t(B["sales.commission_breakdown.share"])}</th>
+          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">{t(B["sales.commission_breakdown.amount"])}</th>
+          <th scope="col">{t(B["sales.commission_breakdown.status"])}</th>
+          <th scope="col">{t(B["sales.commission_breakdown.clears"])}</th>
+          <th scope="col"><span class="smrt-commission-breakdown__visually-hidden" data-smrt-part="label">{t(B["sales.commission_breakdown.explanation"])}</span></th>
         </tr>
       </thead>
       <tbody data-smrt-part="body">
@@ -61,26 +71,26 @@ function detailsId(id: string): string {
           {@const isExpanded = !!expanded[row.id]}
           <tr data-smrt-part="row">
             <td>
-              <span class="smrt-commission-breakdown__event-kind" data-smrt-part="meta">{row.eventKind.replace(/_/g, ' ')}</span>
+              <span class="smrt-commission-breakdown__event-kind" data-smrt-part="meta">{localizeTerm(row.eventKind,t)}</span>
               {#if row.sourceLabel}
                 <span class="smrt-commission-breakdown__secondary" data-smrt-part="meta">{row.sourceLabel}</span>
               {/if}
             </td>
-            <td>{row.basis}</td>
-            <td class="smrt-commission-breakdown__number" data-smrt-part="cell">{formatCents(row.baseAmountCents, row.currency, locale)}</td>
+            <td>{localizeTerm(row.basis,t)}</td>
+            <td class="smrt-commission-breakdown__number" data-smrt-part="cell">{formatCents(row.baseAmountCents, row.currency, locale ?? i18n.locale)}</td>
             <td class="smrt-commission-breakdown__number" data-smrt-part="cell">
-              {row.basis === 'fixed' ? '—' : formatPercent(row.rate, locale)}
+              {row.basis === 'fixed' ? '—' : formatPercent(row.rate, locale ?? i18n.locale)}
             </td>
-            <td class="smrt-commission-breakdown__number" data-smrt-part="cell">{formatPercent(row.shareFraction, locale)}</td>
+            <td class="smrt-commission-breakdown__number" data-smrt-part="cell">{formatPercent(row.shareFraction, locale ?? i18n.locale)}</td>
             <td class="smrt-commission-breakdown__number smrt-commission-breakdown__amount" class:smrt-commission-breakdown__negative={row.amountCents < 0} data-smrt-part="cell">
-              {formatCents(row.amountCents, row.currency, locale)}
+              {formatCents(row.amountCents, row.currency, locale ?? i18n.locale)}
             </td>
             <td>
               <Badge variant={commissionStatusBadgeVariant(row.status)} size="sm">
-                {row.status}
+                {localizeStatus(row.status, t)}
               </Badge>
             </td>
-            <td>{formatDate(row.clearingEndsAt, locale)}</td>
+            <td>{formatDate(row.clearingEndsAt, locale ?? i18n.locale)}</td>
             <td class="smrt-commission-breakdown__actions" data-smrt-part="actions">
               <Button
                 variant="ghost"
@@ -89,7 +99,7 @@ function detailsId(id: string): string {
                 aria-controls={detailsId(row.id)}
                 onclick={() => toggle(row.id)}
               >
-                {isExpanded ? 'Hide' : 'Explain'}
+                {isExpanded ? t(B["sales.commission_breakdown.hide"]) : t(B["sales.commission_breakdown.explain"])}
               </Button>
             </td>
           </tr>
@@ -99,8 +109,8 @@ function detailsId(id: string): string {
                 <div class="smrt-commission-breakdown__details" data-smrt-part="panel">
                   {#if row.trace}
                     <p class="smrt-commission-breakdown__details-ref" data-smrt-part="meta">
-                      Plan <code>{formatPlanRef(row.trace.planKey, row.trace.planVersion)}</code>
-                      · component <code>{row.trace.componentKey}</code>
+                      {t(B["sales.commission_breakdown.plan"])} <code>{formatPlanRef(row.trace.planKey, row.trace.planVersion)}</code>
+                      {t(B["sales.commission_breakdown.component"])} <code>{row.trace.componentKey}</code>
                     </p>
                   {/if}
                   <p class="smrt-commission-breakdown__details-formula" data-smrt-part="description">
@@ -114,38 +124,39 @@ function detailsId(id: string): string {
                           amountCents: row.amountCents,
                           currency: row.currency,
                         },
-                        locale,
+                        locale ?? i18n.locale,
+                        localizeTerm('fixed',t),
                       )}
                     </code>
                   </p>
                   {#if row.adjustments && row.adjustments.length > 0}
                     <table class="smrt-commission-breakdown__adjustments" data-smrt-part="table">
                       <caption class="smrt-commission-breakdown__visually-hidden" data-smrt-part="caption">
-                        Adjustments against this commission
+                        {t(B["sales.commission_breakdown.adjustments_against_this_commission"])}
                       </caption>
                       <thead>
                         <tr>
-                          <th scope="col">Kind</th>
-                          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">Amount</th>
-                          <th scope="col">Reason</th>
-                          <th scope="col">Recorded</th>
+                          <th scope="col">{t(B["sales.commission_breakdown.kind"])}</th>
+                          <th scope="col" class="smrt-commission-breakdown__number" data-smrt-part="cell">{t(B["sales.commission_breakdown.amount"])}</th>
+                          <th scope="col">{t(B["sales.commission_breakdown.reason"])}</th>
+                          <th scope="col">{t(B["sales.commission_breakdown.recorded"])}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {#each row.adjustments as adjustment (adjustment.id)}
                           <tr>
-                            <td>{adjustment.adjustmentKind}</td>
+                            <td>{localizeTerm(adjustment.adjustmentKind,t)}</td>
                             <td class="smrt-commission-breakdown__number" class:smrt-commission-breakdown__negative={adjustment.amountCents < 0} data-smrt-part="cell">
-                              {formatCents(adjustment.amountCents, adjustment.currency, locale)}
+                              {formatCents(adjustment.amountCents, adjustment.currency, locale ?? i18n.locale)}
                             </td>
                             <td>{adjustment.reason}</td>
-                            <td>{formatDate(adjustment.createdAt, locale)}</td>
+                            <td>{formatDate(adjustment.createdAt, locale ?? i18n.locale)}</td>
                           </tr>
                         {/each}
                       </tbody>
                     </table>
                   {:else}
-                    <p class="smrt-commission-breakdown__details-none" data-smrt-part="empty">No adjustments.</p>
+                    <p class="smrt-commission-breakdown__details-none" data-smrt-part="empty">{t(B["sales.commission_breakdown.no_adjustments"])}</p>
                   {/if}
                 </div>
               </td>

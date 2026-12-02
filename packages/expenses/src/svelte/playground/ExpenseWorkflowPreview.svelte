@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const { t } = useI18n();
+
 import { Checkbox } from '@happyvertical/smrt-ui/forms';
 import ExpenseForm from '../components/ExpenseForm.svelte';
 import ExpenseList from '../components/ExpenseList.svelte';
@@ -41,13 +46,16 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   values = Object.fromEntries(
     Object.keys(values).map((key) => [key, String(data.get(key) ?? '')]),
   ) as unknown as ExpenseDraftValues;
-  message =
-    'Example server rejection: a receipt is required by this application. Your entries and request token are retained.';
+  message = t(
+    B[
+      'expenses.expense_workflow_preview.example_server_rejection_a_receipt_is_required_by_this_applicatio'
+    ],
+  );
 }
 </script>
 <div class="smrt-expense-workflow-preview__root" data-smrt-component="ExpenseWorkflowPreview">
-  <Checkbox label="May edit expense" bind:checked={canEdit} />
-  <Checkbox label="Correction workflow" bind:checked={correcting} />
+  <Checkbox label={t(B["expenses.expense_workflow_preview.may_edit_expense"])} bind:checked={canEdit} />
+  <Checkbox label={t(B["expenses.expense_workflow_preview.correction_workflow"])} bind:checked={correcting} />
   <ExpenseForm action="" {values} {costObject} {canEdit} {correcting} {message} vendors={[{ id: 'vendor-a', label: 'Supplier A' }]} hiddenFields={[{ name: 'requestId', value: 'demo-expense-request' }]} onsubmit={submit} />
   <ExpenseList {expenses} costObjectType={costObject.type} costObjectId={costObject.id} />
   <ExpenseReceiptCapture action="" canAttach={canEdit} hiddenFields={[{ name: 'expenseId', value: 'expense-a' }, { name: 'requestId', value: 'demo-receipt-request' }]} onsubmit={(event) => { event.preventDefault(); }} />

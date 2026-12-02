@@ -105,7 +105,10 @@ export class Fulfillment extends SmrtObject {
   /**
    * Parent contract being fulfilled
    */
-  @field({ description: 'The order being fulfilled.' })
+  @field({
+    description: 'The order being fulfilled.',
+    descriptionKey: 'commerce.fields.fulfillment.contractid.description',
+  })
   @foreignKey('SalesContract', { validateSubtype: true })
   contractId: string = '';
 
@@ -115,6 +118,7 @@ export class Fulfillment extends SmrtObject {
   @field({
     description:
       'How it gets to the customer: shipment, delivery, pickup, digital or service.',
+    descriptionKey: 'commerce.fields.fulfillment.fulfillmenttype.description',
   })
   fulfillmentType: FulfillmentType = FulfillmentType.SHIPMENT;
 
@@ -124,19 +128,26 @@ export class Fulfillment extends SmrtObject {
   @field({
     description:
       'Where it stands: pending, processing, shipped, delivered or cancelled.',
+    descriptionKey: 'commerce.fields.fulfillment.status.description',
   })
   status: FulfillmentStatus = FulfillmentStatus.PENDING;
 
   /**
    * Tracking number from carrier
    */
-  @field({ description: "The carrier's tracking number." })
+  @field({
+    description: "The carrier's tracking number.",
+    descriptionKey: 'commerce.fields.fulfillment.trackingnumber.description',
+  })
   trackingNumber: string = '';
 
   /**
    * Shipping carrier name
    */
-  @field({ description: 'The company carrying it.' })
+  @field({
+    description: 'The company carrying it.',
+    descriptionKey: 'commerce.fields.fulfillment.carrier.description',
+  })
   carrier: string = '';
 
   /**
@@ -147,13 +158,19 @@ export class Fulfillment extends SmrtObject {
   /**
    * When the shipment was sent
    */
-  @field({ description: 'When it was dispatched.' })
+  @field({
+    description: 'When it was dispatched.',
+    descriptionKey: 'commerce.fields.fulfillment.shippedat.description',
+  })
   shippedAt: Date | null = null;
 
   /**
    * When the shipment was delivered
    */
-  @field({ description: 'When it arrived.' })
+  @field({
+    description: 'When it arrived.',
+    descriptionKey: 'commerce.fields.fulfillment.deliveredat.description',
+  })
   deliveredAt: Date | null = null;
 
   /**
@@ -164,7 +181,10 @@ export class Fulfillment extends SmrtObject {
   /**
    * Notes about this fulfillment
    */
-  @field({ description: 'Anything worth remembering about this shipment.' })
+  @field({
+    description: 'Anything worth remembering about this shipment.',
+    descriptionKey: 'commerce.fields.fulfillment.notes.description',
+  })
   notes: string = '';
 
   constructor(options: FulfillmentOptions = {}) {

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { M as B } from '../../i18n/component-messages.js';
 import { Q } from '../quote-i18n.js';
 import type {
   QuoteDocumentKind,

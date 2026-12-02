@@ -41,21 +41,30 @@ export class TaxSettings extends SmrtObject {
 
   @foreignKey('TaxCode', {
     description: 'The default tax code for sales documents.',
+    descriptionKey:
+      'commerce.fields.taxsettings.defaultsalestaxcodeid.description',
   })
   defaultSalesTaxCodeId = '';
 
   @foreignKey('TaxCode', {
     description: 'The default tax code for purchase documents.',
+    descriptionKey:
+      'commerce.fields.taxsettings.defaultpurchasetaxcodeid.description',
   })
   defaultPurchaseTaxCodeId = '';
 
   @field({
     description:
       'Whether new document amounts are exclusive, inclusive or out of scope.',
+    descriptionKey:
+      'commerce.fields.taxsettings.defaultlineamounttype.description',
   })
   defaultLineAmountType: 'exclusive' | 'inclusive' | 'none' = 'exclusive';
 
-  @field({ description: 'Whether components round per line or per document.' })
+  @field({
+    description: 'Whether components round per line or per document.',
+    descriptionKey: 'commerce.fields.taxsettings.taxroundingscope.description',
+  })
   taxRoundingScope: 'line' | 'document' = 'line';
 
   /** Stored JSON is guarded through the typed accessor below. */
@@ -66,6 +75,7 @@ export class TaxSettings extends SmrtObject {
     transient: true,
     description:
       'Registration numbers by tax component, for issued-document snapshots.',
+    descriptionKey: 'commerce.fields.taxsettings.taxregistrations.description',
   })
   get taxRegistrations(): TaxRegistration[] {
     try {

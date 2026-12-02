@@ -54,7 +54,8 @@ let {
   actions,
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 function handleCheckboxChange(event: Event) {
   const target = event.target as HTMLInputElement;
@@ -132,7 +133,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 {#snippet cardBody()}
   <div class="smrt-time-entry-card__header" data-smrt-part="header">
-    <span class="smrt-time-entry-card__date" data-smrt-part="meta">{formatDate(entry.date)}</span>
+    <span class="smrt-time-entry-card__date" data-smrt-part="meta">{formatDate(entry.date, i18n.locale)}</span>
     <span class="smrt-time-entry-card__status" data-smrt-part="badge" style="--smrt-time-entry-card-status-color: {statusColors[entry.status]}">
       {entry.status.toUpperCase()}
     </span>
@@ -147,13 +148,13 @@ function handleKeydown(event: KeyboardEvent) {
 
   <div class="smrt-time-entry-card__footer" data-smrt-part="footer">
     <div class="smrt-time-entry-card__hours" data-smrt-part="value">
-      <span class="smrt-time-entry-card__hours-value" data-smrt-part="value">{hoursFormatter(entry.hours)}</span>
+      <span class="smrt-time-entry-card__hours-value" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(entry.hours, i18n.locale) : hoursFormatter(entry.hours))}</span>
       {#if entry.hourlyRate}
-        <span class="smrt-time-entry-card__rate" data-smrt-part="meta">@ {formatCurrency(entry.hourlyRate, currency)}/hr</span>
+        <span class="smrt-time-entry-card__rate" data-smrt-part="meta">@ {formatCurrency(entry.hourlyRate, currency, i18n.locale)}/hr</span>
       {/if}
     </div>
     {#if entry.amount !== undefined}
-      <span class="smrt-time-entry-card__amount" data-smrt-part="value">{formatCurrency(entry.amount, currency)}</span>
+      <span class="smrt-time-entry-card__amount" data-smrt-part="value">{formatCurrency(entry.amount, currency, i18n.locale)}</span>
     {/if}
   </div>
 

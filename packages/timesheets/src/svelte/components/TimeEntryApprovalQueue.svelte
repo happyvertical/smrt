@@ -26,7 +26,8 @@ import {
   type HoursFormatter,
 } from './utils.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface TimeEntryApprovalQueueProps {
   /** Array of time entries awaiting approval review. */
@@ -109,7 +110,7 @@ function formatAmount(amount: number, currency = 'USD'): string {
             {/if}
           </span>
           <span class="smrt-time-entry-approval-queue__meta" data-smrt-part="group">
-            <span class="smrt-time-entry-approval-queue__hours" data-smrt-part="value">{hoursFormatter(entry.hours)}</span>
+            <span class="smrt-time-entry-approval-queue__hours" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(entry.hours, i18n.locale) : hoursFormatter(entry.hours))}</span>
             <StatusBadge
               status={timeEntryStatusBadgeKey(entry.status)}
               label={humanizeTimeEntryStatus(entry.status)}
