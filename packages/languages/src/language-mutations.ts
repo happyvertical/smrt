@@ -45,7 +45,7 @@ async function ensureRevision(
     now,
     key,
     normalizeLocale(locale),
-    randomUUID(),
+    `pristine:${id}`,
   );
 }
 
@@ -68,6 +68,31 @@ export async function captureLanguageRevision(
   if (typeof revision !== 'string')
     throw new Error('Missing language revision');
   return revision;
+}
+
+/**
+ * Snapshotless legacy work may adopt only a provably untouched revision.
+ * Old UUID tokens have unknown history and are never rewritten to pristine.
+ * Return this exact token to CAS; recapturing later could adopt a raced RESET.
+ */
+export async function capturePristineLanguageRevision(
+  options: SmrtClassOptions,
+  scope: LanguageMutationScope,
+  key: string,
+  locale: string,
+): Promise<string | null> {
+  const db = await database(options);
+  await ensureRevision(db, scope, key, locale);
+  const result = await db.query(
+    'SELECT CAST(id AS TEXT) AS revision_id, revision FROM _smrt_language_mutation_revisions WHERE key = ? AND locale = ? AND context = ?',
+    key,
+    normalizeLocale(locale),
+    scopeContext(scope),
+  );
+  const row = result.rows[0];
+  return row && row.revision === `pristine:${String(row.revision_id)}`
+    ? String(row.revision)
+    : null;
 }
 
 /** All administrator mutations, including absent RESET, share this transaction. */

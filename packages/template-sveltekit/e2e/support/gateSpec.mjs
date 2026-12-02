@@ -208,7 +208,7 @@ export const REQUIRED_BROWSER_CASES = [
   },
   {
     id: 'browser-discovery-inventory',
-    match: /registers the bounded domain inventory plus exactly one diagnostic tool/i,
+    match: /registers the bounded domain inventory plus one diagnostic and one locale tool/i,
   },
   {
     id: 'browser-boundary-isolation',

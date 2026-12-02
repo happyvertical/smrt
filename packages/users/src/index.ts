@@ -172,6 +172,12 @@ export {
   materializeTenantHierarchy,
   TenantHierarchyMaterializationError,
 } from './migrations/materializeTenantHierarchy.js';
+export {
+  LegacySystemRoleMigrationError,
+  type LegacySystemRoleMigrationErrorCode,
+  type MigrateLegacySystemRoleIdsResult,
+  migrateLegacySystemRoleIds,
+} from './migrations/migrateLegacySystemRoleIds.js';
 export { CredentialDelegationBinding } from './models/CredentialDelegationBinding.js';
 export { CredentialIssuerAppointment } from './models/CredentialIssuerAppointment.js';
 // Models
@@ -351,6 +357,7 @@ export {
   ensurePinPermissionsRegistered,
   type FinishPasskeyRegistrationInput,
   type GeneratePostgresPermissionSqlResult,
+  GOOGLE_OIDC_ISSUER,
   type GraduateAccessRequestOptions,
   type GraduateAccessRequestResult,
   type GraduateExistingTenantOption,
@@ -384,6 +391,7 @@ export {
   isAncestorReadableSlug,
   isBlockedCimdAddress,
   isClientIdMetadataDocumentUrl,
+  isGoogleEmailAuthority,
   isGuestOperationAllowed,
   isStorableGuestPermissionSlug,
   type ListAccessRequestsFilter,
@@ -421,6 +429,7 @@ export {
   normalizeAncestorReadPolicy,
   normalizeOperationPermissionAction,
   type OidcCallbackResult,
+  type OidcEmailAuthority,
   OidcLinkError,
   type OidcLinkErrorCode,
   type OidcLinkResult,

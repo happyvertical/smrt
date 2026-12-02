@@ -89,6 +89,12 @@ membership or tenant DENY to attenuate inherited role authority.
 - seedSystemRoles({ inheritsToDescendants: ['owner', 'admin'] }) flags listed
   slugs additively, never unflags omitted ones, and rejects unknown slugs.
   Default seeds are exact-tenant.
+- seedSystemRoles() first runs `migrateLegacySystemRoleIds` (#5220): pre-0.62
+  global system roles at random ids move to the fixed `DEFAULT_ROLES` ids with
+  every `role_id` reference (memberships, group_roles, role_permissions) in the
+  same transaction. A new table that stores a role id must be added to
+  `ROLE_REFERENCES` in `src/migrations/migrateLegacySystemRoleIds.ts`. Details:
+  README "Upgrade legacy system role ids".
 - RolePermissionCollection.seedRolePermissions() or
   seedSystemRoles({ seedPermissions: true }) maps owner/admin to all catalog
   permissions, member to ordinary-resource read/create, viewer to read. Member
