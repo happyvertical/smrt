@@ -1,5 +1,7 @@
 /** Complete Spanish templates; pure data, safe on the server. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  // Product wordmark, intentionally locale-neutral.
+  'ui.form.smrt_wordmark': 's-m-r-t',
   'ui.cookbook.brand_colour': 'Color de marca',
   'ui.phone_top_bar.default_back': 'Atrás',
   'ui.connect_ai.compact_use': 'Usar {tool}',

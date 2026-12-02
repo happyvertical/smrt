@@ -30,6 +30,8 @@ export const M = defineMessages({
     '{count} file(s) exceed the maximum size of {size}',
 
   // Form
+  // Product wordmark: intentionally identical in every locale.
+  'ui.form.smrt_wordmark': 's-m-r-t',
   'ui.form.extracting': 'Extracting form fields…',
   'ui.form.listening_status': 'Listening. Say "done" to finish.',
   'ui.form.listening_button': 'Listening... (say "done" to finish)',

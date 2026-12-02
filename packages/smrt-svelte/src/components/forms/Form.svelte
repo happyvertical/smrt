@@ -1593,7 +1593,7 @@ export function getInteractionRegistry(): ControlInteractionRegistry {
             class:smrt-form__active={isSmrt}
             onclick={handleModeToggle} data-smrt-part="option"
           >
-            s-m-r-t
+            {t(M['ui.form.smrt_wordmark'])}
           </button>
         </div>
       {/if}

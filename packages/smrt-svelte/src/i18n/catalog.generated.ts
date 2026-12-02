@@ -1229,6 +1229,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Propose changes to the {form} form for local human review',
     },
     {
+      key: 'ui.form.smrt_wordmark',
+      locale: 'en',
+      template: 's-m-r-t',
+    },
+    {
       key: 'ui.form.speak_all_fields',
       locale: 'en',
       template: 'Speak all fields',
