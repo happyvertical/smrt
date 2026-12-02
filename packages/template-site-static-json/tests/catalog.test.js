@@ -5,7 +5,7 @@ import { messageCatalog, resolveSiteLocale, siteSnapshot } from '../template/src
 test('English and Spanish preserve exact keys and named placeholders', () => {
   const en = messageCatalog.messages.filter((m) => m.locale === 'en');
   const es = messageCatalog.messages.filter((m) => m.locale === 'es');
-  assert.equal(en.length, 4);
+  assert.equal(en.length, 6);
   assert.deepEqual(en.map((m) => m.key), es.map((m) => m.key));
   for (let i = 0; i < en.length; i++) {
     const placeholders = (s) => [...s.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).sort();
@@ -28,4 +28,12 @@ test('server HTML attributes use the same explicit host locale without global st
     options.transformPageChunk({ html: '<html lang="%smrt.locale%" dir="%smrt.direction%">', done: true }),
   });
   assert.equal(result, '<html lang="en" dir="ltr">');
+});
+
+test('catalog preserves Celsius and Fahrenheit symbols in each interface locale', () => {
+  for (const locale of ['en', 'es']) {
+    const { messages } = siteSnapshot(locale);
+    assert.equal(messages['static_site.weather.celsius'], '°C');
+    assert.equal(messages['static_site.weather.fahrenheit'], '°F');
+  }
 });

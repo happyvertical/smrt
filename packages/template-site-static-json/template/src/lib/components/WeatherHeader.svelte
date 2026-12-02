@@ -40,9 +40,9 @@
       <span class="summary">{forecast.summary}</span>
     {/if}
     {#if typeof forecast.temperatureC === 'number'}
-      <span class="temp">{temperature(forecast.temperatureC)}°C</span>
+      <span class="temp">{temperature(forecast.temperatureC)}{t('static_site.weather.celsius')}</span>
     {:else if typeof forecast.temperatureF === 'number'}
-      <span class="temp">{temperature(forecast.temperatureF)}°F</span>
+      <span class="temp">{temperature(forecast.temperatureF)}{t('static_site.weather.fahrenheit')}</span>
     {/if}
   </div>
 {/if}

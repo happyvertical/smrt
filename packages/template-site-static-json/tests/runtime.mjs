@@ -37,6 +37,8 @@ for (const locale of ['en', 'es', 'unknown']) {
   const html = render(App, { props: { initialLocale: locale, populated: true } }).body;
   assert.ok(html.includes(locale === 'es' ? 'Últimas noticias' : 'Latest News'));
   assert.ok(html.includes('Original article'));
+  assert.ok(html.includes('°C'));
+  assert.ok(html.includes('72') && html.includes('°F'));
   assert.ok(html.includes('2026-01-02T01:00:00Z'));
   assert.ok(html.includes(locale === 'es' ? '1 de enero de 2026' : 'January 1, 2026'));
 }
@@ -54,13 +56,20 @@ try {
   page.on('console', (m) => { if (/hydration/i.test(m.text())) errors.push(m.text()); });
   await page.goto('http://localhost:5193/fixture');
   await page.getByRole('heading', { name: 'Latest News' }).waitFor();
+  assert.deepEqual(await page.locator('.temp').allTextContents(), ['1,235°C', '72°F']);
   await page.getByRole('button', { name: 'Switch fixture locale' }).click();
   await page.getByRole('heading', { name: 'Últimas noticias' }).waitFor();
-  assert.equal(await page.locator('[aria-label="Tiempo actual"]').count(), 1);
+  assert.equal(await page.locator('[aria-label="Tiempo actual"]').count(), 3);
   assert.equal(await page.locator('html').getAttribute('lang'), 'es');
   assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
-  assert.ok((await page.locator('.temp').textContent()).includes('1235'));
+  assert.deepEqual(await page.locator('.temp').allTextContents(), ['1235°C', '72°F']);
   assert.equal(await page.locator('.summary').textContent(), 'Upstream clear');
+  await page.getByRole('button', { name: 'Switch fixture locale' }).click();
+  await page.getByRole('heading', { name: 'Latest News' }).waitFor();
+  assert.deepEqual(await page.locator('.temp').allTextContents(), ['1,235°C', '72°F']);
+  await page.getByRole('button', { name: 'Switch fixture locale' }).click();
+  await page.getByRole('heading', { name: 'Últimas noticias' }).waitFor();
+  assert.deepEqual(await page.locator('.temp').allTextContents(), ['1235°C', '72°F']);
   await page.screenshot({ path: '/tmp/static-template-es.png', fullPage: true });
   await page.getByRole('button', { name: 'Expand RTL fixture' }).click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
@@ -71,6 +80,7 @@ try {
   assert.equal(await page.locator('time').textContent(), '1 de enero de 2026');
   await page.getByRole('button', { name: 'Switch fixture locale' }).click();
   await page.getByRole('heading', { name: 'Latest News' }).waitFor();
+  assert.deepEqual(await page.locator('.temp').allTextContents(), ['1,235°C', '72°F']);
   assert.equal(await page.locator('time').textContent(), 'January 1, 2026');
   assert.deepEqual(errors, []);
   console.log('PASS SSR en/es/fallback; hydration; mounted locale switch; aria; upstream preservation; zoned dates; mobile expansion/RTL');

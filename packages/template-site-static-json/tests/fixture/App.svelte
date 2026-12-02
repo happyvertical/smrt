@@ -16,5 +16,8 @@
 <SiteLocaleProvider {locale}>
   <Controls />
   <WeatherHeader forecast={{ location: 'Edmonton', summary: 'Upstream clear', temperatureC: 1234.5 }} />
+  <WeatherHeader forecast={{ temperatureF: 72.4 }} />
+  <WeatherHeader forecast={{ temperatureC: 'invalid' }} />
+  <WeatherHeader forecast={null} />
   <Home {data} />
 </SiteLocaleProvider>

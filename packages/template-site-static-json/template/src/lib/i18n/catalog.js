@@ -1,11 +1,15 @@
 /** Pure scaffold chrome catalog; safe for Node inventory without Svelte. */
 const en = {
+  'static_site.weather.celsius': '°C',
+  'static_site.weather.fahrenheit': '°F',
   'static_site.weather.current': 'Current weather',
   'static_site.home.title': '{siteName} - Local News & Weather',
   'static_site.home.latest': 'Latest News',
   'static_site.home.empty': 'No news articles yet. Please check back soon.',
 };
 const es = {
+  'static_site.weather.celsius': '°C',
+  'static_site.weather.fahrenheit': '°F',
   'static_site.weather.current': 'Tiempo actual',
   'static_site.home.title': '{siteName} - Noticias locales y tiempo',
   'static_site.home.latest': 'Últimas noticias',
