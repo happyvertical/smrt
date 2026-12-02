@@ -1,13 +1,28 @@
 {
   "schemaVersion": 1,
   "provenance": {
-    "webFactorySource": "packages/core/src/vite-plugin/web-collections.ts",
-    "webFactorySourceSha256": "a3f6fadd016a80da824eb35f4bd300048e63d1aa9acb94cd47ff7c5329496ebe",
-    "screenSource": "packages/smrt-svelte/src/components/screens/fields.ts",
-    "screenSourceSha256": "b6e519ff76cd6418042b537e1381e63134e16b07323e8dbba562d1fc298e69a9",
-    "webFactoryCompiledSha256": "cab6bc12ad898a36761ab9a36d1c6aac62cc1ae87a55688c6322e51848e708ed",
-    "screenCompiledSha256": "bc6dcedaabd59de0d3c1e322f80ffd844ea1856510df300cfda1c09cc4dd203f",
-    "method": "Actual normal public manifests\u2192actual selectWebCollectionEntries/buildWebCollectionDefinition\u2192actual exported deriveScreenFields(mode=view); source and compiled hashes distinct, final creation hints/active t proof pending bounded factory+meta consumer changes."
+    "historicalAuthoringInput": {
+      "webFactorySource": "packages/core/src/vite-plugin/web-collections.ts",
+      "webFactorySourceSha256": "a3f6fadd016a80da824eb35f4bd300048e63d1aa9acb94cd47ff7c5329496ebe",
+      "screenSource": "packages/smrt-svelte/src/components/screens/fields.ts",
+      "screenSourceSha256": "b6e519ff76cd6418042b537e1381e63134e16b07323e8dbba562d1fc298e69a9",
+      "webFactoryCompiledSha256": "cab6bc12ad898a36761ab9a36d1c6aac62cc1ae87a55688c6322e51848e708ed",
+      "screenCompiledSha256": "bc6dcedaabd59de0d3c1e322f80ffd844ea1856510df300cfda1c09cc4dd203f",
+      "method": "Actual normal public manifests\u2192actual selectWebCollectionEntries/buildWebCollectionDefinition\u2192actual exported deriveScreenFields(mode=view); source and compiled hashes distinct, final creation hints/active t proof pending bounded factory+meta consumer changes."
+    },
+    "method": "Current actual public smrtConsumer/smrtPlugin verified generation snapshot -> @happyvertical/smrt-virt-web -> exported deriveScreenFields(mode=view), current t/hasMessage with EN/ES/EN, literal/unknown/readonly negatives. Historical producer hashes below are retained only as authoring-input provenance, not current runtime proof.",
+    "currentProducerAndConsumerHashes": {
+      "packages/core/src/vite-plugin/web-collections.ts": "8edfdaf64da83d5556d25368438551396b2a9ee8052a7cbba67cf9e502deb061",
+      "packages/core/dist/vite-plugin/web-collections.js": "9ff69f19b4a0eddf70c02b93011cd386163621834d9ffb305c38eb12a77a73b8",
+      "packages/smrt-svelte/src/components/screens/fields.ts": "c79d201ab5c733c3922869a7cb730fffc851eb789b7dc26dee4a489a375ef24c",
+      "packages/smrt-svelte/dist/components/screens/fields.js": "96bbbc799aac7ad78b526840800d947b3f9b56e243dae1e2d9efa0144b5be0b6"
+    },
+    "executableProof": [
+      "scripts/check-web-field-localization.mjs",
+      "scripts/check-model-caption-projections.mjs",
+      "scripts/check-field-surface-union.mjs"
+    ],
+    "qualification": "Metadata eligibility/locale projection, not exhaustive DOM/auth/database proof; distinct Settings/Web synthetic caption contexts are pinned separately."
   },
   "fields": [
     {
