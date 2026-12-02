@@ -92,7 +92,7 @@ async function columnTypes(
         )
       : await otherColumns(tx, table);
   return new Map(
-    result.rows.map((row: Row) => [
+    result.rows.map((row: Row): [string, string] => [
       String(row.name),
       String(row.type).toLowerCase(),
     ]),
