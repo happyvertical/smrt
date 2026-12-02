@@ -45,6 +45,11 @@
       "types": "./dist/i18n/catalog.d.ts",
       "default": "./dist/i18n/catalog.js"
     },
+    "./i18n/compressed-catalogs": {
+      "types": "./dist/i18n/compressed-catalogs.d.ts",
+      "import": "./dist/i18n/compressed-catalogs.js",
+      "default": "./dist/i18n/compressed-catalogs.js"
+    },
     "./i18n/catalogs": {
       "types": "./dist/i18n/catalogs.d.ts",
       "import": "./dist/i18n/catalogs.js",

@@ -4077,6 +4077,106 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Select a setting to edit.',
     },
     {
+      key: 'ui.shell_icon.archive',
+      locale: 'en',
+      template: 'archive',
+    },
+    {
+      key: 'ui.shell_icon.bank',
+      locale: 'en',
+      template: 'bank',
+    },
+    {
+      key: 'ui.shell_icon.book',
+      locale: 'en',
+      template: 'book',
+    },
+    {
+      key: 'ui.shell_icon.briefcase',
+      locale: 'en',
+      template: 'briefcase',
+    },
+    {
+      key: 'ui.shell_icon.calendar',
+      locale: 'en',
+      template: 'calendar',
+    },
+    {
+      key: 'ui.shell_icon.credit_card',
+      locale: 'en',
+      template: 'credit card',
+    },
+    {
+      key: 'ui.shell_icon.file_text',
+      locale: 'en',
+      template: 'file text',
+    },
+    {
+      key: 'ui.shell_icon.folder',
+      locale: 'en',
+      template: 'folder',
+    },
+    {
+      key: 'ui.shell_icon.home',
+      locale: 'en',
+      template: 'home',
+    },
+    {
+      key: 'ui.shell_icon.layers',
+      locale: 'en',
+      template: 'layers',
+    },
+    {
+      key: 'ui.shell_icon.package',
+      locale: 'en',
+      template: 'package',
+    },
+    {
+      key: 'ui.shell_icon.receipt',
+      locale: 'en',
+      template: 'receipt',
+    },
+    {
+      key: 'ui.shell_icon.repeat',
+      locale: 'en',
+      template: 'repeat',
+    },
+    {
+      key: 'ui.shell_icon.school',
+      locale: 'en',
+      template: 'school',
+    },
+    {
+      key: 'ui.shell_icon.settings',
+      locale: 'en',
+      template: 'settings',
+    },
+    {
+      key: 'ui.shell_icon.shopping_bag',
+      locale: 'en',
+      template: 'shopping bag',
+    },
+    {
+      key: 'ui.shell_icon.tag',
+      locale: 'en',
+      template: 'tag',
+    },
+    {
+      key: 'ui.shell_icon.truck',
+      locale: 'en',
+      template: 'truck',
+    },
+    {
+      key: 'ui.shell_icon.users',
+      locale: 'en',
+      template: 'users',
+    },
+    {
+      key: 'ui.shell_icon.wrench',
+      locale: 'en',
+      template: 'wrench',
+    },
+    {
       key: 'ui.shell_layout_editor.delete',
       locale: 'en',
       template: 'Delete',
@@ -8979,6 +9079,106 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.settings_catalog.select_item',
       locale: 'es',
       template: 'Selecciona un ajuste para editarlo.',
+    },
+    {
+      key: 'ui.shell_icon.archive',
+      locale: 'es',
+      template: 'archivo',
+    },
+    {
+      key: 'ui.shell_icon.bank',
+      locale: 'es',
+      template: 'banco',
+    },
+    {
+      key: 'ui.shell_icon.book',
+      locale: 'es',
+      template: 'libro',
+    },
+    {
+      key: 'ui.shell_icon.briefcase',
+      locale: 'es',
+      template: 'maletín',
+    },
+    {
+      key: 'ui.shell_icon.calendar',
+      locale: 'es',
+      template: 'calendario',
+    },
+    {
+      key: 'ui.shell_icon.credit_card',
+      locale: 'es',
+      template: 'tarjeta de crédito',
+    },
+    {
+      key: 'ui.shell_icon.file_text',
+      locale: 'es',
+      template: 'documento de texto',
+    },
+    {
+      key: 'ui.shell_icon.folder',
+      locale: 'es',
+      template: 'carpeta',
+    },
+    {
+      key: 'ui.shell_icon.home',
+      locale: 'es',
+      template: 'inicio',
+    },
+    {
+      key: 'ui.shell_icon.layers',
+      locale: 'es',
+      template: 'capas',
+    },
+    {
+      key: 'ui.shell_icon.package',
+      locale: 'es',
+      template: 'paquete',
+    },
+    {
+      key: 'ui.shell_icon.receipt',
+      locale: 'es',
+      template: 'recibo',
+    },
+    {
+      key: 'ui.shell_icon.repeat',
+      locale: 'es',
+      template: 'repetición',
+    },
+    {
+      key: 'ui.shell_icon.school',
+      locale: 'es',
+      template: 'escuela',
+    },
+    {
+      key: 'ui.shell_icon.settings',
+      locale: 'es',
+      template: 'configuración',
+    },
+    {
+      key: 'ui.shell_icon.shopping_bag',
+      locale: 'es',
+      template: 'bolsa de compras',
+    },
+    {
+      key: 'ui.shell_icon.tag',
+      locale: 'es',
+      template: 'etiqueta',
+    },
+    {
+      key: 'ui.shell_icon.truck',
+      locale: 'es',
+      template: 'camión',
+    },
+    {
+      key: 'ui.shell_icon.users',
+      locale: 'es',
+      template: 'usuarios',
+    },
+    {
+      key: 'ui.shell_icon.wrench',
+      locale: 'es',
+      template: 'llave inglesa',
     },
     {
       key: 'ui.shell_layout_editor.delete',
