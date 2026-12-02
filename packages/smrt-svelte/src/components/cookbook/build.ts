@@ -144,7 +144,7 @@ export function buildCookbookShell(
       model: CookbookModelInfo;
       label: string;
       icon?: string;
-      description?: string;
+      description?: string | null;
       key?: string;
       noun?: string;
       filter?: { field: string; value: string };
@@ -169,6 +169,7 @@ export function buildCookbookShell(
           name: cookbook.layout?.items?.[id]?.label ?? spec.noun ?? spec.label,
         },
         options.translate,
+        options.hasMessage,
       ),
       model: spec.model,
       path,
@@ -268,7 +269,12 @@ export function buildCookbookShell(
       issues.push(`Feature ${id} is not an exposed model.`);
       continue;
     }
-    const entry = addEntry(null, { model, label: humanize(model.name) });
+    const canonicalLabel = humanize(model.name);
+    const label =
+      model.labelKey && options.hasMessage?.(model.labelKey)
+        ? (options.translate?.(model.labelKey) ?? canonicalLabel)
+        : canonicalLabel;
+    const entry = addEntry(null, { model, label });
     if (entry) featureItems.push(entry);
   }
   if (featureItems.length > 0) {

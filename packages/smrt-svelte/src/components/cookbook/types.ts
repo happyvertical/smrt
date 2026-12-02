@@ -45,6 +45,9 @@ export interface CookbookModelInfo {
   packageId: string;
   /** The model's own description, for an entry with no description of its own. */
   description?: string;
+  /** Code-origin caption hints retained only by the qualified manifest factory. */
+  labelKey?: string;
+  descriptionKey?: string;
   /** Has an API, MCP or CLI surface; only exposed models get a feature entry. */
   exposed?: boolean;
 }
@@ -140,6 +143,8 @@ export interface CookbookOverviewPage {
 export interface BuildCookbookShellOptions {
   /** Request-local plain-text translator; omitted for English fallback labels. */
   translate?: (key: string, variables?: Record<string, unknown>) => string;
+  /** Exact active dictionary membership for optional code-origin model hints. */
+  hasMessage?: (key: string) => boolean;
   cookbook: Cookbook;
   /** Recipes and models, usually from {@link catalogFromManifests}. */
   catalog: CookbookCatalog;

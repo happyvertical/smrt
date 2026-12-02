@@ -115,12 +115,19 @@ function humanizeName(name: string): string {
  * then the model's description, then a plain fallback.
  */
 export function entryDescription(
-  own: string | undefined,
-  model: { description?: string; name: string },
+  own: string | null | undefined,
+  model: { description?: string | null; descriptionKey?: string; name: string },
   translate?: (key: string, variables?: Record<string, unknown>) => string,
+  hasMessage?: (key: string) => boolean,
 ): string {
-  const authored = own?.trim() || model.description?.trim();
-  if (authored) return authored;
+  // An explicit recipe value wins, including an empty or cleared description.
+  if (own !== undefined) return own ?? '';
+  if (model.description !== undefined) {
+    if (model.description === null) return '';
+    if (model.descriptionKey && hasMessage?.(model.descriptionKey))
+      return translate?.(model.descriptionKey) ?? model.description;
+    return model.description;
+  }
   const key = 'ui.cookbook.entry_records_description';
   const translated = translate?.(key, { model: humanizeName(model.name) });
   return translated && translated !== key

@@ -91,6 +91,7 @@ const shell = $derived(
     cookbook,
     catalog: localizedCatalog,
     translate: t,
+    hasMessage: ownI18n.hasMessage,
     ...(title ? { title } : {}),
     ...(recipeOrder ? { recipeOrder } : {}),
     ...(entryPath ? { entryPath } : {}),
