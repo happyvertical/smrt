@@ -56,7 +56,8 @@ overrides:
   'undici@>=7.18.0 <7.30.1': 7.30.1
   'undici@>=8.0.0 <8.12.2': 8.12.2
   'nodemailer@<=10.0.5': 10.0.6
-  'tar@>=7.0.0 <7.5.21': 7.5.22
+  'tar@>=7.0.0 <7.5.21': 8.0.4
+  'tar@>=7.5.22 <8.0.0': 8.0.4
   # protobufjs 6.x reaches the graph through the optional, deprecated
   # @xenova/transformers peer (onnx-proto -> protobufjs 6) and carries a
   # critical RCE advisory with no 6.x backport. onnx-proto only consumes the
@@ -66,7 +67,7 @@ overrides:
   'picomatch@>=2.0.0 <2.3.2': 2.3.2
   'picomatch@>=4.0.0 <4.0.5': 4.0.5
   'esbuild@>=0.17.0 <0.28.1': 0.28.1
-  'ws@>=8.0.0 <8.21.0': 8.21.0
+  'ws@>=8.0.0 <8.23.0': 8.23.0
   'form-data@>=4.0.0 <4.0.6': 4.0.6
   'devalue@>=5.6.3 <5.8.1': 5.8.1
   'vitest@>=4.0.0 <4.1.0': 4.1.10
