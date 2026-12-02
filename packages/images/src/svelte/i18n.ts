@@ -1,6 +1,9 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'images.image_editor.format_webp': 'WebP',
+  'images.image_editor.format_jpeg': 'JPEG',
+  'images.image_editor.format_png': 'PNG',
   // PhotoCutoutSetup
   'images.photo_cutout_setup.title': 'Photographic character setup',
   'images.photo_cutout_setup.choose_photo': 'Choose character photo',

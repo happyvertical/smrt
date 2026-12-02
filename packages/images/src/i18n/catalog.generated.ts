@@ -275,6 +275,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Convert Format',
     },
     {
+      key: 'images.image_editor.format_jpeg',
+      locale: 'en',
+      template: 'JPEG',
+    },
+    {
+      key: 'images.image_editor.format_png',
+      locale: 'en',
+      template: 'PNG',
+    },
+    {
+      key: 'images.image_editor.format_webp',
+      locale: 'en',
+      template: 'WebP',
+    },
+    {
       key: 'images.image_editor.no_image_selected',
       locale: 'en',
       template: 'No image selected for editing.',

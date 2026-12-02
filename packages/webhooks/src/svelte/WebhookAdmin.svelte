@@ -78,7 +78,7 @@ async function submit() {
     <h2 id={`${uid}-title`} data-smrt-part="title">{t(L["webhooks.ui.outbound_webhooks"])}</h2>
     <form onsubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label for={`${uid}-url`}>{t(L["webhooks.ui.endpoint"])}</label>
-      <Input id={`${uid}-url`} bind:value={url} type="url" required placeholder="https://partner.example/webhooks" disabled={busy} />
+      <Input id={`${uid}-url`} bind:value={url} type="url" required placeholder={t(L['webhooks.ui.endpoint_example'])} disabled={busy} />
       <label for={`${uid}-events`}>{t(L["webhooks.ui.events"])}</label>
       <Input id={`${uid}-events`} bind:value={events} disabled={busy} />
       <label for={`${uid}-models`}>{t(L["webhooks.ui.models"])}</label>

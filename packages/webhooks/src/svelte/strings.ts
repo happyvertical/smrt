@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const L = defineMessages({
+  'webhooks.ui.endpoint_example': 'https://partner.example/webhooks',
   'webhooks.ui.value_cancelled': 'Cancelled',
   'webhooks.ui.value_retrying': 'Retrying',
   'webhooks.ui.outbound_webhooks': 'Outbound webhooks',

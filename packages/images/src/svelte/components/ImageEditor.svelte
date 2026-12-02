@@ -258,9 +258,9 @@ async function handleAIEdit() {
             <h4>{t(M['images.image_editor.convert_format'])}</h4>
             <div class="smrt-image-editor__row" data-smrt-part="row">
               <Select class="smrt-image-editor__format" bind:value={format}>
-                <option value="webp">WebP</option>
-                <option value="jpeg">JPEG</option>
-                <option value="png">PNG</option>
+                <option value="webp">{t(M['images.image_editor.format_webp'])}</option>
+                <option value="jpeg">{t(M['images.image_editor.format_jpeg'])}</option>
+                <option value="png">{t(M['images.image_editor.format_png'])}</option>
               </Select>
               <Button variant="ghost" class="smrt-image-editor__tonal-button" disabled={isProcessing} onclick={handleConvert}>{t(L["images.ui.convert"])}</Button>
             </div>

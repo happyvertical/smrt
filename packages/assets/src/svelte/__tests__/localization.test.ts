@@ -87,6 +87,13 @@ function render(
       harness.switchSnapshot(snapshot(locale));
       flushSync();
     },
+    overrideMessages: (locale: string, overrides: Record<string, string>) => {
+      harness.switchSnapshot({
+        locale,
+        messages: { ...messages(locale), ...overrides },
+      });
+      flushSync();
+    },
   };
 }
 describe('exact package inventories', () => {
@@ -493,4 +500,79 @@ it('exports every reachable code-owned generated field label and declared help w
     'un paso independiente que debe ejecutar tu aplicación',
   );
   expect(es['support.fields.SupportCase.subject.label']).toBe('Asunto');
+});
+
+it('neutral image format captions use the active catalog without changing selected format or conversion payload', async () => {
+  const convert = vi.fn().mockResolvedValue({
+    image: { id: 'I2', name: 'User image', width: 300, height: 200 },
+  });
+  const { target, switchLocale, overrideMessages } = render(ImageEditor, {
+    image: { id: 'I1', name: 'User image', width: 300, height: 200 },
+    client: { convert },
+  });
+  const select = target.querySelector<HTMLSelectElement>('select')!;
+  const pairs = () =>
+    [...select.options].map((option) => [option.value, option.textContent]);
+  expect(pairs()).toEqual([
+    ['webp', 'WebP'],
+    ['jpeg', 'JPEG'],
+    ['png', 'PNG'],
+  ]);
+  switchLocale('es');
+  expect(pairs()).toEqual([
+    ['webp', 'WebP'],
+    ['jpeg', 'JPEG'],
+    ['png', 'PNG'],
+  ]);
+  select.value = 'png';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  flushSync();
+  overrideMessages('es', {
+    'images.image_editor.format_webp': 'WebP personalizado',
+    'images.image_editor.format_jpeg': 'JPEG personalizado',
+    'images.image_editor.format_png': 'PNG personalizado',
+  });
+  expect(pairs()).toEqual([
+    ['webp', 'WebP personalizado'],
+    ['jpeg', 'JPEG personalizado'],
+    ['png', 'PNG personalizado'],
+  ]);
+  expect(select.value).toBe('png');
+  [...target.querySelectorAll('button')]
+    .find((button) => button.textContent?.trim() === 'Convertir')!
+    .click();
+  await vi.waitFor(() =>
+    expect(convert).toHaveBeenCalledWith('I1', { format: 'png' }),
+  );
+});
+
+it('neutral webhook example placeholder follows the active catalog while the bound endpoint stays byte-for-byte data', async () => {
+  const create = vi.fn().mockResolvedValue(undefined);
+  const { target, switchLocale, overrideMessages } = render(WebhookAdmin, {
+    subscriptions: [],
+    deliveries: [],
+    onCreate: create,
+    onToggle: vi.fn(),
+    onReplay: vi.fn(),
+  });
+  const input = target.querySelector<HTMLInputElement>('input[type="url"]')!;
+  expect(input.placeholder).toBe('https://partner.example/webhooks');
+  expect(input.value).toBe('');
+  const endpoint = 'https://receiver.example/a%2Fb?ref=a%2Bb&x=c%3Dd';
+  input.value = endpoint;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+  switchLocale('es');
+  expect(input.placeholder).toBe('https://partner.example/webhooks');
+  expect(input.value).toBe(endpoint);
+  overrideMessages('es', {
+    'webhooks.ui.endpoint_example': 'https://preview.example/endpoint',
+  });
+  expect(input.placeholder).toBe('https://preview.example/endpoint');
+  expect(input.value).toBe(endpoint);
+  target
+    .querySelector('form')!
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(create).toHaveBeenCalled());
+  expect(create.mock.calls[0][0].url).toBe(endpoint);
 });

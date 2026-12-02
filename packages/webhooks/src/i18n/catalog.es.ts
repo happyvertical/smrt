@@ -1,5 +1,5 @@
 import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
-/** Exact Spanish defaults; user content and protocol identifiers remain unchanged. */
+/** Exact Spanish defaults; canonical format names and URL examples are locale-neutral. */
 export const spanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'webhooks.recipe.connect_your_application_to_external_services',
@@ -71,6 +71,11 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     key: 'webhooks.ui.endpoint',
     locale: 'es',
     template: 'Punto de conexión',
+  },
+  {
+    key: 'webhooks.ui.endpoint_example',
+    locale: 'es',
+    template: 'https://partner.example/webhooks',
   },
   {
     key: 'webhooks.ui.events',
