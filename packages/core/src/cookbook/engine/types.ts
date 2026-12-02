@@ -238,11 +238,19 @@ export interface PlanSnapshot {
   undo: string[];
 }
 
+/** Deterministic engine-authored copy; values remain original domain data. */
+export interface ReceiptPresentationPart {
+  key: string;
+  fallback: string;
+  variables?: Record<string, string | number>;
+}
+
 export interface CommandReceipt {
   name: CommandName;
   /** The command id, when one was sent. */
   id?: string;
   summary: string;
+  summaryPresentation?: { parts: ReceiptPresentationPart[] };
   changed: boolean;
   revisionBefore: number;
   revisionAfter: number;

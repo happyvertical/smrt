@@ -390,6 +390,9 @@ export function createCookbookEngine(
         name,
         ...(id !== undefined ? { id } : {}),
         summary: revisionAfter !== revisionBefore ? outcome.summary : '',
+        ...(revisionAfter !== revisionBefore && outcome.summaryPresentation
+          ? { summaryPresentation: outcome.summaryPresentation }
+          : {}),
         changed: revisionAfter !== revisionBefore,
         revisionBefore,
         revisionAfter,
@@ -442,7 +445,14 @@ export function createCookbookEngine(
     const result = toSuccess(
       id,
       'undo',
-      { ok: true, state: current, summary: 'Undone.' },
+      {
+        ok: true,
+        state: current,
+        summary: 'Undone.',
+        summaryPresentation: {
+          parts: [{ key: 'cookbook.receipts.undo', fallback: 'Undone.' }],
+        },
+      },
       before,
       revision,
       withUndo(),

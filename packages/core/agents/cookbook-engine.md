@@ -122,3 +122,35 @@ ported in `__tests__/engine.test.ts` (`SCRIPT`) over a data catalog.
 [Cookbook tools](cookbook-tools.md) adapts this engine to tenant-scoped owner
 operations, durable approval holds and audited host storage, with one shared
 schema set for MCP and assistant tools. The engine remains transport-independent.
+
+## Receipt presentation (#5879)
+
+Changed deterministic receipts optionally carry `summaryPresentation.parts`
+(`key`, English `fallback`, primitive `variables`). These are presentation hints,
+not command data. `formatCommandReceipt(receipt, t)` renders them for the current
+locale; call it again after a locale switch. Missing, malformed or unknown hints
+retain the complete canonical `summary`. Persist/send the original result and
+cookbook, including original user names and labels; never infer provenance by
+matching an English string. The adapter owns catalogs for `cookbook.receipts.*`.
+Recipe/model labels, cookbook names, app names, menu labels, payment terms, fonts,
+colors and preset names remain domain variables. Tax rounding and color scheme
+are explicit engine enum keys. No-op receipts carry no hints. Retry and journal
+restore preserve the original hints.
+
+Bounded test design (Node, pure in-process engine; no SQL or schema change):
+
+| Behavior / trigger | Positive | Negative | Actor / executor | Contract / test | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| Receipt rendered in planner conversation | Key + original name variables, rerender FR then DE | User name equals canned `Hidden.` remains literal variable | Planner / pure engine | Public formatter integration | `receipt-presentation.test.ts` |
+| Open receipt metadata | Valid parts render | Unknown key, missing or malformed parts/variables retain canonical text | Adapter / no transaction | Public input unit | same |
+| Retry/restored journal | Same receipt and canonical history | No-op has no hints | Command caller / in-memory journal | Existing engine regression + integration | same + `engine.test.ts` |
+| Settings receipt | Currency and user payment terms remain exact | Unchanged settings emit no hints | Command caller / pure document transformation | Integration | same |
+
+Validation: focused engine and receipt tests; dependency prerequisite build and
+TypeScript test-project check. Base regression must fail the new receipt tests
+without presentation hints. SQL dialect, rollback, ownership/auth and external
+service rows are N/A: this slice changes no database execution or authority.
+Linked display fallback translation remains separate: its existing public string
+projection loses fallback provenance; translating by equality would corrupt a
+real linked name equal to the fallback. No speculative fallback keys or SQL
+markers are added by this receipt slice.

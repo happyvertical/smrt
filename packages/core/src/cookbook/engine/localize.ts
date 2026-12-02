@@ -81,3 +81,46 @@ export function localizeRecipeDefinition<T extends LocalizableRecipe>(
       : {}),
   };
 }
+
+/** Render engine-authored receipt hints without rewriting canonical history.
+ * Unknown/invalid hints retain the complete canonical summary. User/AI copy
+ * never acquires hints by matching its text to an English template.
+ */
+export function formatCommandReceipt(
+  receipt: { summary: string; summaryPresentation?: unknown },
+  t: (key: string, variables?: Record<string, string | number>) => string,
+): string {
+  const hint = receipt.summaryPresentation;
+  if (
+    !hint ||
+    typeof hint !== 'object' ||
+    !('parts' in hint) ||
+    !Array.isArray(hint.parts) ||
+    hint.parts.length === 0
+  )
+    return receipt.summary;
+  const result: string[] = [];
+  for (const part of hint.parts) {
+    if (
+      !part ||
+      typeof part !== 'object' ||
+      typeof part.key !== 'string' ||
+      !part.key.startsWith('cookbook.receipts.') ||
+      typeof part.fallback !== 'string' ||
+      (part.variables !== undefined &&
+        (!part.variables ||
+          typeof part.variables !== 'object' ||
+          Array.isArray(part.variables) ||
+          Object.values(part.variables).some(
+            (v) =>
+              typeof v !== 'string' &&
+              (typeof v !== 'number' || !Number.isFinite(v)),
+          )))
+    )
+      return receipt.summary;
+    const translated = t(part.key, part.variables);
+    if (translated === part.key) return receipt.summary;
+    result.push(translated);
+  }
+  return result.join(' ');
+}

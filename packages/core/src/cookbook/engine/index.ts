@@ -14,6 +14,7 @@ export {
 } from './document.js';
 export * from './engine.js';
 export {
+  formatCommandReceipt,
   type LocalizableRecipe,
   localizeRecipeDefinition,
 } from './localize.js';
