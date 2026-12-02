@@ -1,8 +1,10 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from './i18n.js';
+import { enumLabel, L } from './strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface EventRow {
   id: string;
@@ -14,20 +16,22 @@ interface EventRow {
 }
 
 interface Props {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Array of event records to display in the table. */
   events: EventRow[];
   /** Maximum number of events to show; excess events are truncated. */
   maxRows?: number;
 }
 
-const { events, maxRows = 20 }: Props = $props();
+const { timeZone = 'UTC', events, maxRows = 20 }: Props = $props();
 
 const displayEvents = $derived(events.slice(0, maxRows));
 
 function formatTimestamp(ts: string): string {
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return ts;
-  return date.toLocaleString();
+  return date.toLocaleString(i18n.locale, { timeZone });
 }
 
 function statusClass(status: string): string {
@@ -45,11 +49,11 @@ function statusClass(status: string): string {
 			<caption class="smrt-events-table__caption" data-smrt-part="caption">{t(M['analytics.events_table.caption'])}</caption>
 			<thead data-smrt-part="header">
 				<tr>
-					<th scope="col">Event</th>
-					<th scope="col">Page</th>
-					<th scope="col">Client</th>
-					<th scope="col">Time</th>
-					<th scope="col">Status</th>
+					<th scope="col">{t(L["analytics.ui.event"])}</th>
+					<th scope="col">{t(L["analytics.ui.page"])}</th>
+					<th scope="col">{t(L["analytics.ui.client"])}</th>
+					<th scope="col">{t(L["analytics.ui.time"])}</th>
+					<th scope="col">{t(L["analytics.ui.status"])}</th>
 				</tr>
 			</thead>
 			<tbody data-smrt-part="body">
@@ -59,13 +63,13 @@ function statusClass(status: string): string {
 						<td class="smrt-events-table__event-page" data-smrt-part="cell">{event.pagePath ?? '-'}</td>
 						<td class="smrt-events-table__event-client" title={event.clientId} data-smrt-part="cell">{(event.clientId ?? '').slice(0, 8)}</td>
 						<td class="smrt-events-table__event-time" data-smrt-part="cell">{formatTimestamp(event.eventTimestamp)}</td>
-						<td><span class="smrt-events-table__status-pill {statusClass(event.status)}" data-smrt-part="badge">{event.status}</span></td>
+						<td><span class="smrt-events-table__status-pill {statusClass(event.status)}" data-smrt-part="badge">{enumLabel(t, event.status)}</span></td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
 		{#if events.length > maxRows}
-			<p class="smrt-events-table__overflow" data-smrt-part="footer">{t(M['analytics.events_table.showing'], { maxRows, total: events.length })}</p>
+			<p class="smrt-events-table__overflow" data-smrt-part="footer">{t(M['analytics.events_table.showing'], { maxRows: maxRows.toLocaleString(i18n.locale), total: events.length.toLocaleString(i18n.locale) })}</p>
 		{/if}
 	{/if}
 </div>
@@ -127,7 +131,7 @@ function statusClass(status: string): string {
     border: 0;
   }
   .smrt-events-table__table th {
-    text-align: left;
+    text-align: start;
     font-weight: var(--smrt-typography-weight-semibold, 600);
     color: var(--smrt-color-on-surface-variant);
     border-bottom: 2px solid var(--smrt-color-outline-variant);

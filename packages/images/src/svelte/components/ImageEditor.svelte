@@ -10,8 +10,10 @@ import type {
   ImageLike,
   ImageResizeRequest,
 } from '../image-clients';
+import { L } from '../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   image = null,
@@ -50,6 +52,7 @@ let prompt = $state('');
 let isProcessing = $state(false);
 let error: string | null = $state(null);
 let successMessage: string | null = $state(null);
+let convertedFormat = $state('');
 
 async function postEditorRequest<TPayload extends object>(
   endpoint: string,
@@ -63,8 +66,7 @@ async function postEditorRequest<TPayload extends object>(
 
   if (!res.ok) {
     let errText = await res.text();
-    if (errText.trim().startsWith('<'))
-      errText = `Server returned ${res.status} ${res.statusText}`;
+    if (errText.trim().startsWith('<')) errText = L['images.ui.server_error'];
     throw new Error(errText);
   }
 
@@ -101,10 +103,12 @@ async function handleResize() {
       ? await client.resize(image.id, payload)
       : await postEditorRequest('resize', payload);
 
-    successMessage = 'Image resized successfully (new derivative created).';
+    successMessage =
+      L['images.ui.image_resized_successfully_new_derivative_created'];
     if (onSave) onSave(data.image);
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to resize image';
+    error =
+      e instanceof Error ? e.message : L['images.ui.failed_to_resize_image'];
   } finally {
     isProcessing = false;
   }
@@ -127,10 +131,12 @@ async function handleCrop() {
       ? await client.crop(image.id, payload)
       : await postEditorRequest('crop', payload);
 
-    successMessage = 'Image cropped successfully (new derivative created).';
+    successMessage =
+      L['images.ui.image_cropped_successfully_new_derivative_created'];
     if (onSave) onSave(data.image);
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to crop image';
+    error =
+      e instanceof Error ? e.message : L['images.ui.failed_to_crop_image'];
   } finally {
     isProcessing = false;
   }
@@ -148,10 +154,12 @@ async function handleConvert() {
       ? await client.convert(image.id, payload)
       : await postEditorRequest('convert', payload);
 
-    successMessage = `Image converted to ${format} successfully (new derivative created).`;
+    successMessage = L['images.ui.converted'];
+    convertedFormat = format;
     if (onSave) onSave(data.image);
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to convert image';
+    error =
+      e instanceof Error ? e.message : L['images.ui.failed_to_convert_image'];
   } finally {
     isProcessing = false;
   }
@@ -168,10 +176,11 @@ async function handleAIEdit() {
       ? await client.edit(image.id, { prompt })
       : await postEditorRequest('edit', { prompt });
 
-    successMessage = 'AI edit complete (new derivative created).';
+    successMessage = L['images.ui.ai_edit_complete_new_derivative_created'];
     if (onSave) onSave(data.image);
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to apply AI edit';
+    error =
+      e instanceof Error ? e.message : L['images.ui.failed_to_apply_ai_edit'];
   } finally {
     isProcessing = false;
   }
@@ -209,19 +218,19 @@ async function handleAIEdit() {
         </div>
 
         {#if error}
-          <div class="smrt-image-editor__error" data-smrt-part="error">{error}</div>
+          <div class="smrt-image-editor__error" data-smrt-part="error">{t(error)}</div>
         {/if}
         {#if successMessage}
-          <div class="smrt-image-editor__success" data-smrt-part="status">{successMessage}</div>
+          <div class="smrt-image-editor__success" data-smrt-part="status">{t(successMessage, { format: convertedFormat })}</div>
         {/if}
 
         {#if mode === 'standard'}
           <!-- Standard Operations -->
           <div class="smrt-image-editor__tool" data-smrt-part="group">
-            <h4>Resize</h4>
+            <h4>{t(L["images.ui.resize"])}</h4>
             <div class="smrt-image-editor__row" data-smrt-part="row">
-              <label>Width <Input type="number" class="smrt-image-editor__dimension-input" bind:value={width} onfocus={() => isEditingDimensions = true} /></label>
-              <label>Height <Input type="number" class="smrt-image-editor__dimension-input" bind:value={height} onfocus={() => isEditingDimensions = true} /></label>
+              <label>{t(L["images.ui.width"])} <Input type="number" class="smrt-image-editor__dimension-input" bind:value={width} onfocus={() => isEditingDimensions = true} /></label>
+              <label>{t(L["images.ui.height"])} <Input type="number" class="smrt-image-editor__dimension-input" bind:value={height} onfocus={() => isEditingDimensions = true} /></label>
               <Button variant="ghost" class="smrt-image-editor__tonal-button" disabled={isProcessing} onclick={handleResize}>{t(M['images.image_editor.apply_resize'])}</Button>
             </div>
             {#if isEditingDimensions}
@@ -230,14 +239,14 @@ async function handleAIEdit() {
           </div>
 
           <div class="smrt-image-editor__tool" data-smrt-part="group">
-            <h4>Crop</h4>
+            <h4>{t(L["images.ui.crop"])}</h4>
             <div class="smrt-image-editor__row" data-smrt-part="row">
-              <label>X <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropX} onfocus={() => isCropping = true} /></label>
-              <label>Y <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropY} onfocus={() => isCropping = true} /></label>
+              <label>{t(L["images.ui.crop_x"])} <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropX} onfocus={() => isCropping = true} /></label>
+              <label>{t(L["images.ui.crop_y"])} <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropY} onfocus={() => isCropping = true} /></label>
             </div>
             <div class="smrt-image-editor__row" data-smrt-part="row">
-              <label>W <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropW} onfocus={() => isCropping = true} /></label>
-              <label>H <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropH} onfocus={() => isCropping = true} /></label>
+              <label>{t(L["images.ui.crop_w"])} <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropW} onfocus={() => isCropping = true} /></label>
+              <label>{t(L["images.ui.crop_h"])} <Input type="number" class="smrt-image-editor__dimension-input" bind:value={cropH} onfocus={() => isCropping = true} /></label>
               <Button variant="ghost" class="smrt-image-editor__tonal-button" disabled={isProcessing} onclick={handleCrop}>{t(M['images.image_editor.apply_crop'])}</Button>
             </div>
             {#if isCropping}
@@ -253,7 +262,7 @@ async function handleAIEdit() {
                 <option value="jpeg">JPEG</option>
                 <option value="png">PNG</option>
               </Select>
-              <Button variant="ghost" class="smrt-image-editor__tonal-button" disabled={isProcessing} onclick={handleConvert}>Convert</Button>
+              <Button variant="ghost" class="smrt-image-editor__tonal-button" disabled={isProcessing} onclick={handleConvert}>{t(L["images.ui.convert"])}</Button>
             </div>
           </div>
         {:else}
@@ -273,7 +282,7 @@ async function handleAIEdit() {
               disabled={isProcessing || !prompt.trim()}
               onclick={handleAIEdit}
             >
-              {isProcessing ? 'Generating...' : 'Apply AI Edit'}
+              {isProcessing ? t(L["images.ui.generating"]) : t(L["images.ui.apply_ai_edit"])}
             </Button>
           </div>
         {/if}

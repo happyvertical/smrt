@@ -1,6 +1,6 @@
 import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('events', {
-  entries: ['utils', 'ui', 'playground'],
+  entries: ['i18n/catalog', 'utils', 'ui', 'playground'],
   svelte: 'svelte',
 });

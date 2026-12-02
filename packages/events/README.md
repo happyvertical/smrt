@@ -261,3 +261,9 @@ retry scheduling) remains caller-owned. Pass only a successfully fetched feed;
 partial feeds are safe under omission retention. Sync performs no drafting or
 publication. Event metadata records UID, occurrence ID, version markers,
 RRULE/EXDATE/RDATE and whether the record is detached.
+
+## Localization
+
+The pure `@happyvertical/smrt-events/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
+
+Date-bearing components accept a `timeZone` display override and default to UTC for stable server/client output. `MeetingView` also uses the meeting council's timezone when no override is supplied. Display formatting follows the active i18n locale; wire dates and monetary minor units are unchanged.

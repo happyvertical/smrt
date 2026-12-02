@@ -3,8 +3,10 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import CreateAssetModal from '../CreateAssetModal.svelte';
 import { M } from '../i18n.js';
+import { L } from '../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface CreatedAssetSummary {
   name: string;
@@ -38,7 +40,8 @@ function handleCreate(data: {
     altText: data.altText,
     fileName: data.file.name,
   };
-  statusMessage = 'Captured a create request in the preview harness.';
+  statusMessage =
+    L['assets.ui.captured_a_create_request_in_the_preview_harness'];
   isOpen = false;
 }
 </script>
@@ -51,21 +54,21 @@ function handleCreate(data: {
     <Button variant="primary" onclick={openPreview}>{t(M['assets.create_asset_modal_preview.open_upload_modal'])}</Button>
 
     {#if statusMessage}
-      <p class="smrt-create-asset-modal-preview__status" data-smrt-part="status">{statusMessage}</p>
+      <p class="smrt-create-asset-modal-preview__status" data-smrt-part="status">{t(statusMessage)}</p>
     {/if}
 
     {#if lastCreated}
       <dl class="smrt-create-asset-modal-preview__summary" data-smrt-part="body">
         <div>
-          <dt>File</dt>
+          <dt>{t(L["assets.ui.file"])}</dt>
           <dd>{lastCreated.fileName}</dd>
         </div>
         <div>
-          <dt>Name</dt>
-          <dd>{lastCreated.name || 'Untitled'}</dd>
+          <dt>{t(L["assets.ui.name"])}</dt>
+          <dd>{lastCreated.name || t(L["assets.ui.untitled"])}</dd>
         </div>
         <div>
-          <dt>Description</dt>
+          <dt>{t(L["assets.ui.description"])}</dt>
           <dd>{lastCreated.description || '—'}</dd>
         </div>
         <div>

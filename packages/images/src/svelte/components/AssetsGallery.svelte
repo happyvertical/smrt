@@ -9,8 +9,10 @@ import type {
   ImagesGalleryClient,
   ImagesGalleryQuery,
 } from '../image-clients';
+import { L } from '../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   apiBaseUrl = '/api/v1',
@@ -58,8 +60,7 @@ async function loadImagesFromApi(query: ImagesGalleryQuery) {
   const res = await fetch(`${apiBaseUrl}/images?${params.toString()}`);
   if (!res.ok) {
     let errText = await res.text();
-    if (errText.trim().startsWith('<'))
-      errText = `Server returned ${res.status} ${res.statusText}`;
+    if (errText.trim().startsWith('<')) errText = L['images.ui.server_error'];
     throw new Error(errText);
   }
 
@@ -102,7 +103,8 @@ async function loadImages(reset = false) {
     images = [...images, ...data.items];
     offset += data.items.length;
   } catch (e) {
-    error = e instanceof Error ? e.message : 'Failed to load images';
+    error =
+      e instanceof Error ? e.message : L['images.ui.failed_to_load_images'];
   } finally {
     isLoading = false;
   }
@@ -169,9 +171,9 @@ function handleDragStart(event: DragEvent, image: ImageLike) {
       <div class="smrt-assets-gallery__filters" data-smrt-part="group">
         <Select class="smrt-assets-gallery__orientation" bind:value={orientationFilter}>
           <option value="all">{t(M['images.assets_gallery.any_orientation'])}</option>
-          <option value="landscape">Wide</option>
-          <option value="portrait">Tall</option>
-          <option value="square">Square</option>
+          <option value="landscape">{t(L["images.ui.wide"])}</option>
+          <option value="portrait">{t(L["images.ui.tall"])}</option>
+          <option value="square">{t(L["images.ui.square"])}</option>
         </Select>
 
         <Input
@@ -191,7 +193,7 @@ function handleDragStart(event: DragEvent, image: ImageLike) {
   </div>
   
   {#if error}
-    <div class="smrt-assets-gallery__error" data-smrt-part="error">{error}</div>
+    <div class="smrt-assets-gallery__error" data-smrt-part="error">{t(error)}</div>
   {/if}
   
   <div class="smrt-assets-gallery__grid" data-smrt-part="list">
@@ -243,7 +245,7 @@ function handleDragStart(event: DragEvent, image: ImageLike) {
         onclick={() => loadImages(false)}
         disabled={isLoading}
       >
-        {isLoading ? 'Loading...' : 'Load More'}
+        {isLoading ? t(L["images.ui.loading"]) : t(L["images.ui.load_more"])}
       </Button>
     </div>
   {/if}
@@ -382,7 +384,7 @@ function handleDragStart(event: DragEvent, image: ImageLike) {
     border: 1px solid var(--smrt-color-surface-container-high);
     box-shadow: var(--smrt-elevation-1, 0 1px 3px color-mix(in srgb, var(--smrt-color-shadow) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--smrt-color-shadow) 24%, transparent));
     color: inherit;
-    text-align: left;
+    text-align: start;
     transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
   }
   .smrt-assets-gallery__item.smrt-assets-gallery__selectable:hover, .smrt-assets-gallery__item.smrt-assets-gallery__selectable:focus {

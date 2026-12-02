@@ -2,6 +2,7 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { ServiceEvidenceView } from './delivery-types.js';
 import { M } from './i18n.js';
+import { enumLabel } from './strings.js';
 
 export interface Props {
   /** Service evidence entries showing participant charge and compensation details. */
@@ -9,7 +10,8 @@ export interface Props {
 }
 
 let { entries = [] }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /**
  * Format a minor-units amount for display.
@@ -21,13 +23,26 @@ const { t } = useI18n();
  * subtraction of two integers, so it is exact and needs no tolerance.
  */
 const money = (amount = 0, currency = 'USD') => {
-  const format = new Intl.NumberFormat(undefined, {
+  const format = new Intl.NumberFormat(i18n.locale, {
     style: 'currency',
     currency,
   });
   const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
   return format.format(amount / 10 ** digits);
 };
+function duration(entry: ServiceEvidenceView): string {
+  const hours =
+    entry.durationSeconds === null
+      ? entry.durationHours
+      : entry.durationSeconds / 3600;
+  return hours == null || !Number.isFinite(Number(hours))
+    ? '—'
+    : new Intl.NumberFormat(i18n.locale, {
+        style: 'unit',
+        unit: 'hour',
+        maximumFractionDigits: 2,
+      }).format(Number(hours));
+}
 </script>
 
 <section
@@ -39,10 +54,7 @@ const money = (amount = 0, currency = 'USD') => {
       <div>
         <strong>{entry.context}</strong>
         <small>
-          {entry.participant} · {entry.durationSeconds === null
-            ? (entry.durationHours ?? '—')
-            : (entry.durationSeconds / 3600).toFixed(2)} h ·
-          {entry.status}
+          {entry.participant} · {duration(entry)} · {enumLabel(t, entry.status)}
         </small>
       </div>
       <dl>
@@ -126,7 +138,7 @@ const money = (amount = 0, currency = 'USD') => {
   }
   @media (max-width: 40rem) {
     .smrt-service-evidence-list__root dl div {
-      text-align: left;
+      text-align: start;
     }
   }
 }

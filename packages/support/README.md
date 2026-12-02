@@ -169,3 +169,9 @@ The support entry subtype preserves this representation and its view displays
 seconds-based; approval rejects absent seconds before writing charges. Use the
 shared `ServiceEvidenceService` with an hours-aware commercial resolver for
 accepted decimal-hours evidence and its immutable commercial snapshots.
+
+## Localization
+
+The pure `@happyvertical/smrt-support/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
+
+Date-bearing components use the active locale and accept a `timeZone` display override, defaulting to UTC for stable server/client output. Wire dates and monetary minor units are unchanged.

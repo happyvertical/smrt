@@ -1,4 +1,5 @@
 <script lang="ts">
+import { enumLabel, L } from './strings.js';
 /**
  * AssetDetail - Detail drawer/modal for a single asset
  *
@@ -14,9 +15,12 @@ import type { Snippet } from 'svelte';
 import { M } from './i18n.js';
 import type { PersistedAsset } from './types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface AssetDetailProps {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** The asset to display */
   asset: PersistedAsset | null;
   /** Whether the detail view is open */
@@ -56,6 +60,7 @@ export interface AssetDetailUpdates {
 }
 
 let {
+  timeZone = 'UTC',
   asset,
   open,
   onClose,
@@ -71,6 +76,7 @@ let {
 
 let saving = $state(false);
 let copyFeedback = $state('');
+let copiedLabel = $state('');
 
 // Editable fields (synced from asset)
 let editName = $state('');
@@ -119,12 +125,13 @@ function handleEdit() {
 async function copyToClipboard(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text);
-    copyFeedback = `${label} copied!`;
+    copyFeedback = L['assets.ui.copied'];
+    copiedLabel = label;
     setTimeout(() => {
       copyFeedback = '';
     }, 2000);
   } catch {
-    copyFeedback = 'Copy failed';
+    copyFeedback = L['assets.ui.copy_failed'];
     setTimeout(() => {
       copyFeedback = '';
     }, 2000);
@@ -139,7 +146,8 @@ function copyUrl() {
 
 function copyMarkdown() {
   if (asset?.sourceUri) {
-    const alt = (asset as { alt?: string }).alt || asset.name || 'image';
+    const alt =
+      (asset as { alt?: string }).alt || asset.name || t(L['assets.ui.image']);
     copyToClipboard(`![${alt}](${asset.sourceUri})`, 'Markdown');
   }
 }
@@ -154,7 +162,8 @@ const fileSizeWarning = $derived(false); // file size not directly on Asset; can
 function formatDate(date: Date | string | undefined): string {
   if (!date) return '—';
   const d = date instanceof Date ? date : new Date(date);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(i18n.locale, {
+    timeZone,
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -172,7 +181,7 @@ function formatDate(date: Date | string | undefined): string {
        file owns only the asset-detail body + action footer. -->
   <Modal
     open={open}
-    title={asset.name || 'Untitled Asset'}
+    title={asset.name || t(L["assets.ui.untitled_asset"])}
     onClose={handleClose}
     size="md"
     placement="end"
@@ -196,7 +205,7 @@ function formatDate(date: Date | string | undefined): string {
             {:else}
               <div class="smrt-asset-detail__preview-generic" data-smrt-part="body">
                 <span class="smrt-asset-detail__preview-generic-icon" data-smrt-part="icon">📎</span>
-                <span class="smrt-asset-detail__preview-generic-mime" data-smrt-part="value">{asset.mimeType || 'Unknown type'}</span>
+                <span class="smrt-asset-detail__preview-generic-mime" data-smrt-part="value">{asset.mimeType || t(L["assets.ui.unknown_type"])}</span>
               </div>
             {/if}
           </div>
@@ -204,11 +213,11 @@ function formatDate(date: Date | string | undefined): string {
 
         <!-- SEO & Accessibility -->
         <section class="smrt-asset-detail__section" data-smrt-part="group">
-          <h3 class="smrt-asset-detail__section-heading" data-smrt-part="title">SEO & Accessibility</h3>
+          <h3 class="smrt-asset-detail__section-heading" data-smrt-part="title">{t(L["assets.ui.seo_accessibility"])}</h3>
 
           <div class="smrt-asset-detail__form" data-smrt-part="field">
             <div class="smrt-asset-detail__form-field" data-smrt-part="field">
-              <label for="detail-name" class="smrt-asset-detail__form-label" data-smrt-part="label">Name</label>
+              <label for="detail-name" class="smrt-asset-detail__form-label" data-smrt-part="label">{t(L["assets.ui.name"])}</label>
               <Input id="detail-name" type="text" bind:value={editName} />
             </div>
 
@@ -225,7 +234,7 @@ function formatDate(date: Date | string | undefined): string {
             {/if}
 
             <div class="smrt-asset-detail__form-field" data-smrt-part="field">
-              <label for="detail-desc" class="smrt-asset-detail__form-label" data-smrt-part="label">Description</label>
+              <label for="detail-desc" class="smrt-asset-detail__form-label" data-smrt-part="label">{t(L["assets.ui.description"])}</label>
               <Textarea id="detail-desc" bind:value={editDescription} rows={3} placeholder={t(M['assets.asset_detail.description_placeholder'])} />
             </div>
           </div>
@@ -233,32 +242,32 @@ function formatDate(date: Date | string | undefined): string {
 
         <!-- Metadata -->
         <section class="smrt-asset-detail__section" data-smrt-part="group">
-          <h3 class="smrt-asset-detail__section-heading" data-smrt-part="title">Metadata</h3>
+          <h3 class="smrt-asset-detail__section-heading" data-smrt-part="title">{t(L["assets.ui.metadata"])}</h3>
           <div class="smrt-asset-detail__metadata-grid" data-smrt-part="meta">
             <div class="smrt-asset-detail__metadata-item" data-smrt-part="item">
-              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">Type</span>
+              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">{t(L["assets.ui.type"])}</span>
               <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{asset.mimeType || '—'}</span>
             </div>
             <div class="smrt-asset-detail__metadata-item" data-smrt-part="item">
-              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">Status</span>
-              <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{asset.statusSlug || 'draft'}</span>
+              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">{t(L["assets.ui.status"])}</span>
+              <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{enumLabel(t, asset.statusSlug || 'draft')}</span>
             </div>
             <div class="smrt-asset-detail__metadata-item" data-smrt-part="item">
-              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">Version</span>
+              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">{t(L["assets.ui.version"])}</span>
               <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{asset.version}</span>
             </div>
             <div class="smrt-asset-detail__metadata-item" data-smrt-part="item">
-              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">Created</span>
+              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">{t(L["assets.ui.created"])}</span>
               <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{formatDate(asset.createdAt)}</span>
             </div>
             <div class="smrt-asset-detail__metadata-item" data-smrt-part="item">
-              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">Updated</span>
+              <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">{t(L["assets.ui.updated"])}</span>
               <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{formatDate(asset.updatedAt)}</span>
             </div>
             {#if isImage && (asset as any).width}
               <div class="smrt-asset-detail__metadata-item" data-smrt-part="item">
-                <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">Dimensions</span>
-                <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{(asset as any).width} × {(asset as any).height}px</span>
+                <span class="smrt-asset-detail__metadata-label" data-smrt-part="label">{t(L["assets.ui.dimensions"])}</span>
+                <span class="smrt-asset-detail__metadata-value" data-smrt-part="value">{(asset as any).width} × {(asset as any).height}{t(L["assets.ui.px"])}</span>
               </div>
             {/if}
           </div>
@@ -282,7 +291,7 @@ function formatDate(date: Date | string | undefined): string {
               </Button>
             {/if}
           </div>
-          <div class="smrt-asset-detail__copy-feedback" data-smrt-part="status" role="status" aria-live="polite">{copyFeedback}</div>
+          <div class="smrt-asset-detail__copy-feedback" data-smrt-part="status" role="status" aria-live="polite">{t(copyFeedback, { label: copiedLabel })}</div>
         </section>
 
         <!-- Content References (injected) -->
@@ -296,11 +305,11 @@ function formatDate(date: Date | string | undefined): string {
 
     {#snippet footer()}
       <div class="smrt-asset-detail__footer" data-smrt-part="footer">
-        <Button variant="danger" onclick={handleDelete}>Delete</Button>
+        <Button variant="danger" onclick={handleDelete}>{t(L["assets.ui.delete"])}</Button>
         <div class="smrt-asset-detail__footer-right" data-smrt-part="actions">
-          <Button variant="ghost" onclick={handleClose}>Cancel</Button>
+          <Button variant="ghost" onclick={handleClose}>{t(L["assets.ui.cancel"])}</Button>
           <Button variant="primary" onclick={handleSave} disabled={saving}>
-            {#if saving}Saving...{:else}Save{/if}
+            {#if saving}{t(L["assets.ui.saving"])}{:else}{t(L["assets.ui.save"])}{/if}
           </Button>
         </div>
       </div>
@@ -361,7 +370,7 @@ function formatDate(date: Date | string | undefined): string {
     gap: var(--smrt-spacing-1, 0.25rem);
   }
   .smrt-asset-detail__label-warning {
-    margin-left: var(--smrt-spacing-1);
+    margin-inline-start: var(--smrt-spacing-1);
   }
   /* Metadata */
   .smrt-asset-detail__metadata-grid {

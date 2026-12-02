@@ -1,6 +1,6 @@
 import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('webhooks', {
-  entries: ['admin'],
+  entries: ['i18n/catalog', 'admin'],
   svelte: 'svelte',
 });

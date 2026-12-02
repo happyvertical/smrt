@@ -222,3 +222,11 @@ the project’s public registry routing without copying credentials. Set
 explicitly separate upstream-candidate proof, `SMRT_PACKED_OVERRIDES` may name
 a JSON file of pnpm overrides; such a proof does not establish that the normal
 published dependency graph passes.
+
+## Localization
+
+The pure `@happyvertical/smrt-assets/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
+
+Date-bearing components use the active locale and accept a `timeZone` display override, defaulting to UTC for stable server/client output. Wire dates and monetary minor units are unchanged.
+
+Package localization checks: `pnpm --filter @happyvertical/smrt-assets test:localization` covers all ten media/support package catalogs and their representative live components. `pnpm --filter @happyvertical/smrt-assets test:e2e:localization` verifies separate SSR snapshots, hydration, mounted switching, and expanded Spanish RTL controls in Chromium.

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * FeatureSettingsPanel — the shared feature-flag management surface.
  *
@@ -14,11 +19,13 @@
  * change to the host.
  */
 import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
-import type { FeatureSettingsChange, FeatureSettingsView } from '../types.js';
+import { L, standardFeatureCopy } from '../strings.js';
 import {
-  defaultOptionLabel,
-  effectiveStateLabel,
-  inheritedOptionLabel,
+  defaultOptionLabel as defaultLabel,
+  effectiveStateLabel as effectiveLabel,
+  type FeatureSettingsChange,
+  type FeatureSettingsView,
+  inheritedOptionLabel as inheritedLabel,
   toFeatureSettingsEffect,
 } from '../types.js';
 
@@ -77,17 +84,17 @@ export interface Props {
 
 const {
   features = [],
-  tenantLabel = 'Tenant',
+  tenantLabel = undefined,
   showGlobal = false,
   globalEditable = false,
-  globalLabel = 'Global',
+  globalLabel = undefined,
   busy = false,
   contextKey,
   message = null,
   error = null,
   showKeys = true,
-  emptyMessage = 'No features are registered yet. Definitions appear here once they are synced from code.',
-  saveLabel = 'Save',
+  emptyMessage = undefined,
+  saveLabel = undefined,
   formAction,
   onSave,
 }: Props = $props();
@@ -118,10 +125,45 @@ function submit(event: SubmitEvent, feature: FeatureSettingsView): void {
 }
 
 /** Read-only rendering of an override level that this operator cannot change. */
+function defaultOptionLabel(enabled: boolean): string {
+  return defaultLabel(enabled, t);
+}
+function effectiveStateLabel(enabled: boolean): string {
+  return effectiveLabel(enabled, t);
+}
+function inheritedOptionLabel(feature: FeatureSettingsView): string {
+  return inheritedLabel(feature, t);
+}
 function readOnlyEffectLabel(feature: FeatureSettingsView): string {
-  if (feature.globalEffect === 'enable') return 'Enabled';
-  if (feature.globalEffect === 'disable') return 'Disabled';
+  if (feature.globalEffect === 'enable') return t(L['features.ui.enabled']);
+  if (feature.globalEffect === 'disable') return t(L['features.ui.disabled']);
   return defaultOptionLabel(feature.defaultEnabled);
+}
+
+const saveLabelText = $derived(saveLabel ?? t(L['features.ui.save']));
+
+const emptyMessageText = $derived(
+  emptyMessage ??
+    t(
+      L[
+        'features.ui.no_features_are_registered_yet_definitions_appear_here_once_they_are_synced_from_code'
+      ],
+    ),
+);
+
+const globalLabelText = $derived(globalLabel ?? t(L['features.ui.global']));
+
+const tenantLabelText = $derived(tenantLabel ?? t(L['features.ui.tenant']));
+function featureCopy(
+  feature: FeatureSettingsView,
+  field: 'label' | 'description',
+): string {
+  const stock = Object.hasOwn(standardFeatureCopy, feature.featureKey)
+    ? standardFeatureCopy[feature.featureKey]
+    : undefined;
+  if (stock && feature[field] === stock[field])
+    return t(stock[field === 'label' ? 'labelKey' : 'descriptionKey']);
+  return feature[field] || feature.featureKey;
 }
 </script>
 
@@ -139,7 +181,7 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
         <div class="smrt-feature-settings-panel__row" data-smrt-part="row">
           <div class="smrt-feature-settings-panel__copy" data-smrt-part="body">
             <div class="smrt-feature-settings-panel__title-row" data-smrt-part="header">
-              <h3 class="smrt-feature-settings-panel__title" data-smrt-part="title">{feature.label || feature.featureKey}</h3>
+              <h3 class="smrt-feature-settings-panel__title" data-smrt-part="title">{featureCopy(feature, 'label')}</h3>
               <Badge
                 variant={feature.effectiveEnabled ? 'success' : 'default'}
                 size="sm"
@@ -147,7 +189,7 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
                 {effectiveStateLabel(feature.effectiveEnabled)}
               </Badge>
             </div>
-            <p class="smrt-feature-settings-panel__description" data-smrt-part="description">{feature.description || feature.featureKey}</p>
+            <p class="smrt-feature-settings-panel__description" data-smrt-part="description">{featureCopy(feature, 'description')}</p>
             {#if showKeys}
               <code class="smrt-feature-settings-panel__key" data-smrt-part="key">{feature.featureKey}</code>
               {#if feature.packageName}
@@ -167,7 +209,7 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
             {#if showGlobal}
               {#if globalIsEditable}
                 <label class="smrt-feature-settings-panel__field" data-smrt-part="field">
-                  <span class="smrt-feature-settings-panel__field-label" data-smrt-part="label">{globalLabel}</span>
+                  <span class="smrt-feature-settings-panel__field-label" data-smrt-part="label">{globalLabelText}</span>
                   <select name="globalEffect" disabled={busy}>
                     <option
                       value="inherit"
@@ -180,26 +222,26 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
                       value="enable"
                       selected={feature.globalEffect === 'enable'}
                     >
-                      Enable
+                      {t(L["features.ui.enable"])}
                     </option>
                     <option
                       value="disable"
                       selected={feature.globalEffect === 'disable'}
                     >
-                      Disable
+                      {t(L["features.ui.disable"])}
                     </option>
                   </select>
                 </label>
               {:else}
                 <div class="smrt-feature-settings-panel__field" data-smrt-part="field">
-                  <span class="smrt-feature-settings-panel__field-label" data-smrt-part="label">{globalLabel}</span>
+                  <span class="smrt-feature-settings-panel__field-label" data-smrt-part="label">{globalLabelText}</span>
                   <p class="smrt-feature-settings-panel__readonly" data-smrt-part="value">{readOnlyEffectLabel(feature)}</p>
                 </div>
               {/if}
             {/if}
 
             <label class="smrt-feature-settings-panel__field" data-smrt-part="field">
-              <span class="smrt-feature-settings-panel__field-label" data-smrt-part="label">{tenantLabel}</span>
+              <span class="smrt-feature-settings-panel__field-label" data-smrt-part="label">{tenantLabelText}</span>
               <select name="tenantEffect" disabled={busy}>
                 <option
                   value="inherit"
@@ -211,25 +253,25 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
                   {inheritedOptionLabel(feature)}
                 </option>
                 <option value="enable" selected={feature.tenantEffect === 'enable'}>
-                  Enable
+                  {t(L["features.ui.enable"])}
                 </option>
                 <option
                   value="disable"
                   selected={feature.tenantEffect === 'disable'}
                 >
-                  Disable
+                  {t(L["features.ui.disable"])}
                 </option>
               </select>
             </label>
 
             <Button type="submit" variant="primary" size="sm" disabled={!canSubmit}>
-              {saveLabel}
+              {saveLabelText}
             </Button>
           </form>
         </div>
       </Card>
     {:else}
-      <p class="smrt-feature-settings-panel__empty" data-smrt-part="empty">{emptyMessage}</p>
+      <p class="smrt-feature-settings-panel__empty" data-smrt-part="empty">{emptyMessageText}</p>
     {/each}
   {/key}
 </section>
@@ -238,6 +280,7 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-feature-settings-panel__root {
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -279,6 +322,8 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
   }
   .smrt-feature-settings-panel__controls {
     display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
     align-items: flex-end;
     gap: 0.5rem;
   }
@@ -290,8 +335,14 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
     gap: 0.25rem;
   }
   .smrt-feature-settings-panel__field select {
+    box-sizing: border-box;
     width: 100%;
     padding: 0.375rem 0.5rem;
+  }
+  .smrt-feature-settings-panel__controls :global(button) {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .smrt-feature-settings-panel__readonly {
     margin: 0;
@@ -343,6 +394,11 @@ function readOnlyEffectLabel(feature: FeatureSettingsView): string {
     background: var(--smrt-color-surface);
     color: inherit;
     font: inherit;
+  }
+  .smrt-feature-settings-panel__controls :global(button) {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .smrt-feature-settings-panel__readonly {
     line-height: 1.45;

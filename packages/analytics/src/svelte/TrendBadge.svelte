@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from './strings.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 interface Props {
   /** Direction of change: up, down, or flat. */
   trend: 'up' | 'down' | 'flat';
@@ -12,7 +18,14 @@ const arrow = $derived(
   trend === 'up' ? '\u2191' : trend === 'down' ? '\u2193' : '\u2192',
 );
 
-const display = $derived(percent === null ? 'new' : `${Math.abs(percent)}%`);
+const display = $derived(
+  percent === null
+    ? t(L['analytics.ui.new'])
+    : new Intl.NumberFormat(i18n.locale, {
+        style: 'percent',
+        maximumFractionDigits: 2,
+      }).format(Math.abs(percent) / 100),
+);
 </script>
 
 <span class="smrt-trend-badge__root" class:smrt-trend-badge__up={trend === 'up'} class:smrt-trend-badge__down={trend === 'down'} class:smrt-trend-badge__flat={trend === 'flat'} data-smrt-component="TrendBadge">

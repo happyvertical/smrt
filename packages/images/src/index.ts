@@ -23,6 +23,7 @@ export {
   describeImageAdjustments,
   encodeImageAdjustments,
   IMAGE_ADJUST_OPERATIONS,
+  type ImageAdjustmentLocaleOptions,
   type ImageAdjustments,
   type ImageAdjustOperation,
   type ImageAdjustOutputFormat,

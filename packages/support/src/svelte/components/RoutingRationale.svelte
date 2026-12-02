@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
+import { enumLabel, L } from '../strings.js';
 /**
  * RoutingRationale — the explainable routing ranking for a case (issue
  * #1929): each specialist's score, eligibility, and the factor signals
@@ -22,20 +28,50 @@ export interface RoutingRationaleProps {
 const {
   ranking,
   onreassign,
-  emptyMessage = 'No specialists to rank',
+  emptyMessage = undefined,
 }: RoutingRationaleProps = $props();
 
 function factorChips(
   factors: Record<string, number | string | boolean>,
 ): string[] {
-  return Object.entries(factors).map(([key, value]) =>
-    value === true ? key : `${key}: ${value}`,
-  );
+  const labels: Record<string, string> = {
+    status: 'support.routing.status',
+    tenantMismatch: 'support.routing.tenantMismatch',
+    excluded: 'support.routing.excluded',
+    projectQualification: 'support.routing.projectQualification',
+    openCases: 'support.routing.openCases',
+    maxConcurrentCases: 'support.routing.maxConcurrentCases',
+    workloadExceeded: 'support.routing.workloadExceeded',
+    weeklyAvailable: 'support.routing.weeklyAvailable',
+    onCall: 'support.routing.onCall',
+    timeOff: 'support.routing.timeOff',
+    preferred: 'support.routing.preferred',
+    languageMatch: 'support.routing.languageMatch',
+    onCallPriority: 'support.routing.onCallPriority',
+  };
+  return Object.entries(factors).map(([key, value]) => {
+    const label = Object.hasOwn(labels, key) ? t(labels[key]) : key;
+    const display =
+      typeof value === 'boolean'
+        ? t(L[value ? 'support.routing.yes' : 'support.routing.no'])
+        : typeof value === 'number'
+          ? value.toLocaleString(i18n.locale)
+          : ['status', 'projectQualification'].includes(key)
+            ? enumLabel(t, value)
+            : value;
+    return value === true
+      ? label
+      : t(L['support.routing.factor'], { label, value: display });
+  });
 }
+
+const emptyMessageText = $derived(
+  emptyMessage ?? t(L['support.ui.no_specialists_to_rank']),
+);
 </script>
 
 {#if ranking.length === 0}
-  <p class="smrt-routing-rationale__empty" data-smrt-component="RoutingRationale" >{emptyMessage}</p>
+  <p class="smrt-routing-rationale__empty" data-smrt-component="RoutingRationale" >{emptyMessageText}</p>
 {:else}
   <ul class="smrt-routing-rationale__root" data-smrt-component="RoutingRationale">
     {#each ranking as entry (entry.specialistId)}
@@ -43,10 +79,10 @@ function factorChips(
         <span class="smrt-routing-rationale__main" data-smrt-part="body">
           <span class="smrt-routing-rationale__head" data-smrt-part="header">
             <span class="smrt-routing-rationale__name" data-smrt-part="title">{entry.displayName}</span>
-            <span class="smrt-routing-rationale__score" data-smrt-part="value">score {entry.score}</span>
+            <span class="smrt-routing-rationale__score" data-smrt-part="value">{t(L["support.ui.score"])} {entry.score.toLocaleString(i18n.locale)}</span>
             <StatusBadge
               status={entry.eligible ? 'success' : 'inactive'}
-              label={entry.eligible ? 'eligible' : 'ineligible'}
+              label={entry.eligible ? t(L["support.ui.eligible"]) : t(L["support.ui.ineligible"])}
               size="sm"
             />
           </span>
@@ -61,9 +97,9 @@ function factorChips(
             variant="secondary"
             size="sm"
             onclick={() => onreassign?.(entry.specialistId)}
-            aria-label={`Reassign to ${entry.displayName}`}
+            aria-label={t(L["support.ui.reassign_to"], { name: entry.displayName })}
           >
-            Reassign
+            {t(L["support.ui.reassign"])}
           </Button>
         {/if}
       </li>

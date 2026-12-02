@@ -2,16 +2,21 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { DeliveryEventView } from './delivery-types.js';
 import { M } from './i18n.js';
+import { enumLabel } from './strings.js';
 
 export interface Props {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Timeline of delivery status events. */
   events?: DeliveryEventView[];
 }
 
-let { events = [] }: Props = $props();
-const { t } = useI18n();
+let { timeZone = 'UTC', events = [] }: Props = $props();
+const i18n = useI18n();
+const { t } = i18n;
 const format = (value: Date | string) =>
-  new Intl.DateTimeFormat(undefined, {
+  new Intl.DateTimeFormat(i18n.locale, {
+    timeZone,
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value));
@@ -22,7 +27,7 @@ const format = (value: Date | string) =>
     <li>
       <span class="smrt-delivery-status__marker" data-smrt-part="marker" aria-hidden="true"></span>
       <div>
-        <strong>{event.label ?? event.type.replaceAll('_', ' ')}</strong>
+        <strong>{event.label ?? enumLabel(t, event.type)}</strong>
         {#if event.detail}<p>{event.detail}</p>{/if}
         <time datetime={new Date(event.occurredAt).toISOString()}>
           {format(event.occurredAt)}

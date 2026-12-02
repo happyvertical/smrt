@@ -32,8 +32,11 @@ export type ImagesRouteModule = Omit<SmrtRouteModule, 'routes'> & {
 export const IMAGES_ROUTE_MODULE: ImagesRouteModule = {
   packageName: '@happyvertical/smrt-images',
   displayName: 'Images',
+  displayNameKey: 'images.metadata.images',
   description:
     'Package-owned route surface for image acquisition, browsing, and editing.',
+  descriptionKey:
+    'images.metadata.package_owned_route_surface_for_image_acquisition_browsing_and_editing',
   routes: {
     studio: {
       ...IMAGES_ROUTE_META.studio,

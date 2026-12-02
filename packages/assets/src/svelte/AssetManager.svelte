@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from './strings.js';
 /**
  * AssetManager - Main shell component for the Asset Manager
  *
@@ -35,7 +36,8 @@ import type {
   PersistedAsset,
 } from './types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   tenantId,
@@ -158,7 +160,9 @@ async function handleDetailSave(
     actionError = '';
   } catch (err) {
     actionError =
-      err instanceof Error ? err.message : 'Failed to save the asset.';
+      err instanceof Error
+        ? err.message
+        : L['assets.ui.failed_to_save_the_asset'];
   }
 }
 
@@ -200,7 +204,9 @@ async function handleDelete(toDelete: PersistedAsset[]) {
     actionError = '';
   } catch (err) {
     actionError =
-      err instanceof Error ? err.message : 'Failed to delete the asset(s).';
+      err instanceof Error
+        ? err.message
+        : L['assets.ui.failed_to_delete_the_asset_s'];
   }
 }
 
@@ -255,7 +261,7 @@ function handleManagerDrop(event: DragEvent) {
 >
   {#if actionError}
     <p class="smrt-asset-manager__error" data-smrt-part="error" role="alert" aria-live="assertive">
-      {actionError}
+      {t(actionError)}
     </p>
   {/if}
   <!-- Toolbar -->

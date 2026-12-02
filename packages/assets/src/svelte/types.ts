@@ -195,6 +195,8 @@ export interface AssetGridProps {
 
 /** Props for AssetList */
 export interface AssetListProps {
+  /** Timezone for stable server/client display; UTC by default. */
+  timeZone?: string;
   /** Assets to display */
   assets: PersistedAsset[];
   /** Currently selected asset IDs */

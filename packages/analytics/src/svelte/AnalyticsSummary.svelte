@@ -3,8 +3,10 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { PropertyStatsWithTrend } from '../index.js';
 import { M } from './i18n.js';
 import StatCard from './StatCard.svelte';
+import { L } from './strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface Props {
   /** Analytics data including pageview and user counts with trend comparison. */
@@ -17,24 +19,24 @@ const { stats }: Props = $props();
 {#if stats}
 	<div class="smrt-analytics-summary__root" data-smrt-component="AnalyticsSummary">
 		<StatCard
-			label="Pageviews Today"
-			value={stats.todayPageviews.toLocaleString()}
+			label={t(L["analytics.ui.pageviews_today"])}
+			value={stats.todayPageviews.toLocaleString(i18n.locale)}
 			trend={stats.trend}
 			trendPercent={stats.trendPercent}
-			subtitle={`vs. yesterday (${stats.yesterdayPageviews.toLocaleString()})`}
+			subtitle={t(L["analytics.ui.vs_yesterday"], { count: stats.yesterdayPageviews.toLocaleString(i18n.locale) })}
 		/>
 		<StatCard
-			label="Users Today"
-			value={stats.todayUsers.toLocaleString()}
+			label={t(L["analytics.ui.users_today"])}
+			value={stats.todayUsers.toLocaleString(i18n.locale)}
 			subtitle="unique visitors"
 		/>
 		<StatCard
-			label="Yesterday Pageviews"
-			value={stats.yesterdayPageviews.toLocaleString()}
+			label={t(L["analytics.ui.yesterday_pageviews"])}
+			value={stats.yesterdayPageviews.toLocaleString(i18n.locale)}
 		/>
 		<StatCard
-			label="Yesterday Users"
-			value={stats.yesterdayUsers.toLocaleString()}
+			label={t(L["analytics.ui.yesterday_users"])}
+			value={stats.yesterdayUsers.toLocaleString(i18n.locale)}
 		/>
 	</div>
 {:else}

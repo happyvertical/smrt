@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
+import { enumLabel, L } from '../strings.js';
 /**
  * CaseDetail — reusable Support Case detail surface (issue #1926): header
  * with priority/status/assignment, resolution, linked work, and the merged
@@ -10,13 +16,14 @@ import { StatusBadge } from '@happyvertical/smrt-ui';
 import {
   type CaseTimelineItemView,
   caseStatusBadgeKey,
-  humanizeStatus,
   priorityBadgeKey,
   type SupportCaseView,
   type SupportWorkLinkView,
 } from '../types.js';
 
 export interface CaseDetailProps {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Case details including status, priority, assignment, and metadata. */
   caseView: SupportCaseView;
   /** Array of timeline events including interactions and status changes. */
@@ -25,12 +32,18 @@ export interface CaseDetailProps {
   workLinks?: SupportWorkLinkView[];
 }
 
-const { caseView, timeline = [], workLinks = [] }: CaseDetailProps = $props();
+const {
+  timeZone = 'UTC',
+  caseView,
+  timeline = [],
+  workLinks = [],
+}: CaseDetailProps = $props();
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(i18n.locale, {
+    timeZone,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -47,20 +60,20 @@ function formatWhen(iso: string): string {
     <div class="smrt-case-detail__badges" data-smrt-part="meta">
       <StatusBadge
         status={priorityBadgeKey(caseView.priority)}
-        label={caseView.priority}
+        label={enumLabel(t, caseView.priority)}
         size="sm"
       />
       <StatusBadge
         status={caseStatusBadgeKey(caseView.status)}
-        label={humanizeStatus(caseView.status)}
+        label={enumLabel(t, caseView.status)}
         size="sm"
       />
       {#if caseView.severity}
-        <span class="smrt-case-detail__severity" data-smrt-part="meta">{caseView.severity}</span>
+        <span class="smrt-case-detail__severity" data-smrt-part="meta">{enumLabel(t, caseView.severity, true)}</span>
       {/if}
       {#if caseView.reopenCount > 0}
         <span class="smrt-case-detail__reopens" data-smrt-part="meta">
-          reopened ×{caseView.reopenCount}
+          {t(L["support.ui.reopened_count"], { count: caseView.reopenCount.toLocaleString(i18n.locale) })}
         </span>
       {/if}
     </div>
@@ -68,43 +81,43 @@ function formatWhen(iso: string): string {
 
   <dl class="smrt-case-detail__meta" data-smrt-part="meta">
     <div>
-      <dt>Assigned</dt>
+      <dt>{t(L["support.ui.assigned"])}</dt>
       <dd>
         {caseView.assignedSpecialistName ??
-          (caseView.assignedSpecialistId ? 'assigned' : 'unassigned')}
+          (caseView.assignedSpecialistId ? t(L["support.ui.assigned_14"]) : t(L["support.ui.unassigned"]))}
       </dd>
     </div>
     {#if caseView.channelKind}
       <div>
-        <dt>Channel</dt>
-        <dd>{caseView.channelKind}</dd>
+        <dt>{t(L["support.ui.channel"])}</dt>
+        <dd>{enumLabel(t, caseView.channelKind)}</dd>
       </div>
     {/if}
     {#if caseView.projectId}
       <div>
-        <dt>Project</dt>
+        <dt>{t(L["support.ui.project"])}</dt>
         <dd>{caseView.projectId}</dd>
       </div>
     {/if}
   </dl>
 
   {#if caseView.resolutionSummary}
-    <section class="smrt-case-detail__resolution" data-smrt-part="description" aria-label="Resolution">
-      <h3>Resolution</h3>
+    <section class="smrt-case-detail__resolution" data-smrt-part="description" aria-label={t(L["support.ui.resolution"])}>
+      <h3>{t(L["support.ui.resolution"])}</h3>
       <p>{caseView.resolutionSummary}</p>
     </section>
   {/if}
 
   {#if workLinks.length > 0}
-    <section class="smrt-case-detail__work" data-smrt-part="group" aria-label="Linked work">
-      <h3>Linked work</h3>
+    <section class="smrt-case-detail__work" data-smrt-part="group" aria-label={t(L["support.ui.linked_work"])}>
+      <h3>{t(L["support.ui.linked_work"])}</h3>
       <ul>
         {#each workLinks as link (link.id)}
           <li>
             <span class="smrt-case-detail__work-kind" data-smrt-part="meta">
               {link.linkKind === 'development_work_item'
-                ? 'delivery'
-                : 'support'}
+                ? t(L["support.ui.delivery"])
+                : t(L["support.ui.support"])}
             </span>
             {#if link.externalUrl}
               <a href={link.externalUrl} target="_blank" rel="noreferrer">
@@ -113,27 +126,27 @@ function formatWhen(iso: string): string {
             {:else}
               <span>{link.targetLabel}</span>
             {/if}
-            <StatusBadge status="pending" label={link.status} size="sm" />
+            <StatusBadge status="pending" label={enumLabel(t, link.status, true)} size="sm" />
           </li>
         {/each}
       </ul>
     </section>
   {/if}
 
-  <section class="smrt-case-detail__timeline" data-smrt-part="list" aria-label="Case history">
-    <h3>History</h3>
+  <section class="smrt-case-detail__timeline" data-smrt-part="list" aria-label={t(L["support.ui.case_history"])}>
+    <h3>{t(L["support.ui.history"])}</h3>
     {#if timeline.length === 0}
-      <p class="smrt-case-detail__empty" data-smrt-part="empty">No activity yet</p>
+      <p class="smrt-case-detail__empty" data-smrt-part="empty">{t(L["support.ui.no_activity_yet"])}</p>
     {:else}
       <ol>
         {#each timeline as item, index (index)}
           <li class="smrt-case-detail__timeline-item" data-kind={item.kind} data-smrt-part="row">
             <div class="smrt-case-detail__timeline-item-head" data-smrt-part="header">
-              <span class="smrt-case-detail__timeline-actor" data-smrt-part="author">{item.actorKind}</span>
+              <span class="smrt-case-detail__timeline-actor" data-smrt-part="author">{enumLabel(t, item.actorKind)}</span>
               <span class="smrt-case-detail__timeline-summary" data-smrt-part="summary">
                 {item.kind === 'event'
                   ? item.summary
-                  : humanizeStatus(item.summary)}
+                  : [enumLabel(t, item.direction), enumLabel(t, item.channelKind)].join(' · ')}
               </span>
               <time datetime={item.occurredAt}>
                 {formatWhen(item.occurredAt)}
@@ -205,7 +218,7 @@ function formatWhen(iso: string): string {
     gap: 0.625rem;
   }
   .smrt-case-detail__timeline-item {
-    padding-left: 0.75rem;
+    padding-inline-start: 0.75rem;
   }
   .smrt-case-detail__timeline-item-head {
     display: flex;
@@ -214,7 +227,7 @@ function formatWhen(iso: string): string {
     flex-wrap: wrap;
   }
   .smrt-case-detail__timeline-item time {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
   .smrt-case-detail__timeline-body {
     margin: 0.25rem 0 0;

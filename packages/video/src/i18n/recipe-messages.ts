@@ -1,0 +1,56 @@
+import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+export const recipeMessages = defineMessages({
+  'video.recipe.publish': 'Publish',
+  'video.recipe.what_you_write_record_and_put_out':
+    'What you write, record and put out.',
+  'video.recipe.videos': 'Videos',
+  'video.recipe.each_finished_video_you_are_putting_together':
+    'Each finished video you are putting together.',
+  'video.recipe.sequences': 'Sequences',
+  'video.recipe.the_parts_of_a_video_in_the_order_they_play':
+    'The parts of a video, in the order they play.',
+  'video.recipe.shots': 'Shots',
+  'video.recipe.each_clip_in_a_sequence_with_the_words_spoken_in_it':
+    'Each clip in a sequence, with the words spoken in it.',
+  'video.recipe.characters': 'Characters',
+  'video.recipe.the_on_screen_presenters_with_their_look_and_voice':
+    'The on-screen presenters, with their look and voice.',
+  'video.recipe.scenes': 'Scenes',
+  'video.recipe.the_backgrounds_your_characters_appear_in_front_of':
+    'The backgrounds your characters appear in front of.',
+  'video.recipe.frames_per_second': 'Frames per second',
+  'video.recipe.length_in_frames': 'Length in frames',
+  'video.recipe.render_status': 'Render status',
+  'video.recipe.render_progress': 'Render progress',
+  'video.recipe.notes': 'Notes',
+  'video.recipe.publish_date': 'Publish date',
+  'video.recipe.web_address': 'Web address',
+  'video.recipe.publishing_status': 'Publishing status',
+  'video.recipe.thumbnail': 'Thumbnail',
+  'video.recipe.video': 'video',
+  'video.recipe.order': 'Order',
+  'video.recipe.transition_to_next': 'Transition to next',
+  'video.recipe.transition_length_in_frames': 'Transition length in frames',
+  'video.recipe.sequence': 'sequence',
+  'video.recipe.script': 'Script',
+  'video.recipe.scene': 'scene',
+  'video.recipe.target_length_in_seconds': 'Target length in seconds',
+  'video.recipe.status': 'Status',
+  'video.recipe.status_message': 'Status message',
+  'video.recipe.error_message': 'Error message',
+  'video.recipe.words_in_script': 'Words in script',
+  'video.recipe.trim_from_start_in_frames': 'Trim from start in frames',
+  'video.recipe.trim_from_end_in_frames': 'Trim from end in frames',
+  'video.recipe.picture': 'Picture',
+  'video.recipe.voice': 'Voice',
+  'video.recipe.usual_scene': 'Usual scene',
+  'video.recipe.performer': 'Performer',
+  'video.recipe.base_motion_video': 'Base motion video',
+  'video.recipe.profile': 'Profile',
+  'video.recipe.kind_of_background': 'Kind of background',
+  'video.recipe.background_picture_or_video': 'Background picture or video',
+  'video.recipe.plan_each_video_as_sequences_and_shots_with_the_characters_and_scenes_that_appear_in_it':
+    'Plan each video as sequences and shots, with the characters and scenes that appear in it.',
+  'video.recipe.shot': 'shot',
+  'video.recipe.character': 'character',
+});

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onDestroy } from 'svelte';
+import { L } from './strings.js';
 /**
  * AssetToolbar - Filter bar and view controls for the Asset Manager
  *
@@ -19,7 +20,8 @@ import type {
   AssetViewMode,
 } from './types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   view,
@@ -93,10 +95,10 @@ function handleTypeFilter(e: Event) {
 const sortValue = $derived(`${sort.field}:${sort.direction}`);
 const typeValue = $derived(filters.types.length > 0 ? filters.types[0] : '');
 
-const views: { key: AssetViewMode; label: string; icon: string }[] = [
-  { key: 'grid', label: 'Grid', icon: 'grid' },
-  { key: 'list', label: 'List', icon: 'list' },
-];
+const views = $derived<{ key: AssetViewMode; label: string; icon: string }[]>([
+  { key: 'grid', label: t(L['assets.ui.grid']), icon: 'grid' },
+  { key: 'list', label: t(L['assets.ui.list']), icon: 'list' },
+]);
 </script>
 
 <div class="smrt-asset-toolbar__root" data-smrt-component="AssetToolbar">
@@ -129,10 +131,10 @@ const views: { key: AssetViewMode; label: string; icon: string }[] = [
     <!-- Type Filter -->
     <Select value={typeValue} onchange={handleTypeFilter} aria-label={t(M['assets.asset_toolbar.filter_by_type'])}>
       <option value="">{t(M['assets.asset_toolbar.all_types'])}</option>
-      <option value="image">Images</option>
-      <option value="video">Videos</option>
-      <option value="document">Documents</option>
-      <option value="audio">Audio</option>
+      <option value="image">{t(L["assets.ui.images"])}</option>
+      <option value="video">{t(L["assets.ui.videos"])}</option>
+      <option value="document">{t(L["assets.ui.documents"])}</option>
+      <option value="audio">{t(L["assets.ui.audio"])}</option>
     </Select>
 
     <!-- Sort -->
@@ -186,7 +188,7 @@ const views: { key: AssetViewMode; label: string; icon: string }[] = [
         <polyline points="17 8 12 3 7 8"></polyline>
         <line x1="12" y1="3" x2="12" y2="15"></line>
       </svg>
-      Upload
+      {t(L["assets.ui.upload"])}
     </Button>
   </div>
 </div>
@@ -228,7 +230,7 @@ const views: { key: AssetViewMode; label: string; icon: string }[] = [
   .smrt-asset-toolbar__search-icon {
     display: flex;
     align-items: center;
-    padding-left: var(--smrt-spacing-2, 0.5rem);
+    padding-inline-start: var(--smrt-spacing-2, 0.5rem);
   }
   /* The search field renders via <Input> (issue #1589). It sits inside the
   bordered .smrt-asset-toolbar__search shell, so the overrides strip the
@@ -248,7 +250,7 @@ const views: { key: AssetViewMode; label: string; icon: string }[] = [
   .smrt-asset-toolbar__search :global([data-smrt-component="Button"]) {
     width: 24px;
     height: 24px;
-    margin-right: var(--smrt-spacing-1, 0.25rem);
+    margin-inline-end: var(--smrt-spacing-1, 0.25rem);
     padding: 0;
   }
   /* Selects render via <Select> (issue #1589). The base select primitive owns

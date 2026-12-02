@@ -13,11 +13,12 @@ import {
   assembleCanadianSplitRig,
   type FaceOutline,
 } from '../../photo-cutout-setup.js';
-
 import { isolatePhotoHead } from '../head-isolation.js';
 import { M } from '../i18n.js';
+import { L, photoErrorText } from '../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface PersistedSetup {
   pngDataUrl: string;
@@ -63,8 +64,24 @@ let failed = $state<Stage | null>(null);
 let ready = $state(false);
 let open = $state(false);
 let elapsed = $state(0);
-let message = $state(
-  'Choose a photo, then isolate its head on a transparent background.',
+let messageVars = $state<Record<string, string>>({});
+function setMessage(key: string, vars: Record<string, string> = {}) {
+  message = key;
+  messageVars = vars;
+}
+const displayVars = $derived({
+  ...messageVars,
+  error: photoErrorText(t, messageVars.error ?? ''),
+  time: messageVars.time
+    ? new Date(messageVars.time).toLocaleTimeString(i18n.locale, {
+        timeZone: 'UTC',
+      })
+    : '',
+});
+let message = $state<string>(
+  L[
+    'images.ui.choose_a_photo_then_isolate_its_head_on_a_transparent_background'
+  ],
 );
 let request: AbortController | null = null;
 let generation = 0;
@@ -101,7 +118,7 @@ function stopSpeech(announce = true) {
   open = false;
   mounted?.setMouthOpen(0);
   neutralExpression();
-  if (announce && active) message = 'Speech stopped.';
+  if (announce && active) message = L['images.ui.speech_stopped'];
 }
 function destroyPreview() {
   stopSpeech(false);
@@ -126,7 +143,9 @@ function select(files: File[]) {
     file.size > 8 * 1024 * 1024
   ) {
     message =
-      'Choose a PNG, JPEG, or WebP below 8 MB. Your previous photo is still selected.';
+      L[
+        'images.ui.choose_a_png_jpeg_or_webp_below_8_mb_your_previous_photo_is_still_selected'
+      ];
     return;
   }
   invalidate();
@@ -137,14 +156,16 @@ function select(files: File[]) {
   head = null;
   failed = null;
   message =
-    'Photo is local. Isolate head to remove its background on this device.';
+    L[
+      'images.ui.photo_is_local_isolate_head_to_remove_its_background_on_this_device'
+    ];
 }
 const read = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () =>
-      reject(reader.error ?? new Error('Could not read photo.'));
+      reject(reader.error ?? new Error(L['images.ui.could_not_read_photo']));
     reader.readAsDataURL(file);
   });
 async function imageAt(url: string) {
@@ -155,7 +176,8 @@ async function imageAt(url: string) {
 }
 function dataUrlFile(dataUrl: string, name: string) {
   const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
-  if (!match) throw new Error('Saved character cutout is not a PNG.');
+  if (!match)
+    throw new Error(L['images.ui.saved_character_cutout_is_not_a_png']);
   const binary = atob(match[1]);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index++)
@@ -173,7 +195,7 @@ function mountPreview(rig: PhotoCutoutRig, asset: File, token: number) {
       if (generation !== token) return;
       ready = false;
       failed = 'mouth-landmarks';
-      message = `Character preview failed. ${error.message}`;
+      setMessage(L['images.ui.preview_failed'], { error: error.message });
     },
   });
   ready = true;
@@ -196,8 +218,8 @@ async function run(stage: Stage) {
   }, 1000);
   message =
     stage === 'outline'
-      ? 'Isolating head on a transparent background…'
-      : 'Locating mouth and chin on the transparent head…';
+      ? L['images.ui.isolating_head_on_a_transparent_background']
+      : L['images.ui.locating_mouth_and_chin_on_the_transparent_head'];
   try {
     if (stage === 'outline') {
       const image = await imageAt(selected.url);
@@ -209,8 +231,8 @@ async function run(stage: Stage) {
           if (generation === token)
             message =
               stage === 'loading'
-                ? 'Loading local head isolation…'
-                : 'Isolating original photo pixels on this device…';
+                ? L['images.ui.loading_local_head_isolation']
+                : L['images.ui.isolating_original_photo_pixels_on_this_device'];
         },
       });
       if (generation !== token) return;
@@ -218,7 +240,9 @@ async function run(stage: Stage) {
       destroyPreview();
       head = { ...next, url: URL.createObjectURL(next.file) };
       message =
-        'Review the transparent head. Continue when the silhouette looks right.';
+        L[
+          'images.ui.review_the_transparent_head_continue_when_the_silhouette_looks_right'
+        ];
     } else if (isolated) {
       const image = await imageAt(isolated.url);
       controller.signal.throwIfAborted();
@@ -229,8 +253,8 @@ async function run(stage: Stage) {
           if (generation === token)
             message =
               progress === 'loading'
-                ? 'Loading local face landmarks…'
-                : 'Locating lips and chin on this device…';
+                ? L['images.ui.loading_local_face_landmarks']
+                : L['images.ui.locating_lips_and_chin_on_this_device'];
         },
       });
       if (generation !== token) return;
@@ -243,12 +267,19 @@ async function run(stage: Stage) {
       });
       mountPreview(rig, isolated.file, token);
       message =
-        'Character ready. Open the mouth to inspect the horizontal split and vertical gap.';
+        L[
+          'images.ui.character_ready_open_the_mouth_to_inspect_the_horizontal_split_and_vertical_gap'
+        ];
     }
   } catch (error) {
     if (generation !== token) return;
     failed = stage;
-    message = `${stage === 'outline' ? 'Head isolation' : 'Mouth segmentation'} failed. ${error instanceof Error ? error.message : 'Please retry.'}`;
+    setMessage(
+      stage === 'outline'
+        ? L['images.ui.head_failed']
+        : L['images.ui.mouth_failed'],
+      { error: error instanceof Error ? error.message : '' },
+    );
   } finally {
     if (generation === token) {
       stopTimer();
@@ -263,8 +294,10 @@ function cancel() {
   failed = null;
   message =
     stage === 'mouth-landmarks'
-      ? 'Mouth segmentation cancelled. Your transparent head is preserved.'
-      : 'Head isolation cancelled. Your photo is still selected.';
+      ? L[
+          'images.ui.mouth_segmentation_cancelled_your_transparent_head_is_preserved'
+        ]
+      : L['images.ui.head_isolation_cancelled_your_photo_is_still_selected'];
 }
 function toggleMouth() {
   open = !open;
@@ -283,10 +316,12 @@ async function saveCharacter() {
   try {
     const result = await saveSetup({ pngDataUrl: await read(asset), rig });
     if (generation === token)
-      message = `Character saved locally at ${new Date(result.savedAt).toLocaleTimeString()}.`;
+      setMessage(L['images.ui.saved_at'], { time: result.savedAt });
   } catch (cause) {
     if (generation === token)
-      message = `Character save failed. ${cause instanceof Error ? cause.message : 'Please retry.'}`;
+      setMessage(L['images.ui.save_failed'], {
+        error: cause instanceof Error ? cause.message : '',
+      });
   } finally {
     persisting = null;
   }
@@ -299,17 +334,19 @@ async function loadCharacter() {
     const saved = await loadSetup();
     if (generation !== token) return;
     if (!saved) {
-      message = 'No saved character setup is available yet.';
+      message = L['images.ui.no_saved_character_setup_is_available_yet'];
       return;
     }
     invalidate();
     const mountToken = generation;
     const asset = dataUrlFile(saved.pngDataUrl, 'saved-character-cutout.png');
     mountPreview(saved.rig, asset, mountToken);
-    message = `Saved character loaded from ${new Date(saved.savedAt).toLocaleTimeString()}.`;
+    setMessage(L['images.ui.loaded_at'], { time: saved.savedAt });
   } catch (cause) {
     if (generation === token)
-      message = `Character load failed. ${cause instanceof Error ? cause.message : 'Please retry.'}`;
+      setMessage(L['images.ui.load_failed'], {
+        error: cause instanceof Error ? cause.message : '',
+      });
   } finally {
     persisting = null;
   }
@@ -322,7 +359,7 @@ async function playSpeech() {
   speaking = true;
   speechStarted = false;
   open = false;
-  message = 'Preparing speech…';
+  message = L['images.ui.preparing_speech'];
   const current = () =>
     speechRequest === controller &&
     !controller.signal.aborted &&
@@ -333,7 +370,7 @@ async function playSpeech() {
       onStart: () => {
         if (current()) {
           speechStarted = true;
-          message = 'Speaking…';
+          message = L['images.ui.speaking'];
         }
       },
       onLevel: (level) => {
@@ -352,11 +389,13 @@ async function playSpeech() {
         }
       },
     });
-    if (current()) message = 'Speech complete.';
+    if (current()) message = L['images.ui.speech_complete'];
   } catch (cause) {
     if (current())
       message =
-        cause instanceof Error ? cause.message : 'Speech preview failed.';
+        cause instanceof Error
+          ? cause.message
+          : L['images.ui.speech_preview_failed'];
   } finally {
     if (speechRequest === controller) {
       speechRequest = null;
@@ -378,30 +417,30 @@ async function playSpeech() {
     <li class:smrt-photo-cutout-setup__current={head !== null && !ready} class:smrt-photo-cutout-setup__complete={ready} aria-current={head !== null && !ready ? 'step' : undefined} data-smrt-part="item">{t(M['images.photo_cutout_setup.step_mouth'])}</li>
     <li class:smrt-photo-cutout-setup__current={ready} aria-current={ready ? 'step' : undefined} data-smrt-part="item">{t(M['images.photo_cutout_setup.step_save'])}</li>
   </ol>
-  <p class:smrt-photo-cutout-setup__error={failed !== null} class:smrt-photo-cutout-setup__success={ready} role={failed ? 'alert' : undefined} aria-live={failed ? 'assertive' : 'polite'} data-smrt-part="status">{message}{#if busy} ({elapsed}s){/if}</p>
+  <p class:smrt-photo-cutout-setup__error={failed !== null} class:smrt-photo-cutout-setup__success={ready} role={failed ? 'alert' : undefined} aria-live={failed ? 'assertive' : 'polite'} data-smrt-part="status">{t(message, displayVars)}{#if busy} ({new Intl.NumberFormat(i18n.locale, { style: 'unit', unit: 'second' }).format(elapsed)}){/if}</p>
   <FilePicker accept="image/png,image/jpeg,image/webp" label={t(M['images.photo_cutout_setup.choose_photo'])} description={t(M['images.photo_cutout_setup.photo_formats'])} aria-label={t(M['images.photo_cutout_setup.choose_photo'])} onchangefiles={select} disabled={persisting !== null} />
   <div class="smrt-photo-cutout-setup__actions" data-smrt-part="actions">
     <div class="smrt-photo-cutout-setup__primary" data-smrt-part="group">
-      {#if ready && saveSetup}<Button onclick={saveCharacter} disabled={persisting !== null}>{persisting === 'save' ? 'Saving…' : 'Save character'}</Button>
-      {:else if ready}<Button onclick={toggleMouth}>{open ? 'Close mouth' : 'Open mouth'}</Button>
-      {:else if !head}<Button onclick={() => run('outline')} disabled={!source || busy !== null}>{failed === 'outline' ? 'Retry head isolation' : 'Isolate head'}</Button>
-      {:else if !ready}<Button onclick={() => run('mouth-landmarks')} disabled={busy !== null}>{failed === 'mouth-landmarks' ? 'Retry mouth segmentation' : 'Continue: segment mouth'}</Button>
+      {#if ready && saveSetup}<Button onclick={saveCharacter} disabled={persisting !== null}>{persisting === 'save' ? t(L["images.ui.saving"]) : t(L["images.ui.save_character"])}</Button>
+      {:else if ready}<Button onclick={toggleMouth}>{open ? t(L["images.ui.close_mouth"]) : t(L["images.ui.open_mouth"])}</Button>
+      {:else if !head}<Button onclick={() => run('outline')} disabled={!source || busy !== null}>{failed === 'outline' ? t(L["images.ui.retry_head_isolation"]) : t(L["images.ui.isolate_head"])}</Button>
+      {:else if !ready}<Button onclick={() => run('mouth-landmarks')} disabled={busy !== null}>{failed === 'mouth-landmarks' ? t(L["images.ui.retry_mouth_segmentation"]) : t(L["images.ui.continue_segment_mouth"])}</Button>
       {/if}
-      {#if busy}<span class="smrt-photo-cutout-setup__spinner" data-smrt-part="spinner" aria-label={busy === 'outline' ? 'Isolating head' : 'Segmenting mouth'}></span><Button variant="secondary" onclick={cancel}>Cancel</Button>{/if}
+      {#if busy}<span class="smrt-photo-cutout-setup__spinner" data-smrt-part="spinner" aria-label={busy === 'outline' ? t(L["images.ui.isolating_head"]) : t(L["images.ui.segmenting_mouth"])}></span><Button variant="secondary" onclick={cancel}>{t(L["images.ui.cancel"])}</Button>{/if}
     </div>
     {#if ready && saveSetup}<p class="smrt-photo-cutout-setup__save-hint" data-smrt-part="description">{t(M['images.photo_cutout_setup.save_hint'])}</p>{/if}
     <div class="smrt-photo-cutout-setup__secondary" data-smrt-part="nav" aria-label={t(M['images.photo_cutout_setup.options_label'])}>
       {#if head}<Button variant="secondary" onclick={() => run('outline')} disabled={busy !== null || persisting !== null}>{t(M['images.photo_cutout_setup.redo_head'])}</Button>{/if}
       {#if head && ready}<Button variant="secondary" onclick={() => run('mouth-landmarks')} disabled={busy !== null || persisting !== null}>{t(M['images.photo_cutout_setup.redo_mouth'])}</Button>{/if}
-      {#if ready && saveSetup}<Button variant="secondary" onclick={toggleMouth}>{open ? 'Close mouth' : 'Open mouth'}</Button>{/if}
-      {#if loadSetup}<Button variant="secondary" onclick={loadCharacter} disabled={busy !== null || persisting !== null}>{persisting === 'load' ? 'Loading…' : 'Load saved character'}</Button>{/if}
+      {#if ready && saveSetup}<Button variant="secondary" onclick={toggleMouth}>{open ? t(L["images.ui.close_mouth"]) : t(L["images.ui.open_mouth"])}</Button>{/if}
+      {#if loadSetup}<Button variant="secondary" onclick={loadCharacter} disabled={busy !== null || persisting !== null}>{persisting === 'load' ? t(L["images.ui.loading_41"]) : t(L["images.ui.load_saved_character"])}</Button>{/if}
     </div>
   </div>
-  {#if ready && speechPreview}<div class="smrt-photo-cutout-setup__speech" data-smrt-part="panel"><label>{t(M['images.photo_cutout_setup.preview_speech'])} <Textarea bind:value={speechText} maxlength={500} disabled={speaking} /></label><Button onclick={playSpeech} disabled={speaking || !speechText.trim()}>{speaking ? speechStarted ? 'Speaking…' : 'Preparing…' : 'Play speech'}</Button>{#if speaking}<Button onclick={() => stopSpeech()}>{t(M['images.photo_cutout_setup.stop_speech'])}</Button>{/if}</div>{/if}
+  {#if ready && speechPreview}<div class="smrt-photo-cutout-setup__speech" data-smrt-part="panel"><label>{t(M['images.photo_cutout_setup.preview_speech'])} <Textarea bind:value={speechText} maxlength={500} disabled={speaking} /></label><Button onclick={playSpeech} disabled={speaking || !speechText.trim()}>{speaking ? speechStarted ? t(L["images.ui.speaking"]) : t(L["images.ui.preparing"]) : t(L["images.ui.play_speech"])}</Button>{#if speaking}<Button onclick={() => stopSpeech()}>{t(M['images.photo_cutout_setup.stop_speech'])}</Button>{/if}</div>{/if}
   <div class="smrt-photo-cutout-setup__previews" data-smrt-part="list">
     {#if head}<figure><figcaption>{t(M['images.photo_cutout_setup.transparent_head'])}</figcaption><img class="smrt-photo-cutout-setup__checkerboard" data-smrt-part="media" src={head.url} alt={t(M['images.photo_cutout_setup.isolated_head_alt'])} /></figure>
     {:else if source}<figure><figcaption>{t(M['images.photo_cutout_setup.step_choose'])}</figcaption><img src={source.url} alt={t(M['images.photo_cutout_setup.source_alt'])} /></figure>{/if}
-    <div bind:this={target} class="smrt-photo-cutout-setup__preview-target" data-smrt-part="panel" class:smrt-photo-cutout-setup__preview={ready} class:smrt-photo-cutout-setup__checkerboard={ready} aria-label={ready ? t(M['images.photo_cutout_setup.preview_label']) : undefined} aria-hidden={!ready}></div>
+    <div role="img" bind:this={target} class="smrt-photo-cutout-setup__preview-target" data-smrt-part="panel" class:smrt-photo-cutout-setup__preview={ready} class:smrt-photo-cutout-setup__checkerboard={ready} aria-label={ready ? t(M['images.photo_cutout_setup.preview_label']) : undefined} aria-hidden={!ready}></div>
   </div>
 </section>
 
