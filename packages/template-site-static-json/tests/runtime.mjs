@@ -73,6 +73,7 @@ try {
   await page.screenshot({ path: '/tmp/static-template-es.png', fullPage: true });
   await page.getByRole('button', { name: 'Expand RTL fixture' }).click();
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+  assert.deepEqual(await page.locator('.temp').allTextContents(), ['1235°C', '72°F']);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({ path: '/tmp/static-template-rtl.png', fullPage: true });
   await page.goto('http://localhost:5193/fixture-es-populated');
