@@ -360,6 +360,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Version',
     },
     {
+      key: 'sales.executed_agreements_list.version_value',
+      locale: 'en',
+      template: 'v{version}',
+    },
+    {
       key: 'sales.fields.commission.amountcents.description',
       locale: 'en',
       template: 'How much was earned, in the smallest unit of the currency.',

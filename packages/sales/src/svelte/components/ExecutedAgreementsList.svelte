@@ -55,7 +55,7 @@ let { agreements = [], locale, artifactHref }: Props = $props();
       <tbody data-smrt-part="body">
         {#each agreements as agreement (agreement.id)}
           <tr data-smrt-part="row">
-            <td>v{agreement.version}</td>
+            <td>{t(B['sales.executed_agreements_list.version_value'], { version: String(agreement.version) })}</td>
             <td>
               <Badge variant={agreementStatusBadgeVariant(agreement.status)} size="sm">
                 {localizeStatus(agreement.status, t)}

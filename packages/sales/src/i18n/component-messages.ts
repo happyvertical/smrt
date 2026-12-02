@@ -1,5 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'sales.executed_agreements_list.version_value': 'v{version}',
   'sales.attribution_conflict_queue.no_attribution_exceptions_to_review':
     'No attribution exceptions to review.',
   'sales.attribution_conflict_queue.competing_candidate_touches':

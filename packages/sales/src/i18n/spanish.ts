@@ -1,5 +1,6 @@
 /** Exact Spanish defaults; named placeholders match the English catalog. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'sales.executed_agreements_list.version_value': 'v{version}',
   'sales.attribution_conflict_queue.no_attribution_exceptions_to_review':
     'No hay excepciones de atribución para revisar.',
   'sales.attribution_conflict_queue.competing_candidate_touches':

@@ -1,6 +1,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import Harness from './LocalizationHarness.svelte';
+import VersionHarness from './VersionHarness.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
 afterEach(async () => {
@@ -68,4 +69,50 @@ describe('sales localized interface', () => {
     expect(document.body.textContent).toContain('extremadamente largo');
     expect(document.querySelector('form')).toBeTruthy();
   });
+});
+
+it('retains the exact version caption and agreement wire values across locales', async () => {
+  const agreement = Object.freeze({
+    id: 'agreement-wire-id',
+    version: 1000,
+    status: 'executed' as const,
+    planKey: 'caller-plan',
+    planVersion: 1000,
+    clearingDays: 30,
+    approvalMode: 'manual' as const,
+    signedDocumentAssetId: 'asset-wire-id',
+  });
+  const wire = JSON.stringify(agreement);
+  const artifactCalls: Array<[string, string]> = [];
+  component = mount(VersionHarness, {
+    target: document.body,
+    props: {
+      agreement,
+      artifactHref: (id, kind) => {
+        artifactCalls.push([id, kind]);
+        return `/evidence/${id}/${kind}`;
+      },
+    },
+  });
+  flushSync();
+  const caption = () => document.querySelector('tbody tr td')?.textContent;
+  expect(caption()).toBe('v1000');
+  expect(document.querySelector('thead')?.textContent).toContain('Version');
+  document.querySelector<HTMLButtonElement>('button')?.click();
+  await tick();
+  expect(caption()).toBe('v1000');
+  expect(caption()).not.toMatch(/[,.]/);
+  expect(document.querySelector('thead')?.textContent).toContain('Versión');
+  expect(document.querySelector('code')?.textContent).toBe('caller-plan@v1000');
+  expect(document.querySelector('a')?.getAttribute('href')).toBe(
+    '/evidence/agreement-wire-id/signed_document',
+  );
+  expect(artifactCalls.length).toBeGreaterThan(0);
+  expect(
+    artifactCalls.every(
+      ([id, kind]) => id === 'agreement-wire-id' && kind === 'signed_document',
+    ),
+  ).toBe(true);
+  expect(JSON.stringify(agreement)).toBe(wire);
+  expect(agreement.version).toBe(1000);
 });
