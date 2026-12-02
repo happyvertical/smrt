@@ -9,6 +9,8 @@ import { fillMessages as M } from './fill-messages.js';
 interface Props {
   locale: string;
   keys?: string[];
+  search?: string;
+  packageName?: string;
   scopeLabel: string;
   disabled?: boolean;
   onPreview: (
@@ -27,6 +29,8 @@ const { t } = i18n;
 let {
   locale,
   keys,
+  search,
+  packageName,
   scopeLabel,
   disabled = false,
   onPreview,
@@ -89,6 +93,8 @@ function captureContext(): ContextSnapshot {
   const selection = Object.freeze({
     locale,
     ...(selectedKeys ? { keys: selectedKeys } : {}),
+    ...(search ? { search } : {}),
+    ...(packageName ? { packageName } : {}),
   });
   return Object.freeze({
     selection,
@@ -154,6 +160,14 @@ async function preview() {
     if (isCurrent(request)) busy = false;
   }
 }
+// The operation contract bounds each progress request, not the selected catalog.
+async function readProgress(context: ContextSnapshot, ids: string[]) {
+  const rows: LanguageFillProgress[] = [];
+  for (let start = 0; start < ids.length; start += 1000) {
+    rows.push(...(await context.progress(ids.slice(start, start + 1000))));
+  }
+  return rows;
+}
 async function enqueue() {
   const approved = visiblePreview;
   if (!approved || approved.eligibleCount <= 0 || disabled) return;
@@ -181,7 +195,7 @@ async function enqueue() {
     ];
     jobs = [];
     if (acceptedIds.length) {
-      const rows = await approved.context.progress([...acceptedIds]);
+      const rows = await readProgress(approved.context, [...acceptedIds]);
       if (isCurrent(request)) jobs = rows;
     }
   } catch {
@@ -196,7 +210,7 @@ async function refresh() {
   if (!ids.length) return;
   const request = beginRequest(context);
   try {
-    const rows = await context.progress(ids);
+    const rows = await readProgress(context, ids);
     if (isCurrent(request)) jobs = rows;
   } catch {
     if (isCurrent(request)) error = text.failure;

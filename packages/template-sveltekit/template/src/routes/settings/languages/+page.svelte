@@ -44,7 +44,8 @@
     >
       {#snippet children(selection)}
       <LanguageFillPanel
-        keys={selection.keys}
+        search={selection.search}
+        packageName={selection.packageName}
         locale={data.locale}
         scopeLabel={t(M[data.appScope ? 'app.settings.allWorkspaces' : 'app.settings.thisWorkspace'])}
         onPreview={(selection) => command({ operation: 'fillPreview', ...selection })}

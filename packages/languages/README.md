@@ -297,6 +297,11 @@ be retried. Generated rows stay pending review. The callback-only
 `LanguageFillPanel` uses registered `languages.fill.*` messages from the full
 `@happyvertical/smrt-languages/i18n/catalog` (English and Spanish). It previews the selected count and scope before enqueueing and
 exposes progress refresh, failures, retry preview, and review navigation.
+The generated panel sends search/package selectors, omitting explicit keys for
+all missing strings. Catalog size does not truncate selection: the server
+rechecks every matching gap. Explicit API/MCP key selections remain bounded to
+1,000 keys; progress reads use batches of at most 1,000 job IDs and retain all
+accepted IDs for refresh if any batch fails.
 
 Resolver jobs now keep tenant glossary, prompt bindings, billing, dedup identity
 and output in that tenant. App jobs use app inputs and write app overrides.

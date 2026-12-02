@@ -54,9 +54,12 @@ const rows = $derived(
   inventory.rows.filter(
     (row) =>
       (!packageName || packageName === row.packageName) &&
-      [row.key, row.shippedTemplate, row.effectiveTemplate].some((text) =>
-        text?.toLowerCase().includes(search.toLowerCase()),
-      ),
+      [
+        row.key,
+        row.packageName,
+        row.shippedTemplate,
+        row.effectiveTemplate,
+      ].some((text) => text?.toLowerCase().includes(search.toLowerCase())),
   ),
 );
 function canonicalLocale(value: string): string {
