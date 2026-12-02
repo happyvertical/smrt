@@ -12,7 +12,7 @@ import { EventEmitter, Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockHttpsGet, mockExtract, extractState } = vi.hoisted(() => {
-  const state: { cwd?: string; onFinish?: () => void } = {};
+  const state: { cwd?: string } = {};
   return {
     mockHttpsGet: vi.fn(),
     mockExtract: vi.fn(),
@@ -97,20 +97,15 @@ describe('git-loader (download + extraction)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     extractState.cwd = undefined;
-    extractState.onFinish = undefined;
     tempRoot = mkdtempSync(join(tmpdir(), 'smrt-git-loader-'));
 
-    // The tar mock records the cwd it was asked to extract into and returns a
-    // writable-ish stream we can drive to completion.
-    mockExtract.mockImplementation((opts: any) => {
+    // The tar mock records the cwd it was asked to extract into and consumes the
+    // same async input accepted by the real tar8 promise API.
+    mockExtract.mockImplementation(async (opts: any) => {
       extractState.cwd = opts.cwd;
-      const stream = new EventEmitter() as any;
-      stream.write = vi.fn();
-      stream.end = vi.fn();
-      stream.on = stream.on.bind(stream);
-      // Emit finish on next tick after the response pipes into it.
-      setImmediate(() => stream.emit('finish'));
-      return stream;
+      for await (const _chunk of opts.input) {
+        /* consume bounded input */
+      }
     });
   });
 
@@ -129,25 +124,21 @@ describe('git-loader (download + extraction)', () => {
   it('loads a template.config.js produced by extraction', async () => {
     // When tar.extract runs, drop a valid config into the extraction cwd so the
     // subsequent dynamic import succeeds.
-    mockExtract.mockImplementation((opts: any) => {
+    mockExtract.mockImplementation(async (opts: any) => {
       extractState.cwd = opts.cwd;
-      const stream = new EventEmitter() as any;
-      stream.write = vi.fn();
-      stream.end = vi.fn();
-      setImmediate(() => {
-        mkdirSync(opts.cwd, { recursive: true });
-        writeFileSync(
-          join(opts.cwd, 'template.config.js'),
-          `export default ${JSON.stringify({
-            name: 'Git Template',
-            description: 'From git',
-            dependencies: { dep: '1.0.0' },
-          })};`,
-          'utf-8',
-        );
-        stream.emit('finish');
-      });
-      return stream;
+      mkdirSync(opts.cwd, { recursive: true });
+      writeFileSync(
+        join(opts.cwd, 'template.config.js'),
+        `export default ${JSON.stringify({
+          name: 'Git Template',
+          description: 'From git',
+          dependencies: { dep: '1.0.0' },
+        })};`,
+        'utf-8',
+      );
+      for await (const _chunk of opts.input) {
+        /* consume bounded input */
+      }
     });
     mockHttpsGet.mockImplementation(fakeSuccessfulGet());
 
@@ -166,28 +157,24 @@ describe('git-loader (download + extraction)', () => {
   // place and subdir templates were effectively broken. The fix records the
   // subdir-resolved dir as __templateRoot; getGitTemplateDir must return it.
   it('uses the subdirectory as the overlay base for subdir templates', async () => {
-    mockExtract.mockImplementation((opts: any) => {
+    mockExtract.mockImplementation(async (opts: any) => {
       extractState.cwd = opts.cwd;
-      const stream = new EventEmitter() as any;
-      stream.write = vi.fn();
-      stream.end = vi.fn();
-      setImmediate(() => {
-        // The real tar extraction lays out the whole repo; the template lives
-        // in a subdirectory. Write the config under <tempDir>/templates/site.
-        const subdir = join(opts.cwd, 'templates', 'site');
-        mkdirSync(subdir, { recursive: true });
-        writeFileSync(
-          join(subdir, 'template.config.js'),
-          `export default ${JSON.stringify({
-            name: 'Subdir Template',
-            description: 'lives in a subdir',
-            dependencies: { dep: '1.0.0' },
-          })};`,
-          'utf-8',
-        );
-        stream.emit('finish');
-      });
-      return stream;
+      // The real tar extraction lays out the whole repo; the template lives
+      // in a subdirectory. Write the config under <tempDir>/templates/site.
+      const subdir = join(opts.cwd, 'templates', 'site');
+      mkdirSync(subdir, { recursive: true });
+      writeFileSync(
+        join(subdir, 'template.config.js'),
+        `export default ${JSON.stringify({
+          name: 'Subdir Template',
+          description: 'lives in a subdir',
+          dependencies: { dep: '1.0.0' },
+        })};`,
+        'utf-8',
+      );
+      for await (const _chunk of opts.input) {
+        /* consume bounded input */
+      }
     });
     mockHttpsGet.mockImplementation(fakeSuccessfulGet());
 
@@ -208,24 +195,20 @@ describe('git-loader (download + extraction)', () => {
   // outer try/catch swallows the validation error and falls through to the .ts
   // attempt, which then fails to import — surfacing as a "no config" error.
   it('surfaces an error when an extracted config fails validation', async () => {
-    mockExtract.mockImplementation((opts: any) => {
+    mockExtract.mockImplementation(async (opts: any) => {
       extractState.cwd = opts.cwd;
-      const stream = new EventEmitter() as any;
-      stream.write = vi.fn();
-      stream.end = vi.fn();
-      setImmediate(() => {
-        mkdirSync(opts.cwd, { recursive: true });
-        writeFileSync(
-          join(opts.cwd, 'template.config.js'),
-          `export default ${JSON.stringify({
-            name: 'Incomplete',
-            description: 'no deps',
-          })};`,
-          'utf-8',
-        );
-        stream.emit('finish');
-      });
-      return stream;
+      mkdirSync(opts.cwd, { recursive: true });
+      writeFileSync(
+        join(opts.cwd, 'template.config.js'),
+        `export default ${JSON.stringify({
+          name: 'Incomplete',
+          description: 'no deps',
+        })};`,
+        'utf-8',
+      );
+      for await (const _chunk of opts.input) {
+        /* consume bounded input */
+      }
     });
     mockHttpsGet.mockImplementation(fakeSuccessfulGet());
 
@@ -354,49 +337,30 @@ describe('git-loader (download + extraction)', () => {
   });
 
   it('rejects a tarball that exceeds the size limit', async () => {
-    // The size monitor calls response.destroy(err); we mirror real stream
-    // behavior by forwarding that error to the (mocked) extract stream, which
-    // the loader listens to for rejection.
-    let extractStream: any;
-    mockExtract.mockImplementation(() => {
-      extractStream = new EventEmitter() as any;
-      extractStream.write = vi.fn();
-      extractStream.end = vi.fn();
-      return extractStream;
-    });
+    let response: Readable;
     mockHttpsGet.mockImplementation((_url: string, callback: any) => {
       const req = new EventEmitter() as any;
       req.setTimeout = vi.fn();
       req.destroy = vi.fn();
-      const response = new EventEmitter() as any;
-      response.statusCode = 200;
-      response.headers = {};
-      response.pipe = vi.fn();
-      response.destroy = vi.fn((err?: Error) => {
-        // Real readable.destroy(err) surfaces via the piped extract stream.
-        if (err && extractStream) extractStream.emit('error', err);
-      });
-      setImmediate(() => {
-        callback(response);
-        // Emit a chunk larger than the 100 MB limit to trip the monitor.
-        response.emit('data', Buffer.alloc(101 * 1024 * 1024));
-      });
+      response = Readable.from(
+        (function* () {
+          const chunk = Buffer.alloc(1024 * 1024);
+          for (let index = 0; index < 101; index += 1) yield chunk;
+        })(),
+      );
+      Object.assign(response, { statusCode: 200, headers: {} });
+      setImmediate(() => callback(response));
       return req;
     });
 
     await expect(loadGitTemplate('github:user/repo')).rejects.toThrow(
       /size exceeds limit/,
     );
+    expect(response!.destroyed).toBe(true);
   });
 
-  it('rejects when tar extraction emits an error', async () => {
-    mockExtract.mockImplementation(() => {
-      const stream = new EventEmitter() as any;
-      stream.write = vi.fn();
-      stream.end = vi.fn();
-      setImmediate(() => stream.emit('error', new Error('corrupt tarball')));
-      return stream;
-    });
+  it('rejects when tar extraction rejects', async () => {
+    mockExtract.mockRejectedValueOnce(new Error('corrupt tarball'));
     mockHttpsGet.mockImplementation(fakeSuccessfulGet());
 
     await expect(loadGitTemplate('github:user/repo')).rejects.toThrow(
@@ -425,25 +389,21 @@ describe('git-loader (download + extraction)', () => {
   it('falls back to template.config.ts when only a .ts config is extracted', async () => {
     // The .js import fails (file absent), then the .ts import succeeds because
     // we write a .js-syntax module under the .ts name and the loader imports it.
-    mockExtract.mockImplementation((opts: any) => {
-      const stream = new EventEmitter() as any;
-      stream.write = vi.fn();
-      stream.end = vi.fn();
-      setImmediate(() => {
-        mkdirSync(opts.cwd, { recursive: true });
-        writeFileSync(
-          join(opts.cwd, 'template.config.ts'),
-          `export default ${JSON.stringify({
-            name: 'TS Template',
-            description: 'from ts',
-            dependencies: { dep: '1.0.0' },
-            devDependencies: { devdep: '1.0.0' },
-          })};`,
-          'utf-8',
-        );
-        stream.emit('finish');
-      });
-      return stream;
+    mockExtract.mockImplementation(async (opts: any) => {
+      mkdirSync(opts.cwd, { recursive: true });
+      writeFileSync(
+        join(opts.cwd, 'template.config.ts'),
+        `export default ${JSON.stringify({
+          name: 'TS Template',
+          description: 'from ts',
+          dependencies: { dep: '1.0.0' },
+          devDependencies: { devdep: '1.0.0' },
+        })};`,
+        'utf-8',
+      );
+      for await (const _chunk of opts.input) {
+        /* consume bounded input */
+      }
     });
     mockHttpsGet.mockImplementation(fakeSuccessfulGet());
 
