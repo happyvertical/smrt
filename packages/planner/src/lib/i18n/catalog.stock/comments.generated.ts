@@ -37,11 +37,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.Comment.metaId.label',
       locale: 'en',
       template: 'Meta id',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.metaType.label',
       locale: 'en',
       template: 'Meta type',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.parentCommentId.label',
@@ -71,11 +73,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.Comment.role.label',
       locale: 'en',
       template: 'Role',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.sortOrder.label',
       locale: 'en',
       template: 'Sort order',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.label',
@@ -87,21 +91,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.Comment.status.values.deleted.label',
       locale: 'en',
       template: 'Deleted',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.values.hidden.label',
       locale: 'en',
       template: 'Hidden',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.values.pending.label',
       locale: 'en',
       template: 'Pending',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.values.visible.label',
       locale: 'en',
       template: 'Visible',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentReport.commentId.label',
@@ -131,16 +139,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.CommentReport.status.values.dismissed.label',
       locale: 'en',
       template: 'Dismissed',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentReport.status.values.open.label',
       locale: 'en',
       template: 'Open',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentReport.status.values.resolved.label',
       locale: 'en',
       template: 'Resolved',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentRevision.body.label',
@@ -212,21 +223,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.closed.label',
       locale: 'en',
       template: 'Closed',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.members_only.label',
       locale: 'en',
       template: 'Members only',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.open.label',
       locale: 'en',
       template: 'Open',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.pre_moderated.label',
       locale: 'en',
       template: 'Pre moderated',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.recordId.label',
@@ -263,16 +278,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Immutable prior body retained whenever an author edits a comment.',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.models.CommentRevision.label',
       locale: 'en',
       template: 'Comment revision',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.models.CommentRevision.plural_label',
       locale: 'en',
       template: 'Comment revisions',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.moderation.moderate_s_comment',
@@ -362,11 +380,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.package.description',
       locale: 'en',
       template: 'Record comments and mention hooks for SMRT applications',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.package.label',
       locale: 'en',
       template: 'Comments',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.recipe.comments',
@@ -506,11 +526,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.Comment.metaId.label',
       locale: 'es',
       template: 'ID del objeto relacionado',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.metaType.label',
       locale: 'es',
       template: 'Tipo de objeto relacionado',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.parentCommentId.label',
@@ -540,11 +562,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.Comment.role.label',
       locale: 'es',
       template: 'Función',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.sortOrder.label',
       locale: 'es',
       template: 'Orden',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.label',
@@ -556,21 +580,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.Comment.status.values.deleted.label',
       locale: 'es',
       template: 'Eliminado',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.values.hidden.label',
       locale: 'es',
       template: 'Oculto',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.values.pending.label',
       locale: 'es',
       template: 'Pendiente',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.Comment.status.values.visible.label',
       locale: 'es',
       template: 'Visible',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentReport.commentId.label',
@@ -600,16 +628,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.CommentReport.status.values.dismissed.label',
       locale: 'es',
       template: 'Desestimado',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentReport.status.values.open.label',
       locale: 'es',
       template: 'Abierto',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentReport.status.values.resolved.label',
       locale: 'es',
       template: 'Resuelto',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.CommentRevision.body.label',
@@ -681,21 +712,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.closed.label',
       locale: 'es',
       template: 'Cerrado',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.members_only.label',
       locale: 'es',
       template: 'Solo miembros',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.open.label',
       locale: 'es',
       template: 'Abierto',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.moderationMode.values.pre_moderated.label',
       locale: 'es',
       template: 'Con moderación previa',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.fields.ParticipationPolicy.recordId.label',
@@ -732,16 +767,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Cuerpo anterior inmutable que se conserva cada vez que un autor edita un comentario.',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.models.CommentRevision.label',
       locale: 'es',
       template: 'Revisión de comentario',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.models.CommentRevision.plural_label',
       locale: 'es',
       template: 'Revisiones de comentarios',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.moderation.moderate_s_comment',
@@ -833,11 +871,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Comentarios en registros y puntos de integración para menciones para aplicaciones SMRT',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.package.label',
       locale: 'es',
       template: 'Comentarios',
+      packageName: '@happyvertical/smrt-comments',
     },
     {
       key: 'comments.recipe.comments',

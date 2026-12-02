@@ -25,11 +25,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Poll.metaId.label',
       locale: 'en',
       template: 'Meta id',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.metaType.label',
       locale: 'en',
       template: 'Meta type',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.oneVotePerActor.label',
@@ -59,11 +61,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Poll.role.label',
       locale: 'en',
       template: 'Role',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.sortOrder.label',
       locale: 'en',
       template: 'Sort order',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.visibility.label',
@@ -75,16 +79,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Poll.visibility.values.after_close.label',
       locale: 'en',
       template: 'After close',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.visibility.values.after_vote.label',
       locale: 'en',
       template: 'After vote',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.visibility.values.always.label',
       locale: 'en',
       template: 'Always',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.PollVote.actorProfileId.label',
@@ -126,46 +133,55 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Reaction.kind.values.celebrate.label',
       locale: 'en',
       template: 'Celebrate',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.insightful.label',
       locale: 'en',
       template: 'Insightful',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.like.label',
       locale: 'en',
       template: 'Like',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.love.label',
       locale: 'en',
       template: 'Love',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.support.label',
       locale: 'en',
       template: 'Support',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.metaId.label',
       locale: 'en',
       template: 'Meta id',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.metaType.label',
       locale: 'en',
       template: 'Meta type',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.role.label',
       locale: 'en',
       template: 'Role',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.sortOrder.label',
       locale: 'en',
       template: 'Sort order',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.kind.celebrate',
@@ -208,11 +224,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Tenant-scoped reactions and lightweight polls with shared participation enforcement',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.package.label',
       locale: 'en',
       template: 'Reactions',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.poll.total_votes_one',
@@ -278,11 +296,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Poll.metaId.label',
       locale: 'es',
       template: 'ID del objeto relacionado',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.metaType.label',
       locale: 'es',
       template: 'Tipo de objeto relacionado',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.oneVotePerActor.label',
@@ -312,11 +332,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Poll.role.label',
       locale: 'es',
       template: 'Función',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.sortOrder.label',
       locale: 'es',
       template: 'Orden',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.visibility.label',
@@ -328,16 +350,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Poll.visibility.values.after_close.label',
       locale: 'es',
       template: 'Después del cierre',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.visibility.values.after_vote.label',
       locale: 'es',
       template: 'Después de votar',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Poll.visibility.values.always.label',
       locale: 'es',
       template: 'Siempre',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.PollVote.actorProfileId.label',
@@ -379,46 +404,55 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'reactions.fields.Reaction.kind.values.celebrate.label',
       locale: 'es',
       template: 'Celebrar',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.insightful.label',
       locale: 'es',
       template: 'Revelador',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.like.label',
       locale: 'es',
       template: 'Me gusta',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.love.label',
       locale: 'es',
       template: 'Me encanta',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.kind.values.support.label',
       locale: 'es',
       template: 'Apoyo',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.metaId.label',
       locale: 'es',
       template: 'ID del objeto relacionado',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.metaType.label',
       locale: 'es',
       template: 'Tipo de objeto relacionado',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.role.label',
       locale: 'es',
       template: 'Función',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.fields.Reaction.sortOrder.label',
       locale: 'es',
       template: 'Orden',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.kind.celebrate',
@@ -461,11 +495,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Reacciones y encuestas sencillas con ámbito de organización y control compartido de participación',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.package.label',
       locale: 'es',
       template: 'Reacciones',
+      packageName: '@happyvertical/smrt-reactions',
     },
     {
       key: 'reactions.poll.total_votes_one',

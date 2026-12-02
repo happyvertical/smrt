@@ -197,3 +197,25 @@ record and byte bounds, cancellation, timeout and runtime capability. This is a
 transport representation, not a reduced message inventory; the normal public
 aggregate remains available without compression. The unchanged widget size gate
 and actual browser startup are release checks.
+
+## Native pages and copied applications
+
+Native page errors and action feedback resolve the verified request or parent
+locale at the owning presentation boundary. Known policy denials carry factory
+provenance; custom exceptions remain literal. Owner setup supplies localized
+messages through the existing constructor options, preserving SDK defaults,
+authorization, status codes, initialization and callbacks. JSON/MCP diagnostics
+retain their legacy contracts. Native HTTP, rendered status/alert and packed
+browser checks cover these paths separately from catalog equality.
+
+The workspace public-catalog summary excludes the copied application's own
+`app.*` catalog. The starter keeps its exact English/Spanish defaults in
+`template/src/lib/i18n/messages.catalog.ts` and composes them with declared
+production package catalogs. Those application messages keep their application
+ownership. Planner's compressed inventory is a separate, explicitly selected
+owner set; its equality proof does not claim every workspace or copied-app key.
+
+Executable demo command samples preserve the actual matcher's canonical text
+inside Spanish guidance. The equal-template ledger records whole functional
+commands with matcher and regression evidence. Embedded command spans have
+separate provenance; this does not exempt untranslated explanatory prose.

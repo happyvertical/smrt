@@ -1237,6 +1237,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.AgentSession.sessionContext.label',
       locale: 'en',
       template: 'Session context',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.status.label',
@@ -1248,16 +1249,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.AgentSession.status.values.active.label',
       locale: 'en',
       template: 'Active',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.status.values.closed.label',
       locale: 'en',
       template: 'Closed',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.status.values.expired.label',
       locale: 'en',
       template: 'Expired',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.systemPrompt.label',
@@ -1361,31 +1365,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatMessage.messageType.values.action.label',
       locale: 'en',
       template: 'Action',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.file.label',
       locale: 'en',
       template: 'File',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.system.label',
       locale: 'en',
       template: 'System',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.text.label',
       locale: 'en',
       template: 'Text',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.tool_call.label',
       locale: 'en',
       template: 'Tool call',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.tool_result.label',
       locale: 'en',
       template: 'Tool result',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.metadata.description',
@@ -1428,21 +1438,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatMessage.role.values.assistant.label',
       locale: 'en',
       template: 'Assistant',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.role.values.system.label',
       locale: 'en',
       template: 'System',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.role.values.tool.label',
       locale: 'en',
       template: 'Tool',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.role.values.user.label',
       locale: 'en',
       template: 'User',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.roomId.description',
@@ -1583,21 +1597,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.away.label',
       locale: 'en',
       template: 'Away',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.dnd.label',
       locale: 'en',
       template: 'DND',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.offline.label',
       locale: 'en',
       template: 'Offline',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.online.label',
       locale: 'en',
       template: 'Online',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.profileId.description',
@@ -1627,21 +1645,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatParticipant.role.values.admin.label',
       locale: 'en',
       template: 'Admin',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.role.values.member.label',
       locale: 'en',
       template: 'Member',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.role.values.owner.label',
       locale: 'en',
       template: 'Owner',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.role.values.viewer.label',
       locale: 'en',
       template: 'Viewer',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.roomId.description',
@@ -1672,21 +1694,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatParticipant.status.values.active.label',
       locale: 'en',
       template: 'Active',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.status.values.banned.label',
       locale: 'en',
       template: 'Banned',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.status.values.kicked.label',
       locale: 'en',
       template: 'Kicked',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.status.values.left.label',
       locale: 'en',
       template: 'Left',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatReaction.emoji.description',
@@ -1838,21 +1864,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatRoom.roomType.values.agent.label',
       locale: 'en',
       template: 'Agent',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.roomType.values.dm.label',
       locale: 'en',
       template: 'DM',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.roomType.values.private.label',
       locale: 'en',
       template: 'Private',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.roomType.values.public.label',
       locale: 'en',
       template: 'Public',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.status.description',
@@ -1870,16 +1900,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatRoom.status.values.active.label',
       locale: 'en',
       template: 'Active',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.status.values.archived.label',
       locale: 'en',
       template: 'Archived',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.status.values.deleted.label',
       locale: 'en',
       template: 'Deleted',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.topic.description',
@@ -2012,16 +2045,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.VoiceGatewayTurn.status.values.completed.label',
       locale: 'en',
       template: 'Completed',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceGatewayTurn.status.values.failed.label',
       locale: 'en',
       template: 'Failed',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceGatewayTurn.status.values.processing.label',
       locale: 'en',
       template: 'Processing',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceGatewayTurn.target.label',
@@ -2117,16 +2153,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.VoiceSession.status.values.active.label',
       locale: 'en',
       template: 'Active',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceSession.status.values.expired.label',
       locale: 'en',
       template: 'Expired',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceSession.status.values.revoked.label',
       locale: 'en',
       template: 'Revoked',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceSession.target.label',
@@ -2854,139 +2893,165 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.models.AgentSession.description',
       locale: 'en',
       template: 'Agent conversation session.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.AgentSession.label',
       locale: 'en',
       template: 'Agent Session',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.AgentSession.plural_label',
       locale: 'en',
       template: 'Agent sessions',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatMessage.description',
       locale: 'en',
       template:
         'Chat message. Internal model — all mutations must go through the membership-checked ChatService (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatMessage.label',
       locale: 'en',
       template: 'Chat Message',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatMessage.plural_label',
       locale: 'en',
       template: 'Chat messages',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatParticipant.description',
       locale: 'en',
       template:
         'Room membership row. Internal model — membership must be established and mutated only through the membership/owner-checked ChatService (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatParticipant.label',
       locale: 'en',
       template: 'Chat Participant',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatParticipant.plural_label',
       locale: 'en',
       template: 'Chat participants',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatReaction.description',
       locale: 'en',
       template:
         'Message reaction. Internal model — reactions must be added/removed only through the membership-checked ChatService (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatReaction.label',
       locale: 'en',
       template: 'Chat Reaction',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatReaction.plural_label',
       locale: 'en',
       template: 'Chat reactions',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatRoom.description',
       locale: 'en',
       template:
         'Chat room supporting public channels, private groups, DMs, and agent conversations.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatRoom.label',
       locale: 'en',
       template: 'Chat Room',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatRoom.plural_label',
       locale: 'en',
       template: 'Chat rooms',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatThread.description',
       locale: 'en',
       template:
         'Conversation thread. Internal model — threads must be created/mutated only through the membership-checked ChatService (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatThread.label',
       locale: 'en',
       template: 'Chat Thread',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatThread.plural_label',
       locale: 'en',
       template: 'Chat threads',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceGatewayTurn.description',
       locale: 'en',
       template:
         'Durable reservation for a gateway turn. The natural key makes turn_id replay checks concurrency-safe before transcript messages are written.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceGatewayTurn.label',
       locale: 'en',
       template: 'Voice Gateway Turn',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceGatewayTurn.plural_label',
       locale: 'en',
       template: 'Voice gateway turns',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceSession.description',
       locale: 'en',
       template:
         'Short-lived binding proving a voice gateway turn belongs to an authenticated SMRT actor, persona, and chat session.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceSession.label',
       locale: 'en',
       template: 'Voice Session',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceSession.plural_label',
       locale: 'en',
       template: 'Voice sessions',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.package.description',
       locale: 'en',
       template:
         'Chat rooms, DMs, threads, and agent conversations for the SMRT framework',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.package.label',
       locale: 'en',
       template: 'Chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.page.agent_addressable_draft_form',
@@ -6183,6 +6248,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.AgentSession.sessionContext.label',
       locale: 'es',
       template: 'Contexto de sesión',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.status.label',
@@ -6194,16 +6260,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.AgentSession.status.values.active.label',
       locale: 'es',
       template: 'Activo',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.status.values.closed.label',
       locale: 'es',
       template: 'Cerrado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.status.values.expired.label',
       locale: 'es',
       template: 'Caducado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.AgentSession.systemPrompt.label',
@@ -6307,31 +6376,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatMessage.messageType.values.action.label',
       locale: 'es',
       template: 'Acción',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.file.label',
       locale: 'es',
       template: 'Archivo',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.system.label',
       locale: 'es',
       template: 'Sistema',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.text.label',
       locale: 'es',
       template: 'Texto',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.tool_call.label',
       locale: 'es',
       template: 'Llamada a herramienta',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.messageType.values.tool_result.label',
       locale: 'es',
       template: 'Resultado de herramienta',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.metadata.description',
@@ -6375,21 +6450,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatMessage.role.values.assistant.label',
       locale: 'es',
       template: 'Asistente',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.role.values.system.label',
       locale: 'es',
       template: 'Sistema',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.role.values.tool.label',
       locale: 'es',
       template: 'Herramienta',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.role.values.user.label',
       locale: 'es',
       template: 'Usuario',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatMessage.roomId.description',
@@ -6530,21 +6609,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.away.label',
       locale: 'es',
       template: 'Ausente',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.dnd.label',
       locale: 'es',
       template: 'No molestar',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.offline.label',
       locale: 'es',
       template: 'Desconectado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.onlineStatus.values.online.label',
       locale: 'es',
       template: 'En línea',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.profileId.description',
@@ -6575,21 +6658,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatParticipant.role.values.admin.label',
       locale: 'es',
       template: 'Administrador',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.role.values.member.label',
       locale: 'es',
       template: 'Miembro',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.role.values.owner.label',
       locale: 'es',
       template: 'Propietario',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.role.values.viewer.label',
       locale: 'es',
       template: 'Lector',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.roomId.description',
@@ -6620,21 +6707,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatParticipant.status.values.active.label',
       locale: 'es',
       template: 'Activo',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.status.values.banned.label',
       locale: 'es',
       template: 'Expulsado permanentemente',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.status.values.kicked.label',
       locale: 'es',
       template: 'Expulsado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatParticipant.status.values.left.label',
       locale: 'es',
       template: 'Se retiró',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatReaction.emoji.description',
@@ -6788,21 +6879,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatRoom.roomType.values.agent.label',
       locale: 'es',
       template: 'Agente',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.roomType.values.dm.label',
       locale: 'es',
       template: 'Mensaje directo',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.roomType.values.private.label',
       locale: 'es',
       template: 'Privado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.roomType.values.public.label',
       locale: 'es',
       template: 'Público',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.status.description',
@@ -6820,16 +6915,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.ChatRoom.status.values.active.label',
       locale: 'es',
       template: 'Activo',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.status.values.archived.label',
       locale: 'es',
       template: 'Archivado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.status.values.deleted.label',
       locale: 'es',
       template: 'Eliminado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.ChatRoom.topic.description',
@@ -6962,16 +7060,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.VoiceGatewayTurn.status.values.completed.label',
       locale: 'es',
       template: 'Completado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceGatewayTurn.status.values.failed.label',
       locale: 'es',
       template: 'Fallido',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceGatewayTurn.status.values.processing.label',
       locale: 'es',
       template: 'Procesando',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceGatewayTurn.target.label',
@@ -7067,16 +7168,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.fields.VoiceSession.status.values.active.label',
       locale: 'es',
       template: 'Activo',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceSession.status.values.expired.label',
       locale: 'es',
       template: 'Caducado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceSession.status.values.revoked.label',
       locale: 'es',
       template: 'Revocado',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.fields.VoiceSession.target.label',
@@ -7810,139 +7914,165 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.models.AgentSession.description',
       locale: 'es',
       template: 'Sesión de conversación de agente.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.AgentSession.label',
       locale: 'es',
       template: 'Sesión de agente',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.AgentSession.plural_label',
       locale: 'es',
       template: 'Sesiones de agentes',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatMessage.description',
       locale: 'es',
       template:
         'Mensaje de chat. Modelo interno: todas las modificaciones deben pasar por ChatService, que comprueba la afiliación (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatMessage.label',
       locale: 'es',
       template: 'Mensaje de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatMessage.plural_label',
       locale: 'es',
       template: 'Mensajes de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatParticipant.description',
       locale: 'es',
       template:
         'Fila de afiliación a una sala. Modelo interno: la afiliación solo debe establecerse y modificarse mediante ChatService, que comprueba la afiliación y la propiedad (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatParticipant.label',
       locale: 'es',
       template: 'Participante de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatParticipant.plural_label',
       locale: 'es',
       template: 'Participantes de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatReaction.description',
       locale: 'es',
       template:
         'Reacción a un mensaje. Modelo interno: las reacciones solo deben añadirse o eliminarse mediante ChatService, que comprueba la afiliación (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatReaction.label',
       locale: 'es',
       template: 'Reacción de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatReaction.plural_label',
       locale: 'es',
       template: 'Reacciones de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatRoom.description',
       locale: 'es',
       template:
         'Sala de chat con canales públicos, grupos privados, mensajes directos y conversaciones con agentes.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatRoom.label',
       locale: 'es',
       template: 'Sala de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatRoom.plural_label',
       locale: 'es',
       template: 'Salas de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatThread.description',
       locale: 'es',
       template:
         'Hilo de conversación. Modelo interno: los hilos solo deben crearse o modificarse mediante ChatService, que comprueba la afiliación (S5 #1392).',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatThread.label',
       locale: 'es',
       template: 'Hilo de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.ChatThread.plural_label',
       locale: 'es',
       template: 'Hilos de chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceGatewayTurn.description',
       locale: 'es',
       template:
         'Reserva persistente de un turno de pasarela. La clave natural permite comprobar repeticiones de turn_id con seguridad ante concurrencia antes de escribir los mensajes de transcripción.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceGatewayTurn.label',
       locale: 'es',
       template: 'Turno de pasarela de voz',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceGatewayTurn.plural_label',
       locale: 'es',
       template: 'Turnos de pasarela de voz',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceSession.description',
       locale: 'es',
       template:
         'Vinculación de corta duración que acredita que un turno de pasarela de voz pertenece a un actor SMRT autenticado, una personalidad y una sesión de chat.',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceSession.label',
       locale: 'es',
       template: 'Sesión de voz',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.models.VoiceSession.plural_label',
       locale: 'es',
       template: 'Sesiones de voz',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.package.description',
       locale: 'es',
       template:
         'Salas de chat, mensajes directos, hilos y conversaciones con agentes para el framework SMRT',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.package.label',
       locale: 'es',
       template: 'Chat',
+      packageName: '@happyvertical/smrt-chat',
     },
     {
       key: 'chat.page.agent_addressable_draft_form',
@@ -8332,7 +8462,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.page.mark_order_2_shipped',
       locale: 'es',
-      template: 'marca el pedido 2 como enviado',
+      template: 'mark order 2 shipped',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -8689,7 +8819,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.page.starts_with_synthetic_voice_and_playback_events_to_talk_to_the_app_choose_r',
       locale: 'es',
       template:
-        'Comienza con voz sintética y eventos de reproducción. Para hablar con la aplicación, elige Micrófono real antes de iniciar y di «Marca el proyecto como listo». Se requiere compatibilidad del navegador con voz.',
+        'Comienza con voz sintética y eventos de reproducción. Para hablar con la aplicación, elige Micrófono real antes de iniciar y di «mark the project ready». Se requiere compatibilidad del navegador con voz.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -8805,7 +8935,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.page.try_saying_mark_the_project_ready',
       locale: 'es',
-      template: 'Prueba a decir: marca el proyecto como listo.',
+      template: 'Prueba a decir: mark the project ready.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

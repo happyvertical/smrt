@@ -493,6 +493,24 @@
     },
     {
       "package": "chat",
+      "key": "chat.page.mark_order_2_shipped",
+      "en": "mark order 2 shipped",
+      "es": "mark order 2 shipped",
+      "classification": "domain-data",
+      "rationale": "The entire value is the executable demo command recognized literally by the actual assistant-dock matcher at its two command branches. Spanish guidance must preserve this canonical input so the shipped demo performs the intended action; translating the command makes it fail. Other instructional prose remains Spanish.",
+      "evidence": {
+        "receipt": "/tmp/smrt-5813-train/review-cycles/5872-7338531373/actual-base-reconciliation/f1-demo-command-literals/functional-command-exceptions.json",
+        "sha256": "46da253ed3add270abf1fb25f2e82cdb0ecb0db6737fb7cdc0fac06e84ed4ef5",
+        "originalFixCommit": "7d47043fd04209e8c6b377eb2d5f58b2116db68a",
+        "matcherSites": [
+          "packages/chat/src/routes/assistant-dock/+page.svelte:156",
+          "packages/chat/src/routes/assistant-dock/+page.svelte:259"
+        ],
+        "behavior": "same actual-page regression base3fail/fixed3pass and real3browser flows; no matcher/ID/data changes"
+      }
+    },
+    {
+      "package": "chat",
       "key": "chat.toolcalldisplay.error",
       "en": "Error",
       "es": "Error",

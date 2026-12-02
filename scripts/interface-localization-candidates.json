@@ -8,7 +8,8 @@
     "sourceConcreteFieldOccurrences": 4642,
     "modelSourceFiles": 346,
     "finalReviewedFiles": 3406,
-    "finalReviewedNewSources": 693
+    "finalReviewedNewSources": 693,
+    "actualBaseReviewedFiles": 3529
   },
   "baselineSources": [
     "packages/ads/AGENTS.md",
@@ -8720,6 +8721,13 @@
       ]
     },
     {
+      "path": "packages/agents/agents/localization.md",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/agents/src/agent.ts",
       "package": "agents",
       "sourceTags": [
@@ -8862,6 +8870,13 @@
       ],
       "baseSourceSha256": "37f5b843e66b9d62a4302f978df01397affd5ff26975f437cc7c2a11396de770",
       "owner": "inference"
+    },
+    {
+      "path": "packages/agents/src/server/__typecheck__/sveltekit-data-surface-routes-doc-examples.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/agents/src/smrt-collection-data-surface.ts",
@@ -9344,6 +9359,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/app-runtime/src/deployed-runtime.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/app-runtime/src/i18n/catalogs.ts",
       "owner": "integration-catalog-composition",
       "sourceTags": [
@@ -9376,6 +9398,20 @@
       ],
       "baseSourceSha256": "9ab5d18c3263632d0404e6de70805249d2581ebad3317de02501d236605a5c34",
       "owner": "integration"
+    },
+    {
+      "path": "packages/app-runtime/src/sveltekit/owner-setup.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/app-runtime/src/sveltekit/runtime.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/app-runtime/src/windows-custody.ts",
@@ -10547,6 +10583,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/app-shell/src/lib/server/native-copy.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/app-shell/src/lib/server/onboarding.ts",
       "package": "app-shell",
       "sourceTags": [
@@ -11011,6 +11054,13 @@
       ],
       "baseSourceSha256": "6d025732ba9e2fa0e2701e56b85a6d0f38e0f60e78d5c5fda568758be904e345",
       "owner": "shell"
+    },
+    {
+      "path": "packages/app-shell/src/params.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/app-shell/src/routes/+layout.server.ts",
@@ -11871,6 +11921,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/app-shell/src/routes/settings/inference/inference-settings.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/app-shell/src/routes/setup/+page.server.ts",
       "package": "app-shell",
       "sourceTags": [
@@ -12291,6 +12348,13 @@
       "owner": "integration-catalog-composition",
       "sourceTags": [
         "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/assets/src/lib/server/smrt-register.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -12901,6 +12965,48 @@
       "owner": "chat"
     },
     {
+      "path": "packages/chat/src/routes/api/dev-character-conversation/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/chat/src/routes/api/dev-character-persistence/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/chat/src/routes/api/dev-character-setup/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/chat/src/routes/api/dev-character-speech/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/chat/src/routes/api/dev-helper/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/chat/src/routes/api/dev-image-segmentation/[asset]/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/chat/src/routes/components/CharacterConversation.svelte",
       "package": "chat",
       "sourceTags": [
@@ -13489,6 +13595,13 @@
       "owner": "chat"
     },
     {
+      "path": "packages/chat/src/svelte/demo-instruction-localization.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/chat/src/svelte/feedback.ts",
       "owner": "chat",
       "sourceTags": [
@@ -13659,6 +13772,13 @@
       ]
     },
     {
+      "path": "packages/cli/src/commands/cookbook/registry.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/cli/src/commands/docs-claude.ts",
       "package": "cli",
       "sourceTags": [
@@ -13675,6 +13795,13 @@
       ],
       "baseSourceSha256": "4831b051e1d1642f17482abb5a81900cc97c9032eabf880083423b070a978d24",
       "owner": "integration"
+    },
+    {
+      "path": "packages/cli/src/commands/init.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/cli/src/commands/kitchen/ai.ts",
@@ -13749,6 +13876,13 @@
       "owner": "integration-catalog-composition",
       "sourceTags": [
         "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/cli/src/loaders/git-loader.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -15506,6 +15640,13 @@
       "baseSourceSha256": null
     },
     {
+      "path": "packages/content/src/hooks.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/content/src/i18n/catalog.generated.ts",
       "owner": "content",
       "sourceTags": [
@@ -15618,6 +15759,13 @@
       ]
     },
     {
+      "path": "packages/content/src/lib/server/smrt-register.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/content/src/mock-smrt-client.ts",
       "package": "content",
       "sourceTags": [
@@ -15686,6 +15834,41 @@
       ],
       "baseSourceSha256": "970a6835d97fa2ccc70deb26e55bbe88553cc4383a0fd9b0f156fefd8723def4",
       "owner": "content"
+    },
+    {
+      "path": "packages/content/src/routes/api/v1/contents/[id]/chat/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/content/src/routes/api/v1/contents/[id]/chat/threads/[threadId]/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/content/src/routes/api/v1/images/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/content/src/routes/api/v1/images/[id]/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/content/src/routes/api/v1/images/[id]/edit/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/content/src/routes/articles/[slug]/+page.svelte",
@@ -16457,6 +16640,13 @@
       "owner": "content"
     },
     {
+      "path": "packages/core/src/activation/generate.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/core/src/collection.ts",
       "package": "core",
       "sourceTags": [
@@ -16464,6 +16654,13 @@
       ],
       "baseSourceSha256": "a58ae16faac511c93ca2ed67cd567e6722c45470d13a7eb712fff46e32af9820",
       "owner": "integration"
+    },
+    {
+      "path": "packages/core/src/consumer-plugin/index.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/core/src/cookbook/app-tool-edits.ts",
@@ -16554,6 +16751,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/core/src/generated-collection-access.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/core/src/generators/mcp-impl.ts",
       "package": "core",
       "sourceTags": [
@@ -16627,6 +16831,13 @@
       "owner": "integration-new-source-review",
       "sourceTags": [
         "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/core/src/migrations/tracker.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -16810,6 +17021,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/core/src/vite-plugin/sveltekit-config-import.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/core/src/vite-plugin/sveltekit-generator.ts",
       "package": "core",
       "sourceTags": [
@@ -16826,6 +17044,13 @@
       ],
       "baseSourceSha256": "3996e6f30f8ae8603f98268471e46c27c02f9b74aff56bed08688a8a1ed212c0",
       "owner": "integration"
+    },
+    {
+      "path": "packages/core/src/vite-plugin/worker-registration.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/education/src/catalog-models.ts",
@@ -19130,6 +19355,13 @@
       "baseSourceSha256": null
     },
     {
+      "path": "packages/images/src/lib/server/smrt-register.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/images/src/photo-cutout-setup.ts",
       "package": "images",
       "sourceTags": [
@@ -19430,6 +19662,13 @@
       ],
       "baseSourceSha256": "fda69eb46b37d123301c3cfefb429baf090232bdc8bb822684c15d341860f986",
       "owner": "inference"
+    },
+    {
+      "path": "packages/inference/src/i18n/catalog-localization.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/inference/src/i18n/catalog.es.ts",
@@ -20475,6 +20714,104 @@
       ]
     },
     {
+      "path": "packages/languages/src/index.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/jobs.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/jobs/translation-job.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/language-authorization.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/language-fill.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/language-mutations.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/language-resolver.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/language-settings.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/models/LanguageMutationRevision.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/models/LanguageOverride.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/models/LanguagePreferences.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/operations.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/settings-types.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/languages/src/svelte/FullCatalogFill.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/languages/src/svelte/LanguageSettingsPanel.svelte",
       "package": "languages",
       "sourceTags": [
@@ -20549,6 +20886,13 @@
       ],
       "baseSourceSha256": "14c9d8dda04d6a8d3768c88e12239901848156c243209ef7cc0878536aab344c",
       "owner": "identity"
+    },
+    {
+      "path": "packages/languages/src/types.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/ledgers/src/collections/JournalEntries.ts",
@@ -25205,6 +25549,20 @@
       ]
     },
     {
+      "path": "packages/planner/tests/localization-package-selection.dom.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/planner/tests/localization-package-selection.fixture.svelte",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/planner/tests/localization-report.dom.test.ts",
       "owner": "planner",
       "sourceTags": [
@@ -28662,6 +29020,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/smrt-app-mcp/src/sveltekit.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/smrt-app-mcp/src/workflow-tools.ts",
       "package": "smrt-app-mcp",
       "sourceTags": [
@@ -28669,6 +29034,13 @@
       ],
       "baseSourceSha256": "7afb76dcaa5b73550ff23703fdca581837482a65c4f4cff59884fef562603e7a",
       "owner": "integration"
+    },
+    {
+      "path": "packages/smrt-desktop/examples/generic-app/overlay/src/routes/api/_runtime/owner-link/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/smrt-desktop/src/bundler/graph.ts",
@@ -28693,6 +29065,13 @@
       "owner": "integration-catalog-composition",
       "sourceTags": [
         "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/smrt-dev-mcp/src/dev-plane.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -28829,6 +29208,20 @@
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/analytics/enable.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/smrt-product-kit/src/errors/browser.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -31663,6 +32056,13 @@
       ],
       "baseSourceSha256": "2e6aaecba92f8874f5db9d8b109a384eabd3a899b141e868d9e3ec159b1e99f0",
       "owner": "shared"
+    },
+    {
+      "path": "packages/smrt-svelte/src/web/live-collection.svelte.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/smrt-svelte/src/web/webmcp-ui.ts",
@@ -34851,6 +35251,13 @@
       "baseSourceSha256": null
     },
     {
+      "path": "packages/template-site-static-json/LOCALIZATION.md",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-site-static-json/template/src/hooks.server.ts",
       "owner": "integration-new-source-review",
       "sourceTags": [
@@ -34895,6 +35302,13 @@
       ]
     },
     {
+      "path": "packages/template-site-static-json/template/src/routes/+layout.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-site-static-json/template/src/routes/+layout.svelte",
       "package": "template-site-static-json",
       "sourceTags": [
@@ -34931,6 +35345,20 @@
       "owner": "integration"
     },
     {
+      "path": "packages/template-site-static-json/tests/fixture/Controls.svelte",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-site-static-json/tests/runtime.mjs",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/README.md",
       "owner": "shell",
       "sourceTags": [
@@ -34942,6 +35370,13 @@
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/NativeFeedbackHarness.svelte",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -34966,6 +35401,13 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/__tests__/i18n/native-feedback.dom.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/__tests__/i18n/neutral.dom.test.ts",
       "owner": "shell",
       "sourceTags": [
@@ -34987,10 +35429,59 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/__tests__/language-host.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/locales.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/__tests__/materializedReportDrilldown.test.ts",
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/materializedReportRoute.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/native-copy.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/native-settings-failure.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/native-setup.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/runtimeEntry.test.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -35015,6 +35506,13 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/cookbook-template/src/lib/server/cookbook.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/+layout.server.ts",
       "owner": "shell",
       "sourceTags": [
@@ -35031,6 +35529,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35040,6 +35545,48 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/api/_runtime/owner-link/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/api/assistant/[...path]/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/api/connect-ai/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/api/cookbook/prebuilt/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/api/cookbook/preferences/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/api/onboarding/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/m/[pkg]/[model]/[[key]]/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35047,6 +35594,13 @@
       ],
       "baseSourceSha256": "abfc4ff88e93afde98204e5ad989372638779bab0c1d8394683320b06a3fe6fc",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/mcp/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/onboarding/+page.svelte",
@@ -35067,6 +35621,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35074,6 +35635,13 @@
       ],
       "baseSourceSha256": "5ec87852200deb725f8694dda8cd7c130b4c91272f4514d3e68a0e0f8e8efaf0",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/inference/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/inference/+page.svelte",
@@ -35092,6 +35660,13 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/examples/notes/src/routes/notes/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/examples/notes/src/routes/notes/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35099,6 +35674,27 @@
       ],
       "baseSourceSha256": "f18e13f81f029cb8385aa563ad006ceb1f46150ca8f818c309d91de8194cd9b1",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/fixtures/runtime-profile-reference/overlay/src/routes/_test/i18n/+page.svelte",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/fixtures/runtime-profile-reference/overlay/src/routes/_test/runtime-reports/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/fixtures/runtime-profile-reference/overlay/src/routes/reports-overview/[id]/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/host/CookbookModelPage.svelte",
@@ -35133,6 +35729,20 @@
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/mcp-apps-template/src/routes/.well-known/oauth-protected-resource/api/mcp/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/mcp-apps-template/src/routes/api/mcp/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -35178,6 +35788,20 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/template/src/app.d.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/hooks.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/lib/components/MaterializedReportDrilldown.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35185,6 +35809,13 @@
       ],
       "baseSourceSha256": "97eb4c6d468748417954cc103b015c3bd91b7ebf7fa7f26539f06b873080bbd3",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/i18n/LanguageLayout.svelte",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/template/src/lib/i18n/LanguageSwitcher.svelte",
@@ -35204,6 +35835,20 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/template/src/lib/i18n/locale-tool.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/i18n/locales.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/lib/i18n/messages.catalog.ts",
       "owner": "shell",
       "sourceTags": [
@@ -35211,10 +35856,24 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/template/src/lib/i18n/messages.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts",
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/i18n/shell-spanish.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -35229,6 +35888,55 @@
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/i18n.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/language-preference.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/languages.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/settings-registry.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/settings.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/params.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/+layout.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -35250,6 +35958,55 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/template/src/routes/api/_reports/runtime/confirm/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/_runtime/diagnostics/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/_runtime/health/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/languages/mcp/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/settings/languages/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/language/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/reports/materialized/[id]/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/routes/reports/materialized/[id]/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35257,6 +36014,13 @@
       ],
       "baseSourceSha256": "4ae51fd0d2881ddb30c01d0222c0cadceaf0b140531aeb03304e85b26ffa96cd",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/reports/materialized/[id]/drilldown/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/settings/+page.svelte",
@@ -35277,6 +36041,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/template/src/routes/settings/inference/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/routes/settings/inference/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35284,6 +36055,13 @@
       ],
       "baseSourceSha256": "00f0e51c54f946267bb5473fcfd690300a02e52c8b32b69d699ad90f299a4137",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/settings/languages/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/settings/languages/+page.svelte",
@@ -35295,6 +36073,20 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/template/src/routes/settings/languages/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/settings/prompts/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/routes/settings/prompts/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35304,6 +36096,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/template-sveltekit/template/src/routes/setup/+page.server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/routes/setup/+page.svelte",
       "package": "template-sveltekit",
       "sourceTags": [
@@ -35311,6 +36110,13 @@
       ],
       "baseSourceSha256": "8e68afe7c434db4e3df524f25e38292c7a62b9200d808c1e86a94bfeb5e2a2a2",
       "owner": "shell"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/sign-out/+server.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/template-sveltekit/tsconfig.catalog.json",
@@ -35827,6 +36633,13 @@
       "owner": "identity"
     },
     {
+      "path": "packages/users/src/collections/RoleCollection.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/users/src/collections/UserCollection.ts",
       "package": "users",
       "sourceTags": [
@@ -35985,6 +36798,13 @@
       "owner": "identity"
     },
     {
+      "path": "packages/users/src/index.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/users/src/member-register/models.ts",
       "package": "users",
       "sourceTags": [
@@ -36001,6 +36821,13 @@
       ],
       "baseSourceSha256": "f2052fe1c00e44a1c6669d52afb10a0ca388cc894e10cbfbf3939b633f7dc6b7",
       "owner": "identity"
+    },
+    {
+      "path": "packages/users/src/migrations/migrateLegacySystemRoleIds.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/users/src/migrations/natural-key-dedup.ts",
@@ -36298,6 +37125,13 @@
       "owner": "identity"
     },
     {
+      "path": "packages/users/src/services/OidcLoginService.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
       "path": "packages/users/src/services/PermissionCatalogService.ts",
       "owner": "identity",
       "sourceTags": [
@@ -36312,6 +37146,13 @@
       ],
       "baseSourceSha256": "be1353cadf2adbbdf25d40f47c2bddcdc1c864edd076ff7a08dcb4eef184de85",
       "owner": "identity"
+    },
+    {
+      "path": "packages/users/src/services/index.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
     },
     {
       "path": "packages/users/src/svelte/auth.ts",
@@ -36500,6 +37341,13 @@
       "owner": "identity",
       "sourceTags": [
         "owner-added-current-interface-or-doc"
+      ]
+    },
+    {
+      "path": "packages/users/src/sveltekit/index.ts",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {
@@ -37060,6 +37908,20 @@
       "owner": "integration-catalog-composition",
       "sourceTags": [
         "integration-source-review"
+      ]
+    },
+    {
+      "path": "scripts/catalog-graph.mjs",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
+      ]
+    },
+    {
+      "path": "scripts/catalog-graph.test.mjs",
+      "owner": "integration-actual-base",
+      "sourceTags": [
+        "actual-base-semantic-reconciliation"
       ]
     },
     {

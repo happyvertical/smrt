@@ -2358,6 +2358,68 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Run {value1}',
     },
     {
+      key: 'app_shell.native.policy.not_member',
+      locale: 'en',
+      template: 'you are not a member of this app',
+    },
+    {
+      key: 'app_shell.native.policy.owner_only',
+      locale: 'en',
+      template: 'only the owner can do this',
+    },
+    {
+      key: 'app_shell.native.policy.sign_in',
+      locale: 'en',
+      template: 'sign in first',
+    },
+    {
+      key: 'app_shell.native.report.failed',
+      locale: 'en',
+      template: 'This report could not run. Try again.',
+    },
+    {
+      key: 'app_shell.native.report.missing',
+      locale: 'en',
+      template: 'This report is no longer available.',
+    },
+    {
+      key: 'app_shell.native.report.owner_required',
+      locale: 'en',
+      template: 'Sign in as the owner to see this report.',
+    },
+    {
+      key: 'app_shell.native.setup.not_found',
+      locale: 'en',
+      template: 'Not found',
+    },
+    {
+      key: 'app_shell.native.setup.setup_conflict',
+      locale: 'en',
+      template:
+        'A workspace with the configured owner tenant slug already exists. Configure ownerTenant with another slug or adoptExisting.',
+    },
+    {
+      key: 'app_shell.native.setup.setup_disabled',
+      locale: 'en',
+      template: 'Local owner setup is disabled.',
+    },
+    {
+      key: 'app_shell.native.setup.setup_invalid',
+      locale: 'en',
+      template:
+        'The setup invitation is invalid, expired, or already used. Reopen the desktop app, or run smrt app stop before smrt app recover, smrt app start, and smrt app open from the app folder.',
+    },
+    {
+      key: 'app_shell.native.setup.setup_invalid_input',
+      locale: 'en',
+      template: 'Name, email, and a valid setup token are required.',
+    },
+    {
+      key: 'app_shell.native.setup.setup_unavailable',
+      locale: 'en',
+      template: 'Local owner setup is available only from this device.',
+    },
+    {
       key: 'app_shell.onboarding_client.could_not_reach_the_app_b3c305',
       locale: 'en',
       template: 'Could not reach the app.',
