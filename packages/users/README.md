@@ -1991,20 +1991,22 @@ await migrateLegacySystemRoleIds(db); // idempotent; { rewritten: 0, ... } when 
   exist is skipped.
 - If a role with the fixed id already exists (a second seed ran), the legacy role
   is merged into it: references move over, grants and group roles already
-  present on the fixed role are not duplicated, and the fixed role keeps
-  `inherits_to_descendants` if either had it.
+  present on the fixed role are not duplicated, and the fixed role keeps its own
+  `inherits_to_descendants` (a merge never widens it; pass
+  `inheritsToDescendants` to `seedSystemRoles()` to set it).
 - It refuses, changing nothing, with `LegacySystemRoleMigrationError`
   (`ambiguous_legacy_role`, `fixed_id_occupied`, `unsupported_shape`) when two
   legacy roles share a slug, the fixed id belongs to some other role, a table it
-  must rewrite lacks its columns, or, on PostgreSQL, another table has a foreign
-  key to `roles` (rewrite that table yourself, then rerun).
+  must rewrite lacks its columns, or any other table has a `role_id` column (or,
+  on PostgreSQL, a foreign key to `roles`): repoint that table yourself, then
+  rerun.
 - It logs one summary line with counts only. Storage works on text ids (SQLite)
   and native `uuid` columns (PostgreSQL, PGlite).
 
 Pending invitation links are bound to the invited role id, so a link issued
 before the upgrade stops working for a migrated role; re-issue it. Tables of
 your own that store a role id are not rewritten: repoint them in the same
-release, or the PostgreSQL check above stops the upgrade.
+release, or the check above stops the upgrade.
 
 ### Upgrade duplicate overrides and group members (#3375)
 

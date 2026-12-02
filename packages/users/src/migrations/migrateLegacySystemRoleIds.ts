@@ -87,7 +87,7 @@ async function columnTypes(
   const result =
     dialect === 'postgres'
       ? await tx.query(
-          'SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?',
+          'SELECT column_name AS name, data_type AS type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? ORDER BY ordinal_position',
           table,
         )
       : await otherColumns(tx, table);
@@ -118,7 +118,6 @@ interface Plan {
   slug: string;
   fixedId: string;
   legacyId: string;
-  legacyInherits: boolean;
   fixedExists: boolean;
 }
 
@@ -140,7 +139,7 @@ export async function migrateLegacySystemRoleIdsInTransaction(
   const slugs: string[] = DEFAULT_ROLES.map(({ slug }) => slug);
   const ids: string[] = DEFAULT_ROLES.map(({ id }) => id);
   const found = await tx.query(
-    `SELECT CAST(id AS VARCHAR) AS id, slug, tenant_id, is_system, inherits_to_descendants FROM roles
+    `SELECT CAST(id AS VARCHAR) AS id, slug, tenant_id, is_system FROM roles
      WHERE (tenant_id IS NULL AND slug IN (${slugs.map(() => '?').join(', ')}))
         OR id IN (${ids.map(() => '?').join(', ')})`,
     ...slugs,
@@ -181,7 +180,6 @@ export async function migrateLegacySystemRoleIdsInTransaction(
       slug: def.slug,
       fixedId: def.id,
       legacyId: String(legacy[0].id),
-      legacyInherits: truthy(legacy[0].inherits_to_descendants),
       fixedExists: Boolean(occupant),
     });
   }
@@ -212,25 +210,54 @@ export async function migrateLegacySystemRoleIdsInTransaction(
     }
     present.push(reference);
   }
-  if (dialect === 'postgres') {
-    const known = new Set<string>(
-      ROLE_REFERENCES.map(({ table, column }) => `${table}.${column}`),
+  const known = new Set<string>(
+    ROLE_REFERENCES.map(({ table, column }) => `${table}.${column}`),
+  );
+  const stray = new Set<string>();
+  const columnScan = async () => {
+    const found = await tx.query(
+      `SELECT table_name AS tbl, column_name AS col FROM information_schema.columns
+       WHERE column_name = 'role_id'${dialect === 'postgres' ? ' AND table_schema = current_schema()' : ''}`,
     );
+    return found.rows as Row[];
+  };
+  let scanned: Row[];
+  if (dialect === 'postgres') {
+    scanned = await columnScan();
     const foreign = await tx.query(
       `SELECT c.conrelid::regclass::text AS tbl, a.attname AS col
        FROM pg_constraint c
        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
        WHERE c.contype = 'f' AND c.confrelid = 'roles'::regclass`,
     );
-    for (const row of foreign.rows as Row[]) {
-      const table = String(row.tbl).replace(/^public\./u, '');
-      if (!known.has(`${table}.${String(row.col)}`)) {
-        refuse(
-          'unsupported_shape',
-          `table '${table}' has a foreign key to roles that this migration does not rewrite.`,
-        );
-      }
+    scanned.push(
+      ...(foreign.rows as Row[]).map((row) => ({
+        tbl: String(row.tbl).replace(/^public\./u, ''),
+        col: row.col,
+      })),
+    );
+  } else {
+    try {
+      scanned = await columnScan(); // DuckDB
+    } catch {
+      // SQLite has no information_schema; a failed statement leaves the
+      // transaction usable there.
+      const found = await tx.query(
+        `SELECT m.name AS tbl, p.name AS col FROM sqlite_master m, pragma_table_info(m.name) p
+         WHERE m.type = 'table' AND p.name = 'role_id'`,
+      );
+      scanned = found.rows as Row[];
     }
+  }
+  for (const row of scanned) {
+    const key = `${String(row.tbl)}.${String(row.col)}`;
+    if (!known.has(key)) stray.add(key);
+  }
+  if (stray.size > 0) {
+    refuse(
+      'unsupported_shape',
+      `${[...stray].sort().join(', ')} may store a role id this migration does not rewrite; repoint it yourself, or add it to ROLE_REFERENCES, then rerun.`,
+    );
   }
 
   const uuidIds = roleColumns.get('id') === 'uuid';
@@ -254,30 +281,27 @@ export async function migrateLegacySystemRoleIdsInTransaction(
         plan.legacyId,
       );
       const columns = [...roleColumns.keys()];
-      const select = columns.map((column) =>
-        column === 'id'
-          ? idParam
-          : column === 'slug'
-            ? 'CAST(? AS TEXT)'
-            : column === 'is_system'
-              ? trueLiteral
-              : quote(column),
-      );
+      // Placeholders bind in select-list order, whatever the column order.
+      const params: string[] = [];
+      const select = columns.map((column) => {
+        if (column === 'id') {
+          params.push(plan.fixedId);
+          return idParam;
+        }
+        if (column === 'slug') {
+          params.push(plan.slug);
+          return 'CAST(? AS TEXT)';
+        }
+        return column === 'is_system' ? trueLiteral : quote(column);
+      });
       await tx.query(
         `INSERT INTO roles (${columns.map(quote).join(', ')})
          SELECT ${select.join(', ')} FROM roles WHERE id = ?`,
-        plan.fixedId,
-        plan.slug,
+        ...params,
         plan.legacyId,
       );
       result.rewritten += 1;
     } else {
-      if (plan.legacyInherits) {
-        await tx.query(
-          `UPDATE roles SET inherits_to_descendants = ${trueLiteral} WHERE id = ?`,
-          plan.fixedId,
-        );
-      }
       result.merged += 1;
     }
 
@@ -349,7 +373,8 @@ export async function migrateLegacySystemRoleIdsInTransaction(
  * Idempotent, and a no-op on a fresh or already migrated database. Refuses,
  * changing nothing, when two legacy roles share a slug, when the fixed id is
  * held by some other role, when a table or column it must rewrite is missing,
- * or (PostgreSQL) when another table has a foreign key to `roles`.
+ * or when any other table has a `role_id` column (or, on PostgreSQL, a
+ * foreign key to `roles`).
  */
 export async function migrateLegacySystemRoleIds(
   db: DatabaseInterface,

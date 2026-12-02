@@ -9,8 +9,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getTestDatabase } from '@happyvertical/smrt-core';
-import type { DatabaseInterface } from '@happyvertical/sql';
+import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../models/index.js';
 import { GroupCollection } from '../collections/GroupCollection.js';
@@ -453,6 +456,32 @@ describe.each(backends)('legacy system role ids ($type)', ({ type }) => {
     );
   });
 
+  it('refuses when another table has a role_id column', async () => {
+    await buildLegacyDatabase();
+    await db.query(
+      'CREATE TABLE app_role_pins (id TEXT PRIMARY KEY, role_id TEXT)',
+    );
+    const before = (await db.query('SELECT * FROM roles ORDER BY id')).rows;
+    await expect(migrateLegacySystemRoleIds(db)).rejects.toMatchObject({
+      code: 'unsupported_shape',
+      message: expect.stringContaining('app_role_pins.role_id'),
+    });
+    expect((await db.query('SELECT * FROM roles ORDER BY id')).rows).toEqual(
+      before,
+    );
+  });
+
+  it('keeps the fixed role flags when merging', async () => {
+    await buildLegacyDatabase();
+    await db.query('DROP INDEX IF EXISTS roles_tenant_id_slug_idx');
+    await insertRole(fixedId('owner'), 'owner', 'Owner', true);
+    await migrateLegacySystemRoleIds(db);
+    // The legacy owner inherited to descendants; the existing fixed one did not.
+    expect(
+      (await roles.findSystemRoleBySlug('owner'))?.inheritsToDescendants,
+    ).toBe(false);
+  });
+
   it('refuses when another table has a foreign key to roles', async () => {
     if (type !== 'pglite') return;
     await buildLegacyDatabase();
@@ -466,5 +495,49 @@ describe.each(backends)('legacy system role ids ($type)', ({ type }) => {
     expect((await db.query('SELECT * FROM roles ORDER BY id')).rows).toEqual(
       before,
     );
+  });
+});
+
+describe('legacy roles table with a different column order', () => {
+  it('binds the copied id and slug by column, not position', async () => {
+    const path = join(tmpdir(), `smrt-5220-${randomUUID()}.db`);
+    const db = await getDatabase({ type: 'sqlite', url: path });
+    try {
+      const legacyId = randomUUID();
+      // Replace the registered models' tables with a pre-0.62 shape.
+      await db.query('PRAGMA foreign_keys = OFF');
+      for (const table of [
+        'group_roles',
+        'role_permissions',
+        'memberships',
+        'roles',
+      ]) {
+        await db.query(`DROP TABLE IF EXISTS ${table}`);
+      }
+      await db.query(
+        'CREATE TABLE roles (slug TEXT NOT NULL, id TEXT PRIMARY KEY, tenant_id TEXT, is_system INTEGER, created_at TEXT)',
+      );
+      await db.query(
+        'CREATE TABLE memberships (id TEXT PRIMARY KEY, role_id TEXT, created_at TEXT)',
+      );
+      await db.query(
+        "INSERT INTO roles VALUES ('owner', ?, NULL, 1, '2020-01-01')",
+        legacyId,
+      );
+      await db.query(
+        "INSERT INTO memberships VALUES ('m1', ?, '2020-01-01')",
+        legacyId,
+      );
+      await migrateLegacySystemRoleIds(db);
+      expect((await db.query('SELECT id, slug FROM roles')).rows).toEqual([
+        { id: fixedId('owner'), slug: 'owner' },
+      ]);
+      expect((await db.query('SELECT role_id FROM memberships')).rows).toEqual([
+        { role_id: fixedId('owner') },
+      ]);
+    } finally {
+      await db.close?.();
+      rmSync(path, { force: true });
+    }
   });
 });
