@@ -5,6 +5,7 @@ export const M = defineMessages({
   'timesheets.time_summary.entries': 'entries',
   'timesheets.time_summary.approved': 'Approved',
   'timesheets.defaults.no_time_entries': 'No time entries',
+  'timesheets.status.corrected': 'Corrected',
   'timesheets.status.draft': 'Draft',
   'timesheets.status.approved': 'Approved',
   'timesheets.status.rejected': 'Rejected',

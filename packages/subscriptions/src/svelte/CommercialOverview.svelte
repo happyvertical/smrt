@@ -48,9 +48,9 @@ function formatCharge(metric: CommercialMetricView): string {
     <article data-smrt-part="row">
       <header data-smrt-part="header"><strong>{metric.metricKey}</strong><span class:smrt-commercial-overview__blocked={metric.thresholdState === 'blocked'} data-smrt-part="indicator">{localizeStatus(metric.thresholdState ?? 'ok', t)}</span></header>
       <dl data-smrt-part="body">
-        <div><dt>{t(B["subscriptions.commercial_overview.usage"])}</dt><dd>{new Intl.NumberFormat(i18n.locale).format(metric.usage)}</dd></div>
-        <div><dt>{t(B["subscriptions.commercial_overview.allowance"])}</dt><dd>{metric.allowance == null ? '—' : new Intl.NumberFormat(i18n.locale).format(metric.allowance)}</dd></div>
-        <div><dt>{t(B["subscriptions.commercial_overview.forecast"])}</dt><dd>{metric.forecast == null ? '—' : new Intl.NumberFormat(i18n.locale).format(metric.forecast)}</dd></div>
+        <div><dt>{t(B["subscriptions.commercial_overview.usage"])}</dt><dd>{new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(metric.usage)}</dd></div>
+        <div><dt>{t(B["subscriptions.commercial_overview.allowance"])}</dt><dd>{metric.allowance == null ? '—' : new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(metric.allowance)}</dd></div>
+        <div><dt>{t(B["subscriptions.commercial_overview.forecast"])}</dt><dd>{metric.forecast == null ? '—' : new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(metric.forecast)}</dd></div>
         <div><dt>{t(B["subscriptions.commercial_overview.charge"])}</dt><dd>{formatCharge(metric)}</dd></div>
       </dl>
     </article>

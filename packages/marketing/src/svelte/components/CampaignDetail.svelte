@@ -11,12 +11,7 @@ const { t } = i18n;
 
 import { Badge, Card } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
-import {
-  formatCents,
-  formatDateRange,
-  formatNumber,
-  humanizeKey,
-} from '../format.js';
+import { formatCents, formatDateRange, formatNumber } from '../format.js';
 import type { CampaignChannelView, CampaignDetailView } from '../types.js';
 import { campaignStatusBadgeVariant } from '../types.js';
 
@@ -63,7 +58,7 @@ let {
       <dl class="smrt-campaign-detail__facts" data-smrt-part="meta">
         <div>
           <dt>{t(B["marketing.campaign_detail.objective"])}</dt>
-          <dd>{campaign.objective ? humanizeKey(campaign.objective) : '—'}</dd>
+          <dd>{campaign.objective ? campaign.objective : '—'}</dd>
         </div>
         <div>
           <dt>{t(B["marketing.campaign_detail.schedule"])}</dt>

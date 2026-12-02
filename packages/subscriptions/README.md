@@ -589,3 +589,8 @@ active `smrt-ui` i18n context and react to snapshot changes after mounting.
 Caller-supplied names, identifiers, custom labels and unknown domain values stay
 verbatim. Explicit formatting locales take precedence over the context locale;
 shared date displays use UTC for consistent SSR and hydration.
+
+
+### Localization regression checks
+
+Run `pnpm --filter @happyvertical/smrt-subscriptions exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.

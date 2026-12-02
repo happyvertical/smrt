@@ -1788,6 +1788,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Subtotal (excl. tax)',
     },
     {
+      key: 'commerce.money_invoice_editor.tax_source_app',
+      locale: 'en',
+      template: 'app default',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_customer',
+      locale: 'en',
+      template: 'from customer',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_exempt_customer',
+      locale: 'en',
+      template: 'customer is exempt',
+    },
+    {
+      key: 'commerce.money_invoice_editor.tax_source_product',
+      locale: 'en',
+      template: 'from product',
+    },
+    {
       key: 'commerce.money_invoice_editor.total',
       locale: 'en',
       template: 'Total',
@@ -2250,6 +2270,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.pricing.unknown',
       locale: 'en',
       template: 'Amount unavailable',
+    },
+    {
+      key: 'commerce.pricing_version_preview.decision_outcome',
+      locale: 'en',
+      template:
+        'Preview decision: {intent}. This example does not save or authorize a financial action.',
     },
     {
       key: 'commerce.pricing_version_preview.show_decision_controls',

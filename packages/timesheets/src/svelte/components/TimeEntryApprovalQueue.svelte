@@ -14,9 +14,9 @@ import { Button, StatusBadge } from '@happyvertical/smrt-ui';
 import { Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
+import { localizeStatus } from '../../i18n/component-messages.js';
 import { M } from '../i18n.js';
 import {
-  humanizeTimeEntryStatus,
   type TimeEntryApprovalView,
   timeEntryStatusBadgeKey,
 } from '../types.js';
@@ -89,7 +89,10 @@ function confirmReject(id: string): void {
  */
 function formatAmount(amount: number, currency = 'USD'): string {
   const digits = currencyMinorUnitExponent(currency);
-  return (amount / 10 ** digits).toFixed(digits);
+  return new Intl.NumberFormat(i18n.locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(amount / 10 ** digits);
 }
 </script>
 
@@ -113,7 +116,7 @@ function formatAmount(amount: number, currency = 'USD'): string {
             <span class="smrt-time-entry-approval-queue__hours" data-smrt-part="value">{(hoursFormatter === formatHours ? formatHours(entry.hours, i18n.locale) : hoursFormatter(entry.hours))}</span>
             <StatusBadge
               status={timeEntryStatusBadgeKey(entry.status)}
-              label={humanizeTimeEntryStatus(entry.status)}
+              label={localizeStatus(entry.status, t)}
               size="sm"
             />
             {#if entry.amount !== undefined}

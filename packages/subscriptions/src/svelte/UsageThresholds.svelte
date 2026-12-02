@@ -25,7 +25,7 @@ let {
     >
       <div class="smrt-usage-thresholds__header" data-smrt-part="header">
         <strong>{evaluation.threshold.label ?? evaluation.threshold.metricKey}</strong>
-        <span>{new Intl.NumberFormat(i18n.locale).format(evaluation.usage.quantity)} / {new Intl.NumberFormat(i18n.locale).format(evaluation.threshold.limit)}</span>
+        <span>{new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(evaluation.usage.quantity)} / {new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(evaluation.threshold.limit)}</span>
       </div>
       <Progress
         label={t(B["subscriptions.usage_thresholds.label_usage"], {label: evaluation.threshold.label ?? evaluation.threshold.metricKey})}

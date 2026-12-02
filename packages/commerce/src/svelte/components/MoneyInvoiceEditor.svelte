@@ -95,12 +95,12 @@ function inheritedHint(line: MoneyEditorProps['draft']['lines'][number]) {
   if (!code) return t(B['commerce.money_invoice_editor.no_tax_code']);
   const source =
     line.inheritedTaxCodeSource === 'exempt-customer'
-      ? 'customer is exempt'
+      ? t(B['commerce.money_invoice_editor.tax_source_exempt_customer'])
       : line.inheritedTaxCodeSource === 'customer'
-        ? 'from customer'
+        ? t(B['commerce.money_invoice_editor.tax_source_customer'])
         : line.inheritedTaxCodeSource === 'product'
-          ? 'from product'
-          : 'app default';
+          ? t(B['commerce.money_invoice_editor.tax_source_product'])
+          : t(B['commerce.money_invoice_editor.tax_source_app']);
   return `${code.code} · ${source}`;
 }
 

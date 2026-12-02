@@ -27,7 +27,16 @@ const expenses = [
 ];
 let canEdit = $state(true);
 let correcting = $state(false);
-let message = $state('');
+let rejected = $state(false);
+const message = $derived(
+  rejected
+    ? t(
+        B[
+          'expenses.expense_workflow_preview.example_server_rejection_a_receipt_is_required_by_this_applicatio'
+        ],
+      )
+    : '',
+);
 let values = $state<ExpenseDraftValues>({
   amount: '125.00',
   currency: 'CAD',
@@ -46,11 +55,7 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   values = Object.fromEntries(
     Object.keys(values).map((key) => [key, String(data.get(key) ?? '')]),
   ) as unknown as ExpenseDraftValues;
-  message = t(
-    B[
-      'expenses.expense_workflow_preview.example_server_rejection_a_receipt_is_required_by_this_applicatio'
-    ],
-  );
+  rejected = true;
 }
 </script>
 <div class="smrt-expense-workflow-preview__root" data-smrt-component="ExpenseWorkflowPreview">

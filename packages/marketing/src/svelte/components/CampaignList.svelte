@@ -6,7 +6,7 @@ const i18n = useI18n();
 const { t } = i18n;
 
 import { Badge, Button } from '@happyvertical/smrt-ui/ui';
-import { formatCents, formatDateRange, humanizeKey } from '../format.js';
+import { formatCents, formatDateRange } from '../format.js';
 import type { CampaignSummaryView } from '../types.js';
 import { campaignStatusBadgeVariant } from '../types.js';
 
@@ -46,7 +46,7 @@ let { campaigns = [], selectedCampaignId, locale, onSelect }: Props = $props();
               <span class="smrt-campaign-list__name" data-smrt-part="title">{campaign.name}</span>
               <span class="smrt-campaign-list__secondary" data-smrt-part="meta">{campaign.campaignKey}</span>
               {#if campaign.objective}
-                <span class="smrt-campaign-list__secondary" data-smrt-part="meta">{humanizeKey(campaign.objective)}</span>
+                <span class="smrt-campaign-list__secondary" data-smrt-part="meta">{campaign.objective}</span>
               {/if}
             </td>
             <td>

@@ -1,5 +1,12 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'commerce.money_invoice_editor.tax_source_exempt_customer':
+    'customer is exempt',
+  'commerce.money_invoice_editor.tax_source_customer': 'from customer',
+  'commerce.money_invoice_editor.tax_source_product': 'from product',
+  'commerce.money_invoice_editor.tax_source_app': 'app default',
+  'commerce.pricing_version_preview.decision_outcome':
+    'Preview decision: {intent}. This example does not save or authorize a financial action.',
   'commerce.invoice_actions.edit': 'Edit',
   'commerce.invoice_actions.print': 'Print',
   'commerce.invoice_actions.export': 'Export',

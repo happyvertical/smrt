@@ -10,9 +10,25 @@ import QuoteRevisionComparison from '../components/QuoteRevisionComparison.svelt
 import type { PricingVersionData } from '../pricing-types.js';
 
 let readOnly = $state(false);
-let error = $state('');
+let rejected = $state(false);
+const error = $derived(
+  rejected
+    ? t(
+        B[
+          'commerce.pricing_version_preview.the_source_changed_your_reason_and_request_identity_are_retained_'
+        ],
+      )
+    : '',
+);
 let reason = $state('Retain the revised source scope.');
-let outcome = $state('');
+let outcomeIntent = $state<string | null>(null);
+const outcome = $derived(
+  outcomeIntent === null
+    ? ''
+    : t(B['commerce.pricing_version_preview.decision_outcome'], {
+        intent: outcomeIntent,
+      }),
+);
 const previous: PricingVersionData = $derived({
   id: 'estimate-v1',
   kind: 'customer-estimate',
@@ -43,15 +59,11 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   const data = new FormData(event.currentTarget, event.submitter);
   reason = String(data.get('reason') ?? '');
   if (data.get('intent') === 'simulate-rejection') {
-    error = t(
-      B[
-        'commerce.pricing_version_preview.the_source_changed_your_reason_and_request_identity_are_retained_'
-      ],
-    );
-    outcome = '';
+    rejected = true;
+    outcomeIntent = null;
   } else {
-    error = '';
-    outcome = `Preview decision: ${data.get('intent')}. This example does not save or authorize a financial action.`;
+    rejected = false;
+    outcomeIntent = String(data.get('intent'));
   }
 }
 </script>

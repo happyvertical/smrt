@@ -22,7 +22,7 @@ const visible = $derived(
   <thead><tr><th>{t(B["inventory.stock_levels.location"])}</th><th>{t(B["inventory.stock_levels.sku"])}</th><th>{t(B["inventory.stock_levels.state"])}</th><th>{t(B["inventory.stock_levels.quantity"])}</th><th>{t(B["inventory.stock_levels.reorder_point"])}</th><th>{t(B["inventory.stock_levels.reorder_quantity"])}</th><th>{t(B["inventory.stock_levels.status"])}</th></tr></thead>
   <tbody>
     {#each visible as level}
-      <tr><td>{level.locationId}</td><td>{level.skuId}</td><td>{localizeStatus(level.state, t)}</td><td>{new Intl.NumberFormat(i18n.locale).format(level.qty)}</td><td>{level.reorderPoint == null ? '—' : new Intl.NumberFormat(i18n.locale).format(level.reorderPoint)}</td><td>{level.reorderQuantity == null ? '—' : new Intl.NumberFormat(i18n.locale).format(level.reorderQuantity)}</td><td>{level.state === 'available' && level.reorderPoint != null && level.qty < level.reorderPoint ? t(B["inventory.stock_levels.low_stock"]) : '—'}</td></tr>
+      <tr><td>{level.locationId}</td><td>{level.skuId}</td><td>{localizeStatus(level.state, t)}</td><td>{new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(level.qty)}</td><td>{level.reorderPoint == null ? '—' : new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(level.reorderPoint)}</td><td>{level.reorderQuantity == null ? '—' : new Intl.NumberFormat(i18n.locale, { maximumSignificantDigits: 21 }).format(level.reorderQuantity)}</td><td>{level.state === 'available' && level.reorderPoint != null && level.qty < level.reorderPoint ? t(B["inventory.stock_levels.low_stock"]) : '—'}</td></tr>
     {:else}<tr><td colspan="7">{t(B["inventory.stock_levels.no_stock_levels"])}</td></tr>{/each}
   </tbody>
 </table>

@@ -1,5 +1,12 @@
 /** Exact Spanish defaults; named placeholders match the English catalog. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'commerce.money_invoice_editor.tax_source_exempt_customer': 'cliente exento',
+  'commerce.money_invoice_editor.tax_source_customer': 'del cliente',
+  'commerce.money_invoice_editor.tax_source_product': 'del producto',
+  'commerce.money_invoice_editor.tax_source_app':
+    'valor predeterminado de la aplicación',
+  'commerce.pricing_version_preview.decision_outcome':
+    'Decisión de vista previa: {intent}. Este ejemplo no guarda ni autoriza una acción financiera.',
   'commerce.display.unnamed_customer': 'Cliente sin nombre',
   'commerce.invoice_actions.edit': 'Editar',
   'commerce.invoice_actions.print': 'Imprimir',

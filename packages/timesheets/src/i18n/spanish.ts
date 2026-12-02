@@ -5,6 +5,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'timesheets.time_summary.entries': 'registros',
   'timesheets.time_summary.approved': 'Aprobado',
   'timesheets.defaults.no_time_entries': 'No hay registros de tiempo',
+  'timesheets.status.corrected': 'Corregido',
   'timesheets.status.draft': 'Borrador',
   'timesheets.status.approved': 'Aprobado',
   'timesheets.status.rejected': 'Rechazado',

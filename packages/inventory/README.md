@@ -315,3 +315,8 @@ Stock generated-field labels are cataloged by stable model and field identity,
 including inherited appearances. Custom host labels and stored record values
 retain their original text; localized help preserves the canonical schema
 description as its fallback.
+
+
+### Localization regression checks
+
+Run `pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.
