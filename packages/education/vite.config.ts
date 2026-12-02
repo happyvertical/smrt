@@ -1,2 +1,2 @@
 import { createPackageConfig } from '../../vite.config.base.js';
-export default createPackageConfig('education', { entries: ['ingestion', 'node'] });
+export default createPackageConfig('education', { entries: ['i18n/catalog', 'ingestion', 'node', 'i18n/catalogs'] });
