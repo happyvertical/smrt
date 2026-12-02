@@ -1901,7 +1901,7 @@ export const spanishCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.page.mark_order_2_shipped',
       locale: 'es',
-      template: 'marca el pedido 2 como enviado',
+      template: 'mark order 2 shipped',
     },
     {
       key: 'chat.page.mark_project_ready',
@@ -2199,7 +2199,7 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       key: 'chat.page.starts_with_synthetic_voice_and_playback_events_to_talk_to_the_app_choose_r',
       locale: 'es',
       template:
-        'Comienza con voz sintética y eventos de reproducción. Para hablar con la aplicación, elige Micrófono real antes de iniciar y di «Marca el proyecto como listo». Se requiere compatibilidad del navegador con voz.',
+        'Comienza con voz sintética y eventos de reproducción. Para hablar con la aplicación, elige Micrófono real antes de iniciar y di «mark the project ready». Se requiere compatibilidad del navegador con voz.',
     },
     {
       key: 'chat.page.status',
@@ -2296,7 +2296,7 @@ export const spanishCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.page.try_saying_mark_the_project_ready',
       locale: 'es',
-      template: 'Prueba a decir: marca el proyecto como listo.',
+      template: 'Prueba a decir: mark the project ready.',
     },
     {
       key: 'chat.page.type',
