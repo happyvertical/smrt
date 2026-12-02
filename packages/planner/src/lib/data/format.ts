@@ -117,7 +117,7 @@ export function createNoun(
   noun: string | undefined,
   onlyForm: boolean,
 ): string {
-  return onlyForm && noun?.trim() ? noun.trim() : formLabel.toLowerCase();
+  return onlyForm && noun !== undefined ? noun : formLabel.toLowerCase();
 }
 
 /** "1 record", "8 records". */
@@ -172,6 +172,7 @@ export function enumLabel(
   t: PlannerTranslate = english,
   hasMessage?: (key: string) => boolean,
 ): string {
+  if (field?.enum && !field.enum.includes(value)) return value;
   if (field?.enum?.includes(value)) {
     if (
       field.enumLabels &&

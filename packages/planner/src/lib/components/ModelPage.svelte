@@ -129,7 +129,7 @@ const navCrumb = $derived.by((): Crumb | undefined => {
     cookbookStore.layout?.sections?.[`section:${section.id}`]?.label;
   return {
     section: renamed ?? section.label,
-    label: entry?.label ?? catalogModel.name,
+    label: entry?.label ?? presentModelLabel(catalogModel, i18n),
     sectionId: `section:${section.id}`,
   };
 });

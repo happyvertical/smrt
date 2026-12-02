@@ -367,7 +367,7 @@ async function remove(row: ModelRecord) {
       />
     {:else}
     <form class="smrt-planner-form__root" onsubmit={save} novalidate>
-      <h3>{editing === 'new' ? i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: newNoun }) : editTitle || model.name}</h3>
+      <h3>{editing === 'new' ? i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: newNoun }) : editTitle || presentModelLabel(model, i18n)}</h3>
       {#each fields as field (field.name)}
         {#if totalFields.includes(field)}
           {#if field === totalFields[0]}

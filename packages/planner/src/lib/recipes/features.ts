@@ -1,6 +1,5 @@
 import { exposedModels, getModelByQualifiedName } from '../catalog/index.ts';
 import type { Catalog, CatalogPackage } from '../catalog/types.ts';
-import { humanize } from '../data/format.ts';
 import type { PlannerFieldTranslator } from '../i18n/fields.js';
 import { presentModelDescription, presentModelLabel } from '../i18n/models.js';
 import { presentPackageLabel } from '../i18n/packages.js';
@@ -49,7 +48,8 @@ function describeModel(
   i18n?: PlannerFieldTranslator,
 ): string {
   const description = presentModelDescription(model, i18n)?.trim();
-  if (description) return description.split(/(?<=[.!?])\s/)[0] ?? description;
+  if (description !== undefined)
+    return description.split(/(?<=[.!?])\s/)[0] ?? description;
   const count = model.fields.filter((f) => !f.system).length;
   return `${count} ${count === 1 ? 'field' : 'fields'}`;
 }
@@ -70,7 +70,7 @@ export function featureEntries(
         label: presentModelLabel(model, i18n),
         packageId: pkg.id,
         description: describeModel(model, i18n),
-        described: Boolean(model.description?.trim()),
+        described: model.description != null,
         plumbing: isPlumbing(model),
         fieldNames: model.fields.map((f) => f.name),
         includes: childModels(catalog, model.id).map((c) =>

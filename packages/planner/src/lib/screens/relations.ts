@@ -96,12 +96,17 @@ export function screenRelations(
     const definition = screenDefinition(link.model, presentation);
     const roles = deriveFieldRoles(definition);
     const exclude = [link.fk];
+    const reference = link.model.fields.find((field) => field.name === link.fk);
+    const referenceCaption =
+      presentation && reference
+        ? presentFieldLabel(reference, link.model.id, presentation)
+        : referenceLabel(link.fk);
     return {
       model: link.model.id,
       field: link.fk,
       label:
         (perModel.get(link.model.id) ?? 0) > 1
-          ? `${presentChildCaptions(catalog, link.model, modelId, presentation).title} (${referenceLabel(link.fk).toLowerCase()})`
+          ? `${presentChildCaptions(catalog, link.model, modelId, presentation).title} (${referenceCaption.toLowerCase()})`
           : presentChildCaptions(catalog, link.model, modelId, presentation)
               .title,
       kind,

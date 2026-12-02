@@ -1,8 +1,5 @@
 <script lang="ts">
-import {
-  presentPackageDescription,
-  presentPackageLabel,
-} from '../i18n/packages.js';
+import { presentPackageLabel } from '../i18n/packages.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import type { PlannerDisplayMessage } from '../i18n/stock.js';
 import { M } from '../i18n/strings.js';
@@ -23,7 +20,6 @@ import {
 } from '@happyvertical/smrt-ui/forms';
 import { flip } from 'svelte/animate';
 import { catalog } from '../catalog/index.ts';
-import { humanize } from '../data/format.ts';
 import { plannerCount } from '../i18n/count.js';
 import { motionDuration } from '../motion/tokens.ts';
 import { appHref } from '../planner/app.svelte.ts';

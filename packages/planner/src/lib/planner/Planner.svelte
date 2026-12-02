@@ -1,13 +1,6 @@
 <script lang="ts">
-import {
-  modelDescriptionMessageKey,
-  modelLabelMessageKey,
-} from '@happyvertical/smrt-core/ui-metadata';
 import { presentModelLabel } from '../i18n/models.js';
-import {
-  presentPackageDescription,
-  presentPackageLabel,
-} from '../i18n/packages.js';
+import { presentPackageLabel } from '../i18n/packages.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -163,10 +156,8 @@ const shellCatalog: ComponentProps<typeof CookbookApp>['catalog'] = $derived({
     pkg.models.map((model) => ({
       id: model.id,
       name: model.name,
-      labelKey: modelLabelMessageKey(model.id),
-      ...(model.description
-        ? { descriptionKey: modelDescriptionMessageKey(model.id) }
-        : {}),
+      labelKey: model.labelKey,
+      ...(model.description ? { descriptionKey: model.descriptionKey } : {}),
       packageId: pkg.id,
       description: model.description,
       exposed: model.exposed,

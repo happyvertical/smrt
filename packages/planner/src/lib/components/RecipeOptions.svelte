@@ -1,14 +1,10 @@
 <script lang="ts">
-import {
-  presentPackageDescription,
-  presentPackageLabel,
-} from '../i18n/packages.js';
+import { presentPackageLabel } from '../i18n/packages.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
 const i18n = usePlannerI18n();
 
-import { humanize } from '../data/format.ts';
 import { appHref } from '../planner/app.svelte.ts';
 import {
   getRecipe,

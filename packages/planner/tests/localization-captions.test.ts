@@ -24,7 +24,7 @@ import {
   presentPackageLabel,
 } from '../src/lib/i18n/packages.ts';
 import { overviewModelChoices } from '../src/lib/overviews/models.ts';
-import { featureEntries } from '../src/lib/recipes/features.ts';
+import { featureEntries, featureSummary } from '../src/lib/recipes/features.ts';
 import { recipeModels, recipes } from '../src/lib/recipes/index.ts';
 import { childLinks, childModels } from '../src/lib/recipes/plumbing.ts';
 import { screenRelations } from '../src/lib/screens/relations.ts';
@@ -93,6 +93,17 @@ describe('qualified Planner caption projection', () => {
     expect(presentModelDescription({ ...invoice, description: '' }, es)).toBe(
       '',
     );
+    const customCatalog = {
+      ...catalog,
+      packages: [
+        {
+          ...catalog.packages.find((pkg) => pkg.id === 'commerce')!,
+          models: [{ ...invoice, description: '', descriptionKey: undefined }],
+        },
+      ],
+    };
+    const empty = featureEntries(customCatalog, [], es)[0];
+    expect(featureSummary(empty, es.t, es.locale, es.hasMessage)).toBe('');
     expect(JSON.stringify(frozen)).toBe(original);
   });
   it('covers actual generated models and both child branches without inflecting translated nouns', () => {
@@ -154,6 +165,25 @@ describe('qualified Planner caption projection', () => {
         .every((r) => r.label === 'Líneas'),
     ).toBe(true);
     expect(JSON.stringify(catalog)).toBe(before);
+  });
+  it('keeps the named stock English display corrections separate from raw identities', () => {
+    expect(
+      captionEnglishMessages['events.models.EventSeries.plural_label'],
+    ).toBe('Event series');
+    expect(captionEnglishMessages['social.models.OAuthState.label']).toBe(
+      'OAuth state',
+    );
+    expect(
+      captionEnglishMessages['social.models.OAuthState.plural_label'],
+    ).toBe('OAuth states');
+    expect(
+      getModelByQualifiedName('@happyvertical/smrt-events:EventSeries')?.model
+        .name,
+    ).toBe('EventSeries');
+    expect(
+      getModelByQualifiedName('@happyvertical/smrt-social:OAuthState')?.model
+        .name,
+    ).toBe('OAuthState');
   });
   it('projects all41package headings and descriptions by original npm identity', () => {
     expect(catalog.packages).toHaveLength(41);

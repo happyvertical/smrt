@@ -151,6 +151,17 @@ describe('enum values (stand-in for smrt#3598)', () => {
   });
 
   it('label options without changing the stored value', () => {
+    const customEnum = {
+      name: 'status',
+      type: 'text',
+      required: false,
+      enum: ['qc_hold', 'dtc'],
+    };
+    expect(enumLabel('future_state', customEnum)).toBe('future_state');
+    expect(enumLabel('xyz', customEnum)).toBe('xyz');
+    expect(enumLabel('', customEnum)).toBe('');
+    expect(enumLabel('qc_hold', customEnum)).toBe('Qc hold');
+    expect(enumLabel('dtc', customEnum)).toBe('DTC');
     expect(enumLabel('draft')).toBe('Draft');
     expect(enumLabel('qc_hold')).toBe('Qc hold');
     expect(enumLabel('dtc')).toBe('DTC');

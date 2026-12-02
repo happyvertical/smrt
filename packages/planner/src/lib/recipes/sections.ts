@@ -1,5 +1,4 @@
 import type { CatalogModel } from '../catalog/types.ts';
-import type { PlannerFieldTranslator } from '../i18n/fields.js';
 import { presentModelDescription, presentModelLabel } from '../i18n/models.js';
 import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { Recipe, RecipeNavSection } from './types.ts';
