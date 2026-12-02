@@ -11,6 +11,7 @@ import type {
 import type { IntakeReviewHost, ItemReviewView } from '../../review-dto.js';
 import { argumentFields } from '../argument-fields.js';
 import { M, messageKey } from '../i18n.js';
+import { proposalCatalogPresentation } from '../proposal-presentation.js';
 import {
   argumentsObject,
   draftArguments,
@@ -62,7 +63,11 @@ let {
   ondirty,
   onoutcome,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+function presented(entry: ProposalCatalogEntry) {
+  return proposalCatalogPresentation(entry, i18n);
+}
 let view = $state<ItemReviewView>(),
   pending = $state(false),
   error = $state(false),
@@ -443,20 +448,28 @@ async function run(operation: () => Promise<unknown>, outcome?: ReviewOutcome) {
 function handlerLabel(id: string | undefined, version: string | undefined) {
   if (!id) return undefined;
   const catalog = view?.catalog ?? [];
-  return (
-    catalog.find((entry) => entry.id === id && entry.version === version)
-      ?.label ?? catalog.find((entry) => entry.id === id && entry.label)?.label
-  );
+  const entry =
+    catalog.find((entry) => entry.id === id && entry.version === version) ??
+    catalog.find((entry) => entry.id === id && entry.label);
+  return entry ? presented(entry).label : undefined;
 }
 /** The offered handler, else the reviewer catalog's entry: the argument fields' schema. */
 function schemaFor(id: string | undefined, version: string | undefined) {
   if (!id || !version) return undefined;
-  return (
-    view?.generation?.offered.find(
-      (entry) => entry.handler.id === id && entry.handler.version === version,
-    )?.handler ??
-    view?.catalog?.find((entry) => entry.id === id && entry.version === version)
+  const offered = view?.generation?.offered.find(
+    (entry) => entry.handler.id === id && entry.handler.version === version,
+  )?.handler;
+  const reviewer = view?.catalog?.find(
+    (entry) => entry.id === id && entry.version === version,
   );
+  return offered
+    ? {
+        ...offered,
+        labelKey: reviewer?.labelKey,
+        descriptionKey: reviewer?.descriptionKey,
+        candidateLabelKey: reviewer?.candidateLabelKey,
+      }
+    : reviewer;
 }
 function offeredCandidates(
   id: string | undefined,
@@ -930,9 +943,9 @@ onMount(() => {
 {:else}
 {#if host.startAction && view.catalog?.some((entry) => entry.kind === 'operation')}
 <fieldset class="smrt-review-view__start" data-smrt-part="submit"><legend>{t(M['ingestion.startAs'])}</legend>
-<Select aria-label={t(M['ingestion.startHandler'])} bind:value={startHandler} onchange={draftStart} disabled={pending}><option value="">{t(M['ingestion.startHandler'])}</option>{#each view.catalog as entry (`${entry.id}@${entry.version}`)}{#if entry.kind === 'operation'}<option value={`${entry.id}@${entry.version}`}>{entry.label ?? entry.id}</option>{/if}{/each}</Select>
+<Select aria-label={t(M['ingestion.startHandler'])} bind:value={startHandler} onchange={draftStart} disabled={pending}><option value="">{t(M['ingestion.startHandler'])}</option>{#each view.catalog as entry (`${entry.id}@${entry.version}`)}{#if entry.kind === 'operation'}<option value={`${entry.id}@${entry.version}`}>{presented(entry).label ?? entry.id}</option>{/if}{/each}</Select>
 {#if startEntry}
-<p>{startEntry.description}</p>
+<p>{presented(startEntry).description}</p>
 <ArgumentFields bind:value={startArgs} label={t(M['ingestion.startArgs'])} catalog={startEntry} candidates={offeredCandidates(startEntry.id, startEntry.version)} evidence={evidenceOptions} {host} {itemId} {deny} />
 {#if startMissing.length}<h4>{t(M['ingestion.missing'])}</h4><ul>{#each startMissing as missing}<li>{missing}</li>{/each}</ul>{/if}
 <Input aria-label={t(M['ingestion.reason'])} bind:value={startReason} />

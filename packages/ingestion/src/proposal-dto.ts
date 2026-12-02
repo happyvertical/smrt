@@ -48,6 +48,11 @@ export interface ProposalCatalogEntry {
    * handler declares one. Never part of generation input or digests.
    */
   label?: string;
+  /** Reviewer-only presentation keys; excluded from generation input and digests. */
+  labelKey?: string;
+  descriptionKey?: string;
+  /** Static code-owned caption for this handler's candidates, reviewer projection only. */
+  candidateLabelKey?: string;
   kind: 'operation' | 'plan';
   /** A plan has no invented aggregate classification; its ordered definition is pinned. */
   capability: CapabilityDeclaration | null;
