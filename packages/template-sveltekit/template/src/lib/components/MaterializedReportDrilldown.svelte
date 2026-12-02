@@ -4,7 +4,7 @@
   import { DataTable, type DataTableColumn } from '@happyvertical/smrt-ui/data';
   import { Alert } from '@happyvertical/smrt-ui/feedback';
   import { Badge, Card } from '@happyvertical/smrt-ui/ui';
-  import { parseMaterializedReportDrilldown } from '$lib/materialized-report-drilldown';
+  import { parseMaterializedReportDrilldown } from '#lib/materialized-report-drilldown.js';
 
   interface ContributorRow {
     id: string;

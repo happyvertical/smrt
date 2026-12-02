@@ -23,9 +23,9 @@
  * can apply.
  */
 
-import { applyOwnBatch } from '$lib/server/approvals';
-import { guarded, json, ownerOf, readJson } from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+import { applyOwnBatch } from '#lib/server/approvals.js';
+import { guarded, json, ownerOf, readJson } from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

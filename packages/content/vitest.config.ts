@@ -17,7 +17,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: '$lib',
+        find: '#lib',
         replacement: resolve(__dirname, 'src/lib'),
       },
       ...viteWorkspaceAliases,

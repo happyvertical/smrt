@@ -286,12 +286,15 @@ export async function emitTransports(
               path: join(harness, 'kit.ts'),
             }));
             pluginBuild.onResolve(
-              { filter: /^\$lib\/server\/smrt-register$/ },
+              { filter: /^#lib\/server\/smrt-register\.js$/ },
               () => ({ path: join(harness, 'register.ts') }),
             );
-            pluginBuild.onResolve({ filter: /^\$lib\/server\/smrt$/ }, () => ({
-              path: join(harness, 'smrt.ts'),
-            }));
+            pluginBuild.onResolve(
+              { filter: /^#lib\/server\/smrt\.js$/ },
+              () => ({
+                path: join(harness, 'smrt.ts'),
+              }),
+            );
             for (const specifier of Object.keys(aliases)) {
               pluginBuild.onResolve(
                 {

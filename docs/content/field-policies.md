@@ -267,7 +267,7 @@ fails closed with an accessible error when a definition or policy is missing.
     ObjectFormSourceRegistry,
   } from '@happyvertical/smrt-fields/svelte';
 
-  import { collectionDefinitions, fieldPoliciesClient } from '$lib/generated';
+  import { collectionDefinitions, fieldPoliciesClient } from '#lib/generated.js';
 
   const source = new ObjectFormSourceRegistry(fieldPoliciesClient);
   for (const definition of Object.values(collectionDefinitions)) {

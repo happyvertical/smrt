@@ -177,9 +177,9 @@ function expectGetCollectionCall(
  */
 function expectCollectionAccessImports(
   content: string,
-  configImport = '$lib/server/smrt',
+  configImport = '#lib/server/smrt.js',
 ): void {
-  const registerImport = `import '${configImport.replace(/[^/]+$/, 'smrt-register')}';`;
+  const registerImport = `import '${configImport.replace(/[^/]+$/, configImport.startsWith('#lib/') ? 'smrt-register.js' : 'smrt-register')}';`;
   const appImport = `import * as smrtApplication from '${configImport}';`;
   expect(content).toContain(registerImport);
   expect(content).toContain(
@@ -1059,12 +1059,12 @@ describe('SvelteKit Route Generator', () => {
       expect(generatedRouteImports).toEqual(
         expect.arrayContaining([
           expect.stringContaining(
-            "import * as smrtApplication from '$lib/config/smrt-config';",
+            "import * as smrtApplication from '#lib/config/smrt-config.js';",
           ),
         ]),
       );
       expect(generatedRouteImports.join('\n')).not.toContain(
-        "from '$lib/server/smrt'",
+        "from '#lib/server/smrt.js'",
       );
     });
 
@@ -1596,7 +1596,7 @@ describe('SvelteKit Route Generator', () => {
       // Should use a concrete model type while keeping runtime lookup by name.
       expectGetCollectionCall(content, 'Product', 'Product');
       expect(content).toContain(
-        "import type { Product } from '$lib/objects/Product';",
+        "import type { Product } from '#lib/objects/Product.js';",
       );
 
       // Should include GET handler
@@ -1681,7 +1681,7 @@ describe('SvelteKit Route Generator', () => {
       // Should use a concrete model type while keeping runtime lookup by name.
       expectGetCollectionCall(analyzeContent, 'Document', 'Document');
       expect(analyzeContent).toContain(
-        "import type { Document } from '$lib/objects/Document';",
+        "import type { Document } from '#lib/objects/Document.js';",
       );
 
       expect(analyzeContent).toContain('export const POST: RequestHandler');
@@ -1795,7 +1795,7 @@ describe('SvelteKit Route Generator', () => {
       expect(content).toContain(
         "import { ObjectRegistry } from '@happyvertical/smrt-core'",
       );
-      expect(content).toContain("import '$lib/server/smrt';");
+      expect(content).toContain("import '#lib/server/smrt.js';");
       expect(content).toContain('export const GET: RequestHandler');
       expect(content).toContain(
         "const optionsMarker = searchParams.get('__smrt_options');",
@@ -2342,7 +2342,7 @@ describe('SvelteKit Route Generator', () => {
       );
     });
 
-    it('should use $lib path for local objects even when packageName is set', async () => {
+    it('should use #lib path for local objects even when packageName is set', async () => {
       const manifest: SmartObjectManifest = {
         version: '1',
         timestamp: 0,
@@ -2379,7 +2379,7 @@ describe('SvelteKit Route Generator', () => {
         objectsDir: 'src/lib/models',
       });
 
-      // Action route should use $lib path, NOT the packageName
+      // Action route should use #lib path, NOT the packageName
       const actionRoute = vi
         .mocked(writeFileSync)
         .mock.calls.find((call) =>
@@ -2394,7 +2394,7 @@ describe('SvelteKit Route Generator', () => {
       // Routes import the local type, not the package name, while retaining
       // the package-qualified runtime registry key.
       expect(content).toContain(
-        "import type { Invitation } from '$lib/models/Invitation';",
+        "import type { Invitation } from '#lib/models/Invitation.js';",
       );
       expect(content).not.toContain("from '@myapp/dashboard'");
 
@@ -2512,7 +2512,7 @@ describe('SvelteKit Route Generator', () => {
       // Routes should import the simple model type without putting the
       // qualified registry key inside the import braces.
       expect(content).toContain(
-        "import type { Invitation } from '$lib/objects/Invitation';",
+        "import type { Invitation } from '#lib/objects/Invitation.js';",
       );
       expect(content).not.toContain('import type { @blindmanpress');
 
@@ -3552,7 +3552,7 @@ describe('SvelteKit Route Generator', () => {
                 include: ['list', 'get', 'create', 'update'],
                 serializers: {
                   item: {
-                    importPath: '$lib/server/content-api-serializers',
+                    importPath: '#lib/server/content-api-serializers.js',
                     exportName: 'serializeContent',
                   },
                 },
@@ -3577,7 +3577,7 @@ describe('SvelteKit Route Generator', () => {
       const collectionContent = collectionRoute?.[1] as string;
 
       expect(collectionContent).toContain(
-        "import { serializeContent as serializeItemResponse } from '$lib/server/content-api-serializers';",
+        "import { serializeContent as serializeItemResponse } from '#lib/server/content-api-serializers.js';",
       );
       expect(collectionContent).toContain('await serializeItemResponse(item)');
       expect(collectionContent).toContain('applyReadPermissionRedaction(');
@@ -3630,7 +3630,7 @@ describe('SvelteKit Route Generator', () => {
       const itemContent = itemRoute?.[1] as string;
 
       expect(itemContent).toContain(
-        "import { serializeContent as serializeItemResponse } from '$lib/server/content-api-serializers';",
+        "import { serializeContent as serializeItemResponse } from '#lib/server/content-api-serializers.js';",
       );
       expect(itemContent).toContain(
         'const serializedItem = await serializeItemResponse(item);',
@@ -3657,11 +3657,11 @@ describe('SvelteKit Route Generator', () => {
                 include: ['list', 'get'],
                 serializers: {
                   item: {
-                    importPath: '$lib/server/content-api-serializers',
+                    importPath: '#lib/server/content-api-serializers.js',
                     exportName: 'serializeContent',
                   },
                   listItem: {
-                    importPath: '$lib/server/content-api-serializers',
+                    importPath: '#lib/server/content-api-serializers.js',
                     exportName: 'serializeContentListItem',
                   },
                 },
@@ -3686,10 +3686,10 @@ describe('SvelteKit Route Generator', () => {
       const collectionContent = collectionRoute?.[1] as string;
 
       expect(collectionContent).toContain(
-        "import { serializeContent as serializeItemResponse } from '$lib/server/content-api-serializers';",
+        "import { serializeContent as serializeItemResponse } from '#lib/server/content-api-serializers.js';",
       );
       expect(collectionContent).toContain(
-        "import { serializeContentListItem as serializeListItemResponse } from '$lib/server/content-api-serializers';",
+        "import { serializeContentListItem as serializeListItemResponse } from '#lib/server/content-api-serializers.js';",
       );
       expect(collectionContent).toContain(
         'await serializeListItemResponse(item)',
@@ -4888,7 +4888,7 @@ describe('SvelteKit Route Generator', () => {
         "import { createResourceListHandler } from '@happyvertical/smrt-users/sveltekit';",
       );
       expect(String(resourcesWrite?.[1])).toContain(
-        "import '$lib/server/smrt';",
+        "import '#lib/server/smrt.js';",
       );
     });
 

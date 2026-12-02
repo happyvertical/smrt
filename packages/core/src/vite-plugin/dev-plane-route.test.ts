@@ -71,12 +71,12 @@ describe('generateDevPlaneRoute (#2782)', () => {
     ];
     expect(path).toBe('/consumer/src/routes/api/_dev/[...tool]/+server.ts');
     expect(content.startsWith(AUTO_GENERATED_ROUTE_HEADER)).toBe(true);
-    expect(content).toContain("import { dev } from '$app/environment'");
+    expect(content).toContain("import { dev } from '$app/env'");
     expect(content).toContain("from '@happyvertical/smrt-dev-mcp/dev-plane'");
-    expect(content).toContain("from '$lib/server/smrt'");
+    expect(content).toContain("from '#lib/server/smrt.js'");
     // #3416: the app's config module is resolved through the runtime
     // accessor, after the generated registration.
-    expect(content).toContain("import '$lib/server/smrt-register';");
+    expect(content).toContain("import '#lib/server/smrt-register.js';");
     expect(content).toContain(
       'const { getSmrtConfig } = createGeneratedCollectionAccess(',
     );
@@ -97,6 +97,6 @@ describe('generateDevPlaneRoute (#2782)', () => {
       string,
       string,
     ];
-    expect(content).toContain("from '$lib/server/infra/smrt-config'");
+    expect(content).toContain("from '#lib/server/infra/smrt-config.js'");
   });
 });

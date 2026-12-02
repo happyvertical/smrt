@@ -11,9 +11,9 @@
  * open). `target=draft` with no draft open is 404.
  */
 
-import { pendingApprovalCount } from '$lib/server/approvals';
-import { describeCopy } from '$lib/server/drafts';
-import { guarded, json, ownerOf } from '$lib/server/http';
+import { pendingApprovalCount } from '#lib/server/approvals.js';
+import { describeCopy } from '#lib/server/drafts.js';
+import { guarded, json, ownerOf } from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {

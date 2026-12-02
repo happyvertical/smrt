@@ -15,9 +15,15 @@ import {
   setAccess,
   setAllowedOrigins,
   setGuestAccess,
-} from '$lib/server/access-settings';
-import { guarded, HttpError, json, ownerOf, readJson } from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+} from '#lib/server/access-settings.js';
+import {
+  guarded,
+  HttpError,
+  json,
+  ownerOf,
+  readJson,
+} from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {

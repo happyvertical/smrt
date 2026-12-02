@@ -33,16 +33,13 @@ describe('consumer SvelteKit clean virtual declarations (#2854)', () => {
         name: '@test/consumer-clean-types',
         private: true,
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
       }),
-    );
-    writeFileSync(
-      join(projectRoot, 'svelte.config.js'),
-      'export default {};\n',
     );
     writeFileSync(
       join(projectRoot, 'tsconfig.json'),
       JSON.stringify({
-        extends: './.svelte-kit/tsconfig.json',
+        extends: '$app/tsconfig',
         compilerOptions: { skipLibCheck: true },
       }),
     );

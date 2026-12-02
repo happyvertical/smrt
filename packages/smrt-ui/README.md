@@ -314,7 +314,7 @@ with a phone agenda:
   year={data.year}
   month={data.month}
   timeZone="America/Edmonton"
-  onNavigate={({ year, month }) => goto(`?y=${year}&m=${month}`, { keepFocus: true })}
+  onNavigate={({ year, month }) => goto(`?y=${year}&m=${month}`, { reset: false })}
 />
 ```
 

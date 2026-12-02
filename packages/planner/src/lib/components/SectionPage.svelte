@@ -44,7 +44,7 @@ const newNoun = (entry: ShellSectionMenuEntry) => {
 };
 
 function startNew(entry: ShellSectionMenuEntry) {
-  requestCreate(new URL(entry.href, page.url).pathname);
+  requestCreate(new URL(entry.href, page.url.href).pathname);
 }
 </script>
 

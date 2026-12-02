@@ -1,7 +1,7 @@
-import { loadError, ownerOf } from '$lib/server/http';
-import { DEPENDS } from '$lib/ui/events';
-import { load as loadApi, needOwner } from '$lib/ui/load';
-import type { ApprovalView } from '$lib/ui/types';
+import { loadError, ownerOf } from '#lib/server/http.js';
+import { DEPENDS } from '#lib/ui/events.js';
+import { load as loadApi, needOwner } from '#lib/ui/load.js';
+import type { ApprovalView } from '#lib/ui/types.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

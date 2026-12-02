@@ -1,15 +1,14 @@
 import adapter from '@sveltejs/adapter-node';
+import type { Config } from '@sveltejs/kit/vite';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { IMPORT_MAX_BYTES } from './src/lib/import-limits.ts';
+import { IMPORT_MAX_BYTES } from '../src/lib/import-limits.ts';
 
 const nodeAdapter = adapter();
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
-/** @type {import('@sveltejs/kit').Config} */
-export default {
-  preprocess: vitePreprocess(),
-  kit: {
+
+
+export const shellKitConfig: Pick<Config, 'adapter'> = {
     adapter: {
       ...nodeAdapter,
       async adapt(builder) {
@@ -34,13 +33,11 @@ export default {
         ]) {
           // Beside this config, whatever the build's working directory is.
           const text = await readFile(
-            fileURLToPath(new URL(`./${from}`, import.meta.url)),
+            fileURLToPath(new URL(`../${from}`, import.meta.url)),
             'utf8',
           );
           await writeFile(to, text.replaceAll('__IMPORT_MAX_BYTES__', limit));
         }
       },
     },
-    alias: { $lib: 'src/lib' },
-  },
 };

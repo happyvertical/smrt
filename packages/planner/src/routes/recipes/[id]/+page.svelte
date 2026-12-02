@@ -1,8 +1,8 @@
 <script lang="ts">
-import RecipeOptions from '$lib/components/RecipeOptions.svelte';
-import SectionIcons from '$lib/components/SectionIcons.svelte';
-import { appHref } from '$lib/planner/app.svelte.ts';
-import { getSection } from '$lib/recipes/index.ts';
+import RecipeOptions from '#lib/components/RecipeOptions.svelte';
+import SectionIcons from '#lib/components/SectionIcons.svelte';
+import { appHref } from '#lib/planner/app.svelte.ts';
+import { getSection } from '#lib/recipes/index.ts';
 import type { PageProps } from './$types';
 
 // `id` is the section id: a recipe id, or the group id of several recipes.

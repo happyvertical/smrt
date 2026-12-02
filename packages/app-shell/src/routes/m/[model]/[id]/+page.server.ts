@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { callerOf, loadError } from '$lib/server/http';
-import { DEPENDS } from '$lib/ui/events';
+import { callerOf, loadError } from '#lib/server/http.js';
+import { DEPENDS } from '#lib/ui/events.js';
 import {
   load as loadApi,
   loadRecords,
@@ -8,15 +8,15 @@ import {
   loadRelated,
   needModel,
   needOwner,
-} from '$lib/ui/load';
+} from '#lib/ui/load.js';
 import {
   columnReferenceModels,
   type RelatedData,
   relatedColumns,
   reverseRelations,
   TAB_ROWS,
-} from '$lib/ui/related';
-import type { RecordRow } from '$lib/ui/types';
+} from '#lib/ui/related.js';
+import type { RecordRow } from '#lib/ui/types.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

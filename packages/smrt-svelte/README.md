@@ -458,7 +458,7 @@ utterance. English-only models (`*.en`, Moonshine) ignore a requested language.
 
 ```svelte
 <script lang="ts">
-  import { manifest } from '$lib/smrt-manifest';
+  import { manifest } from '#lib/smrt-manifest.js';
   import {
     AdminShell,
     TenantNav,
@@ -894,3 +894,10 @@ icon rail. Groups start open, preserve nested links and active-route markers,
 and inherit the navigation density. Supply `aria-label="Shop navigation"` for
 an instance-specific landmark name; omission uses the localized default.
 `ShellNavGroup` is exported from `@happyvertical/smrt-svelte/workspace`.
+
+### Settings route matching
+
+`@happyvertical/smrt-svelte/app/settings-sections` exposes the built-in settings
+section list, type and predicate without loading Svelte components. Use this
+Node-safe entry from a Kit 3 `src/params.ts` matcher table. A `defineParams`
+function must return the accepted string or `undefined` to reject it.

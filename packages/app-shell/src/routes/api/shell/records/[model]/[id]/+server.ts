@@ -13,9 +13,9 @@
  *          answers 200 { deleted: id }.
  */
 
-import { isPending, requestRecordDelete } from '$lib/server/builder';
-import { guestPreflight, runGuestRead } from '$lib/server/guest-access';
-import { hostFor } from '$lib/server/host';
+import { isPending, requestRecordDelete } from '#lib/server/builder.js';
+import { guestPreflight, runGuestRead } from '#lib/server/guest-access.js';
+import { hostFor } from '#lib/server/host.js';
 import {
   callerOf,
   guarded,
@@ -24,7 +24,7 @@ import {
   ownerOf,
   principalOfCaller,
   readJson,
-} from '$lib/server/http';
+} from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 export const OPTIONS: RequestHandler = (event) => guestPreflight(event);

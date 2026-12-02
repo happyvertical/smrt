@@ -1,6 +1,6 @@
 import { createOwnerLinkHandler } from '@happyvertical/smrt-app-runtime/sveltekit';
 
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 /**
  * The route the desktop wrapper opens its window on (`ownerClaimRoute`):

@@ -45,8 +45,8 @@ normally and carry no reference directive, so they obey `paths`.
 
 1. Build the packages you link (`pnpm --filter @happyvertical/smrt-ui... build`,
    or `build:watch` in the package while you work).
-2. In the consumer's TypeScript config (for SvelteKit, `kit.typescript.config`
-   in `svelte.config.js`), map each linked specifier to the checkout's
+2. In the consumer's `tsconfig.json` `compilerOptions.paths` (extend
+   `$app/tsconfig` for Kit 3), map each linked specifier to the checkout's
    `exports[subpath].types` file, and map `svelte` / `svelte/*` to the app's
    own copy:
 

@@ -188,7 +188,10 @@ describe('SvelteKit generated routes: conditional GET (#1757)', () => {
     // serialized fields. Such routes must stay on the v1 body-hash ETag.
     const { collectionRoute, itemRoute } = await generateAndRead({
       serializers: {
-        item: { exportName: 'serializeThing', importPath: '$lib/serializers' },
+        item: {
+          exportName: 'serializeThing',
+          importPath: '#lib/serializers.js',
+        },
       },
     });
 

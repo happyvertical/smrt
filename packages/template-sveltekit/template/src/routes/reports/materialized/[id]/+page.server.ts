@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { assertMaterializedReportRead, findMaterializedReportHost } from '@happyvertical/smrt-reports';
-import { materializedReportHosts } from '$lib/server/materialized-reports';
+import { materializedReportHosts } from '#lib/server/materialized-reports.js';
 import type { PageServerLoad } from './$types';
 
 function pageValue(value: string | null, fallback: number, maximum: number): number {

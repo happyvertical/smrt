@@ -22,10 +22,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /**
  * Paths inside `template/` that are not part of the scaffold output. These
  * exist only to support test-time tooling at the monorepo level (e.g. the
- * vendored `.svelte-kit/tsconfig.json` stub that lets the template's own
+ * temporary `node_modules/$app/tsconfig.json` stub that lets the template's own
  * tests typecheck without first running `svelte-kit sync`).
  */
-const COPY_SKIP = new Set(['.svelte-kit', '__tests__', 'test', 'tests']);
+const COPY_SKIP = new Set(['.svelte-kit', 'node_modules', '__tests__', 'test', 'tests']);
 
 function pathEntryExists(path) {
   try {
@@ -139,7 +139,7 @@ export const templateInfo = {
   name: 'sveltekit',
   description: 'Profile-aware installable SvelteKit project with s-m-r-t integration',
   features: [
-    'SvelteKit 2.x with Svelte 5',
+    'SvelteKit 3.x with Svelte 5',
     'Auto-generated REST API routes',
     's-m-r-t CLI integration',
     'TypeScript support',

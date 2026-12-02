@@ -1,6 +1,6 @@
-import type { AccessSettingsState } from '$lib/server/access-settings';
-import { loadError, ownerOf } from '$lib/server/http';
-import { api } from '$lib/ui/api';
+import type { AccessSettingsState } from '#lib/server/access-settings.js';
+import { loadError, ownerOf } from '#lib/server/http.js';
+import { api } from '#lib/ui/api.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

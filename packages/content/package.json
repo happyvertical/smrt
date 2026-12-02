@@ -49,7 +49,7 @@
   },
   "scripts": {
     "build": "node ../../scripts/run-with-env.mjs SMRT_PACKAGE_BUILD=1 -- npm run build:package",
-    "build:package": "svelte-kit sync && vite build --mode library && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist/svelte",
+    "build:package": "vite build --mode library && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist/svelte",
     "build:watch": "vite build --mode library --watch",
     "clean": "rm -rf dist",
     "dev": "vite dev",
@@ -93,7 +93,7 @@
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {
@@ -105,8 +105,8 @@
     "@happyvertical/smrt-playground": "workspace:*",
     "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@sveltejs/kit": "2.69.1",
-    "@sveltejs/package": "^2.5.8",
+    "@sveltejs/kit": "3.4.1",
+    "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "@types/sanitize-html": "^2.16.2",
@@ -134,5 +134,8 @@
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/content"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

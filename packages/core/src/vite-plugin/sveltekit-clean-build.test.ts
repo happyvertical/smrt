@@ -36,16 +36,13 @@ describe('SvelteKit clean build route generation (#2313)', () => {
         name: '@fixture/smrt-clean-build-fixture',
         private: true,
         type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
         dependencies: { '@happyvertical/smrt-core': '*' },
       }),
     );
     writeFileSync(
-      join(projectRoot, 'svelte.config.js'),
-      'export default {};\n',
-    );
-    writeFileSync(
       join(projectRoot, 'tsconfig.json'),
-      JSON.stringify({ extends: './.svelte-kit/tsconfig.json' }),
+      JSON.stringify({ extends: '$app/tsconfig' }),
     );
     writeFileSync(
       join(projectRoot, 'src/app.html'),

@@ -66,7 +66,7 @@ import type {
   SessionLocals,
 } from '@happyvertical/smrt-users/sveltekit';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
-import type { Handle, ServerInit } from '@sveltejs/kit';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import {
   resolveApplicationId,
   runtimeConfigurationFingerprint,
@@ -1869,7 +1869,7 @@ export function composeHandles(...handles: readonly Handle[]): Handle {
       if (!next) return resolve(current, resolveOptions);
       return next({
         event: current,
-        resolve: (nextEvent, nextOptions) =>
+        resolve: async (nextEvent, nextOptions) =>
           run(index + 1, nextEvent, nextOptions ?? resolveOptions),
       });
     };

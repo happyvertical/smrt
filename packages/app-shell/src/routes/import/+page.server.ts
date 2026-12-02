@@ -1,7 +1,7 @@
-import { loadError, ownerOf } from '$lib/server/http';
-import { api } from '$lib/ui/api';
-import type { ImportState } from '$lib/ui/import';
-import { needOwner } from '$lib/ui/load';
+import { loadError, ownerOf } from '#lib/server/http.js';
+import { api } from '#lib/ui/api.js';
+import type { ImportState } from '#lib/ui/import.js';
+import { needOwner } from '#lib/ui/load.js';
 import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async (event) => {
   await ownerOf(event).catch(loadError);

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The runtime stand-in records every property a route reads from it. In the
 // cloud profile the owner link and setup page must read none at request time.
 const touched = vi.hoisted(() => [] as string[]);
-vi.mock('$lib/server/smrt', () => ({
+vi.mock('#lib/server/smrt.js', () => ({
   runtime: new Proxy(
     {},
     {

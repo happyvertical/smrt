@@ -1,7 +1,7 @@
 import { createOwnerSetupPage } from '@happyvertical/smrt-app-runtime/sveltekit';
 
-import { bootstrapCommerceTenant } from '$lib/server/commerce';
-import { runtime } from '$lib/server/smrt';
+import { bootstrapCommerceTenant } from '#lib/server/commerce.js';
+import { runtime } from '#lib/server/smrt.js';
 
 /**
  * Local-profile, loopback-only, single-use owner bootstrap. The runtime

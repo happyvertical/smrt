@@ -1,9 +1,8 @@
 <script lang="ts">
-import { goto, invalidate } from '$app/navigation';
-import { can } from '$lib/ui/access';
-import { ApiError, isPendingApproval, records } from '$lib/ui/api';
-import { cellText, indexReferences } from '$lib/ui/columns';
-import { DEPENDS } from '$lib/ui/events';
+import { can } from '#lib/ui/access.js';
+import { ApiError, isPendingApproval, records } from '#lib/ui/api.js';
+import { cellText, indexReferences } from '#lib/ui/columns.js';
+import { DEPENDS } from '#lib/ui/events.js';
 import {
   changedFields,
   type FormValues,
@@ -14,10 +13,11 @@ import {
   serializeForm,
   singularLabel,
   stripFieldPrefix,
-} from '$lib/ui/fields';
-import { formulaWords } from '$lib/ui/formula';
-import { modelHref } from '$lib/ui/menu';
-import type { Description, PendingApproval, RecordRow } from '$lib/ui/types';
+} from '#lib/ui/fields.js';
+import { formulaWords } from '#lib/ui/formula.js';
+import { modelHref } from '#lib/ui/menu.js';
+import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
+import { goto, invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import FieldInput from './FieldInput.svelte';
 import MethodRunner from './MethodRunner.svelte';

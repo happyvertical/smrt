@@ -4,7 +4,7 @@
     ShellSettingsPage,
     type ShellSettingsSection,
   } from '@happyvertical/smrt-svelte/app';
-  import { signOut } from '$lib/sign-out';
+  import { signOut } from '#lib/sign-out.js';
 </script>
 
 <svelte:head>

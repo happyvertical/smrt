@@ -196,3 +196,5 @@ import fail closed while a writer is alive; logical export reads every model
 table from one transaction snapshot and reports that uploaded assets are
 excluded. The production image retains the generated manifest and operator CLI
 required by doctor/export/import.
+
+Existing applications: follow the [SvelteKit 3 migration guide](../../docs/content/sveltekit-3-migration.md) before upgrading.

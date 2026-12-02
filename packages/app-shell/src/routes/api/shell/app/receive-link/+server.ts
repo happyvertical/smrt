@@ -14,12 +14,12 @@ import {
   json,
   ownerOf,
   readOptionalJson,
-} from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+} from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import {
   mintReceiveLink,
   RECEIVE_LINK_DEFAULT_TTL_SECONDS,
-} from '$lib/server/receive-link';
+} from '#lib/server/receive-link.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

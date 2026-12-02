@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { catalog, getPackage } from '$lib/catalog/index.ts';
+import { catalog, getPackage } from '#lib/catalog/index.ts';
 import type { EntryGenerator, PageLoad } from './$types';
 
 export const entries: EntryGenerator = () =>

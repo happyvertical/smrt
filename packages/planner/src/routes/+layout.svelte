@@ -6,69 +6,60 @@ import {
   type ShellNavItem,
 } from '@happyvertical/smrt-svelte/workspace';
 import { setContext } from 'svelte';
-import {
-  afterNavigate,
-  goto,
-  onNavigate,
-  pushState,
-  replaceState,
-} from '$app/navigation';
-import { base } from '$app/paths';
-import { page } from '$app/state';
-import { aiState } from '$lib/ai/instance.ts';
-import smrtMark from '$lib/assets/smrt-mark.svg';
-import { exposedModels, getModel, getPackage } from '$lib/catalog/index.ts';
-import AiStatusIcons from '$lib/components/AiStatusIcons.svelte';
-import BrowserAssistant from '$lib/components/BrowserAssistant.svelte';
-import HeaderIconLink from '$lib/components/HeaderIconLink.svelte';
-import PlannerEditBridge from '$lib/components/PlannerEditBridge.svelte';
-import PlannerPalette from '$lib/components/PlannerPalette.svelte';
-import SectionActions from '$lib/components/SectionActions.svelte';
-import ThemeBridge from '$lib/components/ThemeBridge.svelte';
-import { browserStorage } from '$lib/cookbook/storage.ts';
+import { aiState } from '#lib/ai/instance.ts';
+import smrtMark from '#lib/assets/smrt-mark.svg';
+import { exposedModels, getModel, getPackage } from '#lib/catalog/index.ts';
+import AiStatusIcons from '#lib/components/AiStatusIcons.svelte';
+import BrowserAssistant from '#lib/components/BrowserAssistant.svelte';
+import HeaderIconLink from '#lib/components/HeaderIconLink.svelte';
+import PlannerEditBridge from '#lib/components/PlannerEditBridge.svelte';
+import PlannerPalette from '#lib/components/PlannerPalette.svelte';
+import SectionActions from '#lib/components/SectionActions.svelte';
+import ThemeBridge from '#lib/components/ThemeBridge.svelte';
+import { browserStorage } from '#lib/cookbook/storage.ts';
 import {
   cookbookStore,
   SHELL_STORAGE_KEY,
-} from '$lib/cookbook/store.svelte.ts';
-import { provideDataSource } from '$lib/data/context.ts';
-import { humanize } from '$lib/data/format.ts';
-import { createPlannerDataSource } from '$lib/data/planner-source.ts';
-import { loadInferenceConfig } from '$lib/inference/config.ts';
+} from '#lib/cookbook/store.svelte.ts';
+import { provideDataSource } from '#lib/data/context.ts';
+import { humanize } from '#lib/data/format.ts';
+import { createPlannerDataSource } from '#lib/data/planner-source.ts';
+import { loadInferenceConfig } from '#lib/inference/config.ts';
 import {
   type KitchenFragment,
   readKitchenFragment,
-} from '$lib/kitchen/fragment.ts';
-import LiveKitchenBridge from '$lib/kitchen/LiveKitchenBridge.svelte';
+} from '#lib/kitchen/fragment.ts';
+import LiveKitchenBridge from '#lib/kitchen/LiveKitchenBridge.svelte';
 import {
   type LiveKitchenBinding,
   liveKitchenBinding,
-} from '$lib/kitchen/live.ts';
-import { kitchenState } from '$lib/kitchen/state.svelte.ts';
-import { libraryCookbooks } from '$lib/library/index.ts';
-import { libraryState } from '$lib/library/state.svelte.ts';
+} from '#lib/kitchen/live.ts';
+import { kitchenState } from '#lib/kitchen/state.svelte.ts';
+import { libraryCookbooks } from '#lib/library/index.ts';
+import { libraryState } from '#lib/library/state.svelte.ts';
 import {
   cookbookFromSearch,
   cookbookView,
   withCookbook,
-} from '$lib/library/view.svelte.ts';
-import { createOnNavigateViewTransition } from '$lib/motion/view-transition.ts';
-import { appHref, appQuery, setBasePath } from '$lib/planner/app.svelte.ts';
-import { CHEF_HAT_ICON, EXPORT_ICON } from '$lib/planner/header-icons.ts';
-import { plannerRuntime } from '$lib/planner/instance.ts';
-import { hasAppState, withTab } from '$lib/planner/query.ts';
-import { recordFilter, recordFilterQuery } from '$lib/planner/routes.ts';
-import { selection } from '$lib/planner/selection.svelte.ts';
+} from '#lib/library/view.svelte.ts';
+import { createOnNavigateViewTransition } from '#lib/motion/view-transition.ts';
+import { appHref, appQuery, setBasePath } from '#lib/planner/app.svelte.ts';
+import { CHEF_HAT_ICON, EXPORT_ICON } from '#lib/planner/header-icons.ts';
+import { plannerRuntime } from '#lib/planner/instance.ts';
+import { hasAppState, withTab } from '#lib/planner/query.ts';
+import { recordFilter, recordFilterQuery } from '#lib/planner/routes.ts';
+import { selection } from '#lib/planner/selection.svelte.ts';
 import {
   plannerAssistantToggle,
   plannerShellProps,
-} from '$lib/planner/shell.ts';
-import { plannerTab } from '$lib/planner/tab.svelte.ts';
-import { currentPlannerTitle } from '$lib/planner/title.svelte.ts';
+} from '#lib/planner/shell.ts';
+import { plannerTab } from '#lib/planner/tab.svelte.ts';
+import { currentPlannerTitle } from '#lib/planner/title.svelte.ts';
 import {
   PROJECT_PERSISTENCE_CONTEXT,
   workspacePersistence,
-} from '$lib/planner/workspace.svelte.ts';
-import { FEATURE_SECTION, featureNavItems } from '$lib/recipes/features.ts';
+} from '#lib/planner/workspace.svelte.ts';
+import { FEATURE_SECTION, featureNavItems } from '#lib/recipes/features.ts';
 import {
   buildNavSections,
   navItemId,
@@ -76,9 +67,18 @@ import {
   recipeNav,
   recipes,
   sectionId,
-} from '$lib/recipes/index.ts';
-import { recipeState } from '$lib/recipes/state.svelte.ts';
-import { sectionPath } from '$lib/sections/path.ts';
+} from '#lib/recipes/index.ts';
+import { recipeState } from '#lib/recipes/state.svelte.ts';
+import { sectionPath } from '#lib/sections/path.ts';
+import {
+  afterNavigate,
+  goto,
+  onNavigate,
+  pushState,
+  replaceState,
+} from '$app/navigation';
+import { resolve } from '$app/paths';
+import { page } from '$app/state';
 import type { LayoutProps } from './$types';
 
 let { children }: LayoutProps = $props();
@@ -92,7 +92,8 @@ const title = $derived(currentPlannerTitle());
 // The seam for live objects: swap createPlannerDataSource for a collection-backed DataSource.
 const dataSource = provideDataSource(createPlannerDataSource());
 
-// The static app serves from `base`; the planner builds its links from it.
+// Kit 3 resolves the mounted root; planner links use its path without a trailing slash.
+const base = resolve('/').replace(/\/$/, '');
 setBasePath(base);
 
 // The controller's commands reach the running app through these.
@@ -376,8 +377,7 @@ afterNavigate((navigation) => {
       try {
         await goto(clean, {
           replaceState: true,
-          noScroll: true,
-          keepFocus: true,
+          reset: false,
         });
       } catch {
         // The router refused: strip it by hand, from SvelteKit's copy too.

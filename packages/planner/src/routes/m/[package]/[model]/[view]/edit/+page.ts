@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { getModel } from '$lib/catalog/index.ts';
-import { hasNavKey } from '$lib/recipes/index.ts';
+import { getModel } from '#lib/catalog/index.ts';
+import { hasNavKey } from '#lib/recipes/index.ts';
 import type { PageLoad } from './$types';
 
 // A record's edit page (`/m/<pkg>/<Model>/<id>/edit/`): the ids are sample

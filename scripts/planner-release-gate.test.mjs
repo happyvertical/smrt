@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs, runChecks, withOverrides } from './planner-release-gate.mjs';
+import { cookbookApplyArgs, parseArgs, runChecks, withOverrides } from './planner-release-gate.mjs';
 
 const tarballs = new Map([
   ['@happyvertical/smrt-ui', 'file:/packs/happyvertical-smrt-ui-1.0.0.tgz'],
@@ -49,4 +49,27 @@ test('a failing check may re-attribute itself after its control run', () => {
   const result = runChecks([app], { log: () => {} });
   assert.equal(result.failed[0].owner, 'upstream');
   assert.equal(result.failed[0].name, 'app');
+});
+
+
+test('default release and published-control applies use their own CLI canonical template', () => {
+  const base = { file: '/tmp/bakery.json', dir: '/tmp/app-bakery' };
+  assert.deepEqual(cookbookApplyArgs(base), [
+    'cookbook', 'apply', base.file, base.dir, '--no-install',
+  ]);
+  assert.deepEqual(cookbookApplyArgs({ ...base, manifests: '/release/packages' }), [
+    'cookbook', 'apply', base.file, base.dir,
+    '--manifests', '/release/packages', '--no-registry', '--no-install',
+  ]);
+});
+
+test('explicit custom template overrides pass through unchanged for release and control', () => {
+  for (const template of ['/tmp/custom template', 'https://github.com/happyvertical/smrt-start', 'github:owner/repo#ref']) {
+    for (const manifests of [undefined, '/release/packages']) {
+      const options = parseArgs(['--packs', '/packs', '--template', template]);
+      const args = cookbookApplyArgs({ file: 'bakery.json', dir: 'app', manifests, template: options.template });
+      assert.deepEqual(args.slice(-2), ['--template', template]);
+      assert.equal(args.filter((arg) => arg === '--template').length, 1);
+    }
+  }
 });

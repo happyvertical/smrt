@@ -134,7 +134,7 @@ export default defineConfig(async () => {
 
     resolve: {
       alias: {
-        $lib: resolve(__dirname, 'src/lib'),
+        '#lib': resolve(__dirname, 'src/lib'),
       },
     },
 
