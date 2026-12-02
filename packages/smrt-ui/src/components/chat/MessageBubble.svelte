@@ -93,7 +93,10 @@ const headerName = $derived(author ?? roleNoun[role]);
 // container (its host row owns the label).
 const hasHeader = $derived(author !== undefined || !isBareForm);
 const groupLabel = $derived(
-  t('ui.message_bubble.group', { name: headerName, role: roleNoun[role] }),
+  t('ui.message_bubble.group', {
+    name: headerName,
+    role: t(`ui.message_bubble.role_${role}`),
+  }),
 );
 const isoTime = $derived(timestamp ? timestamp.toISOString() : undefined);
 const timeText = $derived(

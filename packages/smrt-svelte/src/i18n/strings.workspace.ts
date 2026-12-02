@@ -309,4 +309,5 @@ export const M = defineMessages({
   'ui.shell_icon.tag': 'tag',
   'ui.shell_icon.archive': 'archive',
   'ui.shell_icon.settings': 'settings',
+  'ui.manifest_nav.resources': 'Resources',
 });

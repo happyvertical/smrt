@@ -1,3 +1,5 @@
+import { modelPluralLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
+
 /**
  * Pure helper that turns a SMRT manifest into the `NavItem[]` shape the
  * existing `NavTree` / `RoleShell` primitives expect.
@@ -20,10 +22,9 @@
  *
  * The structural `SmrtManifestLike` / `SmrtManifestEntryLike` shapes here
  * intentionally subset the real `SmartObjectManifest` from `@happyvertical/smrt-core`.
- * Adding a peer dependency on core would create a circular reference (core
- * pulls in svelte primitives downstream), so the helper accepts anything
- * that matches the documented shape. Pass a `SmartObjectManifest` directly
- * and TypeScript is happy.
+ * Only the browser-safe public ui-metadata leaf supplies qualified caption
+ * conventions; manifest data remains structural and does not load the core
+ * registry. Pass a `SmartObjectManifest` directly without an adapter.
  */
 
 // ────────────────────────────────────────────────────────────────────────
@@ -116,6 +117,8 @@ export type NavSection = NavItem;
 
 /** Options consumed by {@link navTreeFromManifest}. */
 export interface NavTreeFromManifestOptions {
+  translate?: (key: string) => string;
+  hasMessage?: (key: string) => boolean;
   /**
    * Qualified class names a role is allowed to see (e.g.
    * `'@happyvertical/smrt-content:Article'`). Entries outside this list are
@@ -377,10 +380,10 @@ function deriveSectionTitle(
   entry: SmrtManifestEntryLike,
   qualifier: string,
   sectionHints?: Record<string, string>,
-): string {
+): { title: string; fallback: boolean } {
   if (sectionHints) {
     for (const [needle, title] of Object.entries(sectionHints)) {
-      if (qualifier.includes(needle)) return title;
+      if (qualifier.includes(needle)) return { title, fallback: false };
     }
   }
   // `@happyvertical/smrt-content:Article` → after last `/`, before `:`.
@@ -389,9 +392,12 @@ function deriveSectionTitle(
     colonIndex >= 0 ? qualifier.slice(0, colonIndex) : qualifier;
   const lastSlash = beforeColon.lastIndexOf('/');
   if (lastSlash >= 0 && lastSlash < beforeColon.length - 1) {
-    return beforeColon.slice(lastSlash + 1);
+    return { title: beforeColon.slice(lastSlash + 1), fallback: false };
   }
-  return entry.packageName || beforeColon || 'Resources';
+  const title = entry.packageName || beforeColon;
+  return title
+    ? { title, fallback: false }
+    : { title: 'Resources', fallback: true };
 }
 
 /**
@@ -579,13 +585,19 @@ export function navTreeFromManifest(
   // Group items by their resolved section title. Map preserves insertion
   // order, but we sort the final output anyway so callers don't have to
   // care about it.
-  const sectionMap = new Map<string, NavItem[]>();
+  const sectionMap = new Map<string, { items: NavItem[]; fallback: boolean }>();
 
   for (const entry of listNavigableManifestEntries(manifest, permitted)) {
     const qualifier = entryQualifier(entry);
 
     const ui = entry.decoratorConfig?.ui;
-    const label = ui?.label ?? pluralizeClassName(entry.className);
+    const key = modelPluralLabelMessageKey(qualifier);
+    const label =
+      typeof ui?.label === 'string'
+        ? ui.label
+        : key && options.translate && options.hasMessage?.(key)
+          ? options.translate(key)
+          : pluralizeClassName(entry.className);
     const slug = entry.collection ?? classNameToKebab(entry.className);
     const href = `${basePath}/${slug}`;
 
@@ -595,24 +607,30 @@ export function navTreeFromManifest(
     };
     if (ui?.icon) item.icon = ui.icon;
 
-    const sectionTitle = deriveSectionTitle(entry, qualifier, sectionHints);
-    const bucket = sectionMap.get(sectionTitle);
-    if (bucket) {
-      bucket.push(item);
-    } else {
-      sectionMap.set(sectionTitle, [item]);
-    }
+    const section = deriveSectionTitle(entry, qualifier, sectionHints);
+    const bucket = sectionMap.get(section.title);
+    if (bucket) bucket.items.push(item);
+    else
+      sectionMap.set(section.title, {
+        items: [item],
+        fallback: section.fallback,
+      });
   }
 
   // Deterministic ordering: sort items inside each section by label, then
   // sort sections by title. Using `localeCompare` for predictable
   // cross-locale behaviour without surprises around case.
   const sections: NavSection[] = [];
-  for (const [title, items] of sectionMap) {
+  for (const [title, { items, fallback }] of sectionMap) {
     items.sort((a, b) => a.label.localeCompare(b.label));
     sections.push({
       href: `#${title.toLowerCase().replace(/\s+/g, '-')}`,
-      label: title,
+      label:
+        fallback &&
+        options.translate &&
+        options.hasMessage?.('ui.manifest_nav.resources')
+          ? options.translate('ui.manifest_nav.resources')
+          : title,
       children: items,
     });
   }

@@ -174,8 +174,19 @@ export function buildCookbookShell(
       modelName: spec.model.name,
       ...(spec.key ? { key: spec.key } : {}),
     });
+    const sourceNav =
+      recipe &&
+      (options.sourceCatalog ?? catalog).recipes
+        .find((r) => r.id === recipe.id)
+        ?.nav.find(
+          (nav) => nav.model === spec.model.id && nav.key === spec.key,
+        );
+    const sourceLabel =
+      sourceNav?.label ?? (recipe ? spec.label : humanize(spec.model.name));
     const entry: CookbookEntry = {
       id,
+      sourceLabel,
+      ...(sourceNav?.labelKey ? { sourceLabelKey: sourceNav.labelKey } : {}),
       label: cookbook.layout?.items?.[id]?.label ?? spec.label,
       icon:
         cookbook.layout?.items?.[id]?.icon ?? spec.icon ?? DEFAULT_ENTRY_ICON,
@@ -336,20 +347,23 @@ export function buildCookbookShell(
           ? {
               id: lead.id,
               name:
-                cookbook.layout?.items?.[leadEntry?.id ?? '']?.singularLabel ??
-                leadEntry?.noun ??
-                (leadEntry?.recipeId ? leadEntry.label : modelCaption(lead)),
+                cookbook.layout?.items?.[leadEntry?.id ?? '']?.label ??
+                leadEntry?.sourceLabel ??
+                humanize(lead.name),
               plural:
-                leadEntry &&
-                (leadEntry.recipeId ||
-                  typeof cookbook.layout?.items?.[leadEntry.id]?.label ===
-                    'string')
-                  ? leadEntry.label
-                  : options.hasMessage?.(
-                        modelPluralLabelMessageKey(lead.id) ?? '',
-                      ) && lead.labelKey === modelLabelMessageKey(lead.id)
-                    ? modelCaption(lead, true)
-                    : (leadEntry?.label ?? modelCaption(lead, true)),
+                cookbook.layout?.items?.[leadEntry?.id ?? '']?.label ??
+                leadEntry?.sourceLabel ??
+                pluralize(humanize(lead.name)),
+              ...(typeof cookbook.layout?.items?.[leadEntry?.id ?? '']
+                ?.label !== 'string' && leadEntry
+                ? {
+                    nameKey: leadEntry.recipeId
+                      ? leadEntry.sourceLabelKey
+                      : lead.labelKey === modelLabelMessageKey(lead.id)
+                        ? modelLabelMessageKey(lead.id)
+                        : undefined,
+                  }
+                : {}),
             }
           : undefined,
         dataWidgets: options.dataWidgets === true,
@@ -452,46 +466,148 @@ export function cookbookScreenDefinition(
   )
     return definition;
   if (translate && hasMessage) {
-    const owningKey = modelLabelMessageKey(entry.model.id);
-    const caption = (plural = false) => {
-      const key = plural
-        ? modelPluralLabelMessageKey(entry.model.id)
-        : owningKey;
-      return entry.model.labelKey === owningKey && key && hasMessage(key)
+    const nounOf = (candidate: CookbookEntry): string => {
+      const override = shell.layout?.items?.[candidate.id];
+      if (typeof override?.singularLabel === 'string')
+        return override.singularLabel;
+      if (typeof override?.label === 'string')
+        return singularScreenLabel(override.label);
+      if (candidate.noun !== undefined) return candidate.noun;
+      if (candidate.recipeId)
+        return singularScreenLabel(candidate.sourceLabel ?? candidate.label);
+      const key = modelLabelMessageKey(candidate.model.id);
+      return key && candidate.model.labelKey === key && hasMessage(key)
         ? translate(key)
-        : plural
-          ? pluralize(humanize(entry.model.name))
-          : humanize(entry.model.name);
+        : singularScreenLabel(candidate.sourceLabel ?? candidate.label);
     };
-    const pluralKey = modelPluralLabelMessageKey(entry.model.id);
-    const known =
-      entry.model.labelKey === owningKey &&
-      owningKey &&
-      (hasMessage(owningKey) || (pluralKey && hasMessage(pluralKey)));
-    const override = shell.layout?.items?.[entry.id];
     const singular =
-      typeof override?.singularLabel === 'string'
-        ? override.singularLabel
-        : typeof override?.label === 'string'
-          ? singularScreenLabel(override.label)
-          : (entry.noun ??
-            (known || entry.recipeId
-              ? caption()
-              : singularScreenLabel(entry.label)));
-    return {
-      ...definition,
-      fields: definition.fields,
-      label:
-        typeof override?.label === 'string'
-          ? override.label
-          : entry.recipeId || !known
-            ? entry.label
-            : caption(true),
-      singularLabel:
-        typeof definition.singularLabel === 'string'
-          ? definition.singularLabel
-          : singular,
+      typeof definition.singularLabel === 'string'
+        ? definition.singularLabel
+        : nounOf(entry);
+    const pluralKey = modelPluralLabelMessageKey(entry.model.id);
+    const plural =
+      typeof shell.layout?.items?.[entry.id]?.label === 'string'
+        ? entry.label
+        : entry.recipeId
+          ? entry.label
+          : pluralKey &&
+              entry.model.labelKey === modelLabelMessageKey(entry.model.id) &&
+              hasMessage(pluralKey)
+            ? translate(pluralKey)
+            : entry.label;
+    // Qualified model vocabulary authorizes substitutions only in schema presentation,
+    // never record data. Match literal whole phrases, including known localized nouns;
+    // no English inflection or regex is applied to translated field text.
+    const phrases = new Map<string, string>();
+    for (const candidate of shell.entries.values()) {
+      const configured = shell.layout?.items?.[candidate.id];
+      if (!configured && !candidate.recipeId) continue;
+      const singularTarget =
+        candidate.id === entry.id ? singular : nounOf(candidate);
+      const source = humanize(candidate.model.name);
+      phrases.set(source.toLowerCase(), singularTarget.toLowerCase());
+      phrases.set(
+        pluralize(source).toLowerCase(),
+        candidate.label.toLowerCase(),
+      );
+      const key = modelLabelMessageKey(candidate.model.id),
+        pluralKey = modelPluralLabelMessageKey(candidate.model.id);
+      if (key && candidate.model.labelKey === key && hasMessage(key))
+        phrases.set(translate(key).toLowerCase(), singularTarget.toLowerCase());
+      if (
+        pluralKey &&
+        candidate.model.labelKey === key &&
+        hasMessage(pluralKey)
+      )
+        phrases.set(
+          translate(pluralKey).toLowerCase(),
+          candidate.label.toLowerCase(),
+        );
+    }
+    const ordered = [...phrases].sort(([a], [b]) => b.length - a.length);
+    const word = (char: string | undefined) =>
+      char !== undefined && /[\p{L}\p{N}_]/u.test(char);
+    const reword = (text: string) => {
+      const lower = text.toLowerCase();
+      let out = '';
+      for (let index = 0; index < text.length; ) {
+        const pair = ordered.find(
+          ([from]) =>
+            from &&
+            lower.startsWith(from, index) &&
+            !word(text[index - 1]) &&
+            !word(text[index + from.length]),
+        );
+        if (!pair) {
+          out += text[index++];
+          continue;
+        }
+        const [from, replacement] = pair;
+        const first = text[index];
+        out +=
+          first !== first.toLowerCase()
+            ? replacement.charAt(0).toUpperCase() + replacement.slice(1)
+            : replacement;
+        index += from.length;
+      }
+      return out;
     };
+    const fields = Object.fromEntries(
+      Object.entries(definition.fields).map(([name, field]) => {
+        let next = field;
+        const labelKey = field.labelKey;
+        const label =
+          typeof field.label === 'string'
+            ? field.label
+            : typeof labelKey === 'string' && hasMessage(labelKey)
+              ? translate(labelKey)
+              : humanizeLabel(name, field);
+        const rewritten = reword(label);
+        if (rewritten !== label)
+          next = { ...next, label: rewritten, labelKey: null };
+        const relation = definition.relationships?.find(
+          (edge) =>
+            edge.field === name &&
+            (edge.kind === 'foreignKey' || edge.kind === 'crossPackageRef'),
+        );
+        const target =
+          relation &&
+          [...shell.entries.values()].find(
+            (candidate) =>
+              candidate.model.id === relation.relatedCollection ||
+              candidate.model.collection === relation.relatedCollection,
+          );
+        if (target && typeof field.label !== 'string') {
+          const label = nounOf(target);
+          if (label !== rewritten) next = { ...next, label, labelKey: null };
+        }
+        if (
+          Object.values(definition.fields).some(
+            (input) => input.writeThrough === name,
+          ) &&
+          typeof field.label !== 'string'
+        )
+          next = {
+            ...next,
+            label: translate('ui.cookbook.existing_records', {
+              model: singular.toLowerCase(),
+            }),
+            labelKey: null,
+          };
+        const descriptionKey = field.descriptionKey;
+        const description =
+          typeof descriptionKey === 'string' && hasMessage(descriptionKey)
+            ? translate(descriptionKey)
+            : field.description;
+        if (description !== undefined) {
+          const changed = reword(description);
+          if (changed !== description)
+            next = { ...next, description: changed, descriptionKey: null };
+        }
+        return [name, next];
+      }),
+    );
+    return { ...definition, fields, label: plural, singularLabel: singular };
   }
   const singular =
     shell.layout?.items?.[entry.id]?.singularLabel ??

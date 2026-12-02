@@ -41,6 +41,8 @@ export interface CookbookModelInfo {
   id: string;
   /** Class name, e.g. `Order`. */
   name: string;
+  /** Actual manifest collection identity, when supplied. */
+  collection?: string;
   /** Package id used in item ids and routes: `commerce` for `@happyvertical/smrt-commerce`. */
   packageId: string;
   /** The model's own description, for an entry with no description of its own. */
@@ -63,6 +65,9 @@ export interface CookbookEntry {
   /** Layout item id: `item:<package>:<Model>` or `item:<package>:<Model>:<key>`. */
   id: string;
   label: string;
+  /** Canonical source vocabulary, never a rendered translation. */
+  sourceLabel?: string;
+  sourceLabelKey?: string;
   icon: string;
   description: string;
   model: CookbookModelInfo;
@@ -148,6 +153,8 @@ export interface BuildCookbookShellOptions {
   cookbook: Cookbook;
   /** Recipes and models, usually from {@link catalogFromManifests}. */
   catalog: CookbookCatalog;
+  /** Original source catalog when the presentation catalog has been localized. */
+  sourceCatalog?: CookbookCatalog;
   /** The app name shown in the shell brand. */
   title?: string;
   /**

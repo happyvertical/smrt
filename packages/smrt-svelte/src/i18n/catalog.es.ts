@@ -808,13 +808,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.screens.advanced_fields': 'Campos avanzados',
   'ui.screens.back': 'Volver a {name}',
   'ui.screens.cancel': 'Cancelar',
-  'ui.screens.create_action': 'Nuevo {name}',
-  'ui.screens.create_title': 'Nuevo {name}',
+  'ui.screens.create_action': 'Crear {name}',
+  'ui.screens.create_title': 'Crear {name}',
   'ui.screens.delete': 'Eliminar',
   'ui.screens.delete_failed': 'No se pudo eliminar este registro.',
   'ui.screens.delete_message':
     'La eliminación de este registro es permanente. No se puede restaurar desde el historial de cambios.',
-  'ui.screens.delete_title': '¿Eliminar este {name}?',
+  'ui.screens.delete_title': '¿Eliminar el registro de {name}?',
   'ui.screens.derived_hint': 'Calculado a partir de las líneas de detalle.',
   'ui.screens.details': 'Detalles',
   'ui.screens.edit': 'Editar',
@@ -1110,7 +1110,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.field_description.numberinput': 'Un número',
   'ui.field_description.moneyinput': 'Un importe monetario en dólares',
   'ui.field_description.measurementinput':
-    'Una medida con valor y unidad (p. ej., «12 pies y 6 pulgadas»)',
+    'Una medida con valor y unidad (p. ej., «12 feet 6 inches»)',
   'ui.field_description.addressinput':
     'Una dirección postal con calle, ciudad, provincia, código postal y país',
   'ui.field_description.daterangeinput':
@@ -1155,7 +1155,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.browser_ai.speech_not_loaded': 'El modelo de voz no está cargado',
   'ui.browser_ai.speech_dependencies':
     'No se pudo cargar @happyvertical/speech. Instálalo junto con @huggingface/transformers y proporciona `loadSpeech: () => import("@happyvertical/speech/local")`.',
-  'ui.cookbook.existing_records': '{model} existentes',
+  'ui.cookbook.existing_records': 'Registros existentes de {model}',
   'ui.cookbook.entry_records_description':
     'Tus registros de {model}, en un solo lugar.',
   'ui.cookbook.section_overview': 'Resumen de {title}',
@@ -1197,4 +1197,5 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.shell_icon.tag': 'etiqueta',
   'ui.shell_icon.archive': 'archivo',
   'ui.shell_icon.settings': 'configuración',
+  'ui.manifest_nav.resources': 'Recursos',
 };

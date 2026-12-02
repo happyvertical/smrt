@@ -562,7 +562,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
         <li data-staged-review-item class:smrt-staged-control-review__stale={staged?.stale} class:smrt-staged-control-review__invalid={staged?.valid === false} data-smrt-part="item">
           <div class="smrt-staged-control-review__proposal-heading" data-smrt-part="header">
             <div><strong>{label}</strong>{#if snapshot.identity.subject?.label}<span class="smrt-staged-control-review__subject" data-smrt-part="meta">{snapshot.identity.subject.label}</span>{/if}</div>
-            <span>{t('ui.staged_control_review.provenance', {actor: staged?.provenance.actorId ?? staged?.provenance.source, date: staged ? new Date(staged.stagedAt).toLocaleString(i18n.locale) : ''})}</span>
+            <span>{t(typeof labels?.proposedBy === 'string' || typeof labels?.stagedAt === 'string' ? 'ui.staged_control_review.custom_provenance' : 'ui.staged_control_review.provenance', {proposedBy: text.proposedBy, stagedAt: text.stagedAt, actor: staged?.provenance.actorId ?? staged?.provenance.source, date: staged ? new Date(staged.stagedAt).toLocaleString(i18n.locale) : ''})}</span>
           </div>
           <dl>
             <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : formatValue(snapshot.state.value)}</dd></div>

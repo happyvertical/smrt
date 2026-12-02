@@ -281,6 +281,9 @@ export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
   'ui.message_bubble.user': 'Tú',
   'ui.message_bubble.agent': 'Asistente',
   'ui.message_bubble.system': 'Sistema',
+  'ui.message_bubble.role_user': 'usuario',
+  'ui.message_bubble.role_agent': 'agente',
+  'ui.message_bubble.role_system': 'sistema',
   'ui.message_bubble.group': '{name} ({role})',
   'ui.reaction_picker.thumbs_up': 'Pulgar hacia arriba',
   'ui.reaction_picker.heart': 'Corazón',
@@ -291,6 +294,7 @@ export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
   'ui.loading_overlay.continue': 'Continuar',
   'ui.membership_card.no_date': 'No disponible',
   'ui.membership_card.joined_date': 'Se unió el {date}',
+  'ui.membership_card.status_inactive': 'Inactivo',
   'ui.membership_card.status_active': 'Activo',
   'ui.membership_card.status_pending': 'Pendiente',
   'ui.membership_card.status_suspended': 'Suspendido',
@@ -329,6 +333,8 @@ export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
   'ui.list_sort_select.text_desc': '{label}, Z–A',
   'ui.sortable_header.asc': 'Ordenar por {label}, ascendente',
   'ui.sortable_header.desc': 'Ordenar por {label}, descendente',
+  'ui.staged_control_review.custom_provenance':
+    '{proposedBy} {actor} · {stagedAt} {date}',
   'ui.staged_control_review.provenance':
     'Propuesto por {actor} · preparado el {date}',
   'ui.staged_control_review.edit_field':

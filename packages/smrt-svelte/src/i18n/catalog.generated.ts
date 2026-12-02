@@ -2572,6 +2572,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Open navigation',
     },
     {
+      key: 'ui.manifest_nav.resources',
+      locale: 'en',
+      template: 'Resources',
+    },
+    {
       key: 'ui.mcp_apps.connecting',
       locale: 'en',
       template: 'Connecting to the host…',

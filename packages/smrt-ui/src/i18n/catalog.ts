@@ -121,7 +121,7 @@ import { messageCatalog as englishCatalog } from './catalog.generated.js';
 import { playgroundSpanishMessages } from './catalog.playground.es.js';
 
 /** Complete shipped English and Spanish defaults for primitives and lazy previews. */
-export const messageCatalog = assembleApplicationCatalog(
+export const messageCatalog = /*#__PURE__*/ assembleApplicationCatalog(
   [
     englishCatalog,
     {

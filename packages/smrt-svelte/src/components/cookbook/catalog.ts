@@ -23,6 +23,7 @@ export interface CookbookManifest {
 
 interface RawManifestObject {
   className?: string;
+  collection?: string;
   qualifiedName?: string;
   description?: string;
   fields?: Record<string, { type?: string }>;
@@ -126,6 +127,9 @@ export function catalogFromManifests(
       models.push({
         id: raw.qualifiedName,
         name: raw.className,
+        ...(typeof raw.collection === 'string'
+          ? { collection: raw.collection }
+          : {}),
         packageId,
         exposed,
         ...(labelKey ? { labelKey } : {}),

@@ -55,7 +55,7 @@ let {
 const layout = useShellLayout();
 
 const controller = createSectionOverview(
-  untrack(() => definition),
+  () => definition,
   untrack(() => registry),
   untrack(() => store),
   () => ({

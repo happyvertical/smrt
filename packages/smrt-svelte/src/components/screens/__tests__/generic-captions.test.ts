@@ -478,7 +478,9 @@ it('uses known cookbook nouns without rewriting field literals or English-inflec
   );
   expect(def.label).toBe('Eventos');
   expect(def.singularLabel).toBe('Evento');
-  expect(def.fields).toBe(raw.fields);
+  expect(def.fields.caller).toBe(raw.fields.caller);
+  expect(def.fields.parentId.label).toBe('Evento');
+  expect(def.fields.parentId.type).toBe(raw.fields.parentId.type);
   expect(JSON.stringify(raw)).toBe(bytes);
   const model = catalog.models.find((x) => x.id === event.objectRef)!;
   expect(

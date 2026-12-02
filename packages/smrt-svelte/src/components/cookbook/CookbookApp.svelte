@@ -90,6 +90,7 @@ const shell = $derived(
   buildCookbookShell({
     cookbook,
     catalog: localizedCatalog,
+    sourceCatalog: catalog,
     translate: t,
     hasMessage: ownI18n.hasMessage,
     ...(title ? { title } : {}),
@@ -108,19 +109,24 @@ let overrides = $state.raw<Record<string, unknown>>(
 );
 
 function storedOverrides(): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(shell.overviews)
-      .filter(([, page]) => page.override != null)
-      .map(([id, page]) => [id, page.override]),
-  );
+  return { ...(cookbook.overviews ?? {}) };
 }
 
+let previousCookbook = untrack(() => cookbook);
 $effect(() => {
-  // Locale changes update presentation without resetting an in-progress layout.
-  void cookbook;
+  const current = cookbook;
+  // Structural catalog arrivals may expose stored pages. Locale-only presentation
+  // never resets local edits, and absent/loading pages retain their raw overrides.
+  void catalog;
+  void recipeOrder;
   untrack(() => {
-    layout = shell.layout;
-    overrides = storedOverrides();
+    if (current !== previousCookbook) {
+      previousCookbook = current;
+      layout = shell.layout;
+      overrides = storedOverrides();
+    } else {
+      overrides = { ...storedOverrides(), ...overrides };
+    }
   });
 });
 

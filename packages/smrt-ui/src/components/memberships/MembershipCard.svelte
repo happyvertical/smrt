@@ -49,7 +49,7 @@ function formatDate(date: Date | string | null | undefined): string {
   <div class="smrt-membership-card__main" data-smrt-part="header">
     <div class="smrt-membership-card__tenant-info" data-smrt-part="row">
       <span class="smrt-membership-card__tenant-name" data-smrt-part="title">{tenant.name}</span>
-      <span class="smrt-membership-card__status smrt-membership-card__{getStatusColor(membership.status)}" data-smrt-part="status">{t(['active', 'pending', 'suspended'].includes(membership.status) ? `ui.membership_card.status_${membership.status}` : 'ui.membership_card.status_other')}</span>
+      <span class="smrt-membership-card__status smrt-membership-card__{getStatusColor(membership.status)}" data-smrt-part="status">{t(['active', 'inactive', 'pending', 'suspended'].includes(membership.status) ? `ui.membership_card.status_${membership.status}` : 'ui.membership_card.status_other')}</span>
     </div>
 
     <div class="smrt-membership-card__role-info" data-smrt-part="role">

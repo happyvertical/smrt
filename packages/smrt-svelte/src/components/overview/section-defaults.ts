@@ -2,7 +2,7 @@ import type { OverviewWidget } from './types.js';
 
 /** One section blueprint shared by cookbook apps and Planner's static pages. */
 export function sectionOverviewDefaults(options: {
-  lead?: { id: string; name: string; plural: string };
+  lead?: { id: string; name: string; plural: string; nameKey?: string };
   dataWidgets?: boolean;
   page?: OverviewWidget;
   override?: unknown;
@@ -40,7 +40,10 @@ export function sectionOverviewDefaults(options: {
       id: 'latest',
       type: 'records',
       titleKey: 'ui.overview.section_records',
-      titleVariables: { model: lead.name },
+      titleVariables: {
+        model: lead.name,
+        ...(lead.nameKey ? { modelKey: lead.nameKey } : {}),
+      },
       span: 4,
       options: {
         title: `${lead.name} records`,

@@ -119,7 +119,12 @@ execution authority; hosts that omit it retain their existing presentation.
 
 Layout and overview edits are kept in local `$state.raw` copies that follow the
 `cookbook` prop whenever it changes. The widget registry is rebuilt only when
-the recipes' widget surfaces change by content, not on every edit.
+the recipes' widget surfaces change by content, not on every edit. Catalog arrivals
+retain stored overrides for sections that were previously unavailable; locale-only
+updates do not reset local edits. Overview defaults keep canonical source titles
+and vocabulary hints, resolved by the grid at render time rather than persisted
+as translated nouns. When calling the pure builder with a localized catalog,
+pass its original `sourceCatalog` so canonical vocabulary remains available.
 
 Theme: `applyCookbookTheme` registers a brand colour with smrt-ui
 (`createThemeFromColor` + `registerTheme`) and returns the preset for

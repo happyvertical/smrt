@@ -428,7 +428,16 @@ export function diffOverview(
       patch.titleVariables = widget.titleVariables
         ? { ...widget.titleVariables }
         : null;
-    } else if (widget.titleKey && Object.keys(patch).length) {
+    }
+    // Options patches replace the complete options map. Preserve canonical
+    // provenance when an unchanged source title travels with another edit;
+    // span-only patches need no redundant title metadata.
+    if (
+      !titleChanged &&
+      widget.titleKey &&
+      patch.options &&
+      Object.hasOwn(patch.options, 'title')
+    ) {
       patch.titleKey = widget.titleKey;
       if (widget.titleVariables)
         patch.titleVariables = { ...widget.titleVariables };

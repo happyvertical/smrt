@@ -903,6 +903,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Active',
     },
     {
+      key: 'ui.membership_card.status_inactive',
+      locale: 'en',
+      template: 'Inactive',
+    },
+    {
       key: 'ui.membership_card.status_other',
       locale: 'en',
       template: 'Unknown status',
@@ -936,6 +941,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.message_bubble.group',
       locale: 'en',
       template: '{name} ({role})',
+    },
+    {
+      key: 'ui.message_bubble.role_agent',
+      locale: 'en',
+      template: 'agent',
+    },
+    {
+      key: 'ui.message_bubble.role_system',
+      locale: 'en',
+      template: 'system',
+    },
+    {
+      key: 'ui.message_bubble.role_user',
+      locale: 'en',
+      template: 'user',
     },
     {
       key: 'ui.message_bubble.system',
@@ -2769,6 +2789,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.staged_control_review.custom_action',
       locale: 'en',
       template: '{action} {field}',
+    },
+    {
+      key: 'ui.staged_control_review.custom_provenance',
+      locale: 'en',
+      template: '{proposedBy} {actor} · {stagedAt} {date}',
     },
     {
       key: 'ui.staged_control_review.description',

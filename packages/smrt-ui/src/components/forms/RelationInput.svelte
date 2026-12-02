@@ -393,6 +393,7 @@ $effect(() => () => clearTimeout(timer));
       variant="ghost"
       size="sm"
       class="smrt-relation-input__create"
+      aria-label={newLabel}
       disabled={disabled || creating}
       onclick={create}
     >

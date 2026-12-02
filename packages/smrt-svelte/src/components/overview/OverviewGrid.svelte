@@ -77,6 +77,13 @@ interface Row {
   def: ReturnType<typeof registry.get>;
 }
 
+function titleVariablesFor(widget: OverviewWidget) {
+  const variables = { ...widget.titleVariables };
+  const key = variables.modelKey;
+  if (typeof key === 'string' && i18n.hasMessage(key)) variables.model = t(key);
+  return variables;
+}
+
 const rows = $derived<Row[]>(
   controller.document.widgets.map((widget) => {
     const def = registry.get(widget.type);
@@ -84,8 +91,9 @@ const rows = $derived<Row[]>(
       typeof widget.options.title === 'string'
         ? widget.options.title.trim()
         : '';
+    const titleVariables = titleVariablesFor(widget);
     const localizedTitle = widget.titleKey
-      ? t(widget.titleKey, widget.titleVariables)
+      ? t(widget.titleKey, titleVariables)
       : '';
     const title =
       widget.titleKey && localizedTitle !== widget.titleKey
@@ -361,7 +369,7 @@ const configureTitlePresentation = $derived(
   configureWidget?.titleKey
     ? {
         key: configureWidget.titleKey,
-        variables: configureWidget.titleVariables,
+        variables: titleVariablesFor(configureWidget),
       }
     : undefined,
 );
