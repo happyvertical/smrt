@@ -34,5 +34,10 @@ export function targetLabel(
         : M['inference.interface.target_candidate_other'],
       { count: new Intl.NumberFormat(locale).format(Number(match[1])) },
     );
+  const defaultModel = /^([^/]+)\/default model$/.exec(label);
+  if (defaultModel)
+    return t(M['inference.interface.target_default_model'], {
+      provider: defaultModel[1] ?? '',
+    });
   return label;
 }

@@ -57,6 +57,9 @@ describe('request locale formatting and generated labels', () => {
     expect(targetLabel('Customer preferred model', t, 'es')).toBe(
       'Customer preferred model',
     );
+    expect(targetLabel('openai/default model', t, 'es')).toBe(
+      'openai/modelo predeterminado',
+    );
     expect(tierLabel('good', t)).toBe('bueno');
     expect(tierLabel('custom-tier', t)).toBe('custom-tier');
   });

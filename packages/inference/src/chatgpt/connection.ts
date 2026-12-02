@@ -1,4 +1,8 @@
 import { rankOpenAIModels, strongestModel } from '../engine-tiers.js';
+import {
+  type InferenceTranslate,
+  translateInferenceText,
+} from '../i18n/presentation.js';
 /**
  * "Sign in with ChatGPT" connection service (host-agnostic, Node-only).
  *
@@ -96,6 +100,8 @@ export interface ChatGPTPlanConnectionOptions {
    * plan").
    */
   appName: string;
+  /** Request-local UI translator; credentials and provider text are never translated. */
+  translate?: InferenceTranslate;
   /**
    * The credential file, in the app's private state area (owner-only, outside
    * any source tree). Required: there is no default location.
@@ -143,8 +149,8 @@ export interface ChatGPTPlanConnection {
 
 export class ChatGPTSignedOutError extends Error {
   readonly code = 'chatgpt_signed_out';
-  constructor() {
-    super('Sign in with ChatGPT first.');
+  constructor(translate?: InferenceTranslate) {
+    super(translateInferenceText('Sign in with ChatGPT first.', translate));
     this.name = 'ChatGPTSignedOutError';
   }
 }
@@ -262,7 +268,12 @@ export function createChatGPTPlanConnection(
         // Not OpenAI's page: never hand it to a browser. The SDK's loopback
         // listener closes on its own timeout.
         begun.callback.catch(() => undefined);
-        throw new Error('The sign-in address was not on OpenAI.');
+        throw new Error(
+          translateInferenceText(
+            'The sign-in address was not on OpenAI.',
+            options.translate,
+          ),
+        );
       }
       const mine = {
         url: begun.authorizationUrl,
@@ -308,10 +319,26 @@ export function createChatGPTPlanConnection(
       return {
         signedIn: session !== undefined,
         ...(session
-          ? { account: { label: session.email?.trim() || 'ChatGPT account' } }
+          ? {
+              account: {
+                label:
+                  session.email?.trim() ||
+                  translateInferenceText('ChatGPT account', options.translate),
+              },
+            }
           : {}),
         signingIn: signingIn(),
-        ...(lastError && !session ? { error: lastError } : {}),
+        ...(lastError && !session
+          ? {
+              error: {
+                ...lastError,
+                message: translateInferenceText(
+                  lastError.message,
+                  options.translate,
+                ),
+              },
+            }
+          : {}),
       };
     },
 
@@ -320,7 +347,12 @@ export function createChatGPTPlanConnection(
       if (!mine) return;
       if (!mine.cancel)
         throw Object.assign(
-          new Error('This auth SDK cannot cancel a pending sign-in'),
+          new Error(
+            translateInferenceText(
+              'This auth SDK cannot cancel a pending sign-in',
+              options.translate,
+            ),
+          ),
           { code: 'chatgpt_cancel_unavailable' },
         );
       await mine.cancel();
@@ -344,7 +376,7 @@ export function createChatGPTPlanConnection(
 
     async clientOptions(extra = {}) {
       const session = await current();
-      if (!session) throw new ChatGPTSignedOutError();
+      if (!session) throw new ChatGPTSignedOutError(options.translate);
       const store = await manager();
       const tokens: ChatGPTTokenSource = {
         accessToken: (clientId) => store.accessToken(clientId),
@@ -360,7 +392,7 @@ export function createChatGPTPlanConnection(
 
     async models() {
       const session = await current();
-      if (!session) throw new ChatGPTSignedOutError();
+      if (!session) throw new ChatGPTSignedOutError(options.translate);
       if (
         modelCache &&
         modelCache.clientId === session.clientId &&

@@ -1,4 +1,8 @@
 import { spawn } from 'node:child_process';
+import {
+  type InferenceTranslate,
+  translateInferenceText,
+} from '../i18n/presentation.js';
 import { isChatGPTAuthorizationUrl } from './connection.js';
 import {
   type ChatGPTPlanFailureKind,
@@ -39,10 +43,19 @@ export type SpawnLike = (
  */
 export async function openSystemBrowser(
   url: string,
-  deps: { platform?: NodeJS.Platform; spawn?: SpawnLike } = {},
+  deps: {
+    platform?: NodeJS.Platform;
+    spawn?: SpawnLike;
+    translate?: InferenceTranslate;
+  } = {},
 ): Promise<boolean> {
   if (!isChatGPTAuthorizationUrl(url))
-    throw new Error('Only the ChatGPT sign-in page can be opened.');
+    throw new Error(
+      translateInferenceText(
+        'Only the ChatGPT sign-in page can be opened.',
+        deps.translate,
+      ),
+    );
   const { command, args, verbatim } = browserCommand(url, deps.platform);
   const run = deps.spawn ?? (spawn as unknown as SpawnLike);
   return new Promise<boolean>((resolve) => {
@@ -104,14 +117,21 @@ const NOTES: Record<
 export function chatgptFailureNote(
   error: unknown,
   settingsHref?: string,
+  translate?: InferenceTranslate,
 ): ChatGPTFailureNote | undefined {
   const kind = classifyChatGPTPlanFailure(error);
   if (kind === 'other') return undefined;
   const note = NOTES[kind];
   return {
     ...note,
+    message: translateInferenceText(note.message, translate),
     ...(settingsHref && (kind === 'session_revoked' || kind === 'workspace')
-      ? { action: { label: 'Sign in again', href: settingsHref } }
+      ? {
+          action: {
+            label: translateInferenceText('Sign in again', translate),
+            href: settingsHref,
+          },
+        }
       : {}),
   };
 }

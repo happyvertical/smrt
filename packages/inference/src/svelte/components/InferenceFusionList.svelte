@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { translateInferenceText } from '../../i18n/presentation.js';
 import { M } from '../i18n.js';
 
 const { t } = useI18n();
@@ -66,7 +67,7 @@ function save(event: SubmitEvent, existing?: string): void {
       </div>
       {#if fusion.issues?.length}
         <ul class="smrt-inference-fusion-list__label" data-smrt-part="label" role="alert" data-testid="inference-fusion-issues">
-          {#each fusion.issues as issue (issue.path + issue.message)}<li>{issue.message}</li>{/each}
+          {#each fusion.issues as issue (issue.path + issue.message)}<li>{translateInferenceText(issue.message, t)}</li>{/each}
         </ul>
       {/if}
       {#if editable && fusion.editable}

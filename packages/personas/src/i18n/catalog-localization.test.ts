@@ -7,8 +7,14 @@ describe('server-safe exact interface catalog', () => {
   it('supplies an exact Spanish entry for every English default including lazy components', () => {
     const es = messageCatalog.messages.filter((m) => m.locale === 'es');
     expect(english.messages.length).toBeGreaterThan(0);
-    expect(es.map((m) => m.key)).toEqual(english.messages.map((m) => m.key));
-    for (const source of english.messages) {
+    expect(es.map((m) => m.key)).toEqual(
+      messageCatalog.messages
+        .filter((m) => m.locale === 'en')
+        .map((m) => m.key),
+    );
+    for (const source of messageCatalog.messages.filter(
+      (m) => m.locale === 'en',
+    )) {
       const translation = es.find((m) => m.key === source.key)!;
       expect(translation.template.trim()).not.toBe('');
       expect(getMessagePlaceholders(translation.template)).toEqual(

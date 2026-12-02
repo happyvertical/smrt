@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { translateInferenceText } from '../../i18n/presentation.js';
 import { M } from '../i18n.js';
 
 const { t } = useI18n();
@@ -143,7 +144,7 @@ function save(event: SubmitEvent): void {
         {/if}
         {#if result && result !== 'pending'}
           <span class="smrt-inference-alias-editor__label" data-smrt-part="label" role="status">
-            {result.reachable ? t(M["inference.interface.reachable"]) : result.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.failed"])}: {result.detail === M["inference.interface.the_test_could_not_run"] ? t(result.detail) : result.detail}
+            {result.reachable ? t(M["inference.interface.reachable"]) : result.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.failed"])}: {result.detail === M["inference.interface.the_test_could_not_run"] ? t(result.detail) : translateInferenceText(result.detail, t)}
           </span>
         {/if}
       </li>

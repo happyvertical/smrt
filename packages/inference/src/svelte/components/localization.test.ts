@@ -15,6 +15,7 @@ import { messageCatalog as inferenceCatalog } from '../../i18n/catalog.js';
 import Harness from './__tests__/LocalizationHarness.svelte';
 import InferenceAliasEditor from './InferenceAliasEditor.svelte';
 import InferenceDefaultView from './InferenceDefaultView.svelte';
+import InferenceFusionList from './InferenceFusionList.svelte';
 import InferenceTranscriptSettings from './InferenceTranscriptSettings.svelte';
 
 const catalogs = [
@@ -189,6 +190,73 @@ describe('owned interface localization', () => {
       alias.target.querySelector('[aria-label="Subir openai/gpt-test"]'),
     ).not.toBeNull();
     expect(alias.target.textContent).toContain('customer-chain');
+  });
+  it('switches package probe and validation prose while preserving raw details and identifiers', async () => {
+    const detail =
+      'https://local.test/models answered 401 (credential rejected)';
+    const probe = render(InferenceDefaultView, {
+      defaults: { provider: 'openai' },
+      providers: [
+        {
+          id: 'openai',
+          label: 'OpenAI',
+          kind: 'provider',
+          requiresApiKey: true,
+        },
+      ],
+      discoveredModels: [],
+      busy: false,
+      onTestConnection: async () => ({ reachable: false, detail }),
+    });
+    [...probe.target.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Test connection'))!
+      .click();
+    await Promise.resolve();
+    await Promise.resolve();
+    flushSync();
+    expect(probe.target.textContent).toContain(detail);
+    probe.switchLocale('es');
+    expect(probe.target.textContent).toContain(
+      'https://local.test/models respondió 401 (credencial rechazada)',
+    );
+    probe.switchLocale('en');
+    expect(probe.target.textContent).toContain(detail);
+    const issue = {
+      path: 'fusions.user-choice',
+      message: 'fusions.user-choice must be an object with mode and seats',
+    };
+    const view = render(InferenceFusionList, {
+      fusions: [
+        {
+          name: 'user-choice',
+          source: 'config',
+          editable: false,
+          definition: {},
+          issues: [
+            issue,
+            { path: 'user', message: 'User diagnostic {original}' },
+            {
+              path: 'fusions.user-choice.seats[0]',
+              message:
+                'fusions.user-choice.seats[0].target must be a tier name or a target ({ alias }, { candidates } or { provider, model })',
+            },
+          ],
+        },
+      ],
+      editable: false,
+      busy: false,
+    });
+    view.switchLocale('es');
+    expect(view.target.textContent).toContain(
+      'fusions.user-choice debe ser un objeto con mode y seats',
+    );
+    expect(view.target.textContent).toContain('User diagnostic {original}');
+    expect(view.target.textContent).toContain(
+      '({ alias }, { candidates } o { provider, model })',
+    );
+    expect(issue.message).toBe(
+      'fusions.user-choice must be an object with mode and seats',
+    );
   });
   it('localizes status vocabularies and uses an explicit unknown fallback', () => {
     const job = render(JobStatusBadge, { status: 'running' }, 'es');

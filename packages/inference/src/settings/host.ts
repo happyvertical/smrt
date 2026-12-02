@@ -22,6 +22,10 @@ import {
   type ChatGPTPlanResolverOptions,
   createChatGPTPlanResolver,
 } from '../chatgpt/resolver.js';
+import {
+  type InferenceTranslate,
+  translateInferenceText,
+} from '../i18n/presentation.js';
 import { createInferenceResolver } from '../register.js';
 import {
   createUserInferenceResolver,
@@ -152,7 +156,10 @@ export function createInferenceSettingsHost(
  * or secret: authorization failures get a fixed sentence, anything else its
  * own message (key-origin errors never echo the key).
  */
-export function inferenceSettingsFailure(cause: unknown): {
+export function inferenceSettingsFailure(
+  cause: unknown,
+  translate?: InferenceTranslate,
+): {
   status: number;
   error: string;
 } {
@@ -160,11 +167,34 @@ export function inferenceSettingsFailure(cause: unknown): {
   if (named?.name === 'InferenceOverrideAuthorizationError') {
     return {
       status: 403,
-      error: 'You are not allowed to change this setting.',
+      error: translateInferenceText(
+        'You are not allowed to change this setting.',
+        translate,
+      ),
+    };
+  }
+  const structured = cause as {
+    name?: string;
+    issues?: Array<{ path: string; message: string }>;
+  };
+  if (
+    translate &&
+    structured?.name === 'InferenceSettingsConfigError' &&
+    Array.isArray(structured.issues)
+  ) {
+    return {
+      status: 400,
+      error: translateInferenceText(
+        `Inference binding refused: ${structured.issues.map((issue) => `${issue.path}: ${translateInferenceText(issue.message, translate)}`).join('; ')}`,
+        translate,
+      ),
     };
   }
   return {
     status: typeof named?.status === 'number' ? named.status : 400,
-    error: cause instanceof Error ? cause.message : 'The change was refused.',
+    error: translateInferenceText(
+      cause instanceof Error ? cause.message : 'The change was refused.',
+      translate,
+    ),
   };
 }

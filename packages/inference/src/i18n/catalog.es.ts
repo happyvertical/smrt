@@ -2,6 +2,669 @@ import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Authored Spanish interface messages; host and user text is never translated. */
 export const spanishMessages: readonly ApplicationMessage[] = [
   {
+    key: 'inference.presentation.cancel_unavailable',
+    locale: 'es',
+    template:
+      'Este SDK de autenticación no puede cancelar un inicio de sesión pendiente',
+  },
+  {
+    key: 'inference.presentation.sign_address',
+    locale: 'es',
+    template: 'La dirección de inicio de sesión no pertenecía a OpenAI.',
+  },
+  {
+    key: 'inference.presentation.open_signin',
+    locale: 'es',
+    template: 'Solo se puede abrir la página de inicio de sesión de ChatGPT.',
+  },
+  {
+    key: 'inference.interface.target_default_model',
+    locale: 'es',
+    template: '{provider}/modelo predeterminado',
+  },
+  {
+    key: 'inference.presentation.binding_reason_0',
+    locale: 'es',
+    template: 'el destino de un nivel es un objeto',
+  },
+  {
+    key: 'inference.presentation.binding_reason_1',
+    locale: 'es',
+    template:
+      '"{keyMember}" parece una credencial; las claves solo se almacenan mediante smrt-secrets',
+  },
+  {
+    key: 'inference.presentation.binding_reason_2',
+    locale: 'es',
+    template:
+      'miembros no admitidos: {value1} (los puntos de conexión y los candidatos en línea pertenecen a un alias)',
+  },
+  {
+    key: 'inference.presentation.binding_reason_3',
+    locale: 'es',
+    template:
+      'el destino de un nivel es exactamente uno de { model, provider? }, { alias } o { kind: "fusion", fusion }',
+  },
+  {
+    key: 'inference.presentation.binding_reason_4',
+    locale: 'es',
+    template: 'el tipo de fusión no coincide',
+  },
+  {
+    key: 'inference.presentation.binding_reason_5',
+    locale: 'es',
+    template: 'nombre de fusión no válido',
+  },
+  {
+    key: 'inference.presentation.binding_reason_6',
+    locale: 'es',
+    template: 'el tipo de alias no coincide',
+  },
+  {
+    key: 'inference.presentation.binding_reason_7',
+    locale: 'es',
+    template: 'nombre de alias no válido',
+  },
+  {
+    key: 'inference.presentation.binding_reason_8',
+    locale: 'es',
+    template: 'el tipo de modelo no coincide',
+  },
+  {
+    key: 'inference.presentation.binding_reason_9',
+    locale: 'es',
+    template: 'un alias es { candidates: [...], description? }',
+  },
+  {
+    key: 'inference.presentation.binding_reason_10',
+    locale: 'es',
+    template: 'un alias necesita candidatos',
+  },
+  {
+    key: 'inference.presentation.binding_reason_11',
+    locale: 'es',
+    template: 'candidates[{index}] debe ser un objeto',
+  },
+  {
+    key: 'inference.presentation.binding_reason_12',
+    locale: 'es',
+    template: 'candidates[{index}] tiene miembros no admitidos: {value1}',
+  },
+  {
+    key: 'inference.presentation.binding_reason_13',
+    locale: 'es',
+    template: 'candidates[{index}].params debe ser un objeto',
+  },
+  {
+    key: 'inference.presentation.binding_reason_14',
+    locale: 'es',
+    template: 'una fusión es un objeto JSON',
+  },
+  {
+    key: 'inference.presentation.binding_reason_15',
+    locale: 'es',
+    template: 'el nivel predeterminado debe ser uno de {value1}',
+  },
+  {
+    key: 'inference.presentation.binding_reason_16',
+    locale: 'es',
+    template: 'el ajuste de transcripciones debe ser un objeto',
+  },
+  {
+    key: 'inference.presentation.binding_reason_17',
+    locale: 'es',
+    template:
+      'el ajuste de transcripciones solo admite enabled, sample y maxBytes (se recibió {value1})',
+  },
+  {
+    key: 'inference.presentation.binding_reason_18',
+    locale: 'es',
+    template: 'una lista de permitidos es un arreglo de referencias',
+  },
+  {
+    key: 'inference.presentation.binding_reason_19',
+    locale: 'es',
+    template: 'entrada no válida en la lista de permitidos: {value1}',
+  },
+  {
+    key: 'inference.presentation.binding_reason_20',
+    locale: 'es',
+    template: 'la URL base no es una URL',
+  },
+  {
+    key: 'inference.presentation.binding_reason_21',
+    locale: 'es',
+    template: 'la URL base contiene credenciales',
+  },
+  {
+    key: 'inference.presentation.binding_reason_22',
+    locale: 'es',
+    template:
+      'una clave solo se envía mediante https (http sin cifrar está permitido para servidores de bucle local)',
+  },
+  {
+    key: 'inference.presentation.binding_reason_23',
+    locale: 'es',
+    template: 'falta el proveedor',
+  },
+  {
+    key: 'inference.presentation.binding_reason_24',
+    locale: 'es',
+    template: 'la clave está vacía',
+  },
+  {
+    key: 'inference.presentation.binding_reason_25',
+    locale: 'es',
+    template:
+      'no se conoce un punto de conexión para "{provider}"; introduzca primero su URL base',
+  },
+  {
+    key: 'inference.presentation.binding_reason_26',
+    locale: 'es',
+    template: 'la clave de un preajuste necesita un modelo',
+  },
+  {
+    key: 'inference.presentation.binding_reason_27',
+    locale: 'es',
+    template:
+      'no se conoce un punto de conexión en {value1} para el preajuste "{preset}"',
+  },
+  {
+    key: 'inference.presentation.binding_reason_28',
+    locale: 'es',
+    template:
+      'no se conoce un punto de conexión en {value1} para "{value2}"; introduzca su URL base',
+  },
+  {
+    key: 'inference.presentation.binding_reason_29',
+    locale: 'es',
+    template: 'ID de vinculación desconocido',
+  },
+  {
+    key: 'inference.presentation.binding_reason_30',
+    locale: 'es',
+    template:
+      'los alias y las fusiones solo se definen en el ámbito de la aplicación',
+  },
+  {
+    key: 'inference.presentation.binding_reason_31',
+    locale: 'es',
+    template:
+      'el ajuste de transcripciones solo pertenece al ámbito de la aplicación',
+  },
+  {
+    key: 'inference.presentation.binding_reason_32',
+    locale: 'es',
+    template:
+      'solo las vinculaciones tier y default-tier admiten una lista de permitidos del inquilino',
+  },
+  {
+    key: 'inference.presentation.binding_reason_33',
+    locale: 'es',
+    template: 'nivel desconocido',
+  },
+  {
+    key: 'inference.presentation.binding_reason_34',
+    locale: 'es',
+    template: 'un candidato de prueba nunca contiene una clave literal',
+  },
+  {
+    key: 'inference.presentation.invalid_binding',
+    locale: 'es',
+    template: 'Vinculación de inferencia no válida "{binding}": {reason}',
+  },
+  {
+    key: 'inference.presentation.key_refused',
+    locale: 'es',
+    template: 'No se puede vincular la clave: {reason}',
+  },
+  {
+    key: 'inference.presentation.binding_refused',
+    locale: 'es',
+    template: 'Vinculación de inferencia rechazada: {issues}',
+  },
+  {
+    key: 'inference.presentation.in_use',
+    locale: 'es',
+    template: '{binding} sigue siendo referenciado por {references}',
+  },
+  {
+    key: 'inference.presentation.tenant_references',
+    locale: 'es',
+    template: 'vinculaciones de inquilinos: {count}',
+  },
+  {
+    key: 'inference.presentation.not_allowed',
+    locale: 'es',
+    template: 'No tiene permiso para cambiar este ajuste.',
+  },
+  { key: 'inference.presentation.saved', locale: 'es', template: 'Guardado.' },
+  {
+    key: 'inference.presentation.changed_elsewhere',
+    locale: 'es',
+    template:
+      'Estos ajustes cambiaron en otro lugar. Recargue la página e inténtelo de nuevo.',
+  },
+  {
+    key: 'inference.presentation.choices_refused',
+    locale: 'es',
+    template: 'Estas opciones fueron rechazadas.',
+  },
+  {
+    key: 'inference.presentation.change_refused',
+    locale: 'es',
+    template: 'El cambio fue rechazado.',
+  },
+  {
+    key: 'inference.presentation.tenant_target',
+    locale: 'es',
+    template:
+      'Los inquilinos no pueden vincular {binding} a {ref}: no está en la lista de permitidos del inquilino',
+  },
+  {
+    key: 'inference.presentation.unreadable',
+    locale: 'es',
+    template:
+      'no se puede leer la fila de aplicación fusion:{name} (no es un objeto JSON o contiene un miembro con forma de credencial); corríjala o elimínela',
+  },
+  {
+    key: 'inference.presentation.no_model',
+    locale: 'es',
+    template: 'El motor conectado no tiene ningún modelo disponible.',
+  },
+  {
+    key: 'inference.presentation.config_0',
+    locale: 'es',
+    template: '{path} debe ser un objeto',
+  },
+  {
+    key: 'inference.presentation.config_1',
+    locale: 'es',
+    template: '{path}.alias debe ser una cadena no vacía',
+  },
+  {
+    key: 'inference.presentation.config_2',
+    locale: 'es',
+    template: '{path} hace referencia al alias desconocido "{alias}"',
+  },
+  {
+    key: 'inference.presentation.config_3',
+    locale: 'es',
+    template:
+      '{path} especifica un alias y "{extra}"; un candidato de alias no admite nada más',
+  },
+  {
+    key: 'inference.presentation.config_4',
+    locale: 'es',
+    template:
+      '{path} especifica el preajuste desconocido "{value1}"; se esperaba uno de {value2}',
+  },
+  {
+    key: 'inference.presentation.config_5',
+    locale: 'es',
+    template: '{path} especifica el preajuste "{value1}" sin un modelo',
+  },
+  {
+    key: 'inference.presentation.config_6',
+    locale: 'es',
+    template: '{path} especifica un preajuste y un proveedor',
+  },
+  {
+    key: 'inference.presentation.config_7',
+    locale: 'es',
+    template:
+      '{path} necesita un alias, un preajuste o un proveedor y un modelo',
+  },
+  {
+    key: 'inference.presentation.config_8',
+    locale: 'es',
+    template:
+      '{path} aporta una clave propia sin baseUrl; una clave solo se envía a su propio punto de conexión (indique baseUrl del proveedor o elimine apiKeyEnv para usar su variable de clave)',
+  },
+  {
+    key: 'inference.presentation.config_9',
+    locale: 'es',
+    template: '{path} no tiene candidatos',
+  },
+  {
+    key: 'inference.presentation.config_10',
+    locale: 'es',
+    template: '{path} tiene el tipo "alias" sin un nombre de alias',
+  },
+  {
+    key: 'inference.presentation.config_11',
+    locale: 'es',
+    template: '{path} apunta al alias desconocido "{name}"',
+  },
+  {
+    key: 'inference.presentation.config_12',
+    locale: 'es',
+    template: '{path} tiene el tipo "fusion" sin una clave de fusión',
+  },
+  {
+    key: 'inference.presentation.config_13',
+    locale: 'es',
+    template:
+      '{path} apunta a la fusión desconocida "{name}" (defínala con defineFusion() o inference.fusions)',
+  },
+  {
+    key: 'inference.presentation.config_14',
+    locale: 'es',
+    template: '{path} debe ser un objeto con mode y seats',
+  },
+  {
+    key: 'inference.presentation.config_15',
+    locale: 'es',
+    template: '{path}.mode debe ser uno de {value1}; se recibió "{value2}"',
+  },
+  {
+    key: 'inference.presentation.config_16',
+    locale: 'es',
+    template: '{path}.description debe ser una cadena',
+  },
+  {
+    key: 'inference.presentation.config_17',
+    locale: 'es',
+    template: '{path}.seats debe ser un arreglo de puestos',
+  },
+  {
+    key: 'inference.presentation.config_18',
+    locale: 'es',
+    template:
+      'el número de puestos de {path}.seats debe ser exactamente {expected} para el modo "{value1}"; valor recibido: {value2}',
+  },
+  {
+    key: 'inference.presentation.config_19',
+    locale: 'es',
+    template: '{at} debe ser un objeto con prompt y target',
+  },
+  {
+    key: 'inference.presentation.config_20',
+    locale: 'es',
+    template: '{at}.prompt debe especificar una clave de prompt registrada',
+  },
+  {
+    key: 'inference.presentation.config_21',
+    locale: 'es',
+    template: '{at}.name debe ser una cadena no vacía',
+  },
+  {
+    key: 'inference.presentation.config_22',
+    locale: 'es',
+    template:
+      '{at}.name "{value1}" está reservado para la fila de uso de la puerta de decisión',
+  },
+  {
+    key: 'inference.presentation.config_23',
+    locale: 'es',
+    template:
+      '{at} tiene el mismo nombre "{name}" que seats[{first}]; asigne un nombre a cada puesto (por defecto se usa la clave del prompt)',
+  },
+  {
+    key: 'inference.presentation.config_24',
+    locale: 'es',
+    template: '{at}.temperature debe ser un número',
+  },
+  {
+    key: 'inference.presentation.config_25',
+    locale: 'es',
+    template: '{at}.output debe ser "text" o "json"',
+  },
+  {
+    key: 'inference.presentation.config_26',
+    locale: 'es',
+    template: '{at}.target "{target}" no es un nivel (auto, {value1})',
+  },
+  {
+    key: 'inference.presentation.config_27',
+    locale: 'es',
+    template:
+      '{at}.target especifica otra fusión; los puestos ejecutan un nivel, un alias o un modelo, nunca una fusión',
+  },
+  {
+    key: 'inference.presentation.config_28',
+    locale: 'es',
+    template:
+      '{at}.target debe ser el nombre de un nivel o un destino ({ alias }, { candidates } o { provider, model })',
+  },
+  {
+    key: 'inference.presentation.config_29',
+    locale: 'es',
+    template: '{path}.gate solo se aplica a pair y handoff',
+  },
+  {
+    key: 'inference.presentation.config_30',
+    locale: 'es',
+    template: '{path}.gate debe ser un objeto',
+  },
+  {
+    key: 'inference.presentation.config_31',
+    locale: 'es',
+    template: '{path}.gate.criteria debe ser una cadena no vacía',
+  },
+  {
+    key: 'inference.presentation.config_32',
+    locale: 'es',
+    template: '{path}.gate.sufficientWhen debe ser { choice, minConfidence }',
+  },
+  {
+    key: 'inference.presentation.config_33',
+    locale: 'es',
+    template:
+      '{path}.gate.sufficientWhen.choice debe ser una etiqueta no vacía distinta de "{value1}"',
+  },
+  {
+    key: 'inference.presentation.config_34',
+    locale: 'es',
+    template:
+      '{path}.gate.sufficientWhen.minConfidence debe ser un número en [0, 1]',
+  },
+  {
+    key: 'inference.presentation.config_35',
+    locale: 'es',
+    template:
+      '{at} especifica el prompt "{prompt}", que no se registró con definePrompt()',
+  },
+  {
+    key: 'inference.presentation.config_36',
+    locale: 'es',
+    template: '{path} debe ser un objeto con candidates',
+  },
+  {
+    key: 'inference.presentation.config_37',
+    locale: 'es',
+    template: 'inference.fusions debe ser un objeto de fusiones con nombre',
+  },
+  {
+    key: 'inference.presentation.config_38',
+    locale: 'es',
+    template: 'inference.aliases tiene un ciclo: {value1}',
+  },
+  {
+    key: 'inference.presentation.config_39',
+    locale: 'es',
+    template: 'inference.aliases tiene un ciclo a través de "{name}"',
+  },
+  {
+    key: 'inference.presentation.config_40',
+    locale: 'es',
+    template: 'alias desconocido "{name}"',
+  },
+  {
+    key: 'inference.presentation.api_key',
+    locale: 'es',
+    template: 'su clave de API',
+  },
+  {
+    key: 'inference.presentation.chatgpt_out',
+    locale: 'es',
+    template: 'No se ha iniciado sesión en ChatGPT.',
+  },
+  {
+    key: 'inference.presentation.missing',
+    locale: 'es',
+    template: '{label} no está instalado en este equipo.',
+  },
+  {
+    key: 'inference.presentation.signed_out',
+    locale: 'es',
+    template: 'No se ha iniciado sesión en {label}.',
+  },
+  {
+    key: 'inference.presentation.host_policy',
+    locale: 'es',
+    template:
+      '{label} no puede iniciar el servidor de herramientas de la aplicación con esta versión de Codex. Actualice Codex y vuelva a comprobarlo en los ajustes de IA.',
+  },
+  {
+    key: 'inference.presentation.directory',
+    locale: 'es',
+    template:
+      '{label} necesita un directorio temporal con permiso de escritura.',
+  },
+  {
+    key: 'inference.presentation.runtime',
+    locale: 'es',
+    template:
+      '{label} no puede iniciarse en el entorno de procesos de esta aplicación. Compruebe su ejecutable y la instalación de Node.',
+  },
+  {
+    key: 'inference.presentation.locked',
+    locale: 'es',
+    template:
+      '{label} no admite la invocación restringida requerida. Actualice la CLI y vuelva a intentarlo.',
+  },
+  {
+    key: 'inference.presentation.usage_limit',
+    locale: 'es',
+    template:
+      'Su plan de ChatGPT ha alcanzado su límite de uso. Inténtelo más tarde o consulte Ajustes, Uso en ChatGPT.',
+  },
+  {
+    key: 'inference.presentation.session',
+    locale: 'es',
+    template:
+      'Su sesión de ChatGPT ya no es válida. Inicie sesión de nuevo para seguir usando el asistente.',
+  },
+  {
+    key: 'inference.presentation.workspace',
+    locale: 'es',
+    template:
+      'Esta cuenta o espacio de trabajo de ChatGPT no tiene permiso para usarse aquí. Inicie sesión con otra cuenta.',
+  },
+  {
+    key: 'inference.presentation.unavailable',
+    locale: 'es',
+    template:
+      'El uso del plan de ChatGPT no está disponible ahora. Su sesión sigue abierta. Inténtelo de nuevo en un momento.',
+  },
+  {
+    key: 'inference.presentation.unsupported',
+    locale: 'es',
+    template:
+      'El asistente envió algo que el uso del plan de ChatGPT no permite, por lo que no se realizó ninguna acción. Es un fallo de la aplicación, no de su cuenta.',
+  },
+  {
+    key: 'inference.presentation.sign_in',
+    locale: 'es',
+    template: 'Iniciar sesión de nuevo',
+  },
+  {
+    key: 'inference.presentation.declined',
+    locale: 'es',
+    template: 'Se rechazó el inicio de sesión en el navegador.',
+  },
+  {
+    key: 'inference.presentation.permission',
+    locale: 'es',
+    template:
+      'ChatGPT no permitió el uso del plan para esta cuenta. Compruebe la cuenta e inténtelo de nuevo.',
+  },
+  {
+    key: 'inference.presentation.busy',
+    locale: 'es',
+    template:
+      'Hay otro inicio de sesión en curso. Inténtelo de nuevo en un momento.',
+  },
+  {
+    key: 'inference.presentation.timed_out',
+    locale: 'es',
+    template: 'El inicio de sesión no terminó a tiempo. Inténtelo de nuevo.',
+  },
+  {
+    key: 'inference.presentation.failed',
+    locale: 'es',
+    template: 'El inicio de sesión no terminó. Inténtelo de nuevo.',
+  },
+  {
+    key: 'inference.presentation.account',
+    locale: 'es',
+    template: 'Cuenta de ChatGPT',
+  },
+  {
+    key: 'inference.presentation.sign_first',
+    locale: 'es',
+    template: 'Primero inicie sesión en ChatGPT.',
+  },
+  {
+    key: 'inference.presentation.probe_preset',
+    locale: 'es',
+    template: 'sin probar: preajuste desconocido "{preset}"',
+  },
+  {
+    key: 'inference.presentation.probe_key',
+    locale: 'es',
+    template:
+      'sin probar: la clave de un candidato necesita su propia baseUrl (nunca se envía al punto de conexión predeterminado de un proveedor)',
+  },
+  {
+    key: 'inference.presentation.probe_none',
+    locale: 'es',
+    template: 'no hay una prueba económica para el proveedor "{provider}"',
+  },
+  {
+    key: 'inference.presentation.probe_redirect',
+    locale: 'es',
+    template:
+      '{where} redirigió la solicitud (no se siguió la redirección: la clave permanece en su propio punto de conexión)',
+  },
+  {
+    key: 'inference.presentation.probe_ok',
+    locale: 'es',
+    template: '{where} respondió {status}',
+  },
+  {
+    key: 'inference.presentation.probe_credential',
+    locale: 'es',
+    template: '{where} respondió {status} (credencial rechazada)',
+  },
+  {
+    key: 'inference.presentation.probe_quota',
+    locale: 'es',
+    template: '{where} respondió {status} (límite de cuota o frecuencia)',
+  },
+  {
+    key: 'inference.presentation.probe_error',
+    locale: 'es',
+    template: '{where} respondió {status} (error del punto de conexión)',
+  },
+  {
+    key: 'inference.presentation.probe_timeout',
+    locale: 'es',
+    template: '{where} no respondió en {timeoutMs} ms',
+  },
+  {
+    key: 'inference.presentation.probe_unreachable',
+    locale: 'es',
+    template: '{where} no es accesible ({error})',
+  },
+  {
+    key: 'inference.presentation.probe_origin',
+    locale: 'es',
+    template:
+      'la clave guardada está vinculada a {origin} y nunca se envía a {where}; guarde una clave para este punto de conexión',
+  },
+  {
     key: 'inference.interface.source_registry',
     locale: 'es',
     template: 'Registro',

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { translateInferenceText } from '../../i18n/presentation.js';
 import { M } from '../i18n.js';
 import { tierLabel } from '../labels.js';
 
@@ -234,7 +235,7 @@ async function testConnection(): Promise<void> {
         data-testid="inference-test-result"
       >
         {testResult.reachable ? t(M["inference.interface.connected"]) : testResult.skipped ? t(M["inference.interface.not_tested"]) : t(M["inference.interface.failed"])}:
-        {testResult.detail === M["inference.interface.the_test_could_not_run"] ? t(testResult.detail) : testResult.detail}
+        {testResult.detail === M["inference.interface.the_test_could_not_run"] ? t(testResult.detail) : translateInferenceText(testResult.detail, t)}
       </p>
     {/if}
   </form>

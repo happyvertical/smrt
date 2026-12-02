@@ -15,6 +15,10 @@ import {
   validateModelId,
 } from '../engine-tiers.js';
 import {
+  type InferenceTranslate,
+  translateInferenceText,
+} from '../i18n/presentation.js';
+import {
   type EngineExecution,
   type ModelFallbackStore,
   runWithModelFallback,
@@ -45,6 +49,7 @@ export interface ChatGPTModelOptions {
   recordExecution?(execution: EngineExecution): Promise<void>;
   toolNamespace: { name: string; description: string };
   settingsHref?: string;
+  translate?: InferenceTranslate;
   /** Tests/hosts may supply a provider factory; never a raw API-key fallback. */
   createClient?(options: Record<string, unknown>): Promise<{
     chat(
@@ -78,7 +83,12 @@ export async function createChatGPTModel(
       ? engineTierModel({ engine: 'chatgpt', tier: input.tier, catalog })
       : undefined);
   if (input.tier && !selectedModel)
-    throw new Error('The connected engine has no available model.');
+    throw new Error(
+      translateInferenceText(
+        'The connected engine has no available model.',
+        input.translate,
+      ),
+    );
   if (selectedModel !== undefined) validateModelId(selectedModel);
   const options = await input.connection.clientOptions({
     ...(selectedModel ? { model: selectedModel } : {}),
@@ -166,7 +176,11 @@ export async function createChatGPTModel(
         });
         return reply;
       } catch (error) {
-        const note = chatgptFailureNote(error, input.settingsHref);
+        const note = chatgptFailureNote(
+          error,
+          input.settingsHref,
+          input.translate,
+        );
         if (note)
           throw new EngineModelFailure(note.code, note.message, note.action, {
             cause: error,

@@ -547,6 +547,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Same as default (configured client)',
     },
     {
+      key: 'inference.interface.target_default_model',
+      locale: 'en',
+      template: '{provider}/default model',
+    },
+    {
       key: 'inference.interface.target_for',
       locale: 'en',
       template: 'Target for',
@@ -664,6 +669,659 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         "When on, Claude Code and Codex use the app's protected tool setup. When off, they can use their own tools, settings and plugins in the app's data folder.",
+    },
+    {
+      key: 'inference.presentation.account',
+      locale: 'en',
+      template: 'ChatGPT account',
+    },
+    {
+      key: 'inference.presentation.api_key',
+      locale: 'en',
+      template: 'your API key',
+    },
+    {
+      key: 'inference.presentation.binding_reason_0',
+      locale: 'en',
+      template: 'a tier target is an object',
+    },
+    {
+      key: 'inference.presentation.binding_reason_1',
+      locale: 'en',
+      template:
+        '"{keyMember}" looks like a credential; keys are stored only through smrt-secrets',
+    },
+    {
+      key: 'inference.presentation.binding_reason_10',
+      locale: 'en',
+      template: 'an alias needs candidates',
+    },
+    {
+      key: 'inference.presentation.binding_reason_11',
+      locale: 'en',
+      template: 'candidates[{index}] must be an object',
+    },
+    {
+      key: 'inference.presentation.binding_reason_12',
+      locale: 'en',
+      template: 'candidates[{index}] has unsupported member(s) {value1}',
+    },
+    {
+      key: 'inference.presentation.binding_reason_13',
+      locale: 'en',
+      template: 'candidates[{index}].params must be an object',
+    },
+    {
+      key: 'inference.presentation.binding_reason_14',
+      locale: 'en',
+      template: 'a fusion is a JSON object',
+    },
+    {
+      key: 'inference.presentation.binding_reason_15',
+      locale: 'en',
+      template: 'the default tier must be one of {value1}',
+    },
+    {
+      key: 'inference.presentation.binding_reason_16',
+      locale: 'en',
+      template: 'the transcript setting must be an object',
+    },
+    {
+      key: 'inference.presentation.binding_reason_17',
+      locale: 'en',
+      template:
+        'the transcript setting carries enabled, sample and maxBytes only (got {value1})',
+    },
+    {
+      key: 'inference.presentation.binding_reason_18',
+      locale: 'en',
+      template: 'an allow-list is an array of references',
+    },
+    {
+      key: 'inference.presentation.binding_reason_19',
+      locale: 'en',
+      template: 'invalid allow-list entry {value1}',
+    },
+    {
+      key: 'inference.presentation.binding_reason_2',
+      locale: 'en',
+      template:
+        'unsupported member(s) {value1} (endpoints and inline candidates belong in an alias)',
+    },
+    {
+      key: 'inference.presentation.binding_reason_20',
+      locale: 'en',
+      template: 'the base URL is not a URL',
+    },
+    {
+      key: 'inference.presentation.binding_reason_21',
+      locale: 'en',
+      template: 'the base URL carries credentials',
+    },
+    {
+      key: 'inference.presentation.binding_reason_22',
+      locale: 'en',
+      template:
+        'a key travels only over https (plain http is allowed for loopback servers)',
+    },
+    {
+      key: 'inference.presentation.binding_reason_23',
+      locale: 'en',
+      template: 'no provider',
+    },
+    {
+      key: 'inference.presentation.binding_reason_24',
+      locale: 'en',
+      template: 'the key is empty',
+    },
+    {
+      key: 'inference.presentation.binding_reason_25',
+      locale: 'en',
+      template:
+        'no endpoint is known for "{provider}"; enter its base URL first',
+    },
+    {
+      key: 'inference.presentation.binding_reason_26',
+      locale: 'en',
+      template: 'a preset key needs a model',
+    },
+    {
+      key: 'inference.presentation.binding_reason_27',
+      locale: 'en',
+      template: 'no endpoint on {value1} is known for preset "{preset}"',
+    },
+    {
+      key: 'inference.presentation.binding_reason_28',
+      locale: 'en',
+      template:
+        'no endpoint on {value1} is known for "{value2}"; enter its base URL',
+    },
+    {
+      key: 'inference.presentation.binding_reason_29',
+      locale: 'en',
+      template: 'unknown binding id',
+    },
+    {
+      key: 'inference.presentation.binding_reason_3',
+      locale: 'en',
+      template:
+        'a tier target is exactly one of { model, provider? }, { alias } or { kind: "fusion", fusion }',
+    },
+    {
+      key: 'inference.presentation.binding_reason_30',
+      locale: 'en',
+      template: 'aliases and fusions are defined at the app scope only',
+    },
+    {
+      key: 'inference.presentation.binding_reason_31',
+      locale: 'en',
+      template: 'the transcript setting is app scope only',
+    },
+    {
+      key: 'inference.presentation.binding_reason_32',
+      locale: 'en',
+      template: 'only tier and default-tier bindings carry a tenant allow-list',
+    },
+    {
+      key: 'inference.presentation.binding_reason_33',
+      locale: 'en',
+      template: 'unknown tier',
+    },
+    {
+      key: 'inference.presentation.binding_reason_34',
+      locale: 'en',
+      template: 'a tested candidate never carries a literal key',
+    },
+    {
+      key: 'inference.presentation.binding_reason_4',
+      locale: 'en',
+      template: 'fusion kind mismatch',
+    },
+    {
+      key: 'inference.presentation.binding_reason_5',
+      locale: 'en',
+      template: 'invalid fusion name',
+    },
+    {
+      key: 'inference.presentation.binding_reason_6',
+      locale: 'en',
+      template: 'alias kind mismatch',
+    },
+    {
+      key: 'inference.presentation.binding_reason_7',
+      locale: 'en',
+      template: 'invalid alias name',
+    },
+    {
+      key: 'inference.presentation.binding_reason_8',
+      locale: 'en',
+      template: 'model kind mismatch',
+    },
+    {
+      key: 'inference.presentation.binding_reason_9',
+      locale: 'en',
+      template: 'an alias is { candidates: [...], description? }',
+    },
+    {
+      key: 'inference.presentation.binding_refused',
+      locale: 'en',
+      template: 'Inference binding refused: {issues}',
+    },
+    {
+      key: 'inference.presentation.busy',
+      locale: 'en',
+      template: 'Another sign-in is in progress. Try again in a moment.',
+    },
+    {
+      key: 'inference.presentation.cancel_unavailable',
+      locale: 'en',
+      template: 'This auth SDK cannot cancel a pending sign-in',
+    },
+    {
+      key: 'inference.presentation.change_refused',
+      locale: 'en',
+      template: 'The change was refused.',
+    },
+    {
+      key: 'inference.presentation.changed_elsewhere',
+      locale: 'en',
+      template: 'These settings changed elsewhere. Reload and try again.',
+    },
+    {
+      key: 'inference.presentation.chatgpt_out',
+      locale: 'en',
+      template: 'ChatGPT is not signed in.',
+    },
+    {
+      key: 'inference.presentation.choices_refused',
+      locale: 'en',
+      template: 'These choices were refused.',
+    },
+    {
+      key: 'inference.presentation.config_0',
+      locale: 'en',
+      template: '{path} must be an object',
+    },
+    {
+      key: 'inference.presentation.config_1',
+      locale: 'en',
+      template: '{path}.alias must be a non-empty string',
+    },
+    {
+      key: 'inference.presentation.config_10',
+      locale: 'en',
+      template: '{path} has kind "alias" without an alias name',
+    },
+    {
+      key: 'inference.presentation.config_11',
+      locale: 'en',
+      template: '{path} points at unknown alias "{name}"',
+    },
+    {
+      key: 'inference.presentation.config_12',
+      locale: 'en',
+      template: '{path} has kind "fusion" without a fusion key',
+    },
+    {
+      key: 'inference.presentation.config_13',
+      locale: 'en',
+      template:
+        '{path} points at unknown fusion "{name}" (define it with defineFusion() or inference.fusions)',
+    },
+    {
+      key: 'inference.presentation.config_14',
+      locale: 'en',
+      template: '{path} must be an object with mode and seats',
+    },
+    {
+      key: 'inference.presentation.config_15',
+      locale: 'en',
+      template: '{path}.mode must be one of {value1}; got "{value2}"',
+    },
+    {
+      key: 'inference.presentation.config_16',
+      locale: 'en',
+      template: '{path}.description must be a string',
+    },
+    {
+      key: 'inference.presentation.config_17',
+      locale: 'en',
+      template: '{path}.seats must be an array of seats',
+    },
+    {
+      key: 'inference.presentation.config_18',
+      locale: 'en',
+      template:
+        '{path}.seats must hold exactly {expected} seat(s) for mode "{value1}"; got {value2}',
+    },
+    {
+      key: 'inference.presentation.config_19',
+      locale: 'en',
+      template: '{at} must be an object with prompt and target',
+    },
+    {
+      key: 'inference.presentation.config_2',
+      locale: 'en',
+      template: '{path} references unknown alias "{alias}"',
+    },
+    {
+      key: 'inference.presentation.config_20',
+      locale: 'en',
+      template: '{at}.prompt must name a registered prompt key',
+    },
+    {
+      key: 'inference.presentation.config_21',
+      locale: 'en',
+      template: '{at}.name must be a non-empty string',
+    },
+    {
+      key: 'inference.presentation.config_22',
+      locale: 'en',
+      template:
+        '{at}.name "{value1}" is reserved for the decision gate\'s usage row',
+    },
+    {
+      key: 'inference.presentation.config_23',
+      locale: 'en',
+      template:
+        '{at} has the same name "{name}" as seats[{first}]; name each seat (the name defaults to the prompt key)',
+    },
+    {
+      key: 'inference.presentation.config_24',
+      locale: 'en',
+      template: '{at}.temperature must be a number',
+    },
+    {
+      key: 'inference.presentation.config_25',
+      locale: 'en',
+      template: '{at}.output must be "text" or "json"',
+    },
+    {
+      key: 'inference.presentation.config_26',
+      locale: 'en',
+      template: '{at}.target "{target}" is not a tier (auto, {value1})',
+    },
+    {
+      key: 'inference.presentation.config_27',
+      locale: 'en',
+      template:
+        '{at}.target names another fusion; seats run a tier, an alias or a model, never a fusion',
+    },
+    {
+      key: 'inference.presentation.config_28',
+      locale: 'en',
+      template:
+        '{at}.target must be a tier name or a target ({ alias }, { candidates } or { provider, model })',
+    },
+    {
+      key: 'inference.presentation.config_29',
+      locale: 'en',
+      template: '{path}.gate applies to pair and handoff only',
+    },
+    {
+      key: 'inference.presentation.config_3',
+      locale: 'en',
+      template:
+        '{path} names an alias and "{extra}"; an alias candidate takes nothing else',
+    },
+    {
+      key: 'inference.presentation.config_30',
+      locale: 'en',
+      template: '{path}.gate must be an object',
+    },
+    {
+      key: 'inference.presentation.config_31',
+      locale: 'en',
+      template: '{path}.gate.criteria must be a non-empty string',
+    },
+    {
+      key: 'inference.presentation.config_32',
+      locale: 'en',
+      template: '{path}.gate.sufficientWhen must be { choice, minConfidence }',
+    },
+    {
+      key: 'inference.presentation.config_33',
+      locale: 'en',
+      template:
+        '{path}.gate.sufficientWhen.choice must be a non-empty label other than "{value1}"',
+    },
+    {
+      key: 'inference.presentation.config_34',
+      locale: 'en',
+      template:
+        '{path}.gate.sufficientWhen.minConfidence must be a number in [0, 1]',
+    },
+    {
+      key: 'inference.presentation.config_35',
+      locale: 'en',
+      template:
+        '{at} names prompt "{prompt}", which no definePrompt() registered',
+    },
+    {
+      key: 'inference.presentation.config_36',
+      locale: 'en',
+      template: '{path} must be an object with candidates',
+    },
+    {
+      key: 'inference.presentation.config_37',
+      locale: 'en',
+      template: 'inference.fusions must be an object of named fusions',
+    },
+    {
+      key: 'inference.presentation.config_38',
+      locale: 'en',
+      template: 'inference.aliases has a cycle: {value1}',
+    },
+    {
+      key: 'inference.presentation.config_39',
+      locale: 'en',
+      template: 'inference.aliases has a cycle through "{name}"',
+    },
+    {
+      key: 'inference.presentation.config_4',
+      locale: 'en',
+      template:
+        '{path} names unknown preset "{value1}"; expected one of {value2}',
+    },
+    {
+      key: 'inference.presentation.config_40',
+      locale: 'en',
+      template: 'unknown alias "{name}"',
+    },
+    {
+      key: 'inference.presentation.config_5',
+      locale: 'en',
+      template: '{path} names preset "{value1}" without a model',
+    },
+    {
+      key: 'inference.presentation.config_6',
+      locale: 'en',
+      template: '{path} names both a preset and a provider',
+    },
+    {
+      key: 'inference.presentation.config_7',
+      locale: 'en',
+      template: '{path} needs an alias, a preset, or a provider and model',
+    },
+    {
+      key: 'inference.presentation.config_8',
+      locale: 'en',
+      template:
+        "{path} brings its own key without a baseUrl; a key travels only with its own endpoint (name the provider's baseUrl, or drop apiKeyEnv to use the provider's own key variable)",
+    },
+    {
+      key: 'inference.presentation.config_9',
+      locale: 'en',
+      template: '{path} has no candidates',
+    },
+    {
+      key: 'inference.presentation.declined',
+      locale: 'en',
+      template: 'Sign-in was declined in the browser.',
+    },
+    {
+      key: 'inference.presentation.directory',
+      locale: 'en',
+      template: '{label} needs a writable temporary directory.',
+    },
+    {
+      key: 'inference.presentation.failed',
+      locale: 'en',
+      template: 'Sign-in did not finish. Try again.',
+    },
+    {
+      key: 'inference.presentation.host_policy',
+      locale: 'en',
+      template:
+        '{label} cannot start the app tool host with this Codex version. Update Codex, then check again in AI settings.',
+    },
+    {
+      key: 'inference.presentation.in_use',
+      locale: 'en',
+      template: '{binding} is still referenced by {references}',
+    },
+    {
+      key: 'inference.presentation.invalid_binding',
+      locale: 'en',
+      template: 'Invalid inference binding "{binding}": {reason}',
+    },
+    {
+      key: 'inference.presentation.key_refused',
+      locale: 'en',
+      template: 'Cannot bind the key: {reason}',
+    },
+    {
+      key: 'inference.presentation.locked',
+      locale: 'en',
+      template:
+        '{label} does not accept the required locked-down invocation. Update the CLI, then retry.',
+    },
+    {
+      key: 'inference.presentation.missing',
+      locale: 'en',
+      template: '{label} is not installed on this computer.',
+    },
+    {
+      key: 'inference.presentation.no_model',
+      locale: 'en',
+      template: 'The connected engine has no available model.',
+    },
+    {
+      key: 'inference.presentation.not_allowed',
+      locale: 'en',
+      template: 'You are not allowed to change this setting.',
+    },
+    {
+      key: 'inference.presentation.open_signin',
+      locale: 'en',
+      template: 'Only the ChatGPT sign-in page can be opened.',
+    },
+    {
+      key: 'inference.presentation.permission',
+      locale: 'en',
+      template:
+        'ChatGPT did not allow plan use for this account. Check the account and try again.',
+    },
+    {
+      key: 'inference.presentation.probe_credential',
+      locale: 'en',
+      template: '{where} answered {status} (credential rejected)',
+    },
+    {
+      key: 'inference.presentation.probe_error',
+      locale: 'en',
+      template: '{where} answered {status} (endpoint error)',
+    },
+    {
+      key: 'inference.presentation.probe_key',
+      locale: 'en',
+      template:
+        'not probed: a candidate key needs its own baseUrl (it is never sent to a provider default endpoint)',
+    },
+    {
+      key: 'inference.presentation.probe_none',
+      locale: 'en',
+      template: 'no cheap probe for provider "{provider}"',
+    },
+    {
+      key: 'inference.presentation.probe_ok',
+      locale: 'en',
+      template: '{where} answered {status}',
+    },
+    {
+      key: 'inference.presentation.probe_origin',
+      locale: 'en',
+      template:
+        'the stored key is bound to {origin} and is never sent to {where}; save a key for this endpoint',
+    },
+    {
+      key: 'inference.presentation.probe_preset',
+      locale: 'en',
+      template: 'not probed: unknown preset "{preset}"',
+    },
+    {
+      key: 'inference.presentation.probe_quota',
+      locale: 'en',
+      template: '{where} answered {status} (quota or rate limit)',
+    },
+    {
+      key: 'inference.presentation.probe_redirect',
+      locale: 'en',
+      template:
+        '{where} redirected (not followed: the key stays with its own endpoint)',
+    },
+    {
+      key: 'inference.presentation.probe_timeout',
+      locale: 'en',
+      template: '{where} did not answer within {timeoutMs} ms',
+    },
+    {
+      key: 'inference.presentation.probe_unreachable',
+      locale: 'en',
+      template: '{where} unreachable ({error})',
+    },
+    {
+      key: 'inference.presentation.runtime',
+      locale: 'en',
+      template:
+        "{label} cannot start in this app's process environment. Check its executable and Node installation.",
+    },
+    {
+      key: 'inference.presentation.saved',
+      locale: 'en',
+      template: 'Saved.',
+    },
+    {
+      key: 'inference.presentation.session',
+      locale: 'en',
+      template:
+        'Your ChatGPT sign-in is no longer valid. Sign in again to keep using the assistant.',
+    },
+    {
+      key: 'inference.presentation.sign_address',
+      locale: 'en',
+      template: 'The sign-in address was not on OpenAI.',
+    },
+    {
+      key: 'inference.presentation.sign_first',
+      locale: 'en',
+      template: 'Sign in with ChatGPT first.',
+    },
+    {
+      key: 'inference.presentation.sign_in',
+      locale: 'en',
+      template: 'Sign in again',
+    },
+    {
+      key: 'inference.presentation.signed_out',
+      locale: 'en',
+      template: '{label} is not signed in.',
+    },
+    {
+      key: 'inference.presentation.tenant_references',
+      locale: 'en',
+      template: '{count} tenant binding(s)',
+    },
+    {
+      key: 'inference.presentation.tenant_target',
+      locale: 'en',
+      template:
+        'Tenants may not bind {binding} to {ref}: not on the tenant allow-list',
+    },
+    {
+      key: 'inference.presentation.timed_out',
+      locale: 'en',
+      template: 'The sign-in was not finished in time. Try again.',
+    },
+    {
+      key: 'inference.presentation.unavailable',
+      locale: 'en',
+      template:
+        'ChatGPT plan use is not available right now. You are still signed in. Try again in a moment.',
+    },
+    {
+      key: 'inference.presentation.unreadable',
+      locale: 'en',
+      template:
+        'app row fusion:{name} cannot be read (not a JSON object, or a credential-shaped member); fix or remove it',
+    },
+    {
+      key: 'inference.presentation.unsupported',
+      locale: 'en',
+      template:
+        'The assistant sent something ChatGPT plan use does not allow, so nothing was done. This is a fault in the app, not your account.',
+    },
+    {
+      key: 'inference.presentation.usage_limit',
+      locale: 'en',
+      template:
+        'Your ChatGPT plan has reached its usage limit. Try again later, or check ChatGPT Settings, Usage.',
+    },
+    {
+      key: 'inference.presentation.workspace',
+      locale: 'en',
+      template:
+        'This ChatGPT account or workspace is not allowed to be used here. Sign in with another account.',
     },
   ],
 };
