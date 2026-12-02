@@ -62,7 +62,13 @@ export class I18nStore {
     if (!this.#explicit && this.#inherited) {
       return this.#inherited.t(key, vars);
     }
-    const template = this.#messages[key] ?? getRegisteredDefault(key) ?? key;
+    const candidate = Object.hasOwn(this.#messages, key)
+      ? this.#messages[key]
+      : undefined;
+    const template =
+      (typeof candidate === 'string' ? candidate : undefined) ??
+      getRegisteredDefault(key) ??
+      key;
     return renderTemplate(template, vars);
   };
 }

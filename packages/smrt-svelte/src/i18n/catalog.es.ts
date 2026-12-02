@@ -623,8 +623,11 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.overview.line_items.tax_on': '{label} sobre',
   'ui.overview.line_items.total': 'Total',
   'ui.overview.loading': 'Cargando',
-  'ui.overview.metric.change_down': '{value} menos que en el período anterior',
-  'ui.overview.metric.change_up': '{value} más que en el período anterior',
+  // Shared Chart keys retain the canonical smrt-ui templates when composed.
+  'ui.overview.metric.change_down':
+    'Descenso de {value} respecto al período anterior',
+  'ui.overview.metric.change_up':
+    'Aumento de {value} respecto al período anterior',
   'ui.overview.move': 'Mover {widget}',
   'ui.overview.no_data': 'Aún no hay nada que mostrar.',
   'ui.overview.opt.body': 'Texto',

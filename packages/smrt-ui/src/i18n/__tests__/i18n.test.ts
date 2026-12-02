@@ -147,3 +147,41 @@ describe('scoped inherited contexts', () => {
     expect(child.t('ui.demo.hello')).toBe('Hallo');
   });
 });
+
+describe('untrusted message lookup', () => {
+  it('ignores inherited and non-string dictionary values without hiding unknown keys', () => {
+    const messages = Object.assign(
+      Object.create({ inherited: 'Prototype value' }),
+      {
+        object: { invalid: true },
+        known: '<img src=x onerror=alert(1)>',
+      },
+    );
+    const store = createI18nContext({ locale: 'es', messages });
+    const inherited = createI18nContext(undefined, store);
+    for (const key of [
+      '__proto__',
+      'constructor',
+      'toString',
+      'inherited',
+      'object',
+      'unknown',
+    ]) {
+      expect(store.t(key), key).toBe(key);
+      expect(inherited.t(key), key).toBe(key);
+    }
+    expect(store.t('known')).toBe('<img src=x onerror=alert(1)>');
+  });
+  it('accepts explicit own prototype-like keys and registered fallbacks', () => {
+    defineMessages({ object: 'Registered default' });
+    const store = createI18nContext({
+      locale: 'es',
+      messages: JSON.parse(
+        '{"__proto__":"Texto propio","constructor":"Constructor propio","object":null}',
+      ),
+    });
+    expect(store.t('__proto__')).toBe('Texto propio');
+    expect(store.t('constructor')).toBe('Constructor propio');
+    expect(store.t('object')).toBe('Registered default');
+  });
+});
