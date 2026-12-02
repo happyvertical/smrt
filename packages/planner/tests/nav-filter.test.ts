@@ -183,3 +183,25 @@ describe('a model page heading follows its menu entry', () => {
     ).toEqual({});
   });
 });
+
+it('preserves explicit equal-English/empty menu words without inferring their origin from text', () => {
+  const model = { id: '@happyvertical/smrt-commerce:Product', name: 'Product' };
+  const itemId = 'item:commerce:Product';
+  const added = [{ model, label: 'Product', noun: '' }];
+  expect(
+    menuEntryWords(model, itemId, undefined, added, undefined, humanize),
+  ).toEqual({ label: 'Product', heading: 'Product', noun: '' });
+  expect(
+    menuEntryWords(
+      model,
+      itemId,
+      undefined,
+      added,
+      { items: { [itemId]: { label: '' } } },
+      humanize,
+    ),
+  ).toEqual({ label: '', heading: '', noun: '' });
+  expect(
+    menuEntryWords(model, itemId, undefined, [], undefined, humanize),
+  ).toEqual({});
+});

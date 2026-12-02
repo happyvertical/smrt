@@ -125,10 +125,16 @@ describe('qualified Planner caption projection', () => {
           ].map((m) => [m.id, m]),
         ).values(),
       ];
+      expect(es.hasMessage(parent.labelKey!)).toBe(true);
       expect(es.hasMessage(parent.pluralLabelKey!)).toBe(true);
+      if (parent.descriptionKey)
+        expect(es.hasMessage(parent.descriptionKey)).toBe(true);
       for (const child of children) {
         ids.add(child.id);
         expect(child.labelKey).toBeTruthy();
+        expect(es.hasMessage(child.labelKey!)).toBe(true);
+        if (child.descriptionKey)
+          expect(es.hasMessage(child.descriptionKey)).toBe(true);
         expect(child.pluralLabelKey).toBeTruthy();
         expect(es.hasMessage(child.pluralLabelKey!)).toBe(true);
         const captions = presentChildCaptions(catalog, child, parent.id, es);

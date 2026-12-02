@@ -9,3 +9,13 @@
 | Report fields carry known hints | Catalog model-to-memory adapter | Actual qualified field labels in owning projection | Custom aliases/memory fields remain literal | Visitor locale | In-memory read only, no SQL | Browser/SSR | ReportSpec, digest and record data unchanged | Unit + DOM / Planner test |
 
 Validation is owning-package narrow tests, typecheck, build and packed consumer checks via `hv-heavy --local`. No auth, mutation, persistence, retry, new controls, or schema changes. Canonical IDs/routes/tools/methods/ReportSpec remain exact. The two owner-authorized stock English display corrections are EventSeries plural `Event series`, and OAuthState singular/plural `OAuth state`/`OAuth states`; raw class/package data is unchanged. Description key provenance is attached only in the matched qualified package producer, and survives normal UI copies; equal text is never provenance.
+
+The normal standalone layout creates its own request-local snapshot from the
+public `packageCatalogs` aggregate. Embedded Planner keeps the host context;
+bootstrap with the public assembler and `<Provider i18n={snapshot}>` as shown
+in README. Provider tests cover English/Spanish switching, independent
+contexts, and explicit equal-English/empty overrides. The no-install
+`node scripts/test-packed-captions.mjs <tarball>` proof self-imports the actual
+public packed aggregate and serves the packaged standalone route in Chrome,
+using existing declared dependency ancestors. It supplements the release
+pipeline's fresh dependency/isolation gate, and does not replace that gate.

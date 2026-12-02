@@ -1,8 +1,12 @@
 <script lang="ts">
-import {
-  presentPackageDescription,
-  presentPackageLabel,
-} from '$lib/i18n/packages.js';
+import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
+import { resolvePlannerSnapshot } from '$lib/i18n/snapshot.js';
+
+// The standalone app owns its request context. Embedded Planner inherits its host.
+const standaloneSnapshot = resolvePlannerSnapshot('en');
+setI18nContext(createI18nContext(standaloneSnapshot));
+
+import { presentPackageLabel } from '$lib/i18n/packages.js';
 import { localizePlannerRecipe } from '../lib/i18n/recipes.js';
 import { M } from '../lib/i18n/strings.js';
 import { usePlannerI18n } from '../lib/i18n/use-planner-i18n.js';
@@ -44,7 +48,6 @@ import {
   SHELL_STORAGE_KEY,
 } from '$lib/cookbook/store.svelte.ts';
 import { provideDataSource } from '$lib/data/context.ts';
-import { humanize } from '$lib/data/format.ts';
 import { createPlannerDataSource } from '$lib/data/planner-source.ts';
 import { loadInferenceConfig } from '$lib/inference/config.ts';
 import {
@@ -489,6 +492,7 @@ function flushOnHide() {
 
 <div class="smrt-planner-layout__root" inert={liveLocked} data-smrt-component="PlannerLayout">
 <AppShell
+  i18n={standaloneSnapshot}
   storageKey={SHELL_STORAGE_KEY}
   {title}
   logoSrc={smrtMark}

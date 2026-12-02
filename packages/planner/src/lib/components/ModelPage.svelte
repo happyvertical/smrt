@@ -26,6 +26,7 @@ import { renderHelp } from '../recipes/help.ts';
 import {
   recipes as authoredRecipes,
   helpModels,
+  navItemId,
   navPath,
   recipeNav,
   sectionId,
@@ -137,8 +138,18 @@ const navCrumb = $derived.by((): Crumb | undefined => {
 /** "Section / Entry" shows the section as a link; one name when both match. */
 const sameName = (crumb: Crumb) =>
   crumb.section.trim().toLowerCase() === crumb.label.trim().toLowerCase();
-// An explicit navigation label owns the list heading.
-const listTitle = $derived(navCrumb?.label);
+// Recipe/host labels own the heading; a generated feature keeps its authored plural.
+const listTitle = $derived.by(() => {
+  if (!catalogModel) return undefined;
+  const itemId = navItemId(packageId, catalogModel.name, view);
+  const renamed = cookbookStore.layout?.items?.[itemId]?.label;
+  if (renamed !== undefined) return renamed;
+  const declared = recipesWithModel
+    .filter((recipe) => recipeState.has(recipe.id))
+    .flatMap((recipe) => recipeNav(recipe, i18n.t, i18n.hasMessage))
+    .find((entry) => entry.model.id === catalogModel.id && entry.key === view);
+  return declared ? (navCrumb?.label ?? declared.label) : undefined;
+});
 
 // An open saved report's title (PlannerReports binds it).
 let recordTitle = $state<string | undefined>();

@@ -8,6 +8,7 @@ import {
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
 import { messageCatalog } from '../src/lib/i18n/catalog.ts';
 import { childCaptionMessageKey } from '../src/lib/i18n/models.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import {
   captionEnglishMessages,
   captionSpanishMessages,
@@ -92,5 +93,84 @@ it('updates real workspace/child/package captions en/es/en without changing stor
   } finally {
     await unmount(app);
     target.remove();
+  }
+});
+
+it('uses normal Provider snapshots with explicit host precedence and independent request contexts', async () => {
+  const { default: ProviderFixture } = await import(
+    './localization-caption-provider.fixture.svelte'
+  );
+  const model = getModelByQualifiedName(
+    '@happyvertical/smrt-commerce:Invoice',
+  )!.model;
+  const child = getModelByQualifiedName(
+    '@happyvertical/smrt-commerce:InvoiceLineItem',
+  )!.model;
+  const source = createMemoryDataSource({ empty: [model.id, child.id] });
+  const first = document.createElement('div'),
+    second = document.createElement('div');
+  document.body.append(first, second);
+  const original = JSON.stringify({ model, child });
+  const app = mount(ProviderFixture, {
+    target: first,
+    props: {
+      source,
+      model,
+      child,
+      snapshot: resolvePlannerSnapshot('es', {
+        [model.pluralLabelKey!]: 'Invoices',
+        'commerce.package.label': 'Commerce',
+        'commerce.package.description': '',
+      }),
+    },
+  });
+  const isolated = mount(ProviderFixture, {
+    target: second,
+    props: {
+      source,
+      model,
+      child,
+      snapshot: resolvePlannerSnapshot('es'),
+    },
+  });
+  try {
+    for (let n = 0; n < 12; n++) await tick();
+    expect(
+      first.querySelector('[data-smrt-component="ModelWorkspace"] h2')
+        ?.textContent,
+    ).toContain('Invoices');
+    expect(
+      first.querySelector('[data-smrt-component="PackagePage"] h1')
+        ?.textContent,
+    ).toBe('Commerce');
+    expect(
+      first.querySelector(
+        '[data-smrt-component="PackagePage"] header > p:not([data-smrt-part])',
+      )?.textContent,
+    ).toBe('');
+    expect(
+      second.querySelector('[data-smrt-component="ModelWorkspace"] h2')
+        ?.textContent,
+    ).toContain('Facturas');
+    expect(
+      second.querySelector('[data-smrt-component="PackagePage"] h1')
+        ?.textContent,
+    ).toBe('Comercio');
+    app.update(resolvePlannerSnapshot('en'));
+    await tick();
+    expect(
+      first.querySelector('[data-smrt-component="ChildRecords"] h3')
+        ?.textContent,
+    ).toContain('Line items');
+    expect(
+      second.querySelector('[data-smrt-component="ChildRecords"] h3')
+        ?.textContent,
+    ).toContain('Líneas');
+    expect(JSON.stringify({ model, child })).toBe(original);
+  } finally {
+    await unmount(app);
+    await unmount(isolated);
+    first.remove();
+    second.remove();
   }
 });

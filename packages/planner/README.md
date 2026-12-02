@@ -478,3 +478,38 @@ pnpm --filter @happyvertical/smrt-planner test:localization-browser
 The browser check covers real SSR hydration, switching the mounted locale,
 Spanish text expansion and RTL at 360px. Set `PLANNER_LOCALIZATION_EVIDENCE` to
 an absolute directory to retain screenshots, rendered HTML and measurements.
+
+### Host locale snapshots
+
+The standalone app resolves its default English snapshot from the public pure
+catalog aggregate before rendering its layout. A mounted `Planner` inherits the
+host's context. At host bootstrap, assemble
+`@happyvertical/smrt-planner/i18n/catalogs` with the host's other catalogs using
+`assembleApplicationCatalog` from `@happyvertical/smrt-ui/i18n/catalog`, select
+the requested locale with English fallback, then pass the resulting
+`{ locale, messages }` to the framework's `<Provider i18n={snapshot}>` above
+`<Planner>`. Apply explicit host templates last, including empty strings.
+The catalogs retain each message's owning package; the snapshot is request
+local and must not be shared as mutable state between users. Planner never
+reconstructs private host store state or overwrites an inherited snapshot.
+
+```svelte
+<script lang="ts">
+  import { Provider } from '@happyvertical/smrt-svelte';
+  import { Planner } from '@happyvertical/smrt-planner';
+  import { packageCatalogs } from '@happyvertical/smrt-planner/i18n/catalogs';
+  import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
+
+  const locale = 'es';
+  const catalog = assembleApplicationCatalog(packageCatalogs);
+  const defaults = Object.fromEntries(
+    ['en', locale].flatMap((language) =>
+      catalog.messages.filter((row) => row.locale === language)
+        .map((row) => [row.key, row.template]),
+    ),
+  );
+  const snapshot = { locale, messages: { ...defaults, 'commerce.package.label': 'My commerce' } };
+</script>
+
+<Provider i18n={snapshot}><Planner persistence="host" /></Provider>
+```
