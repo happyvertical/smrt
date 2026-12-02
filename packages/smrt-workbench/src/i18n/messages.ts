@@ -1,5 +1,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'workbench.brand.wordmark': 's-m-r-t',
+  'workbench.brand.accessible_name': 'SMRT',
+  'workbench.api.typedoc_path': 'TypeDoc: {path}',
   'workbench.error.unknown_error': 'Unknown error',
   'workbench.error.workbench_error': 'Workbench Error',
   'workbench.workbench_host.all_dependencies': 'All Dependencies',

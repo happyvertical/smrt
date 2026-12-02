@@ -726,8 +726,8 @@ function metadataText(value: {
       state={shellState}
     >
       {#snippet topLeftCorner()}
-        <div class="smrt-workbench-host__shell-mark" data-smrt-part="label" aria-label="SMRT">
-          <svg viewBox="0 0 32 32" role="img" aria-label="SMRT">
+        <div class="smrt-workbench-host__shell-mark" data-smrt-part="label" aria-label={shellT(ShellM["workbench.brand.accessible_name"])}>
+          <svg viewBox="0 0 32 32" role="img" aria-label={shellT(ShellM["workbench.brand.accessible_name"])}>
             <path
               d="M19.7 3.4c1.2 4.1-.3 6.9-2.2 9 2.8-1.1 5-3 6.6-5.5 2.7 4.8 3.1 9.1 1.1 12.9-1.9 3.5-5.3 5.7-9.2 5.7-4 0-7.4-2.2-9.3-5.7-2.1-4-.9-8.5 3.7-13.5-.1 2.8.8 5.1 2.5 6.9 2.5-2.7 4.6-5.8 6.8-9.8Z"
               fill="var(--smrt-color-primary)"
@@ -782,7 +782,7 @@ function metadataText(value: {
                 <svg
                   viewBox="0 0 32 32"
                   role="img"
-                  aria-label="SMRT"
+                  aria-label={shellT(ShellM["workbench.brand.accessible_name"])}
                   class="smrt-workbench-host__brand-mark" data-smrt-part="icon"
                 >
                   <path
@@ -808,7 +808,7 @@ function metadataText(value: {
                     stroke-width="2"
                   />
                 </svg>
-                <span>s-m-r-t</span>
+                <span>{shellT(ShellM["workbench.brand.wordmark"])}</span>
               </p>
               <h1>{translatedtitle}</h1>
               <p>{rootNavLabel}</p>
@@ -1126,7 +1126,7 @@ function metadataText(value: {
                           <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_typedoc_summary_found_for_this_object"])}</p>
                         {/if}
                         {#if object.typedocPath}
-                          <p class="smrt-workbench-host__muted" data-smrt-part="description">TypeDoc: {relativePath(object.typedocPath)}</p>
+                          <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.api.typedoc_path"], { path: relativePath(object.typedocPath) })}</p>
                         {/if}
                         {#if object.sourcePath}
                           <p class="smrt-workbench-host__muted" data-smrt-part="description">{relativePath(object.sourcePath)}</p>
@@ -1158,7 +1158,7 @@ function metadataText(value: {
               </section>
             {:else if activeApiTab === 'rest'}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-rest">
-                <h3>REST <span>{restEndpoints.length}</span></h3>
+                <h3>{apiTabs.find((tab) => tab.id === 'rest')?.label} <span>{restEndpoints.length}</span></h3>
                 {#if restEndpoints.length === 0}
                   <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_rest_endpoints_exposed"])}</p>
                 {:else}
@@ -1192,7 +1192,7 @@ function metadataText(value: {
               </section>
             {:else if activeApiTab === 'mcp'}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-mcp">
-                <h3>MCP <span>{mcpTools.length}</span></h3>
+                <h3>{apiTabs.find((tab) => tab.id === 'mcp')?.label} <span>{mcpTools.length}</span></h3>
                 {#if mcpTools.length === 0}
                   <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_mcp_tools_exposed"])}</p>
                 {:else}
@@ -1224,7 +1224,7 @@ function metadataText(value: {
               </section>
             {:else}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-cli">
-                <h3>CLI <span>{cliCommands.length}</span></h3>
+                <h3>{apiTabs.find((tab) => tab.id === 'cli')?.label} <span>{cliCommands.length}</span></h3>
                 {#if cliCommands.length === 0}
                   <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_cli_commands_exposed"])}</p>
                 {:else}

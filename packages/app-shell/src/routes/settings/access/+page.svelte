@@ -334,13 +334,13 @@ async function removeOrigin(origin: string) {
   <section class="smrt-app-shell__card" data-smrt-part="origins-panel" aria-labelledby="allowed-origins-heading">
     <h2 id="allowed-origins-heading">{shellT(ShellM["app_shell.page.allowed_crosssite_origins"])}</h2>
     <p class="smrt-app-shell__sub">
-      {shellT(ShellM["app_shell.page.exact_website_origins_such_as"])} <code>https://example.com</code>{shellT(ShellM["app_shell.page.allowed_to_read_public_records_or_submit_public_forms_without_a_session_coo"])}
+      {shellT(ShellM["app_shell.page.exact_website_origins_such_as"])} <code>{shellT(ShellM["app_shell.access.origin_example"])}</code>{shellT(ShellM["app_shell.page.allowed_to_read_public_records_or_submit_public_forms_without_a_session_coo"])}
     </p>
     <form onsubmit={addOrigin}>
       <input
         type="text"
         aria-label={shellT(ShellM["app_shell.page.add_allowed_origin"])}
-        placeholder="https://example.com"
+        placeholder={shellT(ShellM["app_shell.access.origin_example"])}
         bind:value={originDraft}
         disabled={busy}
       />

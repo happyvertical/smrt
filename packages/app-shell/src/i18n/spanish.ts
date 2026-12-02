@@ -1,5 +1,6 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.access.origin_example': 'https://example.com',
   'app_shell.brand.application_title': 'Aplicación s-m-r-t',
   'app_shell.assistant_panel.send': 'Enviar',
   'app_shell.assistant_panel.stop': 'Detener',

@@ -4,6 +4,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-app-shell',
   messages: [
     {
+      key: 'app_shell.access.origin_example',
+      locale: 'en',
+      template: 'https://example.com',
+    },
+    {
       key: 'app_shell.approval_card.asked',
       locale: 'en',
       template: 'Asked',

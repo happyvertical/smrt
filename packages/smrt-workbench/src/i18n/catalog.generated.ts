@@ -89,6 +89,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Update {className}',
     },
     {
+      key: 'workbench.api.typedoc_path',
+      locale: 'en',
+      template: 'TypeDoc: {path}',
+    },
+    {
+      key: 'workbench.brand.accessible_name',
+      locale: 'en',
+      template: 'SMRT',
+    },
+    {
+      key: 'workbench.brand.wordmark',
+      locale: 'en',
+      template: 's-m-r-t',
+    },
+    {
       key: 'workbench.error.unknown_error',
       locale: 'en',
       template: 'Unknown error',

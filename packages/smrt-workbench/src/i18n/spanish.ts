@@ -1,5 +1,8 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'workbench.brand.wordmark': 's-m-r-t',
+  'workbench.brand.accessible_name': 'SMRT',
+  'workbench.api.typedoc_path': 'TypeDoc: {path}',
   'workbench.error.unknown_error': 'Error desconocido',
   'workbench.error.workbench_error': 'Error del entorno de trabajo',
   'workbench.workbench_host.copy': 'Copiar',
