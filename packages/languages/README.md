@@ -340,3 +340,11 @@ fields (including nested preference fields), invalid locales and oversized
 selections are refused before service creation. Progress rejects any unknown or
 foreign job ID, including a mixed selection. Importing the root keeps jobs/AI off
 the runtime import graph; only the host imports the `/jobs` coordinator.
+
+### Interface locale switching
+
+Settings and fill panels resolve visible request failures and skipped-job notices
+from the current interface snapshot, including after an interface-only language
+switch. Request diagnostics remain sanitized; translation drafts and catalog
+content stay in their original language. Coverage and eligible-string counts use
+the active interface locale's number formatting.

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   AccountApiKey,
@@ -16,7 +16,16 @@ export interface Props {
   apiKeys?: AccountApiKey[];
 }
 let { adapter, sessions = [], apiKeys = [] }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+function formatActivity(value: string) {
+  return formatLocalizedDate(value, {
+    locale: i18n.locale,
+    timeZone: 'UTC',
+    options: { dateStyle: 'medium', timeStyle: 'short' },
+    fallback: value,
+  });
+}
 let error = $state('');
 let pending = $state<string | null>(null);
 async function revoke(kind: 'session' | 'api-key', id: string) {
@@ -38,7 +47,7 @@ async function revoke(kind: 'session' | 'api-key', id: string) {
   }
 }
 </script>
-<section class="smrt-account-security-panel__root" aria-labelledby="account-security-title" data-smrt-component="AccountSecurityPanel"><h2 id="account-security-title">{t('users.auth.account_security')}</h2>{#if error}<p role="alert">{t(error)}</p>{/if}<h3>{t('users.auth.signed_in_sessions')}</h3>{#if sessions.length}<ul>{#each sessions as session (session.id)}<li><div><strong>{session.label}</strong>{#if session.current}<span>{t('users.auth.current_session')}</span>{/if}{#if session.lastActiveAt}<small>{t('users.auth.last_active',{value:session.lastActiveAt})}</small>{/if}</div><Button variant="secondary" size="sm" onclick={()=>revoke('session',session.id)} disabled={session.current||!adapter.revokeSession} loading={pending===`session:${session.id}`}>{t('users.auth.sign_out')}</Button></li>{/each}</ul>{:else}<p>{t('users.auth.no_active_sessions')}</p>{/if}<h3>{t('users.auth.api_keys')}</h3>{#if apiKeys.length}<ul>{#each apiKeys as key (key.id)}<li><div><strong>{key.label}</strong>{#if key.lastUsedAt}<small>{t('users.auth.last_used',{value:key.lastUsedAt})}</small>{/if}</div><Button variant="secondary" size="sm" onclick={()=>revoke('api-key',key.id)} disabled={!adapter.revokeApiKey} loading={pending===`api-key:${key.id}`}>{t('users.auth.revoke')}</Button></li>{/each}</ul>{:else}<p>{t('users.auth.no_api_keys')}</p>{/if}</section>
+<section class="smrt-account-security-panel__root" aria-labelledby="account-security-title" data-smrt-component="AccountSecurityPanel"><h2 id="account-security-title">{t('users.auth.account_security')}</h2>{#if error}<p role="alert">{t(error)}</p>{/if}<h3>{t('users.auth.signed_in_sessions')}</h3>{#if sessions.length}<ul>{#each sessions as session (session.id)}<li><div><strong>{session.label}</strong>{#if session.current}<span>{t('users.auth.current_session')}</span>{/if}{#if session.lastActiveAt}<small>{t('users.auth.last_active',{value:formatActivity(session.lastActiveAt)})}</small>{/if}</div><Button variant="secondary" size="sm" onclick={()=>revoke('session',session.id)} disabled={session.current||!adapter.revokeSession} loading={pending===`session:${session.id}`}>{t('users.auth.sign_out')}</Button></li>{/each}</ul>{:else}<p>{t('users.auth.no_active_sessions')}</p>{/if}<h3>{t('users.auth.api_keys')}</h3>{#if apiKeys.length}<ul>{#each apiKeys as key (key.id)}<li><div><strong>{key.label}</strong>{#if key.lastUsedAt}<small>{t('users.auth.last_used',{value:formatActivity(key.lastUsedAt)})}</small>{/if}</div><Button variant="secondary" size="sm" onclick={()=>revoke('api-key',key.id)} disabled={!adapter.revokeApiKey} loading={pending===`api-key:${key.id}`}>{t('users.auth.revoke')}</Button></li>{/each}</ul>{:else}<p>{t('users.auth.no_api_keys')}</p>{/if}</section>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
@@ -61,6 +70,7 @@ async function revoke(kind: 'session' | 'api-key', id: string) {
   }
   li {
     display:flex;
+    flex-wrap:wrap;
     justify-content:space-between;
     align-items:center;
     gap:var(--smrt-spacing-md,1rem);
@@ -68,6 +78,8 @@ async function revoke(kind: 'session' | 'api-key', id: string) {
   }
   li div {
     display:grid;
+    min-inline-size:0;
+    overflow-wrap:anywhere;
     gap:var(--smrt-spacing-2,.25rem);
   }
 }

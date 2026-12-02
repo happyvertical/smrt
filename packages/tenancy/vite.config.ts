@@ -2,6 +2,7 @@ import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('tenancy', {
   entries: [
+    'i18n/catalog',
     'decorators',
     'testing',
     'ui',

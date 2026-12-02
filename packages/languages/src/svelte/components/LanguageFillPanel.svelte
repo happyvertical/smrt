@@ -62,9 +62,9 @@ const visiblePreview = $derived(
 );
 const eligible = $derived(visiblePreview?.eligibleCount ?? null);
 let busy = $state(false);
-let error = $state('');
+let error = $state(false);
 let jobs = $state<LanguageFillProgress[]>([]);
-let enqueueErrors = $state<{ key: string; error: string }[]>([]);
+let enqueueErrors = $state<{ key: string; kind: 'failure' | 'skipped' }[]>([]);
 const defaults = $derived({
   title: t(M['languages.fill.title']),
   preview: t(M['languages.fill.preview']),
@@ -122,7 +122,7 @@ function synchronizeContext() {
     acceptedIds = [];
     jobs = [];
     enqueueErrors = [];
-    error = '';
+    error = false;
     busy = false;
   }
   return context;
@@ -134,7 +134,7 @@ function beginRequest(context: ContextSnapshot) {
   synchronizeContext();
   const generation = ++requestGeneration;
   busy = true;
-  error = '';
+  error = false;
   return { context, generation };
 }
 function isCurrent(request: { context: ContextSnapshot; generation: number }) {
@@ -155,7 +155,7 @@ async function preview() {
         eligibleCount: result.eligibleCount,
       });
   } catch {
-    if (isCurrent(request)) error = text.failure;
+    if (isCurrent(request)) error = true;
   } finally {
     if (isCurrent(request)) busy = false;
   }
@@ -179,11 +179,11 @@ async function enqueue() {
     enqueueErrors = [
       ...result.errors.map((entry) => ({
         key: entry.key,
-        error: text.failure,
+        kind: 'failure' as const,
       })),
       ...result.jobs
         .filter((job) => job.status === 'skipped')
-        .map((job) => ({ key: job.key, error: text.skipped })),
+        .map((job) => ({ key: job.key, kind: 'skipped' as const })),
     ];
     // Keep accepted identities before the first fallible progress request.
     acceptedIds = [
@@ -199,7 +199,7 @@ async function enqueue() {
       if (isCurrent(request)) jobs = rows;
     }
   } catch {
-    if (isCurrent(request)) error = text.failure;
+    if (isCurrent(request)) error = true;
   } finally {
     if (isCurrent(request)) busy = false;
   }
@@ -213,7 +213,7 @@ async function refresh() {
     const rows = await readProgress(context, ids);
     if (isCurrent(request)) jobs = rows;
   } catch {
-    if (isCurrent(request)) error = text.failure;
+    if (isCurrent(request)) error = true;
   } finally {
     if (isCurrent(request)) busy = false;
   }
@@ -239,8 +239,8 @@ async function refresh() {
         {@const status = job.status === 'running' ? text.running : job.status === 'completed' ? text.completed : job.status === 'failed' ? text.failed : job.status === 'cancelled' ? text.cancelled : text.pending}
         <li>{job.error ? t(M['languages.fill.entryError'], { key: job.key, status, error: text.failure }) : t(M['languages.fill.entry'], { key: job.key, status })}</li>
       {/each}
-      {#each enqueueErrors as failure (failure.key)}<li>{t(M['languages.fill.enqueueError'], { key: failure.key, error: failure.error })}</li>{/each}
+      {#each enqueueErrors as failure (failure.key)}<li>{t(M['languages.fill.enqueueError'], { key: failure.key, error: text[failure.kind] })}</li>{/each}
     </ul>
   {/if}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<p role="alert">{text.failure}</p>{/if}
 </section>

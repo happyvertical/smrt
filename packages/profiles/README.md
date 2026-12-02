@@ -284,3 +284,11 @@ wrapper inside AdminShell. Its required `audit-log` provider means host-authoriz
 AuditLog routes. The JSON seed supplies fictional `entries` directly to the
 wrapper. `runtime: both` reflects browser rendering plus server-only audit reads;
 seed data is never inserted into an audit database or treated as authorized history.
+
+### Recipe interface language
+
+`@happyvertical/smrt-profiles/i18n/catalog` is a pure server-safe English/Spanish
+catalog for published recipe labels, summaries, groups, sections and surfaces.
+Assemble it into the request language inventory before rendering recipe UI.
+Recipe IDs, model identities, provider options and demonstration data remain
+unchanged; translated presentation uses the recipe's additive message keys.

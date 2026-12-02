@@ -183,3 +183,31 @@ it('blocks stale locale mutations during delayed and out-of-order inventory load
   expect(onreset).toHaveBeenCalledWith('test.lazy', 'fr');
   expect(onreview).toHaveBeenCalledWith('test.lazy', 'fr');
 });
+
+it('retranslates visible request failures after an interface-only locale switch', async () => {
+  const onpreferences = vi.fn(async () => {
+    throw new Error('private diagnostic');
+  });
+  component = mount(SpanishPanel, {
+    target: document.body,
+    props: { inventory, onpreferences },
+  });
+  await tick();
+  const save = [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Guardar configuración de idiomas',
+  )!;
+  save.click();
+  await tick();
+  await tick();
+  expect(document.querySelector('[role=alert]')?.textContent).toBe(
+    'La solicitud de idioma falló. Inténtalo de nuevo.',
+  );
+  [...document.querySelectorAll('button')]
+    .find((button) => button.textContent === 'Switch interface')!
+    .click();
+  await tick();
+  expect(document.querySelector('[role=alert]')?.textContent).toBe(
+    'The language request failed. Try again.',
+  );
+  expect(onpreferences).toHaveBeenCalledOnce();
+});

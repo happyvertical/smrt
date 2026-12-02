@@ -2202,3 +2202,8 @@ call `bindChild` in the same transaction, let every error abort it, and validate
 lineage on every child authentication/action. See the complete
 [host adapter and lifecycle contract](agents/credential-delegation.md), including
 callback locking, finite vocabularies, atomic audit and PostgreSQL release checks.
+
+### Interface language catalogs
+
+Import `messageCatalog` from `@happyvertical/smrt-users/i18n/catalog` when assembling the request's language snapshot. This server-safe entry includes exact English and Spanish for every shipped interface key without importing components. Components react to snapshot changes after mount; user, provider, role and organization names remain caller-owned text.
+Account activity instants use the active interface locale and an explicit UTC zone for stable server rendering and hydration; malformed display values remain unchanged.

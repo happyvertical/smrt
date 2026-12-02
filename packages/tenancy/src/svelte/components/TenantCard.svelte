@@ -37,7 +37,14 @@ const {
   ondelete,
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const statusKeys = new Map([
+  ['active', M['tenancy.tenant_card.active']],
+  ['inactive', M['tenancy.tenant_card.inactive']],
+  ['suspended', M['tenancy.tenant_card.suspended']],
+  ['archived', M['tenancy.tenant_card.archived']],
+]);
 
 const statusClass = $derived.by(() => {
   switch (tenant.status) {
@@ -98,7 +105,7 @@ function getColor(name: string): string {
   <div class="smrt-tenant-card__info" data-smrt-part="body">
     <div class="smrt-tenant-card__header" data-smrt-part="header">
       <span class="smrt-tenant-card__name" data-smrt-part="title">{tenant.name}</span>
-      <span class="smrt-tenant-card__status {statusClass}" data-smrt-part="badge">{tenant.status}</span>
+      <span class="smrt-tenant-card__status {statusClass}" data-smrt-part="badge">{t(statusKeys.get(tenant.status ?? '') ?? M['tenancy.tenant_card.unknown_status'])}</span>
     </div>
 
     {#if tenant.slug}
@@ -107,7 +114,7 @@ function getColor(name: string): string {
 
     {#if memberCount !== undefined}
       <div class="smrt-tenant-card__meta" data-smrt-part="meta">
-        <span class="smrt-tenant-card__members" data-smrt-part="count">{memberCount} member{memberCount === 1 ? '' : 's'}</span>
+        <span class="smrt-tenant-card__members" data-smrt-part="count">{t(new Intl.PluralRules(i18n.locale).select(memberCount) === 'one' ? M['tenancy.tenant_card.member_one'] : M['tenancy.tenant_card.member_other'], { count: new Intl.NumberFormat(i18n.locale).format(memberCount) })}</span>
       </div>
     {/if}
   </div>
@@ -147,7 +154,7 @@ function getColor(name: string): string {
     gap: var(--smrt-spacing-4);
     padding: var(--smrt-spacing-4);
     position: relative;
-    overflow: hidden;
+    flex-wrap: wrap;
   }
   .smrt-tenant-card__root.smrt-tenant-card__clickable {
     cursor: pointer;
@@ -166,20 +173,20 @@ function getColor(name: string): string {
   }
   .smrt-tenant-card__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--smrt-spacing-2);
   }
   .smrt-tenant-card__name {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .smrt-tenant-card__status {
     padding: 0 var(--smrt-spacing-2);
-    height: 18px;
+    min-block-size: 18px;
     display: inline-flex;
     align-items: center;
-    flex-shrink: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
   .smrt-tenant-card__slug {
     margin-top: var(--smrt-spacing-1);
