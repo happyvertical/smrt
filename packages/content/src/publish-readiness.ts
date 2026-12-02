@@ -1,3 +1,5 @@
+import { contentTokenText } from './svelte/interface-text.js';
+
 export interface PublishReadinessRequirement {
   label: string;
   blocking: boolean;
@@ -58,7 +60,13 @@ function describeRequirement(
     return readinessText(
       'content.readiness.status',
       '{label}: {status}',
-      { label: requirement.label, status: requirement.latestStatus },
+      {
+        label: requirement.label,
+        status: contentTokenText(
+          requirement.latestStatus,
+          (key) => translate?.(key) ?? key,
+        ),
+      },
       translate,
     );
   }

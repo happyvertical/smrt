@@ -924,7 +924,7 @@ export const spanishMessages: Record<string, string> = {
   'content.content_governance_panel.dynamic_41': 'Seleccionado',
   'content.content_governance_panel.dynamic_42': 'Añadir',
   'content.content_governance_panel.dynamic_43':
-    'Listo para el control de bloqueo',
+    'Sin requisitos bloqueantes pendientes',
   'content.content_governance_panel.dynamic_44': 'Incidencias bloqueantes',
   'content.content_governance_panel.dynamic_45':
     'Todas las revisiones ejecutadas',
@@ -1276,6 +1276,14 @@ export const spanishMessages: Record<string, string> = {
   'content.token.publication': 'Publicación',
   'content.token.correction': 'Corrección',
   'content.token.auto_generated': 'Generado automáticamente',
+  'content.token.passed': 'Aprobado',
+  'content.token.retracted': 'Retractado',
+  'content.token.info': 'Información',
+  'content.token.warning': 'Advertencia',
+  'content.token.error': 'Error',
+  'content.token.unclear': 'No está claro',
+  'content.token.irrelevant': 'Irrelevante',
+  'content.token.invalid': 'Inválido',
   'content.token.accepted': 'Aceptado',
   'content.token.flagged': 'Señalado',
   'content.token.failed': 'Fallido',

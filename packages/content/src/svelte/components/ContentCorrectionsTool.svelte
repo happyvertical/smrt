@@ -254,7 +254,7 @@ async function issueCorrection() {
           <div class="smrt-content-corrections-tool__card" data-smrt-part="item">
             <div class="smrt-content-corrections-tool__card-header" data-smrt-part="header">
               <strong>{correction.correctionType}</strong>
-              <span class={`smrt-content-corrections-tool__pill smrt-content-corrections-tool__pill--${contentTokenText(correction.status, uiText)}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
+              <span class={`smrt-content-corrections-tool__pill smrt-content-corrections-tool__pill--${correction.status}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
             </div>
             <p>{correction.summary}</p>
             <span>{formatTimestamp(correction.publishedAt)}</span>

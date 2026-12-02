@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
 
 const localeStore = useUIText();
 
@@ -188,7 +189,7 @@ function getFactLabel(fact: {
               <div class="smrt-content-transparency-report__item-card" data-smrt-part="item">
                 <div class="smrt-content-transparency-report__item-card-header" data-smrt-part="header">
                   <strong>{review.policyKey || review.kind || 'review'}</strong>
-                  <span>{review.status || 'pending'}</span>
+                  <span>{contentTokenText(review.status || 'pending', uiText)}</span>
                 </div>
                 <p>{review.summary || uiText(L["content.content_transparency_report.dynamic_6"])}</p>
               </div>

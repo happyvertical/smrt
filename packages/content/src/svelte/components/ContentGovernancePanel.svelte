@@ -436,7 +436,7 @@ function getRequirementStateCopy(requirement: {
 
   if (requirement.latestStatus) {
     return uiText(L['content.interface.latest_status'], {
-      status: requirement.latestStatus,
+      status: contentTokenText(requirement.latestStatus, uiText),
     });
   }
 
@@ -1584,7 +1584,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
               <div class="smrt-content-governance-panel__review-card-header" data-smrt-part="header">
                 <strong>{review.policyKey || review.kind}</strong>
                 <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${getReviewTone(review)}`} data-smrt-part="badge">
-                  {review.status || 'pending'}
+                  {contentTokenText(review.status || 'pending', uiText)}
                 </span>
               </div>
               <p>{review.summary || uiText(L["content.content_governance_panel.dynamic_47"])}</p>
@@ -1593,7 +1593,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                   {#each review.findings.slice(0, 2) as finding (`${review.id}-${finding.title ?? finding.detail}`)}
                     <div class="smrt-content-governance-panel__review-finding" data-smrt-part="item">
                       <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${getFindingTone(finding.severity)}`} data-smrt-part="badge">
-                        {finding.severity || 'warning'}
+                        {contentTokenText(finding.severity || 'warning', uiText)}
                       </span>
                       <div class="smrt-content-governance-panel__review-finding-body" data-smrt-part="body">
                         <strong>{finding.title || uiText(L["content.content_governance_panel.dynamic_48"])}</strong>
@@ -1819,7 +1819,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
               <div class="smrt-content-governance-panel__review-card" data-smrt-part="item">
                 <div class="smrt-content-governance-panel__review-card-header" data-smrt-part="header">
                   <strong>{correction.correctionType}</strong>
-                  <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${contentTokenText(correction.status, uiText)}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
+                  <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${correction.status}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
                 </div>
                 <p>{correction.summary}</p>
                 <span>{formatTimestamp(correction.publishedAt)}</span>

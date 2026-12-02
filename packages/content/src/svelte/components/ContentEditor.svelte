@@ -3,6 +3,7 @@ import { useI18n as useUIText } from '../i18n-context.js';
 import {
   type ContentInterfaceMessage,
   contentInterfaceMessage,
+  contentTokenText,
   renderContentInterfaceMessage,
 } from '../interface-text.js';
 
@@ -1428,7 +1429,7 @@ function removeAsset(id: string) {
                                  <dl>
                                    <div>
                                      <dt>{uiText(L["content.content_editor.copy_20"])}</dt>
-                                     <dd>{claim.status || 'supports'}</dd>
+                                     <dd>{contentTokenText(claim.status || 'supports', uiText)}</dd>
                                    </div>
                                    {#if claim.locator}
                                      <div>

@@ -7180,6 +7180,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Email',
     },
     {
+      key: 'content.token.error',
+      locale: 'en',
+      template: 'Error',
+    },
+    {
       key: 'content.token.facts',
       locale: 'en',
       template: 'Facts',
@@ -7205,6 +7210,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Highlighted',
     },
     {
+      key: 'content.token.info',
+      locale: 'en',
+      template: 'Information',
+    },
+    {
+      key: 'content.token.invalid',
+      locale: 'en',
+      template: 'Invalid',
+    },
+    {
+      key: 'content.token.irrelevant',
+      locale: 'en',
+      template: 'Irrelevant',
+    },
+    {
       key: 'content.token.manual',
       locale: 'en',
       template: 'Manual',
@@ -7223,6 +7243,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.needs_review',
       locale: 'en',
       template: 'Needs review',
+    },
+    {
+      key: 'content.token.passed',
+      locale: 'en',
+      template: 'Passed',
     },
     {
       key: 'content.token.pending',
@@ -7263,6 +7288,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.related',
       locale: 'en',
       template: 'Related',
+    },
+    {
+      key: 'content.token.retracted',
+      locale: 'en',
+      template: 'Retracted',
     },
     {
       key: 'content.token.review',
@@ -7315,6 +7345,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Trusted',
     },
     {
+      key: 'content.token.unclear',
+      locale: 'en',
+      template: 'Unclear',
+    },
+    {
       key: 'content.token.unsupported',
       locale: 'en',
       template: 'Unsupported',
@@ -7323,6 +7358,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.token.waived',
       locale: 'en',
       template: 'Waived',
+    },
+    {
+      key: 'content.token.warning',
+      locale: 'en',
+      template: 'Warning',
     },
     {
       key: 'content.token.web',

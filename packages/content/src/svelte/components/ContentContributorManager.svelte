@@ -1,6 +1,7 @@
 <script lang="ts">
 import { L } from '../i18n.remaining.js';
 import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
 
 const { t: uiText } = useUIText();
 
@@ -64,7 +65,7 @@ function handleSubmit() {
         <article class="smrt-content-contributor-manager__card" data-smrt-part="item">
           <div>
             <strong>{contributor.name || contributor.email}</strong>
-            <div>{contributor.trustLevel || 'standard'}</div>
+            <div>{contentTokenText(contributor.trustLevel || 'standard', uiText)}</div>
           </div>
           <div class="smrt-content-contributor-manager__actions" data-smrt-part="actions">
             <Button variant="secondary" type="button" onclick={() => (editing = contributor)}>{uiText(L["content.content_contributor_manager.copy_2"])}</Button>

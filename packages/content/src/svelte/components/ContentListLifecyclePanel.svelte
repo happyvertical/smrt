@@ -296,7 +296,8 @@ function retryPreview() {
       </p>
       {#if snapshot.actionId === 'permanent-delete'}
         <p>{t(M['content.content_list.permanent_delete_warning'], {
-          count: snapshot.summary.resolvedCount,
+          // This is a typed confirmation token, not a localized display count.
+          count: String(snapshot.summary.resolvedCount),
         })}</p>
         <Input
           aria-label={t(M['content.content_list.permanent_delete_count_label'])}

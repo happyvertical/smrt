@@ -86,7 +86,7 @@ function canWithdraw(contribution: ContentContributionData) {
         <article class="smrt-content-contribution-portal__detail" data-smrt-part="panel">
           <header>
             <h4>{selectedContribution.title || uiText(L["content.content_contribution_portal.dynamic_3"])}</h4>
-            <span class="smrt-content-contribution-portal__pill" data-smrt-part="badge">{selectedContribution.status || 'submitted'}</span>
+            <span class="smrt-content-contribution-portal__pill" data-smrt-part="badge">{contentTokenText(selectedContribution.status || 'submitted', uiText)}</span>
           </header>
           {#if selectedContribution.description}
             <p>{selectedContribution.description}</p>

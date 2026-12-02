@@ -1,5 +1,14 @@
 /** Known framework enum chrome; unknown application values remain intact. */
 const tokenKeys: Record<string, string> = {
+  passed: 'content.token.passed',
+  retracted: 'content.token.retracted',
+  info: 'content.token.info',
+  warning: 'content.token.warning',
+  error: 'content.token.error',
+  unclear: 'content.token.unclear',
+  irrelevant: 'content.token.irrelevant',
+  invalid: 'content.token.invalid',
+
   submitted: 'content.token.submitted',
   approved: 'content.token.approved',
   rejected: 'content.token.rejected',
@@ -53,7 +62,7 @@ export function contentTokenText(
   value: string | null | undefined,
   translate: (key: string) => string,
 ): string {
-  if (!value || !tokenKeys[value]) return value ?? '';
+  if (!value || !Object.hasOwn(tokenKeys, value)) return value ?? '';
   const translated = translate(tokenKeys[value]);
   return translated === tokenKeys[value] ? value : translated;
 }
