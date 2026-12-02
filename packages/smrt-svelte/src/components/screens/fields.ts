@@ -271,28 +271,31 @@ export function deriveScreenFields(
         : 'advanced';
     if (tier === 'hidden') return null;
     if (mode === 'edit' && c.definition.readonly === true) return null;
-    const label = policyField?.label?.trim();
+    const label =
+      typeof policyField?.label === 'string'
+        ? policyField.label.trim()
+        : undefined;
+    const definitionLabel =
+      typeof c.definition.label === 'string' ? c.definition.label : undefined;
     const help = policyField?.help ?? c.definition.description ?? null;
     const fallbackLabel =
-      label ||
-      c.definition.label ||
+      label ??
+      definitionLabel ??
       (c.name === definition.displayLabelField &&
       definition.displayLabelProjection
         ? 'Name'
         : humanizeLabel(c.name, c.definition));
-    const labelKey = label
-      ? policyField?.labelKey
-      : Object.hasOwn(c.definition, 'labelKey')
-        ? (c.definition.labelKey ?? undefined)
-        : !c.definition.label &&
-            c.name === definition.displayLabelField &&
-            definition.displayLabelProjection
-          ? options.hasMessage?.('fields.synthetic.displayLabel.label')
-            ? 'fields.synthetic.displayLabel.label'
-            : 'ui.screens.name'
-          : !c.definition.label
-            ? fieldLabelMessageKey(definition.objectRef, c.name)
-            : undefined;
+    const labelKey =
+      label !== undefined
+        ? policyField?.labelKey
+        : definitionLabel !== undefined
+          ? undefined
+          : Object.hasOwn(c.definition, 'labelKey')
+            ? (c.definition.labelKey ?? undefined)
+            : c.name === definition.displayLabelField &&
+                definition.displayLabelProjection
+              ? 'ui.screens.name'
+              : fieldLabelMessageKey(definition.objectRef, c.name);
     const helpKey =
       policyField?.help != null
         ? policyField.helpKey
@@ -329,9 +332,32 @@ export function deriveScreenFields(
   const meta = (name: string): ScreenField | null => {
     const fieldDefinition = definition.fields[name];
     if (!fieldDefinition || excluded.has(name)) return null;
+    const policyField = policy?.fields[name];
+    const policyLabel =
+      typeof policyField?.label === 'string'
+        ? policyField.label.trim()
+        : undefined;
+    const definitionLabel =
+      typeof fieldDefinition.label === 'string'
+        ? fieldDefinition.label
+        : undefined;
+    const fallbackLabel =
+      policyLabel ?? definitionLabel ?? humanizeFieldName(name);
+    const labelKey =
+      policyLabel !== undefined
+        ? policyField?.labelKey
+        : definitionLabel !== undefined
+          ? undefined
+          : Object.hasOwn(fieldDefinition, 'labelKey') &&
+              typeof fieldDefinition.labelKey === 'string'
+            ? fieldDefinition.labelKey
+            : undefined;
     return {
       name,
-      label: humanizeFieldName(name),
+      label:
+        labelKey && options.translate && options.hasMessage?.(labelKey)
+          ? options.translate(labelKey)
+          : fallbackLabel,
       help: null,
       type: fieldDefinition.type,
       kind: 'datetime',
