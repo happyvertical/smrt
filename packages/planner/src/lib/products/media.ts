@@ -10,6 +10,7 @@ export const GALLERY_RECIPE = 'assets.library';
 export interface ProductImage {
   id: string;
   name: string;
+  nameKey?: string;
   sourceUri: string;
   mimeType: string;
   description: string;
@@ -33,6 +34,9 @@ export function productImages(
         {
           id: asset.id,
           name: String(asset.name ?? 'Product image'),
+          ...(asset.name === undefined || asset.name === null
+            ? { nameKey: 'planner.copy.product_image_1d9518' }
+            : {}),
           sourceUri,
           mimeType: String(asset.mimeType ?? 'image/*'),
           description: String(asset.description ?? ''),

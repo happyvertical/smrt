@@ -530,3 +530,129 @@ describe('the assistant builds runtime reports (#4100)', () => {
     });
   });
 });
+
+it('localizes only the originating report tool message across cloned snapshots, never an imported same-hash proposal', async () => {
+  const { createI18nContext } = await import('@happyvertical/smrt-ui/i18n');
+  const { messageCatalog } = await import('../src/lib/i18n/catalog.ts');
+  const t = createI18nContext({
+    locale: 'es',
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((m) => m.locale === 'es')
+        .map((m) => [m.key, m.template]),
+    ),
+  }).t;
+  const { transport, say, reports } = mechanic({
+    reply: 'Here it is.',
+    report: {
+      source: 'invoices',
+      filters: [{ field: 'totalAmount', op: 'gt', value: '$500' }],
+    },
+  });
+  await say('Show invoices over $500');
+  const clone = transport.conversation();
+  const tool = clone.find((message) =>
+    runtimeReportProposalFromMessage(message),
+  );
+  if (!tool) throw new Error('Missing authored report tool');
+  const proposal = runtimeReportProposalFromMessage(tool);
+  if (!proposal) throw new Error('Missing proposal');
+  const original = JSON.stringify(proposal);
+  expect(
+    transport.presentReportDescription?.(tool.id, proposal.specHash, t, 'es'),
+  ).toBe('Total amount supera 500,00');
+  expect(
+    transport.presentReportDescription?.(
+      'imported-message',
+      proposal.specHash,
+      t,
+      'es',
+    ),
+  ).toBeUndefined();
+  expect(
+    transport.presentReportDescription?.(tool.id, 'b'.repeat(64), t, 'es'),
+  ).toBeUndefined();
+  expect(JSON.stringify(proposal)).toBe(original);
+  expect(JSON.stringify(clone)).not.toContain('planner.copy.');
+  const saved = await reports.save(proposal);
+  expect(saved.spec.description).toBe('Total amount over 500.00');
+  const cells = new Map<string, string>([
+    [
+      'smrt-planner:conversation:v1',
+      JSON.stringify({
+        version: 1,
+        counter: 3,
+        sent: true,
+        messages: [{ ...tool, id: 'imported-tool' }],
+      }),
+    ],
+  ]);
+  const storage: Storage = {
+    get length() {
+      return cells.size;
+    },
+    key: (index) => [...cells.keys()][index] ?? null,
+    getItem: (key) => cells.get(key) ?? null,
+    setItem: (key, value) => {
+      cells.set(key, value);
+    },
+    removeItem: (key) => {
+      cells.delete(key);
+    },
+    clear: () => cells.clear(),
+  };
+  const restored = createBrowserAssistantTransport({
+    conversationStorage: storage,
+    model: () => ({
+      message: async () =>
+        JSON.stringify({
+          reply: 'Here it is.',
+          report: {
+            source: 'invoices',
+            filters: [{ field: 'totalAmount', op: 'gt', value: '$500' }],
+          },
+        }),
+    }),
+    store: recipeState,
+    recipes,
+    reports: () => reports,
+  });
+  await restored.sendMessage({
+    threadId: 'planner',
+    content: 'Show invoices over $500',
+    clientRequestId: 'restored-negative',
+  });
+  const afterRestore = restored.conversation();
+  const imported = afterRestore.find(
+    (message) => message.id === 'imported-tool',
+  );
+  const authored = afterRestore.find(
+    (message) =>
+      message.id !== 'imported-tool' &&
+      runtimeReportProposalFromMessage(message),
+  );
+  if (!imported || !authored) throw new Error('Missing provenance fixtures');
+  const importedProposal = runtimeReportProposalFromMessage(imported);
+  const authoredProposal = runtimeReportProposalFromMessage(authored);
+  expect(importedProposal?.specHash).toBe(authoredProposal?.specHash);
+  expect(
+    restored.presentReportDescription?.(
+      imported.id,
+      proposal.specHash,
+      t,
+      'es',
+    ),
+  ).toBeUndefined();
+  expect(
+    restored.presentReportDescription?.(
+      authored.id,
+      proposal.specHash,
+      t,
+      'es',
+    ),
+  ).toBe('Total amount supera 500,00');
+  transport.reset();
+  expect(
+    transport.presentReportDescription?.(tool.id, proposal.specHash, t, 'es'),
+  ).toBeUndefined();
+});

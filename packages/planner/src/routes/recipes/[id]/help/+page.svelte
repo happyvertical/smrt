@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../../../../lib/i18n/strings.js';
+import { usePlannerI18n } from '../../../../lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import ConnectTools from '$lib/components/ConnectTools.svelte';
 import RecipeHelp from '$lib/components/RecipeHelp.svelte';
 import SectionIcons from '$lib/components/SectionIcons.svelte';
@@ -10,7 +15,7 @@ import type { PageProps } from './$types';
 // `id` is the section id: a recipe id, or the group id of several recipes.
 let { data }: PageProps = $props();
 
-const section = $derived(getSection(data.id));
+const section = $derived(getSection(data.id, i18n.t));
 // Surfaces the app's options narrowed off are not listed; a model two recipes
 // share (Product) is listed once.
 const connect = $derived.by(() => {
@@ -26,7 +31,7 @@ const connect = $derived.by(() => {
 </script>
 
 <svelte:head>
-  <title>{section?.label ?? data.id} help · smrt planner</title>
+  <title>{section?.label ?? data.id} {i18n.t(M["planner.copy.help_smrt_planner_b7617e"])}</title>
 </svelte:head>
 
 {#if section}
@@ -34,12 +39,12 @@ const connect = $derived.by(() => {
     <header>
       <div class="smrt-recipe-help-page__bar" data-smrt-part="actions">
         <p class="smrt-recipe-help-page__meta" data-smrt-part="meta">
-          <a href={appHref('/')}>Planner</a> /
-          <a href={appHref(`/recipes/${section.id}/`)}>{section.label}</a> / Help
+          <a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> /
+          <a href={appHref(`/recipes/${section.id}/`)}>{section.label}</a> {i18n.t(M["planner.copy.help_1ee597"])}
         </p>
         <SectionIcons section={section.id} label={section.label} current="help" />
       </div>
-      <h1>{section.label} help</h1>
+      <h1>{section.label} {i18n.t(M["planner.copy.help_106a58"])}</h1>
     </header>
 
     {#each section.recipes as recipe (recipe.id)}

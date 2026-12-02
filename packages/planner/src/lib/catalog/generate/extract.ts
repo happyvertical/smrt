@@ -40,6 +40,8 @@ interface RawMethod {
 }
 
 interface RawField {
+  labelKey?: unknown;
+  descriptionKey?: unknown;
   type: string;
   required?: boolean;
   description?: string;
@@ -200,9 +202,22 @@ function extractFields(raw: RawObject, packageName: string): CatalogField[] {
     if (values) entry.enum = values;
     const ui = extractUi(field._meta?.ui);
     if (ui) entry.ui = ui;
+    const labelKey =
+      typeof field.labelKey === 'string' && field.labelKey.trim()
+        ? field.labelKey
+        : field._meta?.labelKey;
+    if (typeof labelKey === 'string' && labelKey.trim())
+      entry.labelKey = labelKey.trim();
+    const descriptionKey =
+      typeof field.descriptionKey === 'string' && field.descriptionKey.trim()
+        ? field.descriptionKey
+        : field._meta?.descriptionKey;
+    if (typeof descriptionKey === 'string' && descriptionKey.trim())
+      entry.descriptionKey = descriptionKey.trim();
     const described = field.description ?? field._meta?.description;
     if (typeof described === 'string' && described.trim()) {
       entry.description = described.trim();
+      entry.descriptionSource = 'code';
     }
     if (SYSTEM_FIELDS.has(name) || isInternalMoneyField(packageName, name)) {
       entry.system = true;

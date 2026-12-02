@@ -1,4 +1,5 @@
 import type { ChatModel } from '../assistant/transport.ts';
+import { PlannerPresentationError } from '../i18n/translate.js';
 import type { PlanSnapshot } from '../planner/commands/types.ts';
 
 /** Wire contract version; see `docs/inference-host.md`. */
@@ -77,7 +78,13 @@ export function createHostChat(options: HostChatOptions): ChatModel {
         signal,
       });
       if (!response.ok) {
-        throw new Error(`the server answered ${response.status}`);
+        throw new PlannerPresentationError(
+          `the server answered ${response.status}`,
+          {
+            key: 'planner.copy.the_server_answered_status_3b5975',
+            vars: { status: response.status },
+          },
+        );
       }
       const reply = await response.text();
       // The body is the action object. Plain text is read as the reply itself.

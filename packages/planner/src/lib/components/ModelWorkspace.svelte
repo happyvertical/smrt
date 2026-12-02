@@ -1,4 +1,13 @@
 <script lang="ts">
+import {
+  type PlannerDisplayMessage,
+  plannerErrorMessage,
+} from '../i18n/stock.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { tick } from 'svelte';
 import { getModelByQualifiedName } from '../catalog/index.ts';
@@ -7,6 +16,7 @@ import {
   blankRecord,
   type ChildTable,
   cellValue,
+  columnLabel,
   errorSummary,
   listColumns,
   missingRequired,
@@ -36,6 +46,7 @@ import {
 } from '../data/list-sort.ts';
 import { focusFirstInvalid } from '../fields/invalid.ts';
 import { type ActiveForm, isFieldMap } from '../forms/active.ts';
+import { presentViewField } from '../i18n/fields.js';
 import { appHref } from '../planner/app.svelte.ts';
 import { takeCreate } from '../planner/create.ts';
 import { modelPath, recordPath } from '../planner/routes.ts';
@@ -89,8 +100,14 @@ let {
 
 const source = useDataSource();
 const fields = $derived<ViewField[]>(
-  shownFields ??
-    editableFields(model).map((f) => ({ ...f, label: fieldLabel(f) })),
+  (
+    shownFields ??
+    editableFields(model).map((f) => ({
+      ...f,
+      label: fieldLabel(f),
+      labelSource: 'schema' as const,
+    }))
+  ).map((field) => presentViewField(field, model.id, i18n)),
 );
 const mapForms = $derived(
   forms.filter((f): f is ActiveForm<FieldMapFormShape> => isFieldMap(f)),
@@ -141,7 +158,7 @@ $effect(() => {
   if (!field?.related || id === undefined) return;
   const target = getModelByQualifiedName(field.related)?.model;
   if (!target) return;
-  void resolveRelated(source, target, id).then((found) => {
+  void resolveRelated(source, target, id, i18n.locale).then((found) => {
     if (found && filterField === field) filterLabel = found.label;
   });
 });
@@ -156,7 +173,7 @@ const sortedRows = $derived(
     if (!column) return undefined;
     const value = cellValue(column, row);
     return column.type === 'foreignKey' || column.type === 'crossPackageRef'
-      ? formatValue(column, value, labels)
+      ? formatValue(column, value, labels, i18n.locale, i18n.t)
       : value;
   }),
 );
@@ -171,13 +188,12 @@ let formKey = $state(0);
 /** Required fields the last save found empty, by field name. */
 let errors = $state<Record<string, string>>({});
 /** Why the data source refused the last save or delete (an issued document's lines). */
-let failure = $state('');
-const summary = $derived(errorSummary(fields, errors));
-const reason = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
+let failure = $state<PlannerDisplayMessage>('');
+const summary = $derived(errorSummary(fields, errors, i18n.t, i18n.locale));
+const reason = (error: unknown) => plannerErrorMessage(error);
 /** What names a row to a person: its customer or reference, else a short id. */
 const nameOf = (row: ModelRecord) =>
-  recordTitle(model, fields, row, labels) || shortId(row.id);
+  recordTitle(model, fields, row, labels, i18n.locale) || shortId(row.id);
 const editTitle = $derived(
   editing && editing !== 'new'
     ? recordTitle(
@@ -189,11 +205,24 @@ const editTitle = $derived(
     : '',
 );
 
+// Locale changes refresh display labels without closing a form or changing stored rows.
+$effect(() => {
+  const locale = i18n.locale;
+  const currentRows = rows;
+  let active = true;
+  void relationLabels(source, fields, currentRows, locale).then((next) => {
+    if (active) labels = next;
+  });
+  return () => {
+    active = false;
+  };
+});
+
 async function load() {
   const listed = (await source.list(model)).filter((row) =>
     inScope(scope, row),
   );
-  labels = await relationLabels(source, fields, listed);
+  labels = await relationLabels(source, fields, listed, i18n.locale);
   rows = listed;
   loaded = true;
 }
@@ -246,7 +275,7 @@ function openRow(event: MouseEvent) {
 async function save(event: SubmitEvent) {
   event.preventDefault();
   const form = event.currentTarget;
-  errors = missingRequired(fields, draft, calculated);
+  errors = missingRequired(fields, draft, calculated, i18n.t);
   if (Object.keys(errors).length > 0) {
     await tick();
     focusFirstInvalid(form);
@@ -305,24 +334,24 @@ async function remove(row: ModelRecord) {
 
 <section data-smrt-component="ModelWorkspace">
   <header>
-    <h2>{heading} {#if loaded}<small>{recordCount(rows.length)}</small>{/if}</h2>
+    <h2>{heading} {#if loaded}<small>{recordCount(rows.length, i18n.locale, i18n.t)}</small>{/if}</h2>
     {#if failure}
-      <p class="smrt-planner-form__error" role="alert" data-write-error>{failure}</p>
+      <p class="smrt-planner-form__error" role="alert" data-write-error>{i18n.message(failure)}</p>
     {/if}
     {#if filterField}
       <p class="smrt-model-workspace__filter" data-list-filter data-smrt-part="meta">
         {filterField.label}: {filterLabel || shortId(scope?.equals)}
-        · <a href={href(modelPath(packageId, model.name))}>Show all</a>
+        · <a href={href(modelPath(packageId, model.name))}>{i18n.t(M["planner.copy.show_all_2150d8"])}</a>
       </p>
     {/if}
     {#if mapForms.length}
       {#each mapForms as active (active.form.id)}
         <button type="button" onclick={() => startCreate(active)}>
-          New {createNoun(active.form.label, noun, mapForms.length === 1)}
+          {i18n.t(M["planner.copy.new_18fdd5"])} {createNoun(active.form.label, noun, mapForms.length === 1)}
         </button>
       {/each}
     {:else}
-      <button type="button" onclick={() => startCreate()}>New {newNoun}</button>
+      <button type="button" onclick={() => startCreate()}>{i18n.t(M["planner.copy.new_18fdd5"])} {newNoun}</button>
     {/if}
   </header>
 
@@ -339,7 +368,7 @@ async function remove(row: ModelRecord) {
       />
     {:else}
     <form class="smrt-planner-form__root" onsubmit={save} novalidate>
-      <h3>{editing === 'new' ? `New ${newNoun}` : editTitle || model.name}</h3>
+      <h3>{editing === 'new' ? i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: newNoun }) : editTitle || model.name}</h3>
       {#each fields as field (field.name)}
         {#if totalFields.includes(field)}
           {#if field === totalFields[0]}
@@ -350,27 +379,27 @@ async function remove(row: ModelRecord) {
                     <dt>{total.label}</dt>
                     <dd>
                       <output data-derived={total.name}>
-                        {formatValue(total, draft[total.name] ?? 0, labels)}
+                        {formatValue(total, draft[total.name] ?? 0, labels, i18n.locale, i18n.t)}
                       </output>
                     </dd>
                   </div>
                 {/each}
               </dl>
-              <small>Calculated from the line items.</small>
+              <small>{i18n.t(M["planner.copy.calculated_from_the_line_items_a73326"])}</small>
             </div>
           {/if}
         {:else if calculated.has(field.name)}
           <div class="smrt-planner-form__derived">
             <FieldLabel label={field.label} />
             <output data-derived={field.name}>
-              {formatValue(field, draft[field.name] ?? 0, labels) || '—'}
+              {formatValue(field, draft[field.name] ?? 0, labels, i18n.locale, i18n.t) || '—'}
             </output>
-            <small>Calculated from the payments applied to this record.</small>
+            <small>{i18n.t(M["planner.copy.calculated_from_the_payments_applied_to_this_record_e1a02e"])}</small>
           </div>
         {:else}
           <FieldInput
             {field}
-        error={errors[field.name]}
+        error={errors[field.name] ? i18n.t(M["planner.copy.label_is_required_760bcf"], { label: field.label }) : undefined}
             modelId={model.id}
             label={field.label}
             help={field.help}
@@ -386,9 +415,9 @@ async function remove(row: ModelRecord) {
         <p class="smrt-planner-form__error" role="alert" data-error-summary>{summary}</p>
       {/if}
       <div class="smrt-planner-form__actions">
-        <button type="submit">Save</button>
+        <button type="submit">{i18n.t(M["planner.copy.save_1509f5"])}</button>
         <button type="button" class="smrt-model-workspace__secondary" onclick={() => (editing = null)} data-smrt-part="action">
-          {childTables.length ? 'Back to list' : 'Cancel'}
+          {childTables.length ? i18n.t(M["planner.copy.back_to_list_5da8f7"]) : i18n.t(M["planner.copy.cancel_19766e"])}
         </button>
       </div>
     </form>
@@ -411,9 +440,9 @@ async function remove(row: ModelRecord) {
   {#if editing && childTables.length}
     <!-- The open record (with its line items) stands in for the list. -->
   {:else if !loaded}
-    <p>Loading...</p>
+    <p>{i18n.t(M["planner.copy.loading_47d2a5"])}</p>
   {:else if rows.length === 0}
-    <p>No records yet. Create one above.</p>
+    <p>{i18n.t(M["planner.copy.no_records_yet_create_one_above_3b97f2"])}</p>
   {:else}
     <div class="smrt-model-workspace__scroll" data-smrt-part="body">
       <table class="smrt-planner-list__root">
@@ -422,11 +451,11 @@ async function remove(row: ModelRecord) {
             {#each columns as column (column.name)}
               <th scope="col" aria-sort={sort?.key === column.name ? sort.direction : 'none'}>
                 <button type="button" class="smrt-planner-list__sort" onclick={() => (sort = nextListSort(sort, column.name))}>
-                  {column.label}<span class="smrt-planner-list__icon" aria-hidden="true">{sort?.key === column.name ? (sort.direction === 'ascending' ? '↑' : '↓') : '↕'}</span>
+                  {columnLabel(column, i18n.t)}<span class="smrt-planner-list__icon" aria-hidden="true">{sort?.key === column.name ? (sort.direction === 'ascending' ? '↑' : '↓') : '↕'}</span>
                 </button>
               </th>
             {/each}
-            <th scope="col"><span class="smrt-model-workspace__visually-hidden" data-smrt-part="label">Actions</span></th>
+            <th scope="col"><span class="smrt-model-workspace__visually-hidden" data-smrt-part="label">{i18n.t(M["planner.copy.actions_ff8059"])}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -434,26 +463,26 @@ async function remove(row: ModelRecord) {
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <tr class="smrt-model-workspace__row" onclick={openRow} data-smrt-part="row">
               {#each columns as column (column.name)}
-                <td>{formatValue(column, cellValue(column, row), labels)}</td>
+                <td>{formatValue(column, cellValue(column, row), labels, i18n.locale, i18n.t)}</td>
               {/each}
               <td class="smrt-model-workspace__row-actions" data-smrt-part="actions">
                 <a
                   class="smrt-model-workspace__secondary"
                   href={viewHref(row)}
-                  aria-label={`View ${nameOf(row)}`}
+                  aria-label={i18n.t(M["planner.copy.view_value1_2efb65"], { value1: nameOf(row) })}
                   data-view
                   data-smrt-part="action"
                 >
-                  View
+                  {i18n.t(M["planner.copy.view_dcc839"])}
                 </a>
                 <button
                   type="button"
                   class="smrt-model-workspace__secondary"
-                  aria-label={`Delete ${nameOf(row)}`}
+                  aria-label={i18n.t(M["planner.copy.delete_value1_ff5250"], { value1: nameOf(row) })}
                   onclick={() => remove(row)}
                   data-smrt-part="action"
                 >
-                  Delete
+                  {i18n.t(M["planner.copy.delete_e2d0a5"])}
                 </button>
               </td>
             </tr>

@@ -1,4 +1,13 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+
 import { useShellLayout } from '@happyvertical/smrt-svelte/workspace';
 import { browser } from '$app/environment';
 import { goto } from '$app/navigation';
@@ -14,10 +23,10 @@ import { selection } from '../planner/selection.svelte.ts';
 import { FEATURE_SECTION } from '../recipes/features.ts';
 import { renderHelp } from '../recipes/help.ts';
 import {
+  recipes as authoredRecipes,
   helpModels,
   navPath,
   recipeNav,
-  recipes,
   sectionId,
 } from '../recipes/index.ts';
 import {
@@ -111,13 +120,13 @@ const navCrumb = $derived.by((): Crumb | undefined => {
     const renamed =
       cookbookStore.layout?.sections?.[`section:${FEATURE_SECTION.id}`]?.label;
     return {
-      section: renamed || FEATURE_SECTION.label,
+      section: renamed || i18n.t(M['planner.copy.more_d47d7c']),
       label: humanize(catalogModel.name),
       sectionId: `section:${FEATURE_SECTION.id}`,
     };
   }
   const section = navSectionOf(recipe);
-  const entry = recipeNav(recipe).find(
+  const entry = recipeNav(recipe, i18n.t).find(
     (e) => e.model.id === catalogModel.id && e.key === view,
   );
   const renamed =
@@ -157,7 +166,7 @@ const pageTitle = $derived.by(() => {
   // Before the cookbook loads (the prerendered page) the recipe's own menu
   // label still names it: "Saved reports", never "Runtime reports".
   const declared = recipesWithModel
-    .flatMap((r) => recipeNav(r))
+    .flatMap((r) => recipeNav(r, i18n.t))
     .find((e) => e.model.id === catalogModel?.id && !e.key)?.label;
   const entry = navCrumb?.label ?? declared ?? pluralize(humanize(modelName));
   if (recordId) {
@@ -170,7 +179,7 @@ const pageTitle = $derived.by(() => {
 // An entry can declare its own noun ("Stock levels" -> "stock entry").
 const declaredNoun = $derived(
   recipesWithModel
-    .flatMap((r) => recipeNav(r))
+    .flatMap((r) => recipeNav(r, i18n.t))
     .find((e) => e.model.id === catalogModel?.id && e.key === view && e.noun)
     ?.noun,
 );
@@ -184,7 +193,7 @@ const navScope = $derived(
         view,
         recipeState.ids.flatMap((id) => {
           const recipe = recipes.find((r) => r.id === id);
-          return recipe ? recipeNav(recipe) : [];
+          return recipe ? recipeNav(recipe, i18n.t) : [];
         }),
       )
     : undefined,
@@ -245,7 +254,7 @@ const embeddedIn = $derived.by(() => {
   if (recipeState.hasFeature(catalogModel.id)) return [];
   if (!recipesWithModel.length) return [];
   return recipes.flatMap((recipe) =>
-    recipeNav(recipe).filter((entry) =>
+    recipeNav(recipe, i18n.t).filter((entry) =>
       childLinks(catalog, [recipe], entry.model.id).some(
         (link) => link.model.id === catalogModel.id,
       ),
@@ -260,13 +269,13 @@ const inApp = $derived(
 </script>
 
 <svelte:head>
-  <title>{pageTitle} · smrt planner</title>
+  <title>{pageTitle} {i18n.t(M["planner.copy.smrt_planner_347cc7"])}</title>
 </svelte:head>
 
 {#if model && applied}
   <main data-smrt-component="ModelPage">
     <div class="smrt-model-page__bar" data-smrt-part="header">
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={i18n.t(M["planner.copy.breadcrumb_2bd873"])}>
       {#if navCrumb}
         {#if sameName(navCrumb) || !navCrumb.sectionId}
           {navCrumb.label}
@@ -279,7 +288,7 @@ const inApp = $derived(
         {model.name}
       {/if}
       {#if cookbookStore.loaded && !inApp}
-        <span class="smrt-model-page__meta" data-smrt-part="meta">(not in your app yet)</span>
+        <span class="smrt-model-page__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.not_in_your_app_yet_43efa9"])}</span>
       {/if}
     </nav>
     {#if iconSection}
@@ -302,8 +311,7 @@ const inApp = $derived(
       {/key}
     {:else if embeddedIn.length}
       <p>
-        {humanize(model.name)} records live inside their parent record. Open
-        one of:
+        {humanize(model.name)} {i18n.t(M["planner.copy.records_live_inside_their_parent_record_open_one_of_1a6f51"])}
         {#each embeddedIn as entry, i (entry.model.id)}
           {i ? ', ' : ''}<a href={appHref(navPath(entry))}>{entry.label}</a>
         {/each}

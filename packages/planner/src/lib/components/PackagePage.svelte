@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 // One package: its models, dependencies and the tools that connect to it.
 // The static app's `/packages/[id]/` route and the mounted `Planner`'s
 // `#/packages/<id>/` both render this, so a feature's package link resolves
@@ -28,7 +33,7 @@ const pkg = $derived(getPackage(id));
       <p>{pkg.description}</p>
       {#if pkg.dependencies.length}
         <p class="smrt-package-page__meta" data-smrt-part="meta">
-          Needs:
+          {i18n.t(M["planner.copy.needs_771ff6"])}
           {#each pkg.dependencies as dependency, i (dependency)}
             {#if i > 0},
             {/if}<a href={appHref(`/packages/${dependency}/`)}>{humanize(dependency)}</a>
@@ -38,12 +43,12 @@ const pkg = $derived(getPackage(id));
     </header>
 
     <section>
-      <h2>Models</h2>
+      <h2>{i18n.t(M["planner.copy.models_d17d2d"])}</h2>
       <ul>
         {#each exposedModels(pkg) as model (model.id)}
           <li>
             <a href={appHref(`/m/${pkg.id}/${model.name}/`)}>{model.name}</a>
-            <span class="smrt-package-page__meta" data-smrt-part="meta">{model.fields.filter((f) => !f.system).length} fields</span>
+            <span class="smrt-package-page__meta" data-smrt-part="meta">{model.fields.filter((f) => !f.system).length} {i18n.t(M["planner.copy.fields_bfe5d6"])}</span>
           </li>
         {/each}
       </ul>
@@ -53,8 +58,8 @@ const pkg = $derived(getPackage(id));
   </main>
 {:else}
   <main data-smrt-component="PackagePage">
-    <h1>Unknown package</h1>
-    <p>No package is called <code>{id}</code>.{#if backHref} <a href={backHref}>Back to the Planner</a>{/if}</p>
+    <h1>{i18n.t(M["planner.copy.unknown_package_beb74b"])}</h1>
+    <p>{i18n.t(M["planner.copy.no_package_is_called_2c983a"])} <code>{id}</code>.{#if backHref} <a href={backHref}>{i18n.t(M["planner.copy.back_to_the_planner_0438af"])}</a>{/if}</p>
   </main>
 {/if}
 

@@ -1,4 +1,13 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+
 import { RelationInput } from '@happyvertical/smrt-svelte/forms';
 import { getModelByQualifiedName } from '../catalog/index.ts';
 import type { CatalogField } from '../catalog/types.ts';
@@ -14,7 +23,7 @@ import {
 import type { ModelRecord } from '../data/source.ts';
 import { modalInBody } from '../fields/modal.ts';
 import { activeForms, isFieldMap } from '../forms/active.ts';
-import { recipes } from '../recipes/index.ts';
+import { recipes as authoredRecipes } from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { selectorFor } from '../upstream/selects.ts';
 import FieldMapForm from './FieldMapForm.svelte';
@@ -52,7 +61,9 @@ const createForm = $derived(
     ? activeForms(recipeState.ids, recipes, targetId).find(isFieldMap)
     : undefined,
 );
-const targetName = $derived(target?.name.toLowerCase() ?? 'record');
+const targetName = $derived(
+  target?.name.toLowerCase() ?? i18n.t(M['planner.copy.record_70ce87']),
+);
 
 // svelte-ignore state_referenced_locally
 let selected = $state(typeof value === 'string' ? value : '');
@@ -105,7 +116,7 @@ function picked(id: string) {
     search={(query: string) => searchCustomers(source, query)}
     resolve={(id: string) => resolveCustomer(source, id)}
     onCreate={createForm ? openCreate : undefined}
-    createLabel={`New ${targetName}`}
+    createLabel={i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: targetName })}
     onchange={picked}
   />
 {:else if slot?.kind === 'vendor'}
@@ -118,7 +129,7 @@ function picked(id: string) {
     search={(query: string) => searchVendors(source, query)}
     resolve={(id: string) => resolveVendor(source, id)}
     onCreate={createForm ? openCreate : undefined}
-    createLabel={`New ${targetName}`}
+    createLabel={i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: targetName })}
     onchange={picked}
   />
 {:else}
@@ -127,10 +138,10 @@ function picked(id: string) {
     {name}
     {label}
     {required}
-    search={(query) => searchRelated(source, target, query)}
-    resolve={(id) => resolveRelated(source, target, id)}
+    search={(query) => searchRelated(source,target,query,i18n.locale)}
+    resolve={(id) => resolveRelated(source,target,id,i18n.locale)}
     onCreate={createForm ? openCreate : undefined}
-    createLabel={`New ${targetName}`}
+    createLabel={i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: targetName })}
     onchange={picked}
   />
 {/if}
@@ -138,7 +149,7 @@ function picked(id: string) {
 {#if createForm && creating}
   <dialog
     class="smrt-relation-field__create"
-    aria-label={`New ${targetName}`}
+    aria-label={i18n.t(M["planner.copy.new_value1_e9bc6e"], { value1: targetName })}
     {@attach modalInBody}
     onclose={() => (creating = false)}
     data-smrt-component="RelationField"

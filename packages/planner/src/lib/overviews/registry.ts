@@ -50,6 +50,7 @@ import { EPOCH, isMoneyField } from '../data/fakes.ts';
 import { humanize, labelKey } from '../data/format.ts';
 import { recordLabel, relationLabels } from '../data/labels.ts';
 import type { DataSource, ModelRecord } from '../data/source.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
 import { filteredListPath, modelPath, recordPath } from '../planner/routes.ts';
 import { recipes } from '../recipes/index.ts';
 import { isPlumbing } from '../recipes/plumbing.ts';
@@ -66,6 +67,8 @@ import type { SectionEntry } from '../sections/entries.ts';
 
 /** The capabilities a section page hands its widgets' loaders. */
 export interface PlannerWidgetContext {
+  locale?: string;
+  presentation?: PlannerFieldTranslator;
   /** The in-browser sample data. */
   source: DataSource;
   /** The shell's resolved sections (renames and hides applied). */
@@ -393,7 +396,7 @@ async function loadRecords(
   const refFields = model.fields.filter(
     (f) => REF_TYPES.has(f.type) && columns.some((c) => c.key === f.name),
   );
-  const labels = await relationLabels(source, refFields, shown);
+  const labels = await relationLabels(source, refFields, shown, ctx.locale);
   const cellsOf = (row: ModelRecord): Record<string, unknown> =>
     Object.fromEntries(
       columns.map((column) => {
@@ -414,7 +417,14 @@ async function loadRecords(
       shown.map(async (row) => ({
         id: String(row.id),
         // On a record's page the parent is the page: leave its name out.
-        title: await recordLabel(source, model, row, 0, parent?.field),
+        title: await recordLabel(
+          source,
+          model,
+          row,
+          0,
+          parent?.field,
+          ctx.locale,
+        ),
         ...(linked
           ? {
               href: href(

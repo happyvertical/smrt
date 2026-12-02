@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../../../lib/i18n/strings.js';
+import { usePlannerI18n } from '../../../lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import RecipeOptions from '$lib/components/RecipeOptions.svelte';
 import SectionIcons from '$lib/components/SectionIcons.svelte';
 import { appHref } from '$lib/planner/app.svelte.ts';
@@ -8,21 +13,21 @@ import type { PageProps } from './$types';
 // `id` is the section id: a recipe id, or the group id of several recipes.
 let { data }: PageProps = $props();
 
-const section = $derived(getSection(data.id));
+const section = $derived(getSection(data.id, i18n.t));
 </script>
 
 <svelte:head>
-  <title>{section?.label ?? data.id} options · smrt planner</title>
+  <title>{section?.label ?? data.id} {i18n.t(M["planner.copy.options_smrt_planner_60211f"])}</title>
 </svelte:head>
 
 {#if section}
   <main>
     <header>
       <div class="smrt-recipe-page__bar" data-smrt-part="actions">
-        <p class="smrt-recipe-page__meta" data-smrt-part="meta"><a href={appHref('/')}>Planner</a> / {section.label} options</p>
+        <p class="smrt-recipe-page__meta" data-smrt-part="meta"><a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> / {section.label} {i18n.t(M["planner.copy.options_a793ab"])}</p>
         <SectionIcons section={section.id} label={section.label} current="options" />
       </div>
-      <h1>{section.label} options</h1>
+      <h1>{section.label} {i18n.t(M["planner.copy.options_a793ab"])}</h1>
     </header>
 
     {#each section.recipes as recipe (recipe.id)}

@@ -1,6 +1,8 @@
+import type { PlannerTranslate } from '../i18n/translate.js';
 import { libraryCookbooks } from '../library/index.ts';
 import { FEATURE_SECTION } from '../recipes/features.ts';
 import { buildNavSections, recipes } from '../recipes/index.ts';
+import type { Recipe } from '../recipes/types.ts';
 
 /** The icon of a section the visitor made, or one the host knows nothing of. */
 export const DEFAULT_SECTION_ICON = 'folder';
@@ -28,15 +30,29 @@ const CUSTOM_DESCRIPTIONS = new Map<string, string>(
  * missing description); the More section is the app's own; a cookbook's custom
  * sections have a description in the cookbook, and an icon in its layout.
  */
-export function sectionInfo(id: string): SectionInfo {
+export function sectionInfo(
+  id: string,
+  presentedRecipes?: readonly Recipe[],
+  t?: PlannerTranslate,
+): SectionInfo {
+  const navSections = presentedRecipes
+    ? new Map(
+        buildNavSections(presentedRecipes).map((section) => [
+          section.id,
+          section,
+        ]),
+      )
+    : NAV_SECTIONS;
   if (id === `section:${FEATURE_SECTION.id}`) {
     return {
       icon: FEATURE_SECTION.icon,
-      description: FEATURE_SECTION.description,
+      description: t
+        ? t('planner.copy.extra_records_you_added_one_at_a_time_798334')
+        : FEATURE_SECTION.description,
     };
   }
   if (id.startsWith('section:')) {
-    const section = NAV_SECTIONS.get(id.slice('section:'.length));
+    const section = navSections.get(id.slice('section:'.length));
     if (!section) return {};
     const summary = section.recipes.find((r) => r.group?.summary)?.group
       ?.summary;

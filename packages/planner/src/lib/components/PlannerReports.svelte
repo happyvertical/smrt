@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { ReportDetail, SavedReports } from '@happyvertical/smrt-reports/svelte';
 import { cookbookStore } from '../cookbook/store.svelte.ts';
 import { useDataSource } from '../data/context.ts';
@@ -21,10 +26,12 @@ let { recordId, title = $bindable() }: PlannerReportsProps = $props();
 // breadcrumb leads back to the list.
 const reports = plannerReportsFor(useDataSource());
 const currency = $derived(cookbookStore.settings().currency);
-const sources = $derived(reports.sourceInfo());
+const sources = $derived(reports.sourceInfo(i18n));
 const reportHref = (id: string) => appHref(reportPath(id));
 const authorLabel = (id: string) =>
-  id === PLANNER_REPORT_AUTHOR ? 'you' : undefined;
+  id === PLANNER_REPORT_AUTHOR
+    ? i18n.t(M['planner.copy.you_bb0347'])
+    : undefined;
 $effect(() => {
   recordId;
   title = undefined;

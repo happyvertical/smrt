@@ -50,6 +50,11 @@ function surface(raw: unknown): RecipeSurface | undefined {
   const { kind } = raw;
   if (!isExportRef(raw.export)) return undefined;
   const icon = isString(raw.icon) ? { icon: raw.icon } : {};
+  const presentation = Object.fromEntries(
+    ['labelKey', 'descriptionKey', 'titleKey'].flatMap((key) =>
+      isString(raw[key]) ? [[key, raw[key]]] : [],
+    ),
+  );
   switch (kind) {
     case 'shell-widget':
       return isString(raw.slot) && isString(raw.label)
@@ -58,21 +63,29 @@ function surface(raw: unknown): RecipeSurface | undefined {
             slot: raw.slot,
             export: raw.export,
             label: raw.label,
+            ...presentation,
             ...icon,
           }
         : undefined;
     case 'route':
       return isString(raw.path) && isString(raw.label)
-        ? { kind, path: raw.path, export: raw.export, label: raw.label }
+        ? {
+            kind,
+            path: raw.path,
+            export: raw.export,
+            label: raw.label,
+            ...presentation,
+          }
         : undefined;
     case 'settings-panel':
       return isString(raw.label)
-        ? { kind, export: raw.export, label: raw.label }
+        ? { kind, export: raw.export, label: raw.label, ...presentation }
         : undefined;
     case 'playground':
       return {
         kind,
         export: raw.export,
+        ...presentation,
         ...(isString(raw.label) ? { label: raw.label } : {}),
       };
     case 'widget':

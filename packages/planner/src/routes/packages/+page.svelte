@@ -1,4 +1,10 @@
 <script lang="ts">
+import type { PlannerDisplayMessage } from '../../lib/i18n/stock.js';
+import { M } from '../../lib/i18n/strings.js';
+import { usePlannerI18n } from '../../lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { Switch } from '@happyvertical/smrt-ui/forms';
 import { flip } from 'svelte/animate';
 import {
@@ -13,7 +19,7 @@ import { appHref } from '$lib/planner/app.svelte.ts';
 import { selection } from '$lib/planner/selection.svelte.ts';
 
 let query = $state('');
-let notice = $state('');
+let notice = $state<PlannerDisplayMessage>('');
 
 const results = $derived(searchPackages(catalog.packages, query));
 
@@ -23,32 +29,44 @@ function toggle(id: string) {
   selection.toggle(id);
   const pulled = selection.ids.filter((x) => !before.has(x) && x !== id);
   notice = wasSelected
-    ? `Removed ${humanize(id)}.`
+    ? {
+        key: M['planner.copy.removed_value1_fa1912'],
+        vars: { value1: humanize(id) },
+      }
     : pulled.length
-      ? `Added ${humanize(id)} and the packages it needs: ${pulled.map(humanize).join(', ')}.`
-      : `Added ${humanize(id)}.`;
+      ? {
+          key: M[
+            'planner.copy.added_value1_and_the_packages_it_needs_value2_dc719d'
+          ],
+          vars: {
+            value1: humanize(id),
+            value2: pulled.map(humanize).join(', '),
+          },
+        }
+      : {
+          key: M['planner.copy.added_value1_069f3d'],
+          vars: { value1: humanize(id) },
+        };
 }
 </script>
 
 <svelte:head>
-  <title>All packages · smrt planner</title>
+  <title>{i18n.t(M["planner.copy.all_packages_smrt_planner_7f43c5"])}</title>
 </svelte:head>
 
 <main>
   <header>
-    <p class="smrt-packages-page__meta" data-smrt-part="meta"><a href={appHref('/')}>Planner</a> / All packages</p>
-    <h1>All packages</h1>
+    <p class="smrt-packages-page__meta" data-smrt-part="meta"><a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> {i18n.t(M["planner.copy.all_packages_a2af96"])}</p>
+    <h1>{i18n.t(M["planner.copy.all_packages_2d79dd"])}</h1>
     <p>
-      The whole catalog, a package at a time. Recipes on the Planner page are
-      the smaller way in: they add one section of an app, not every model in a
-      package. Your picks live in the URL, so you can share the mock-up.
+      {i18n.t(M["planner.copy.the_whole_catalog_a_package_at_a_time_recipes_on_the_pl_190eff"])}
     </p>
   </header>
 
-  <section aria-label="Your selection" class="smrt-packages-page__selection" data-smrt-part="summary">
-    <h2>Your app</h2>
+  <section aria-label={i18n.t(M["planner.copy.your_selection_7c6640"])} class="smrt-packages-page__selection" data-smrt-part="summary">
+    <h2>{i18n.t(M["planner.copy.your_app_9c3728"])}</h2>
     {#if selection.ids.length === 0}
-      <p>Nothing selected yet. Choose a package below.</p>
+      <p>{i18n.t(M["planner.copy.nothing_selected_yet_choose_a_package_below_62ce62"])}</p>
     {:else}
       <ul class="smrt-packages-page__chips" data-smrt-part="list">
         {#each selection.ids as id (id)}
@@ -58,19 +76,19 @@ function toggle(id: string) {
         {/each}
       </ul>
       <button type="button" class="smrt-packages-page__secondary" onclick={() => selection.clear()} data-smrt-part="action">
-        Clear selection
+        {i18n.t(M["planner.copy.clear_selection_cea4d2"])}
       </button>
     {/if}
-    <p class="smrt-packages-page__notice" role="status" aria-live="polite" data-smrt-part="status">{notice}</p>
+    <p class="smrt-packages-page__notice" role="status" aria-live="polite" data-smrt-part="status">{i18n.message(notice)}</p>
   </section>
 
-  <section aria-label="Package catalog">
-    <h2>Packages <small>{results.length} of {catalog.packages.length}</small></h2>
+  <section aria-label={i18n.t(M["planner.copy.package_catalog_ac79a6"])}>
+    <h2>{i18n.t(M["planner.copy.packages_40a208"])} <small>{results.length} {i18n.t(M["planner.copy.of_28391d"])} {catalog.packages.length}</small></h2>
     <label class="smrt-packages-page__search" data-smrt-part="search">
-      <span class="smrt-packages-page__visually-hidden" data-smrt-part="label">Search packages</span>
+      <span class="smrt-packages-page__visually-hidden" data-smrt-part="label">{i18n.t(M["planner.copy.search_packages_d700f7"])}</span>
       <input
         type="search"
-        placeholder="Search packages, models and fields"
+        placeholder={i18n.t(M["planner.copy.search_packages_models_and_fields_eb9774"])}
         bind:value={query}
       />
     </label>
@@ -86,30 +104,30 @@ function toggle(id: string) {
           <p class="smrt-packages-page__description" data-smrt-part="description">{pkg.description}</p>
           <p class="smrt-packages-page__meta" data-smrt-part="meta">
             {#if exposedModels(pkg).length}
-              {exposedModels(pkg).length} models · {surfaceCount(pkg)} generated surfaces
+              {exposedModels(pkg).length} {i18n.t(M["planner.copy.models_8abbab"])} {surfaceCount(pkg)} {i18n.t(M["planner.copy.generated_surfaces_c33bbb"])}
             {:else}
-              {pkg.models.length} internal models · closed: no generated surfaces
+              {pkg.models.length} {i18n.t(M["planner.copy.internal_models_closed_no_generated_surfaces_a396a7"])}
             {/if}
           </p>
           {#if pkg.dependencies.length}
             <p class="smrt-packages-page__meta" data-smrt-part="meta">
-              Needs: {pkg.dependencies.map(humanize).join(', ')}
+              {i18n.t(M["planner.copy.needs_771ff6"])} {pkg.dependencies.map(humanize).join(', ')}
             </p>
           {/if}
           <Switch
             checked={selected}
             disabled={selected && lockedBy.length > 0}
             onchange={() => toggle(pkg.id)}
-            aria-label={`Include ${humanize(pkg.id)} in my app`}
+            aria-label={i18n.t(M["planner.copy.include_value1_in_my_app_4c7f5d"], { value1: humanize(pkg.id) })}
             label={selected && lockedBy.length > 0
-              ? `In your app (needed by ${lockedBy.map(humanize).join(', ')})`
+              ? i18n.t(M["planner.copy.in_your_app_needed_by_value1_32530d"], { value1: lockedBy.map(humanize).join(', ') })
               : selected
-                ? 'In your app'
-                : 'Add to my app'}
+                ? i18n.t(M["planner.copy.in_your_app_4b1c38"])
+                : i18n.t(M["planner.copy.add_to_my_app_bc6013"])}
           />
         </li>
       {:else}
-        <li class="smrt-packages-page__none" data-smrt-part="empty">No packages match "{query}".</li>
+        <li class="smrt-packages-page__none" data-smrt-part="empty">{i18n.t(M["planner.copy.no_packages_match_query_a7c84d"], { query })}</li>
       {/each}
     </ul>
   </section>

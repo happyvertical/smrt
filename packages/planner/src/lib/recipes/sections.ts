@@ -1,3 +1,4 @@
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { Recipe, RecipeNavSection } from './types.ts';
 
 /**
@@ -106,11 +107,14 @@ export function navItemId(
 export function entryDescription(
   own: string | undefined,
   model: { description?: string; name: string },
+  t: PlannerTranslate = english,
 ): string {
   return (
     own?.trim() ||
     model.description?.trim() ||
-    `Your ${humanizeName(model.name)} records, all in one place.`
+    t('planner.copy.your_model_records_all_in_one_place_815584', {
+      model: humanizeName(model.name),
+    })
   );
 }
 

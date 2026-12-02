@@ -1,3 +1,7 @@
+import type {
+  PlannerMessageReference,
+  PlannerPresenter,
+} from '../i18n/translate.js';
 /**
  * A report request as the assistant's model states it, and the spec the
  * planner's code builds from it (#4100).
@@ -94,6 +98,11 @@ export interface ReportIntent {
   unreadable?: string[];
 }
 
+const unreadablePresentations = new WeakMap<
+  ReportIntent,
+  (PlannerMessageReference | null)[]
+>();
+
 /** The JSON Schema of the `report` property of one assistant turn. */
 export function reportIntentSchema(
   sourceIds: readonly string[],
@@ -183,11 +192,18 @@ export function parseReportIntent(value: unknown): ReportIntent | null {
         .slice(0, MAX_UNREADABLE)
         .map((entry) => entry.trim().slice(0, MAX_NAME))
     : [];
+  const unreadableMessages: (PlannerMessageReference | null)[] = unreadable.map(
+    () => null,
+  );
+  const unread = (text: string, message: PlannerMessageReference) => {
+    unreadable.push(text);
+    unreadableMessages.push(message);
+  };
   if (stated('measures') && !Array.isArray(raw.measures)) {
-    unreadable.push('the measures');
+    unread('the measures', { key: 'planner.copy.the_measures_c482ee' });
   }
   if (stated('filters') && !Array.isArray(raw.filters)) {
-    unreadable.push('the filters');
+    unread('the filters', { key: 'planner.copy.the_filters_a100ea' });
   }
   const measures = Array.isArray(raw.measures)
     ? raw.measures.slice(0, MAX_MEASURES).flatMap((entry) => {
@@ -197,7 +213,7 @@ export function parseReportIntent(value: unknown): ReportIntent | null {
         >;
         const fn = oneOf(m.fn, REPORT_MEASURES);
         if (!fn) {
-          unreadable.push('a measure');
+          unread('a measure', { key: 'planner.copy.a_measure_c74540' });
           return [];
         }
         const field = shortText(m.field);
@@ -222,17 +238,28 @@ export function parseReportIntent(value: unknown): ReportIntent | null {
             typeof v === 'boolean'
           )
         ) {
-          unreadable.push(field ? `the ${field} filter` : 'a filter');
+          unread(
+            field ? `the ${field} filter` : 'a filter',
+            field
+              ? { key: 'planner.copy.the_field_filter_7ce4e7', vars: { field } }
+              : { key: 'planner.copy.a_filter_9101c0' },
+          );
           return [];
         }
         return [{ field, op, value: v }];
       })
     : [];
   if (Array.isArray(raw.measures) && raw.measures.length > MAX_MEASURES) {
-    unreadable.push(`more than ${MAX_MEASURES} measures`);
+    unread(`more than ${MAX_MEASURES} measures`, {
+      key: 'planner.copy.more_than_count_measures_b129cf',
+      vars: { count: MAX_MEASURES },
+    });
   }
   if (Array.isArray(raw.filters) && raw.filters.length > MAX_FILTERS) {
-    unreadable.push(`more than ${MAX_FILTERS} filters`);
+    unread(`more than ${MAX_FILTERS} filters`, {
+      key: 'planner.copy.more_than_count_filters_aa29ed',
+      vars: { count: MAX_FILTERS },
+    });
   }
   const groupBy = shortText(raw.groupBy);
   const bucket = oneOf(raw.bucket, REPORT_BUCKETS);
@@ -240,12 +267,19 @@ export function parseReportIntent(value: unknown): ReportIntent | null {
   const dateField = shortText(raw.dateField);
   const range = shortText(raw.range, 40);
   const title = shortText(raw.title, RUNTIME_REPORT_LIMITS.maxTitleLength);
-  if (stated('range') && !range) unreadable.push('the period');
-  if (stated('groupBy') && !groupBy) unreadable.push('the grouping');
-  if (stated('bucket') && !bucket) unreadable.push('the time grouping');
-  if (stated('period') && !period) unreadable.push('the period');
-  if (stated('dateField') && !dateField) unreadable.push('the date');
-  return {
+  if (stated('range') && !range)
+    unread('the period', { key: 'planner.copy.the_period_a32361' });
+  if (stated('groupBy') && !groupBy)
+    unread('the grouping', { key: 'planner.copy.the_grouping_e18601' });
+  if (stated('bucket') && !bucket)
+    unread('the time grouping', {
+      key: 'planner.copy.the_time_grouping_c3d3a2',
+    });
+  if (stated('period') && !period)
+    unread('the period', { key: 'planner.copy.the_period_a32361' });
+  if (stated('dateField') && !dateField)
+    unread('the date', { key: 'planner.copy.the_date_b571e9' });
+  const parsed: ReportIntent = {
     source,
     ...(measures.length ? { measures } : {}),
     ...(groupBy ? { groupBy } : {}),
@@ -257,6 +291,8 @@ export function parseReportIntent(value: unknown): ReportIntent | null {
     ...(title ? { title } : {}),
     ...(unreadable.length ? { unreadable } : {}),
   };
+  unreadablePresentations.set(parsed, unreadableMessages);
+  return parsed;
 }
 
 // ---------------------------------------------------------------------------
@@ -292,6 +328,8 @@ function choices(labels: readonly string[]): string {
 export interface ReportFollowUpOption {
   value: string;
   label: string;
+  labelKey?: string;
+  variables?: Record<string, string | number | boolean | null>;
   /** Extra words a typed answer may use ("monthly", "date"). */
   keywords?: string[];
   apply: Partial<ReportIntent>;
@@ -307,18 +345,41 @@ export interface ReportFollowUp {
   field: string;
   /** The form field's label ("Group by"). */
   label: string;
+  labelKey?: string;
+  variables?: Record<string, string | number | boolean | null>;
   /** The question ("Group Invoices by…"). */
   prompt: string;
+  promptKey?: string;
   options: ReportFollowUpOption[];
   /** The sensible pick, preselected and used after a second miss. */
   default: string;
 }
 
 export type IntentResult =
-  | { ok: true; spec: RuntimeReportSpec; source: PlannerReportSource }
-  | { ok: false; question: string; followUp?: ReportFollowUp };
+  | {
+      ok: true;
+      spec: RuntimeReportSpec;
+      source: PlannerReportSource;
+      descriptionPresent?: PlannerPresenter;
+    }
+  | {
+      ok: false;
+      question: string;
+      questionMessage?: PlannerMessageReference;
+      questionPresent?: PlannerPresenter;
+      followUp?: ReportFollowUp;
+    };
 
-const ask = (question: string): IntentResult => ({ ok: false, question });
+const ask = (
+  question: string,
+  questionMessage?: PlannerMessageReference,
+  questionPresent?: PlannerPresenter,
+): IntentResult => ({
+  ok: false,
+  question,
+  ...(questionMessage ? { questionMessage } : {}),
+  ...(questionPresent ? { questionPresent } : {}),
+});
 
 /** A follow-up with options; with none to offer, a plain question. */
 const follow = (followUp: Omit<ReportFollowUp, 'default'>): IntentResult =>
@@ -326,9 +387,24 @@ const follow = (followUp: Omit<ReportFollowUp, 'default'>): IntentResult =>
     ? {
         ok: false,
         question: followUp.prompt,
+        ...(followUp.promptKey
+          ? {
+              questionMessage: {
+                key: followUp.promptKey,
+                vars: followUp.variables,
+              },
+            }
+          : {}),
         followUp: { ...followUp, default: followUp.options[0].value },
       }
-    : { ok: false, question: followUp.prompt.replace(/…$/, ' what?') };
+    : {
+        ok: false,
+        question: followUp.prompt.replace(/…$/, ' what?'),
+        questionMessage: {
+          key: 'planner.copy.group_source_by_what_31aadc',
+          vars: { source: followUp.variables?.value1 ?? '' },
+        },
+      };
 
 /** Most options a follow-up offers. */
 const MAX_OPTIONS = 8;
@@ -350,7 +426,9 @@ export function sourceFollowUp(
   return {
     field: 'source',
     label: 'Records',
+    labelKey: 'planner.copy.records_47a84e',
     prompt: 'Which records should the report cover?',
+    promptKey: 'planner.copy.which_records_should_the_report_cover_ed36d0',
     options: ranked.map((source) => ({
       value: source.id,
       label: source.label,
@@ -432,14 +510,42 @@ function timeGrouping(text: string): {
   return { ...(bucket ? { bucket } : {}), rest: rest.join(' '), time };
 }
 
-const PERIOD_OPTIONS: { value: string; label: string }[] = [
-  { value: 'this month', label: 'This month' },
-  { value: 'last month', label: 'Last month' },
-  { value: 'this quarter', label: 'This quarter' },
-  { value: 'last quarter', label: 'Last quarter' },
-  { value: 'this year', label: 'This year' },
-  { value: 'last year', label: 'Last year' },
-  { value: 'all time', label: 'All time' },
+const PERIOD_OPTIONS: { value: string; label: string; labelKey?: string }[] = [
+  {
+    value: 'this month',
+    label: 'This month',
+    labelKey: 'planner.copy.this_month_fd787e',
+  },
+  {
+    value: 'last month',
+    label: 'Last month',
+    labelKey: 'planner.copy.last_month_b27e31',
+  },
+  {
+    value: 'this quarter',
+    label: 'This quarter',
+    labelKey: 'planner.copy.this_quarter_bfc63b',
+  },
+  {
+    value: 'last quarter',
+    label: 'Last quarter',
+    labelKey: 'planner.copy.last_quarter_6e5ea9',
+  },
+  {
+    value: 'this year',
+    label: 'This year',
+    labelKey: 'planner.copy.this_year_985971',
+  },
+  {
+    value: 'last year',
+    label: 'Last year',
+    labelKey: 'planner.copy.last_year_582275',
+  },
+  {
+    value: 'all time',
+    label: 'All time',
+    labelKey: 'planner.copy.all_time_9755c8',
+  },
 ];
 
 /** A readable output alias: `number_of_invoices`, `total_amount`, `average_subtotal`. */
@@ -466,6 +572,15 @@ function measureAlias(
     .replace(/_+$/, '');
 }
 
+const OP_DISPLAY_KEYS: Record<ReportFilterOp, string> = {
+  eq: 'planner.copy.field_is_value_c3fd02',
+  ne: 'planner.copy.field_is_not_value_f34865',
+  gt: 'planner.copy.field_over_value_c6d57f',
+  gte: 'planner.copy.field_at_least_value_bbed9f',
+  lt: 'planner.copy.field_under_value_6380d7',
+  lte: 'planner.copy.field_at_most_value_ca6bee',
+  contains: 'planner.copy.field_contains_value_009d65',
+};
 const OP_WORDS: Record<ReportFilterOp, string> = {
   eq: 'is',
   ne: 'is not',
@@ -524,6 +639,26 @@ export function specFromIntent(
   if (intent.unreadable?.length) {
     return ask(
       `I could not read ${choices(intent.unreadable).replace(/ or ([^,]+)$/, ' and $1')} for the ${noun} report. Can you say that again?`,
+      {
+        key: 'planner.copy.i_could_not_read_value1_for_the_value2_report_can_you_s_a95ec2',
+        vars: {
+          value1: choices(intent.unreadable).replace(/ or ([^,]+)$/, ' and $1'),
+          value2: noun,
+        },
+      },
+      (t, locale) =>
+        t(
+          'planner.copy.i_could_not_read_value1_for_the_value2_report_can_you_s_a95ec2',
+          {
+            value1: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+              (intent.unreadable ?? []).map((text, i) => {
+                const m = unreadablePresentations.get(intent)?.[i];
+                return m ? t(m.key, m.vars) : text;
+              }),
+            ),
+            value2: noun,
+          },
+        ),
     );
   }
   const said = parseRuntimeReportTime(text, now);
@@ -563,6 +698,10 @@ export function specFromIntent(
       if (!numeric.length) {
         return ask(
           `${noun} have no amounts to total. Should I count them instead?`,
+          {
+            key: 'planner.copy.value1_have_no_amounts_to_total_should_i_count_them_ins_65c376',
+            vars: { value1: noun },
+          },
         );
       }
       // The document total first, then money: "how much" is an amount.
@@ -576,7 +715,19 @@ export function specFromIntent(
       return follow({
         field: 'measure',
         label: measure.fn === 'sum' ? 'Total' : 'Amount',
+        labelKey:
+          measure.fn === 'sum'
+            ? 'planner.copy.total_c9b3c3'
+            : 'planner.copy.amount_49e96d',
         prompt: `Which amount on ${noun} should I ${measure.fn === 'sum' ? 'total' : `take the ${measure.fn} of`}?`,
+        promptKey: {
+          sum: 'planner.copy.which_amount_on_source_should_i_total_019ce4',
+          avg: 'planner.copy.which_amount_on_source_should_i_average_c1250d',
+          min: 'planner.copy.which_amount_on_source_should_i_take_the_minimum_of_c6534e',
+          max: 'planner.copy.which_amount_on_source_should_i_take_the_maximum_of_3e7efc',
+          count: 'planner.copy.which_amount_on_source_should_i_count_cb6cb4',
+        }[measure.fn],
+        variables: { source: noun },
         options: ranked.map((f) => ({
           value: f.name,
           label: f.label,
@@ -628,7 +779,11 @@ export function specFromIntent(
       return follow({
         field: 'period',
         label: 'Period',
+        labelKey: 'planner.copy.period_6e795d',
         prompt: `Which period should the ${noun} report cover?`,
+        promptKey:
+          'planner.copy.which_period_should_the_value1_report_cover_ac6fbb',
+        variables: { value1: noun },
         options: PERIOD_OPTIONS.map((p) => ({
           ...p,
           apply: { range: p.value, period: undefined },
@@ -654,12 +809,20 @@ export function specFromIntent(
       if (!dates.length) {
         return ask(
           `${noun} have no date to group or filter by. Should the report cover all of them?`,
+          {
+            key: 'planner.copy.value1_have_no_date_to_group_or_filter_by_should_the_re_c32a7f',
+            vars: { value1: noun },
+          },
         );
       }
       return follow({
         field: 'dateField',
         label: 'Date',
+        labelKey: 'planner.copy.date_99c40a',
         prompt: `Which date on ${noun} should the report use?`,
+        promptKey:
+          'planner.copy.which_date_on_value1_should_the_report_use_2fa454',
+        variables: { value1: noun },
         options: dates.map((name) => ({
           value: name,
           label: labelOf(name),
@@ -696,11 +859,20 @@ export function specFromIntent(
     filters.push({ field: dateField.name, op: 'lt', value: range.to });
   }
   const stated: string[] = [];
+  const displayConditions: PlannerPresenter[] = [];
   for (const filter of intent.filters ?? []) {
     const field = resolveField(filter.field, fields);
     if (!field) {
       return ask(
         `Which field on ${noun} should "${filter.field}" filter: ${choices(fields.map((f) => f.label))}?`,
+        {
+          key: 'planner.copy.which_field_on_value1_should_value2_filter_value3_c7760d',
+          vars: {
+            value1: noun,
+            value2: filter.field,
+            value3: choices(fields.map((f) => f.label)),
+          },
+        },
       );
     }
     if (field.format === 'money') {
@@ -708,17 +880,38 @@ export function specFromIntent(
       // in integer minor units, so the threshold is scaled, never guessed.
       const amount = moneyAmount(filter.value);
       if (amount === null) {
-        return ask(`What amount should ${field.label} be compared with?`);
+        return ask(`What amount should ${field.label} be compared with?`, {
+          key: 'planner.copy.what_amount_should_value1_be_compared_with_bccd5b',
+          vars: { value1: field.label },
+        });
       }
       filters.push({ field: field.name, op: filter.op, value: amount });
       stated.push(
         `${field.label} ${OP_WORDS[filter.op]} ${(amount / 100).toFixed(2)}`,
+      );
+      displayConditions.push((t, locale) =>
+        t(OP_DISPLAY_KEYS[filter.op], {
+          field: field.label,
+          value: new Intl.NumberFormat(locale, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }).format(amount / 100),
+        }),
       );
       continue;
     }
     filters.push({ field: field.name, op: filter.op, value: filter.value });
     stated.push(
       `${field.label} ${OP_WORDS[filter.op]} ${String(filter.value)}`,
+    );
+    displayConditions.push((t, locale) =>
+      t(OP_DISPLAY_KEYS[filter.op], {
+        field: field.label,
+        value:
+          typeof filter.value === 'number'
+            ? new Intl.NumberFormat(locale).format(filter.value)
+            : String(filter.value),
+      }),
     );
   }
 
@@ -771,11 +964,28 @@ export function specFromIntent(
             y: measureAliases(draft),
           },
     });
-    return { ok: true, spec, source };
+    return {
+      ok: true,
+      spec,
+      source,
+      ...(displayConditions.length
+        ? {
+            descriptionPresent: (
+              t: import('../i18n/translate.js').PlannerTranslate,
+              locale: string,
+            ) =>
+              displayConditions.map((present) => present(t, locale)).join('; '),
+          }
+        : {}),
+    };
   } catch (error) {
     if (error instanceof RuntimeReportError) {
       return ask(
         `I could not build that report (${error.message}). What should it show?`,
+        {
+          key: 'planner.copy.i_could_not_build_that_report_value1_what_should_it_sho_79a5e2',
+          vars: { value1: error.message },
+        },
       );
     }
     throw error;
@@ -797,6 +1007,12 @@ function groupingFollowUp(
     ? (['month', 'week', 'quarter'] as const).map((bucket) => ({
         value: `${date}:${bucket}`,
         label: `${labelOf(date)} by ${bucket}`,
+        labelKey: {
+          month: 'planner.copy.value1_by_month_331c24',
+          week: 'planner.copy.value1_by_week_058c09',
+          quarter: 'planner.copy.value1_by_quarter_0f68f6',
+        }[bucket],
+        variables: { value1: labelOf(date) },
         keywords: [`${bucket}ly`, 'date', 'time', 'per', bucket],
         apply: { groupBy: undefined, bucket, dateField: date },
       }))
@@ -819,7 +1035,10 @@ function groupingFollowUp(
   return {
     field: 'groupBy',
     label: 'Group by',
+    labelKey: 'planner.copy.group_by_956a51',
     prompt: `Group ${noun} by…`,
+    promptKey: 'planner.copy.group_value1_by_b06bd4',
+    variables: { value1: noun },
     options: options.slice(0, MAX_OPTIONS),
   };
 }
@@ -839,4 +1058,25 @@ export function questionForError(
     return `I cannot use that on ${source.label} (${error.message}). What should the report show instead?`;
   }
   return `I could not build that report (${error.message}). What should it show?`;
+}
+
+/** Presentation metadata accompanies the canonical report failure question. */
+export function questionForErrorMessage(
+  error: RuntimeReportError,
+  source: PlannerReportSource,
+): PlannerMessageReference {
+  return error.code === 'invalid_value'
+    ? {
+        key: 'planner.copy.that_value_does_not_fit_source_detail_what_value_did_yo_d4a164',
+        vars: { source: source.label, detail: error.message },
+      }
+    : error.code === 'invalid_operation'
+      ? {
+          key: 'planner.copy.i_cannot_use_that_on_source_detail_what_should_the_repo_7f3545',
+          vars: { source: source.label, detail: error.message },
+        }
+      : {
+          key: 'planner.copy.i_could_not_build_that_report_value1_what_should_it_sho_79a5e2',
+          vars: { value1: error.message },
+        };
 }

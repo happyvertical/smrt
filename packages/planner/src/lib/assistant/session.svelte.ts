@@ -117,6 +117,14 @@ export class AssistantSession {
       controller: options.controller,
       themeUndos: this.themeUndos ?? undefined,
       acceptCommands: () => this.mode === 'host',
+      unavailableMessageKey: () =>
+        this.mode === 'byo'
+          ? 'planner.copy.connect_your_model_on_the_ai_page_first_then_i_can_help_663a4d'
+          : this.mode === 'host'
+            ? 'planner.copy.the_assistant_is_not_available_right_now_the_cards_on_t_287cae'
+            : this.mode === 'manual'
+              ? 'planner.copy.inference_is_off_the_cards_on_the_planner_page_work_wit_a072a6'
+              : 'planner.copy.download_a_model_first_then_i_can_help_the_cards_on_the_71875e',
       unavailable: () =>
         this.mode === 'byo'
           ? 'Connect your model on the AI page first, then I can help. The cards on the Planner page work without one.'
@@ -173,7 +181,11 @@ export class AssistantSession {
     if (!getModel(modelId)) return;
     this.status = 'loading';
     this.error = '';
-    this.progress = { progress: 0, text: 'Starting' };
+    this.progress = {
+      progress: 0,
+      text: 'Starting',
+      messageKey: 'planner.copy.starting_aeed4d',
+    };
     const abort = new AbortController();
     const generation = ++this.loadGeneration;
     this.abort = abort;

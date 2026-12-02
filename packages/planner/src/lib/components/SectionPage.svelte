@@ -1,4 +1,18 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipesById = $derived(
+  new Map(
+    [...authoredRecipesById].map(([id, recipe]) => [
+      id,
+      localizePlannerRecipe(recipe, i18n.t),
+    ]),
+  ),
+);
+
 // The static app's section route: the shared `SectionView` plus what only the
 // static app has pages for (the Help and Options icons, which open
 // `/recipes/<id>/`) and the New buttons (which ask the entry page to open its
@@ -10,7 +24,7 @@ import {
 import { page } from '$app/state';
 import { navNoun } from '../data/format.ts';
 import { requestCreate } from '../planner/create.ts';
-import { recipesById } from '../recipes/index.ts';
+import { recipesById as authoredRecipesById } from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { entryIndex, optionGroups } from '../sections/entries.ts';
 import { sectionTitle } from '../sections/info.ts';
@@ -27,7 +41,10 @@ let { sectionId }: SectionPageProps = $props();
 
 const shell = useShellLayout();
 const title = $derived(
-  sectionTitle(shell.sections.find((s) => s.id === sectionId)?.heading),
+  sectionTitle(
+    shell.sections.find((s) => s.id === sectionId)?.heading,
+    i18n.t(M['planner.copy.planner_38581d']),
+  ),
 );
 
 const added = $derived(
@@ -49,7 +66,7 @@ function startNew(entry: ShellSectionMenuEntry) {
 </script>
 
 <svelte:head>
-  <title>{title} · smrt planner</title>
+  <title>{title} {i18n.t(M["planner.copy.smrt_planner_347cc7"])}</title>
 </svelte:head>
 
 {#snippet headerActions({ title: heading, itemIds }: { title: string; itemIds: readonly string[] })}
@@ -64,7 +81,7 @@ function startNew(entry: ShellSectionMenuEntry) {
 {#snippet menuActions(entry: ShellSectionMenuEntry)}
   {@const noun = newNoun(entry)}
   {#if noun}
-    <a class="smrt-section-page__new" href={entry.href} onclick={() => startNew(entry)} data-smrt-part="actions">New {noun}</a>
+    <a class="smrt-section-page__new" href={entry.href} onclick={() => startNew(entry)} data-smrt-part="actions">{i18n.t(M["planner.copy.new_18fdd5"])} {noun}</a>
   {/if}
 {/snippet}
 

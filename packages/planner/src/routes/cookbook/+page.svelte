@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../../lib/i18n/strings.js';
+import { usePlannerI18n } from '../../lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { onMount } from 'svelte';
 import { goto } from '$app/navigation';
 import { base } from '$app/paths';
@@ -15,9 +20,9 @@ onMount(() => {
 </script>
 
 <svelte:head>
-  <title>Moved · smrt planner</title>
+  <title>{i18n.t(M["planner.copy.moved_smrt_planner_5ea710"])}</title>
 </svelte:head>
 
 <main>
-  <p>The Cookbook is in the Planner's <a href={`${base}/?tab=export`}>Export tab</a>.</p>
+  <p>{i18n.t(M["planner.copy.the_cookbook_is_in_the_planner_s_5e4aab"])} <a href={`${base}/?tab=export`}>{i18n.t(M["planner.copy.export_tab_101292"])}</a>.</p>
 </main>

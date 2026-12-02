@@ -1,3 +1,4 @@
+import type { PlannerMessageReference } from '../i18n/translate.js';
 import { type KitchenEndpoint, parseKitchenConfig } from '../kitchen/client.ts';
 
 /**
@@ -67,6 +68,7 @@ export interface ConfigResult {
   kitchen?: KitchenEndpoint;
   /** Shown when a present config was unusable and inference was disabled. */
   notice?: string;
+  noticeCause?: PlannerMessageReference;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -118,7 +120,11 @@ function parsePresetDefinition(value: unknown): ByoPresetDefinition | null {
   };
 }
 
-const fallback = (why: string): ConfigResult => ({
+const fallback = (
+  why: string,
+  noticeCause: PlannerMessageReference,
+): ConfigResult => ({
+  noticeCause,
   config: MANUAL_INFERENCE,
   notice: `The assistant settings could not be used (${why}), so inference is off. The planner still works manually.`,
 });
@@ -168,20 +174,32 @@ function parseByo(value: unknown): InferenceConfig['byo'] | null {
  * visible notice; it never selects a provider or downloads a model.
  */
 export function validateInferenceConfig(value: unknown): ConfigResult {
-  if (!isObject(value)) return fallback('not an object');
+  if (!isObject(value))
+    return fallback('not an object', {
+      key: 'planner.copy.not_an_object_7ea2f3',
+    });
   const inference = value.inference;
   if (inference === undefined) return { config: DEFAULT_INFERENCE };
-  if (!isObject(inference)) return fallback('"inference" is not an object');
+  if (!isObject(inference))
+    return fallback('"inference" is not an object', {
+      key: 'planner.copy.inference_is_not_an_object_b6adb0',
+    });
   const mode = inference.mode;
   if (mode === undefined) return { config: DEFAULT_INFERENCE };
   if (!INFERENCE_MODES.includes(mode as InferenceMode)) {
-    return fallback(`unknown mode "${String(mode)}"`);
+    return fallback(`unknown mode "${String(mode)}"`, {
+      key: 'planner.copy.unknown_mode_value_269266',
+      vars: { value: String(mode) },
+    });
   }
   const selected = mode as InferenceMode;
   const alternatives = parseAlternatives(inference.alternatives, selected);
   if (!alternatives) {
     return fallback(
       'alternatives must be unique supported modes other than mode',
+      {
+        key: 'planner.copy.alternatives_must_be_unique_supported_modes_other_than__319a3f',
+      },
     );
   }
   const credentialPersistence = inference.credentialPersistence;
@@ -190,7 +208,9 @@ export function validateInferenceConfig(value: unknown): ConfigResult {
     credentialPersistence !== 'local' &&
     credentialPersistence !== 'memory'
   ) {
-    return fallback('credentialPersistence must be "local" or "memory"');
+    return fallback('credentialPersistence must be "local" or "memory"', {
+      key: 'planner.copy.credentialpersistence_must_be_local_or_memory_fe117c',
+    });
   }
   const modes = [selected, ...alternatives];
   let host: InferenceConfig['host'];
@@ -200,14 +220,19 @@ export function validateInferenceConfig(value: unknown): ConfigResult {
       !isObject(configuredHost) ||
       !isUsableEndpoint(configuredHost.endpoint)
     ) {
-      return fallback('host mode needs host.endpoint, an http(s) URL or path');
+      return fallback('host mode needs host.endpoint, an http(s) URL or path', {
+        key: 'planner.copy.host_mode_needs_host_endpoint_an_http_s_url_or_path_28e60e',
+      });
     }
     host = { endpoint: configuredHost.endpoint.trim() };
   }
   let byo: InferenceConfig['byo'];
   if (modes.includes('byo')) {
     byo = parseByo(inference.byo) ?? undefined;
-    if (!byo) return fallback('byo.presets must be a non-empty valid list');
+    if (!byo)
+      return fallback('byo.presets must be a non-empty valid list', {
+        key: 'planner.copy.byo_presets_must_be_a_non_empty_valid_list_f29306',
+      });
   }
   return {
     config: {
@@ -230,7 +255,9 @@ export function parseInferenceConfig(text: string): ConfigResult {
       : undefined;
     return kitchen ? { ...result, kitchen } : result;
   } catch {
-    return fallback('it is not valid JSON');
+    return fallback('it is not valid JSON', {
+      key: 'planner.copy.it_is_not_valid_json_e98d94',
+    });
   }
 }
 
@@ -258,7 +285,11 @@ export async function loadInferenceConfig(
     return { config: DEFAULT_INFERENCE };
   }
   if (response.status === 404) return { config: DEFAULT_INFERENCE };
-  if (!response.ok) return fallback(`the file answered ${response.status}`);
+  if (!response.ok)
+    return fallback(`the file answered ${response.status}`, {
+      key: 'planner.copy.the_file_answered_status_6ae9c0',
+      vars: { status: response.status },
+    });
   const text = await response.text();
   // A static host with a SPA fallback answers a missing file with HTML.
   if (/^\s*</.test(text)) return { config: DEFAULT_INFERENCE };

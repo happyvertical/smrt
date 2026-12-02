@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { Provider, tryGetAppStateContext } from '@happyvertical/smrt-svelte';
 import {
   ShellLayoutController,
@@ -98,16 +103,16 @@ if (!tryUseDataSource()) provideDataSource(createPlannerDataSource());
 // the static app's AppShell) use that; otherwise the planner brings one.
 const hasAppState = tryGetAppStateContext() !== null;
 
-const labels: Record<PlannerTabId, string> = {
-  specs: 'Specs',
-  cookbooks: 'Cookbooks',
-  recipes: 'Recipes',
-  features: 'Features',
-  layout: 'Layout',
-  theme: 'Theme',
-  settings: 'Settings',
-  export: 'Export',
-};
+const labels: Record<PlannerTabId, string> = $derived({
+  specs: i18n.t(M['planner.copy.specs_e1f443']),
+  cookbooks: i18n.t(M['planner.copy.cookbooks_9a0d9d']),
+  recipes: i18n.t(M['planner.copy.recipes_d66428']),
+  features: i18n.t(M['planner.copy.features_5697d0']),
+  layout: i18n.t(M['planner.copy.layout_a51190']),
+  theme: i18n.t(M['planner.copy.theme_efb52e']),
+  settings: i18n.t(M['planner.copy.settings_74a883']),
+  export: i18n.t(M['planner.copy.export_366489']),
+});
 const labelled = $derived(headerNav === 'labelled');
 const defaulted = $derived(tabs === DEFAULT_TABS);
 const listed = $derived(
@@ -205,7 +210,7 @@ $effect(() => {
 
 {#snippet view()}
 <div class="smrt-planner-controls__root" bind:this={root} data-smrt-component="PlannerControls">
-  <Tabs tabs={items} {active} onchange={select} aria-label="Planner">
+  <Tabs tabs={items} {active} onchange={select} aria-label={i18n.t(M["planner.copy.planner_38581d"])}>
     {#if reachable.includes('specs')}
       <div hidden={active !== 'specs'}><SpecsPanel /></div>
     {/if}
@@ -221,8 +226,7 @@ $effect(() => {
     {#if reachable.includes('layout')}
       <div hidden={active !== 'layout'} class="smrt-planner-controls__pane" data-smrt-part="panel">
         <p class="smrt-planner-controls__meta" data-smrt-part="meta">
-          Reorder, move or hide navigation entries and choose which panels show.
-          The layout is saved with the cookbook.
+          {i18n.t(M["planner.copy.reorder_move_or_hide_navigation_entries_and_choose_whic_2efcdb"])}
         </p>
         <ShellLayoutEditor controller={ownLayout ?? shellLayout ?? undefined} />
       </div>

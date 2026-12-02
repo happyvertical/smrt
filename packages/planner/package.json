@@ -40,7 +40,11 @@
       "svelte": "./dist/planner/commands/index.js",
       "default": "./dist/planner/commands/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "default": "./dist/i18n/catalog.js"
+    }
   },
   "scripts": {
     "dev": "vite dev",
@@ -55,7 +59,8 @@
     "test:mcp-browser": "node scripts/build-mcp.ts && node scripts/test-mcp-browser.mjs",
     "test:live-preview-browser": "node scripts/test-live-preview-browser.mjs",
     "version:smrt": "node scripts/write-smrt-version.ts",
-    "verify:pack": "publint && node ../../scripts/verify-package-types-exports.js ."
+    "verify:pack": "publint && node ../../scripts/verify-package-types-exports.js .",
+    "test:localization-browser": "node scripts/test-localization-browser.mjs"
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",

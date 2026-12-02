@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import {
   AddressInput,
   DateTimeInput,
@@ -15,10 +20,11 @@ import {
   Switch,
 } from '@happyvertical/smrt-ui/forms';
 import type { CatalogField } from '../catalog/types.ts';
-import { enumLabel, humanize } from '../data/format.ts';
+import { enumLabel } from '../data/format.ts';
 import { fromAddressInput, toAddressInput } from '../fields/address.ts';
 import { fractionToPercent, percentToFraction } from '../fields/percent.ts';
 import { chooseRenderer } from '../fields/renderer.ts';
+import { presentFieldLabel } from '../i18n/fields.js';
 import RelationField from './RelationField.svelte';
 
 interface FieldInputProps {
@@ -56,7 +62,9 @@ let {
 }: FieldInputProps = $props();
 
 const renderer = $derived(chooseRenderer(field, modelId));
-const label = $derived(labelOverride ?? humanize(field.name));
+const label = $derived(
+  labelOverride ?? presentFieldLabel(field, modelId, i18n),
+);
 const id = $derived(`${idPrefix}-${field.name}`);
 const required = $derived(field.required && !hideRequired);
 const text = $derived(
@@ -71,10 +79,11 @@ const text = $derived(
 const enumOptions = $derived([
   ...(required || (field.enum ?? []).includes('')
     ? []
-    : [{ value: '', label: '(none)' }]),
+    : [{ value: '', label: i18n.t(M['planner.copy.none_552e42']) }]),
   ...(field.enum ?? []).map((option) => ({
     value: option,
-    label: option === '' ? '(none)' : enumLabel(option),
+    label:
+      option === '' ? i18n.t(M['planner.copy.none_552e42']) : enumLabel(option),
   })),
 ]);
 
@@ -249,7 +258,7 @@ const dateOf = (stored: string): string => stored.slice(0, 10);
     {/if}
   {/if}
   {#if error}
-    <p class="smrt-field-input__error" data-smrt-part="error" id={`${id}-error`} role="alert">{error}</p>
+    <p class="smrt-field-input__error" data-smrt-part="error" id={`${id}-error`} role="alert">{i18n.message(error)}</p>
   {/if}
   {#if help}
     <small>{help}</small>

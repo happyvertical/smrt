@@ -1,6 +1,7 @@
 import { exposedModels, getModelByQualifiedName } from '../catalog/index.ts';
 import type { Catalog, CatalogPackage } from '../catalog/types.ts';
 import { humanize } from '../data/format.ts';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { childModels, isPlumbing } from './plumbing.ts';
 import { entryDescription, navItemId } from './sections.ts';
 import type { Recipe, RecipeNavSection } from './types.ts';
@@ -71,10 +72,27 @@ export function featureEntries(
 }
 
 /** The row's second line: the description, else "Package · N fields". */
-export function featureSummary(entry: FeatureEntry): string {
+export function featureSummary(
+  entry: FeatureEntry,
+  t: PlannerTranslate = english,
+  locale?: string,
+): string {
   return entry.described
     ? entry.description
-    : `${humanize(entry.packageId)} · ${entry.description}`;
+    : humanize(entry.packageId) +
+        ' · ' +
+        t(
+          new Intl.PluralRules(locale ?? 'en').select(
+            entry.fieldNames.length,
+          ) === 'one'
+            ? 'planner.copy.count_field_86a1e5'
+            : 'planner.copy.count_fields_38edde',
+          {
+            count: locale
+              ? new Intl.NumberFormat(locale).format(entry.fieldNames.length)
+              : entry.fieldNames.length,
+          },
+        );
 }
 
 /** Entries to list: features only, or everything when `showAll`. */

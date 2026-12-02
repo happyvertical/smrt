@@ -36,6 +36,10 @@ export interface FieldPolicyRow {
 
 /** A field's merged policy: catalog hints, then recipe hints, then rows. */
 export interface ResolvedField {
+  labelKey?: string;
+  helpKey?: string;
+  labelSource?: 'schema' | 'hint' | 'policy';
+  helpSource?: 'schema' | 'hint' | 'policy';
   field: CatalogField;
   visibility: FieldPolicyVisibility;
   label: string;
@@ -53,6 +57,9 @@ export interface ResolvedField {
 
 /** A field as the generated list and form show it. */
 export interface ViewField extends CatalogField {
+  helpKey?: string;
+  labelSource?: 'schema' | 'hint' | 'policy';
+  helpSource?: 'schema' | 'hint' | 'policy';
   label: string;
   help?: string;
 }
@@ -133,6 +140,13 @@ export function resolveFields(
           ? 'basic'
           : 'advanced');
     let label = hint.label ?? fieldLabel(field);
+    let labelKey =
+      hint.labelKey ?? (hint.label === undefined ? field.labelKey : undefined);
+    let helpKey = hint.helpKey;
+    let labelSource: 'schema' | 'hint' | 'policy' =
+      hint.label !== undefined || hint.labelKey ? 'hint' : 'schema';
+    let helpSource: 'schema' | 'hint' | 'policy' =
+      hint.help !== undefined || hint.helpKey ? 'hint' : 'schema';
     let help: string | null = hint.help ?? null;
     let order = hint.order ?? field.ui?.order ?? index;
     let locked = hint.locked ?? field.ui?.locked ?? discriminator;
@@ -149,8 +163,16 @@ export function resolveFields(
     const row = own.get(field.name);
     if (row && (!locked || row.locked === false)) {
       if (row.visibility) visibility = row.visibility;
-      if (row.label) label = row.label;
-      if (row.help !== undefined) help = row.help || null;
+      if (row.label) {
+        label = row.label;
+        labelKey = undefined;
+        labelSource = 'policy';
+      }
+      if (row.help !== undefined) {
+        help = row.help || null;
+        helpKey = undefined;
+        helpSource = 'policy';
+      }
       if (typeof row.displayOrder === 'number') order = row.displayOrder;
       const parsed = parseDefault(row.defaultValue);
       if (parsed) {
@@ -178,6 +200,10 @@ export function resolveFields(
       visibility,
       label,
       help,
+      labelKey,
+      helpKey,
+      labelSource,
+      helpSource,
       order,
       group: field.ui?.group ?? null,
       locked,
@@ -215,6 +241,10 @@ export function viewFields(resolved: readonly ResolvedField[]): ViewField[] {
         required: r.required,
         ...(fallback !== undefined ? { default: fallback } : {}),
         label: r.label,
+        labelKey: r.labelKey,
+        helpKey: r.helpKey,
+        labelSource: r.labelSource,
+        helpSource: r.helpSource,
         ...(r.help ? { help: r.help } : {}),
       };
     });

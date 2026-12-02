@@ -15,6 +15,8 @@ export type { ReportConfirmationOutcome } from './types.js';
 
 export interface Props {
   proposal: RuntimeReportProposal;
+  /** Explicit view-only description; never changes the confirmed spec/hash. Undefined preserves editorial source text. */
+  displayDescription?: string;
   /** Posts the exact displayed spec and hash to the authenticated confirm route. */
   confirm: (proposal: RuntimeReportProposal) => Promise<SavedRuntimeReport>;
   reportHref?: (id: string) => string;
@@ -37,16 +39,19 @@ export interface Props {
 }
 let {
   proposal,
+  displayDescription,
   confirm,
   reportHref = (id) => `/reports/${encodeURIComponent(id)}`,
   ondecline,
   onsaved,
   outcome = null,
   fields = [],
-  locale = 'en',
+  locale: requestedLocale,
   currency = 'USD',
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(requestedLocale ?? i18n.locale);
 let status = $state<'idle' | 'saving' | 'declined' | 'saved'>('idle');
 let saved = $state<Pick<SavedRuntimeReport, 'id' | 'title'> | null>(null);
 let error = $state<ReturnType<typeof reportError> | null>(null);
@@ -118,7 +123,7 @@ function decline() {
   {#if !valid}
     <p role="alert">{t(M['reports.invalid'])}</p>
   {:else}
-    {#if proposal.spec.description}<p class="smrt-report-confirmation__description" data-smrt-part="meta">{proposal.spec.description}</p>{/if}
+    {#if displayDescription ?? proposal.spec.description}<p class="smrt-report-confirmation__description" data-smrt-part="meta">{displayDescription ?? proposal.spec.description}</p>{/if}
     {#if description}
       <dl class="smrt-report-confirmation__facts" data-smrt-part="meta">
         <div><dt>{t(M['reports.source'])}</dt><dd>{description.source}</dd></div>

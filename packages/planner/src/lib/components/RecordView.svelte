@@ -1,4 +1,24 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
+import { presentViewField } from '../i18n/fields.js';
+
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+const recipesById = $derived(
+  new Map(
+    [...authoredRecipesById].map(([id, recipe]) => [
+      id,
+      localizePlannerRecipe(recipe, i18n.t),
+    ]),
+  ),
+);
+
 // A record's page (smrt#3718 record view): the framework's `RecordScreen`
 // over one sample row. Its fields read-only at the top, then the record's
 // own editable overview (`detail:<pkg>.<Model>`, saved in the cookbook with
@@ -49,7 +69,10 @@ import {
   type RecordMode,
   recordPath,
 } from '../planner/routes.ts';
-import { recipes, recipesById } from '../recipes/index.ts';
+import {
+  recipes as authoredRecipes,
+  recipesById as authoredRecipesById,
+} from '../recipes/index.ts';
 import { childLinks, childTitle, lineageNames } from '../recipes/plumbing.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { screenDefinition, screenPolicy } from '../screens/definition.ts';
@@ -86,7 +109,7 @@ const applied = $derived(
   catalogModel ? recipeState.apply(catalogModel) : undefined,
 );
 const definition = $derived(
-  catalogModel ? screenDefinition(catalogModel) : undefined,
+  catalogModel ? screenDefinition(catalogModel, i18n) : undefined,
 );
 // A customer or vendor is named by its Profile: in view mode that field is
 // the page title, so the header and the details card leave it out. The
@@ -96,8 +119,12 @@ const policy = $derived(
     ? screenPolicy(
         catalogModel,
         mode === 'view' && isProfileLabelled(catalogModel)
-          ? applied.fields.filter((f) => f.name !== 'profileId')
-          : applied.fields,
+          ? applied.fields
+              .filter((f) => f.name !== 'profileId')
+              .map((field) => presentViewField(field, catalogModel.id, i18n))
+          : applied.fields.map((field) =>
+              presentViewField(field, catalogModel.id, i18n),
+            ),
       )
     : undefined,
 );
@@ -152,6 +179,29 @@ let submitting = $state(false);
 let deleting = $state(false);
 let error = $state<string | null>(null);
 
+$effect(() => {
+  const locale = i18n.locale,
+    current = record,
+    model = catalogModel;
+  if (!current || !model) return;
+  let active = true;
+  void Promise.all([
+    recordLabel(source, model, current, 0, undefined, locale),
+    relationLabels(source, model.fields, [current], locale),
+  ]).then(([name, labels]) => {
+    if (active) {
+      labelMap = labels;
+      title =
+        recordHeading(model, current, name, humanize(modelName)) === name
+          ? name
+          : undefined;
+    }
+  });
+  return () => {
+    active = false;
+  };
+});
+
 async function load() {
   if (!catalogModel) {
     loaded = true;
@@ -162,8 +212,8 @@ async function load() {
   if (found) {
     let name: string;
     [name, labelMap] = await Promise.all([
-      recordLabel(source, catalogModel, found),
-      relationLabels(source, catalogModel.fields, [found]),
+      recordLabel(source, catalogModel, found, 0, undefined, i18n.locale),
+      relationLabels(source, catalogModel.fields, [found], i18n.locale),
     ]);
     title =
       recordHeading(catalogModel, found, name, humanize(modelName)) === name
@@ -275,7 +325,14 @@ async function refreshDerived() {
  * the app's relations for the related tabs and the line items. The
  * line-items loader reads the record's totals itself, fresh at load time.
  */
-const widgetContext = $derived({ source, href, relations, viewAllHref });
+const widgetContext = $derived({
+  source,
+  href,
+  relations,
+  viewAllHref,
+  locale: i18n.locale,
+  presentation: i18n,
+});
 </script>
 
 <!-- Line items and other dependent records are edited with the record:
@@ -296,13 +353,13 @@ const widgetContext = $derived({ source, href, relations, viewAllHref });
 {/snippet}
 
 {#if !loaded}
-  <p>Loading...</p>
+  <p>{i18n.t(M["planner.copy.loading_47d2a5"])}</p>
 {:else if !catalogModel || !definition || !record || !overview}
   <div class="smrt-record-view__missing" data-smrt-component="RecordView">
-    <h1>Record not found</h1>
+    <h1>{i18n.t(M["planner.copy.record_not_found_60de36"])}</h1>
     <p>
-      This record is not in your app's sample data.
-      <a href={href(listPath)}>Back to {backLabel.toLowerCase()}</a>
+      {i18n.t(M["planner.copy.this_record_is_not_in_your_app_s_sample_data_7ed59b"])}
+      <a href={href(listPath)}>{i18n.t(M["planner.copy.back_to_cd9182"])} {backLabel.toLowerCase()}</a>
     </p>
   </div>
 {:else}
@@ -327,7 +384,7 @@ const widgetContext = $derived({ source, href, relations, viewAllHref });
         {backLabel}
         {submitting}
         {deleting}
-        {error}
+        error={i18n.message(error)}
         onback={() => navigate(listPath)}
         onedit={() => navigate(recordPath(packageId, modelName, recordId, 'edit'))}
         oncancel={() => navigate(recordPath(packageId, modelName, recordId))}

@@ -1,4 +1,8 @@
 <script lang="ts">
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 // A section page's editable overview (smrt#3727): smrt-svelte's OverviewGrid
 // over the section's definition. The cookbook owns the override (the
 // controller reads `cookbookStore.overview(id)` and writes each edit back), so
@@ -54,7 +58,14 @@ const source = useDataSource();
 const controller = createSectionOverview(
   untrack(() => definition),
   cookbookStore,
-  () => ({ source, sections: shell.sections, entryIndex: entries, href }),
+  () => ({
+    source,
+    sections: shell.sections,
+    entryIndex: entries,
+    href,
+    locale: i18n.locale,
+    presentation: i18n,
+  }),
 );
 
 // Recipe widgets (smrt-reports' saved reports) load their component lazily:
@@ -80,6 +91,7 @@ function reloadAll() {
 // the entries; the grid already requested the first load, so skip that run.
 let first = true;
 $effect(() => {
+  void i18n.locale;
   void JSON.stringify(shell.sections);
   void entries;
   if (first) {

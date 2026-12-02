@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { humanize } from '../data/format.ts';
 import { appHref } from '../planner/app.svelte.ts';
 import {
@@ -27,9 +32,9 @@ const part = $derived(titled ? 'h3' : 'h2');
 const added = $derived(recipeState.has(recipe.id));
 const neededBy = $derived(recipeState.requiredBy(recipe.id));
 const models = $derived(recipeModels(recipe));
-const label = (id: string) => getRecipe(id)?.label ?? id;
+const label = (id: string) => getRecipe(id, i18n.t)?.label ?? id;
 const requiredHref = (id: string) => {
-  const required = getRecipe(id);
+  const required = getRecipe(id, i18n.t);
   return appHref(`/recipes/${required ? sectionId(required) : id}/`);
 };
 </script>
@@ -39,12 +44,12 @@ const requiredHref = (id: string) => {
     {#if titled}<h2>{recipe.label}</h2>{/if}
     <p>{recipe.summary}</p>
     <p class="smrt-recipe-options__meta" data-smrt-part="meta">
-      <code>{recipe.id}</code> · from
-      {recipePackage(recipe) ? humanize(recipePackage(recipe)?.id ?? '') : 'unknown package'}
+      <code>{recipe.id}</code> {i18n.t(M["planner.copy.from_6c534b"])}
+      {recipePackage(recipe) ? humanize(recipePackage(recipe)?.id ?? '') : i18n.t(M["planner.copy.unknown_package_0d5a06"])}
     </p>
     {#if recipe.requires.length}
       <p class="smrt-recipe-options__meta" data-smrt-part="meta">
-        Needs:
+        {i18n.t(M["planner.copy.needs_771ff6"])}
         {#each recipe.requires as required, i (required)}
           {#if i > 0},
           {/if}<a href={requiredHref(required)}>{label(required)}</a>
@@ -61,25 +66,25 @@ const requiredHref = (id: string) => {
           added ? recipeState.remove(recipe.id) : recipeState.add(recipe.id)}
       >
         {neededBy.length
-          ? `Remove ${recipe.label} (needed by ${neededBy.map(label).join(', ')})`
+          ? i18n.t(M["planner.copy.remove_value1_needed_by_value2_8a75a4"], { value1: recipe.label, value2: neededBy.map(label).join(', ') })
           : added
-            ? `Remove ${recipe.label} from my app`
-            : `Add ${recipe.label} to my app`}
+            ? i18n.t(M["planner.copy.remove_value1_from_my_app_d7d92b"], { value1: recipe.label })
+            : i18n.t(M["planner.copy.add_value1_to_my_app_d200c3"], { value1: recipe.label })}
       </button>
     </div>
   </header>
 
   <div class="smrt-recipe-options__adds" data-smrt-part="list">
-    <svelte:element this={part}>What it adds</svelte:element>
+    <svelte:element this={part}>{i18n.t(M["planner.copy.what_it_adds_032f23"])}</svelte:element>
     <ul>
-      {#each recipeNav(recipe) as entry (entry.model.id)}
+      {#each recipeNav(recipe,i18n.t) as entry (entry.model.id)}
         <li>
           {#if added}
             <a href={appHref(navPath(entry))}>{entry.label}</a>
           {:else}
             {entry.label}
           {/if}
-          <span class="smrt-recipe-options__meta" data-smrt-part="meta">list, create, edit and delete views for {entry.model.name}</span>
+          <span class="smrt-recipe-options__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.list_create_edit_and_delete_views_for_055f7c"])} {entry.model.name}</span>
         </li>
       {/each}
     </ul>
@@ -87,10 +92,9 @@ const requiredHref = (id: string) => {
 
   {#if added}
     <div class="smrt-recipe-options__options" data-smrt-part="panel">
-      <svelte:element this={part}>Options</svelte:element>
+      <svelte:element this={part}>{i18n.t(M["planner.copy.options_d0db8b"])}</svelte:element>
       <p class="smrt-recipe-options__meta" data-smrt-part="meta">
-        Generated from the parameters {recipe.label}'s models declare. Saving
-        writes field policies, held in memory for now.
+        {i18n.t(M["planner.copy.generated_from_the_parameters_9393b5"])} {recipe.label}{i18n.t(M["planner.copy.s_models_declare_saving_writes_field_policies_held_in_m_bd6f74"])}
       </p>
       {#each models as { model } (model.id)}
         <ModelOptions
@@ -101,7 +105,7 @@ const requiredHref = (id: string) => {
       {/each}
     </div>
   {:else}
-    <p class="smrt-recipe-options__meta" data-smrt-part="meta">Add this recipe to set its options.</p>
+    <p class="smrt-recipe-options__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.add_this_recipe_to_set_its_options_68c693"])}</p>
   {/if}
 </section>
 

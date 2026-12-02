@@ -67,61 +67,74 @@
               "id": "name",
               "label": "Name",
               "to": "profile.name",
-              "required": true
+              "required": true,
+              "labelKey": "planner.copy.name_dcd1d5"
             },
             {
               "id": "email",
               "label": "Email",
-              "to": "profile.email"
+              "to": "profile.email",
+              "labelKey": "planner.copy.email_969ccb"
             },
             {
               "id": "status",
               "label": "Status",
               "to": "customer.status",
-              "default": "active"
+              "default": "active",
+              "labelKey": "planner.copy.status_920e41"
             },
             {
               "id": "customerType",
               "label": "Customer type",
               "to": "customer.customerType",
-              "default": "dtc"
+              "default": "dtc",
+              "labelKey": "planner.copy.customer_type_4ac86a"
             },
             {
               "id": "paymentTerms",
               "label": "Payment terms",
-              "to": "customer.paymentTerms"
+              "to": "customer.paymentTerms",
+              "labelKey": "planner.copy.payment_terms_c81327"
             },
             {
               "id": "creditLimit",
               "label": "Credit limit",
-              "to": "customer.creditLimit"
+              "to": "customer.creditLimit",
+              "labelKey": "planner.copy.credit_limit_914a45"
             },
             {
               "id": "taxExempt",
               "label": "Tax exempt",
-              "to": "customer.taxExempt"
+              "to": "customer.taxExempt",
+              "labelKey": "planner.copy.tax_exempt_241d16"
             },
             {
               "id": "taxId",
               "label": "Tax ID",
-              "to": "customer.taxId"
+              "to": "customer.taxId",
+              "labelKey": "planner.copy.tax_id_b39071"
             },
             {
               "id": "shippingAddress",
               "label": "Shipping address",
-              "to": "customer.defaultShippingAddress"
+              "to": "customer.defaultShippingAddress",
+              "labelKey": "planner.copy.shipping_address_37441a"
             },
             {
               "id": "billingAddress",
               "label": "Billing address",
-              "to": "customer.defaultBillingAddress"
+              "to": "customer.defaultBillingAddress",
+              "labelKey": "planner.copy.billing_address_1f516a"
             },
             {
               "id": "notes",
               "label": "Notes",
-              "to": "customer.notes"
+              "to": "customer.notes",
+              "labelKey": "planner.copy.notes_8a7525"
             }
-          ]
+          ],
+          "labelKey": "planner.copy.customer_bf3763",
+          "kindLabelKey": "planner.copy.customer_bf3763"
         }
       ]
     },
@@ -171,61 +184,74 @@
               "id": "name",
               "label": "Name",
               "to": "profile.name",
-              "required": true
+              "required": true,
+              "labelKey": "planner.copy.name_dcd1d5"
             },
             {
               "id": "email",
               "label": "Email",
-              "to": "profile.email"
+              "to": "profile.email",
+              "labelKey": "planner.copy.email_969ccb"
             },
             {
               "id": "status",
               "label": "Status",
               "to": "vendor.status",
-              "default": "active"
+              "default": "active",
+              "labelKey": "planner.copy.status_920e41"
             },
             {
               "id": "currency",
               "label": "Currency",
               "to": "vendor.currency",
-              "default": "USD"
+              "default": "USD",
+              "labelKey": "planner.copy.currency_3ac1a9"
             },
             {
               "id": "paymentTerms",
               "label": "Payment terms",
-              "to": "vendor.paymentTerms"
+              "to": "vendor.paymentTerms",
+              "labelKey": "planner.copy.payment_terms_c81327"
             },
             {
               "id": "leadTimeDays",
               "label": "Lead time (days)",
-              "to": "vendor.leadTimeDays"
+              "to": "vendor.leadTimeDays",
+              "labelKey": "planner.copy.lead_time_days_e654c9"
             },
             {
               "id": "minimumOrderAmount",
               "label": "Minimum order",
-              "to": "vendor.minimumOrderAmount"
+              "to": "vendor.minimumOrderAmount",
+              "labelKey": "planner.copy.minimum_order_c33ab9"
             },
             {
               "id": "contactEmail",
               "label": "Contact email",
-              "to": "vendor.defaultContactEmail"
+              "to": "vendor.defaultContactEmail",
+              "labelKey": "planner.copy.contact_email_6d7fce"
             },
             {
               "id": "contactPhone",
               "label": "Contact phone",
-              "to": "vendor.defaultContactPhone"
+              "to": "vendor.defaultContactPhone",
+              "labelKey": "planner.copy.contact_phone_07243f"
             },
             {
               "id": "notes",
               "label": "Notes",
-              "to": "vendor.notes"
+              "to": "vendor.notes",
+              "labelKey": "planner.copy.notes_8a7525"
             },
             {
               "id": "payoutAddresses",
               "label": "Payout addresses",
-              "to": "vendor.payoutAddresses"
+              "to": "vendor.payoutAddresses",
+              "labelKey": "planner.copy.payout_addresses_b3039b"
             }
-          ]
+          ],
+          "labelKey": "planner.copy.vendor_f8aa82",
+          "kindLabelKey": "planner.copy.vendor_f8aa82"
         }
       ]
     },
@@ -279,7 +305,8 @@
               "id": "quantity",
               "label": "Quantity",
               "to": "stock.qty",
-              "default": 0
+              "default": 0,
+              "labelKey": "planner.copy.quantity_822bab"
             }
           ]
         },
@@ -316,7 +343,8 @@
               "id": "quantity",
               "label": "Quantity",
               "to": "stock.qty",
-              "default": 0
+              "default": 0,
+              "labelKey": "planner.copy.quantity_822bab"
             }
           ]
         }
@@ -341,19 +369,24 @@
               "id": "name",
               "label": "Name",
               "to": "product.name",
-              "required": true
+              "required": true,
+              "labelKey": "planner.copy.name_dcd1d5"
             },
             {
               "id": "price",
               "label": "Price",
-              "to": "product.price"
+              "to": "product.price",
+              "labelKey": "planner.copy.price_93c91c"
             },
             {
               "id": "description",
               "label": "Description",
-              "to": "product.description"
+              "to": "product.description",
+              "labelKey": "planner.copy.description_526e00"
             }
-          ]
+          ],
+          "labelKey": "planner.copy.simple_product_29a19e",
+          "kindLabelKey": "planner.copy.simple_3fee95"
         }
       ]
     },
@@ -374,12 +407,14 @@
               "id": "name",
               "label": "Name",
               "to": "product.name",
-              "required": true
+              "required": true,
+              "labelKey": "planner.copy.name_dcd1d5"
             },
             {
               "id": "price",
               "label": "Price",
-              "to": "product.price"
+              "to": "product.price",
+              "labelKey": "planner.copy.price_93c91c"
             }
           ],
           "axes": [
@@ -392,16 +427,20 @@
                 "M",
                 "L",
                 "XL"
-              ]
+              ],
+              "labelKey": "planner.copy.sizes_74a397"
             },
             {
               "name": "color",
               "label": "Colors",
-              "values": []
+              "values": [],
+              "labelKey": "planner.copy.colors_88c45d"
             }
           ],
           "variants": "@happyvertical/smrt-products:ProductVariant",
-          "skus": "@happyvertical/smrt-products:Sku"
+          "skus": "@happyvertical/smrt-products:Sku",
+          "labelKey": "planner.copy.clothing_item_ae8942",
+          "kindLabelKey": "planner.copy.clothing_5bea3a"
         }
       ]
     }

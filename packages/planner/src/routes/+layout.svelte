@@ -1,4 +1,13 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../lib/i18n/recipes.js';
+import { M } from '../lib/i18n/strings.js';
+import { usePlannerI18n } from '../lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+
 import { AppShell } from '@happyvertical/smrt-svelte/app';
 import {
   ShellDockTool,
@@ -70,11 +79,11 @@ import {
 } from '$lib/planner/workspace.svelte.ts';
 import { FEATURE_SECTION, featureNavItems } from '$lib/recipes/features.ts';
 import {
+  recipes as authoredRecipes,
   buildNavSections,
   navItemId,
   navPath,
   recipeNav,
-  recipes,
   sectionId,
 } from '$lib/recipes/index.ts';
 import { recipeState } from '$lib/recipes/state.svelte.ts';
@@ -87,7 +96,9 @@ let { children }: LayoutProps = $props();
 libraryState.load();
 
 // The app's name: the shell brand and the home page title follow it.
-const title = $derived(currentPlannerTitle());
+const title = $derived(
+  currentPlannerTitle(i18n.t(M['planner.copy.planner_38581d'])),
+);
 
 // The seam for live objects: swap createPlannerDataSource for a collection-backed DataSource.
 const dataSource = provideDataSource(createPlannerDataSource());
@@ -136,7 +147,7 @@ function onPopState() {
 
 // No Planner entry: the shell's Edit layout toggle goes to the Planner page.
 const nav: ShellNavItem[] = [];
-const shellProps = plannerShellProps();
+const shellProps = plannerShellProps(i18n.t);
 
 // The sidebar lists these sections with their entries beneath them when
 // expanded and icons only in the collapsed rail (`navMode="sections-with-items"`,
@@ -160,7 +171,9 @@ const recipeGroups: ShellNavGroup[] = $derived.by(() => {
     const items: ShellNavItem[] = [];
     for (const recipe of section.recipes) {
       const optionsHref = appHref(`/recipes/${sectionId(recipe)}/`);
-      const optionsLabel = `${recipe.group?.label ?? recipe.label} options`;
+      const optionsLabel = i18n.t(M['planner.copy.value1_options_1b7ef3'], {
+        value1: recipe.group?.label ?? recipe.label,
+      });
       let main = true;
       for (const entry of recipeNav(recipe)) {
         const id = navItemId(entry.packageId, entry.model.name, entry.key);
@@ -236,7 +249,7 @@ const featureGroups: ShellNavGroup[] = $derived.by(() => {
     ? [
         {
           id: `section:${FEATURE_SECTION.id}`,
-          heading: FEATURE_SECTION.label,
+          heading: i18n.t(M['planner.copy.more_d47d7c']),
           icon: FEATURE_SECTION.icon,
           href: appHref(sectionPath(`section:${FEATURE_SECTION.id}`)),
           items,
@@ -259,7 +272,7 @@ const packageGroups: ShellNavGroup[] = $derived(
           {
             id: `package:${pkg.id}:overview`,
             href: appHref(`/packages/${pkg.id}/`),
-            label: 'Overview',
+            label: i18n.t(M['planner.copy.overview_d4b1ea']),
           },
           ...exposedModels(pkg).map((model) => ({
             id: `package:${pkg.id}:${model.name}`,
@@ -451,7 +464,7 @@ function flushOnHide() {
 {#snippet plan()}
   <HeaderIconLink
     href={appHref('/')}
-    label="Plan the app"
+    label={i18n.t(M["planner.copy.plan_the_app_98e27a"])}
     path={CHEF_HAT_ICON}
     current={page.route.id === '/' && plannerTab.active !== 'export'}
     transitionName="planner-customize"
@@ -463,7 +476,7 @@ function flushOnHide() {
 {#snippet exportLink()}
   <HeaderIconLink
     href={appHref('/?tab=export')}
-    label="Export the app"
+    label={i18n.t(M["planner.copy.export_the_app_c995b9"])}
     icon={EXPORT_ICON}
     current={page.route.id === '/' && plannerTab.active === 'export'}
     transitionName="planner-export"
@@ -491,24 +504,24 @@ function flushOnHide() {
     },
     {
       id: 'palette',
-      label: 'Search',
+      label: i18n.t(M["planner.copy.search_49c266"]),
       slot: 'header.center',
       render: palette,
     },
     {
       id: 'planner-customize',
-      label: 'Plan the app',
+      label: i18n.t(M["planner.copy.plan_the_app_98e27a"]),
       slot: 'header.end',
       render: plan,
     },
     {
       id: 'planner-export',
-      label: 'Export the app',
+      label: i18n.t(M["planner.copy.export_the_app_c995b9"]),
       slot: 'header.end',
       render: exportLink,
     },
   ]}
-  dockToggles={[plannerAssistantToggle(appHref('/ai/'), aiState.assistantReady)]}
+  dockToggles={[plannerAssistantToggle(appHref('/ai/'), aiState.assistantReady, i18n.t)]}
   borderRadius={cookbookStore.theme?.borderRadius}
   density={cookbookStore.theme?.density}
   contrast={cookbookStore.theme?.contrast}
@@ -521,7 +534,7 @@ function flushOnHide() {
     <SectionActions {label} groups={sectionOptionGroups.get(navSectionId) ?? []} />
   {/snippet}
   {#snippet dock(registry)}
-    <ShellDockTool id="assistant" label="Assistant">
+    <ShellDockTool id="assistant" label={i18n.t(M["planner.copy.assistant_391e40"])}>
       {#snippet render()}
         <BrowserAssistant {registry} />
       {/snippet}
@@ -529,7 +542,7 @@ function flushOnHide() {
   {/snippet}
   {#if cookbookStore.persist === 'memory'}
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">
-      This browser is not saving your cookbook, so it is kept in memory only. Export it from the Planner's Export tab to keep a copy.
+      {i18n.t(M["planner.copy.this_browser_is_not_saving_your_cookbook_so_it_is_kept__cda8ed"])}
     </p>
   {/if}
   {#if cookbookStore.loadNotice}
@@ -539,7 +552,7 @@ function flushOnHide() {
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">
       {cookbookStore.unavailableNotice}
       <button type="button" onclick={() => cookbookStore.removeUnavailable()}>
-        Remove them
+        {i18n.t(M["planner.copy.remove_them_c4152f"])}
       </button>
     </p>
   {/if}

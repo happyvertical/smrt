@@ -1,14 +1,13 @@
 import type { CatalogField } from '../catalog/types.ts';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { isMoneyField } from './fakes.ts';
 
-const currency = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
 /** Integer minor units (cents) as a display string, e.g. `1999` -> `$19.99`. */
-export function formatMoney(minorUnits: number): string {
-  return currency.format(minorUnits / 100);
+export function formatMoney(minorUnits: number, locale = 'en-US'): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+  }).format(minorUnits / 100);
 }
 
 /** Key of a related record in the label map a list view loads. */
@@ -24,19 +23,30 @@ export function formatValue(
   field: CatalogField & { showTime?: boolean },
   value: unknown,
   labels?: ReadonlyMap<string, string>,
+  locale?: string,
+  t: PlannerTranslate = english,
 ): string {
   if (value === null || value === undefined || value === '') return '';
   if (isMoneyField(field) && typeof value === 'number') {
-    return formatMoney(value);
+    return formatMoney(value, locale);
   }
   if (field.enum?.includes(String(value))) return enumLabel(String(value));
   if (isFractionRate(field) && typeof value === 'number') {
-    return formatPercent(value);
+    return formatPercent(value, locale);
   }
   switch (field.type) {
     case 'boolean':
-      return value ? 'Yes' : 'No';
+      return t(value ? 'planner.copy.yes_85a39a' : 'planner.copy.no_1ea442');
     case 'datetime':
+      if (locale) {
+        const date = new Date(String(value));
+        if (Number.isNaN(date.getTime())) return String(value);
+        return new Intl.DateTimeFormat(locale, {
+          dateStyle: 'medium',
+          ...(field.showTime ? { timeStyle: 'short' as const } : {}),
+          timeZone: 'UTC',
+        }).format(date);
+      }
       // A list of things that happen at a time (classes) shows it too.
       return field.showTime
         ? String(value).slice(0, 16).replace('T', ' ')
@@ -109,8 +119,17 @@ export function createNoun(
 }
 
 /** "1 record", "8 records". */
-export function recordCount(count: number): string {
-  return `${count} ${count === 1 ? 'record' : 'records'}`;
+export function recordCount(
+  count: number,
+  locale = 'en-US',
+  t: PlannerTranslate = english,
+): string {
+  return t(
+    new Intl.PluralRules(locale).select(count) === 'one'
+      ? 'planner.copy.count_record_77c48a'
+      : 'planner.copy.count_records_8ebc75',
+    { count: new Intl.NumberFormat(locale).format(count) },
+  );
 }
 
 /**
@@ -128,7 +147,12 @@ export function fieldLabel(field: CatalogField): string {
 }
 
 /** A fraction as a percentage: `0.0825` -> `8.25%`. */
-export function formatPercent(fraction: number): string {
+export function formatPercent(fraction: number, locale?: string): string {
+  if (locale)
+    return new Intl.NumberFormat(locale, {
+      style: 'percent',
+      maximumFractionDigits: 2,
+    }).format(fraction);
   return `${Number((fraction * 100).toFixed(2))}%`;
 }
 

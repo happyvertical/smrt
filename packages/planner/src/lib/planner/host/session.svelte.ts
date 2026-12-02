@@ -3,6 +3,11 @@ import { untrack } from 'svelte';
 import { cookbookStore } from '../../cookbook/store.svelte.ts';
 import type { Cookbook } from '../../cookbook/types.ts';
 import { parseCookbook } from '../../cookbook/validate.ts';
+import {
+  PlannerPresentationError,
+  type PlannerPresenter,
+  type PlannerTranslate,
+} from '../../i18n/translate.js';
 
 export interface HostPlan {
   planId: string;
@@ -20,6 +25,14 @@ export function createHostSession(callTool: CallKitchenTool) {
   let current = $state.raw<HostPlan | null>(null);
   let busy = $state(false);
   let error = $state('');
+  let errorPresent = $state.raw<PlannerPresenter | undefined>(undefined);
+  const setError = (cause: unknown) => {
+    error = cause instanceof Error ? cause.message : String(cause);
+    errorPresent =
+      cause instanceof PlannerPresentationError
+        ? (t, locale) => cause.present(t, locale)
+        : undefined;
+  };
   let pendingPlanId = $state<string | null>(null);
   let draft = $state.raw<Cookbook | null>(null);
   let preservedDraft = $state.raw<Cookbook | null>(null);
@@ -41,17 +54,32 @@ export function createHostSession(callTool: CallKitchenTool) {
       typeof next.planId !== 'string' ||
       !Number.isInteger(next.snapshot?.revision)
     )
-      throw new Error('Kitchen did not return a plan snapshot.');
+      throw new PlannerPresentationError(
+        'Kitchen did not return a plan snapshot.',
+        { key: 'planner.copy.kitchen_did_not_return_a_plan_snapshot_33d58a' },
+      );
     if (current && next.planId !== current.planId)
-      throw new Error('Kitchen returned a different plan.');
+      throw new PlannerPresentationError('Kitchen returned a different plan.', {
+        key: 'planner.copy.kitchen_returned_a_different_plan_9a979b',
+      });
     const parsed = parseCookbook(next.cookbook);
-    if (!parsed.ok) throw new Error(parsed.error);
+    if (!parsed.ok)
+      throw new PlannerPresentationError(parsed.error, (t) => {
+        const localized = parseCookbook(next.cookbook, { translate: t });
+        return localized.ok ? parsed.error : localized.error;
+      });
     if (current && next.snapshot.revision < current.snapshot.revision) return;
     if (current && next.snapshot.revision === current.snapshot.revision) return;
     if (current && JSON.stringify(cookbookStore.snapshot()) !== baseline) {
       preservedDraft ??= copy(cookbookStore.snapshot());
-      error =
-        'Kitchen updated the plan while you were editing. Your draft is preserved; dismiss it to keep editing.';
+      setError(
+        new PlannerPresentationError(
+          'Kitchen updated the plan while you were editing. Your draft is preserved; dismiss it to keep editing.',
+          {
+            key: 'planner.copy.kitchen_updated_the_plan_while_you_were_editing_your_dr_cce436',
+          },
+        ),
+      );
     }
     current = { ...next, cookbook: copy(parsed.cookbook) };
     pendingPlanId = null;
@@ -74,9 +102,12 @@ export function createHostSession(callTool: CallKitchenTool) {
       if (!result?.ok) {
         pending = null;
         preservedDraft ??= submitted ? copy(submitted) : null;
-        throw new Error(
-          result?.error?.message ??
-            'Kitchen rejected this edit. Your draft is preserved below; dismiss it to keep editing.',
+        if (result?.error?.message) throw new Error(result.error.message);
+        throw new PlannerPresentationError(
+          'Kitchen rejected this edit. Your draft is preserved below; dismiss it to keep editing.',
+          {
+            key: 'planner.copy.kitchen_rejected_this_edit_your_draft_is_preserved_belo_a5e389',
+          },
         );
       }
       pending = null;
@@ -84,7 +115,7 @@ export function createHostSession(callTool: CallKitchenTool) {
     } catch (cause) {
       if (!disposed) {
         if (!pending) preservedDraft ??= submitted ? copy(submitted) : null;
-        error = cause instanceof Error ? cause.message : String(cause);
+        setError(cause);
       }
     } finally {
       busy = false;
@@ -96,6 +127,9 @@ export function createHostSession(callTool: CallKitchenTool) {
     },
     get busy() {
       return busy;
+    },
+    errorFor(t: PlannerTranslate, locale = 'en') {
+      return error ? (errorPresent?.(t, locale) ?? error) : '';
     },
     get error() {
       return error;
@@ -122,7 +156,7 @@ export function createHostSession(callTool: CallKitchenTool) {
     },
     refresh,
     reportError(cause: unknown) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      setError(cause);
     },
     receive(value: unknown) {
       if (disposed) return;
@@ -132,7 +166,7 @@ export function createHostSession(callTool: CallKitchenTool) {
         refresh(value);
         if (!pending && !draft) error = '';
       } catch (cause) {
-        error = cause instanceof Error ? cause.message : String(cause);
+        setError(cause);
       }
     },
     async connect(planId: string) {
@@ -142,14 +176,17 @@ export function createHostSession(callTool: CallKitchenTool) {
         refresh(result);
         if (!pending && !draft) error = '';
       } catch (cause) {
-        if (!disposed) error = String(cause);
+        if (!disposed) setError(cause);
       }
     },
     retry: invoke,
     mount() {
       if (mounted)
-        throw new Error(
+        throw new PlannerPresentationError(
           'Only one host-backed Planner may be mounted in this document.',
+          {
+            key: 'planner.copy.only_one_host_backed_planner_may_be_mounted_in_this_doc_3b07a1',
+          },
         );
       mounted = true;
       const stop = $effect.root(() => {
@@ -161,8 +198,14 @@ export function createHostSession(callTool: CallKitchenTool) {
             cookbookStore.apply(current.cookbook);
             baseline = JSON.stringify(cookbookStore.snapshot());
             if (busy || pending) {
-              error =
-                'An edit is already pending. Your additional draft is preserved.';
+              setError(
+                new PlannerPresentationError(
+                  'An edit is already pending. Your additional draft is preserved.',
+                  {
+                    key: 'planner.copy.an_edit_is_already_pending_your_additional_draft_is_pre_1fd7ba',
+                  },
+                ),
+              );
               return;
             }
             pending = {

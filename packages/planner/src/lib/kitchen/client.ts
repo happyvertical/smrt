@@ -51,7 +51,11 @@ export interface KitchenResult {
 
 export type KitchenOutcome =
   | { ok: true; result: KitchenResult }
-  | { ok: false; errors: string[] };
+  | {
+      ok: false;
+      errors: string[];
+      messages?: { key: string; vars?: Record<string, string | number> }[];
+    };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
@@ -120,6 +124,11 @@ export async function sendToKitchen(
       errors: [
         'The kitchen could not be reached. Is `smrt kitchen` still running?',
       ],
+      messages: [
+        {
+          key: 'planner.copy.the_kitchen_could_not_be_reached_is_smrt_kitchen_still__3681c7',
+        },
+      ],
     };
   }
   let body: unknown;
@@ -149,5 +158,15 @@ export async function sendToKitchen(
     errors: errors.length
       ? errors
       : [`The kitchen answered ${response.status}.`],
+    ...(!errors.length
+      ? {
+          messages: [
+            {
+              key: 'planner.copy.the_kitchen_answered_status_1db74a',
+              vars: { status: response.status },
+            },
+          ],
+        }
+      : {}),
   };
 }

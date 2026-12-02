@@ -1,3 +1,4 @@
+import { english } from '../i18n/translate.js';
 import { parseOverviews } from '../overviews/validate.ts';
 import { type ParseCookbookOptions, parseCookbookWith } from './parse.ts';
 import type { CookbookResult } from './types.ts';
@@ -15,23 +16,40 @@ export function parseCookbook(
   input: unknown,
   options: Omit<ParseCookbookOptions, 'overviews'> = {},
 ): CookbookResult {
-  return parseCookbookWith(input, { ...options, overviews: parseOverviews });
+  return parseCookbookWith(input, {
+    ...options,
+    overviews: (input, layout) =>
+      parseOverviews(
+        input,
+        layout,
+        options.translate ?? english,
+        options.onDrop,
+      ),
+  });
 }
 
 /** Parse JSON text, then `parseCookbook` it. */
 export function parseCookbookText(
   text: string,
-  options: { dropUnknownRecipes?: boolean } = {},
+  options: Omit<ParseCookbookOptions, 'overviews'> = {},
 ): CookbookResult {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return fail('This file is not valid JSON.');
+    return fail(
+      (options.translate ?? english)(
+        'planner.copy.this_file_is_not_valid_json_1f109b',
+      ),
+    );
   }
   try {
     return parseCookbook(value, options);
   } catch {
-    return fail('This file is not a valid cookbook.');
+    return fail(
+      (options.translate ?? english)(
+        'planner.copy.this_file_is_not_a_valid_cookbook_3dd074',
+      ),
+    );
   }
 }

@@ -1,5 +1,6 @@
 import type { CatalogPackage } from '../catalog/types.ts';
 import { humanize } from '../data/format.ts';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { withRequirements } from '../recipes/resolve.ts';
 import type {
   Recipe,
@@ -117,8 +118,13 @@ export function optionLabel(option: string): string {
 export function optionList(
   options: readonly string[],
   joiner: 'and' | 'or' = 'or',
+  locale?: string,
 ): string {
   const labels = options.map(optionLabel);
+  if (locale)
+    return new Intl.ListFormat(locale, {
+      type: joiner === 'and' ? 'conjunction' : 'disjunction',
+    }).format(labels);
   if (labels.length <= 1) return labels.join('');
   if (labels.length === 2) return `${labels[0]} ${joiner} ${labels[1]}`;
   return `${labels.slice(0, -1).join(', ')} ${joiner} ${labels[labels.length - 1]}`;
@@ -178,7 +184,11 @@ function describeProvider(provider: RecipeProvider): FeatureProvider {
  * What adding the recipe gives: its menu entries (a list and form each), then
  * its surfaces. A recipe with neither stores records only.
  */
-export function featureGets(recipe: Recipe): FeatureGets[] {
+export function featureGets(
+  recipe: Recipe,
+  t: PlannerTranslate = english,
+  locale?: string,
+): FeatureGets[] {
   const menu: FeatureGets[] = recipe.nav.map((entry) => ({
     kind: 'menu',
     kindLabel: 'List and form',
@@ -191,7 +201,17 @@ export function featureGets(recipe: Recipe): FeatureGets[] {
     {
       kind: 'data',
       kindLabel: 'Records only',
-      label: `${recipe.models.length} ${recipe.models.length === 1 ? 'model' : 'models'}, no screens of their own`,
+      label: t(
+        new Intl.PluralRules(locale ?? 'en').select(recipe.models.length) ===
+          'one'
+          ? 'planner.copy.count_model_no_screens_of_their_own_ab1bae'
+          : 'planner.copy.count_models_no_screens_of_their_own_71f9bf',
+        {
+          count: locale
+            ? new Intl.NumberFormat(locale).format(recipe.models.length)
+            : recipe.models.length,
+        },
+      ),
     },
   ];
 }
@@ -219,6 +239,8 @@ export function groupOf(recipe: Recipe, packageId: string): FeatureGroup {
 export function buildFeatureCards(
   recipes: readonly Recipe[],
   packages: readonly CatalogPackage[],
+  t: PlannerTranslate = english,
+  locale?: string,
 ): FeatureCard[] {
   const declaredBy = new Map<string, CatalogPackage>();
   for (const pkg of packages) {
@@ -245,9 +267,9 @@ export function buildFeatureCards(
         recipe.demo && effective && recipe.demo.mode !== effective.mode
           ? recipe.demo.mode
           : undefined,
-      packageNote: browserNote(pkg?.browser),
+      packageNote: browserNote(pkg?.browser, t),
       providers: (recipe.providers ?? []).map(describeProvider),
-      gets: featureGets(recipe),
+      gets: featureGets(recipe, t, locale),
       requires: recipe.requires,
       runtime: recipe.runtime,
       agentAccess: agentAccessNote(recipe),

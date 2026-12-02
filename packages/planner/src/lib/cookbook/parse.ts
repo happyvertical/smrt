@@ -1,4 +1,9 @@
 import type { ShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
+import {
+  english,
+  type PlannerPresenter,
+  type PlannerTranslate,
+} from '../i18n/translate.js';
 import type { ParsedOverviews } from '../overviews/validate.ts';
 import { recipesById } from '../recipes/index.ts';
 import type { FieldPolicyRow } from '../recipes/policy.ts';
@@ -32,6 +37,9 @@ export type OverviewParser = (
 
 export interface ParseCookbookOptions {
   dropUnknownRecipes?: boolean;
+  /** Display-only diagnostics; parsed document values never change. */
+  translate?: PlannerTranslate;
+  onDrop?: (present: PlannerPresenter) => void;
   /** The page-customisation check; absent: `overviews` are dropped and reported. */
   overviews?: OverviewParser;
 }
@@ -48,40 +56,56 @@ const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v === 'string');
 
 /** One policy row, or the reason it is not one. */
-function parseRow(value: unknown, at: string): FieldPolicyRow | string {
-  if (!isObject(value)) return `${at} is not an object`;
+function parseRow(
+  value: unknown,
+  at: string,
+  t: PlannerTranslate,
+): FieldPolicyRow | string {
+  if (!isObject(value))
+    return t('planner.copy.value1_is_not_an_object_5c54a3', { value1: at });
   const { objectRef, fieldName } = value;
   if (typeof objectRef !== 'string' || !objectRef) {
-    return `${at} has no objectRef`;
+    return t('planner.copy.value1_has_no_objectref_3782ea', { value1: at });
   }
   if (typeof fieldName !== 'string' || !fieldName) {
-    return `${at} has no fieldName`;
+    return t('planner.copy.value1_has_no_fieldname_36ce54', { value1: at });
   }
-  if (value.scopeType !== 'app') return `${at} must have scopeType "app"`;
+  if (value.scopeType !== 'app')
+    return t('planner.copy.value1_must_have_scopetype_app_46a23c', {
+      value1: at,
+    });
   const row: FieldPolicyRow = { objectRef, fieldName, scopeType: 'app' };
   for (const key of ['defaultValue', 'help', 'label'] as const) {
     const v = value[key];
     if (v === undefined) continue;
-    if (typeof v !== 'string' && v !== null) return `${at}.${key} is invalid`;
+    if (typeof v !== 'string' && v !== null)
+      return t('planner.copy.value1_value2_is_invalid_ba1a79', {
+        value1: at,
+        value2: key,
+      });
     row[key] = v;
   }
   if (value.visibility !== undefined) {
     const v = value.visibility;
     if (v !== null && !(typeof v === 'string' && VISIBILITIES.has(v))) {
-      return `${at}.visibility is invalid`;
+      return t('planner.copy.value1_visibility_is_invalid_e569af', {
+        value1: at,
+      });
     }
     row.visibility = v as FieldPolicyRow['visibility'];
   }
   if (value.displayOrder !== undefined) {
     const v = value.displayOrder;
     if (v !== null && !(typeof v === 'number' && Number.isFinite(v))) {
-      return `${at}.displayOrder is invalid`;
+      return t('planner.copy.value1_displayorder_is_invalid_e3b930', {
+        value1: at,
+      });
     }
     row.displayOrder = v;
   }
   if (value.locked !== undefined) {
     if (value.locked !== null && typeof value.locked !== 'boolean') {
-      return `${at}.locked is invalid`;
+      return t('planner.copy.value1_locked_is_invalid_930e61', { value1: at });
     }
     row.locked = value.locked;
   }
@@ -89,32 +113,44 @@ function parseRow(value: unknown, at: string): FieldPolicyRow | string {
 }
 
 /** Strictly checked here; the shell's `normalizeShellLayout` is lenient. */
-function parseLayout(value: unknown): ShellLayout | string {
+function parseLayout(
+  value: unknown,
+  t: PlannerTranslate,
+): ShellLayout | string {
   if (!isObject(value) || value.version !== 1) {
-    return 'layout must be an object with version 1';
+    return t('planner.copy.layout_must_be_an_object_with_version_1_515c72');
   }
   for (const key of ['sectionOrder', 'hidden'] as const) {
     if (value[key] !== undefined && !isStrings(value[key])) {
-      return `layout.${key} must be a list of strings`;
+      return t('planner.copy.layout_value1_must_be_a_list_of_strings_30632c', {
+        value1: key,
+      });
     }
   }
   for (const key of ['itemOrder', 'moved', 'panels'] as const) {
     if (value[key] !== undefined && !isObject(value[key])) {
-      return `layout.${key} must be an object`;
+      return t('planner.copy.layout_value1_must_be_an_object_c59f7b', {
+        value1: key,
+      });
     }
   }
   const itemOrder = value.itemOrder;
   if (isObject(itemOrder)) {
     for (const [key, ids] of Object.entries(itemOrder)) {
       if (key === '__proto__' || !isStrings(ids))
-        return `layout.itemOrder.${key} must be a list of strings`;
+        return t(
+          'planner.copy.layout_itemorder_value1_must_be_a_list_of_strings_8b1ab6',
+          { value1: key },
+        );
     }
   }
   const moved = value.moved;
   if (isObject(moved)) {
     for (const [key, to] of Object.entries(moved)) {
       if (key === '__proto__' || typeof to !== 'string')
-        return `layout.moved.${key} must be a string`;
+        return t('planner.copy.layout_moved_value1_must_be_a_string_00ffa9', {
+          value1: key,
+        });
     }
   }
   return value as unknown as ShellLayout;
@@ -129,8 +165,11 @@ export function parseCookbookWith(
   input: unknown,
   options: ParseCookbookOptions = {},
 ): CookbookResult {
+  const t = options.translate ?? english;
   if (!isObject(input))
-    return fail('This is not a cookbook: expected a JSON object.');
+    return fail(
+      t('planner.copy.this_is_not_a_cookbook_expected_a_json_object_f77d66'),
+    );
 
   if (
     input.$schema !== undefined &&
@@ -139,30 +178,46 @@ export function parseCookbookWith(
     input.$schema !== PREVIOUS_HOST_SCHEMA
   ) {
     return fail(
-      'This is not a cookbook: its "$schema" is not a cookbook schema this planner knows.',
+      t(
+        'planner.copy.this_is_not_a_cookbook_its_schema_is_not_a_cookbook_sch_a8d35e',
+      ),
     );
   }
 
   const { version } = input;
   if (version === undefined) {
-    return fail('This is not a cookbook: it has no "version".');
+    return fail(
+      t('planner.copy.this_is_not_a_cookbook_it_has_no_version_091585'),
+    );
   }
   if (typeof version !== 'number' || !Number.isInteger(version)) {
-    return fail('The cookbook "version" must be a whole number.');
+    return fail(
+      t('planner.copy.the_cookbook_version_must_be_a_whole_number_14819a'),
+    );
   }
   if (version > COOKBOOK_VERSION) {
     return fail(
-      `This cookbook is version ${version}, newer than this planner understands (${COOKBOOK_VERSION}). Update the planner or re-export it.`,
+      t(
+        'planner.copy.this_cookbook_is_version_value1_newer_than_this_planner_7ed688',
+        { value1: version, value2: COOKBOOK_VERSION },
+      ),
     );
   }
   if (version !== COOKBOOK_VERSION) {
     return fail(
-      `Cookbook version ${version} is not supported (this planner reads version ${COOKBOOK_VERSION}).`,
+      t(
+        'planner.copy.cookbook_version_value1_is_not_supported_this_planner_r_40dfbc',
+        { value1: version, value2: COOKBOOK_VERSION },
+      ),
     );
   }
 
   if (!isStrings(input.recipes)) {
-    return fail('The cookbook "recipes" must be a list of recipe ids.');
+    return fail(
+      t(
+        'planner.copy.the_cookbook_recipes_must_be_a_list_of_recipe_ids_db26c2',
+      ),
+    );
   }
   // Ids this version does not know (renamed, removed, or from a newer
   // catalog) are kept in the document, not applied: dropping them here would
@@ -181,12 +236,21 @@ export function parseCookbookWith(
   let features: string[] = [];
   if (input.features !== undefined) {
     if (!isStrings(input.features)) {
-      return fail('The cookbook "features" must be a list of model names.');
+      return fail(
+        t(
+          'planner.copy.the_cookbook_features_must_be_a_list_of_model_names_a7b7b0',
+        ),
+      );
     }
     const seen = new Set<string>();
     for (const name of input.features) {
       if (seen.has(name)) {
-        return fail(`The cookbook lists the feature ${name} more than once.`);
+        return fail(
+          t(
+            'planner.copy.the_cookbook_lists_the_feature_value1_more_than_once_7187ac',
+            { value1: name },
+          ),
+        );
       }
       seen.add(name);
     }
@@ -201,25 +265,33 @@ export function parseCookbookWith(
   ]);
 
   if (!Array.isArray(input.policies)) {
-    return fail('The cookbook "policies" must be a list.');
+    return fail(t('planner.copy.the_cookbook_policies_must_be_a_list_691fc8'));
   }
   const policies: FieldPolicyRow[] = [];
   for (const [index, value] of input.policies.entries()) {
-    const row = parseRow(value, `policies[${index}]`);
-    if (typeof row === 'string') return fail(`Invalid cookbook: ${row}.`);
+    const row = parseRow(value, `policies[${index}]`, t);
+    if (typeof row === 'string')
+      return fail(
+        t('planner.copy.invalid_cookbook_value1_046efc', { value1: row }),
+      );
     if (covered.has(row.objectRef) || isSettingRow(row)) policies.push(row);
   }
 
   let exposure: Record<string, ExposureSurface[]> | undefined;
   if (input.exposure !== undefined) {
     if (!isObject(input.exposure)) {
-      return fail('The cookbook "exposure" must be an object.');
+      return fail(
+        t('planner.copy.the_cookbook_exposure_must_be_an_object_2418be'),
+      );
     }
     const entries: [string, ExposureSurface[]][] = [];
     for (const [ref, surfaces] of Object.entries(input.exposure)) {
       if (!isStrings(surfaces) || !surfaces.every((s) => SURFACES.has(s))) {
         return fail(
-          `Invalid cookbook: exposure for ${ref} must list api, mcp or cli.`,
+          t(
+            'planner.copy.invalid_cookbook_exposure_for_value1_must_list_api_mcp__439922',
+            { value1: ref },
+          ),
         );
       }
       if (surfaces.length && covered.has(ref)) {
@@ -232,14 +304,17 @@ export function parseCookbookWith(
 
   let layout: ShellLayout | undefined;
   if (input.layout !== undefined) {
-    const parsed = parseLayout(input.layout);
-    if (typeof parsed === 'string') return fail(`Invalid cookbook: ${parsed}.`);
+    const parsed = parseLayout(input.layout, t);
+    if (typeof parsed === 'string')
+      return fail(
+        t('planner.copy.invalid_cookbook_value1_046efc', { value1: parsed }),
+      );
     layout = migrateNavItemIds(migrateLegacySections(parsed));
   }
 
   let theme: Cookbook['theme'];
   if (input.theme !== undefined) {
-    const parsed = parseTheme(input.theme);
+    const parsed = parseTheme(input.theme, t);
     if (parsed.ok) theme = parsed.theme;
     // A saved value from an older build may name a preset this one lacks:
     // keep the rest rather than discarding the visitor's work.
@@ -253,17 +328,28 @@ export function parseCookbookWith(
   if (input.overviews !== undefined) {
     if (!options.overviews) {
       if (!isObject(input.overviews)) {
-        return fail('The cookbook "overviews" must be an object.');
+        return fail(
+          t('planner.copy.the_cookbook_overviews_must_be_an_object_659c32'),
+        );
       }
       if (Object.keys(input.overviews).length) {
         dropped = [
-          'Page customisations (overviews) are not kept by this host and were dropped.',
+          t(
+            'planner.copy.page_customisations_overviews_are_not_kept_by_this_host_e7941c',
+          ),
         ];
+        options.onDrop?.((t) =>
+          t(
+            'planner.copy.page_customisations_overviews_are_not_kept_by_this_host_e7941c',
+          ),
+        );
       }
     } else {
       const parsed = options.overviews(input.overviews, layout);
       if (!parsed) {
-        return fail('The cookbook "overviews" must be an object.');
+        return fail(
+          t('planner.copy.the_cookbook_overviews_must_be_an_object_659c32'),
+        );
       }
       overviews = parsed.overviews;
       dropped = parsed.dropped;
@@ -281,13 +367,17 @@ export function parseCookbookWith(
     const value = input[key];
     if (value === undefined) continue;
     if (typeof value !== 'string') {
-      return fail(`The cookbook "${key}" must be a string.`);
+      return fail(
+        t('planner.copy.the_cookbook_value1_must_be_a_string_f5e59f', {
+          value1: key,
+        }),
+      );
     }
     if (value.trim()) cookbook[key] = value.trim();
   }
   if (input.specs !== undefined) {
     if (typeof input.specs !== 'string') {
-      return fail('The cookbook "specs" must be a string.');
+      return fail(t('planner.copy.the_cookbook_specs_must_be_a_string_abb567'));
     }
     // Keep internal newlines: specs are free text, not a one-line label.
     if (input.specs.trim()) cookbook.specs = input.specs.trim();

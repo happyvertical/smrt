@@ -1,4 +1,18 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipesById = $derived(
+  new Map(
+    [...authoredRecipesById].map(([id, recipe]) => [
+      id,
+      localizePlannerRecipe(recipe, i18n.t),
+    ]),
+  ),
+);
+
 // A navigation section's page body for the static app's section route
 // (`SectionPage.svelte`, which adds the Help/Options icons and the New
 // buttons). The static app's shell is a plain `AppShell`, not `CookbookApp`,
@@ -26,7 +40,7 @@ import { recordCount } from '../data/format.ts';
 import { sectionOverview } from '../overviews/definitions.ts';
 import { overviewModelChoices } from '../overviews/models.ts';
 import { appHref } from '../planner/app.svelte.ts';
-import { recipesById } from '../recipes/index.ts';
+import { recipesById as authoredRecipesById } from '../recipes/index.ts';
 import { inScope } from '../recipes/scope.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { entryIndex } from '../sections/entries.ts';
@@ -66,7 +80,12 @@ const section = $derived(shell.sections.find((s) => s.id === sectionId));
 const suggested = $derived(
   cookbook?.shell.sections.find((s) => s.id === sectionId),
 );
-const title = $derived(sectionTitle(section?.heading || suggested?.label));
+const title = $derived(
+  sectionTitle(
+    section?.heading || suggested?.label,
+    i18n.t(M['planner.copy.planner_38581d']),
+  ),
+);
 const icon = $derived(section?.icon ?? suggested?.icon ?? DEFAULT_SECTION_ICON);
 const description = $derived(
   sectionInfo(sectionId).description ?? suggested?.description,
@@ -112,7 +131,7 @@ $effect(() => source.onReset?.(() => void loadCounts()));
 </script>
 
 {#snippet meta(entry: ShellSectionMenuEntry)}
-  {#if counts.has(entry.id)}{recordCount(counts.get(entry.id) ?? 0)}{/if}
+  {#if counts.has(entry.id)}{recordCount(counts.get(entry.id) ?? 0, i18n.locale, i18n.t)}{/if}
 {/snippet}
 
 {#if cookbookStore.loaded}
@@ -128,12 +147,12 @@ $effect(() => source.onReset?.(() => void loadCounts()));
             entries={index}
             {models}
             {href}
-            label={`${title} overview`}
+            label={i18n.t(M["planner.copy.value1_overview_6f6ccf"], { value1: title })}
           />
         {/key}
         {#if shell.editing}
           <section class="smrt-section-view__entries" aria-labelledby="section-entries" data-smrt-part="list">
-            <h2 id="section-entries">Menu entries</h2>
+            <h2 id="section-entries">{i18n.t(M["planner.copy.menu_entries_5ff7f6"])}</h2>
             <ShellSectionMenu {sectionId} {meta} />
           </section>
         {/if}
@@ -141,8 +160,8 @@ $effect(() => source.onReset?.(() => void loadCounts()));
         <ShellSectionMenu {sectionId} layout="cards" {meta} actions={menuActions} />
       {/if}
     {:else}
-      <h1>Section not found</h1>
-      <p>This section is not in your app. <a href={href('/')}>Back to the Planner</a></p>
+      <h1>{i18n.t(M["planner.copy.section_not_found_148db3"])}</h1>
+      <p>{i18n.t(M["planner.copy.this_section_is_not_in_your_app_a38a5e"])} <a href={href('/')}>{i18n.t(M["planner.copy.back_to_the_planner_0438af"])}</a></p>
     {/if}
   </main>
 {/if}
