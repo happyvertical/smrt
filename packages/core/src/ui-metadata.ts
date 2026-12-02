@@ -311,3 +311,25 @@ export function modelDescriptionMessageKey(
 ): string | undefined {
   return modelLabelMessageKey(objectRef)?.replace(/\.label$/, '.description');
 }
+
+/** Exact canonical enum token convention; not enum membership or catalog availability.
+ * Numeric values and blank sentinels stay literal. Call only from an owning
+ * qualified manifest factory, and retain the original canonical option value.
+ */
+export function enumValueLabelMessageKey(
+  objectRef: string,
+  fieldName: string,
+  canonicalValue: unknown,
+): string | undefined {
+  if (
+    typeof objectRef !== 'string' ||
+    typeof fieldName !== 'string' ||
+    typeof canonicalValue !== 'string' ||
+    !/^[A-Za-z0-9_-]+$/.test(canonicalValue)
+  )
+    return undefined;
+  const fieldKey = fieldLabelMessageKey(objectRef, fieldName);
+  return fieldKey
+    ? `${fieldKey.slice(0, -'.label'.length)}.values.${canonicalValue}.label`
+    : undefined;
+}
