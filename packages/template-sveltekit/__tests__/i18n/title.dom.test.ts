@@ -40,3 +40,8 @@ it('updates the three actual stock setup/layout titles while preserving equal-lo
     vi.unstubAllGlobals();
   }
 });
+
+it('ships matching raw copied starter keys with the exact Spanish application title', () => {
+  expect(Object.keys(spanish).sort()).toEqual(Object.keys(english).sort());
+  expect(spanish['template_sveltekit.brand.application_title']).toBe('Aplicación s-m-r-t');
+});

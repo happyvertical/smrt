@@ -20,6 +20,7 @@ export const english = {
   'app.settings.languagesDescription': 'Manage languages and interface translations.',
 };
 export const spanish: Record<keyof typeof english, string> = {
+  'template_sveltekit.brand.application_title': 'Aplicación s-m-r-t',
   'app.settings.title': 'Configuración · {application}',
   'app.settings.languageSaveFailed': 'No se ha podido guardar la configuración de idiomas.',
   'app.settings.allWorkspaces': 'Todos los espacios de trabajo',
