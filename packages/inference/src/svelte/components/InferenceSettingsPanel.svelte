@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { translateInferenceText } from '../../i18n/presentation.js';
+import { AUTO_TIER } from '../../tier-request.js';
 import { M } from '../i18n.js';
 import { tierLabel } from '../labels.js';
 
@@ -302,7 +303,7 @@ function localizedLevel(level: string | undefined): string {
 
             {#if defaultTier}
               <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-                <h3><code>auto</code> {t(M["inference.interface.default_tier"])}</h3>
+                <h3><code>{AUTO_TIER}</code> {t(M["inference.interface.default_tier"])}</h3>
                 <form class="smrt-inference-settings-panel__auto" data-smrt-part="field" onsubmit={saveDefaultTier} data-testid="inference-auto-tier">
                   <span>
                     {t(M["inference.interface.now"])} {tierLabel(defaultTier.effectiveTier, t)} ({localizedLevel(defaultTier.supplyingLevel)})

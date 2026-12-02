@@ -12,10 +12,12 @@ import DirectiveReviewQueue from '../../../../personas/src/svelte/components/Dir
 import { messageCatalog as promptCatalog } from '../../../../prompts/src/i18n/catalog.js';
 import PromptSettingsPanel from '../../../../prompts/src/svelte/components/PromptSettingsPanel.svelte';
 import { messageCatalog as inferenceCatalog } from '../../i18n/catalog.js';
+import { AUTO_TIER } from '../../tier-request.js';
 import Harness from './__tests__/LocalizationHarness.svelte';
 import InferenceAliasEditor from './InferenceAliasEditor.svelte';
 import InferenceDefaultView from './InferenceDefaultView.svelte';
 import InferenceFusionList from './InferenceFusionList.svelte';
+import InferenceSettingsPanel from './InferenceSettingsPanel.svelte';
 import InferenceTranscriptSettings from './InferenceTranscriptSettings.svelte';
 
 const catalogs = [
@@ -65,6 +67,37 @@ afterEach(async () => {
 });
 
 describe('owned interface localization', () => {
+  it('keeps the canonical auto request identity beside translated explanatory copy', () => {
+    const onSaveDefaultTier = vi.fn();
+    const view = render(InferenceSettingsPanel, {
+      advancedOpen: true,
+      defaultTier: {
+        effectiveTier: 'good',
+        appTier: 'good',
+        supplyingLevel: 'config',
+      },
+      onSaveDefaultTier,
+    });
+    const code = view.target.querySelector('h3 code');
+    expect(code?.textContent).toBe(AUTO_TIER);
+    expect(code?.textContent).toBe('auto');
+    expect(code?.parentElement?.textContent).toBe('auto default tier');
+    view.switchLocale('es');
+    expect(code?.textContent).toBe('auto');
+    expect(code?.parentElement?.textContent).toBe('auto nivel predeterminado');
+    expect(view.target.textContent).toContain('auto se resuelve como');
+    const select = view.target.querySelector<HTMLSelectElement>(
+      'select[name="autoTier"]',
+    );
+    expect(select?.value).toBe('good');
+    select?.form?.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    expect(onSaveDefaultTier).toHaveBeenCalledWith({
+      scope: 'app',
+      tier: 'good',
+    });
+  });
   it('localizes tier display labels while preserving submitted wire values', () => {
     const onSaveDefaults = vi.fn();
     const view = render(

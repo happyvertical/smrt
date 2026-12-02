@@ -47,6 +47,7 @@ import {
   redactInferenceTarget,
 } from './provider-config.js';
 import { createInferenceResolver } from './register.js';
+import { AUTO_TIER } from './tier-request.js';
 
 export * from './provider-config.js';
 
@@ -400,7 +401,7 @@ export function createUserInferenceResolver(
       context: InferenceResolverContext,
     ): Promise<InferenceResolution | undefined> {
       const tierResolved =
-        request.tier === 'auto'
+        request.tier === AUTO_TIER
           ? resolveAutoTier(context.config)
           : request.tier;
       const { tenantId, userId } = identityFor(request);

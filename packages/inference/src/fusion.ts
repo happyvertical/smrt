@@ -65,6 +65,7 @@ import {
 } from './errors.js';
 import { type ChainExecutorOptions, createChainClient } from './executor.js';
 import { fusionStore, lookupFusion } from './fusion-store.js';
+import { AUTO_TIER } from './tier-request.js';
 import type { InferenceSubstitution } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -489,7 +490,9 @@ class FusionRun {
       context.resolveTier(next, { promptKey: seat.prompt });
     if (typeof seat.target === 'string') {
       tier =
-        seat.target === 'auto' ? resolveAutoTier(context.config) : seat.target;
+        seat.target === AUTO_TIER
+          ? resolveAutoTier(context.config)
+          : seat.target;
       resolution = await resolveTier(tier);
       if (resolution.unavailable) {
         // #4757: this seat's tier may not run for the principal; the seat
@@ -933,7 +936,7 @@ class FusionRun {
       let target: InferenceTarget;
       if (typeof seat.target === 'string') {
         const tier =
-          seat.target === 'auto'
+          seat.target === AUTO_TIER
             ? resolveAutoTier(this.context.config)
             : seat.target;
         target = (

@@ -252,3 +252,8 @@ boundaries. Probe/config payloads and unknown upstream text stay unchanged.
 Server engine/ChatGPT helpers and controller sessions accept optional request-local
 translators; omitted translators keep the English protocol defaults. The Svelte
 panels translate known diagnostics using current context, including after mount.
+
+`AUTO_TIER` (`src/tier-request.ts`, exported from the browser-safe root) is the
+canonical `auto` request identity shared by runtime tier selection and the
+Advanced settings code display. Keep that wire value unchanged in every locale;
+translate its explanatory interface copy separately.
