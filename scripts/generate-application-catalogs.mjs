@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /** Emit explicit pure catalogs from the shipped dependency graph, before lazy UI loads. */
+import { formatCatalogSource } from './catalog-source-format.mjs';
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { packageSourceRoot, workspaceRoot } from './message-catalogs.mjs';
 import { aggregationSource, requiredCatalogGraph } from './catalog-graph.mjs';
 import { plannerPackageName } from './planner-stock-catalog.mjs';
@@ -41,7 +41,7 @@ export function generateApplicationCatalogs(check = false, root = workspaceRoot)
   ];
   let stale = false;
   function write(outputFile, content) {
-    const formatted = execFileSync(path.join(root, 'node_modules/.bin/biome'), ['format', '--stdin-file-path', outputFile], { cwd: root, input: content, encoding: 'utf8' });
+    const formatted = formatCatalogSource(outputFile, content, root);
     const output = path.join(root, outputFile);
     if (check) {
       if (!existsSync(output) || readFileSync(output, 'utf8') !== formatted) { console.error(`Stale application inventory: ${outputFile}`); stale = true; }

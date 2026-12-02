@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /** Copy complete public pure leaf payloads with original owners; no backend imports or broad runtime edges. */
+import { formatCatalogSource } from './catalog-source-format.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import { authoredLocaleMessages, collectPackageMessages, packageSourceRoot, sourceFiles, staticMessages, workspaceRoot } from './message-catalogs.mjs';
 import { validateCatalog } from './check-message-catalogs.mjs';
 import { mergeCatalogInventories } from './catalog-graph.mjs';
@@ -63,7 +63,7 @@ export async function generatePlannerStockCatalog(check = false, root = workspac
   const selection = { sourcePath: selectionFile, sourceSha256: hash(readFileSync(path.join(root,selectionFile))), selectedOwners: ownerRows.filter(row=>row.selectedStock).map(row=>row.packageName), requiredProviderOwners: ownerRows.filter(row=>row.requiredProvider).map(row=>row.packageName) };
   const files = snapshotFiles(catalogs, provenance, selection);
   for (const [relative, content] of files) {
-    const formatted = execFileSync(path.join(root,'node_modules/.bin/biome'), ['format','--stdin-file-path',relative], {cwd:root,input:content,encoding:'utf8'});
+    const formatted = formatCatalogSource(relative, content, root);
     assert.ok(formatted.trim(), `${relative}: formatter produced no source`);
     const output = path.join(root,relative);
     if (check) assert.equal(readFileSync(output,'utf8'),formatted,`Planner canonical stock snapshot is stale: ${relative}; build selected catalog owners, then regenerate it`);

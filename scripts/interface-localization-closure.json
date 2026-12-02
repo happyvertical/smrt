@@ -536,7 +536,7 @@
         "path": "packages/commerce/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "beee9cdb611a6dd695d24c434b7569789a063efb308cd94fc62c13e1ebde2359",
+        "currentSourceSha256": "551a23e4d84091cba574c680b8bef5394b1c5d4ea00c5654b78c3159c8bde6c7",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -599,7 +599,7 @@
         "path": "packages/expenses/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "6c5e173c241aec2a6af2262ef1233efbfb7db99548eac2e93359757789aedd4b",
+        "currentSourceSha256": "813a37039d5d46b08d0eba5ed4f2a4696e6087b01e93ac97835d0353bb4aae41",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -634,7 +634,7 @@
         "path": "packages/inventory/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "602ea36ebf7a3f71525e8c6ff3cff35eafd0a1913ca41039d366390ce42ab883",
+        "currentSourceSha256": "b8ae17d086ab55760ab14d18cb851a207cac8140300b9f3d10ff42213d8ba5b1",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -676,7 +676,7 @@
         "path": "packages/marketing/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "45f997b7da0824da8897968a8382525d0fcf89460a55fee83ce429cbcf453d50",
+        "currentSourceSha256": "b916a24196b4329ab054323adfca95467f7a5136b2d4182cb91b3612b5bf7160",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -711,7 +711,7 @@
         "path": "packages/products/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "a571fb44fdae5571d290a701bd3ea4487ee636da96c96d330536cc9927081b2b",
+        "currentSourceSha256": "0949636f254887e89dc0c28938bba6694d4757a1dd754b09071eade8e11c704c",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -732,7 +732,7 @@
         "path": "packages/sales/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "6c5e173c241aec2a6af2262ef1233efbfb7db99548eac2e93359757789aedd4b",
+        "currentSourceSha256": "813a37039d5d46b08d0eba5ed4f2a4696e6087b01e93ac97835d0353bb4aae41",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -760,7 +760,7 @@
         "path": "packages/subscriptions/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "82b99f2a230e1c4a124832db399c1aca8b7206b581d6bbec6fa2dc076966eb8c",
-        "currentSourceSha256": "92a1d6379c9106ea5bf7bf05f8b06d8680a48c6e99667557a45d9535b3056844",
+        "currentSourceSha256": "f6b37fa180086fbb2945c63a7ce31b9e3380ddca72684b877974a4d883a4c0a4",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -809,7 +809,7 @@
         "path": "packages/timesheets/src/i18n/catalog.ts",
         "owner": "business",
         "previousSourceSha256": "ebff6d56c56d1290c1baa77a1b7ac18bfeb0310f3a22f68fe670c3a9851ddf41",
-        "currentSourceSha256": "f3f0084a42f92399cfd2e636f505713958c2f509e252ae03060c30114262ae2b",
+        "currentSourceSha256": "e4b85a2f27ea70160c8a0d54fee707d8b2b4701e7d694b06c7333a72d4795de0",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -907,7 +907,7 @@
         "path": "packages/fields/src/i18n/catalog.ts",
         "owner": "content",
         "previousSourceSha256": "b774a24ae15d08f4529f260abedff6857c2f228d3a19726408a4d7865cac245b",
-        "currentSourceSha256": "def9025f3048ba89125599d8586fcc8ee4169c5815d73bd5cc9d02f341c35a8d",
+        "currentSourceSha256": "4efab4b558ed8f7c4c568e9302e2b4dd2281c0ef361bca8024ca0c44f2a2aa07",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -928,7 +928,7 @@
         "path": "packages/content/src/i18n/catalog.ts",
         "owner": "content",
         "previousSourceSha256": "b774a24ae15d08f4529f260abedff6857c2f228d3a19726408a4d7865cac245b",
-        "currentSourceSha256": "5d29edd2a22c60712d577786c5b86b3d6af8bf4d0f0aaa88432290a1ca17863c",
+        "currentSourceSha256": "ab23f4f3b13ca67ce7e588960840226823b927c3bf43fd5e929debf47eca6382",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -963,28 +963,28 @@
         "path": "packages/chat/src/i18n/catalog.ts",
         "owner": "chat",
         "previousSourceSha256": "8516ab269773f946ff4e9888ce49203fd698348e56fb9e9038beb4313b4bf879",
-        "currentSourceSha256": "f34ec5675c8a1487ba5a8771e098c38158c9baf122370d46bd68409589ec4426",
+        "currentSourceSha256": "90ea0062923da70d469d6b5629f9f083a83dd9e9800282b2b70ca70aacc70d97",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
         "path": "packages/messages/src/i18n/catalog.ts",
         "owner": "chat",
         "previousSourceSha256": "9561750c7f745b2cb940f7c9f63cef870d8cf41d924049384847956448650c2d",
-        "currentSourceSha256": "0236f055b30ecb05ee0ba3ede03ddccecf2312ff31e4f0227c54af8356897b47",
+        "currentSourceSha256": "9e4e8448f5eae2540438549e8a53a679febf11990dd8b113d79b4b1a0f801b50",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
         "path": "packages/comments/src/i18n/catalog.ts",
         "owner": "chat",
         "previousSourceSha256": "ddf2b5f012dc9a206b74467265e89791f5e08bf2e7e5c446ec41b9653585d117",
-        "currentSourceSha256": "1ddd04b295f73f2e6710c81ece23325b20f9dc20d35078c645f14d9e7d3b63bd",
+        "currentSourceSha256": "10f2afef7be2afa82ea83a925b802375cbad335fa26d7a0f5d7bba9101cf4740",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
         "path": "packages/reactions/src/i18n/catalog.ts",
         "owner": "chat",
         "previousSourceSha256": "d68123267499eb692ff460b65fbabb927e0267d3adcdca6514683eb4117dbb5f",
-        "currentSourceSha256": "bb52e90faba08713c201ad6e2aafd97b845a7f22a9da4ed6e1033ca359e02a96",
+        "currentSourceSha256": "12aa766e0c4a0a69409c15f97046f9bef5b03e1d507fe974241856dd29727902",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1068,7 +1068,7 @@
         "path": "packages/inference/src/i18n/catalog.ts",
         "owner": "inference",
         "previousSourceSha256": "5d21d1a8736863217c5848ef334f7526028af292dc6133712a329dc20fbb837a",
-        "currentSourceSha256": "3f8c17532d74a8501ba4a14f6ec4f1356f897b2333c4f3b64862d1ddad1900e6",
+        "currentSourceSha256": "9673b851387e6cd549fe014a7192d7cf274710df9555731d25398e8ad0ac6231",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1152,7 +1152,7 @@
         "path": "packages/agents/src/i18n/catalog.ts",
         "owner": "inference",
         "previousSourceSha256": "5e7f366702bd18a0210c682f232a7cebfe41cc6ee5d4d070db02855ce555353a",
-        "currentSourceSha256": "ee4e0608fc486b7e6cba2854a3c0515f7bb9979b654adf5792f93d28ec37c8d4",
+        "currentSourceSha256": "1e47466418a2191c6bd80fe905fcc4a3eb6a5aa248962d585fe7350565183562",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1166,7 +1166,7 @@
         "path": "packages/personas/src/i18n/catalog.ts",
         "owner": "inference",
         "previousSourceSha256": "5e7f366702bd18a0210c682f232a7cebfe41cc6ee5d4d070db02855ce555353a",
-        "currentSourceSha256": "2aa006e9c34153ea292b1a61fd5763e0b5ba3f5c1a2df7e4e71bf0524f908908",
+        "currentSourceSha256": "38490ebfed043c38f1297139ecea4200905bb0b6a5398215f85db3b246992570",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1229,14 +1229,14 @@
         "path": "packages/profiles/src/i18n/catalog.ts",
         "owner": "identity",
         "previousSourceSha256": "a85ed1bc6ea873a112e87f5f8b547e59a706ccb1ed357359f527b669b3d9bc47",
-        "currentSourceSha256": "cbc7c1e0653599c871bb963581eb9e530b95d4ba881b10638f1a6adcfad442af",
+        "currentSourceSha256": "3925680454169ae0f3258d0240d9237ac10ee1de0e8e3a830becac3dc3b66af7",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
         "path": "packages/users/src/i18n/catalog.ts",
         "owner": "identity",
         "previousSourceSha256": "b774a24ae15d08f4529f260abedff6857c2f228d3a19726408a4d7865cac245b",
-        "currentSourceSha256": "1e5b19743c0c401bd414bf03b3203ad3f689359e7a76af432b9dbdd0981e2bcc",
+        "currentSourceSha256": "80b72f3d68b5527098e4e714001b009233add702ac0c8118b455a21d56d3fcfa",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1257,7 +1257,7 @@
         "path": "packages/analytics/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "d99ca7bd3118256d5b3ac15e4b81e36a05b1805bb5005743c11434b05c89db6b",
+        "currentSourceSha256": "f6fcbae7c189432a9b3edb2d4a6d9cb51ae0acebb9439ca43dee4ed7140150fb",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1278,7 +1278,7 @@
         "path": "packages/assets/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "200a624c098d98c4f7a8bdcb9a263d307a58a209546a6ae5ddf140bd21e97861",
+        "currentSourceSha256": "3693a24824d474cd47b8e0e7e2cee2e7157bc6d826881f46f657f548614c065c",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1306,7 +1306,7 @@
         "path": "packages/events/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "0456febcf366c88b0cca5097b83dc9ee8cca9acc151df83d7009a902798ef2bf",
+        "currentSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1334,7 +1334,7 @@
         "path": "packages/images/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "4446a4ddd29937c58fb8a132ee315f0fe9b8502bbd4f3eebc215fc32e17ea331",
+        "currentSourceSha256": "09803da20ffdeb877a6f38095f358a64c593a5d57d3b4ef68a51503182128a3e",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1355,7 +1355,7 @@
         "path": "packages/projects/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "827b146bd7a0db827976af3a280f2f8d5062b5c041ac8d3277ea46d13d6b1b75",
+        "currentSourceSha256": "3021326943fc1001773fbc59c1851da08f03ce027b4bcc6ae0f01d06f024af4a",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1383,7 +1383,7 @@
         "path": "packages/social/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "0456febcf366c88b0cca5097b83dc9ee8cca9acc151df83d7009a902798ef2bf",
+        "currentSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1411,7 +1411,7 @@
         "path": "packages/support/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "37e79e808a3bef62b0362760e3977d03f9f4ce7dca7a27b12a9c51195c286502",
+        "currentSourceSha256": "6b8f062cb499fc45d09631ef8c3343a2c863fa7470ab2c500794ba883706e9a4",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1432,14 +1432,14 @@
         "path": "packages/video/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7",
-        "currentSourceSha256": "4375480321ad1590b3be9c4a0f0bdf29a3c6eb0e0aab3a7a0e25790cdedd4faf",
+        "currentSourceSha256": "cdd319361c30ece0ae5a0dd9688e933823ce1230e77985de6b5d84118876a3bf",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
         "path": "packages/webhooks/src/i18n/catalog.ts",
         "owner": "media",
         "previousSourceSha256": "b2b20976582656472688f524e0d2702ba37a0f08515825684956a21d4f95605b",
-        "currentSourceSha256": "84835267e636d5363010688bb2713bd0be89dd6fee8a082b0612166c5336d94c",
+        "currentSourceSha256": "c37ac28718339e8463b773c39fb66f2cf72c042a8fb6ac69b01457b8300c5850",
         "classification": "root-owned-source-delta-open-joint-review"
       },
       {
@@ -1510,7 +1510,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d80bf7a6be75f64bd0dc811b33a9c79e411ca63d5fc8ff3f22e0863d52baa848"
+      "currentSourceSha256": "aefafacb51a4b5c052317075f6e569b3c7b914c9f27c2aaea29a3e1a418658e5"
     },
     {
       "path": "packages/ads/src/i18n/enum-catalog.es.ts",
@@ -2292,7 +2292,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "ee4e0608fc486b7e6cba2854a3c0515f7bb9979b654adf5792f93d28ec37c8d4"
+      "currentSourceSha256": "1e47466418a2191c6bd80fe905fcc4a3eb6a5aa248962d585fe7350565183562"
     },
     {
       "path": "packages/agents/src/i18n/catalogs.ts",
@@ -2312,7 +2312,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "6110deffbaf80d6e8ae2c702f0fbdab6ff794be6837cf2311e32ed7db0961272"
+      "currentSourceSha256": "b9ca36e2509e623f8d7c924b89cef2b4f808468fceeb45b285a9a8e62d20669d"
     },
     {
       "path": "packages/agents/src/i18n/enum-catalog.es.ts",
@@ -3610,7 +3610,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "d99ca7bd3118256d5b3ac15e4b81e36a05b1805bb5005743c11434b05c89db6b"
+      "currentSourceSha256": "f6fcbae7c189432a9b3edb2d4a6d9cb51ae0acebb9439ca43dee4ed7140150fb"
     },
     {
       "path": "packages/analytics/src/i18n/catalogs.ts",
@@ -3630,7 +3630,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "4e37b168df45c5ddb0e27f71531bc7c6a4fc20a774cf86d078bd6df803cb8af0"
+      "currentSourceSha256": "69daebcaf16d75a0cc4c4bc3ac21d52cbf50c8bb3f1a1cc7da2989cef43bb633"
     },
     {
       "path": "packages/analytics/src/i18n/enum-catalog.es.ts",
@@ -5706,7 +5706,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "33da6a286ffed1a770d0526b6e85e0211b72a1d79d497a7f115b35336dc7547c"
+      "currentSourceSha256": "5b584b34c9790bade53f6a65fe39c58a6e4449a4b04776774c9686cec879cd06"
     },
     {
       "path": "packages/app-shell/src/i18n/count.ts",
@@ -13389,7 +13389,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "00e0c3286face0d605dee950ff1523073da4131c48796820df0d3c7fa8f294e7"
+      "currentSourceSha256": "d9685f66ce91380d91eb07a0945aa9984cff381d01f72ee22cfc89bc158e7d81"
     },
     {
       "path": "packages/approvals/src/i18n/enum-catalog.es.ts",
@@ -14288,7 +14288,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "200a624c098d98c4f7a8bdcb9a263d307a58a209546a6ae5ddf140bd21e97861"
+      "currentSourceSha256": "3693a24824d474cd47b8e0e7e2cee2e7157bc6d826881f46f657f548614c065c"
     },
     {
       "path": "packages/assets/src/i18n/catalogs.ts",
@@ -14308,7 +14308,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "ba78724dc5348c223e488b5a9691e896268ecf1a2f848ecb874cfaa7a2f537e1"
+      "currentSourceSha256": "80283148c65befd4e9010fd8b3549f6c1858fc16ea25c5fabe5e01720dd9df51"
     },
     {
       "path": "packages/assets/src/i18n/enum-catalog.es.ts",
@@ -16988,7 +16988,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "f34ec5675c8a1487ba5a8771e098c38158c9baf122370d46bd68409589ec4426"
+      "currentSourceSha256": "90ea0062923da70d469d6b5629f9f083a83dd9e9800282b2b70ca70aacc70d97"
     },
     {
       "path": "packages/chat/src/i18n/catalogs.ts",
@@ -17008,7 +17008,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "318bb787e8d19d96f58f4e5908d16a5a4b3c2251dff1561296f5ed3072f9de86"
+      "currentSourceSha256": "778eb5774b921d2fd82be9df9c10096fb5e0538c0529492c64ab43010a371a10"
     },
     {
       "path": "packages/chat/src/i18n/enum-catalog.es.ts",
@@ -20556,7 +20556,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "23c1d96dc8923793c9838fb8095d1062acefec069bbb665254ae4db92d5f80fc"
+      "currentSourceSha256": "b367457dd7486713f0a22d0e2821562b306d04b00e8c18521d4385cc9f456013"
     },
     {
       "path": "packages/cli/src/i18n/interface-messages.ts",
@@ -20704,7 +20704,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "1ddd04b295f73f2e6710c81ece23325b20f9dc20d35078c645f14d9e7d3b63bd"
+      "currentSourceSha256": "10f2afef7be2afa82ea83a925b802375cbad335fa26d7a0f5d7bba9101cf4740"
     },
     {
       "path": "packages/comments/src/i18n/catalogs.ts",
@@ -20724,7 +20724,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "cbd4f301f0e2552297e8667b9b60f9d846e1ab908d57e6c09fbefed9bf66a645"
+      "currentSourceSha256": "bbd856d08fc01d65ff16dde6cbcb01132b741444a899a6c35938e767b22ecfef"
     },
     {
       "path": "packages/comments/src/i18n/enum-catalog.es.ts",
@@ -22028,7 +22028,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "beee9cdb611a6dd695d24c434b7569789a063efb308cd94fc62c13e1ebde2359"
+      "currentSourceSha256": "551a23e4d84091cba574c680b8bef5394b1c5d4ea00c5654b78c3159c8bde6c7"
     },
     {
       "path": "packages/commerce/src/i18n/catalogs.ts",
@@ -22048,7 +22048,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "1839cdfdc47b0ba6c750dc0e8a42902c81ba26175eca25bd129e23371348ef93"
+      "currentSourceSha256": "7810068b91f5358c55cc6bf3aa7f22e54b03a9b823b346ea1d8a6cdc943d1ea8"
     },
     {
       "path": "packages/commerce/src/i18n/component-messages.ts",
@@ -26841,7 +26841,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "5d29edd2a22c60712d577786c5b86b3d6af8bf4d0f0aaa88432290a1ca17863c"
+      "currentSourceSha256": "ab23f4f3b13ca67ce7e588960840226823b927c3bf43fd5e929debf47eca6382"
     },
     {
       "path": "packages/content/src/i18n/catalogs.ts",
@@ -26861,7 +26861,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "990cc8ea29153308880b195a25ce3ba1af71580ee3aadcdb262cdd3439e54f89"
+      "currentSourceSha256": "1770ae77538a69a5df46baf398222ce2b5a669386865bd15da08559015affeb2"
     },
     {
       "path": "packages/content/src/i18n/enum-catalog.es.ts",
@@ -32509,7 +32509,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "55a47600683242e4f7fc8af53e8e7b57f6352b0f390cdde85407ac35d624e566"
+      "currentSourceSha256": "2c647875e432b0b5a65ca1ebf66eac3be199a454f9ac606a90e8b9645d6a0cb2"
     },
     {
       "path": "packages/education/src/i18n/enum-catalog.es.ts",
@@ -33814,7 +33814,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "0456febcf366c88b0cca5097b83dc9ee8cca9acc151df83d7009a902798ef2bf"
+      "currentSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12"
     },
     {
       "path": "packages/events/src/i18n/catalogs.ts",
@@ -33834,7 +33834,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d31f663c797155142b3b8ec828385b0e9b21967715c18df3e419a7b81627b686"
+      "currentSourceSha256": "c01de701178e99bf4e7daf4f03da9436b580b788242f891cd174638430c62d78"
     },
     {
       "path": "packages/events/src/i18n/enum-catalog.es.ts",
@@ -35143,7 +35143,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "6c5e173c241aec2a6af2262ef1233efbfb7db99548eac2e93359757789aedd4b"
+      "currentSourceSha256": "813a37039d5d46b08d0eba5ed4f2a4696e6087b01e93ac97835d0353bb4aae41"
     },
     {
       "path": "packages/expenses/src/i18n/catalogs.ts",
@@ -35163,7 +35163,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "fbf9f3b2a3f9e44464266d1159b1d014bfbf4a6e8ed94345b878e96bce1f13f6"
+      "currentSourceSha256": "9e60fab85fffce3ed736cf5b9429fe9da17af5ddf409fbffe052da5018af0fe6"
     },
     {
       "path": "packages/expenses/src/i18n/component-messages.ts",
@@ -36412,7 +36412,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "06396811be3affd2832745b320e46b988d9413aebf53ed40343c6d368cb13602"
+      "currentSourceSha256": "92067ef69fa510d7254f515ed907b5e9cc7e71bdab2f804b916cf1b9b2c07ebd"
     },
     {
       "path": "packages/facts/src/i18n/catalogs.ts",
@@ -36432,7 +36432,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d7d4d2b9e20f38b8186da967ee713325f0ac187de76cda2463e45deb4fb56119"
+      "currentSourceSha256": "673540077dd91c188263f89a33d219f82f4ca94928d5617220e05542727cc02d"
     },
     {
       "path": "packages/facts/src/i18n/enum-catalog.es.ts",
@@ -37005,7 +37005,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "4ab5fbf5e06eeb7f51d315ff7fb4f3ac43081ca80d3750fc3b37b4bd62bcde84"
+      "currentSourceSha256": "173c6c7de299cde6f9198bd7c6eb39171558eaee28a4096f4383e88739e44dd2"
     },
     {
       "path": "packages/features/src/require-feature.ts",
@@ -37571,7 +37571,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "def9025f3048ba89125599d8586fcc8ee4169c5815d73bd5cc9d02f341c35a8d"
+      "currentSourceSha256": "4efab4b558ed8f7c4c568e9302e2b4dd2281c0ef361bca8024ca0c44f2a2aa07"
     },
     {
       "path": "packages/fields/src/i18n/catalogs.ts",
@@ -37591,7 +37591,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "ff734bc8470925efbdc4b26ef050151f7566bfa647de02557705188179ffa87b"
+      "currentSourceSha256": "9a0eeca16edee510f5a428d0685513d286f6f627afabb55061b2219f7ab8d9a1"
     },
     {
       "path": "packages/fields/src/i18n/enum-catalog.es.ts",
@@ -39363,7 +39363,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "cbd4f301f0e2552297e8667b9b60f9d846e1ab908d57e6c09fbefed9bf66a645"
+      "currentSourceSha256": "bbd856d08fc01d65ff16dde6cbcb01132b741444a899a6c35938e767b22ecfef"
     },
     {
       "path": "packages/human-resources/src/i18n/enum-catalog.es.ts",
@@ -40149,7 +40149,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "4446a4ddd29937c58fb8a132ee315f0fe9b8502bbd4f3eebc215fc32e17ea331"
+      "currentSourceSha256": "09803da20ffdeb877a6f38095f358a64c593a5d57d3b4ef68a51503182128a3e"
     },
     {
       "path": "packages/images/src/i18n/catalogs.ts",
@@ -40169,7 +40169,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "2848ad7954052c826d9518e15b9674bc43b04d8f613bc573df058a980e05daf0"
+      "currentSourceSha256": "bd61694724684e290beeeecc163a5fbe31a6233ea8792619dd94edfbf116fa5f"
     },
     {
       "path": "packages/images/src/i18n/enum-catalog.es.ts",
@@ -42578,7 +42578,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "3f8c17532d74a8501ba4a14f6ec4f1356f897b2333c4f3b64862d1ddad1900e6"
+      "currentSourceSha256": "9673b851387e6cd549fe014a7192d7cf274710df9555731d25398e8ad0ac6231"
     },
     {
       "path": "packages/inference/src/i18n/catalogs.ts",
@@ -42598,7 +42598,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "8a0e64a35af69487b4589822ce058a633bb5e120819932965dfcf345908255c7"
+      "currentSourceSha256": "a27e7100444cac4c6410d4218fa3d3eafc4e17db8206a0b7e09999335c60b71f"
     },
     {
       "path": "packages/inference/src/i18n/package-catalog.es.ts",
@@ -44173,7 +44173,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "c306df563a9a58a96a73fd937c813a46138b041fe94e947343de6b2011d6988b"
+      "currentSourceSha256": "53feedddc19ecd9047913a2784efb1ec86ff680b971f250de3173d2f37ac620b"
     },
     {
       "path": "packages/ingestion/src/i18n/field-catalog.es.ts",
@@ -45193,7 +45193,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "602ea36ebf7a3f71525e8c6ff3cff35eafd0a1913ca41039d366390ce42ab883"
+      "currentSourceSha256": "b8ae17d086ab55760ab14d18cb851a207cac8140300b9f3d10ff42213d8ba5b1"
     },
     {
       "path": "packages/inventory/src/i18n/catalogs.ts",
@@ -45213,7 +45213,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "f48070f9bda029bf96c75c2812787417618e8fa71e3b1ff4fd95ad038b9a490d"
+      "currentSourceSha256": "fd328c6c61af78044f522ebecddaa2199836c4d34e2d73c2d61c9d57848040cf"
     },
     {
       "path": "packages/inventory/src/i18n/component-messages.ts",
@@ -46326,7 +46326,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "cbd4f301f0e2552297e8667b9b60f9d846e1ab908d57e6c09fbefed9bf66a645"
+      "currentSourceSha256": "bbd856d08fc01d65ff16dde6cbcb01132b741444a899a6c35938e767b22ecfef"
     },
     {
       "path": "packages/jobs/src/i18n/model-catalog.es.ts",
@@ -47035,7 +47035,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "bdd6326159c9d46b3be5fe03eb314add5feb112220e6a0a31e00768e859165de"
+      "currentSourceSha256": "e545a16400b14184340b8bf7b0fc5084c3c7a93ffc7585b29d06190f53a563b1"
     },
     {
       "path": "packages/languages/src/svelte/LanguageSettingsPanel.svelte",
@@ -47302,7 +47302,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d7d4d2b9e20f38b8186da967ee713325f0ac187de76cda2463e45deb4fb56119"
+      "currentSourceSha256": "673540077dd91c188263f89a33d219f82f4ca94928d5617220e05542727cc02d"
     },
     {
       "path": "packages/ledgers/src/i18n/enum-catalog.es.ts",
@@ -47817,7 +47817,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "df81244be41b97a3e983020d405a16db8bdc9d59e14df0b0fc27c56969091fc0"
+      "currentSourceSha256": "4a677302e18ba76c325cd97154eb57e5b49441a6b6dd9a803774b4a499155ec5"
     },
     {
       "path": "packages/manufacturing/src/i18n/enum-catalog.es.ts",
@@ -48959,7 +48959,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "45f997b7da0824da8897968a8382525d0fcf89460a55fee83ce429cbcf453d50"
+      "currentSourceSha256": "b916a24196b4329ab054323adfca95467f7a5136b2d4182cb91b3612b5bf7160"
     },
     {
       "path": "packages/marketing/src/i18n/catalogs.ts",
@@ -48979,7 +48979,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "cbd4f301f0e2552297e8667b9b60f9d846e1ab908d57e6c09fbefed9bf66a645"
+      "currentSourceSha256": "bbd856d08fc01d65ff16dde6cbcb01132b741444a899a6c35938e767b22ecfef"
     },
     {
       "path": "packages/marketing/src/i18n/component-messages.ts",
@@ -50123,7 +50123,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "0236f055b30ecb05ee0ba3ede03ddccecf2312ff31e4f0227c54af8356897b47"
+      "currentSourceSha256": "9e4e8448f5eae2540438549e8a53a679febf11990dd8b113d79b4b1a0f801b50"
     },
     {
       "path": "packages/messages/src/i18n/catalogs.ts",
@@ -50143,7 +50143,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "449037cf22b8f6c283a1d3a3a189424f11c47f4adc1421981bb1b6a0f8e6ad3b"
+      "currentSourceSha256": "126ccb79e284ef79ba49bc5623625978e424044ba8c803be2d764e7414afb2fb"
     },
     {
       "path": "packages/messages/src/i18n/enum-catalog.es.ts",
@@ -52722,7 +52722,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "2aa006e9c34153ea292b1a61fd5763e0b5ba3f5c1a2df7e4e71bf0524f908908"
+      "currentSourceSha256": "38490ebfed043c38f1297139ecea4200905bb0b6a5398215f85db3b246992570"
     },
     {
       "path": "packages/personas/src/i18n/catalogs.ts",
@@ -52742,7 +52742,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "75d52099b31ce48e93b9b897481befdb69b124ed688e7521285cf83aa323d5ba"
+      "currentSourceSha256": "33c88836a666da2dfd61ae5d4852c9ff5fca077888b7514dab9171e52d32eaa9"
     },
     {
       "path": "packages/personas/src/i18n/enum-catalog.es.ts",
@@ -53178,7 +53178,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "b13705ff83713c70008eea48e744e16764082fc999d7eb0f8869c72363f4b0e3"
+      "currentSourceSha256": "50a31f02b610bc60be1fba5137a347843b0d79511a273bd9c9b962d546e0a623"
     },
     {
       "path": "packages/places/src/i18n/field-catalog.es.ts",
@@ -56927,7 +56927,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "63fee8c8a8101a1f9ce0c4092da256698242cd47267a1bd7a2ab36968c45273e"
+      "currentSourceSha256": "de45b63bbddaf1d194ded31541c2bfbee6bdd487b3b1fd7482c49ead6dee0769"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -56980,7 +56980,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "26a0757c8407d34deb29dba93b4ba4300ea3a25278c4273b393034af8c11932c"
+      "currentSourceSha256": "9f872d3f18d5c714a6c4f7de4127060e4033ddfe2897f735f42cab650acdac3b"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -62029,7 +62029,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "f6251d0f83c5a243361bdc62694dc5807d8a26423af0dbd748a95ba48eb35c19"
+      "currentSourceSha256": "1708d967d4cc3c48c8c883a60169787efaa410fa88fb0050f14a782912020aaf"
     },
     {
       "path": "packages/playbooks/src/i18n/catalogs.ts",
@@ -62049,7 +62049,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d80bf7a6be75f64bd0dc811b33a9c79e411ca63d5fc8ff3f22e0863d52baa848"
+      "currentSourceSha256": "aefafacb51a4b5c052317075f6e569b3c7b914c9f27c2aaea29a3e1a418658e5"
     },
     {
       "path": "packages/playbooks/src/i18n/model-catalog.es.ts",
@@ -62220,7 +62220,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "5b5e27ca255cede4851f7a1384d3866390ad301fbe7f74a3cbd9e9a0a649f908"
+      "currentSourceSha256": "76cb37a5e884ceaec6fba6f7c9a9d2e1992f67e3c1978e870b4cb59751c62008"
     },
     {
       "path": "packages/preferences/src/i18n/catalogs.ts",
@@ -62240,7 +62240,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "e768dcf9109643f7059f7f79044f3afd9c78950ef5c755128b02b0a2cfe1db97"
+      "currentSourceSha256": "42fef6915653f4e37232821050900faaac968993e5e6a676ac736cf5e8d9c9ef"
     },
     {
       "path": "packages/preferences/src/i18n/model-catalog.es.ts",
@@ -62782,7 +62782,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "a571fb44fdae5571d290a701bd3ea4487ee636da96c96d330536cc9927081b2b"
+      "currentSourceSha256": "0949636f254887e89dc0c28938bba6694d4757a1dd754b09071eade8e11c704c"
     },
     {
       "path": "packages/products/src/i18n/catalogs.ts",
@@ -62802,7 +62802,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "7a47aa96c797577db731c04edcb36ce115658d50191b9c0f5727bbb1cfca7b96"
+      "currentSourceSha256": "5ede928455767270ff159fd7ccb82508ba184489b0978d75fd61be69458c4556"
     },
     {
       "path": "packages/products/src/i18n/enum-catalog.es.ts",
@@ -63974,7 +63974,7 @@
       "sourceTags": [
         "owner-added-current-interface-or-doc"
       ],
-      "currentSourceSha256": "cbc7c1e0653599c871bb963581eb9e530b95d4ba881b10638f1a6adcfad442af"
+      "currentSourceSha256": "3925680454169ae0f3258d0240d9237ac10ee1de0e8e3a830becac3dc3b66af7"
     },
     {
       "path": "packages/profiles/src/i18n/catalogs.ts",
@@ -63994,7 +63994,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "fa9ad309152403a1fd7c9e9c74c5eceed7b673c979b5ac5b564bb1411cd7d162"
+      "currentSourceSha256": "ea182e1dcd92dd56610128df4cc801e2f86f69dc886c1aa4aebe005aab7ee141"
     },
     {
       "path": "packages/profiles/src/i18n/enum-catalog.es.ts",
@@ -64942,7 +64942,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "827b146bd7a0db827976af3a280f2f8d5062b5c041ac8d3277ea46d13d6b1b75"
+      "currentSourceSha256": "3021326943fc1001773fbc59c1851da08f03ce027b4bcc6ae0f01d06f024af4a"
     },
     {
       "path": "packages/projects/src/i18n/catalogs.ts",
@@ -64962,7 +64962,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "3dade469ca6b73976bc4c6ecf7980990d0ef555c4a5af319adcf44dc65ebcb6a"
+      "currentSourceSha256": "ec9652d9c429b9d7777f4a8fb209e88911074159d7bdd8606c1de07ac13b362c"
     },
     {
       "path": "packages/projects/src/i18n/enum-catalog.es.ts",
@@ -68082,7 +68082,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "cbd4f301f0e2552297e8667b9b60f9d846e1ab908d57e6c09fbefed9bf66a645"
+      "currentSourceSha256": "bbd856d08fc01d65ff16dde6cbcb01132b741444a899a6c35938e767b22ecfef"
     },
     {
       "path": "packages/prompts/src/svelte/components/PromptSettingsPanel.svelte",
@@ -68309,7 +68309,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "265f1c3819506fa1a345889169418fc8806ba308f1dd7c969b301ebb36847b4e"
+      "currentSourceSha256": "e88576d2338e856cd8f94077c8abfec474b3062ab7f6ef4a9fc0262a4c6ba8c6"
     },
     {
       "path": "packages/properties/src/i18n/catalogs.ts",
@@ -68329,7 +68329,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d7d4d2b9e20f38b8186da967ee713325f0ac187de76cda2463e45deb4fb56119"
+      "currentSourceSha256": "673540077dd91c188263f89a33d219f82f4ca94928d5617220e05542727cc02d"
     },
     {
       "path": "packages/properties/src/i18n/enum-catalog.es.ts",
@@ -68774,7 +68774,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "bb52e90faba08713c201ad6e2aafd97b845a7f22a9da4ed6e1033ca359e02a96"
+      "currentSourceSha256": "12aa766e0c4a0a69409c15f97046f9bef5b03e1d507fe974241856dd29727902"
     },
     {
       "path": "packages/reactions/src/i18n/catalogs.ts",
@@ -68794,7 +68794,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "7935aaa3aa83ad29674b1aa174d175afcc5c3c91c2eb19d4ba89f8103ae9500a"
+      "currentSourceSha256": "dd2492ed259399485d37ffcc3512b3e0cc243e2b311f42706e8674817a7d3d80"
     },
     {
       "path": "packages/reactions/src/i18n/enum-catalog.es.ts",
@@ -69388,7 +69388,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "53674e3f043f9c8af5f18c0a9753429958dd2a5f333fb43f0a98ba4baf1c0acb"
+      "currentSourceSha256": "495d6264aed4c14b3a1da93b5fdc70ab843584262509a90c1669df7fe5b46b6a"
     },
     {
       "path": "packages/reports/src/i18n/enum-catalog.es.ts",
@@ -71952,7 +71952,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "6c5e173c241aec2a6af2262ef1233efbfb7db99548eac2e93359757789aedd4b"
+      "currentSourceSha256": "813a37039d5d46b08d0eba5ed4f2a4696e6087b01e93ac97835d0353bb4aae41"
     },
     {
       "path": "packages/sales/src/i18n/catalogs.ts",
@@ -71972,7 +71972,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "cca745005d4cc6070760ff7a2a5a2193056d47c450f95c8cb920ef8a0258a863"
+      "currentSourceSha256": "d754a7e223fb6ec2b6f7439a4cfb7e720e19ee74f59b53a3fb0d202979d87b90"
     },
     {
       "path": "packages/sales/src/i18n/component-messages.ts",
@@ -74172,7 +74172,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "f3c3977bafccb86d3b48cc6c2e2a61fc67df5ead0da9079772680ccabd0008b1"
+      "currentSourceSha256": "9df1bca0fd02a08524dbb202bec33556596e7e84b9d39aa974fcd89acf368488"
     },
     {
       "path": "packages/secrets/src/i18n/catalogs.ts",
@@ -74192,7 +74192,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d80bf7a6be75f64bd0dc811b33a9c79e411ca63d5fc8ff3f22e0863d52baa848"
+      "currentSourceSha256": "aefafacb51a4b5c052317075f6e569b3c7b914c9f27c2aaea29a3e1a418658e5"
     },
     {
       "path": "packages/secrets/src/i18n/enum-catalog.es.ts",
@@ -74457,7 +74457,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "f0d689d89ff12890e76e30878a7d90e4d753264c427e640f6dd5142f710f694e"
+      "currentSourceSha256": "44946da799d8d7e56519e7040220af9b83a5ac5776d224c363ed1c475553bdba"
     },
     {
       "path": "packages/sites/src/i18n/catalogs.ts",
@@ -74477,7 +74477,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d80bf7a6be75f64bd0dc811b33a9c79e411ca63d5fc8ff3f22e0863d52baa848"
+      "currentSourceSha256": "aefafacb51a4b5c052317075f6e569b3c7b914c9f27c2aaea29a3e1a418658e5"
     },
     {
       "path": "packages/sites/src/i18n/enum-catalog.es.ts",
@@ -75016,7 +75016,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "183229946ae7437478b6fa3e52834aa67eb4a0cba2eb138abc3c7c9fb29059b6"
+      "currentSourceSha256": "5bb7fdacf3ca72d8da1f6c6c79801609459135dbd9448933501856a3934ace76"
     },
     {
       "path": "packages/smrt-app-mcp/src/i18n/catalogs.ts",
@@ -75036,7 +75036,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "602852cd80d9f30de4e0864ca3560fc44996beb27314b4e7dba721351fa805a4"
+      "currentSourceSha256": "7c38d21731495cc4a85ec97155ab04752aae4f440828b1eee634ba5682c1ce6e"
     },
     {
       "path": "packages/smrt-app-mcp/src/i18n/enum-catalog.es.ts",
@@ -75490,7 +75490,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "962bf3f082efb6de358e61291bdf60d7cd02c03ed25d7682d31d308f2c3474c1"
+      "currentSourceSha256": "e70a8298e79fd5345b1f5b55fbb512375a97a1080323df9375ed7c7e7a981e34"
     },
     {
       "path": "packages/smrt-playground/src/i18n/catalogs.ts",
@@ -75510,7 +75510,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "4f8b8f67297cb676b44b64387707565508872395c573bb8880f0f233a9532b51"
+      "currentSourceSha256": "580e22f35f0e6c0142627166ac6fa690aacefc5c2aea4637bc88f65d4f06109f"
     },
     {
       "path": "packages/smrt-playground/src/svelte/PlaygroundHost.svelte",
@@ -75748,7 +75748,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "c527b6f5fffd35f8e38a075f35c0062cfe0cf768089326ab19ac6798c1f1564c"
+      "currentSourceSha256": "b0a84bad3f435f69361a806bd1cde81d162c68f2b6c251676dd967e1fce2555c"
     },
     {
       "path": "packages/smrt-product-kit/src/i18n/messages.ts",
@@ -99730,7 +99730,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "1406fdd2273663d9185ff1cb47f3f72d1020108ec8c113b854caa0d6c2e38a83"
+      "currentSourceSha256": "32a29091abd0d924b837a5d3e49e60f1535b05cdd63e0342ff1993ca9b0ff7ce"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/server.ts",
@@ -120645,7 +120645,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "679a6b35c9c527d55b9d8bb465e273b47845bbfd777a37c6316503fe53848a7b"
+      "currentSourceSha256": "1d2d5d69b27e6b98fb20e5d6cb3f75e073c79cdba7d68bca84f1cd2a6f497d6a"
     },
     {
       "path": "packages/smrt-workbench/src/i18n/messages.ts",
@@ -121186,7 +121186,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "0456febcf366c88b0cca5097b83dc9ee8cca9acc151df83d7009a902798ef2bf"
+      "currentSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12"
     },
     {
       "path": "packages/social/src/i18n/catalogs.ts",
@@ -121206,7 +121206,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "de30eb51f38fb77e81b23a59c271a699cdbbc59ccac2cabfa1280655e97bf10f"
+      "currentSourceSha256": "61d0435907f1985dbe20afce1a5dff3753b5d383ee901492f1e34cc77e8b64e5"
     },
     {
       "path": "packages/social/src/i18n/enum-catalog.es.ts",
@@ -122414,7 +122414,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "92a1d6379c9106ea5bf7bf05f8b06d8680a48c6e99667557a45d9535b3056844"
+      "currentSourceSha256": "f6b37fa180086fbb2945c63a7ce31b9e3380ddca72684b877974a4d883a4c0a4"
     },
     {
       "path": "packages/subscriptions/src/i18n/catalogs.ts",
@@ -122434,7 +122434,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "ff734bc8470925efbdc4b26ef050151f7566bfa647de02557705188179ffa87b"
+      "currentSourceSha256": "9a0eeca16edee510f5a428d0685513d286f6f627afabb55061b2219f7ab8d9a1"
     },
     {
       "path": "packages/subscriptions/src/i18n/component-messages.ts",
@@ -123385,7 +123385,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "37e79e808a3bef62b0362760e3977d03f9f4ce7dca7a27b12a9c51195c286502"
+      "currentSourceSha256": "6b8f062cb499fc45d09631ef8c3343a2c863fa7470ab2c500794ba883706e9a4"
     },
     {
       "path": "packages/support/src/i18n/catalogs.ts",
@@ -123405,7 +123405,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "5f6dd2d0d5de169ab50494acb1477f0512d74fd04fb60713434617c8776bfef7"
+      "currentSourceSha256": "ed27f4878a61ec49fc04c1c888b97100ca562a99c8ea20d8af266503b657882f"
     },
     {
       "path": "packages/support/src/i18n/enum-catalog.es.ts",
@@ -124896,7 +124896,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d80bf7a6be75f64bd0dc811b33a9c79e411ca63d5fc8ff3f22e0863d52baa848"
+      "currentSourceSha256": "aefafacb51a4b5c052317075f6e569b3c7b914c9f27c2aaea29a3e1a418658e5"
     },
     {
       "path": "packages/tags/src/i18n/field-catalog.es.ts",
@@ -126179,7 +126179,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "af09e9dd7204bd3532cd0635cdd127fca2ab5a05a942d035a481177677db5bfd"
+      "currentSourceSha256": "c253a75670d2c9ad5956e819488ebf20dc8a9d63f46a3e9984c5a2bd9c47b46c"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/messages.ts",
@@ -126759,7 +126759,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "4ab5fbf5e06eeb7f51d315ff7fb4f3ac43081ca80d3750fc3b37b4bd62bcde84"
+      "currentSourceSha256": "173c6c7de299cde6f9198bd7c6eb39171558eaee28a4096f4383e88739e44dd2"
     },
     {
       "path": "packages/tenancy/src/playground.ts",
@@ -127309,7 +127309,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "f3f0084a42f92399cfd2e636f505713958c2f509e252ae03060c30114262ae2b"
+      "currentSourceSha256": "e4b85a2f27ea70160c8a0d54fee707d8b2b4701e7d694b06c7333a72d4795de0"
     },
     {
       "path": "packages/timesheets/src/i18n/catalogs.ts",
@@ -127329,7 +127329,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "ff734bc8470925efbdc4b26ef050151f7566bfa647de02557705188179ffa87b"
+      "currentSourceSha256": "9a0eeca16edee510f5a428d0685513d286f6f627afabb55061b2219f7ab8d9a1"
     },
     {
       "path": "packages/timesheets/src/i18n/component-messages.ts",
@@ -128633,7 +128633,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "1e5b19743c0c401bd414bf03b3203ad3f689359e7a76af432b9dbdd0981e2bcc"
+      "currentSourceSha256": "80b72f3d68b5527098e4e714001b009233add702ac0c8118b455a21d56d3fcfa"
     },
     {
       "path": "packages/users/src/i18n/catalogs.ts",
@@ -128653,7 +128653,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "2132124d1c5454ef33c0b3bb54832d5978bc5e6671785b8f5323701402b4b84b"
+      "currentSourceSha256": "6ac42564306d5036fa0bf9e1e3ca5b6bd495e685833fcac4b9e3b15b44470b2b"
     },
     {
       "path": "packages/users/src/i18n/enum-catalog.es.ts",
@@ -130966,7 +130966,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "4375480321ad1590b3be9c4a0f0bdf29a3c6eb0e0aab3a7a0e25790cdedd4faf"
+      "currentSourceSha256": "cdd319361c30ece0ae5a0dd9688e933823ce1230e77985de6b5d84118876a3bf"
     },
     {
       "path": "packages/video/src/i18n/catalogs.ts",
@@ -130986,7 +130986,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "db5bd46377bb17bbfbd8d63604eb5acad8cc08b8ac57d974bf859ce623026325"
+      "currentSourceSha256": "f605d8f194d5f4ecaae261a90a0729725a0a7a478af1a23f975445f236cba738"
     },
     {
       "path": "packages/video/src/i18n/enum-catalog.es.ts",
@@ -132083,7 +132083,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "01c86d935d85436dc5f0d83550bc7c6dd1b1a3a9b0c2165af2ec18498ef7366c"
+      "currentSourceSha256": "a89ec1204d18a1cd62d857b6cd6531c5bb01b5fe9b76e7b0edc3be3fc2492845"
     },
     {
       "path": "packages/voice/src/i18n/enum-catalog.es.ts",
@@ -132574,7 +132574,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "84835267e636d5363010688bb2713bd0be89dd6fee8a082b0612166c5336d94c"
+      "currentSourceSha256": "c37ac28718339e8463b773c39fb66f2cf72c042a8fb6ac69b01457b8300c5850"
     },
     {
       "path": "packages/webhooks/src/i18n/catalogs.ts",
@@ -132594,7 +132594,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "53674e3f043f9c8af5f18c0a9753429958dd2a5f333fb43f0a98ba4baf1c0acb"
+      "currentSourceSha256": "495d6264aed4c14b3a1da93b5fdc70ab843584262509a90c1669df7fe5b46b6a"
     },
     {
       "path": "packages/webhooks/src/i18n/package-catalog.es.ts",

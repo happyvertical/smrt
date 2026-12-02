@@ -178,7 +178,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/agents/dist/i18n/catalog.js',
     publicSha256:
-      '13a56f3cf769a46b9d322fc3605ca56b27ec0bb9563f43dd3f2f91fa7bb46de1',
+      '58b34dd05543d8dab61ba430e7ac329c42e7c95c7a323c21458908441f5d309d',
     payloadSha256:
       'ccda005ed8234bdd429dd729cc3929125c0d94a52b28f7461092b475458afa2b',
     sourceFiles: {
@@ -187,7 +187,7 @@ export const stockCatalogProvenance = [
       'packages/agents/src/i18n/catalog.generated.ts':
         '9bb9f87d5cef979041231216fc0e5706360829a6e0fda8b17d383dc2d4019faa',
       'packages/agents/src/i18n/catalog.ts':
-        'ee4e0608fc486b7e6cba2854a3c0515f7bb9979b654adf5792f93d28ec37c8d4',
+        '1e47466418a2191c6bd80fe905fcc4a3eb6a5aa248962d585fe7350565183562',
       'packages/agents/src/i18n/enum-catalog.es.ts':
         '54784ab050a9ed50f340196f32c776ecad61b834ad3f2265aa72d87c56e94911',
       'packages/agents/src/i18n/enum-messages.ts':
@@ -219,7 +219,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/analytics/dist/i18n/catalog.js',
     publicSha256:
-      '4bc9f1955e19233879116ddabbe56d55f42d643ed30e61ab6aa6554ce56785f4',
+      '7043b5ab92e80c270fbb3cfa612147d5830830d780d9bcb243741ec40b7a29c6',
     payloadSha256:
       'a60992974255b2e05e112a14736650c1c15f5fe1b5c501829a20e735b98f7d2c',
     sourceFiles: {
@@ -228,7 +228,7 @@ export const stockCatalogProvenance = [
       'packages/analytics/src/i18n/catalog.generated.ts':
         '2b46c2d3ccedc7de923195c4b6d271b05bd91c94dd91ac529165b1c918231bec',
       'packages/analytics/src/i18n/catalog.ts':
-        'd99ca7bd3118256d5b3ac15e4b81e36a05b1805bb5005743c11434b05c89db6b',
+        'f6fcbae7c189432a9b3edb2d4a6d9cb51ae0acebb9439ca43dee4ed7140150fb',
       'packages/analytics/src/i18n/enum-catalog.es.ts':
         '4f39ad9531ccc9fac78cd751fce677b270791955d9c4a43623ccd49063dc8651',
       'packages/analytics/src/i18n/enum-messages.ts':
@@ -274,12 +274,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/smrt-app-mcp/dist/i18n/catalog.js',
     publicSha256:
-      'ad658f2b83463a48bd9f507d1437737538a98c295d5f4cf305c46b0178de7929',
+      'b74bc460ab0a53bfe8312c829a44c2fd1e304ba3016da1f0d44962615b97e2a7',
     payloadSha256:
       '214f84a0b69d5f663daa0d26d115986a6ea243afd4d006c6e5ff128f425d0f08',
     sourceFiles: {
       'packages/smrt-app-mcp/src/i18n/catalog.ts':
-        '183229946ae7437478b6fa3e52834aa67eb4a0cba2eb138abc3c7c9fb29059b6',
+        '5bb7fdacf3ca72d8da1f6c6c79801609459135dbd9448933501856a3934ace76',
       'packages/smrt-app-mcp/src/i18n/enum-catalog.es.ts':
         'd07a9d6b2b5d2fc7499f67a68c6380dfa0bcf9a486905632b1bf85ad65be4ec2',
       'packages/smrt-app-mcp/src/i18n/enum-messages.ts':
@@ -336,7 +336,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/assets/dist/i18n/catalog.js',
     publicSha256:
-      '8ac6e59ea1df8d632ab4273d0644ea815488a2661fcc22cdf8750c650c56df7f',
+      '5feb9384bcd5f67b8a6b6acfb526dedbaef6b9337b122265ed2bba3c6a96af25',
     payloadSha256:
       'a36f7e1fbe2acda527b1173ccdd75def366f748a7504b2f721def342d7dfb4d8',
     sourceFiles: {
@@ -345,7 +345,7 @@ export const stockCatalogProvenance = [
       'packages/assets/src/i18n/catalog.generated.ts':
         '70b726b70880a0bcdb1fa760f3c6059d336ec2558b1c01d3df0343b1e18f8db2',
       'packages/assets/src/i18n/catalog.ts':
-        '200a624c098d98c4f7a8bdcb9a263d307a58a209546a6ae5ddf140bd21e97861',
+        '3693a24824d474cd47b8e0e7e2cee2e7157bc6d826881f46f657f548614c065c',
       'packages/assets/src/i18n/enum-catalog.es.ts':
         '38ba88f88d7bb5af11eaeb3fcf7335860a1f439f5c06f8b2fc9683eb5056f15d',
       'packages/assets/src/i18n/enum-messages.ts':
@@ -399,7 +399,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/chat/dist/i18n/catalog.js',
     publicSha256:
-      'c5c53e16a220c5a3ec4b4910a29648776f106ba4cc6188a8449b22a82f17951d',
+      'a315e157bc19706a87f77b0684c57e9e26887ea86df353c74a1c690681e6a3f1',
     payloadSha256:
       '4a85e66efd1e61a35209efb8656487dee6ba634175e191b9303934152712d360',
     sourceFiles: {
@@ -408,7 +408,7 @@ export const stockCatalogProvenance = [
       'packages/chat/src/i18n/catalog.generated.ts':
         'fca7a8ada323ccbf2d5e5dca045afa9e7799c72c843faaaef390deb6702c98b7',
       'packages/chat/src/i18n/catalog.ts':
-        'f34ec5675c8a1487ba5a8771e098c38158c9baf122370d46bd68409589ec4426',
+        '90ea0062923da70d469d6b5629f9f083a83dd9e9800282b2b70ca70aacc70d97',
       'packages/chat/src/i18n/enum-catalog.es.ts':
         '31909f671de9730693d1ebadf9def7a7629723bd0d2a134df6453623b04b9577',
       'packages/chat/src/i18n/enum-messages.ts':
@@ -448,7 +448,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/comments/dist/i18n/catalog.js',
     publicSha256:
-      '4ac383030853843e771cdba16f3677b90fb6aa38b145600f910f4063cc41c159',
+      '0adc3b9ef956aa5ce7224127e1a6548f44f6984c08fda5e464481badf1482e4d',
     payloadSha256:
       '8f903211a6f007b951bf14e5a08e4d4a90aef57129ba1c82e4b2098665fed75f',
     sourceFiles: {
@@ -457,7 +457,7 @@ export const stockCatalogProvenance = [
       'packages/comments/src/i18n/catalog.generated.ts':
         '6c9555dcc9cff44cab4252ce259e38730951b4170851a6cd2665da35025b108f',
       'packages/comments/src/i18n/catalog.ts':
-        '1ddd04b295f73f2e6710c81ece23325b20f9dc20d35078c645f14d9e7d3b63bd',
+        '10f2afef7be2afa82ea83a925b802375cbad335fa26d7a0f5d7bba9101cf4740',
       'packages/comments/src/i18n/enum-catalog.es.ts':
         '5913315544371cba8e4d5c36b954da75fbec09ff94f5ec1d406aca8b5e4c1a92',
       'packages/comments/src/i18n/enum-messages.ts':
@@ -493,14 +493,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/commerce/dist/i18n/catalog.js',
     publicSha256:
-      'd6aca2dddfa4cecca18a1b48bbdabac6fd4387e954a14e484db0aab9c0f23865',
+      'feb9f571c36aa94faadcf1f99cbbe4e095fa37c469ba02d67f4aaccb5d389ac3',
     payloadSha256:
       '9bcbc79ff57cf5054af0112eff1087be6e9239a5da9565cf96cf2afeddc1aaa6',
     sourceFiles: {
       'packages/commerce/src/i18n/catalog.generated.ts':
         '9a63c3719f8fb31687aa808f0b7697aaa8f930275e27c581f2b096c6dd6ce3cf',
       'packages/commerce/src/i18n/catalog.ts':
-        'beee9cdb611a6dd695d24c434b7569789a063efb308cd94fc62c13e1ebde2359',
+        '551a23e4d84091cba574c680b8bef5394b1c5d4ea00c5654b78c3159c8bde6c7',
       'packages/commerce/src/i18n/component-messages.ts':
         'ff4cda03aa92869138988302091a28e61895a5bf89d13d5e8ae27e5f223be73b',
       'packages/commerce/src/i18n/display-messages.ts':
@@ -570,14 +570,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/content/dist/i18n/catalog.js',
     publicSha256:
-      '67c19a50ac5b4b8f875084251e09021b98010360b46ab61e360966954c4b61ec',
+      '53ca0cdc56f018a5501d510c388ed1ca01fb74b28b5cc0581fc0873603fccf55',
     payloadSha256:
       'ee496bddbc454278f61c4e35fcd7a2418ba47222b44861b4d69fee5acab8e9d4',
     sourceFiles: {
       'packages/content/src/i18n/catalog.generated.ts':
         'b610efbf6846440b5edaec33d7d3e2ba72317f1116676b10758be8dec298372c',
       'packages/content/src/i18n/catalog.ts':
-        '5d29edd2a22c60712d577786c5b86b3d6af8bf4d0f0aaa88432290a1ca17863c',
+        'ab23f4f3b13ca67ce7e588960840226823b927c3bf43fd5e929debf47eca6382',
       'packages/content/src/i18n/enum-catalog.es.ts':
         'b148b44d8ee3eff360703d080eb5857ea95e55132b7ab4d2c3258e060c542842',
       'packages/content/src/i18n/enum-messages.ts':
@@ -670,7 +670,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/events/dist/i18n/catalog.js',
     publicSha256:
-      '4c642d89ded1e098e301bb15ead1a9db288ab2c8bb3be170f6f2fc08c1309e17',
+      'c4ba7473ed2befa3cf9d61431c8579ce3f29e5d895975b4d434da25c625943ed',
     payloadSha256:
       'b89fd63188d733f81b795dca73c317b6e8c62342a407215b48195091ec365332',
     sourceFiles: {
@@ -679,7 +679,7 @@ export const stockCatalogProvenance = [
       'packages/events/src/i18n/catalog.generated.ts':
         'db3e6f83ee4e19aa3781128fe8c3d6041ea0180cc593dba9428e55e72cc57574',
       'packages/events/src/i18n/catalog.ts':
-        '0456febcf366c88b0cca5097b83dc9ee8cca9acc151df83d7009a902798ef2bf',
+        'c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12',
       'packages/events/src/i18n/enum-catalog.es.ts':
         '2e01c3a7921174938f6821b474215d93ce3b9b522012f9678aa60ed28927f333',
       'packages/events/src/i18n/enum-messages.ts':
@@ -725,14 +725,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/expenses/dist/i18n/catalog.js',
     publicSha256:
-      '2f53fdd569e0945d6bb4491b268c97a98d73bfd72a63f6296eb80c67713c6f26',
+      '609a1d4135691ba887de964c24cdb677e00b847aba1ce0bfae1640305817bb9e',
     payloadSha256:
       '7c320467a740e6a565df657676da7211c2661aa31f2ec02634eba82a0d5fef4c',
     sourceFiles: {
       'packages/expenses/src/i18n/catalog.generated.ts':
         'cd9e63eb8dc6d0abc0b428d58b60822bfe6607e304ae3b8bc32a2010f468049b',
       'packages/expenses/src/i18n/catalog.ts':
-        '6c5e173c241aec2a6af2262ef1233efbfb7db99548eac2e93359757789aedd4b',
+        '813a37039d5d46b08d0eba5ed4f2a4696e6087b01e93ac97835d0353bb4aae41',
       'packages/expenses/src/i18n/component-messages.ts':
         '4f356d6084fd0d62dec6fd10ec32f505bedc9471c978b369233d4fcc10bcd2d9',
       'packages/expenses/src/i18n/enum-catalog.es.ts':
@@ -776,12 +776,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/facts/dist/i18n/catalog.js',
     publicSha256:
-      '14c01fa981e5604248aff4f28f7d8eab32ed01e8fb4eb44a9ca2a58ad4509839',
+      '0c5d005f0c2d119373f527ee4b055f359a68125f25b9ae4cdf108d00ff6db183',
     payloadSha256:
       'da7f7f85353a855c2f26dde6b2ae506fef386abbc21c9f37864a74ea466d9a7b',
     sourceFiles: {
       'packages/facts/src/i18n/catalog.ts':
-        '06396811be3affd2832745b320e46b988d9413aebf53ed40343c6d368cb13602',
+        '92067ef69fa510d7254f515ed907b5e9cc7e71bdab2f804b916cf1b9b2c07ebd',
       'packages/facts/src/i18n/enum-catalog.es.ts':
         'ca9b80fd465dc8bd5e89c26516b30f84457ce9681a41baeb39448810c1098846',
       'packages/facts/src/i18n/enum-messages.ts':
@@ -840,14 +840,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/fields/dist/i18n/catalog.js',
     publicSha256:
-      'd3d6ac3b86a66f8e6a3142167b5a3607bdf67575577ccd103a2b9ca1882d932d',
+      '5b94c1648a8b9e6f184b244b4af1671db6e35f54ed866db235e0f1bcc1dcf9d3',
     payloadSha256:
       '64ed2a715a1b10518ff451b09f7c3c5bf6593fcf80c46ae12bfd2bc558d13bda',
     sourceFiles: {
       'packages/fields/src/i18n/catalog.generated.ts':
         'f0eb53e6e80d2355c26fc1745dfc91021f0e7aa9cd19cd9265a42614a4c12802',
       'packages/fields/src/i18n/catalog.ts':
-        'def9025f3048ba89125599d8586fcc8ee4169c5815d73bd5cc9d02f341c35a8d',
+        '4efab4b558ed8f7c4c568e9302e2b4dd2281c0ef361bca8024ca0c44f2a2aa07',
       'packages/fields/src/i18n/enum-catalog.es.ts':
         '6ddd0221d62b9c43ef7419cb6eee93fe745100a3f7ffbf7eb0ff3601d5527826',
       'packages/fields/src/i18n/enum-messages.ts':
@@ -940,7 +940,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/images/dist/i18n/catalog.js',
     publicSha256:
-      'c981ccf9477b5fff5f91da361ead43c57a40ed8156de178fc638c482863ae02a',
+      '607be117ea22920fc4a4725aa7d0df9c5460190f3eb1d4d9793c9cc70e57bcb2',
     payloadSha256:
       'ae68cb63c443dbae04eb3e6136f22db71f24337971746b076dd5718a1f33a808',
     sourceFiles: {
@@ -951,7 +951,7 @@ export const stockCatalogProvenance = [
       'packages/images/src/i18n/catalog.generated.ts':
         'd3cb5890b18829d3c4b5da3b67618e4cde575bc7d47402c5e44d51e1b6274cb6',
       'packages/images/src/i18n/catalog.ts':
-        '4446a4ddd29937c58fb8a132ee315f0fe9b8502bbd4f3eebc215fc32e17ea331',
+        '09803da20ffdeb877a6f38095f358a64c593a5d57d3b4ef68a51503182128a3e',
       'packages/images/src/i18n/enum-catalog.es.ts':
         'ff9a568c49bfec833eec456c3317c699aad3657343028c97655e332cc82dd3c9',
       'packages/images/src/i18n/enum-messages.ts':
@@ -997,7 +997,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/inference/dist/i18n/catalog.js',
     publicSha256:
-      'bd61edaa81a1459c81e9d8a95b4182c4364328b2933d53d7f29ff9f2984e46a1',
+      '5082efc859d95b218a0d208172f02638433ba03556dfccd04bdaf05772c7c81d',
     payloadSha256:
       '342c805746d9ced2fd56fefd86eff799b9f773c712ca3e1dad6a96c17071707a',
     sourceFiles: {
@@ -1006,7 +1006,7 @@ export const stockCatalogProvenance = [
       'packages/inference/src/i18n/catalog.generated.ts':
         '2d20c17eda979278420570de148c5889ac4c11541f6ba26b7acc2ee5a02f107f',
       'packages/inference/src/i18n/catalog.ts':
-        '3f8c17532d74a8501ba4a14f6ec4f1356f897b2333c4f3b64862d1ddad1900e6',
+        '9673b851387e6cd549fe014a7192d7cf274710df9555731d25398e8ad0ac6231',
       'packages/inference/src/i18n/package-catalog.es.ts':
         'f004c5820e8276983c1426711d647b3ee86f9fe3447a1f3e10153a4b15ca6f97',
       'packages/inference/src/i18n/package-messages.ts':
@@ -1055,14 +1055,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/inventory/dist/i18n/catalog.js',
     publicSha256:
-      'f51c0f36691f5eb827c488ec94c1251b3c7fb7f3376bf811b943a9e0563eeada',
+      '3d0c57396f0325f5bbfb9c134a569fa50c583ccc337a7292b428752b9a440a0d',
     payloadSha256:
       '010dcc93eb7fc88693ac8421e659c0cb345623eebb67c83dc2a85115e136deb9',
     sourceFiles: {
       'packages/inventory/src/i18n/catalog.generated.ts':
         'e01e1a877ae56780a9db64022141c49ee0c9c885a6142afb45e939f0d9aeeeca',
       'packages/inventory/src/i18n/catalog.ts':
-        '602ea36ebf7a3f71525e8c6ff3cff35eafd0a1913ca41039d366390ce42ab883',
+        'b8ae17d086ab55760ab14d18cb851a207cac8140300b9f3d10ff42213d8ba5b1',
       'packages/inventory/src/i18n/component-messages.ts':
         '7fbafe4999eca385c5b406daa60c1a91c41dbbca981748fc5dd11ea0d2f66432',
       'packages/inventory/src/i18n/enum-catalog.es.ts':
@@ -1244,14 +1244,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/marketing/dist/i18n/catalog.js',
     publicSha256:
-      '1ffc9398e43d4369930be556e69e42b86a7d72f5012274bddae6314541e05e53',
+      '6035d560ea3cd3b3fbb48f8d7609575886ef9d740218c2ad1021f2abb23d311d',
     payloadSha256:
       'bc81cc17d0b879e07b40932ee62c4756b0fb840b8cb5134cc0e1c0bf8c5d6e52',
     sourceFiles: {
       'packages/marketing/src/i18n/catalog.generated.ts':
         '818504ab4c6d79ce3f22c5d06c7dfbfcf1823123a3538b7222449a467680b408',
       'packages/marketing/src/i18n/catalog.ts':
-        '45f997b7da0824da8897968a8382525d0fcf89460a55fee83ce429cbcf453d50',
+        'b916a24196b4329ab054323adfca95467f7a5136b2d4182cb91b3612b5bf7160',
       'packages/marketing/src/i18n/component-messages.ts':
         'f3947c712e748218f3456f3eff74c08681ee704a0246f85fcd10c6a60971419f',
       'packages/marketing/src/i18n/field-catalog.es.ts':
@@ -1289,7 +1289,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/messages/dist/i18n/catalog.js',
     publicSha256:
-      '809f96d214f5f03d07766526d849e765566e6677f558e64ae8716748da9d9229',
+      'c96afcc339fece495c33510b2b36651d2d7b9d6766f854190971240cdb423047',
     payloadSha256:
       '5108871455e86baecc11ab99a702b61520bbcecc96c817d18c2bc61f8f2f2b21',
     sourceFiles: {
@@ -1298,7 +1298,7 @@ export const stockCatalogProvenance = [
       'packages/messages/src/i18n/catalog.generated.ts':
         'c1e72cd992fed31312e81653977aa657fede88b491fccd04cc2fcd8de5b79850',
       'packages/messages/src/i18n/catalog.ts':
-        '0236f055b30ecb05ee0ba3ede03ddccecf2312ff31e4f0227c54af8356897b47',
+        '9e4e8448f5eae2540438549e8a53a679febf11990dd8b113d79b4b1a0f801b50',
       'packages/messages/src/i18n/enum-catalog.es.ts':
         '80e14e4f26f3351effb02b766de52be6e2efc485859d06db74bf3675f216c048',
       'packages/messages/src/i18n/enum-messages.ts':
@@ -1350,7 +1350,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/personas/dist/i18n/catalog.js',
     publicSha256:
-      'b2b6f95813d69d7e8293d24479412bcfb80b41bd37587ba30dd14e16fad003e3',
+      '86056a0a7176cbf81c1f11a98ee9dfd891a203cad747420b60afaa0838218ce8',
     payloadSha256:
       '2499322a52cbac1a1863bb4738bddf562c91f42f3f6ff373d3307a293b344f5b',
     sourceFiles: {
@@ -1359,7 +1359,7 @@ export const stockCatalogProvenance = [
       'packages/personas/src/i18n/catalog.generated.ts':
         'c3adc144c0caa9ebbad6fbc1ae2f6bd0c5d317a8521c468e504486adeaa14951',
       'packages/personas/src/i18n/catalog.ts':
-        '2aa006e9c34153ea292b1a61fd5763e0b5ba3f5c1a2df7e4e71bf0524f908908',
+        '38490ebfed043c38f1297139ecea4200905bb0b6a5398215f85db3b246992570',
       'packages/personas/src/i18n/enum-catalog.es.ts':
         '6447af10aba4236454e874bb550a64c9c9dfc7bcd207d4c275c35a1b2617ebcd',
       'packages/personas/src/i18n/enum-messages.ts':
@@ -1426,12 +1426,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/playbooks/dist/i18n/catalog.js',
     publicSha256:
-      '530721fdf27c2dd4bed8f6da8339db1ee83267526529f75a91fe77ff5cdb3a11',
+      '20f967ea9073504e4c9468f141f7f6985bf64a126931eb913f486d176ab83e16',
     payloadSha256:
       'f54b2a9dedf655f972e27cd6f13e99b662449a0a762fab1cbb326b1781870826',
     sourceFiles: {
       'packages/playbooks/src/i18n/catalog.ts':
-        'f6251d0f83c5a243361bdc62694dc5807d8a26423af0dbd748a95ba48eb35c19',
+        '1708d967d4cc3c48c8c883a60169787efaa410fa88fb0050f14a782912020aaf',
       'packages/playbooks/src/i18n/model-catalog.es.ts':
         'fa395ad612875ee1af75b3b1e5985e5fa8d0dc7fd86e70dc159bfe085135f38e',
       'packages/playbooks/src/i18n/model-messages.ts':
@@ -1453,12 +1453,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/preferences/dist/i18n/catalog.js',
     publicSha256:
-      'c1bbc8aea0b077d24e0d6ff0529171cf82eae4523543fdc6b5adf42fc7a2fc67',
+      '25b9dba002cf5e44cc4414a64731f057bbcfd0567f1348f06c9823b50a46c4ba',
     payloadSha256:
       '80f10edf46d07d2a797b9aa6bf93c310c579d0723856446e649de13bfa170416',
     sourceFiles: {
       'packages/preferences/src/i18n/catalog.ts':
-        '5b5e27ca255cede4851f7a1384d3866390ad301fbe7f74a3cbd9e9a0a649f908',
+        '76cb37a5e884ceaec6fba6f7c9a9d2e1992f67e3c1978e870b4cb59751c62008',
       'packages/preferences/src/i18n/model-catalog.es.ts':
         'f72e2bb2e4d76e32db52c53e9b6b09e221263d15f01af562a0120080ac7c6199',
       'packages/preferences/src/i18n/model-messages.ts':
@@ -1476,14 +1476,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/products/dist/lib/i18n/catalog.js',
     publicSha256:
-      '5e4077b3c50571fa6ad854fcbc56b91742fe2c19edfc764ec281da7bcdd1a067',
+      'b713895fa60f15352cd12d525e73e8f7b0cac07606b3c8c4296e84bfbe9aad2f',
     payloadSha256:
       'e45dc128773ead85c9e3fafd81216e334bca36fd066133c75792674677da3cdd',
     sourceFiles: {
       'packages/products/src/i18n/catalog.generated.ts':
         '17b8466b08825277f737fb7a7ea6e47a5f6b71553b840e69df79206701bd20fa',
       'packages/products/src/i18n/catalog.ts':
-        'a571fb44fdae5571d290a701bd3ea4487ee636da96c96d330536cc9927081b2b',
+        '0949636f254887e89dc0c28938bba6694d4757a1dd754b09071eade8e11c704c',
       'packages/products/src/i18n/enum-catalog.es.ts':
         'c8da79bfddff05e9fb34d1cfb47bfcc04da448dc7fcc498f7149236f22ed0c26',
       'packages/products/src/i18n/enum-messages.ts':
@@ -1535,12 +1535,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/profiles/dist/i18n/catalog.js',
     publicSha256:
-      'c600098a24b3c40efedf5a0745eb28d03bbfe31ab27011fdc94a7e755c76076c',
+      '7572714f4a6dab59501e6e21cdb3bfb2c433774772f9c11f58121d46ebb69496',
     payloadSha256:
       '0c8bf47cfd298b08fac2b72dff5c68f2c001774df961d6c63f465a36fc1aba8c',
     sourceFiles: {
       'packages/profiles/src/i18n/catalog.ts':
-        'cbc7c1e0653599c871bb963581eb9e530b95d4ba881b10638f1a6adcfad442af',
+        '3925680454169ae0f3258d0240d9237ac10ee1de0e8e3a830becac3dc3b66af7',
       'packages/profiles/src/i18n/enum-catalog.es.ts':
         'd5b5ccbe560a690689b3166680e352b0170f528cc79458076b0770edab036005',
       'packages/profiles/src/i18n/enum-messages.ts':
@@ -1578,7 +1578,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/projects/dist/i18n/catalog.js',
     publicSha256:
-      'c89741e45773886045d04e65540c82fce501eae52f3fb25a1622b2196c7998fd',
+      'a4ec491551cc7cfb54c212aa179d3842dd1771f5064df75bbeed211fbd65375e',
     payloadSha256:
       '69e16df21a916d70708f660a51227898a305a273754939b5ffcb85e226480dcb',
     sourceFiles: {
@@ -1587,7 +1587,7 @@ export const stockCatalogProvenance = [
       'packages/projects/src/i18n/catalog.generated.ts':
         '856ec9b570fb19006418733b90093cfbd72d52b2bbd8909dbf1abb962eb6292c',
       'packages/projects/src/i18n/catalog.ts':
-        '827b146bd7a0db827976af3a280f2f8d5062b5c041ac8d3277ea46d13d6b1b75',
+        '3021326943fc1001773fbc59c1851da08f03ce027b4bcc6ae0f01d06f024af4a',
       'packages/projects/src/i18n/enum-catalog.es.ts':
         '5b42307b159998d016bc86356e510b30f70345e958d38467825fe89b2d92d6b4',
       'packages/projects/src/i18n/enum-messages.ts':
@@ -1662,12 +1662,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/properties/dist/i18n/catalog.js',
     publicSha256:
-      'f2d934094a665e4a8e21115e9dc65dc5a903e11f96267d69bd80f919a89c0644',
+      '4dfb3c300285918982aaec68c57283b8eac923bf7fa295d026a175ea25fc2ce8',
     payloadSha256:
       '015a79dec7403995a8b41e121f6c959c575fd8cf0567b711966b38353dd817a0',
     sourceFiles: {
       'packages/properties/src/i18n/catalog.ts':
-        '265f1c3819506fa1a345889169418fc8806ba308f1dd7c969b301ebb36847b4e',
+        'e88576d2338e856cd8f94077c8abfec474b3062ab7f6ef4a9fc0262a4c6ba8c6',
       'packages/properties/src/i18n/enum-catalog.es.ts':
         '9d30fd70613d363784f011fe1bfe3d90fbc946831b1798c32385c497b65c8c1d',
       'packages/properties/src/i18n/enum-messages.ts':
@@ -1705,7 +1705,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/reactions/dist/i18n/catalog.js',
     publicSha256:
-      '08ccf4a65ffce81b2bd4231f129abaf8c58e883a5f20e91894f0c612c1199f5e',
+      '4bc9ce91584941b8b7588700a035461f703b6838a701e05e7017347676f177c1',
     payloadSha256:
       '3214aca305fc85821d3d3ec96c48f6889b830cc7a9083cafc4239b5bf2d115e8',
     sourceFiles: {
@@ -1714,7 +1714,7 @@ export const stockCatalogProvenance = [
       'packages/reactions/src/i18n/catalog.generated.ts':
         '643bf81f280e5b8f7d2488ec371ab00cab2ffe264e4a5055fedccbc24b052fbe',
       'packages/reactions/src/i18n/catalog.ts':
-        'bb52e90faba08713c201ad6e2aafd97b845a7f22a9da4ed6e1033ca359e02a96',
+        '12aa766e0c4a0a69409c15f97046f9bef5b03e1d507fe974241856dd29727902',
       'packages/reactions/src/i18n/enum-catalog.es.ts':
         '2970f0bd520b48823fb8d588a57f232f8ada28953c45a9f44d008290aef84ce0',
       'packages/reactions/src/i18n/enum-messages.ts':
@@ -1789,14 +1789,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/sales/dist/i18n/catalog.js',
     publicSha256:
-      '0e0b9fe75a71f7c8fb26b7772087e83c74b325577efa48b7699aa889e2518380',
+      'cf56f18627f2b5e635c7cba634d9cf9af0a05ee9f21947beb74cc0d67f3dddf5',
     payloadSha256:
       '7cc3b335bea15c67db135e1f08b2d4649c354857deda04d598500b5d8df3889c',
     sourceFiles: {
       'packages/sales/src/i18n/catalog.generated.ts':
         'defa42f8a62aa5362c981d1e7281f257bd973a4ca63979e9be579dcb9f3cef43',
       'packages/sales/src/i18n/catalog.ts':
-        '6c5e173c241aec2a6af2262ef1233efbfb7db99548eac2e93359757789aedd4b',
+        '813a37039d5d46b08d0eba5ed4f2a4696e6087b01e93ac97835d0353bb4aae41',
       'packages/sales/src/i18n/component-messages.ts':
         '21d098ee81cf59e5142235f07fac2c16c47397c69f5524fa2f024b57c503e066',
       'packages/sales/src/i18n/enum-catalog.es.ts':
@@ -1838,12 +1838,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/secrets/dist/i18n/catalog.js',
     publicSha256:
-      '8f8f783539e58f12546cf5abaf93c023d95559d4e5117725b63b8123586ac394',
+      'cd65bb04ac618d1148ac95157c2dce8d2e3198e74198ba9a9ef1d936b3d08e3b',
     payloadSha256:
       '2e237f16f7179a1627751fdd6b5d6edf184a4fb49d590326b0810ba922b66a92',
     sourceFiles: {
       'packages/secrets/src/i18n/catalog.ts':
-        'f3c3977bafccb86d3b48cc6c2e2a61fc67df5ead0da9079772680ccabd0008b1',
+        '9df1bca0fd02a08524dbb202bec33556596e7e84b9d39aa974fcd89acf368488',
       'packages/secrets/src/i18n/enum-catalog.es.ts':
         '34100f5bdbb360a6d273c7ec491b9c3993db958940bff24db433ef95f0a5d5f3',
       'packages/secrets/src/i18n/enum-messages.ts':
@@ -1865,12 +1865,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/sites/dist/i18n/catalog.js',
     publicSha256:
-      '7487705e9dd5506dc9f2943420b8a5f9e3eece7e9b2cce4f50aaa92cfee6e3a3',
+      '2488444dd7553a383c75c21da28b65f7e134e2aa079fe01d76f098155cafdfe5',
     payloadSha256:
       'f03020a0ab6adc56f2cf30f00a84afb37bdffafe7b75c76535c225f3419b2553',
     sourceFiles: {
       'packages/sites/src/i18n/catalog.ts':
-        'f0d689d89ff12890e76e30878a7d90e4d753264c427e640f6dd5142f710f694e',
+        '44946da799d8d7e56519e7040220af9b83a5ac5776d224c363ed1c475553bdba',
       'packages/sites/src/i18n/enum-catalog.es.ts':
         '569a5b490d111be4b6095abc2cb27e5567869b4c1060138d7c734b42c83a2765',
       'packages/sites/src/i18n/enum-messages.ts':
@@ -1908,7 +1908,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/social/dist/i18n/catalog.js',
     publicSha256:
-      '0d503f394ab1244f6274f8c19a9efcc55e3ef2b8aa39a05296f09578cd903211',
+      '5c13c477723b2cfa66c8acc9a2015e193ce54a81ee4ca1656288123511b2e45d',
     payloadSha256:
       '4c2ab64c73afa2e5bfec0a4d2519f0ac556f1a585841b1408e0d035e53a1e03e',
     sourceFiles: {
@@ -1917,7 +1917,7 @@ export const stockCatalogProvenance = [
       'packages/social/src/i18n/catalog.generated.ts':
         'c0b62e3d1f9c2d0494a9b7ab820a9ed64dbe2edd2224853a3774bc292030bab2',
       'packages/social/src/i18n/catalog.ts':
-        '0456febcf366c88b0cca5097b83dc9ee8cca9acc151df83d7009a902798ef2bf',
+        'c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12',
       'packages/social/src/i18n/enum-catalog.es.ts':
         '67960a6a664de535d9f637a2e60d0f25bc84b735cd4c05092496ccff5209d266',
       'packages/social/src/i18n/enum-messages.ts':
@@ -1961,14 +1961,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/subscriptions/dist/i18n/catalog.js',
     publicSha256:
-      'd9d11e485ab7e829c3615e639dccbd6154b882e368792fae3ea878d772ad108d',
+      '42ecc50f18384a92d3d82bdbb44ab62700324cb7dd571de52c07366298031587',
     payloadSha256:
       '93beda7c494d2b8eb489c9dbc53badf1448d1e05f8fa9fd8a64a8bcfe32ea339',
     sourceFiles: {
       'packages/subscriptions/src/i18n/catalog.generated.ts':
         '07a527920971c70f9c04ece5a4c31e96a509f5cb632bf11cafef6da90348675b',
       'packages/subscriptions/src/i18n/catalog.ts':
-        '92a1d6379c9106ea5bf7bf05f8b06d8680a48c6e99667557a45d9535b3056844',
+        'f6b37fa180086fbb2945c63a7ce31b9e3380ddca72684b877974a4d883a4c0a4',
       'packages/subscriptions/src/i18n/component-messages.ts':
         '80fb8663c4a59aa3c7810f384585094361e9803dc4cb296b2b9ee94b74b9fd1b',
       'packages/subscriptions/src/i18n/enum-catalog.es.ts':
@@ -2008,7 +2008,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/support/dist/i18n/catalog.js',
     publicSha256:
-      'cfd307c2049be992d55452da5dc333b10a91748e306ebac8a4e5cefb494dd6d1',
+      'e91d23addfe9a7efdea039699a4d5858103d9284376b58b5e20783502cc2505b',
     payloadSha256:
       '9f945fab81e647f294025135114fe994a7cb5831aec0b9fdd909f167ade628d9',
     sourceFiles: {
@@ -2017,7 +2017,7 @@ export const stockCatalogProvenance = [
       'packages/support/src/i18n/catalog.generated.ts':
         '41119d850473467546c5d74f88bb31447fb55fce5921b9893c1cf46157517feb',
       'packages/support/src/i18n/catalog.ts':
-        '37e79e808a3bef62b0362760e3977d03f9f4ce7dca7a27b12a9c51195c286502',
+        '6b8f062cb499fc45d09631ef8c3343a2c863fa7470ab2c500794ba883706e9a4',
       'packages/support/src/i18n/enum-catalog.es.ts':
         'e394aefab61d653263d31c9f5e13877c0acad8a70e8a409c218318807d6fb969',
       'packages/support/src/i18n/enum-messages.ts':
@@ -2164,14 +2164,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/timesheets/dist/i18n/catalog.js',
     publicSha256:
-      'cd3bab5e979f5934842579f2544f29852fa4912112ba03a5f15a7c593863ad42',
+      'b5f0e97d2f5afb47625c3b052b94348db127b00429889c76b0395bce5f30770c',
     payloadSha256:
       'a85adabf8a947f48197c547b033d47235b7d88347f3acaecef8da603dd0086e4',
     sourceFiles: {
       'packages/timesheets/src/i18n/catalog.generated.ts':
         'a36f4ef573fa444c48c3a845328333d1f1d78432f39f5adbeb5197bf5e6f64ba',
       'packages/timesheets/src/i18n/catalog.ts':
-        'f3f0084a42f92399cfd2e636f505713958c2f509e252ae03060c30114262ae2b',
+        'e4b85a2f27ea70160c8a0d54fee707d8b2b4701e7d694b06c7333a72d4795de0',
       'packages/timesheets/src/i18n/component-messages.ts':
         '13660644b7cc0d04058ec662eb08c1ec7b1794ff22c2fe0a1890db1ccec6e3f2',
       'packages/timesheets/src/i18n/enum-catalog.es.ts':
@@ -2264,14 +2264,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/users/dist/i18n/catalog.js',
     publicSha256:
-      '5608a9289e32b8c0dc8b16b69363f747bf3050db2af3f54c7b2daeae1a41f127',
+      'f6b467bbe2e748332e43a28627af7ab65689f81bd0fb012ee062065c7e3b3e4d',
     payloadSha256:
       '8c816b63b12067b43e3b9aeecd992670557d675aef8821e12e389babacbed6fc',
     sourceFiles: {
       'packages/users/src/i18n/catalog.generated.ts':
         '91b18f73174871d38da029ee07a2e8af7e594174fa8c0c0bf7228483156a8f39',
       'packages/users/src/i18n/catalog.ts':
-        '1e5b19743c0c401bd414bf03b3203ad3f689359e7a76af432b9dbdd0981e2bcc',
+        '80b72f3d68b5527098e4e714001b009233add702ac0c8118b455a21d56d3fcfa',
       'packages/users/src/i18n/enum-catalog.es.ts':
         '1da14871888a613e3755cd4c782ea5083a333a53656173c3e980348688ca434a',
       'packages/users/src/i18n/enum-messages.ts':
@@ -2321,7 +2321,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/video/dist/i18n/catalog.js',
     publicSha256:
-      '3ffa6743cdff1491b487e2d45152e65aad61f1b53cbb6f7cf102364a96e3a3b1',
+      '400899e661a8a544a3181f0455cf93516131b11f7c626078b07cb09e4b5eb969',
     payloadSha256:
       '65ac231c5de4589b531a4e70288b5b1e7631563cd39637e45ae9e9d6ca06fa03',
     sourceFiles: {
@@ -2330,7 +2330,7 @@ export const stockCatalogProvenance = [
       'packages/video/src/i18n/catalog.generated.ts':
         'b041bb1d7c64602e5608127440a7aec1e4dfc1b7c6b6c4ccdc473853c0b685d9',
       'packages/video/src/i18n/catalog.ts':
-        '4375480321ad1590b3be9c4a0f0bdf29a3c6eb0e0aab3a7a0e25790cdedd4faf',
+        'cdd319361c30ece0ae5a0dd9688e933823ce1230e77985de6b5d84118876a3bf',
       'packages/video/src/i18n/enum-catalog.es.ts':
         '675a8ffe8c0ee3fe89e87d8af63ba0e841bf2f047dd66f1d960e759012663b70',
       'packages/video/src/i18n/enum-messages.ts':
@@ -2409,7 +2409,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/webhooks/dist/i18n/catalog.js',
     publicSha256:
-      '24460c07bdfa3422014565dfddff4360bfd82bb6a6ce5596faa8119f1529dcd9',
+      '0e695ebaceb9ad14b2516d5e02ffbcf8ea78482216f6c2cfdb33107b966edb08',
     payloadSha256:
       '6456cf7ff90b86438372becf49d51ce6691785774da898b4fefcd6440b44e284',
     sourceFiles: {
@@ -2418,7 +2418,7 @@ export const stockCatalogProvenance = [
       'packages/webhooks/src/i18n/catalog.generated.ts':
         '47c00e325a16a7ba00251ce4ec77467b218899f9d3c4d01b9569f7cbf1ca7ae0',
       'packages/webhooks/src/i18n/catalog.ts':
-        '84835267e636d5363010688bb2713bd0be89dd6fee8a082b0612166c5336d94c',
+        'c37ac28718339e8463b773c39fb66f2cf72c042a8fb6ac69b01457b8300c5850',
       'packages/webhooks/src/i18n/package-catalog.es.ts':
         '166f40b561b867c2e987a2883b1d719e3477d11676521004490e0bd24acb7f68',
       'packages/webhooks/src/i18n/package-messages.ts':
