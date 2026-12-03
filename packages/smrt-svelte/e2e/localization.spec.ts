@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+// This spec also runs through the shared built-preview CI configuration.
+test.use({ viewport: { width: 320, height: 800 } });
+
 test('Spanish expansion, live switching and RTL preserve usable controls at phone width', async ({
   page,
 }) => {
