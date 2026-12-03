@@ -172,17 +172,23 @@ let isHydrated = $state(false);
 const shellState = createShellState({
   config: {
     top: {
+      label: 'Workbench',
+      labelKey: ShellM['workbench.workbench_host.workbench'],
       initial: 'collapsed',
       collapsedSize: '3.25rem',
       expandedSize: '13rem',
     },
     left: {
+      label: 'Packages',
+      labelKey: ShellM['workbench.workbench_host.packages'],
       initial: 'expanded',
       collapsedSize: '4rem',
       expandedSize: '22rem',
     },
     right: false,
     bottom: {
+      label: 'System',
+      labelKey: ShellM['workbench.workbench_host.system'],
       initial: 'collapsed',
       collapsedSize: '3.25rem',
       expandedSize: '14rem',
@@ -1404,7 +1410,7 @@ function metadataText(value: {
               {#each selectedPackage.examples as example}
                 <article>
                   <header>
-                    <h3>{example.titleKey?shellT(example.titleKey,Object.fromEntries(Object.entries(example.titleVariables??{}).map(([key,value])=>[key,typeof value==='number'?new Intl.NumberFormat(shellI18n.locale).format(value):value]))):example.title}</h3>
+                    <h3>{example.title}</h3>
                     {#if example.code}
                       <button type="button" onclick={() => copyValue(example.code || '')}>
                         {copiedValue === (example.code || '') ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
