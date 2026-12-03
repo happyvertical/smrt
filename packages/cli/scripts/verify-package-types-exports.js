@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -723,7 +724,7 @@ try {
       fail(`Supplied tarball does not exist: ${tarballPath}`);
     }
   } else {
-    const packOutput = run(
+    run(
       'npm',
       ['pack', '--json', '--ignore-scripts', '--pack-destination', tempDir],
       {
@@ -735,12 +736,12 @@ try {
         },
       },
     );
-    const packResult = JSON.parse(packOutput);
-    const tarballName = packResult[0]?.filename;
+    const archives = readdirSync(tempDir).filter((name) => /\.tgz$/.test(name));
+    const tarballName = archives.length === 1 ? archives[0] : undefined;
 
     if (!tarballName) {
       fail(
-        `npm pack did not return a tarball filename for ${packageJson.name}`,
+        `npm pack must write exactly one archive for ${packageJson.name}; found ${archives.length}`,
       );
     }
     tarballPath = join(tempDir, tarballName);
