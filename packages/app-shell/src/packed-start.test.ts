@@ -178,7 +178,10 @@ it('starts from the tarball, answers /api/_runtime/health, drains on SIGTERM and
   expect(s.log()).toContain('[shutdown] SIGTERM: draining');
 });
 
-it('with GLITCHTIP_DSN set reports an uncaught exception, flushes, and exits 1, with no app code (#5912)', async () => {
+it.each([
+  ['an uncaught exception', "throw new Error('packed crash');"],
+  ['an unhandled rejection', "Promise.reject(new Error('packed crash'));"],
+])('with GLITCHTIP_DSN set reports %s, flushes, and exits 1, with no app code (#5912)', async (_name, crash) => {
   // A local receiver stands in for the errors backend: nothing leaves the host.
   const received: string[] = [];
   const receiver = createHttpServer((req, res) => {
@@ -194,12 +197,13 @@ it('with GLITCHTIP_DSN set reports an uncaught exception, flushes, and exits 1, 
   const { port: sinkPort } = receiver.address() as { port: number };
   // Preload: throws from a timer once the test drops a trigger file.
   const trigger = join(work, 'crash-now');
+  rmSync(trigger, { force: true });
   const preload = join(work, 'crash-preload.mjs');
   writeFileSync(
     preload,
-    `import { existsSync } from 'node:fs';
+    `import { existsSync } from 'node:fs';\nlet crashed = false;
 setInterval(() => {
-  if (existsSync(${JSON.stringify(trigger)})) throw new Error('packed crash');
+  if (!crashed && existsSync(${JSON.stringify(trigger)})) { crashed = true; ${crash} }
 }, 100);
 `,
   );

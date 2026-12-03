@@ -68,6 +68,10 @@ export async function installErrorReporting(
     return initServerErrorReporting({
       sdk,
       env,
+      // The SDK's own crash handlers would own the exit: an unhandled
+      // rejection would only warn (not Node's default), and `./embed` hosts
+      // own their exit. `./start` installs the kit's crash flush instead.
+      excludeIntegrations: ['OnUncaughtException', 'OnUnhandledRejection'],
       ...(options.release ? { release: options.release } : {}),
     });
   } catch (error) {

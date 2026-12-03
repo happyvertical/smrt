@@ -12,6 +12,12 @@ export const SERVER_DSN_VARIABLE = 'GLITCHTIP_DSN';
 export interface ServerErrorReportingOptions extends ErrorReportingOptions {
   /** Defaults to the process environment. */
   env?: ProductEnv;
+  /**
+   * Names of SDK default integrations to leave out (for example the SDK's own
+   * `OnUncaughtException` and `OnUnhandledRejection`, when the host owns the
+   * crash path).
+   */
+  excludeIntegrations?: readonly string[];
 }
 
 export interface ErrorReporter {
@@ -76,6 +82,7 @@ export function initServerErrorReporting(
   if (existing) return existing;
 
   const { sdk } = options;
+  const excluded = new Set(options.excludeIntegrations ?? []);
   sdk.init({
     dsn,
     environment: options.environment ?? 'production',
@@ -86,11 +93,13 @@ export function initServerErrorReporting(
     beforeBreadcrumb: dropBreadcrumb,
     // Request bodies can contain credentials and visitor-authored content.
     integrations: (defaults: Array<{ name: string }>) =>
-      defaults.map((integration) =>
-        integration.name === 'Http' && sdk.httpIntegration
-          ? sdk.httpIntegration({ maxIncomingRequestBodySize: 'none' })
-          : integration,
-      ),
+      defaults
+        .filter((integration) => !excluded.has(integration.name))
+        .map((integration) =>
+          integration.name === 'Http' && sdk.httpIntegration
+            ? sdk.httpIntegration({ maxIncomingRequestBodySize: 'none' })
+            : integration,
+        ),
     ...(options.transport ? { transport: options.transport } : {}),
   });
 
@@ -106,7 +115,11 @@ export function initServerErrorReporting(
   return reporter;
 }
 
-/** Bounded by an outer timer too, so a stuck SDK cannot hold an exit. */
+/**
+ * Bounded by an outer timer too, so a stuck SDK cannot hold an exit. The timer
+ * stays referenced: on the crash path it keeps the loop alive until the
+ * deadline, so the exit is always `exit(1)`, never Node's natural exit 0.
+ */
 async function boundedFlush(
   sdk: ErrorReportingSdk,
   timeoutMs: number,
@@ -115,7 +128,6 @@ async function boundedFlush(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<boolean>((resolve) => {
     timer = setTimeout(() => resolve(false), timeoutMs);
-    timer.unref?.();
   });
   try {
     const sent = Promise.resolve(sdk.flush(timeoutMs)).then(

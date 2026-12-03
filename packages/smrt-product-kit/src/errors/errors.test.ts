@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -359,6 +361,25 @@ describe('process-wide initialisation guard', () => {
   });
 });
 
+describe('excludeIntegrations', () => {
+  it('drops the named SDK default integrations', () => {
+    const sdk = { init: vi.fn(), captureException: vi.fn() };
+    initServerErrorReporting({
+      sdk,
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+      excludeIntegrations: ['OnUncaughtException', 'OnUnhandledRejection'],
+    });
+    const defaults = [
+      { name: 'OnUncaughtException' },
+      { name: 'OnUnhandledRejection' },
+      { name: 'Other' },
+    ];
+    expect(sdk.init.mock.calls[0][0].integrations(defaults)).toEqual([
+      { name: 'Other' },
+    ]);
+  });
+});
+
 describe('flush', () => {
   it('is a resolved no-op when disabled', async () => {
     const reporter = initServerErrorReporting({
@@ -492,5 +513,28 @@ describe('installFatalErrorFlush', () => {
     const off = installFatalErrorFlush(reporter, { process: proc as never });
     off();
     expect(proc.listeners).toHaveLength(0);
+  });
+});
+
+describe('crash exit code with a stuck flush (real process)', () => {
+  it('exits 1 at the deadline even when nothing else holds the event loop', () => {
+    const server = fileURLToPath(new URL('./server.ts', import.meta.url));
+    const script = `
+      import { initServerErrorReporting, installFatalErrorFlush } from ${JSON.stringify(server)};
+      const reporter = initServerErrorReporting({
+        env: { GLITCHTIP_DSN: 'https://fakekey@glitchtip.invalid/1' },
+        sdk: { init() {}, captureException() {}, flush: () => new Promise(() => {}) },
+      });
+      installFatalErrorFlush(reporter, { flushTimeoutMs: 300, log: () => {} });
+      throw new Error('crash');
+    `;
+    const started = Date.now();
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', '--input-type=module', '-e', script],
+      { encoding: 'utf8', timeout: 20_000 },
+    );
+    expect(result.status, result.stderr).toBe(1);
+    expect(Date.now() - started).toBeLessThan(15_000);
   });
 });

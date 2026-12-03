@@ -43,6 +43,20 @@ describe('installErrorReporting', () => {
     });
   });
 
+  it('leaves the SDK crash handlers out so the host owns the exit', async () => {
+    const sdk = fakeSdk();
+    await installErrorReporting({
+      env: { GLITCHTIP_DSN: DSN },
+      loadSdk: async () => sdk,
+    });
+    const kept = sdk.init.mock.calls[0][0].integrations([
+      { name: 'OnUncaughtException' },
+      { name: 'OnUnhandledRejection' },
+      { name: 'Http' },
+    ]);
+    expect(kept.map((i: { name: string }) => i.name)).toEqual(['Http']);
+  });
+
   it('does not initialise twice, whichever side went first', async () => {
     const env = { GLITCHTIP_DSN: DSN };
     const shellSdk = fakeSdk();

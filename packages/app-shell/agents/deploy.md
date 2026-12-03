@@ -63,7 +63,7 @@ imported.
   starts.
 - **No double init**: the kit initialises once per process, so an app that calls
   `initServerErrorReporting` itself (before or after) shares the first reporter.
-- **Crash**: `./start` (which owns the exit) installs `installFatalErrorFlush`:
+- **Crash**: the SDK's own `OnUncaughtException` / `OnUnhandledRejection` integrations are left out (an SDK rejection handler only warns, and `./embed` hosts own their exit). `./start` (which owns the exit) installs `installFatalErrorFlush`:
   uncaught exception, report, flush at most 2 s, exit 1. `./embed` installs
   nothing; the host owns its exit and may use the kit's `flush`.
 - **Opt out**: leave `GLITCHTIP_DSN` unset (or blank), or do not install

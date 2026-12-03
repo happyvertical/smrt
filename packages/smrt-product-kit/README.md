@@ -92,8 +92,9 @@ You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
 `reporter.flush(timeoutMs = 2000)` sends queued reports, bounded, never rejects.
 `installFatalErrorFlush(reporter)` answers an uncaught exception by reporting
 it, flushing for at most 2 s, then exiting 1 like Node; call it only where you
-own the process exit. With another `uncaughtException` listener present it
-reports and flushes but leaves the exit to that listener.
+own the process exit; it exits 1 even when the SDK's own crash handler is
+present. `excludeIntegrations: ['OnUncaughtException', 'OnUnhandledRejection']`
+leaves the SDK's crash handlers out when the host owns the crash path.
 
 For Kit 3, declare the optional variables once in `src/env.ts`. The public
 flag is explicit; the private DSN and server analytics variables stay server-only.
