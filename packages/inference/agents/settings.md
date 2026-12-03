@@ -105,3 +105,37 @@ Consumer guide: [docs/content/inference-settings.md](../../../docs/content/infer
   `appEditable` and `onSaveTranscripts` are both passed; the Usage tab
   links counts through the host's `transcriptHref` and renders no
   transcript content (#4781).
+- **Recorded history/compare** (#5055): `history()` and `compare()` wrap core's
+  scoped historical readers; no prompt execution. Controller reads require
+  `inference.customize`, derive tenant scope from the host session and refuse
+  scope fields in JSON. The Usage tab's `onHistory`/`onCompare` callbacks load
+  the closed HTTP/MCP request contract; history can fill two hash selectors.
+  Comparison references pass exact `callId` plus prompt/window through the
+  existing `transcriptHref` callback. Built-in hosts expose matching HTTP/MCP
+  reads and an audited, same-tenant transcript destination.
+
+The recorded history component registers its complete interface messages in
+`src/svelte/history.messages.ts` and reads the host i18n snapshot. Its English
+defaults are included in the pure `./i18n/catalog` inventory; regenerate with
+`node scripts/generate-message-catalogs.mjs inference` after copy changes.
+
+
+### Recorded-history presentation
+
+The package's `inference.prompt_history.*` defaults are part of its pure English
+and Spanish catalogs, so SSR and later locale changes use the same owning keys.
+Historical read failures retain failure state and render the current scoped
+`load_error` caption; locale changes never re-run a request or clear its inputs.
+
+Stock hosts may pass `historyCostBasisCaption` to `InferenceSettingsPanel`
+(`costBasisCaption` on `InferencePromptHistory`) using the public registry key
+`inference.prompt_history.recorded_cost_basis`. This is an explicit view-only
+caption for the recorded-rate explanation. The canonical comparison's
+`costBasis`, selectors, metrics, transcript labels, and request payload stay
+unchanged. Without the opt-in, a caller's cost-basis text remains literal,
+even if it equals a stock English caption. Never infer provenance by comparing
+text or translate arbitrary model names, hashes, prompt keys, or user labels.
+
+The controller session retains both request-local `translate` and the `userId`
+required by audited history reads. These UI captions do not grant
+`inference.customize`, bypass actor/tenant checks, or alter HTTP/MCP schemas.

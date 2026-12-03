@@ -261,6 +261,8 @@ export interface InferenceTranscriptSettingsChange {
  * `listAiTranscripts()` filters a bucket can name, plus the report window.
  */
 export interface InferenceTranscriptLinkFilters {
+  /** Exact recorded call, used for model/tier comparisons too. */
+  callId?: string;
   promptKey?: string;
   templateHash?: string;
   /** An evaluation label (`listAiTranscripts({ label })`). */
@@ -413,4 +415,72 @@ export function transcriptLinkFilters(
 /** Usage columns to render: only the dimensions the report was grouped by. */
 export function usageColumns(view: InferenceUsageView): string[] {
   return view.by.filter((dimension) => dimension.length > 0);
+}
+
+/** Browser shapes for recorded history; no server imports or prompt execution. */
+export type InferenceCompareSelector =
+  | { templateHash: string }
+  | { model: string }
+  | { tier: string };
+export interface InferenceHistoryRequestView {
+  promptKey: string;
+  since?: string;
+  until?: string;
+}
+export interface InferenceCompareRequestView
+  extends InferenceHistoryRequestView {
+  a: InferenceCompareSelector;
+  b: InferenceCompareSelector;
+}
+export interface InferenceHistoryView {
+  promptKey: string;
+  hashes: Array<{
+    templateHash: string | null;
+    calls: number;
+    blocked: number;
+    layers: string[];
+    models: string[];
+    firstSeen: Date | string;
+    lastSeen: Date | string;
+  }>;
+}
+export interface InferenceCompareSideView {
+  selector: InferenceCompareSelector;
+  calls: number;
+  blocked: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCost: number;
+  uncostedCalls: number;
+  meanCost: number | null;
+  latencyMs: {
+    p50: number | null;
+    p90: number | null;
+    p95: number | null;
+    p99: number | null;
+  };
+  fallbackRate: number | null;
+  degradedRate: number | null;
+  meanScore: number | null;
+  evaluations: Record<string, number>;
+  transcriptCount: number;
+  transcripts: Array<{
+    id: string;
+    callId: string;
+    labels: string[];
+    worstScore: number | null;
+  }>;
+}
+export interface InferenceComparisonView {
+  promptKey: string;
+  since: Date | string | null;
+  until: Date | string | null;
+  costBasis: string;
+  a: InferenceCompareSideView;
+  b: InferenceCompareSideView;
+  rows: number;
+  unmatched: number;
+  inBoth: number;
+  excluded: { externalAgent: number };
 }

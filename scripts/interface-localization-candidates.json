@@ -30,6 +30,24 @@
       "newRows": 1,
       "proof": "/tmp/smrt-5813-train/a1-integration-execution/discovery-metadata-scope.json",
       "sourceFloor": "OPEN final independent review; legacy reviewed-file counter is semantic-ledger row count, not a paid source floor"
+    },
+    "mainDd8FrozenSnapshot": {
+      "featureHead": "4254c04ae4d1ee195134b3c1ad45d156b15857ef",
+      "incomingMain": "dd8d805ff893ceccf4bb8ffafe292568687f20ef",
+      "existingRowsRebound": 40,
+      "newRows": 11,
+      "baselineSourcesUnchanged": 8547,
+      "actualRawLocalDiscovery": "5475included/97excluded; sevenold0.74.7ignoredprivatepairs failidentityagainst0.75.0, rawredpreserved",
+      "privateResidueProof": "/tmp/smrt-5813-train/private-manifest-residue-audit/report.json",
+      "cleanCensus": "OPEN pendingunchangedcollectoroncleanimmutableclusterclone; no localwholeinterfacegreenclaimed",
+      "sourceFloor": "OPEN independentreview; provisionalmetadataauthorfacts only",
+      "rtlLayoutSourceBinding": {
+        "path": "packages/inference/src/svelte/components/InferencePromptHistory.svelte",
+        "sha256": "8bfde4c740956e236fb25688005a01ec44610fa1b059fcc7d1979ebc317b5ddd",
+        "proof": "/tmp/smrt-5813-train/main-inference-rtl-repair/freeze-receipt.json",
+        "rowCountsUnchanged": 3543,
+        "cleanCensus": "OPEN remoteimmutablecensuspending"
+      }
     }
   },
   "baselineSources": [
@@ -10424,6 +10442,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/app-shell/src/lib/server/error-reporting.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/app-shell/src/lib/server/events.ts",
       "package": "app-shell",
       "sourceTags": [
@@ -11337,6 +11362,27 @@
       ],
       "baseSourceSha256": "ed21c1faaf38ab9d86be13cc9c0052d7643f75d8f6b5546270e212331c4ccd4c",
       "owner": "shell"
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/inference/compare/+server.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/inference/history/+server.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/inference/transcripts/+server.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
     },
     {
       "path": "packages/app-shell/src/routes/api/shell/access/+server.ts",
@@ -19791,6 +19837,13 @@
       ]
     },
     {
+      "path": "packages/inference/src/settings/history.ts",
+      "owner": "inference",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
+    },
+    {
       "path": "packages/inference/src/settings/host.ts",
       "owner": "inference",
       "sourceTags": [
@@ -19885,6 +19938,13 @@
       "owner": "inference"
     },
     {
+      "path": "packages/inference/src/svelte/components/InferencePromptHistory.svelte",
+      "owner": "inference",
+      "sourceTags": [
+        "svelte-script"
+      ]
+    },
+    {
       "path": "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte",
       "package": "inference",
       "sourceTags": [
@@ -19946,6 +20006,13 @@
       "owner": "inference",
       "sourceTags": [
         "current-interface-path"
+      ]
+    },
+    {
+      "path": "packages/inference/src/svelte/history.messages.ts",
+      "owner": "inference",
+      "sourceTags": [
+        "ts-helper"
       ]
     },
     {
@@ -30520,6 +30587,14 @@
       "owner": "shared"
     },
     {
+      "path": "packages/smrt-svelte/src/components/import-export/failure.ts",
+      "package": "smrt-svelte",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/smrt-svelte/src/components/import-export/fields.ts",
       "package": "smrt-svelte",
       "sourceTags": [
@@ -36015,6 +36090,34 @@
       ]
     },
     {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/compare/+server.ts",
+      "owner": "template-sveltekit",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/history/+server.ts",
+      "owner": "template-sveltekit",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/mcp/+server.ts",
+      "owner": "template-sveltekit",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/transcripts/+server.ts",
+      "owner": "template-sveltekit",
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ]
+    },
+    {
       "path": "packages/template-sveltekit/template/src/routes/api/languages/mcp/+server.ts",
       "owner": "integration-actual-base",
       "sourceTags": [
@@ -37966,14 +38069,6 @@
       "sourceTags": [
         "private-test-fixture",
         "owning-lexical-regression"
-      ]
-    },
-    {
-      "path": "packages/smrt-svelte/src/components/import-export/failure.ts",
-      "package": "smrt-svelte",
-      "owner": "shared",
-      "sourceTags": [
-        "ts-helper"
       ]
     }
   ]

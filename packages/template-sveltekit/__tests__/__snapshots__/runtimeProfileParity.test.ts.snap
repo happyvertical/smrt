@@ -1273,6 +1273,34 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
       "methods": [
         "POST"
       ],
+      "route": "inference/compare"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
+      "route": "inference/history"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
+      "route": "inference/mcp"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "GET"
+      ],
+      "route": "inference/transcripts"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
       "route": "languages/mcp"
     },
     {

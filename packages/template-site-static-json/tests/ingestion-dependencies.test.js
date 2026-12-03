@@ -5,6 +5,29 @@ import { test } from 'node:test';
 import config from '../template.config.js';
 const template = new URL('../template/', import.meta.url);
 
+test('reader composes release-aligned SMRT packages with the supported SvelteKit 3 toolchain', async () => {
+  const packages = {
+    '@happyvertical/smrt-core': 'core',
+    '@happyvertical/smrt-config': 'config',
+    '@happyvertical/smrt-ui': 'smrt-ui',
+    '@happyvertical/smrt-content': 'content',
+    '@happyvertical/smrt-events': 'events',
+    '@happyvertical/smrt-places': 'places',
+    '@happyvertical/smrt-profiles': 'profiles',
+  };
+  assert.deepEqual(Object.keys(config.dependencies).sort(), Object.keys(packages).sort());
+  for (const [name, directory] of Object.entries(packages)) {
+    const manifest = JSON.parse(await readFile(new URL(`../../${directory}/package.json`, import.meta.url), 'utf8'));
+    assert.equal(config.dependencies[name], `^${manifest.version}`, name);
+  }
+  for (const [name, supportedMajor] of Object.entries({
+    '@sveltejs/kit': 3, '@sveltejs/vite-plugin-svelte': 7, svelte: 5, vite: 8,
+  })) {
+    const major = config.devDependencies[name]?.match(/^\^(\d+)\./)?.[1];
+    assert.equal(Number(major), supportedMajor, name);
+  }
+});
+
 test('JSON reader scaffold does not require optional ingestion SDKs', async () => {
   for (const name of ['@happyvertical/caelus', '@happyvertical/praeco']) {
     assert.equal(config.dependencies[name], undefined);

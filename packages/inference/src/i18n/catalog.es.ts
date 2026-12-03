@@ -1,6 +1,251 @@
 import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Authored Spanish interface messages; host and user text is never translated. */
 export const spanishMessages: readonly ApplicationMessage[] = [
+  {
+    key: 'inference.prompt_history.blocked',
+    locale: 'es',
+    template: 'Bloqueadas',
+  },
+  { key: 'inference.prompt_history.calls', locale: 'es', template: 'Llamadas' },
+  {
+    key: 'inference.prompt_history.compare',
+    locale: 'es',
+    template: 'Comparar',
+  },
+  {
+    key: 'inference.prompt_history.comparison_summary',
+    locale: 'es',
+    template:
+      'Base de coste: {costBasis}. Filas: {rows}; sin correspondencia: {unmatched}; en ambos lados: {inBoth}; filas de agentes externos excluidas: {externalAgent}.',
+  },
+  {
+    key: 'inference.prompt_history.comparison_title',
+    locale: 'es',
+    template: 'Comparación: {promptKey}',
+  },
+  {
+    key: 'inference.prompt_history.empty_history',
+    locale: 'es',
+    template:
+      'No hay plantillas registradas para esta instrucción y este periodo.',
+  },
+  {
+    key: 'inference.prompt_history.empty_transcripts',
+    locale: 'es',
+    template: 'No hay transcripciones almacenadas para este lado.',
+  },
+  {
+    key: 'inference.prompt_history.first_seen',
+    locale: 'es',
+    template: 'Primera aparición',
+  },
+  {
+    key: 'inference.prompt_history.hash',
+    locale: 'es',
+    template: 'Hash de plantilla',
+  },
+  {
+    key: 'inference.prompt_history.heading',
+    locale: 'es',
+    template: 'Historial y comparación de instrucciones',
+  },
+  {
+    key: 'inference.prompt_history.history_title',
+    locale: 'es',
+    template: 'Historial de plantillas: {promptKey}',
+  },
+  {
+    key: 'inference.prompt_history.intro',
+    locale: 'es',
+    template:
+      'Explora el uso registrado. Estas vistas nunca ejecutan instrucciones.',
+  },
+  {
+    key: 'inference.prompt_history.last_seen',
+    locale: 'es',
+    template: 'Última aparición',
+  },
+  { key: 'inference.prompt_history.layers', locale: 'es', template: 'Capas' },
+  {
+    key: 'inference.prompt_history.load_error',
+    locale: 'es',
+    template:
+      'No se pudo cargar el historial de instrucciones registradas. Inténtalo de nuevo.',
+  },
+  {
+    key: 'inference.prompt_history.load_history',
+    locale: 'es',
+    template: 'Cargar historial de plantillas',
+  },
+  {
+    key: 'inference.prompt_history.loading',
+    locale: 'es',
+    template: 'Cargando el uso registrado…',
+  },
+  { key: 'inference.prompt_history.metric', locale: 'es', template: 'Métrica' },
+  {
+    key: 'inference.prompt_history.metric_blocked',
+    locale: 'es',
+    template: 'Bloqueadas',
+  },
+  {
+    key: 'inference.prompt_history.metric_calls',
+    locale: 'es',
+    template: 'Llamadas',
+  },
+  {
+    key: 'inference.prompt_history.metric_completionTokens',
+    locale: 'es',
+    template: 'Tokens de respuesta',
+  },
+  {
+    key: 'inference.prompt_history.metric_degradedRate',
+    locale: 'es',
+    template: 'Tasa de degradación',
+  },
+  {
+    key: 'inference.prompt_history.metric_estimatedCost',
+    locale: 'es',
+    template: 'Coste estimado (USD)',
+  },
+  {
+    key: 'inference.prompt_history.metric_fallbackRate',
+    locale: 'es',
+    template: 'Tasa de uso de alternativas',
+  },
+  {
+    key: 'inference.prompt_history.metric_meanCost',
+    locale: 'es',
+    template: 'Coste medio (llamadas con coste calculado)',
+  },
+  {
+    key: 'inference.prompt_history.metric_meanScore',
+    locale: 'es',
+    template: 'Puntuación media',
+  },
+  {
+    key: 'inference.prompt_history.metric_p50',
+    locale: 'es',
+    template: 'Latencia p50 (ms)',
+  },
+  {
+    key: 'inference.prompt_history.metric_p90',
+    locale: 'es',
+    template: 'Latencia p90 (ms)',
+  },
+  {
+    key: 'inference.prompt_history.metric_p95',
+    locale: 'es',
+    template: 'Latencia p95 (ms)',
+  },
+  {
+    key: 'inference.prompt_history.metric_p99',
+    locale: 'es',
+    template: 'Latencia p99 (ms)',
+  },
+  {
+    key: 'inference.prompt_history.metric_promptTokens',
+    locale: 'es',
+    template: 'Tokens de entrada',
+  },
+  {
+    key: 'inference.prompt_history.metric_totalTokens',
+    locale: 'es',
+    template: 'Tokens totales',
+  },
+  {
+    key: 'inference.prompt_history.metric_transcriptCount',
+    locale: 'es',
+    template: 'Transcripciones almacenadas',
+  },
+  {
+    key: 'inference.prompt_history.metric_uncostedCalls',
+    locale: 'es',
+    template: 'Llamadas sin coste calculado',
+  },
+  {
+    key: 'inference.prompt_history.model',
+    locale: 'es',
+    template: 'Modelo (provider:model)',
+  },
+  { key: 'inference.prompt_history.models', locale: 'es', template: 'Modelos' },
+  {
+    key: 'inference.prompt_history.outcomes',
+    locale: 'es',
+    template: 'Distribución de resultados',
+  },
+  {
+    key: 'inference.prompt_history.prompt_key',
+    locale: 'es',
+    template: 'Clave de la instrucción',
+  },
+  {
+    key: 'inference.prompt_history.run_compare',
+    locale: 'es',
+    template: 'Comparar ejecuciones registradas',
+  },
+  {
+    key: 'inference.prompt_history.selector_a',
+    locale: 'es',
+    template: 'A: {selector}',
+  },
+  {
+    key: 'inference.prompt_history.selector_b',
+    locale: 'es',
+    template: 'B: {selector}',
+  },
+  { key: 'inference.prompt_history.side_a', locale: 'es', template: 'Lado A' },
+  {
+    key: 'inference.prompt_history.side_a_value',
+    locale: 'es',
+    template: 'Valor del lado A',
+  },
+  { key: 'inference.prompt_history.side_b', locale: 'es', template: 'Lado B' },
+  {
+    key: 'inference.prompt_history.side_b_value',
+    locale: 'es',
+    template: 'Valor del lado B',
+  },
+  { key: 'inference.prompt_history.since', locale: 'es', template: 'Desde' },
+  { key: 'inference.prompt_history.tier', locale: 'es', template: 'Nivel' },
+  {
+    key: 'inference.prompt_history.transcript_summary',
+    locale: 'es',
+    template: '{labels}; puntuación {score}',
+  },
+  {
+    key: 'inference.prompt_history.transcripts_title',
+    locale: 'es',
+    template: 'Transcripciones del lado {side} (primero las peor evaluadas)',
+  },
+  {
+    key: 'inference.prompt_history.unattributed',
+    locale: 'es',
+    template: '(sin atribuir)',
+  },
+  {
+    key: 'inference.prompt_history.unlabelled',
+    locale: 'es',
+    template: 'Sin etiqueta',
+  },
+  { key: 'inference.prompt_history.until', locale: 'es', template: 'Hasta' },
+  {
+    key: 'inference.prompt_history.use_a',
+    locale: 'es',
+    template: 'Usar como A',
+  },
+  {
+    key: 'inference.prompt_history.use_b',
+    locale: 'es',
+    template: 'Usar como B',
+  },
+  {
+    key: 'inference.prompt_history.recorded_cost_basis',
+    locale: 'es',
+    template:
+      'Los costes estimados usan las tarifas de provider:model en USD por cada 1000 tokens registradas al realizar la llamada, incluidas las tarifas configuradas. Las llamadas sin tarifa coincidente se contabilizan sin coste calculado, no con coste cero.',
+  },
+
   { key: 'inference.interface.test_failed', locale: 'es', template: 'Fallido' },
   {
     key: 'inference.presentation.cancel_unavailable',

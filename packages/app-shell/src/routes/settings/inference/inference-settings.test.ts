@@ -11,6 +11,8 @@ import {
   it,
   vi,
 } from 'vitest';
+import { callTool } from '#lib/server/policy.js';
+import { POST as readHistory } from '../../api/inference/history/+server.ts';
 
 const getAI = vi.fn();
 vi.mock('@happyvertical/ai', () => ({ getAI }));
@@ -105,6 +107,114 @@ afterAll(async () => {
 afterEach(() => getAI.mockReset());
 
 describe('Inference settings for the shell owner', () => {
+  it('serves the same owner-scoped historical read through HTTP and MCP', async () => {
+    const request = new Request('http://localhost/api/inference/history', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ promptKey: 'test.history' }),
+    });
+    const response = await (
+      readHistory as (event: unknown) => Promise<Response>
+    )({ request, url: new URL(request.url), locals: localsOf(h.owner) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      tenantId: h.owner.tenantId,
+      hashes: [],
+    });
+    const mcp = await callTool(h.owner, 'inference_prompt_history', {
+      promptKey: 'test.history',
+    });
+    expect(mcp.structuredContent).toMatchObject({
+      tenantId: h.owner.tenantId,
+      hashes: [],
+    });
+    await expect(
+      callTool(h.member, 'inference_prompt_history', {
+        promptKey: 'test.history',
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    const denied = await (readHistory as (event: unknown) => Promise<Response>)(
+      {
+        request: new Request(request.url, {
+          method: 'POST',
+          headers: {
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ promptKey: 'test.history' }),
+        }),
+        url: new URL(request.url),
+        locals: localsOf(h.member),
+      },
+    );
+    expect(denied.status).toBe(403);
+  });
+
+  it('rejects historical-read tenant authority supplied by the client', async () => {
+    const request = new Request('http://localhost/api/inference/history', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        promptKey: 'test.history',
+        tenantId: h.stranger.tenantId,
+      }),
+    });
+    const response = await (
+      readHistory as (event: unknown) => Promise<Response>
+    )({
+      request,
+      url: new URL(request.url),
+      locals: localsOf(h.owner),
+    });
+    expect(response.status).toBe(400);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('keeps concurrent native policy refusals request-local and leaves denied payloads unread', async () => {
+    const messages = [
+      'Acceso denegado para esta solicitud.',
+      'This request requires its owner.',
+    ];
+    await Promise.all(
+      messages.map(async (message) => {
+        const request = form({
+          provider: 'openai',
+          key: 'sk-denied-request-local',
+        });
+        const locals = {
+          ...localsOf(h.member),
+          i18n: {
+            messages: {
+              'app_shell.native.policy.owner_only': message,
+              'app_shell.native.policy.not_member': message,
+            },
+          },
+        };
+        await expect(
+          (actions.saveKey as (event: unknown) => Promise<unknown>)({
+            ...nativeContext(),
+            request,
+            locals,
+          }),
+        ).rejects.toMatchObject({ status: 403, body: { message } });
+        expect(request.bodyUsed).toBe(false);
+        await expect(
+          (load as (event: unknown) => Promise<unknown>)({
+            ...nativeContext(),
+            locals,
+            depends: () => {},
+          }),
+        ).rejects.toMatchObject({ status: 403, body: { message } });
+      }),
+    );
+  });
+
   it('has no key and an unconfigured assistant on a fresh app', async () => {
     expect((await loadAs(h.owner)).defaults.keySet).toBe(false);
     await expect(

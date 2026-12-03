@@ -1,5 +1,15 @@
 # @happyvertical/smrt-mcp-openai
 
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.0
+  - @happyvertical/smrt-jobs@0.75.0
+  - @happyvertical/smrt-mcp-apps@0.75.0
+  - @happyvertical/smrt-app-mcp@0.75.0
+
 ## 0.74.7
 
 ### Patch Changes

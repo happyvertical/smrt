@@ -5972,13 +5972,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "687d59c3207694d9e319f07a64ba5d43c9c0cfe2a2fc96977ea2b89ab6fa3300"
+      "currentSourceSha256": "5255d2485dd3b25ef6b56a1f73bf51602a78c6771f57bcdea534ba74e3f7df2c"
     },
     {
       "path": "packages/app-shell/src/app.d.ts",
@@ -6256,13 +6264,21 @@
               }
             ]
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "0a754f34e63df23c77c6c61e28b47a8688a265b1ed9393e7fa6137d9f976d7cb"
+      "currentSourceSha256": "eda5f1b0815966ef2699f9d6d052df7a5a4735dcf765228dd0126ec88f5b05e9"
     },
     {
       "path": "packages/app-shell/src/i18n/__tests__/LocalizationHarness.svelte",
@@ -6443,12 +6459,20 @@
             "scripts/generate-message-catalogs.mjs --check",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "5b584b34c9790bade53f6a65fe39c58a6e4449a4b04776774c9686cec879cd06"
+      "currentSourceSha256": "36c37760b5a7f10b137d5ba9d7c2ad10070c29d373a0b8e2a6352562f092f29a"
     },
     {
       "path": "packages/app-shell/src/i18n/count.ts",
@@ -6673,12 +6697,20 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "28ea703be17e1f18341d84d474b905e532c3e58516001b080161f5d807ef0283"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "15e01cc1ba61999e482840435aa5dcc4df9c950fb6965b5d7f22caf45a8a6baf"
+      "currentSourceSha256": "84f2867d84a1792e332b632070c4ba6cd74ec641a17b28f93f326a4ddd0b4138"
     },
     {
       "path": "packages/app-shell/src/i18n/spanish.ts",
@@ -10512,12 +10544,20 @@
             ],
             "contractExcerpt": "// The merged tool catalog: the shell's generated tools (App builder methods, // Approval.decide/pending) plus the user app's generated tools, one namespace. // Listing and dispatch only; WHO may see or call them is policy.ts."
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "0de3aca53d82260f327ed9db908a592df1d6e1981f4e5f41caa45a45caf830a4"
+      "currentSourceSha256": "e9b780bc93def48b211a01d787332b6e2d5985bf0e4aa2250e64cff881bda906"
     },
     {
       "path": "packages/app-shell/src/lib/server/change-feed.ts",
@@ -10860,6 +10900,31 @@
         "ts-helper"
       ],
       "currentSourceSha256": "7bcfdba6f8362e946e590f831fc6aefa311736598cf5f925fcd8d11ddc49aec9"
+    },
+    {
+      "path": "packages/app-shell/src/lib/server/error-reporting.ts",
+      "owner": "shell",
+      "classification": "no-copy",
+      "rationale": "Explicit N/A for translated interface scope; retained as a required tracked-source audit row under the unchanged collector. Wholefile installs optionalSentry serverreporter onlywhenDSNconfigured. Loader guidance and warning go only to injectedwarn/process.stderr; no browsercomponent/routebody/catalogconsumer takes these lines. SDKspecifier/envnames/integrationnames staymachineprotocol; userexceptiondetail retainedserverdiagnostic. Called onlyAppShellinit, notstockview. No translationkeysneeded. This no-copy/non-UI protocol disposition adds no translated key and does not waive any user-facing caller.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/hooks.server.ts:64",
+            "packages/app-shell/src/lib/server/error-reporting.test.ts:94-108"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "7bbc36563a163d2295d4d93afcb770f2d6d5a564c4a3ee04608dd9bc6a33fe6e"
     },
     {
       "path": "packages/app-shell/src/lib/server/events.ts",
@@ -11288,12 +11353,20 @@
             ],
             "contractExcerpt": "// The shell's Inference settings, server side: the one smrt-inference host // (secret store sealed under the runtime's master key, the user resolver keys // are written through, the settings service), its registration for every // inference call in this process, and the owner-only helpers the // `/settings/inference` route calls. The ass"
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "cf20bd09d56dd34012e2482f004b382b659b5d91dda1ee0e4d57ba242c01532b"
+      "currentSourceSha256": "020ed1ee91c3806e678f4ed57c8e334c2da71c8f1acec3f937db5302dc7b51d7"
     },
     {
       "path": "packages/app-shell/src/lib/server/limit-notices.ts",
@@ -14794,6 +14867,102 @@
         "actual-base-semantic-reconciliation"
       ],
       "currentSourceSha256": "113d2de36b674760fec751436f36e4d43a6ce9bc0313cf3a34eec301497a3421"
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/inference/compare/+server.ts",
+      "owner": "shell",
+      "classification": "protocol",
+      "rationale": "Wholetracked compare route onlyauthenticates/sessionbinds anddelegatesHTTPresponse; no embeddedUItemplate/stockcaption/errorliteral. ActualAppShell/Template stocksettings onHistory/onCompare POSTsto thisexactpath. NonOKbodydiagnostics arenotshown: callbackthrows, componentcatch renderscatalog-ownedgenericload_error; successfulpayloadiscanonicalresultdata. Existingauth/runAs/permissionstatus/tenantguardsmustremainunchanged.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/settings/history.ts:inferenceHistoryResponse/inferenceTranscriptResponse"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "896380dc05d66af3c90e9d03c29c192664d88fa6063bd9aeafd976d825e2b975"
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/inference/history/+server.ts",
+      "owner": "shell",
+      "classification": "protocol",
+      "rationale": "Wholetracked history route onlyauthenticates/sessionbinds anddelegatesHTTPresponse; no embeddedUItemplate/stockcaption/errorliteral. ActualAppShell/Template stocksettings onHistory/onCompare POSTsto thisexactpath. NonOKbodydiagnostics arenotshown: callbackthrows, componentcatch renderscatalog-ownedgenericload_error; successfulpayloadiscanonicalresultdata. Existingauth/runAs/permissionstatus/tenantguardsmustremainunchanged.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/settings/history.ts:inferenceHistoryResponse/inferenceTranscriptResponse"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "896380dc05d66af3c90e9d03c29c192664d88fa6063bd9aeafd976d825e2b975"
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/inference/transcripts/+server.ts",
+      "owner": "shell",
+      "classification": "protocol",
+      "rationale": "Wholetracked transcripts route onlyauthenticates/sessionbinds anddelegatesHTTPresponse; no embeddedUItemplate/stockcaption/errorliteral. ActualstocktranscriptHref isusedbyrenderedtranscriptanchor; destinationreturnsrawauditedJSON/domainIDs, nottranslatedpagecopy. Thisisconfirmedstocknavigationreachability, notblanketRESTclassification. Existingauth/runAs/permissionstatus/tenantguardsmustremainunchanged.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/settings/history.ts:inferenceHistoryResponse/inferenceTranscriptResponse"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "ac8107168f9465e7bc4a62137875c98c0b1e3d3aefcd22ff45d051c60c82aa2a"
     },
     {
       "path": "packages/app-shell/src/routes/api/shell/access/+server.ts",
@@ -19226,13 +19395,21 @@
               "commit": "019fa17c86f6544f732591448ca49dbb3f425590"
             }
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "ts-helper",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "2c790ccbc61e2d9676774e3fab158d24198d1099e4502970afcafa743d88dcea"
+      "currentSourceSha256": "4b1771f373c20cd6f32b4891ae3054229cf8d8f1f7c1e436f0b5965cd32ce6a1"
     },
     {
       "path": "packages/app-shell/src/routes/settings/inference/+page.svelte",
@@ -19325,13 +19502,21 @@
               }
             ]
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "ff0ddf11d416f4b686cc28b8d610350ec1d2ad529136a08571aa46e50ac0df25"
+      "currentSourceSha256": "833b15f9837b658125384f1cfd94066db32e51615ad753aa74299da3f3232ddc"
     },
     {
       "path": "packages/app-shell/src/routes/settings/inference/inference-settings.test.ts",
@@ -19348,12 +19533,20 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "0a036531f0a03365a26d5cc361424172a8bd7069482793b87061c368a6658c6e"
+      "currentSourceSha256": "fe2a9a5efd7f84c501f01aae422c2b3ec5f99e6dc61ced94b659b5d689e404f9"
     },
     {
       "path": "packages/app-shell/src/routes/setup/+page.server.ts",
@@ -21259,13 +21452,21 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/registration-fixedpoint/final.json",
           "artifactSha256": "f5024b9455ce7513dfca342efa69b22e4d315f0f26d08a9d939a64e527eb8479",
           "priorSemanticDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/register-typecheck-drift/caption-hint-only-proof.json"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "536cffd988e3d3be1bcd6e5563e415c8551dcf67bea33a82e03e7b7f0d628bf0"
+      "currentSourceSha256": "36ead3bfaf7a35a1feec1bc144d0a97d298deca53c3abab9f6caf8a9c610a651"
     },
     {
       "path": "packages/assets/src/playground.ts",
@@ -23067,13 +23268,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-or-explicitly-extended-interface-path",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "40b0e08490d493e8055f0d97ab50102624a28360efa6d6b1d68d57247f77beb1"
+      "currentSourceSha256": "cedd1565be183f1f43931ded245f4ce39415e546ee570cb369aa35d2bcf6b269"
     },
     {
       "path": "packages/chat/scripts/verify-packed-interface-messages.mjs",
@@ -28896,13 +29105,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "b426aaff5a7e81b3d47a06907fac6f53ddb603991762ea4d41f99da72ec22b45"
+      "currentSourceSha256": "f6f3eb47cdff7d50d077ee571d32e929e411d0b2a6a54a3c9bd191039e5724ab"
     },
     {
       "path": "packages/commerce/src/__tests__/tax-summary-report.test.ts",
@@ -34665,13 +34882,21 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/registration-fixedpoint/final.json",
           "artifactSha256": "f5024b9455ce7513dfca342efa69b22e4d315f0f26d08a9d939a64e527eb8479",
           "priorSemanticDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/register-typecheck-drift/caption-hint-only-proof.json"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "d50677fbd0d28a6c817131e5a7f4864cf5d506b0d7db516bf3a4a82f81a1393e"
+      "currentSourceSha256": "f909c21c13fc0fe65c0e6fb2efb283d18ff7de1482d3a379c6fcfd3c5210c032"
     },
     {
       "path": "packages/content/src/mock-smrt-client.ts",
@@ -39174,13 +39399,21 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Current explicit production-generated input from normalCoregenerate-manifest build (7objects), source/currentinputs authority confirmed. Oldignoredfilebytes not retained; oldhashpreserved, no semantic-only diffclaim.",
+          "checks": [
+            "packages/core/scripts/generate-manifest.js",
+            "/tmp/smrt-5813-train/main-knowledge-blocker/execution/02-stale62.log",
+            "/tmp/smrt-5813-train/main-knowledge-blocker/execution/final-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "34e9a3516bfa85b2c958b82c804c43dce32f527bf0c365f4b664c3c3531bba03"
+      "currentSourceSha256": "f1d0a1cbd6212ec5e75b9b4f4c1280255234bc3189ca1a1ae87489890cbe2827"
     },
     {
       "path": "packages/core/src/migrations/tracker.ts",
@@ -45049,13 +45282,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "34c6002eb8f540cf872dc7316de9323643c4eda05c15bcc01127385d98e774d2"
+      "currentSourceSha256": "4644a2161e388ffa16bcd3f202de1f3d0f4a6c90aa289caacaceb728b321bf95"
     },
     {
       "path": "packages/expenses/src/i18n/catalog.generated.ts",
@@ -50676,12 +50917,20 @@
             },
             "anchors": []
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "6509c31d2b6680d63942457877aa0426f4e47158121baf5b51886529fce1e814"
+      "currentSourceSha256": "86dcf88d5f149615d8f5f971fbeea2612f13b63faf724404c0f149671de02513"
     },
     {
       "path": "packages/images/src/photo-cutout-setup.ts",
@@ -52506,12 +52755,20 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "0c4ffe225b5f2b17ea049784ec982f26c776e635cc5be093f17c33245983f62a"
+      "currentSourceSha256": "75aebe0d097b06591c40503be5819cf78ca42321b02aea92d400fd5c2e5674aa"
     },
     {
       "path": "packages/inference/src/i18n/catalog.es.ts",
@@ -52562,12 +52819,20 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "c8e2e5b4606145df4f164727fe3f160b535dda63a9c893bf86ad7aaae733b052"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "120ddc94f9063b1ee46ab363710c049e6ed3df06b290cccd36cfff0065c43a1e"
+      "currentSourceSha256": "eb6bea82c4068e04c8a5ef6304e0acf17e5d239e4111fa5c9103769203ad4ff4"
     },
     {
       "path": "packages/inference/src/i18n/catalog.generated.ts",
@@ -52618,13 +52883,21 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "fd964b2e85fb610f323da4298c867e00d93f0816902fd9d0b3cc1c5fad391639"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "2d20c17eda979278420570de148c5889ac4c11541f6ba26b7acc2ee5a02f107f"
+      "currentSourceSha256": "aebdb4861950739bfe45a4bcd00856e4fc2c5422b02ff49a53751c15ca1708bc"
     },
     {
       "path": "packages/inference/src/i18n/catalog.ts",
@@ -53027,12 +53300,53 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "b2f124da01267affa5d3597275573843d73b092ed1362430a265c8b785374d49"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "reachable-helper-provenance"
       ],
-      "currentSourceSha256": "8471951abce8e90a542a4f48a84d901d498a65c86172379e78c6a21e5e5b7e61"
+      "currentSourceSha256": "d3f84d52292809fa789b93298ba75a7e1ab34f6a1e876ee67eabf7b24916ffa0"
+    },
+    {
+      "path": "packages/inference/src/settings/history.ts",
+      "owner": "inference",
+      "classification": "protocol",
+      "rationale": "WholehelperdefinesclosedHTTP/MCPschemas,tenantpermissionchecks,recordedhistory/comparecontrollers,JSONresponsesandtranscriptauditing. RawEnglishvalidation/permission/availabilityerrorsaretransportdiagnostics; actualstockonHistory/onComparechecksresponse.ok thenthrowsgenericerror, componentcatchdiscardstextandrenderst(M.load_error). TranscriptIDs/labels/query/costBasiscanonicaldata stayliteral; explicithostcaption handlesstockcostprose. MCPdescriptions arestructuralagenttoolmetadata, nottranslatedbrowserlabels. No API/DTO/tenant/errorstatus changesproposed.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/__tests__/prompt-history.test.ts",
+            "packages/inference/src/server.ts:166-171"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "f7c8fb106a1f7cd0c872c9cd504b4242698117f6a88a6f9d0ca5ade4eb29ba39"
     },
     {
       "path": "packages/inference/src/settings/host.ts",
@@ -53383,12 +53697,20 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "6e07de907c035e21bfd3c79450485a13ead0e813cd2acaa2abf9d155e830494c"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "9a9af97cb9c2986b128f5c19c03988183a247c049e71a2cd1cce4ed508d269b7"
+      "currentSourceSha256": "c35ddecbc5a218c7878ebf32fde15b996d65a682398ec737e756f65df05752ad"
     },
     {
       "path": "packages/inference/src/settings/targets.ts",
@@ -53663,6 +53985,43 @@
       "currentSourceSha256": "add7f5d7c7f8df62dbc1a4193c7b303ae26cf0c8b9de2225d9292a218bfcbfae"
     },
     {
+      "path": "packages/inference/src/svelte/components/InferencePromptHistory.svelte",
+      "owner": "inference",
+      "classification": "translated",
+      "rationale": "Wholecomponentownedheadings/labels/accessible names/loading/empty/error/buttons/tablemetrics/transcriptfallbacks use registeredM+t. Rejectedhistorycallbacksdiscardrawerrorandstoreboolean; currentt resolveslocalizederrorafterlocaleswitch. ExplicitcostBasisCaption is presentationonly; omittedcaption retainscallerresult.costBasis literal. promptKey/templatehash/layers/models/selectors/transcriptIDs/labels/score/canonicalISO/JSONdata remaincaller/domainprotocol. No translationbyEnglish matching.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        },
+        {
+          "method": "Bounded SpanishRTL375 owninglayoutrepair;11tests/types/Biome0, normal62producerfixedpoint0; actualbrowsergeometrypending separateowner",
+          "checks": [
+            "/tmp/smrt-5813-train/main-inference-rtl-repair/freeze-receipt.json",
+            "/tmp/smrt-5813-train/main-knowledge-blocker/execution/final-receipt.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "svelte-script"
+      ],
+      "currentSourceSha256": "8bfde4c740956e236fb25688005a01ec44610fa1b059fcc7d1979ebc317b5ddd"
+    },
+    {
       "path": "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte",
       "owner": "inference",
       "classification": "translated",
@@ -53711,12 +54070,20 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "171d0394dc5cadf2269e3ad4f3a9416433ca44ab25f22e5d105df4ea79172c54"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1e39b00052872d092e8d0985dd204413ec94bd5b3efe980ff19b41ff5444f841"
+      "currentSourceSha256": "a2379bd8cfc04463edf29832f328f9d4f51ff424bb6b60bfad172a7144335730"
     },
     {
       "path": "packages/inference/src/svelte/components/InferenceTierRow.svelte",
@@ -53963,13 +54330,21 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-interface-path",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "035c66d88c7a4f099cc5df1496b135ec0be56724b59f023cfb5ca587ed25db77"
+      "currentSourceSha256": "6d32c50f3227f61978bd5b3c2799c5aeb599183f7433e24e62f9145ed1585e23"
     },
     {
       "path": "packages/inference/src/svelte/components/__tests__/localization-preview.ts",
@@ -54033,6 +54408,33 @@
         "current-interface-path"
       ],
       "currentSourceSha256": "d8aea90ae87dc520ff012ba4f3b84f41ca27b132a60053f15e49d3a967cc1b64"
+    },
+    {
+      "path": "packages/inference/src/svelte/history.messages.ts",
+      "owner": "inference",
+      "classification": "translated",
+      "rationale": "Wholefiledefines55Englishdefaults forstockhistoryincludingexplicitrecorded_cost_basiscaption. Everykeyisreachedbyhistorycomponent/hostpanelandpairedwithexactSpanishownercatalog; placeholderscarrycanonicaldomainvalues. Thisfileisprimaryauthoredmessageauthority, notgenerated/privateoutput.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/inference/src/i18n/catalog.es.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts:68-94",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "e07b831d99fed717524b2c5b76feb26263e7d25406684e7fb30de0b13e8b9f89"
     },
     {
       "path": "packages/inference/src/svelte/i18n.ts",
@@ -54123,12 +54525,20 @@
               "/tmp/smrt-5813-inference/closure-final-tests.log (new inference presentation/SSR/DOM/helper regressions)"
             ]
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "845422294ef1037ed239ac002a0f4b8ce355fc6f77edffbbeb2c63e55218bc92"
+      "currentSourceSha256": "3eadf7bfe18daeadd820072d4ec9df4a6332f52c787e4fcb9016edb5ce991c1f"
     },
     {
       "path": "packages/inference/src/svelte/labels.ts",
@@ -54203,12 +54613,20 @@
               "/tmp/smrt-5813-inference/closure-final-tests.log (new inference presentation/SSR/DOM/helper regressions)"
             ]
           }
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "501eb02df8553122aa70abd15b3449228e0d934e1f68395d1aef2e8a1b985d05"
+      "currentSourceSha256": "07f8f52762cc8e3aca72f58f7112c300f235405e2a571b1d2182bc593d9004ea"
     },
     {
       "path": "packages/inference/src/tier-request.ts",
@@ -55174,13 +55592,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "a61834dde2e2b3b60f48b3b95964ceb95de390491b8eb93a96c89e98a3780c09"
+      "currentSourceSha256": "297a00094fbe00b197faf36d50ec6855a0f544c9b9edad292421908b39c575ff"
     },
     {
       "path": "packages/inventory/src/i18n/__tests__/FallbackHarness.svelte",
@@ -59772,13 +60198,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f1fded2d62d29675b7dd3cbf2e16845c44117827e53a3384009bb6313fb75f63"
+      "currentSourceSha256": "ae93308ead9dee4ab0991ea0164cf901441e04ffbf5a96443e21d56e41276a14"
     },
     {
       "path": "packages/marketing/src/collections/CampaignCollection.ts",
@@ -64628,13 +65062,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-localization-evidence",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "7d5ff0df531b29b392df6aa6df74d3a026c6717a2c16432b40de48f1fc9c6795"
+      "currentSourceSha256": "f75f8d0007bdd2e61c2debdf4cae15d10c09b16b85f8354f62a7616d4210144b"
     },
     {
       "path": "packages/planner/scripts/test-localization-browser.mjs",
@@ -68120,6 +68562,14 @@
           "widgetBytes": 5499959,
           "widgetBudget": 5500000,
           "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
@@ -68127,7 +68577,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5fa282d8b38c7828a23f7544ec46f79e81a24acbb80ba580c0cf418d3803b7fb"
+      "currentSourceSha256": "7752719092be2e69dec1340ff293efba34fa6a8c99340436f8a28f7e2d8a370e"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -68216,6 +68666,14 @@
           "widgetBytes": 5499959,
           "widgetBudget": 5500000,
           "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
@@ -68223,7 +68681,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "3361fb5a80d701b3e25c193efdc543bc19a9dbc44583e6aaad4cd02c1ef33441"
+      "currentSourceSha256": "aee2409334e70d47829530cfa0537857b5990ba331293906b05d5752dbd25596"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -68676,13 +69134,21 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "4212d7dde249ff2f9f559f9910b72e60613dca5370fcdc533076fc700b3da98e"
+      "currentSourceSha256": "ad10ca0c09987c41a67adcde813de7b403a25496b844ff52cd0ce6e655cb19ca"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ingestion.generated.ts",
@@ -74890,13 +75356,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f21fb087ba5258895ce4f2d248bcf7018c957d8bd6ded5e0d473bbbc81db426b"
+      "currentSourceSha256": "5eed07870b5b4e7798551cf95f776a2b26bbf600033e5a2a545983da51eaccba"
     },
     {
       "path": "packages/products/src/app/App.svelte",
@@ -83184,13 +83658,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "1d0d82f0a1d97f08dfc390bc850e09bdf30133c49583a92c3fcd79d6612121ea"
+      "currentSourceSha256": "9a33fb5d6561161576520dd21151c06e0abf1c02ac7b25e022e5ee14aa395781"
     },
     {
       "path": "packages/sales/src/agreements/models/Agreement.ts",
@@ -88941,13 +89423,21 @@
           "method": "Actual-base project documentation reconciliation",
           "actualBase": "7ae1a7bdfc2780e19850f1c55c80bb102441af7d",
           "microItem": "5876 documentation relocation and native/public API guidance"
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "13cf706c831c2862fcfe8a8dcec07f588ee5000e483a31193a0784306036f4de"
+      "currentSourceSha256": "7859fa053f23dcbd8d45b7cb42d8efc15330914a7651c5b07edc3e500ea86f2a"
     },
     {
       "path": "packages/smrt-product-kit/package.json",
@@ -88981,13 +89471,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "cb98e836c1a85a7f0a655d6122b64593e3bdc177d929a66ff85316982f482b57"
+      "currentSourceSha256": "54eec83dbb7da5d7ec6e188c0e963e6d65531a0b7f1711060a12c8db0107537a"
     },
     {
       "path": "packages/smrt-product-kit/src/analytics/enable.ts",
@@ -100376,6 +100874,27 @@
         "ts-helper"
       ],
       "currentSourceSha256": "584093e1a76c58d902d4e7400165f6bc491d8722ef7f7268e95a6471e6d3756d"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/import-export/failure.ts",
+      "owner": "shared",
+      "classification": "translated",
+      "rationale": "Private import/export presentation helper recognizes only the existing SmrtWebRequestError runtime prototype. Code-owned generic/reference English detail defaults carry exact owning message keys and requestId variables for EN/ES rendering; export UI and error CSV use those keys. Explicit upstream publicMessage, including empty text, and ordinary host/custom Error messages remain literal data. No prefix/name/status matching, HTTP/API/DTO/schema change or global translation of domain text occurs.",
+      "evidence": [
+        {
+          "method": "Actual supported public mounted composition causal regression and current author freeze",
+          "receipt": "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+          "baseline": "desired EN/ES alert/error-report behavior 12failed/4custompassed",
+          "fixed": "147combined and19focused passed; typed prototype characterization16passed",
+          "sourceSha256": "7c75f24b97f75948e4b363ad893350fce5300d98cb5309803bcfbc6c3f301dda",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7382802424",
+          "sourceFloor": "OPEN original-cycle targeted recall; author evidence not independent approval"
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "7c75f24b97f75948e4b363ad893350fce5300d98cb5309803bcfbc6c3f301dda"
     },
     {
       "path": "packages/smrt-svelte/src/components/import-export/fields.ts",
@@ -134148,13 +134667,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "d8f8d3ce87b5b743f7b11f4b3985f32a190465abc97d681cba3d14b29f21d38e"
+      "currentSourceSha256": "305a036383d03b6d59afcab7e3fe341b2e12eddd71572235e72d82660a040706"
     },
     {
       "path": "packages/smrt-workbench/src/__tests__/localization.test.ts",
@@ -135969,13 +136496,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "615051951d7d22e9dbdcdf183d8c07ab7177881014d5eafff214bba0352ac922"
+      "currentSourceSha256": "cf47258a6b5fd9c71eb6ad1d7e514075c769932898e675c7229497a1717b7add"
     },
     {
       "path": "packages/subscriptions/src/i18n/catalog.generated.ts",
@@ -140930,13 +141465,21 @@
           "sha256": "6fa1ee3b93f5642c3840e5a80eaa07df809f2a67e9b970f7bd83b7a6f76cee14",
           "auditedSourceSha256": "cd09375ce99444093913ed20d7b30205b081f4f2a184c7185d849ab87f72312f",
           "newAuthoredUICopy": false
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "cd09375ce99444093913ed20d7b30205b081f4f2a184c7185d849ab87f72312f"
+      "currentSourceSha256": "d012b6e2205b255e9be3f05032f12c38ac8dc4c69cf8ae58cca40675a92dfeac"
     },
     {
       "path": "packages/template-sveltekit/host/i18n.ts",
@@ -140991,13 +141534,21 @@
           "sha256": "6fa1ee3b93f5642c3840e5a80eaa07df809f2a67e9b970f7bd83b7a6f76cee14",
           "auditedSourceSha256": "671f93fbde988ff24482d2509da39d55c40f4508b07be772503e15f0e7302eaf",
           "newAuthoredUICopy": false
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "671f93fbde988ff24482d2509da39d55c40f4508b07be772503e15f0e7302eaf"
+      "currentSourceSha256": "c588619b75f1034f443d8adf1843e01ef1e3b42c085ede090d39dddd95afb541"
     },
     {
       "path": "packages/template-sveltekit/host/workflow-runs.ts",
@@ -141137,13 +141688,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c886cf4771d8711ac748fc1282c2ebde28c188ea7005e66a270ac791b29d2aaa"
+      "currentSourceSha256": "2d6b2a84f5dce6493c24973ab2a771e57a01b18df9990a0a7e0acc45f3b87abf"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/catalog.generated.ts",
@@ -142520,6 +143079,128 @@
         "actual-base-semantic-reconciliation"
       ],
       "currentSourceSha256": "09dfb65684613b1d39cba7b4c921770cd78243de42cc66b01962307a460e0163"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/compare/+server.ts",
+      "owner": "template-sveltekit",
+      "classification": "protocol",
+      "rationale": "Wholetracked compare route onlyauthenticates/sessionbinds anddelegatesHTTPresponse; no embeddedUItemplate/stockcaption/errorliteral. ActualAppShell/Template stocksettings onHistory/onCompare POSTsto thisexactpath. NonOKbodydiagnostics arenotshown: callbackthrows, componentcatch renderscatalog-ownedgenericload_error; successfulpayloadiscanonicalresultdata. Existingauth/runAs/permissionstatus/tenantguardsmustremainunchanged.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/settings/history.ts:inferenceHistoryResponse/inferenceTranscriptResponse"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "054c0ae6b3bdcd23c7256fcd341e22be17cba62a332cf146b39ee0ec3050afaf"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/history/+server.ts",
+      "owner": "template-sveltekit",
+      "classification": "protocol",
+      "rationale": "Wholetracked history route onlyauthenticates/sessionbinds anddelegatesHTTPresponse; no embeddedUItemplate/stockcaption/errorliteral. ActualAppShell/Template stocksettings onHistory/onCompare POSTsto thisexactpath. NonOKbodydiagnostics arenotshown: callbackthrows, componentcatch renderscatalog-ownedgenericload_error; successfulpayloadiscanonicalresultdata. Existingauth/runAs/permissionstatus/tenantguardsmustremainunchanged.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/settings/history.ts:inferenceHistoryResponse/inferenceTranscriptResponse"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "054c0ae6b3bdcd23c7256fcd341e22be17cba62a332cf146b39ee0ec3050afaf"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/mcp/+server.ts",
+      "owner": "template-sveltekit",
+      "classification": "protocol",
+      "rationale": "Explicit N/A for translated interface scope; retained as a required tracked-source audit row under the unchanged collector. Wholefile mountsMCP readworkflowtools with verifiedruntime and inference.customize scope. Contains no renderedmarkup/UItemplate/ownedcaption/errorliteral. Tooldefinitions/descriptionscome from inference/history owninghelper and transportmount. Browserstockhistoryfetches history/compare, links transcripts, never thisMCPendpoint. No newmessagekey warranted. This no-copy/non-UI protocol disposition adds no translated key and does not waive any user-facing caller.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/template-sveltekit/template/src/routes/api/inference/mcp/+server.ts:1-12",
+            "packages/inference/src/settings/history.ts:createInferenceHistoryMcpTools/createInferenceTranscriptMcpTool",
+            "packages/inference/src/__tests__/prompt-history.test.ts"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "ce6e427f9525c405b01b8358540a36e92a671295617a23d21ab0fea6962ca3eb"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/routes/api/inference/transcripts/+server.ts",
+      "owner": "template-sveltekit",
+      "classification": "protocol",
+      "rationale": "Wholetracked transcripts route onlyauthenticates/sessionbinds anddelegatesHTTPresponse; no embeddedUItemplate/stockcaption/errorliteral. ActualstocktranscriptHref isusedbyrenderedtranscriptanchor; destinationreturnsrawauditedJSON/domainIDs, nottranslatedpagecopy. Thisisconfirmedstocknavigationreachability, notblanketRESTclassification. Existingauth/runAs/permissionstatus/tenantguardsmustremainunchanged.",
+      "evidence": [
+        {
+          "method": "Read-only complete-file and actual stock-caller audit; named existing tests are required controls, not new execution results",
+          "checks": [
+            "packages/app-shell/src/routes/settings/inference/+page.svelte:84-94",
+            "packages/template-sveltekit/host/InferenceSettingsPage.svelte:97-107",
+            "packages/inference/src/svelte/components/InferenceSettingsPanel.svelte:261-262",
+            "packages/inference/src/svelte/components/InferencePromptHistory.svelte:read catch/error render",
+            "packages/inference/src/svelte/components/InferencePromptHistory.test.ts",
+            "packages/inference/src/i18n/localization-ssr.test.ts",
+            "packages/inference/src/i18n/catalog-localization.test.ts",
+            "packages/template-sveltekit/host/settings.ts:195-222",
+            "packages/inference/src/settings/history.ts:inferenceHistoryResponse/inferenceTranscriptResponse"
+          ]
+        },
+        {
+          "method": "Explicit current-source disposition under unchanged collector; source independent review remains OPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/new-source-wholefile-audit/audit.json"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "reachable-helper-provenance"
+      ],
+      "currentSourceSha256": "cca2d7548883a9479a1e861f2932b078cd003a4fdfb6c46f442b5e87932d5656"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/api/languages/mcp/+server.ts",
@@ -143910,13 +144591,21 @@
             "scripts/check-message-catalog-node.mjs",
             "scripts/generate-application-catalogs.mjs --check"
           ]
+        },
+        {
+          "method": "Main dd8 union+frozen owningsource/currenthash; historicalevidence retained, independentreviewandclean-censusOPEN",
+          "checks": [
+            "/tmp/smrt-5813-train/main-snapshot-finalization/metadata-write-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
+            "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "9d51031c98b9968ba7365582f70f45ea4da30deaddc51b6e01fab2e8c30a8c5b"
+      "currentSourceSha256": "082f8d0b21d8bf7503e71c09c2e990061bd1cd69fb7a32be3a8eacd3e6842c4b"
     },
     {
       "path": "packages/timesheets/src/attendance/correction-models.ts",
@@ -150796,27 +151485,6 @@
         "owning-lexical-regression"
       ],
       "currentSourceSha256": "8ce61be641447b2f722e29227d03064893f7f02d055fcbebc92bf2d1830e8056"
-    },
-    {
-      "path": "packages/smrt-svelte/src/components/import-export/failure.ts",
-      "owner": "shared",
-      "classification": "translated",
-      "rationale": "Private import/export presentation helper recognizes only the existing SmrtWebRequestError runtime prototype. Code-owned generic/reference English detail defaults carry exact owning message keys and requestId variables for EN/ES rendering; export UI and error CSV use those keys. Explicit upstream publicMessage, including empty text, and ordinary host/custom Error messages remain literal data. No prefix/name/status matching, HTTP/API/DTO/schema change or global translation of domain text occurs.",
-      "evidence": [
-        {
-          "method": "Actual supported public mounted composition causal regression and current author freeze",
-          "receipt": "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
-          "baseline": "desired EN/ES alert/error-report behavior 12failed/4custompassed",
-          "fixed": "147combined and19focused passed; typed prototype characterization16passed",
-          "sourceSha256": "7c75f24b97f75948e4b363ad893350fce5300d98cb5309803bcfbc6c3f301dda",
-          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7382802424",
-          "sourceFloor": "OPEN original-cycle targeted recall; author evidence not independent approval"
-        }
-      ],
-      "sourceTags": [
-        "ts-helper"
-      ],
-      "currentSourceSha256": "7c75f24b97f75948e4b363ad893350fce5300d98cb5309803bcfbc6c3f301dda"
     }
   ]
 }

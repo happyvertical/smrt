@@ -8,16 +8,17 @@ import { packageCatalogs as group4 } from '@happyvertical/smrt-features/i18n/cat
 import { packageCatalogs as group5 } from '@happyvertical/smrt-inference/i18n/catalogs';
 import { packageCatalogs as group6 } from '@happyvertical/smrt-jobs/i18n/catalogs';
 import { packageCatalogs as group7 } from '@happyvertical/smrt-preferences/i18n/catalogs';
-import { packageCatalogs as group8 } from '@happyvertical/smrt-profiles/i18n/catalogs';
-import { packageCatalogs as group9 } from '@happyvertical/smrt-prompts/i18n/catalogs';
-import { packageCatalogs as group10 } from '@happyvertical/smrt-reports/i18n/catalogs';
-import { packageCatalogs as group11 } from '@happyvertical/smrt-secrets/i18n/catalogs';
-import { packageCatalogs as group12 } from '@happyvertical/smrt-subscriptions/i18n/catalogs';
-import { packageCatalogs as group13 } from '@happyvertical/smrt-svelte/i18n/catalogs';
-import { packageCatalogs as group14 } from '@happyvertical/smrt-tenancy/i18n/catalogs';
-import { packageCatalogs as group15 } from '@happyvertical/smrt-ui/i18n/catalogs';
-import { packageCatalogs as group16 } from '@happyvertical/smrt-users/i18n/catalogs';
-import { packageCatalogs as group17 } from '@happyvertical/smrt-workflows/i18n/catalogs';
+import { packageCatalogs as group8 } from '@happyvertical/smrt-product-kit/i18n/catalogs';
+import { packageCatalogs as group9 } from '@happyvertical/smrt-profiles/i18n/catalogs';
+import { packageCatalogs as group10 } from '@happyvertical/smrt-prompts/i18n/catalogs';
+import { packageCatalogs as group11 } from '@happyvertical/smrt-reports/i18n/catalogs';
+import { packageCatalogs as group12 } from '@happyvertical/smrt-secrets/i18n/catalogs';
+import { packageCatalogs as group13 } from '@happyvertical/smrt-subscriptions/i18n/catalogs';
+import { packageCatalogs as group14 } from '@happyvertical/smrt-svelte/i18n/catalogs';
+import { packageCatalogs as group15 } from '@happyvertical/smrt-tenancy/i18n/catalogs';
+import { packageCatalogs as group16 } from '@happyvertical/smrt-ui/i18n/catalogs';
+import { packageCatalogs as group17 } from '@happyvertical/smrt-users/i18n/catalogs';
+import { packageCatalogs as group18 } from '@happyvertical/smrt-workflows/i18n/catalogs';
 import { messageCatalog } from './catalog.js';
 
 function mergeCatalogInventories(
@@ -76,4 +77,5 @@ export const packageCatalogs = mergeCatalogInventories([
   ...group15,
   ...group16,
   ...group17,
+  ...group18,
 ]);

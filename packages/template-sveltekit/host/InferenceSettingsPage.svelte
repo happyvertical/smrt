@@ -93,6 +93,19 @@ async function discover(): Promise<void> {
     aliases={data.aliases}
     fusions={data.fusions}
     usage={data.usage}
+    historyCostBasisCaption={shellT('inference.prompt_history.recorded_cost_basis')}
+    onHistory={data.canEdit ? async (request) => {
+      const response = await fetch('/api/inference/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+      if (!response.ok) throw new Error('History unavailable');
+      return response.json();
+    } : undefined}
+    onCompare={data.canEdit ? async (request) => {
+      const response = await fetch('/api/inference/compare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+      if (!response.ok) throw new Error('Comparison unavailable');
+      return response.json();
+    } : undefined}
+    transcriptHref={(filters) => `/api/inference/transcripts?${new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))}`}
+
     transcripts={data.transcripts}
     appEditable={data.canEdit}
     scope="app"

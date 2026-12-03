@@ -5,6 +5,7 @@ import {
   canonicalCatalogs,
   compressCatalogs,
   encodeBase85,
+  poolCatalogs,
 } from '../../../scripts/catalog-compression.mjs';
 import { compressedCatalogData } from '../src/lib/i18n/catalog.compressed.generated.js';
 import {
@@ -162,4 +163,68 @@ it('bounds stalled native startup and releases cancellation before returning', a
     stream.mockRestore();
     vi.useRealTimers();
   }
+});
+
+it('pools all English first-use templates before Spanish with global dedup and remapped references', () => {
+  const catalogs = [
+    {
+      packageName: 'a',
+      messages: [
+        { key: 'a.alpha.one', locale: 'en', template: 'First English' },
+        { key: 'a.alpha.one', locale: 'es', template: 'Shared' },
+        { key: 'a.alpha.two', locale: 'en', template: 'Shared' },
+        { key: 'a.alpha.two', locale: 'es', template: 'Solo español' },
+      ],
+    },
+    {
+      packageName: 'b',
+      messages: [
+        { key: 'b.alpha.one', locale: 'en', template: 'Last English' },
+        { key: 'b.alpha.one', locale: 'es', template: 'Solo español' },
+      ],
+    },
+  ];
+  const input = structuredClone(catalogs);
+  const pooled = poolCatalogs(catalogs);
+  expect(pooled.t).toEqual([
+    'First English',
+    'Shared',
+    'Last English',
+    'Solo español',
+  ]);
+  expect(pooled.c).toEqual([
+    [
+      'a',
+      [
+        [
+          'a.alpha',
+          [
+            ['one', 0, 1],
+            ['two', 1, 3],
+          ],
+        ],
+      ],
+    ],
+    ['b', [['b.alpha', [['one', 2, 3]]]]],
+  ]);
+  expect(
+    poolCatalogs(
+      [...catalogs].reverse().map((catalog) => ({
+        ...catalog,
+        messages: [...catalog.messages].reverse(),
+      })),
+    ),
+  ).toEqual(pooled);
+  const data = compressCatalogs(catalogs);
+  const decoded = expandPlannerCatalogs(
+    JSON.parse(
+      gunzipSync(
+        decodeCatalogBase85(data.data, data.compressedBytes),
+      ).toString(),
+    ),
+    data.catalogCount,
+    data.messageCount,
+  );
+  expect(canonicalCatalogs(decoded)).toEqual(canonicalCatalogs(catalogs));
+  expect(catalogs).toEqual(input);
 });

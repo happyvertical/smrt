@@ -1,5 +1,6 @@
 import { getMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog';
 import { describe, expect, it } from 'vitest';
+import { M as historyMessages } from '../svelte/history.messages.js';
 import { messageCatalog as english } from './catalog.generated.js';
 import { messageCatalog } from './catalog.js';
 
@@ -62,4 +63,31 @@ describe('server-safe exact interface catalog', () => {
       ),
     ).toBe(true);
   });
+});
+
+it('owns complete Spanish defaults for all incoming recorded-history captions and the explicit cost view', () => {
+  const keys: string[] = Object.values(historyMessages).sort();
+  expect(keys).toHaveLength(55);
+  for (const locale of ['en', 'es']) {
+    const messages = messageCatalog.messages.filter(
+      (message) => message.locale === locale && keys.includes(message.key),
+    );
+    expect(messages.map((message) => message.key).sort()).toEqual(keys);
+    expect(
+      messages.every(
+        (message) => message.packageName === '@happyvertical/smrt-inference',
+      ),
+    ).toBe(true);
+  }
+  for (const key of keys) {
+    const en = messageCatalog.messages.find(
+      (message) => message.key === key && message.locale === 'en',
+    );
+    const es = messageCatalog.messages.find(
+      (message) => message.key === key && message.locale === 'es',
+    );
+    expect(getMessagePlaceholders(es?.template ?? '')).toEqual(
+      getMessagePlaceholders(en?.template ?? ''),
+    );
+  }
 });

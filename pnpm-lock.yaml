@@ -490,6 +490,9 @@ importers:
       '@happyvertical/smrt-preferences':
         specifier: workspace:*
         version: link:../preferences
+      '@happyvertical/smrt-product-kit':
+        specifier: workspace:*
+        version: link:../smrt-product-kit
       '@happyvertical/smrt-profiles':
         specifier: workspace:*
         version: link:../profiles
@@ -554,6 +557,9 @@ importers:
       '@jitl/quickjs-wasmfile-release-sync':
         specifier: 0.31.0
         version: 0.31.0
+      '@sentry/node':
+        specifier: 'catalog:'
+        version: 10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2)
       '@sveltejs/adapter-node':
         specifier: ^6.0.6
         version: 6.0.6(@sveltejs/kit@3.4.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.0(svelte@5.57.1)(vite@8.3.3(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.3.3(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)))(vite@8.3.3(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))

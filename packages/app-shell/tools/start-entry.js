@@ -27,6 +27,16 @@ if (!Number.isInteger(predrainMs) || predrainMs < 0) {
 // the listener.
 const { drain } = await import('./embed.js');
 
+// Error reporting (#5912): `hooks.server.ts` initialised it when `GLITCHTIP_DSN`
+// is set. This entry owns the process exit, so it is the one place that may
+// answer an uncaught exception: report it, wait at most 2 s for the report to
+// leave, then exit 1 as Node would. Disabled reporter: nothing installed.
+const { getServerErrorReporter, installFatalErrorFlush } = await import(
+  '@happyvertical/smrt-product-kit/errors'
+);
+const reporter = getServerErrorReporter();
+if (reporter) installFatalErrorFlush(reporter);
+
 // Only what adapter-node itself installs is taken over below: snapshot after
 // the shell initialised (its own signal handlers stay), before the listener.
 const before = new Map(signals.map((s) => [s, new Set(process.listeners(s))]));

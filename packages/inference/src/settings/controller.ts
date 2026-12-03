@@ -1,7 +1,3 @@
-import {
-  type InferenceTranslate,
-  knownInferenceText,
-} from '../i18n/presentation.js';
 /**
  * What a page that hosts `InferenceSettingsPanel` does on the server, minus
  * the web framework: the data the panel loads and the writes behind its
@@ -14,7 +10,20 @@ import {
  * {@link CUSTOMIZE_INFERENCE_PERMISSION}, again in the settings service's
  * authorizer. No method returns or logs a key; a refusal names none.
  */
+import type {
+  AiPromptCompareOptions,
+  AiPromptComparison,
+  AiPromptTemplateHistory,
+} from '@happyvertical/smrt-core';
+import {
+  type InferenceTranslate,
+  knownInferenceText,
+} from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
+import {
+  assertInferenceHistoryPermission,
+  parseInferenceHistoryRequest,
+} from './history.js';
 import type { InferenceSettingsHost } from './host.js';
 import { inferenceSettingsFailure } from './host.js';
 import {
@@ -91,6 +100,8 @@ type Tier = 'cheap' | 'good' | 'great' | 'best';
 export interface InferenceControllerSession {
   /** Request-local UI translation; omitted for protocol-only consumers. */
   translate?: InferenceTranslate;
+  /** Required for audited historical reads. */
+  userId?: string;
   tenantId: string;
   /** Whether the session holds `permission` (the host's own check). */
   can(permission: string): boolean;
@@ -108,6 +119,15 @@ export interface InferenceSettingsControllerOptions {
 }
 
 export interface InferenceSettingsController {
+  /** Recorded usage only, scoped to the authenticated session; customize permission required. */
+  compare(
+    session: InferenceControllerSession,
+    request: unknown,
+  ): Promise<AiPromptComparison>;
+  history(
+    session: InferenceControllerSession,
+    request: unknown,
+  ): Promise<AiPromptTemplateHistory>;
   /** Whether the session may write app-wide settings and keys. */
   canCustomize(session: InferenceControllerSession): boolean;
   /** The panel's props. `by` is the usage report grouping (`a,b`). */
@@ -231,7 +251,25 @@ export function createInferenceSettingsController(
     }
   };
 
+  const readScope = async (session: InferenceControllerSession) => {
+    await assertInferenceHistoryPermission(session);
+    return { tenantId: session.tenantId };
+  };
+
   return {
+    async compare(session, request) {
+      const scope = await readScope(session);
+      const parsed = parseInferenceHistoryRequest(request, true);
+      return (await service(session)).compare({
+        ...parsed,
+        ...scope,
+      } as AiPromptCompareOptions);
+    },
+    async history(session, request) {
+      const scope = await readScope(session);
+      const parsed = parseInferenceHistoryRequest(request, false);
+      return (await service(session)).history({ ...parsed, ...scope });
+    },
     canCustomize: (session) => session.can(CUSTOMIZE_INFERENCE_PERMISSION),
 
     load: (session, by) => loadPage(options, session, by),

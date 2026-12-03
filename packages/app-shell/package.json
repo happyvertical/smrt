@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.74.7",
+  "version": "0.75.0",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -86,6 +86,7 @@
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-features": "workspace:*",
+    "@happyvertical/smrt-product-kit": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
     "@happyvertical/smrt-preferences": "workspace:*",
@@ -109,10 +110,14 @@
     "libsql": "0.5.29"
   },
   "peerDependencies": {
-    "@electric-sql/pglite": ">=0.5.0 <1"
+    "@electric-sql/pglite": ">=0.5.0 <1",
+    "@sentry/node": ">=10.0.0"
   },
   "peerDependenciesMeta": {
     "@electric-sql/pglite": {
+      "optional": true
+    },
+    "@sentry/node": {
       "optional": true
     }
   },
@@ -120,6 +125,7 @@
     "@electric-sql/pglite": "^0.5.16",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
+    "@sentry/node": "catalog:",
     "@sveltejs/adapter-node": "^6.0.6",
     "@sveltejs/kit": "3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",

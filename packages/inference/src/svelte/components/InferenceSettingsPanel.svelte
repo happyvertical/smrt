@@ -25,6 +25,8 @@ import type {
   InferenceAssistantSettingsChange,
   InferenceAssistantSettingsView,
   InferenceCandidateView,
+  InferenceCompareRequestView,
+  InferenceComparisonView,
   InferenceConnectionRequest,
   InferenceDefaultsChange,
   InferenceDefaultsView,
@@ -33,6 +35,8 @@ import type {
   InferenceDiscoveryView,
   InferenceFusionChange,
   InferenceFusionView,
+  InferenceHistoryRequestView,
+  InferenceHistoryView,
   InferenceKeyChange,
   InferenceProviderView,
   InferenceSettingsScope,
@@ -55,6 +59,7 @@ import InferenceAliasEditor from './InferenceAliasEditor.svelte';
 import InferenceAssistantSettings from './InferenceAssistantSettings.svelte';
 import InferenceDefaultView from './InferenceDefaultView.svelte';
 import InferenceFusionList from './InferenceFusionList.svelte';
+import InferencePromptHistory from './InferencePromptHistory.svelte';
 import InferenceTierRow from './InferenceTierRow.svelte';
 import InferenceTranscriptSettings from './InferenceTranscriptSettings.svelte';
 import InferenceUsageTable from './InferenceUsageTable.svelte';
@@ -76,6 +81,14 @@ export interface InferenceSettingsPanelProps {
   fusions?: InferenceFusionView[];
   /** Usage report (`usage()`); the Usage tab shows when this or `onUsageGroupBy` is set. */
   usage?: InferenceUsageView | null;
+  /** Stock hosts opt in to a localized display caption; recorded result data is unchanged. */
+  historyCostBasisCaption?: string;
+  onHistory?: (
+    request: InferenceHistoryRequestView,
+  ) => Promise<InferenceHistoryView>;
+  onCompare?: (
+    request: InferenceCompareRequestView,
+  ) => Promise<InferenceComparisonView>;
   /**
    * The app's transcript setting (`getTranscriptSettings()`, #4781), shown
    * in Advanced and, when off, as a status line in the Usage tab.
@@ -149,6 +162,9 @@ const {
   aliases = [],
   fusions = [],
   usage = null,
+  onHistory,
+  onCompare,
+  historyCostBasisCaption,
   transcripts = null,
   appEditable = false,
   transcriptHref,
@@ -178,7 +194,9 @@ let tab = $state<'settings' | 'usage'>('settings');
 // svelte-ignore state_referenced_locally
 let advanced = $state(advancedOpen);
 
-const showUsage = $derived(usage !== null || onUsageGroupBy !== undefined);
+const showUsage = $derived(
+  usage !== null || onUsageGroupBy !== undefined || !!onHistory || !!onCompare,
+);
 const definitionsEditable = $derived(scope === 'app');
 // Remount on a context change so unsaved edits never cross tenants/users.
 const defaultsKey = $derived(contextKey ?? defaults);
@@ -240,6 +258,9 @@ function localizedLevel(level: string | undefined): string {
 
   {#if tab === 'usage' && showUsage}
     <div role="tabpanel">
+      {#if onHistory || onCompare}
+        <InferencePromptHistory {onHistory} {onCompare} {transcriptHref} {busy} {contextKey} costBasisCaption={historyCostBasisCaption} />
+      {/if}
       <InferenceUsageTable
         {usage}
         {busy}

@@ -1050,7 +1050,16 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         )
       ).status,
     ).toBe(200);
-    expect((await mcp()).body.result.tools).toEqual([]);
+    // Disabling domain recipes leaves the owner's independent settings reads.
+    expect(
+      (await mcp()).body.result.tools
+        .map((tool: { name: string }) => tool.name)
+        .sort(),
+    ).toEqual([
+      'inference_prompt_compare',
+      'inference_prompt_history',
+      'inference_prompt_transcripts',
+    ]);
     expect(
       (await request(event('/'), async (e) => json(await host.load(e)))).status,
     ).toBe(200);

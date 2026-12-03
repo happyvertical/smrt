@@ -1,5 +1,25 @@
 # @happyvertical/smrt-core
 
+## 0.75.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - migrate all consumers to SvelteKit 3 (#5840)
+  
+  ### Features
+  
+  - compare recorded prompts and template history (#5918) (inference)
+  - start error reporting from GLITCHTIP_DSN, flush on crash (#5915) (app-shell)
+  - add scoped bilingual app management (#5855) (i18n)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.75.0
+  - @happyvertical/smrt-scanner@0.75.0
+  - @happyvertical/smrt-types@0.75.0
+
 ## 0.74.7
 
 ### Patch Changes

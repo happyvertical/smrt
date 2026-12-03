@@ -45,6 +45,7 @@ export function poolCatalogs(catalogs) {
   /** @type {Map<string,number>} */ const templateIds = new Map();
   /** @param {string} value @returns {number} */
   const template = value => { const known=templateIds.get(value); if(known!==undefined)return known; const index=templates.length; templates.push(value); templateIds.set(value,index); return index; };
+  /** @type {(string|number)[][]} */ const allRows = [];
   const owners = canonical.map(catalog => {
     /** @type {Map<string,{en:CatalogMessage[],es:CatalogMessage[]}>} */ const pairs = new Map();
     /** @type {Map<string,(string|number)[][]>} */ const groups = new Map();
@@ -61,10 +62,24 @@ export function poolCatalogs(catalogs) {
       if (flags || pair.en.length !== 1 || pair.es.length !== 1) row.push(flags);
       if (pair.en.length !== 1 || pair.es.length !== 1) row.push(pair.en.length, pair.es.length);
       const rows = groups.get(prefix) ?? []; rows.push(row); groups.set(prefix, rows);
+      allRows.push(row);
     }
     return [catalog.packageName, [...groups]];
   });
-  return { v: 1, t: templates, c: owners };
+  // Keep language text contiguous for gzip while sharing templates globally.
+  /** @type {string[]} */ const localeFirstTemplates = [];
+  /** @type {Map<number,number>} */ const localeFirstIds = new Map();
+  for (const column of [1, 2]) for (const row of allRows) {
+    const previous = /** @type {number} */ (row[column]);
+    const known = localeFirstIds.get(previous);
+    if (known !== undefined) row[column] = known;
+    else {
+      row[column] = localeFirstTemplates.length;
+      localeFirstIds.set(previous, localeFirstTemplates.length);
+      localeFirstTemplates.push(templates[previous]);
+    }
+  }
+  return { v: 1, t: localeFirstTemplates, c: owners };
 }
 /** @param {readonly Catalog[]} catalogs */
 export function compressCatalogs(catalogs) {

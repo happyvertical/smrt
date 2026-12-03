@@ -997,14 +997,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/inference/dist/i18n/catalog.js',
     publicSha256:
-      '6537f96def770d53ca3b26207e5899c00fe4be5551609d591582ff2db5439f57',
+      '56af3a703340b7b11c07e722be4db0e3c5395713a1a5fa0c131b889eca53de0b',
     payloadSha256:
-      '70adbe9633608c8bc8c5e592a12f714ae4285b43d76d746a4360abb4ecfcf820',
+      '61a67855385511a0ea686bdf4e729dd21b364e1c86c1aee2d6a5d6ac835718b4',
     sourceFiles: {
       'packages/inference/src/i18n/catalog.es.ts':
-        '120ddc94f9063b1ee46ab363710c049e6ed3df06b290cccd36cfff0065c43a1e',
+        'eb6bea82c4068e04c8a5ef6304e0acf17e5d239e4111fa5c9103769203ad4ff4',
       'packages/inference/src/i18n/catalog.generated.ts':
-        '2d20c17eda979278420570de148c5889ac4c11541f6ba26b7acc2ee5a02f107f',
+        'aebdb4861950739bfe45a4bcd00856e4fc2c5422b02ff49a53751c15ca1708bc',
       'packages/inference/src/i18n/catalog.ts':
         'bcce712f0da8312cbb55bfdd8aa660225f1d29e259bf1c850c7b809d8827f14c',
       'packages/inference/src/i18n/package-catalog.es.ts':
@@ -1013,6 +1013,8 @@ export const stockCatalogProvenance = [
         '61e8ec7fb139bb643faafee13b702bdcace3af5431ba1fbafe2196cea397b45d',
       'packages/inference/src/i18n/presentation.ts':
         '5284d968a9827da62730e7538f0f4dd98776ed56d01bb03a8e4662a406c0b1aa',
+      'packages/inference/src/svelte/history.messages.ts':
+        'e07b831d99fed717524b2c5b76feb26263e7d25406684e7fb30de0b13e8b9f89',
       'packages/inference/src/svelte/i18n.ts':
         'bba46a73896133390567f12dc918e1c74dac45498d3640769a14a88dd1172c2e',
     },
