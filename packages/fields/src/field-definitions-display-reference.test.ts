@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { ObjectRegistry } from '@happyvertical/smrt-core';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StockLevel } from '../../inventory/src/models/StockLevel.js';
 import { StockMovement } from '../../inventory/src/models/StockMovement.js';
 import { Sku } from '../../products/src/lib/models/Sku.js';
@@ -85,6 +86,55 @@ const stockModels = [
   },
 ];
 const skuModel = Sku;
+
+beforeAll(async () => {
+  // Deep source imports bypass the packages' registration shims. Use their
+  // published metadata, owned by Fields#test -> Inventory#build -> Products#build.
+  for (const [directory, expectedPackage] of [
+    ['products', '@happyvertical/smrt-products'],
+    ['inventory', '@happyvertical/smrt-inventory'],
+  ] as const) {
+    const packageUrl = new URL(
+      `../../${directory}/package.json`,
+      import.meta.url,
+    );
+    const owner: {
+      name: string;
+      exports: { './manifest.json'?: string };
+    } = JSON.parse(readFileSync(packageUrl, 'utf8'));
+    expect(owner.name).toBe(expectedPackage);
+    const target = owner.exports['./manifest.json'];
+    if (typeof target !== 'string' || !target.startsWith('./'))
+      throw new Error(
+        `Missing public JSON manifest export for ${expectedPackage}`,
+      );
+    const manifestUrl = new URL(target, packageUrl);
+    expect(manifestUrl.protocol).toBe('file:');
+    expect(
+      manifestUrl.pathname.startsWith(new URL('./dist/', packageUrl).pathname),
+    ).toBe(true);
+    expect(manifestUrl.pathname.endsWith('/manifest.json')).toBe(true);
+    const metadata: { packageName?: string; artifactPurpose?: string } =
+      JSON.parse(readFileSync(manifestUrl, 'utf8'));
+    expect(metadata.packageName).toBe(expectedPackage);
+    expect(metadata.artifactPurpose).not.toBe('test');
+    expect(ObjectRegistry.registerPackageManifest(manifestUrl)).toMatchObject({
+      loaded: true,
+      packageName: expectedPackage,
+    });
+  }
+  expect(ObjectRegistry.getClassByConstructor(skuModel)?.qualifiedName).toBe(
+    '@happyvertical/smrt-products:Sku',
+  );
+  const skuFields = await ObjectRegistry.getAllFields(
+    '@happyvertical/smrt-products:Sku',
+  );
+  expect(skuFields.get('name')?.type).toBe('text');
+  for (const { model, objectRef } of stockModels)
+    expect(ObjectRegistry.getClassByConstructor(model)?.qualifiedName).toBe(
+      objectRef,
+    );
+});
 
 // This worker's registry survives files. Do not leave intentionally malformed
 // metadata fixtures behind; the shared manifest setup rehydrates the next file.
