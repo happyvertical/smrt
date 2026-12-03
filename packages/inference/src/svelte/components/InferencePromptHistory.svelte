@@ -1,4 +1,6 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../history.messages.js';
 import type {
   InferenceCompareRequestView,
   InferenceCompareSelector,
@@ -9,7 +11,9 @@ import type {
   InferenceTranscriptLinkFilters,
 } from '../types.js';
 
-interface InferencePromptHistoryProps {
+const { t } = useI18n();
+
+export interface InferencePromptHistoryProps {
   contextKey?: unknown;
   busy?: boolean;
   onHistory?: (
@@ -87,7 +91,7 @@ async function read(compare: boolean) {
     }
   } catch {
     if (current === generation)
-      error = 'Recorded prompt history could not be loaded. Try again.';
+      error = t(M['inference.prompt_history.load_error']);
   } finally {
     if (current === generation) pending = false;
   }
@@ -104,22 +108,22 @@ function metric(side: InferenceCompareSideView, key: string): string {
   return String(value);
 }
 const metrics = [
-  ['Calls', 'calls'],
-  ['Blocked', 'blocked'],
-  ['Prompt tokens', 'promptTokens'],
-  ['Completion tokens', 'completionTokens'],
-  ['Total tokens', 'totalTokens'],
-  ['Estimated cost (USD)', 'estimatedCost'],
-  ['Uncosted calls', 'uncostedCalls'],
-  ['Mean cost (costed calls)', 'meanCost'],
-  ['Latency p50 (ms)', 'p50'],
-  ['Latency p90 (ms)', 'p90'],
-  ['Latency p95 (ms)', 'p95'],
-  ['Latency p99 (ms)', 'p99'],
-  ['Fallback rate', 'fallbackRate'],
-  ['Degraded rate', 'degradedRate'],
-  ['Mean score', 'meanScore'],
-  ['Stored transcripts', 'transcriptCount'],
+  [M['inference.prompt_history.metric_calls'], 'calls'],
+  [M['inference.prompt_history.metric_blocked'], 'blocked'],
+  [M['inference.prompt_history.metric_promptTokens'], 'promptTokens'],
+  [M['inference.prompt_history.metric_completionTokens'], 'completionTokens'],
+  [M['inference.prompt_history.metric_totalTokens'], 'totalTokens'],
+  [M['inference.prompt_history.metric_estimatedCost'], 'estimatedCost'],
+  [M['inference.prompt_history.metric_uncostedCalls'], 'uncostedCalls'],
+  [M['inference.prompt_history.metric_meanCost'], 'meanCost'],
+  [M['inference.prompt_history.metric_p50'], 'p50'],
+  [M['inference.prompt_history.metric_p90'], 'p90'],
+  [M['inference.prompt_history.metric_p95'], 'p95'],
+  [M['inference.prompt_history.metric_p99'], 'p99'],
+  [M['inference.prompt_history.metric_fallbackRate'], 'fallbackRate'],
+  [M['inference.prompt_history.metric_degradedRate'], 'degradedRate'],
+  [M['inference.prompt_history.metric_meanScore'], 'meanScore'],
+  [M['inference.prompt_history.metric_transcriptCount'], 'transcriptCount'],
 ];
 function link(callId: string): string | null {
   if (!comparison || !transcriptHref) return null;
@@ -139,50 +143,50 @@ function link(callId: string): string | null {
 </script>
 
 <section class="smrt-inference-prompt-history__root" data-smrt-component="InferencePromptHistory" data-testid="inference-prompt-history">
-  <h3>Prompt history and comparison</h3>
-  <p>Explore recorded usage. These views never run prompts.</p>
+  <h3>{t(M['inference.prompt_history.heading'])}</h3>
+  <p>{t(M['inference.prompt_history.intro'])}</p>
   <form onsubmit={(event) => { event.preventDefault(); void read(false); }}>
-    <label>Prompt key <input name="promptKey" required bind:value={promptKey} disabled={busy || pending} /></label>
-    <label>Since <input type="datetime-local" bind:value={since} disabled={busy || pending} /></label>
-    <label>Until <input type="datetime-local" bind:value={until} disabled={busy || pending} /></label>
-    <button type="submit" disabled={busy || pending || !onHistory}>Load template history</button>
+    <label>{t(M['inference.prompt_history.prompt_key'])} <input name="promptKey" required bind:value={promptKey} disabled={busy || pending} /></label>
+    <label>{t(M['inference.prompt_history.since'])} <input type="datetime-local" bind:value={since} disabled={busy || pending} /></label>
+    <label>{t(M['inference.prompt_history.until'])} <input type="datetime-local" bind:value={until} disabled={busy || pending} /></label>
+    <button type="submit" disabled={busy || pending || !onHistory}>{t(M['inference.prompt_history.load_history'])}</button>
   </form>
-  {#if pending}<p role="status">Loading recorded usage…</p>{/if}
+  {#if pending}<p role="status">{t(M['inference.prompt_history.loading'])}</p>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
   {#if history}
-    <h4>Template history: {history.promptKey}</h4>
+    <h4>{t(M['inference.prompt_history.history_title'], { promptKey: history.promptKey })}</h4>
     <table data-smrt-part="table">
-      <thead><tr><th scope="col">Template hash</th><th scope="col">First seen</th><th scope="col">Last seen</th><th scope="col">Calls</th><th scope="col">Blocked</th><th scope="col">Layers</th><th scope="col">Models</th><th scope="col">Compare</th></tr></thead>
+      <thead><tr><th scope="col">{t(M['inference.prompt_history.hash'])}</th><th scope="col">{t(M['inference.prompt_history.first_seen'])}</th><th scope="col">{t(M['inference.prompt_history.last_seen'])}</th><th scope="col">{t(M['inference.prompt_history.calls'])}</th><th scope="col">{t(M['inference.prompt_history.blocked'])}</th><th scope="col">{t(M['inference.prompt_history.layers'])}</th><th scope="col">{t(M['inference.prompt_history.models'])}</th><th scope="col">{t(M['inference.prompt_history.compare'])}</th></tr></thead>
       <tbody>
         {#each history.hashes as entry (entry.templateHash)}
-          <tr><td>{entry.templateHash ?? '(unattributed)'}</td><td>{new Date(entry.firstSeen).toISOString()}</td><td>{new Date(entry.lastSeen).toISOString()}</td><td>{entry.calls}</td><td>{entry.blocked}</td><td>{entry.layers.join(', ')}</td><td>{entry.models.join(', ')}</td><td>
-            <button type="button" disabled={busy || pending || !entry.templateHash || !onCompare} onclick={() => { promptKey = history!.promptKey; since = historyWindow.since; until = historyWindow.until; aKind = 'templateHash'; aValue = entry.templateHash!; }}>Use as A</button>
-            <button type="button" disabled={busy || pending || !entry.templateHash || !onCompare} onclick={() => { promptKey = history!.promptKey; since = historyWindow.since; until = historyWindow.until; bKind = 'templateHash'; bValue = entry.templateHash!; }}>Use as B</button>
+          <tr><td>{entry.templateHash ?? t(M['inference.prompt_history.unattributed'])}</td><td>{new Date(entry.firstSeen).toISOString()}</td><td>{new Date(entry.lastSeen).toISOString()}</td><td>{entry.calls}</td><td>{entry.blocked}</td><td>{entry.layers.join(', ')}</td><td>{entry.models.join(', ')}</td><td>
+            <button type="button" disabled={busy || pending || !entry.templateHash || !onCompare} onclick={() => { promptKey = history!.promptKey; since = historyWindow.since; until = historyWindow.until; aKind = 'templateHash'; aValue = entry.templateHash!; }}>{t(M['inference.prompt_history.use_a'])}</button>
+            <button type="button" disabled={busy || pending || !entry.templateHash || !onCompare} onclick={() => { promptKey = history!.promptKey; since = historyWindow.since; until = historyWindow.until; bKind = 'templateHash'; bValue = entry.templateHash!; }}>{t(M['inference.prompt_history.use_b'])}</button>
           </td></tr>
-        {:else}<tr><td colspan="8">No recorded templates for this prompt and window.</td></tr>{/each}
+        {:else}<tr><td colspan="8">{t(M['inference.prompt_history.empty_history'])}</td></tr>{/each}
       </tbody>
     </table>
   {/if}
   {#if onCompare}
     <form onsubmit={(event) => { event.preventDefault(); void read(true); }}>
-      <label>Side A <select bind:value={aKind} disabled={busy || pending}><option value="templateHash">Template hash</option><option value="model">Model (provider:model)</option><option value="tier">Tier</option></select><input aria-label="Side A value" required bind:value={aValue} disabled={busy || pending} /></label>
-      <label>Side B <select bind:value={bKind} disabled={busy || pending}><option value="templateHash">Template hash</option><option value="model">Model (provider:model)</option><option value="tier">Tier</option></select><input aria-label="Side B value" required bind:value={bValue} disabled={busy || pending} /></label>
-      <button type="submit" disabled={busy || pending || !promptKey.trim()}>Compare recorded runs</button>
+      <label>{t(M['inference.prompt_history.side_a'])} <select bind:value={aKind} disabled={busy || pending}><option value="templateHash">{t(M['inference.prompt_history.hash'])}</option><option value="model">{t(M['inference.prompt_history.model'])}</option><option value="tier">{t(M['inference.prompt_history.tier'])}</option></select><input aria-label={t(M['inference.prompt_history.side_a_value'])} required bind:value={aValue} disabled={busy || pending} /></label>
+      <label>{t(M['inference.prompt_history.side_b'])} <select bind:value={bKind} disabled={busy || pending}><option value="templateHash">{t(M['inference.prompt_history.hash'])}</option><option value="model">{t(M['inference.prompt_history.model'])}</option><option value="tier">{t(M['inference.prompt_history.tier'])}</option></select><input aria-label={t(M['inference.prompt_history.side_b_value'])} required bind:value={bValue} disabled={busy || pending} /></label>
+      <button type="submit" disabled={busy || pending || !promptKey.trim()}>{t(M['inference.prompt_history.run_compare'])}</button>
     </form>
   {/if}
   {#if comparison}
-    <h4>Comparison: {comparison.promptKey}</h4>
-    <p>Cost basis: {comparison.costBasis}. Rows: {comparison.rows}; unmatched: {comparison.unmatched}; in both sides: {comparison.inBoth}; external-agent rows excluded: {comparison.excluded.externalAgent}.</p>
-    <table data-smrt-part="table"><thead><tr><th scope="col">Metric</th><th scope="col">A: {Object.values(comparison.a.selector)[0]}</th><th scope="col">B: {Object.values(comparison.b.selector)[0]}</th></tr></thead><tbody>
-      {#each metrics as [label, key] (key)}<tr><th scope="row">{label}</th><td>{metric(comparison.a, key)}</td><td>{metric(comparison.b, key)}</td></tr>{/each}
-      <tr><th scope="row">Outcome distribution</th><td>{JSON.stringify(comparison.a.evaluations)}</td><td>{JSON.stringify(comparison.b.evaluations)}</td></tr>
+    <h4>{t(M['inference.prompt_history.comparison_title'], { promptKey: comparison.promptKey })}</h4>
+    <p>{t(M['inference.prompt_history.comparison_summary'], { costBasis: comparison.costBasis, rows: comparison.rows, unmatched: comparison.unmatched, inBoth: comparison.inBoth, externalAgent: comparison.excluded.externalAgent })}</p>
+    <table data-smrt-part="table"><thead><tr><th scope="col">{t(M['inference.prompt_history.metric'])}</th><th scope="col">{t(M['inference.prompt_history.selector_a'], { selector: Object.values(comparison.a.selector)[0] })}</th><th scope="col">{t(M['inference.prompt_history.selector_b'], { selector: Object.values(comparison.b.selector)[0] })}</th></tr></thead><tbody>
+      {#each metrics as [label, key] (key)}<tr><th scope="row">{t(label)}</th><td>{metric(comparison.a, key)}</td><td>{metric(comparison.b, key)}</td></tr>{/each}
+      <tr><th scope="row">{t(M['inference.prompt_history.outcomes'])}</th><td>{JSON.stringify(comparison.a.evaluations)}</td><td>{JSON.stringify(comparison.b.evaluations)}</td></tr>
     </tbody></table>
     {#each [comparison.a, comparison.b] as result, index (index)}
-      <h4>Side {index === 0 ? 'A' : 'B'} transcripts (worst-labelled first)</h4>
+      <h4>{t(M['inference.prompt_history.transcripts_title'], { side: index === 0 ? 'A' : 'B' })}</h4>
       <ul>{#each result.transcripts as ref (ref.id)}
         {@const href = link(ref.callId)}
-        <li>{#if href}<a {href}>{ref.id}</a>{:else}{ref.id}{/if} — {ref.labels.join(', ') || 'Unlabelled'}; score {ref.worstScore ?? '–'}</li>
-      {:else}<li>No stored transcripts for this side.</li>{/each}</ul>
+        <li>{#if href}<a {href}>{ref.id}</a>{:else}{ref.id}{/if} — {t(M['inference.prompt_history.transcript_summary'], { labels: ref.labels.join(', ') || t(M['inference.prompt_history.unlabelled']), score: ref.worstScore ?? '–' })}</li>
+      {:else}<li>{t(M['inference.prompt_history.empty_transcripts'])}</li>{/each}</ul>
     {/each}
   {/if}
 </section>

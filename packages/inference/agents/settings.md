@@ -113,3 +113,8 @@ Consumer guide: [docs/content/inference-settings.md](../../../docs/content/infer
   Comparison references pass exact `callId` plus prompt/window through the
   existing `transcriptHref` callback. Built-in hosts expose matching HTTP/MCP
   reads and an audited, same-tenant transcript destination.
+
+The recorded history component registers its complete interface messages in
+`src/svelte/history.messages.ts` and reads the host i18n snapshot. Its English
+defaults are included in the pure `./i18n/catalog` inventory; regenerate with
+`node scripts/generate-message-catalogs.mjs inference` after copy changes.

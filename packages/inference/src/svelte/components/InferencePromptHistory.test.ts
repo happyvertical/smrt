@@ -2,6 +2,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { InferenceComparisonView } from '../types.js';
 import HistoryContextHarness from './__tests__/history-context-harness.svelte';
+import HistoryI18nHarness from './__tests__/history-i18n-harness.svelte';
 import InferenceSettingsPanel from './InferenceSettingsPanel.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
@@ -191,4 +192,57 @@ it('discards a pending historical read when the tenant context changes', async (
   expect(
     target.querySelector<HTMLInputElement>('input[name="promptKey"]')!.value,
   ).toBe('');
+});
+
+it.each([
+  [
+    'es',
+    'Historial de plantillas y comparación de solicitudes registradas',
+    'Valor del lado A',
+    'Plantillas de {promptKey}',
+    'ltr',
+  ],
+  [
+    'ar',
+    'سجل القوالب ومقارنة الطلبات المسجلة',
+    'قيمة الجانب أ',
+    'قوالب {promptKey}',
+    'rtl',
+  ],
+])('uses the host %s snapshot for visible copy, accessible names and placeholders', async (locale, heading, sideLabel, historyTitle, direction) => {
+  const target = document.createElement('div');
+  document.body.append(target);
+  const onHistory = vi.fn(async () => ({
+    promptKey: '<private.prompt>',
+    hashes: [],
+  }));
+  component = mount(HistoryI18nHarness, {
+    target,
+    props: {
+      locale,
+      messages: {
+        'inference.prompt_history.heading': heading,
+        'inference.prompt_history.side_a_value': sideLabel,
+        'inference.prompt_history.history_title': historyTitle,
+      },
+      onHistory,
+      onCompare: vi.fn(),
+    },
+  });
+  await settle();
+  expect(target.querySelector('h3')?.textContent).toBe(heading);
+  expect(
+    target.querySelector('input[aria-label]')?.getAttribute('aria-label'),
+  ).toBe(sideLabel);
+  expect(target.querySelector('[lang]')?.getAttribute('dir')).toBe(direction);
+  fill(target, 'input[name="promptKey"]', '<private.prompt>');
+  target
+    .querySelector('form')!
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await settle();
+  expect(onHistory).toHaveBeenCalledWith({ promptKey: '<private.prompt>' });
+  expect(target.querySelector('h4')?.textContent).toBe(
+    historyTitle.replace('{promptKey}', '<private.prompt>'),
+  );
+  expect(target.querySelector('private')).toBeNull();
 });
