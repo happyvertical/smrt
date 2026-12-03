@@ -138,7 +138,9 @@
       ],
       "env": [
         "NODE_ENV",
-        "VITEST_MAX_WORKERS"
+        "VITEST_MAX_WORKERS",
+        "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH",
+        "PLAYWRIGHT_BROWSERS_PATH"
       ],
       "inputs": [
         "src/**",
