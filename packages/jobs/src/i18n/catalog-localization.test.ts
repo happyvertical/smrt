@@ -3,6 +3,7 @@ import { getMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog';
 import { describe, expect, it } from 'vitest';
 import { messageCatalog as english } from './catalog.generated.js';
 import { messageCatalog } from './catalog.js';
+import { modelEnglishMessages } from './model-messages.js';
 
 describe('server-safe exact interface catalog', () => {
   it('discovers module and lazy playground metadata without importing components', () => {
@@ -21,8 +22,22 @@ describe('server-safe exact interface catalog', () => {
   it('supplies an exact Spanish entry for every English default including lazy components', () => {
     const es = messageCatalog.messages.filter((m) => m.locale === 'es');
     expect(english.messages.length).toBeGreaterThan(0);
-    expect(es.map((m) => m.key)).toEqual(english.messages.map((m) => m.key));
-    for (const source of english.messages) {
+    const defaults = [
+      ...english.messages,
+      ...Object.entries(modelEnglishMessages).map(([key, template]) => ({
+        key,
+        template,
+      })),
+    ];
+    expect(es.map((m) => m.key).sort()).toEqual(
+      defaults.map((m) => m.key).sort(),
+    );
+    for (const source of defaults) {
+      expect(
+        messageCatalog.messages.find(
+          (m) => m.key === source.key && m.locale === 'en',
+        )?.template,
+      ).toBe(source.template);
       const translation = es.find((m) => m.key === source.key)!;
       expect(translation.template.trim()).not.toBe('');
       expect(getMessagePlaceholders(translation.template)).toEqual(

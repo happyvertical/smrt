@@ -113,6 +113,15 @@ describe('issue #2954: workspace subpaths resolve to source', () => {
     const aliases = getWorkspaceViteAliases(repoRoot);
     const replacementFor = (specifier: string) =>
       aliases.find((entry) => entry.find.test(specifier))?.replacement;
+    expect(replacementFor('@happyvertical/smrt-products/i18n/catalog')).toBe(
+      join(packagesDir, 'products/src/i18n/catalog.ts'),
+    );
+    expect(replacementFor('@happyvertical/smrt-products/i18n/catalogs')).toBe(
+      join(packagesDir, 'products/src/i18n/catalogs.ts'),
+    );
+    expect(
+      replacementFor('@happyvertical/smrt-template-sveltekit/host/i18n'),
+    ).toBe(join(packagesDir, 'template-sveltekit/host/i18n.ts'));
     // Previously unaliased: resolved to dist/ai.js while the package root
     // resolved to source (the issue's concrete instance).
     expect(replacementFor('@happyvertical/smrt-web/ai')).toMatch(
@@ -177,6 +186,14 @@ describe('issue #2954: workspace subpaths resolve to source', () => {
     ).rejects.toThrow(
       /built output of workspace package @happyvertical\/smrt-ui/,
     );
+    // A real source file does not authorize an undeclared public subpath.
+    expect(
+      await resolveId(
+        '@happyvertical/smrt-products/src/i18n/catalog',
+        undefined,
+        {},
+      ),
+    ).toBeNull();
     // Non-workspace specifiers are never touched.
     expect(await resolveId('some-third-party', undefined, {})).toBeNull();
   });

@@ -47,6 +47,7 @@ async function change(kind: ReactionKind, active: boolean) {
 {#if error}<p role="alert" data-smrt-component="ReactionBar">{t(error)}</p>{/if}
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
  div[role="group"] { min-inline-size: 0; overflow-wrap: anywhere; }
  button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }

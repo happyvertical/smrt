@@ -47,6 +47,7 @@ async function vote(optionId: string) {
 </section>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
  section { min-inline-size: 0; overflow-wrap: anywhere; }
  button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }

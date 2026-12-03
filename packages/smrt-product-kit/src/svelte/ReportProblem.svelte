@@ -210,10 +210,9 @@ const translatedheading = $derived(
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
- .smrt-support-report__file { position:relative; display:flex; flex-wrap:wrap; gap:.5rem; padding:.5rem; border:1px solid currentColor; }
+ .smrt-support-report__file { position:relative; display:flex; flex-wrap:wrap; gap:.5rem; padding:.5rem; }
  .smrt-support-report__file span { overflow-wrap:anywhere; min-inline-size:0; }
  .smrt-support-report__file input { position:absolute; inset:0; opacity:0; inline-size:100%; block-size:100%; cursor:pointer; }
- .smrt-support-report__file:focus-within { outline:2px solid currentColor; outline-offset:2px; }
 
   .smrt-support-report__root {
     display: grid;
@@ -239,6 +238,11 @@ const translatedheading = $derived(
   }
 }
 @layer smrt.theme {
+  .smrt-support-report__file { border: var(--smrt-hairline); }
+  .smrt-support-report__file:focus-within {
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
+  }
   pre {
     font-size: 0.8em;
   }

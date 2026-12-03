@@ -1,5 +1,5 @@
 <script lang="ts">
-import { M } from '../lib/i18n/surface.js';
+import { M } from '../../../lib/i18n/cookbook.js';
 import InferenceSettingsPage from '@happyvertical/smrt-template-sveltekit/host/InferenceSettingsPage.svelte';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';

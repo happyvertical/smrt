@@ -391,7 +391,7 @@ function getInitials(name: string): string {
   }
   .smrt-user-menu__trigger:focus-visible {
     outline: 2px solid var(--smrt-color-primary);
-    outline-offset: 2px;
+    outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-user-menu__item:focus-visible {
     outline: 2px solid var(--smrt-color-primary);

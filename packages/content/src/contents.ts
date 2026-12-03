@@ -166,9 +166,14 @@ export class Contents extends SmrtCollection<Content> {
   public contentDir?: string;
 
   /**
-   * Cache for loaded content
+   * Cache for loaded content, always initialized by the constructor so the
+   * collection retains a consistent in-memory identity map.
    */
-  @field({ labelKey: 'content.schema.Contents.loaded.label' })
+  @field({
+    required: true,
+    requiredFor: 'integrity',
+    labelKey: 'content.schema.Contents.loaded.label',
+  })
   public loaded: Map<string, Content>;
 
   /**

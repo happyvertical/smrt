@@ -5,28 +5,26 @@ import { messageCatalog as englishCatalog } from './catalog.generated.js';
 import { modelSpanishMessages } from './model-catalog.es.js';
 import { modelEnglishMessages } from './model-messages.js';
 
-const baseMessageCatalog = assembleApplicationCatalog(
+/** Every generated and authored default passes through ownership validation. */
+export const messageCatalog = assembleApplicationCatalog(
   [
     englishCatalog,
     { packageName: englishCatalog.packageName, messages: spanishMessages },
+    {
+      packageName: englishCatalog.packageName,
+      messages: [
+        ...Object.entries(modelEnglishMessages).map(([key, template]) => ({
+          key,
+          locale: 'en',
+          template,
+        })),
+        ...Object.entries(modelSpanishMessages).map(([key, template]) => ({
+          key,
+          locale: 'es',
+          template,
+        })),
+      ],
+    },
   ],
   englishCatalog.packageName,
 );
-
-/** Pure qualified presentation defaults join the owning inventory once. */
-export const messageCatalog = {
-  packageName: baseMessageCatalog.packageName,
-  messages: [
-    ...baseMessageCatalog.messages,
-    ...Object.entries(modelEnglishMessages).map(([key, template]) => ({
-      key,
-      locale: 'en',
-      template,
-    })),
-    ...Object.entries(modelSpanishMessages).map(([key, template]) => ({
-      key,
-      locale: 'es',
-      template,
-    })),
-  ],
-};

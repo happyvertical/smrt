@@ -1,7 +1,7 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
-import { M as ShellM } from '../../lib/i18n/surface.js';
-import {M} from '../../lib/i18n/surface.js';
+import { M as ShellM } from '../../lib/i18n/cookbook.js';
+import {M} from '../../lib/i18n/cookbook.js';
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 

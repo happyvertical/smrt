@@ -18,7 +18,9 @@ import { M } from '../../i18n.messages.js';
 import type { HelperRendererHandle, HelperStyleRegistry } from './registry.js';
 
 export interface Props {
+  /** Locale override for formatting offering counts and dates; defaults to the active interface locale. */
   formatLocale?: string;
+  /** Time zone for offering dates; defaults to the runtime’s local time zone when omitted. */
   timeZone?: string;
   /** Authenticated browser transport; only server snapshots become applied state. */
   client: HelperClient;

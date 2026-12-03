@@ -483,16 +483,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'jobs.models.SmrtJob.description',
       locale: 'en',
       template: 'Persistent job record stored in the _smrt_jobs system table.',
+      packageName: '@happyvertical/smrt-jobs',
     },
     {
       key: 'jobs.models.SmrtJob.label',
       locale: 'en',
       template: 'Smrt Job',
+      packageName: '@happyvertical/smrt-jobs',
     },
     {
       key: 'jobs.models.SmrtJobEvent.label',
       locale: 'en',
       template: 'Smrt Job Event',
+      packageName: '@happyvertical/smrt-jobs',
     },
     {
       key: 'jobs.interface.actions',
@@ -977,16 +980,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Registro persistente de trabajo almacenado en la tabla del sistema _smrt_jobs.',
+      packageName: '@happyvertical/smrt-jobs',
     },
     {
       key: 'jobs.models.SmrtJob.label',
       locale: 'es',
       template: 'Trabajo SMRT',
+      packageName: '@happyvertical/smrt-jobs',
     },
     {
       key: 'jobs.models.SmrtJobEvent.label',
       locale: 'es',
       template: 'Evento de trabajo SMRT',
+      packageName: '@happyvertical/smrt-jobs',
     },
   ],
 };

@@ -25,9 +25,19 @@ const api = {
   },
 };
 </script>
-<div class="localization-proof" lang={store.locale} dir={store.locale === 'ar' ? 'rtl' : 'ltr'}>
+<div class="smrt-localization-proof__root" lang={store.locale} dir={store.locale === 'ar' ? 'rtl' : 'ltr'}>
  <ChangesPill changes={{count:2,checkState:'ready',blockers:[]} as never} />
  <ReportProblem {api} />
  <MyRequests {api} />
 </div>
-<style>.localization-proof{box-sizing:border-box;max-inline-size:100%;padding:1rem;font-family:system-ui}.localization-proof :global(button){white-space:normal;max-inline-size:100%}.localization-proof :global(textarea){max-inline-size:100%;box-sizing:border-box}</style>
+<style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
+  .smrt-localization-proof__root { box-sizing: border-box; max-inline-size: 100%; padding: 1rem; }
+  .smrt-localization-proof__root :global(button) { white-space: normal; max-inline-size: 100%; }
+  .smrt-localization-proof__root :global(textarea) { max-inline-size: 100%; box-sizing: border-box; }
+}
+@layer smrt.theme {
+  .smrt-localization-proof__root { font-family: system-ui; }
+}
+</style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 import {createI18nContext,setI18nContext} from '@happyvertical/smrt-ui/i18n';
-import { M as ShellM } from '../lib/i18n/surface.js';
+import { M as ShellM } from '../lib/i18n/cookbook.js';
 
 import {localizeRecipeDefinition} from '@happyvertical/smrt-core/cookbook/engine';
 import { CookbookApp } from '@happyvertical/smrt-svelte/cookbook';

@@ -651,7 +651,7 @@
     "package": "content",
     "objectRef": "@happyvertical/smrt-content:Contents",
     "sourcePath": "packages/content/src/contents.ts",
-    "sourceSha256": "9798837a787034840c92a09e916c99d9f44e6eec9f091d8375b9053dbe1c0616",
+    "sourceSha256": "d74f0571687f3b359f1c388366a6808221960605695ab85a47e86153a5c132e5",
     "labelKey": "content.models.Contents.label",
     "descriptionKey": "content.models.Contents.description"
   },

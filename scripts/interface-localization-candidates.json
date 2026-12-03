@@ -35499,7 +35499,7 @@
       ]
     },
     {
-      "path": "packages/template-sveltekit/cookbook-template/src/lib/i18n/surface.ts",
+      "path": "packages/template-sveltekit/cookbook-template/src/lib/i18n/cookbook.ts",
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"
@@ -35653,10 +35653,11 @@
       "owner": "shell"
     },
     {
-      "path": "packages/template-sveltekit/examples/notes/src/lib/i18n/surface.ts",
+      "path": "packages/template-sveltekit/examples/notes/src/lib/i18n/notes.ts",
       "owner": "shell",
       "sourceTags": [
-        "new-owned-interface"
+        "new-owned-interface",
+        "notes-overlay-helper-rename"
       ]
     },
     {

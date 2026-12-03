@@ -45,6 +45,13 @@ export function switchLocale(locale: string, expand = false) {
 <DirectiveReviewQueue proposals={[{id:'p',status:'pending',personaName:'User persona',rationale:'User rationale',currentInstructions:'User instructions',proposedInstructions:'User proposed instructions',confidence:.85}]} />
 </main>
 <style>
-main { max-width: 72rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: 1rem; font-family: system-ui; color: #192331; background: white; }
-:global(body) { margin: 0; background: #f2f4f7; }
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
+  main { max-width: 72rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: 1rem; }
+  :global(body) { margin: 0; }
+}
+@layer smrt.theme {
+  main { font-family: system-ui; color: #192331; background: white; }
+  :global(body) { background: #f2f4f7; }
+}
 </style>

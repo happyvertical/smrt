@@ -4,11 +4,23 @@
       "@happyvertical/smrt-ads": [
         "./packages/ads/src/index.ts"
       ],
+      "@happyvertical/smrt-ads/i18n/catalog": [
+        "./packages/ads/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-ads/i18n/catalogs": [
+        "./packages/ads/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-affiliates": [
         "./packages/affiliates/src/index.ts"
       ],
       "@happyvertical/smrt-agents": [
         "./packages/agents/src/index.ts"
+      ],
+      "@happyvertical/smrt-agents/i18n/catalog": [
+        "./packages/agents/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-agents/i18n/catalogs": [
+        "./packages/agents/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-agents/playground": [
         "./packages/agents/src/playground.ts"
@@ -34,6 +46,12 @@
       "@happyvertical/smrt-analytics/browser": [
         "./packages/analytics/src/browser.ts"
       ],
+      "@happyvertical/smrt-analytics/i18n/catalog": [
+        "./packages/analytics/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-analytics/i18n/catalogs": [
+        "./packages/analytics/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-analytics/observability": [
         "./packages/analytics/src/observability.ts"
       ],
@@ -48,6 +66,9 @@
       ],
       "@happyvertical/smrt-app-cli": [
         "./packages/app-cli/src/index.ts"
+      ],
+      "@happyvertical/smrt-app-cli/i18n/catalogs": [
+        "./packages/app-cli/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-app-cli/mcp-bridge": [
         "./packages/app-cli/src/bin/smrt-mcp-bridge.ts"
@@ -64,6 +85,12 @@
       "@happyvertical/smrt-app-mcp/host-operations": [
         "./packages/smrt-app-mcp/src/host-operations.ts"
       ],
+      "@happyvertical/smrt-app-mcp/i18n/catalog": [
+        "./packages/smrt-app-mcp/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-app-mcp/i18n/catalogs": [
+        "./packages/smrt-app-mcp/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-app-mcp/sveltekit": [
         "./packages/smrt-app-mcp/src/sveltekit.ts"
       ],
@@ -72,6 +99,9 @@
       ],
       "@happyvertical/smrt-app-runtime/device-entitlements": [
         "./packages/app-runtime/src/device-entitlements.ts"
+      ],
+      "@happyvertical/smrt-app-runtime/i18n/catalogs": [
+        "./packages/app-runtime/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-app-runtime/sveltekit": [
         "./packages/app-runtime/src/sveltekit.ts"
@@ -109,6 +139,12 @@
       "@happyvertical/smrt-app-shell/engine/worker": [
         "./packages/app-shell/src/engine/app-worker.ts"
       ],
+      "@happyvertical/smrt-app-shell/i18n/catalog": [
+        "./packages/app-shell/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-app-shell/i18n/catalogs": [
+        "./packages/app-shell/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-app-shell/runner": [
         "./packages/app-shell/src/runner/wire.ts"
       ],
@@ -117,6 +153,12 @@
       ],
       "@happyvertical/smrt-approvals": [
         "./packages/approvals/src/index.ts"
+      ],
+      "@happyvertical/smrt-approvals/i18n/catalog": [
+        "./packages/approvals/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-approvals/i18n/catalogs": [
+        "./packages/approvals/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-assets": [
         "./packages/assets/src/index.ts"
@@ -129,6 +171,12 @@
       ],
       "@happyvertical/smrt-assets/filesystem": [
         "./packages/assets/src/filesystem.ts"
+      ],
+      "@happyvertical/smrt-assets/i18n/catalog": [
+        "./packages/assets/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-assets/i18n/catalogs": [
+        "./packages/assets/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-assets/locator": [
         "./packages/assets/src/locator.ts"
@@ -172,6 +220,12 @@
       "@happyvertical/smrt-chat/helper-preferences": [
         "./packages/chat/src/helper-preferences.ts"
       ],
+      "@happyvertical/smrt-chat/i18n/catalog": [
+        "./packages/chat/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-chat/i18n/catalogs": [
+        "./packages/chat/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-chat/internal/agent-runtime": [
         "./packages/chat/src/internal/agent-runtime.ts"
       ],
@@ -196,8 +250,20 @@
       "@happyvertical/smrt-cli/app": [
         "./packages/cli/src/app/index.ts"
       ],
+      "@happyvertical/smrt-cli/i18n/catalog": [
+        "./packages/cli/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-cli/i18n/catalogs": [
+        "./packages/cli/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-comments": [
         "./packages/comments/src/index.ts"
+      ],
+      "@happyvertical/smrt-comments/i18n/catalog": [
+        "./packages/comments/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-comments/i18n/catalogs": [
+        "./packages/comments/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-comments/participation": [
         "./packages/comments/src/participation.ts"
@@ -210,6 +276,12 @@
       ],
       "@happyvertical/smrt-commerce/cost-billing": [
         "./packages/commerce/src/cost-billing.ts"
+      ],
+      "@happyvertical/smrt-commerce/i18n/catalog": [
+        "./packages/commerce/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-commerce/i18n/catalogs": [
+        "./packages/commerce/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-commerce/invoices": [
         "./packages/commerce/src/invoices.ts"
@@ -234,6 +306,12 @@
       ],
       "@happyvertical/smrt-content": [
         "./packages/content/src/index.ts"
+      ],
+      "@happyvertical/smrt-content/i18n/catalog": [
+        "./packages/content/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-content/i18n/catalogs": [
+        "./packages/content/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-content/mock-smrt-client": [
         "./packages/content/src/mock-smrt-client.ts"
@@ -303,6 +381,12 @@
       ],
       "@happyvertical/smrt-core/http": [
         "./packages/core/src/http.ts"
+      ],
+      "@happyvertical/smrt-core/i18n/catalog": [
+        "./packages/core/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-core/i18n/catalogs": [
+        "./packages/core/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-core/inference-availability": [
         "./packages/core/src/inference-availability.ts"
@@ -388,6 +472,9 @@
       "@happyvertical/smrt-desktop/bundler": [
         "./packages/smrt-desktop/src/bundler/index.ts"
       ],
+      "@happyvertical/smrt-desktop/i18n/catalogs": [
+        "./packages/smrt-desktop/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-desktop/launcher": [
         "./packages/smrt-desktop/src/launcher/index.ts"
       ],
@@ -409,6 +496,12 @@
       "@happyvertical/smrt-education": [
         "./packages/education/src/index.ts"
       ],
+      "@happyvertical/smrt-education/i18n/catalog": [
+        "./packages/education/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-education/i18n/catalogs": [
+        "./packages/education/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-education/ingestion": [
         "./packages/education/src/ingestion.ts"
       ],
@@ -417,6 +510,12 @@
       ],
       "@happyvertical/smrt-events": [
         "./packages/events/src/index.ts"
+      ],
+      "@happyvertical/smrt-events/i18n/catalog": [
+        "./packages/events/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-events/i18n/catalogs": [
+        "./packages/events/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-events/playground": [
         "./packages/events/src/playground.ts"
@@ -433,6 +532,12 @@
       "@happyvertical/smrt-expenses": [
         "./packages/expenses/src/index.ts"
       ],
+      "@happyvertical/smrt-expenses/i18n/catalog": [
+        "./packages/expenses/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-expenses/i18n/catalogs": [
+        "./packages/expenses/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-expenses/playground": [
         "./packages/expenses/src/playground.ts"
       ],
@@ -445,8 +550,20 @@
       "@happyvertical/smrt-facts": [
         "./packages/facts/src/index.ts"
       ],
+      "@happyvertical/smrt-facts/i18n/catalog": [
+        "./packages/facts/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-facts/i18n/catalogs": [
+        "./packages/facts/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-features": [
         "./packages/features/src/index.ts"
+      ],
+      "@happyvertical/smrt-features/i18n/catalog": [
+        "./packages/features/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-features/i18n/catalogs": [
+        "./packages/features/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-features/svelte": [
         "./packages/features/src/svelte/index.ts"
@@ -456,6 +573,9 @@
       ],
       "@happyvertical/smrt-fields/i18n/catalog": [
         "./packages/fields/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-fields/i18n/catalogs": [
+        "./packages/fields/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-fields/playground": [
         "./packages/fields/src/playground.ts"
@@ -472,6 +592,12 @@
       "@happyvertical/smrt-human-resources": [
         "./packages/human-resources/src/index.ts"
       ],
+      "@happyvertical/smrt-human-resources/i18n/catalog": [
+        "./packages/human-resources/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-human-resources/i18n/catalogs": [
+        "./packages/human-resources/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-human-resources/svelte": [
         "./packages/human-resources/src/svelte/index.ts"
       ],
@@ -480,6 +606,12 @@
       ],
       "@happyvertical/smrt-images": [
         "./packages/images/src/index.ts"
+      ],
+      "@happyvertical/smrt-images/i18n/catalog": [
+        "./packages/images/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-images/i18n/catalogs": [
+        "./packages/images/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-images/playground": [
         "./packages/images/src/playground.ts"
@@ -501,6 +633,9 @@
       ],
       "@happyvertical/smrt-inference/i18n/catalog": [
         "./packages/inference/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-inference/i18n/catalogs": [
+        "./packages/inference/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-inference/models": [
         "./packages/inference/src/models.ts"
@@ -529,6 +664,12 @@
       "@happyvertical/smrt-ingestion/execution": [
         "./packages/ingestion/src/execution.ts"
       ],
+      "@happyvertical/smrt-ingestion/i18n/catalog": [
+        "./packages/ingestion/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-ingestion/i18n/catalogs": [
+        "./packages/ingestion/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-ingestion/models": [
         "./packages/ingestion/src/models.ts"
       ],
@@ -544,11 +685,23 @@
       "@happyvertical/smrt-inventory": [
         "./packages/inventory/src/index.ts"
       ],
+      "@happyvertical/smrt-inventory/i18n/catalog": [
+        "./packages/inventory/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-inventory/i18n/catalogs": [
+        "./packages/inventory/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-inventory/svelte": [
         "./packages/inventory/src/svelte/index.ts"
       ],
       "@happyvertical/smrt-jobs": [
         "./packages/jobs/src/index.ts"
+      ],
+      "@happyvertical/smrt-jobs/i18n/catalog": [
+        "./packages/jobs/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-jobs/i18n/catalogs": [
+        "./packages/jobs/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-jobs/playground": [
         "./packages/jobs/src/playground.ts"
@@ -577,6 +730,9 @@
       "@happyvertical/smrt-languages/i18n/catalog": [
         "./packages/languages/src/i18n/catalog.ts"
       ],
+      "@happyvertical/smrt-languages/i18n/catalogs": [
+        "./packages/languages/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-languages/jobs": [
         "./packages/languages/src/jobs.ts"
       ],
@@ -586,8 +742,20 @@
       "@happyvertical/smrt-ledgers": [
         "./packages/ledgers/src/index.ts"
       ],
+      "@happyvertical/smrt-ledgers/i18n/catalog": [
+        "./packages/ledgers/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-ledgers/i18n/catalogs": [
+        "./packages/ledgers/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-manufacturing": [
         "./packages/manufacturing/src/index.ts"
+      ],
+      "@happyvertical/smrt-manufacturing/i18n/catalog": [
+        "./packages/manufacturing/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-manufacturing/i18n/catalogs": [
+        "./packages/manufacturing/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-manufacturing/svelte": [
         "./packages/manufacturing/src/svelte/index.ts"
@@ -600,6 +768,12 @@
       ],
       "@happyvertical/smrt-marketing": [
         "./packages/marketing/src/index.ts"
+      ],
+      "@happyvertical/smrt-marketing/i18n/catalog": [
+        "./packages/marketing/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-marketing/i18n/catalogs": [
+        "./packages/marketing/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-marketing/svelte": [
         "./packages/marketing/src/svelte/index.ts"
@@ -643,6 +817,12 @@
       "@happyvertical/smrt-messages/connect": [
         "./packages/messages/src/connect.ts"
       ],
+      "@happyvertical/smrt-messages/i18n/catalog": [
+        "./packages/messages/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-messages/i18n/catalogs": [
+        "./packages/messages/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-messages/playground": [
         "./packages/messages/src/playground.ts"
       ],
@@ -670,11 +850,23 @@
       "@happyvertical/smrt-personas": [
         "./packages/personas/src/index.ts"
       ],
+      "@happyvertical/smrt-personas/i18n/catalog": [
+        "./packages/personas/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-personas/i18n/catalogs": [
+        "./packages/personas/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-personas/svelte": [
         "./packages/personas/src/svelte/index.ts"
       ],
       "@happyvertical/smrt-places": [
         "./packages/places/src/index.ts"
+      ],
+      "@happyvertical/smrt-places/i18n/catalog": [
+        "./packages/places/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-places/i18n/catalogs": [
+        "./packages/places/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-places/utils": [
         "./packages/places/src/utils.ts"
@@ -691,11 +883,32 @@
       "@happyvertical/smrt-planner/core": [
         "./packages/planner/src/lib/core/index.ts"
       ],
+      "@happyvertical/smrt-planner/i18n/catalog": [
+        "./packages/planner/src/lib/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-planner/i18n/catalogs": [
+        "./packages/planner/src/lib/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-planner/i18n/compressed-catalogs": [
+        "./packages/planner/src/lib/i18n/compressed-catalogs.ts"
+      ],
       "@happyvertical/smrt-playbooks": [
         "./packages/playbooks/src/index.ts"
       ],
+      "@happyvertical/smrt-playbooks/i18n/catalog": [
+        "./packages/playbooks/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-playbooks/i18n/catalogs": [
+        "./packages/playbooks/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-playground": [
         "./packages/smrt-playground/src/index.ts"
+      ],
+      "@happyvertical/smrt-playground/i18n/catalog": [
+        "./packages/smrt-playground/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-playground/i18n/catalogs": [
+        "./packages/smrt-playground/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-playground/svelte": [
         "./packages/smrt-playground/src/svelte/index.ts"
@@ -705,6 +918,12 @@
       ],
       "@happyvertical/smrt-preferences": [
         "./packages/preferences/src/index.ts"
+      ],
+      "@happyvertical/smrt-preferences/i18n/catalog": [
+        "./packages/preferences/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-preferences/i18n/catalogs": [
+        "./packages/preferences/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-product-kit": [
         "./packages/smrt-product-kit/src/index.ts"
@@ -720,6 +939,12 @@
       ],
       "@happyvertical/smrt-product-kit/errors/browser": [
         "./packages/smrt-product-kit/src/errors-browser.ts"
+      ],
+      "@happyvertical/smrt-product-kit/i18n/catalog": [
+        "./packages/smrt-product-kit/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-product-kit/i18n/catalogs": [
+        "./packages/smrt-product-kit/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-product-kit/support": [
         "./packages/smrt-product-kit/src/support.ts"
@@ -742,6 +967,12 @@
       "@happyvertical/smrt-products/generated": [
         "./packages/products/src/lib/generated/index.ts"
       ],
+      "@happyvertical/smrt-products/i18n/catalog": [
+        "./packages/products/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-products/i18n/catalogs": [
+        "./packages/products/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-products/models": [
         "./packages/products/src/lib/models/index.ts"
       ],
@@ -757,6 +988,12 @@
       "@happyvertical/smrt-profiles": [
         "./packages/profiles/src/index.ts"
       ],
+      "@happyvertical/smrt-profiles/i18n/catalog": [
+        "./packages/profiles/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-profiles/i18n/catalogs": [
+        "./packages/profiles/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-profiles/internal/oidc-provisioning": [
         "./packages/profiles/src/internal/oidc-provisioning.ts"
       ],
@@ -765,6 +1002,12 @@
       ],
       "@happyvertical/smrt-projects": [
         "./packages/projects/src/index.ts"
+      ],
+      "@happyvertical/smrt-projects/i18n/catalog": [
+        "./packages/projects/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-projects/i18n/catalogs": [
+        "./packages/projects/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-projects/playground": [
         "./packages/projects/src/playground.ts"
@@ -781,14 +1024,29 @@
       "@happyvertical/smrt-prompts/i18n/catalog": [
         "./packages/prompts/src/i18n/catalog.ts"
       ],
+      "@happyvertical/smrt-prompts/i18n/catalogs": [
+        "./packages/prompts/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-prompts/svelte": [
         "./packages/prompts/src/svelte/index.ts"
       ],
       "@happyvertical/smrt-properties": [
         "./packages/properties/src/index.ts"
       ],
+      "@happyvertical/smrt-properties/i18n/catalog": [
+        "./packages/properties/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-properties/i18n/catalogs": [
+        "./packages/properties/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-reactions": [
         "./packages/reactions/src/index.ts"
+      ],
+      "@happyvertical/smrt-reactions/i18n/catalog": [
+        "./packages/reactions/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-reactions/i18n/catalogs": [
+        "./packages/reactions/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-reactions/server": [
         "./packages/reactions/src/server.ts"
@@ -810,6 +1068,12 @@
       ],
       "@happyvertical/smrt-reports/display": [
         "./packages/reports/src/display.ts"
+      ],
+      "@happyvertical/smrt-reports/i18n/catalog": [
+        "./packages/reports/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-reports/i18n/catalogs": [
+        "./packages/reports/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-reports/playground": [
         "./packages/reports/src/playground.ts"
@@ -841,6 +1105,12 @@
       "@happyvertical/smrt-sales/crm": [
         "./packages/sales/src/crm.ts"
       ],
+      "@happyvertical/smrt-sales/i18n/catalog": [
+        "./packages/sales/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-sales/i18n/catalogs": [
+        "./packages/sales/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-sales/referrals": [
         "./packages/sales/src/referrals.ts"
       ],
@@ -865,6 +1135,12 @@
       "@happyvertical/smrt-secrets/connect": [
         "./packages/secrets/src/connect/index.ts"
       ],
+      "@happyvertical/smrt-secrets/i18n/catalog": [
+        "./packages/secrets/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-secrets/i18n/catalogs": [
+        "./packages/secrets/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-secrets/models": [
         "./packages/secrets/src/models/index.ts"
       ],
@@ -877,11 +1153,23 @@
       "@happyvertical/smrt-sites/hostname": [
         "./packages/sites/src/hostname.ts"
       ],
+      "@happyvertical/smrt-sites/i18n/catalog": [
+        "./packages/sites/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-sites/i18n/catalogs": [
+        "./packages/sites/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-social": [
         "./packages/social/src/index.ts"
       ],
       "@happyvertical/smrt-social/connect": [
         "./packages/social/src/connect.ts"
+      ],
+      "@happyvertical/smrt-social/i18n/catalog": [
+        "./packages/social/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-social/i18n/catalogs": [
+        "./packages/social/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-social/server": [
         "./packages/social/src/server.ts"
@@ -901,6 +1189,12 @@
       "@happyvertical/smrt-subscriptions": [
         "./packages/subscriptions/src/index.ts"
       ],
+      "@happyvertical/smrt-subscriptions/i18n/catalog": [
+        "./packages/subscriptions/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-subscriptions/i18n/catalogs": [
+        "./packages/subscriptions/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-subscriptions/svelte": [
         "./packages/subscriptions/src/svelte/index.ts"
       ],
@@ -909,6 +1203,12 @@
       ],
       "@happyvertical/smrt-support-contract": [
         "./packages/smrt-support-contract/src/index.ts"
+      ],
+      "@happyvertical/smrt-support/i18n/catalog": [
+        "./packages/support/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-support/i18n/catalogs": [
+        "./packages/support/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-support/svelte": [
         "./packages/support/src/svelte/index.ts"
@@ -973,6 +1273,9 @@
       "@happyvertical/smrt-svelte/i18n/catalog": [
         "./packages/smrt-svelte/src/i18n/catalog.ts"
       ],
+      "@happyvertical/smrt-svelte/i18n/catalogs": [
+        "./packages/smrt-svelte/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-svelte/i18n/server": [
         "./packages/smrt-svelte/src/i18n/server.ts"
       ],
@@ -1030,6 +1333,12 @@
       "@happyvertical/smrt-tags": [
         "./packages/tags/src/index.ts"
       ],
+      "@happyvertical/smrt-tags/i18n/catalog": [
+        "./packages/tags/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-tags/i18n/catalogs": [
+        "./packages/tags/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-tags/utils": [
         "./packages/tags/src/utils.ts"
       ],
@@ -1038,6 +1347,9 @@
       ],
       "@happyvertical/smrt-template-sveltekit/host/generate": [
         "./packages/template-sveltekit/host/generate.ts"
+      ],
+      "@happyvertical/smrt-template-sveltekit/host/i18n": [
+        "./packages/template-sveltekit/host/i18n.ts"
       ],
       "@happyvertical/smrt-template-sveltekit/host/plugin-mode": [
         "./packages/template-sveltekit/host/plugin-mode.ts"
@@ -1054,6 +1366,12 @@
       "@happyvertical/smrt-template-sveltekit/host/sveltekit-client": [
         "./packages/template-sveltekit/host/sveltekit-client.ts"
       ],
+      "@happyvertical/smrt-template-sveltekit/i18n/catalog": [
+        "./packages/template-sveltekit/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-template-sveltekit/i18n/catalogs": [
+        "./packages/template-sveltekit/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-tenancy": [
         "./packages/tenancy/src/index.ts"
       ],
@@ -1062,6 +1380,12 @@
       ],
       "@happyvertical/smrt-tenancy/decorators": [
         "./packages/tenancy/src/decorators.ts"
+      ],
+      "@happyvertical/smrt-tenancy/i18n/catalog": [
+        "./packages/tenancy/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-tenancy/i18n/catalogs": [
+        "./packages/tenancy/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-tenancy/playground": [
         "./packages/tenancy/src/playground.ts"
@@ -1080,6 +1404,12 @@
       ],
       "@happyvertical/smrt-timesheets/attendance": [
         "./packages/timesheets/src/attendance.ts"
+      ],
+      "@happyvertical/smrt-timesheets/i18n/catalog": [
+        "./packages/timesheets/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-timesheets/i18n/catalogs": [
+        "./packages/timesheets/src/i18n/catalogs.ts"
       ],
       "@happyvertical/smrt-timesheets/rollup": [
         "./packages/timesheets/src/rollup.ts"
@@ -1141,8 +1471,17 @@
       "@happyvertical/smrt-ui/i18n/catalog": [
         "./packages/smrt-ui/src/i18n/catalog.ts"
       ],
+      "@happyvertical/smrt-ui/i18n/catalog-tools": [
+        "./packages/smrt-ui/src/i18n/catalog-tools.ts"
+      ],
+      "@happyvertical/smrt-ui/i18n/catalogs": [
+        "./packages/smrt-ui/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-ui/i18n/format": [
         "./packages/smrt-ui/src/i18n/format.ts"
+      ],
+      "@happyvertical/smrt-ui/i18n/registry": [
+        "./packages/smrt-ui/src/i18n/registry.ts"
       ],
       "@happyvertical/smrt-ui/i18n/server": [
         "./packages/smrt-ui/src/i18n/server.ts"
@@ -1198,6 +1537,9 @@
       "@happyvertical/smrt-users/i18n/catalog": [
         "./packages/users/src/i18n/catalog.ts"
       ],
+      "@happyvertical/smrt-users/i18n/catalogs": [
+        "./packages/users/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-users/operator": [
         "./packages/users/src/operator.ts"
       ],
@@ -1228,6 +1570,12 @@
       "@happyvertical/smrt-video": [
         "./packages/video/src/index.ts"
       ],
+      "@happyvertical/smrt-video/i18n/catalog": [
+        "./packages/video/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-video/i18n/catalogs": [
+        "./packages/video/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-vitest": [
         "./packages/vitest/src/index.ts"
       ],
@@ -1255,6 +1603,12 @@
       "@happyvertical/smrt-voice": [
         "./packages/voice/src/index.ts"
       ],
+      "@happyvertical/smrt-voice/i18n/catalog": [
+        "./packages/voice/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-voice/i18n/catalogs": [
+        "./packages/voice/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-web": [
         "./packages/smrt-web/src/index.ts"
       ],
@@ -1279,11 +1633,26 @@
       "@happyvertical/smrt-webhooks/admin": [
         "./packages/webhooks/src/admin.ts"
       ],
+      "@happyvertical/smrt-webhooks/i18n/catalog": [
+        "./packages/webhooks/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-webhooks/i18n/catalogs": [
+        "./packages/webhooks/src/i18n/catalogs.ts"
+      ],
       "@happyvertical/smrt-webhooks/svelte": [
         "./packages/webhooks/src/svelte/index.ts"
       ],
       "@happyvertical/smrt-workbench": [
         "./packages/smrt-workbench/src/index.ts"
+      ],
+      "@happyvertical/smrt-workbench/i18n/catalog": [
+        "./packages/smrt-workbench/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-workbench/i18n/catalogs": [
+        "./packages/smrt-workbench/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-workbench/i18n/messages": [
+        "./packages/smrt-workbench/src/i18n/messages.ts"
       ],
       "@happyvertical/smrt-workbench/runtime": [
         "./packages/smrt-workbench/src/runtime.ts"
@@ -1296,6 +1665,9 @@
       ],
       "@happyvertical/smrt-workflows": [
         "./packages/workflows/src/index.ts"
+      ],
+      "@happyvertical/smrt-workflows/i18n/catalogs": [
+        "./packages/workflows/src/i18n/catalogs.ts"
       ]
     }
   }

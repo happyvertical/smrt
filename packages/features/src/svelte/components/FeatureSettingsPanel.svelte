@@ -395,11 +395,6 @@ function featureCopy(
     color: inherit;
     font: inherit;
   }
-  .smrt-feature-settings-panel__controls :global(button) {
-    max-inline-size: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
   .smrt-feature-settings-panel__readonly {
     line-height: 1.45;
   }

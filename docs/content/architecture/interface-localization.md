@@ -16,6 +16,17 @@ Do not concatenate translated sentence fragments, expose raw server exceptions,
 or put HTML in templates. Render rich content with trusted Svelte snippets and
 translated text; translations must never enter `{@html}`.
 
+Compose generated and authored defaults together through
+`assembleApplicationCatalog`; appending records after assembly bypasses owner
+metadata, duplicate validation and canonical ordering. Pure catalog, aggregate
+and helper exports retain their distinct purposes in `surface-ledger.json`.
+Workspace source tests resolve only declared public exports to existing source;
+installed package and browser checks verify the built public entry separately.
+Generated production inventories remain closure candidates. An empty CLI test
+manifest is recognized only when its paired test-purpose metadata, package
+identity and complete generated source match. Nonempty, edited or unrecognized
+artifacts still require a disposition.
+
 Keep the `useI18n()` store intact when reading `locale`; a destructured primitive
 locale is a snapshot. Derived option lists must use `$derived` so replacing the
 request snapshot also updates select options and status labels. Keep persistence
@@ -214,6 +225,9 @@ The workspace public-catalog summary excludes the copied application's own
 production package catalogs. Those application messages keep their application
 ownership. Planner's compressed inventory is a separate, explicitly selected
 owner set; its equality proof does not claim every workspace or copied-app key.
+Example and cookbook overlays use owner-named private message modules so copying
+an overlay preserves the base application's helpers. Validate the actual copied
+tree and published archive, including caller resolution and configured names.
 
 Executable demo command samples preserve the actual matcher's canonical text
 inside Spanish guidance. The equal-template ledger records whole functional

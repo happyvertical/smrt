@@ -466,6 +466,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-ads#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ads#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-ads's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ads#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ads#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-ads's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-ads#./manifest",
     "grandfathered": true
   },
@@ -493,6 +513,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-agents#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-agents#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-agents#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-agents's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-agents#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-agents#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-agents's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -546,6 +586,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-analytics#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-analytics#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-analytics's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-analytics#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-analytics#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-analytics's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-analytics#./manifest",
     "grandfathered": true
   },
@@ -581,6 +641,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-cli#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-app-cli#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-app-cli's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-cli#./mcp-bridge",
     "issue": 4965,
     "nearest": [
@@ -611,6 +681,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-mcp#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-app-mcp#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-app-mcp's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-mcp#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-app-mcp#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-app-mcp's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-mcp#./manifest",
     "grandfathered": true
   },
@@ -633,6 +723,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./device-entitlements",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-app-runtime's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -701,6 +801,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-app-shell's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-app-shell's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./manifest",
     "grandfathered": true
   },
@@ -741,6 +861,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-approvals#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-approvals#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-approvals's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-approvals#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-approvals#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-approvals's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-approvals#./manifest",
     "grandfathered": true
   },
@@ -758,6 +898,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-assets#./filesystem",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-assets#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-assets#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-assets's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-assets#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-assets#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-assets's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -851,6 +1011,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-chat#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-chat's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-chat#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-chat's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-chat#./internal/agent-runtime",
     "grandfathered": true
   },
@@ -901,6 +1081,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-cli#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-cli#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-cli's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-cli#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-cli#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-cli's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-cli#./source-checkout",
     "grandfathered": true
   },
@@ -908,6 +1108,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-comments#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-comments#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-comments#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-comments's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-comments#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-comments#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-comments's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -938,6 +1158,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-commerce#./cost-billing",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-commerce#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-commerce#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-commerce's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-commerce#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-commerce#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-commerce's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -993,6 +1233,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-content#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-content#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-content#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-content's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-content#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-content#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-content's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1128,6 +1388,26 @@
       "@happyvertical/smrt-core#./smrt-error"
     ],
     "reason": "Downstream SMRT HTTP services and relays need standalone Web Request / Node IncomingMessage body bounds, JSON content-type guards, right-to-left X-Forwarded-For client IP extraction, and sliding-window rate limiting without pulling in the full REST code generator (./generators/rest) or browser-safe ./smrt-error."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-core's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-core's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1281,6 +1561,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-desktop#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-desktop's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./launcher",
     "grandfathered": true
   },
@@ -1331,6 +1621,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-education#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-education's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-education#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-education's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-education#./ingestion",
     "grandfathered": true
   },
@@ -1353,6 +1663,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-events#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-events#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-events#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-events's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-events#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-events#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-events's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1391,6 +1721,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-expenses#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-expenses#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-expenses's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-expenses#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-expenses#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-expenses's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-expenses#./manifest",
     "grandfathered": true
   },
@@ -1421,6 +1771,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-facts#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-facts#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-facts's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-facts#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-facts#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-facts's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-facts#./manifest",
     "grandfathered": true
   },
@@ -1433,6 +1803,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-features#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-features#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-features#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-features's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-features#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-features#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-features's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1462,6 +1852,16 @@
       "@happyvertical/smrt-fields#."
     ],
     "reason": "Explicit server-safe fields message data supports deterministic catalog assembly before component imports. The package root loads runtime/model dependencies and cannot serve as the isolated catalog entry point (#5810; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-fields#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-fields#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-fields's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1510,6 +1910,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-human-resources#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-human-resources#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-human-resources's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-human-resources#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-human-resources#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-human-resources's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-human-resources#./manifest",
     "grandfathered": true
   },
@@ -1532,6 +1952,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-images#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-images#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-images#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-images's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-images#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-images#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-images's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1581,6 +2021,16 @@
       "@happyvertical/smrt-inference#."
     ],
     "reason": "The bilingual scaffold assembles inference defaults explicitly on the server. A dedicated pure-data catalog avoids loading the package root and its model/runtime dependencies during catalog discovery (#5807; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-inference#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-inference's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1639,6 +2089,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-ingestion#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ingestion#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-ingestion's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ingestion#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ingestion#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-ingestion's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-ingestion#./manifest",
     "grandfathered": true
   },
@@ -1674,6 +2144,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-inventory#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-inventory#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-inventory's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inventory#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-inventory#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-inventory's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-inventory#./manifest",
     "grandfathered": true
   },
@@ -1691,6 +2181,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-jobs#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-jobs#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-jobs#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-jobs's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-jobs#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-jobs#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-jobs's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1757,6 +2267,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-languages#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-languages's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-languages#./jobs",
     "grandfathered": true
   },
@@ -1787,6 +2307,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-ledgers#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ledgers#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-ledgers's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ledgers#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ledgers#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-ledgers's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-ledgers#./manifest",
     "grandfathered": true
   },
@@ -1799,6 +2339,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-manufacturing#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-manufacturing#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-manufacturing#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-manufacturing's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-manufacturing#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-manufacturing#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-manufacturing's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1829,6 +2389,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-marketing#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-marketing#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-marketing#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-marketing's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-marketing#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-marketing#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-marketing's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -1917,6 +2497,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-messages#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-messages#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-messages's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-messages#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-messages#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-messages's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-messages#./manifest",
     "grandfathered": true
   },
@@ -1972,6 +2572,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-personas#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-personas#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-personas's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-personas#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-personas#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-personas's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-personas#./manifest",
     "grandfathered": true
   },
@@ -1989,6 +2609,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-places#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-places#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-places#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-places's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-places#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-places#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-places's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2032,6 +2672,36 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-planner#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-planner#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-planner's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-planner#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-planner#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-planner's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-planner#./i18n/compressed-catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-planner#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "The Planner iframe loads the complete bilingual inventory asynchronously from compressed data with cancellation support. Its runtime root loads application code and an uncompressed catalog payload would defeat the iframe bundle boundary; shared UI defaults do not own Planner keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-planner#./package.json",
     "grandfathered": true
   },
@@ -2039,6 +2709,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-playbooks#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-playbooks#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-playbooks#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-playbooks's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-playbooks#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-playbooks#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-playbooks's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2057,6 +2747,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-playground#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-playground#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-playground's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-playground#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-playground#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-playground's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-playground#./svelte",
     "grandfathered": true
   },
@@ -2069,6 +2779,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-preferences#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-preferences#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-preferences#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-preferences's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-preferences#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-preferences#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-preferences's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2088,6 +2818,26 @@
       "@happyvertical/smrt-product-kit"
     ],
     "reason": "Shared environment helpers every kit subpath uses."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-product-kit's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-product-kit's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2175,6 +2925,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-products#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-products#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-products's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-products#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-products#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-products's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#./manifest",
     "grandfathered": true
   },
@@ -2210,6 +2980,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-profiles#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-profiles's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-profiles#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-profiles's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-profiles#./internal/oidc-provisioning",
     "grandfathered": true
   },
@@ -2232,6 +3022,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-projects#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-projects's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-projects#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-projects's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2274,6 +3084,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-prompts#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-prompts#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-prompts's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-prompts#./manifest",
     "grandfathered": true
   },
@@ -2294,6 +3114,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-properties#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-properties#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-properties's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-properties#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-properties#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-properties's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-properties#./manifest",
     "grandfathered": true
   },
@@ -2306,6 +3146,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-reactions#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-reactions#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-reactions#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-reactions's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-reactions#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-reactions#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-reactions's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2351,6 +3211,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-reports#./display",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-reports#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-reports#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-reports's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-reports#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-reports#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-reports's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2414,6 +3294,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-sales#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-sales#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-sales's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-sales#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-sales#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-sales's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-sales#./manifest",
     "grandfathered": true
   },
@@ -2469,6 +3369,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-secrets#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-secrets#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-secrets's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-secrets#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-secrets#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-secrets's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-secrets#./manifest",
     "grandfathered": true
   },
@@ -2499,6 +3419,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-sites#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-sites#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-sites's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-sites#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-sites#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-sites's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-sites#./manifest",
     "grandfathered": true
   },
@@ -2516,6 +3456,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-social#./connect",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-social#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-social#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-social's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-social#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-social#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-social's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2559,6 +3519,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-subscriptions#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-subscriptions#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-subscriptions's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-subscriptions#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-subscriptions#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-subscriptions's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-subscriptions#./manifest",
     "grandfathered": true
   },
@@ -2576,6 +3556,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-support#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-support#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-support#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-support's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-support#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-support#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-support's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2712,6 +3712,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-svelte's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./i18n/server",
     "grandfathered": true
   },
@@ -2807,6 +3817,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-tags#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-tags#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-tags's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-tags#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-tags#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-tags's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-tags#./manifest",
     "grandfathered": true
   },
@@ -2824,6 +3854,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-template-site-static-json#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-template-site-static-json#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-template-site-static-json#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-template-site-static-json's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-template-site-static-json#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-template-site-static-json#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-template-site-static-json's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2857,6 +3907,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-template-sveltekit#./host/i18n",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-template-sveltekit#.",
+      "@happyvertical/smrt-ui#./i18n"
+    ],
+    "reason": "Shared starter host screens need one typed message-key map and English default registration through defineMessages. The host runtime entry exports host behavior rather than reusable owned message keys, and shared UI i18n does not own starter-host copy; this is a display helper, not a new API/MCP action (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-template-sveltekit#./host/plugin-mode",
     "grandfathered": true
   },
@@ -2882,6 +3942,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-template-sveltekit#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-template-sveltekit#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-template-sveltekit's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-template-sveltekit#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-template-sveltekit#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-template-sveltekit's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-template-sveltekit#./template.config.js",
     "grandfathered": true
   },
@@ -2904,6 +3984,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-tenancy#./decorators",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-tenancy#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-tenancy#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-tenancy's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-tenancy#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-tenancy#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-tenancy's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -2944,6 +4044,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-timesheets#./attendance",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-timesheets#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-timesheets#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-timesheets's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-timesheets#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-timesheets#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-timesheets's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -3061,6 +4181,25 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-ui#./i18n/catalog-tools",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n"
+    ],
+    "reason": "Helper-only Node and iframe consumers need catalog assembly, conflict detection and named-placeholder validation without materializing shipped defaults. The existing catalog entry re-exports these same helpers but also imports the complete bilingual UI inventory; the runtime i18n entry includes Svelte context. This direct owning-module boundary preserves the legacy re-export (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ui#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-ui's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-ui#./i18n/format",
     "issue": 5810,
     "nearest": [
@@ -3068,6 +4207,16 @@
       "@happyvertical/smrt-ui#./i18n"
     ],
     "reason": "Request-local Intl number, date and integer-minor-unit currency formatting is reusable without loading display components or Svelte locale context; those existing entries cannot provide this plain Node import boundary (#5810; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ui#./i18n/registry",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n",
+      "@happyvertical/smrt-ui#./i18n/server"
+    ],
+    "reason": "Planner browser and Node code need an explicit owning-module boundary for defineMessages and the English default registry without importing Svelte context. The existing i18n/server entry already re-exports the same registry API and remains a compatibility alias sharing identical state; its server-named surface is retained rather than repurposed for browser imports. This adds no second registry implementation (#5813; registration #5876)."
   },
   {
     "kind": "entry-point",
@@ -3165,6 +4314,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-users#./i18n/catalog",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-users's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-users#./manifest",
     "grandfathered": true
   },
@@ -3235,6 +4394,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-video#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-video#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-video's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-video#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-video#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-video's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-video#./manifest",
     "grandfathered": true
   },
@@ -3290,6 +4469,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-voice#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-voice#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-voice's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-voice#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-voice#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-voice's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-voice#./manifest",
     "grandfathered": true
   },
@@ -3340,6 +4539,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-webhooks#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-webhooks#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-webhooks's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-webhooks#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-webhooks#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-webhooks's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-webhooks#./manifest",
     "grandfathered": true
   },
@@ -3360,6 +4579,36 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-workbench#./i18n/catalog",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-workbench#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "@happyvertical/smrt-workbench's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-workbench#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-workbench#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-workbench's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-workbench#./i18n/messages",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-workbench#.",
+      "@happyvertical/smrt-ui#./i18n"
+    ],
+    "reason": "Workbench screens and consumers share its typed message-key map and English default registration through defineMessages. Importing the workbench runtime root for keys loads unrelated host code, and shared UI i18n does not own workbench copy; this is a display helper, not a new API/MCP action (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-workbench#./runtime",
     "grandfathered": true
   },
@@ -3377,6 +4626,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-workflows#.",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-workflows#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-workflows#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-workflows's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
   },
   {
     "kind": "system-table",

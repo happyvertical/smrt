@@ -1,23 +1,21 @@
 # @happyvertical/smrt-template-site-static-json
 
-Template for static community news sites with JSON-based data storage. Generates a SvelteKit static site with weather integration (Caelus) and council meeting scraping (Praeco).
-
-## What This Template Provides
-
-- SvelteKit with `adapter-static` for static site generation
-- JSON file-based data storage in `data/`
-- Config-driven site identity, navigation, categories, and theming via `smrt.config.js`
-- Weather forecasts via Caelus (Environment Canada)
-- Council meeting scraping and article generation via Praeco
-- Typed site config helper (`initSiteConfig()`/`getSite()`)
-- Pre-built routes: home, about, contact
-- Markdown utility for content rendering
+A standalone SvelteKit static frontend for community news. The generated reader
+uses JSON files in `data/`, shared s-m-r-t UI components, and site settings from
+`smrt.config.js`. It serves Home, About, and Contact pages; it does not require a
+running s-m-r-t server or an ingestion SDK.
 
 ## Prerequisites
 
-- Node.js 18+
-- pnpm (recommended)
-- Gemini API key (for Praeco article generation)
+- Node.js 26 or newer
+- pnpm 11.25.0 (the generated project's pinned package manager)
+- The s-m-r-t CLI with the `site-static-json` template
+
+The scaffolder injects dependencies from `template.config.js`: Svelte 5,
+SvelteKit 3, Vite 8, TypeScript 6, the static adapter, and the required s-m-r-t
+packages. Keep the generated `pnpm-workspace.yaml`; it explicitly approves the
+supported lifecycle scripts for esbuild, onnxruntime-node, protobufjs and
+tesseract.js.
 
 ## Usage
 
@@ -28,97 +26,107 @@ smrt gnode create my-town-site --template site-static-json \
 
 cd my-town-site
 pnpm install
-cp .env.example .env      # Add your GEMINI_API_KEY
-pnpm run init-data        # Initialize data directory
-pnpm dev                  # Start dev server
+pnpm run init-data
+pnpm dev
 ```
 
-## Environment Variables
-
-Defined in `.env.example`:
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `GEMINI_API_KEY` | Yes | Google Gemini API key for Praeco article generation |
-| `PUBLIC_GTM_ID` | No | Google Tag Manager container ID |
-| `CUSTOM_DOMAIN` | No | Custom domain for deployment |
+The generated site can read its initialized JSON without an API key. Copy
+`.env.example` to `.env` when configuring optional environment settings or a
+publisher-supplied ingestion integration.
 
 ## Configuration
 
-Edit `smrt.config.js` to customize. Key sections:
+Edit `smrt.config.js` for site identity, location/timezone, navigation, categories,
+and theme. The shipped navigation points at Home, About, and Contact; implement
+any additional routes before linking them. About/Contact prose and navigation
+labels are publisher content to customize.
 
-- **`site`** -- name, description, location, navigation links, theme colors
-- **`categories`** -- content categories for routing (e.g., `politics/local`)
-- **`modules.praeco`** -- council meeting sources and report configurations
-- **`modules.caelus`** -- weather location (set automatically from `--lat`/`--lon` flags)
+Set `src/lib/i18n/site-locale.js` to `en` or `es`. Regional Spanish tags resolve
+to Spanish; unsupported or malformed tags fall back to English. The explicit
+host locale is shared by prerendering and hydration, with a separate provider
+context per layout. There is no browser-language inference or public language
+selector. Article dates use the configured location timezone, with UTC fallback;
+language does not select timezone or weather units. Article data and upstream
+weather descriptions remain publisher data. See [LOCALIZATION.md](./LOCALIZATION.md)
+for the catalog contract and validation history.
 
 ## Available Scripts
 
 | Script | Description |
-|--------|-------------|
-| `pnpm dev` | Start development server |
-| `pnpm build` | Build static site to `./build` |
+| --- | --- |
+| `pnpm dev` | Start the development server |
+| `pnpm check` | Synchronize SvelteKit and check Svelte components |
+| `pnpm typecheck` | Run TypeScript and Svelte checks |
+| `pnpm build` | Prerender the static site to `build/` |
 | `pnpm preview` | Preview the built site |
 | `pnpm run init-data` | Initialize JSON data files |
-| `pnpm run workflow:caelus` | Placeholder: reports missing ingestion integration and exits 1 |
-| `pnpm run workflow:praeco` | Placeholder: reports missing ingestion integration and exits 1 |
 | `pnpm run validate:json` | Validate JSON data files |
 | `pnpm run validate:slugs` | Validate content slugs |
+| `pnpm run workflow:caelus` | Explain the missing ingestion integration and exit 1 |
+| `pnpm run workflow:praeco` | Explain the missing ingestion integration and exit 1 |
+
+## Optional ingestion
+
+The reader does not import or invoke Caelus or Praeco. Their `modules.caelus` and
+`modules.praeco` records are configuration starting points for a publisher-supplied
+integration. Both workflow commands are explicit placeholders, not working
+scrapers or weather loaders.
+
+To implement ingestion, explicitly install the SDK through its supported
+authenticated GitHub Packages distribution, add a local script that imports it,
+and point the workflow command at that script. The SDKs are library-only; an
+`npx` command requires an actual upstream CLI. Alternatively, use another data
+source that writes the expected JSON files. `GEMINI_API_KEY` is relevant only if
+your integration uses the configured Gemini provider; it is not needed to build
+or serve the reader. `PUBLIC_GTM_ID` and `CUSTOM_DOMAIN` are optional deployment
+settings listed in `.env.example`.
 
 ## Template Structure
 
-```
+```text
 template/
-├── .env.example              # Environment variables
-├── .gitignore
-├── package.json              # Scripts and dependency placeholders
-├── smrt.config.js            # Site identity, modules, theme
-├── vite.config.ts            # SvelteKit 3 plugin with adapter-static
+├── .env.example
+├── package.json              # Scripts, toolchain policy, dependency injection
+├── pnpm-workspace.yaml       # Explicit lifecycle approvals
+├── smrt.config.js            # Identity, navigation, optional integration settings
+├── vite.config.ts            # SvelteKit 3 plugin and static adapter
 ├── tsconfig.json
-├── vite.config.ts
-├── data/                     # JSON data storage directory
-├── scripts/
-│   └── init-data.ts          # Data initialization script
+├── data/                     # JSON reader data
+├── scripts/                  # Initialization and validation
 └── src/
-    ├── app.css               # Global styles
-    ├── app.d.ts              # SvelteKit type declarations
-    ├── app.html              # HTML shell
-    ├── site.config.ts        # Typed config helper (initSiteConfig/getSite)
+    ├── app.css
+    ├── app.html
+    ├── hooks.server.ts       # Explicit document language
+    ├── site.config.ts        # initSiteConfig()/getSite()
     ├── lib/
-    │   └── utils/
-    │       └── markdown.ts   # Markdown rendering utility
-    └── routes/
-        ├── +layout.server.ts # Loads site config for all routes
-        ├── +layout.svelte    # Root layout
-        ├── +page.server.ts   # Home page data
-        ├── +page.svelte      # Home page
-        ├── about/            # About page
-        └── contact/          # Contact page
+    │   ├── components/       # Local weather presentation
+    │   ├── i18n/             # Host locale, provider and pure catalogs
+    │   └── utils/            # Markdown rendering
+    └── routes/               # Home, About, Contact and layout loaders
 ```
 
-## Placeholder Substitution
+During `smrt gnode create`, placeholders such as `{{SITE_NAME}}`,
+`{{LOCATION_NAME}}`, `{{LATITUDE}}`, `{{LONGITUDE}}`, and `{{TIMEZONE}}` are
+replaced from CLI context. See `template.config.js` for the full mapping.
+The starter uses its `#lib/*` import map and SvelteKit 3 hook types.
 
-During `smrt gnode create`, placeholders like `{{SITE_NAME}}`, `{{LOCATION_NAME}}`, `{{LATITUDE}}`, `{{LONGITUDE}}`, and `{{TIMEZONE}}` are replaced from CLI flags. See `template.config.js` for the full mapping.
-
-## Deployment
-
-This template uses SvelteKit's static adapter. Build and deploy to any static host:
+## Build and Deployment
 
 ```bash
+pnpm check
 pnpm build
-# Deploy ./build to S3, Netlify, Vercel, Cloudflare Pages, etc.
+pnpm preview
 ```
+
+Deploy `build/` to a static host. The supported integration validation uses the
+real CLI generator, normally built workspace package tarballs, normal dependency
+installation, component checks, a static build, and SSR/browser locale checks.
+Home/About/Contact routes pass with those matching workspace artifacts. This does
+not establish availability of matching published package releases; release
+coordination must synchronize the template dependencies with releases that
+contain the required UI catalog and formatting exports.
 
 ## Related
 
 - [s-m-r-t Framework](https://github.com/happyvertical/smrt)
 - [SvelteKit](https://kit.svelte.dev/)
-
-## Optional ingestion
-
-The shipped site reads JSON files; it does not import or invoke Caelus or Praeco.
-Their configuration records are starting points for a publisher-supplied ingestion
-integration. Both workflow scripts are explicit placeholders that exit 1. Install
-and integrate the SDKs separately when implementing ingestion; they are not
-required dependencies of the static reader. Their official distributions currently
-use authenticated GitHub Packages, independently of the SMRT npm packages.

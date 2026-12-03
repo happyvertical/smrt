@@ -1,5 +1,6 @@
 <script lang="ts">
 import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import { messageCatalog as comments } from '../../../../../comments/src/i18n/catalog.js';
 import RecordComments from '../../../../../comments/src/svelte/RecordComments.svelte';
@@ -42,7 +43,7 @@ const noop = async () => {};
 <svelte:head><title>{t(L['chat.localization.preview'])}</title></svelte:head>
 <main lang={store.locale} dir={data.direction}>
   <h1>{t(L['chat.localization.preview'])}</h1>
-  <button type="button" data-switch onclick={() => { store.snapshot = snapshot(store.locale === 'es' ? 'en' : 'es'); }}>{t(L['chat.localization.switch'])}</button>
+  <Button type="button" data-switch labelWhitespace="trim" onclick={() => { store.snapshot = snapshot(store.locale === 'es' ? 'en' : 'es'); }}>{t(L['chat.localization.switch'])}</Button>
   <UserPresence status="online" showLabel />
   <RecipientInput {recipients} onchange={(next) => recipients = next} />
   <RecordComments contextKey="preview" comments={[{ id: '1', authorLabel: 'Customer — preserve literal author', body: 'User-authored body: keep this text unchanged.' }]} onsubmit={noop} onreply={noop} />
@@ -51,6 +52,9 @@ const noop = async () => {};
   <ToolCallDisplay toolCall={{ toolCallId: 'tool', toolName: 'literal.tool.identifier', status: 'running', arguments: { literal: 'Host data' } }} />
 </main>
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
 main { box-sizing: border-box; max-inline-size: 44rem; margin-inline: auto; padding: 1rem; display: grid; gap: 1.25rem; overflow-wrap: anywhere; }
 main :global(button) { white-space: normal; max-inline-size: 100%; }
+}
 </style>

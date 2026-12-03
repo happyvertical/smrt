@@ -1,6 +1,6 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
-import { M as ShellM } from '../../lib/i18n/surface.js';
+import { M as ShellM } from '../../lib/i18n/notes.js';
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
