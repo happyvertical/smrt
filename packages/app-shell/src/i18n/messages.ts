@@ -499,7 +499,7 @@ export const M = defineMessages({
   'app_shell.related_records.related_records': 'Related records',
   'app_shell.related_records.see_all': 'See all',
   'app_shell.related_records.showing': 'Showing',
-  'app_shell.related_records.yet': 'yet.',
+  'app_shell.related_records.yet': 'yet',
   'app_shell.approvals.whole_numbers_2b3ec6': 'whole numbers',
   'app_shell.approvals.structured_data_e808e4': 'structured data',
   'app_shell.approvals.the_selected_type_037f75': 'the selected type',

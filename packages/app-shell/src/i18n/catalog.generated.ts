@@ -4272,7 +4272,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.related_records.yet',
       locale: 'en',
-      template: 'yet.',
+      template: 'yet',
     },
     {
       key: 'app_shell.related_records.yet_sentence',

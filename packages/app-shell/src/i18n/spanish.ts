@@ -195,7 +195,7 @@ export const spanishMessages = {
   'app_shell.related_records.more': 'Más',
   'app_shell.related_records.related_records': 'Registros relacionados',
   'app_shell.related_records.add': 'Añadir',
-  'app_shell.related_records.yet': 'todavía.',
+  'app_shell.related_records.yet': 'todavía',
   'app_shell.related_records.no': 'No hay',
   'app_shell.related_records.for': 'para',
   'app_shell.related_records.see_all': 'Ver todo',
