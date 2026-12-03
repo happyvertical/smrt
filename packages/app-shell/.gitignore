@@ -12,6 +12,7 @@ src/routes/api/**/+server.ts
 !src/routes/api/events/+server.ts
 !src/routes/api/shell/**/+server.ts
 !src/routes/api/assistant/**/+server.ts
+!src/routes/api/inference/**/+server.ts
 src/lib/server/smrt-register.ts
 src/lib/types/smrt-generated/
 src/types/smrt-generated/

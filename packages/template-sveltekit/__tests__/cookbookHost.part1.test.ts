@@ -1325,3 +1325,41 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     ]);
   });
 });
+
+it('exposes tenant-bound historical reads through cookbook HTTP and MCP (#5055)', async () => {
+  expect(permissions).toContain('inference.customize');
+  const response = await request(
+    event('/api/inference/history', 'POST', { promptKey: 'history.fixture' }),
+    async () => new Response(null, { status: 404 }),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ tenantId, hashes: [] });
+  const listed = (await mcp()).body.result.tools;
+  expect(
+    listed.some(
+      (tool: { name: string }) => tool.name === 'inference_prompt_history',
+    ),
+  ).toBe(true);
+  const read = await mcp('tools/call', {
+    name: 'inference_prompt_history',
+    arguments: { promptKey: 'history.fixture' },
+  });
+  expect(read.body.result.structuredContent).toMatchObject({
+    tenantId,
+    hashes: [],
+  });
+  const forged = await mcp('tools/call', {
+    name: 'inference_prompt_history',
+    arguments: { promptKey: 'history.fixture', allowCrossTenant: true },
+  });
+  expect(forged.body.result.isError).toBe(true);
+  const denied = event('/api/inference/history', 'POST', {
+    promptKey: 'history.fixture',
+  });
+  (denied.locals as { permissions: string[] }).permissions = [];
+  const refusal = await request(
+    denied,
+    async () => new Response(null, { status: 404 }),
+  );
+  expect(refusal.status).toBe(403);
+});

@@ -60,7 +60,10 @@ type Writer = (
 
 /** One action: as the owner, parse the payload, then call the controller. */
 function action(
-  name: Exclude<keyof Controller, 'canCustomize' | 'load' | 'discoverModels'>,
+  name: Exclude<
+    keyof Controller,
+    'canCustomize' | 'load' | 'discoverModels' | 'history' | 'compare'
+  >,
 ) {
   return ({ request, locals }: { request: Request; locals: Locals }) =>
     owned(locals, async (_owner, session) => {
