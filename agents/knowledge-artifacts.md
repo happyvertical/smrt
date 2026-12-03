@@ -17,6 +17,17 @@ does; restore with `git restore --source="$(git merge-base origin/main HEAD)" --
 scoped summaries; read the selected references on demand. Runtime manifests
 remain separate from `.smrt/smrt-knowledge.json` / `dist/smrt-knowledge.json`
 agent artifacts. `smrt docs:agents` exports snapshots to consumer projects.
+After the final test/typecheck command that produces manifests or clears build
+outputs, run `pnpm knowledge:graph`, then `pnpm knowledge:ship`, followed by
+`pnpm knowledge:check --strict --format markdown`. The graph records the current
+package artifacts, including their actual manifest provenance; do not remove
+hashes or timestamps to hide a change. Package knowledge describes that
+package's declared recipes, while its runtime aggregate can also contain
+consumed recipes. `knowledge:ship` only copies committed pages into publish
+outputs; it neither regenerates OKF pages nor repairs stale JSON inputs. An
+isolated build followed directly by the strict check already has this producer
+ordering because root `pnpm build` ends with graph generation and shipping.
+
 Knowledge freshness is enforced by CI/hooks and artifact consumers; `smrt doctor`
 is diagnostic, not an enforcement prerequisite. See
 [standards](docs/content/standards.md) for artifact vocabulary, including
