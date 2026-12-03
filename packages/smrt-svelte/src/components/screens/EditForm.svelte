@@ -39,6 +39,7 @@ import { statusLabel } from '../overview/widgets/record-table.js';
 import {
   deriveScreenFields,
   groupScreenFields,
+  screenEnumLabel,
   screenSourceError,
   screenTitles,
 } from './fields.js';
@@ -89,7 +90,8 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
 
 const isNew = $derived(record === undefined);
 const currency = $derived.by(() => {
@@ -107,7 +109,9 @@ const currency = $derived.by(() => {
     ? value.trim().toUpperCase()
     : DEFAULT_SCREEN_CURRENCY;
 });
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const sourceError = $derived(screenSourceError(definition, policy));
 const heading = $derived(
   title ??
@@ -121,6 +125,8 @@ const allFields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'edit',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include,
         references,
       }),
@@ -296,7 +302,7 @@ const formError = $derived(error ?? failed);
             <option value="">{t(M['ui.screens.select_none'])}</option>
           {/if}
           {#each field.options ?? [] as option (option)}
-            <option value={option}>{statusLabel(option)}</option>
+            <option value={option}>{screenEnumLabel(option, field.definition, {translate:t,hasMessage:screenI18n.hasMessage}, statusLabel)}</option>
           {/each}
           {#if text(field.name) !== '' && !(field.options ?? []).includes(text(field.name))}
             <option value={text(field.name)}>{text(field.name)}</option>

@@ -3,6 +3,15 @@ export type { ContentListUrlStateBinding } from '../content-list-url-state.js';
 </script>
 
 <script lang="ts">
+import '../i18n.failures.js';
+import { contentInterfaceMessage, renderContentInterfaceMessage, type ContentInterfaceMessage, contentFailureText } from '../interface-text.js';
+
+import { useI18n as useUIText } from '../i18n-context.js';
+const localeStore = useUIText();
+import { L } from '../i18n.remaining.js';
+import { contentTokenText } from '../interface-text.js';
+const { t: uiText } = useUIText();
+
 import {
   DataTable,
   type DataSurfaceActionResult,
@@ -12,7 +21,7 @@ import {
 } from '@happyvertical/smrt-ui/data';
 import { ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
 import { Checkbox, Input, Select } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { useI18n } from '../i18n-context.js';
 import { Button, Pagination } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import { untrack } from 'svelte';
@@ -229,25 +238,25 @@ const WORKFLOW_LABEL_MESSAGES: Record<
 };
 
 const WORKFLOW_CONSEQUENCE_MESSAGES: Record<string, keyof typeof M> = {
-  'Content leaves active views and becomes restorable from trash.':
+  "Content leaves active views and becomes restorable from trash.":
     M['content.content_list.workflow_consequence_trash'],
-  'Published content is no longer public.':
+  "Published content is no longer public.":
     M['content.content_list.workflow_consequence_unpublished'],
-  'Content enters the review queue.':
+  "Content enters the review queue.":
     M['content.content_list.workflow_consequence_review_queue'],
-  'Content becomes public and may create a publication snapshot.':
+  "Content becomes public and may create a publication snapshot.":
     M['content.content_list.workflow_consequence_published'],
-  'Content leaves trash.':
+  "Content leaves trash.":
     M['content.content_list.workflow_consequence_leave_trash'],
-  'Publishing makes content public.':
+  "Publishing makes content public.":
     M['content.content_list.workflow_consequence_restore_published'],
-  'Creates a review result and may create a review version.':
+  "Creates a review result and may create a review version.":
     M['content.content_list.workflow_consequence_review_result'],
-  'The persisted content body may change.':
+  "The persisted content body may change.":
     M['content.content_list.workflow_consequence_body_change'],
-  'The content category changes.':
+  "The content category changes.":
     M['content.content_list.workflow_consequence_category_change'],
-  'Content fields may be revised or completed.':
+  "Content fields may be revised or completed.":
     M['content.content_list.workflow_consequence_fields_change'],
 };
 
@@ -329,16 +338,20 @@ function workflowReasonLabel(
   return t((reason && WORKFLOW_REASON_MESSAGES[reason]) ?? fallback, params);
 }
 
+function workflowReasonMessage(reason: string | undefined, fallback: keyof typeof M, params?: Record<string,string|number>, variableKeys?: Record<string,string>): ContentInterfaceMessage {
+ return contentInterfaceMessage((reason && WORKFLOW_REASON_MESSAGES[reason]) ?? fallback, params, variableKeys);
+}
+
 function workflowExceptionMessage(
   error: unknown,
   fallback: keyof typeof M,
-): string {
+): ContentInterfaceMessage {
   if (error instanceof ContentListWorkflowError) {
-    return t(WORKFLOW_TRANSPORT_MESSAGES[error.reason], {
+    return contentInterfaceMessage(WORKFLOW_TRANSPORT_MESSAGES[error.reason], {
       status: error.status ?? '',
     });
   }
-  return t(fallback);
+  return contentInterfaceMessage(fallback);
 }
 
 function workflowScopeLabel(scope: string): string {
@@ -354,18 +367,19 @@ function workflowScopeLabel(scope: string): string {
   }
 }
 
-function workflowJobStatusLabel(status: string): string {
+function workflowJobStatusLabel(status: string): string { return t(workflowJobStatusKey(status)); }
+function workflowJobStatusKey(status: string): string {
   switch (status) {
     case 'queued':
-      return t(M['content.content_list.job_queued']);
+      return M['content.content_list.job_queued'];
     case 'running':
-      return t(M['content.content_list.job_running']);
+      return M['content.content_list.job_running'];
     case 'succeeded':
-      return t(M['content.content_list.job_succeeded']);
+      return M['content.content_list.job_succeeded'];
     case 'failed':
-      return t(M['content.content_list.job_failed']);
+      return M['content.content_list.job_failed'];
     case 'cancelled':
-      return t(M['content.content_list.workflow_status_cancelled']);
+      return M['content.content_list.workflow_status_cancelled'];
     default:
       return status;
   }
@@ -714,7 +728,7 @@ let workflowPending = $state(false);
 let pageHeaderSelectionOnly = $state(false);
 let workflowPreview = $state<import('@happyvertical/smrt-ui/data').DataSurfaceActionResult | null>(null);
 let workflowResult = $state<import('@happyvertical/smrt-ui/data').DataSurfaceActionResult | null>(null);
-let workflowError = $state<string | null>(null);
+let workflowError = $state<ContentInterfaceMessage | null>(null);
 let workflowConfirmOpen = $state(false);
 let workflowIntentAtPreview = '';
 let workflowIdempotencyKey = '';
@@ -757,16 +771,16 @@ $effect(() => {
   const reason: ContentListQueryDropReason =
     current === null ? 'unpaginated-unsupported' : 'out-of-range';
   untrack(() => {
-    controller.dispatch({ type: 'setPageSize', pageSize: next });
+    controller.dispatch({ type: "setPageSize", pageSize: next });
     restoreDrops = [
       ...restoreDrops.filter(
         (drop) =>
-          drop.scope !== 'pageSize' ||
+          drop.scope !== "pageSize" ||
           (drop.reason !== 'unpaginated-unsupported' &&
             drop.reason !== 'out-of-range'),
       ),
       {
-        scope: 'pageSize',
+        scope: "pageSize",
         reason,
         ...(current === null ? {} : { detail: String(current) }),
       },
@@ -837,7 +851,19 @@ $effect(() => {
   const retained = new Set([...removed].filter((id) => visible.has(id)));
   if (retained.size !== removed.size) locallyRemovedLifecycleIds = retained;
 });
-const rows = $derived(toContentListRows(sourceContents));
+const rows = $derived(toContentListRows(sourceContents).map((row) => ({
+  ...row,
+  title: row.content.title ? row.title : uiText(L['content.interface.untitled_content']),
+  typeLabel: contentTokenText(row.type, uiText),
+  statusLabel: contentTokenText(row.status, uiText),
+  stateLabel: contentTokenText(row.state, uiText),
+  publishLabel: localizedListDate(row.publish),
+  updatedLabel: localizedListDate(row.updated),
+})));
+function localizedListDate(value: string): string {
+  if (!value || Number.isNaN(new Date(value).getTime())) return value;
+  return localeStore.date(value, { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
+}
 const visibleRowIds = $derived(
   new Set(rows.filter((row) => row.identified).map((row) => String(row.id))),
 );
@@ -1167,7 +1193,7 @@ $effect(() => {
         };
         pageCapCorrectedTo = translated.effectivePage;
         controller.dispatch({
-          type: 'setPage',
+          type: "setPage",
           page: translated.effectivePage,
         });
         return;
@@ -1293,7 +1319,7 @@ const identifiedRowKeys = $derived(
 const selectablePageRowIds = $derived(
   selectableContentListRowIds(pageRows.filter((row) => !rowPending(row))),
 );
-const allMatchingSelected = $derived(tableState.selection.scope === 'allMatching');
+const allMatchingSelected = $derived(tableState.selection.scope === "allMatching");
 const allPageSelected = $derived(
   allMatchingSelected ||
     (selectablePageRowIds.length > 0 &&
@@ -1304,7 +1330,7 @@ const somePageSelected = $derived(
     selectablePageRowIds.some((rowId) => selectedRowKeys.has(String(rowId))),
 );
 const selectedCount = $derived(
-  tableState.selection.scope === 'allMatching'
+  tableState.selection.scope === "allMatching"
     ? tableState.selection.expectedCount
     : tableState.selectedRowIds.length,
 );
@@ -1377,7 +1403,7 @@ $effect(() => {
   );
   if (durable.length === selected.length) return;
   untrack(() =>
-    controller.dispatch({ type: 'setSelectedRows', rowIds: durable }),
+    controller.dispatch({ type: "setSelectedRows", rowIds: durable }),
   );
 });
 
@@ -1510,6 +1536,7 @@ const surfaceOptions = $derived(
             :
           (() => {
             const descriptor = buildContentListSurfaceDescriptor({
+              translate: t,
               columnLabels,
               serverBacked: initialQuery !== undefined,
               lifecycle: lifecycle !== undefined,
@@ -1619,10 +1646,10 @@ const surfaceRevision = { value: undefined as number | undefined };
 function acceptsSurfaceTableCommand(
   command: import('@happyvertical/smrt-ui/data').DataTableCommand,
 ): boolean {
-  if (command.type === 'setPageSize' && serverPageSize !== null) {
+  if (command.type === "setPageSize" && serverPageSize !== null) {
     if (command.pageSize === null || command.pageSize > maxPageSize) return false;
   }
-  if (command.type === 'setPage') {
+  if (command.type === "setPage") {
     if (command.page > maxReachablePage) return false;
     if (
       tableState.pageSize !== null &&
@@ -1636,7 +1663,7 @@ function acceptsSurfaceTableCommand(
     )
       return false;
   }
-  if (command.type === 'setFilters') {
+  if (command.type === "setFilters") {
     if (
       lockedType !== null &&
       !isContentListFilterExactly(
@@ -1893,10 +1920,7 @@ function jobStatusLabel(job: ContentListJob): string {
 }
 
 function formattedLastUpdated(value: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
+  return localeStore.date(value, {dateStyle: 'medium', timeStyle: 'short'});
 }
 
 function toggleRow(row: ContentListRow) {
@@ -1908,7 +1932,7 @@ function toggleRow(row: ContentListRow) {
   )
     return;
   pageHeaderSelectionOnly = false;
-  controller.dispatch({ type: 'toggleRowSelection', rowId: row.id });
+  controller.dispatch({ type: "toggleRowSelection", rowId: row.id });
 }
 
 function togglePageSelection() {
@@ -1923,7 +1947,7 @@ function togglePageSelection() {
   if (allPageSelected) {
     pageHeaderSelectionOnly = false;
     controller.dispatch({
-      type: 'setSelectedRows',
+      type: "setSelectedRows",
       rowIds: tableState.selectedRowIds.filter(
         (rowId) => !pageKeys.has(rowKey(rowId)),
       ),
@@ -1937,7 +1961,7 @@ function togglePageSelection() {
     serverBacked && tableState.selectedRowIds.length === 0;
   for (const rowId of selectablePageRowIds) selected.set(rowKey(rowId), rowId);
   controller.dispatch({
-    type: 'setSelectedRows',
+    type: "setSelectedRows",
     rowIds: [...selected.values()],
   });
 }
@@ -1952,7 +1976,7 @@ function selectAllMatching() {
   ) return;
   pageHeaderSelectionOnly = false;
   controller.dispatch({
-    type: 'selectAllMatching',
+    type: "selectAllMatching",
     queryFingerprint: settledWorkflowFingerprint,
     queryRevision: settledWorkflowRevision,
     expectedCount: exactMatchingCount,
@@ -1962,7 +1986,7 @@ function selectAllMatching() {
 function clearSelection() {
   if (workflowPending) return;
   pageHeaderSelectionOnly = false;
-  controller.dispatch({ type: 'setSelectedRows', rowIds: [] });
+  controller.dispatch({ type: "setSelectedRows", rowIds: [] });
 }
 
 function workflowPayload(): Record<string, string> | undefined {
@@ -1990,7 +2014,7 @@ function workflowPayload(): Record<string, string> | undefined {
 
 function workflowSelection(): ContentListWorkflowRequest['selection'] | null {
   const selection = tableState.selection;
-  if (selection.scope === 'allMatching') {
+  if (selection.scope === "allMatching") {
     return { scope: 'all-matching', queryFingerprint: selection.queryFingerprint };
   }
   const currentPageKeys = new Set(pageRows.map((row) => String(row.id)));
@@ -2024,7 +2048,7 @@ function workflowSelectionCount(
 ): number {
   if (selection.scope === 'explicit-ids') return selection.rowIds.length;
   if (selection.scope === 'current-page') return selectablePageRowIds.length;
-  return tableState.selection.scope === 'allMatching'
+  return tableState.selection.scope === "allMatching"
     ? tableState.selection.expectedCount
     : 0;
 }
@@ -2151,19 +2175,19 @@ function applyWorkflowSelectionOutcomes(
   const outcomes = contentListWorkflowOutcomes(result);
   const rowKey = (rowId: string | number) =>
     `${typeof rowId}:${String(rowId)}`;
-  if (tableState.selection.scope === 'allMatching') {
+  if (tableState.selection.scope === "allMatching") {
     const uniqueOutcomes = new Set(outcomes.map((outcome) => rowKey(outcome.rowId)));
     if (
       outcomes.length !== tableState.selection.expectedCount ||
       uniqueOutcomes.size !== outcomes.length
     ) {
-      workflowError = t(
+      workflowError = contentInterfaceMessage(
         M['content.content_list.workflow_incomplete_outcomes'],
       );
       return false;
     }
     controller.dispatch({
-      type: 'setSelectedRows',
+      type: "setSelectedRows",
       rowIds: outcomes
         .filter((outcome) => outcome.status !== 'accepted')
         .map((outcome) => outcome.rowId),
@@ -2176,7 +2200,7 @@ function applyWorkflowSelectionOutcomes(
       .map((outcome) => rowKey(outcome.rowId)),
   );
   controller.dispatch({
-    type: 'setSelectedRows',
+    type: "setSelectedRows",
     rowIds: tableState.selectedRowIds.filter(
       (rowId) => !accepted.has(rowKey(rowId)),
     ),
@@ -2260,11 +2284,11 @@ async function previewWorkflow() {
   try {
     const result = await workflows.client.preview(request);
     if (!workflowResultMatchesRequest(result, request)) {
-      workflowError = t(M['content.content_list.workflow_preview_mismatch']);
+      workflowError = contentInterfaceMessage(M['content.content_list.workflow_preview_mismatch']);
       return;
     }
     if (!result.ok) {
-      workflowError = workflowReasonLabel(
+      workflowError = workflowReasonMessage(
         result.reason,
         M['content.content_list.workflow_preview_failed'],
       );
@@ -2291,7 +2315,7 @@ async function applyWorkflow() {
     workflowConfirmOpen = false;
     workflowPreview = null;
     workflowIdempotencyKey = '';
-    workflowError = t(M['content.content_list.workflow_selection_changed']);
+    workflowError = contentInterfaceMessage(M['content.content_list.workflow_selection_changed']);
     return;
   }
   const request = createWorkflowRequest('apply');
@@ -2305,7 +2329,7 @@ async function applyWorkflow() {
   try {
     const result = await workflows.client.apply(request);
     if (!workflowResultMatchesRequest(result, request)) {
-      workflowError = t(M['content.content_list.workflow_apply_mismatch']);
+      workflowError = contentInterfaceMessage(M['content.content_list.workflow_apply_mismatch']);
       return;
     }
     if (appliedIntent !== workflowIntentSignature()) {
@@ -2330,7 +2354,7 @@ async function applyWorkflow() {
           },
         ];
       }
-      workflowError = t(M['content.content_list.workflow_changed_applying']);
+      workflowError = contentInterfaceMessage(M['content.content_list.workflow_changed_applying']);
       workflowPreview = null;
       workflowIdempotencyKey = '';
       workflowConfirmOpen = false;
@@ -2338,7 +2362,7 @@ async function applyWorkflow() {
     }
     workflowResult = result;
     if (!result.ok) {
-      workflowError = workflowReasonLabel(
+      workflowError = workflowReasonMessage(
         result.reason,
         M['content.content_list.workflow_failed'],
       );
@@ -2392,14 +2416,14 @@ async function checkWorkflowJob() {
     const matchesCurrentIntent =
       queuedJob.intent === workflowIntentSignature();
     if (job.status === 'queued' || job.status === 'running') {
-      workflowError = t(M['content.content_list.workflow_job_still'], {
+      workflowError = contentInterfaceMessage(M['content.content_list.workflow_job_still'], {
         id: job.jobId,
-        status: workflowJobStatusLabel(job.status),
-      });
+        status: job.status,
+      }, {status: workflowJobStatusKey(job.status)});
       return;
     }
     if (job.status === 'succeeded' && !job.result) {
-      workflowError = t(M['content.content_list.workflow_job_missing_result'], {
+      workflowError = contentInterfaceMessage(M['content.content_list.workflow_job_missing_result'], {
         id: job.jobId,
       });
       return;
@@ -2412,7 +2436,7 @@ async function checkWorkflowJob() {
         job.result.requestId !== queuedJob.requestId ||
         !workflowIdentityMatches(job.result.identity, queuedJob.identity))
     ) {
-      workflowError = t(M['content.content_list.workflow_job_wrong_workflow'], {
+      workflowError = contentInterfaceMessage(M['content.content_list.workflow_job_wrong_workflow'], {
         id: job.jobId,
       });
       return;
@@ -2422,7 +2446,7 @@ async function checkWorkflowJob() {
     );
     if (!matchesCurrentIntent) {
       if (job.status === 'succeeded' && job.result?.ok) refreshQuery();
-      workflowError = t(
+      workflowError = contentInterfaceMessage(
         M['content.content_list.workflow_changed_checking_job'],
       );
       return;
@@ -2430,7 +2454,7 @@ async function checkWorkflowJob() {
     if (job.status === 'succeeded' && job.result) {
       if (matchesCurrentIntent) workflowResult = job.result;
       if (!job.result.ok) {
-        workflowError = workflowReasonLabel(
+        workflowError = workflowReasonMessage(
           job.result.reason,
           M['content.content_list.workflow_job_failed'],
           { id: job.jobId },
@@ -2441,10 +2465,11 @@ async function checkWorkflowJob() {
       if (job.result.ok) refreshQuery();
     }
     if (job.status !== 'succeeded') {
-      workflowError = workflowReasonLabel(
+      workflowError = workflowReasonMessage(
         job.reason,
         M['content.content_list.workflow_job_status'],
-        { id: job.jobId, status: workflowJobStatusLabel(job.status) },
+        { id: job.jobId, status: job.status },
+        {status: workflowJobStatusKey(job.status)},
       );
     }
   } catch (error) {
@@ -2463,11 +2488,11 @@ function cancelWorkflowConfirmation() {
 }
 
 function handlePageChange(page: number) {
-  controller.dispatch({ type: 'setPage', page });
+  controller.dispatch({ type: "setPage", page });
 }
 
 function handleSearch(value: string) {
-  controller.dispatch({ type: 'setSearch', search: value });
+  controller.dispatch({ type: "setSearch", search: value });
 }
 
 function handleFilter(columnId: string, value: string) {
@@ -2491,7 +2516,7 @@ function handleLifecycleComplete(
   }
   locallyRemovedLifecycleIds = removed;
   controller.dispatch({
-    type: 'setSelectedRows',
+    type: "setSelectedRows",
     rowIds: reconcileContentListLifecycleSelection(
       tableState.selectedRowIds,
       result,
@@ -2947,7 +2972,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
             {/if}
             {#if job.message}<span>{job.message}</span>{/if}
             {#if job.status === 'failed'}
-              {#if job.error}<span role="alert">{job.error}</span>{/if}
+              {#if job.error}<span role="alert">{contentFailureText(job.error, t)}</span>{/if}
               {#if jobs?.canRetry?.(job.jobId) === true}
                 <Button
                   variant="ghost"
@@ -2968,7 +2993,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
   {#if blockingError}
     <div class="smrt-content-list__state-panel smrt-content-list__state-panel--error" data-smrt-part="panel" role="alert">
       <p class="smrt-content-list__state-panel-title" data-smrt-part="title">{t(M['content.content_list.error_title'])}</p>
-      <p class="smrt-content-list__state-panel-detail" data-smrt-part="body">{blockingError}</p>
+      <p class="smrt-content-list__state-panel-detail" data-smrt-part="body">{contentFailureText(blockingError, t)}</p>
       {#if retryHandler}
         <Button variant="ghost" type="button" class="retry-button" onclick={() => retryHandler?.()}>
           {t(M['content.content_list.retry'])}
@@ -2979,7 +3004,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
     {#if recoverableError}
       <div class="smrt-content-list__state-panel smrt-content-list__state-panel--error smrt-content-list__state-panel--inline" data-smrt-part="panel" role="alert">
         <p class="smrt-content-list__state-panel-title" data-smrt-part="title">{t(M['content.content_list.refresh_error_title'])}</p>
-        <p class="smrt-content-list__state-panel-detail" data-smrt-part="body">{recoverableError}</p>
+        <p class="smrt-content-list__state-panel-detail" data-smrt-part="body">{contentFailureText(recoverableError, t)}</p>
         {#if retryHandler}
           <Button variant="ghost" type="button" class="retry-button" onclick={() => retryHandler?.()}>
             {t(M['content.content_list.retry'])}
@@ -3130,7 +3155,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
         </Button>
 
         {#if workflowError}
-          <p class="smrt-content-list__workflows-error" data-smrt-part="error" role="alert">{workflowError}</p>
+          <p class="smrt-content-list__workflows-error" data-smrt-part="error" role="alert">{renderContentInterfaceMessage(workflowError, t)}</p>
         {/if}
         {#if workflowResult?.ok}
           <p class="smrt-content-list__workflows-result" data-smrt-part="status" role="status">
@@ -3206,7 +3231,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
               <div class="smrt-content-list__row-eyebrow" data-smrt-part="meta">
                 <span class={`smrt-content-list__type-pill smrt-content-list__type-pill--${row.type}`} data-smrt-part="badge">{row.typeLabel}</span>
                 {#if row.author}
-                  <span class="smrt-content-list__row-author" data-smrt-part="author">By {row.author}</span>
+                  <span class="smrt-content-list__row-author" data-smrt-part="author">{uiText(L["content.content_list.copy_1"])} {row.author}</span>
                 {/if}
               </div>
 
@@ -3315,10 +3340,10 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
             <div class="smrt-content-list__footer" data-smrt-part="footer">
               <div class="smrt-content-list__meta-links" data-smrt-part="list">
                 {#if content.url}
-                  <div class="smrt-content-list__source" data-smrt-part="meta">Source: <a href={content.url} target="_blank" rel="noreferrer">{content.url}</a></div>
+                  <div class="smrt-content-list__source" data-smrt-part="meta">{uiText(L["content.content_list.copy_2"])} <a href={content.url} target="_blank" rel="noreferrer">{content.url}</a></div>
                 {/if}
                 {#if content.fileKey}
-                  <div class="smrt-content-list__file" data-smrt-part="meta">File: {content.fileKey}</div>
+                  <div class="smrt-content-list__file" data-smrt-part="meta">{uiText(L["content.content_list.copy_3"])} {content.fileKey}</div>
                 {/if}
               </div>
 

@@ -317,7 +317,7 @@ it('reopens old tool chips as human lines without JSON, SQL or snapshot paths', 
   await vi.waitFor(() =>
     expect(container.textContent).toContain('Added a Notes field to product'),
   );
-  expect(container.textContent).toContain('checked the app structure');
+  expect(container.textContent).toContain('Checked the app structure');
   for (const chip of container.querySelectorAll('.chip')) {
     expect(chip.textContent).not.toMatch(/[{}]|ALTER TABLE|\/private/);
     expect(chip.getAttribute('title')).not.toMatch(
@@ -593,7 +593,7 @@ describe('quieter steps (#5395)', () => {
       container.querySelectorAll('.smrt-assistant-panel__steps'),
     ).toHaveLength(1);
     expect(stepsButton()?.textContent).toContain(
-      'Checked the app structure · looked up 40 orders',
+      'Checked the app structure · Looked up 40 orders',
     );
     expect(stepsButton()?.getAttribute('aria-expanded')).toBe('false');
     expect(

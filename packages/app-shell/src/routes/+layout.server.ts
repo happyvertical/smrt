@@ -1,4 +1,5 @@
 import { createSessionLayoutLoad } from '@happyvertical/smrt-app-runtime/sveltekit';
+import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
 import { redirect } from '@sveltejs/kit';
 import {
   asSettingsOwner,
@@ -13,6 +14,12 @@ import { DEPENDS } from '#lib/ui/events.js';
 import { isPluginRequest } from '#lib/ui/layout.js';
 import { loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
+import { applicationCatalog } from '../i18n/application.js';
+import {
+  languageCookie,
+  localeDirection,
+  resolveRequestLocale,
+} from '../i18n/locales.js';
 import type { LayoutServerLoad } from './$types';
 
 /**
@@ -23,7 +30,7 @@ import type { LayoutServerLoad } from './$types';
  */
 const sessionLoad = createSessionLayoutLoad();
 
-export const load: LayoutServerLoad = async (event) => {
+const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
   event.depends(DEPENDS.shell);
   event.depends(DEPENDS.changes);
   const { session } = sessionLoad(event);
@@ -118,4 +125,25 @@ export const load: LayoutServerLoad = async (event) => {
     onboardingComplete,
     limitNotices,
   };
+};
+
+/** Tracked page loads resolve one request-local snapshot, including every lazy shell route. */
+export const load: LayoutServerLoad = async (event) => {
+  const explicit = event.url.searchParams.get('lang');
+  event.depends('smrt:i18n');
+  const locale = resolveRequestLocale({
+    explicit,
+    cookie: event.cookies.get(languageCookie),
+    acceptLanguage: event.request.headers.get('accept-language'),
+  });
+  const i18n = await buildI18nSnapshot({
+    locale,
+    defaultLocale: 'en',
+    tenantId: event.locals.tenantId ?? null,
+    catalog: applicationCatalog,
+  });
+  const direction = localeDirection(locale);
+  event.locals.i18n = i18n;
+  event.locals.direction = direction;
+  return { ...(await loadShell(event)), i18n, direction };
 };

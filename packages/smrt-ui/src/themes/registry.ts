@@ -96,7 +96,11 @@ export function getAllThemes(): Theme[] {
  * Get theme options for UI selection
  * @returns Array of {value, label} objects
  */
-export function getThemeOptions(): { value: ThemePreset; label: string }[] {
+export function getThemeOptions(): {
+  value: ThemePreset;
+  label: string;
+  labelKey?: string;
+}[] {
   const builtInOptions = availablePresets.map((preset) => ({
     value: preset,
     label: themes[preset].name,
@@ -140,10 +144,15 @@ export function hasCustomTheme(id: string): boolean {
  * Get all custom theme options for UI
  * @internal
  */
-function getCustomThemeOptions(): { value: ThemePreset; label: string }[] {
+function getCustomThemeOptions(): {
+  value: ThemePreset;
+  label: string;
+  labelKey?: string;
+}[] {
   return Array.from(customThemeRegistry.entries()).map(([id, theme]) => ({
     value: id as ThemePreset,
     label: theme.name,
+    ...(theme.nameKey ? { labelKey: theme.nameKey } : {}),
   }));
 }
 

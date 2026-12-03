@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { formatSize } from '../assistant/models.ts';
 import type { VoiceSession } from '../assistant/voice.svelte.ts';
 
@@ -18,7 +23,7 @@ const visible = $derived(
 </script>
 
 {#if visible}
-  <div class="smrt-voice-typing__root" role="group" aria-label="Voice typing" data-smrt-component="VoiceTyping">
+  <div class="smrt-voice-typing__root" role="group" aria-label={i18n.t(M["planner.copy.voice_typing_5081d1"])} data-smrt-component="VoiceTyping">
     <svg class="smrt-voice-typing__icon" viewBox="0 0 24 24" aria-hidden="true" data-smrt-part="icon">
       <path
         d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"
@@ -27,41 +32,40 @@ const visible = $derived(
     <div class="smrt-voice-typing__text" data-smrt-part="body">
       {#if voice.status === 'downloading'}
         <span role="status" aria-live="polite">
-          {voice.cached ? 'Turning on voice typing' : 'Downloading speech model'}
+          {voice.cached ? i18n.t(M["planner.copy.turning_on_voice_typing_f67e98"]) : i18n.t(M["planner.copy.downloading_speech_model_73d17d"])}
           {percent}%
         </span>
-        <progress max="100" value={percent} aria-label="Speech model download"
+        <progress max="100" value={percent} aria-label={i18n.t(M["planner.copy.speech_model_download_65e575"])}
           >{percent}%</progress
         >
       {:else if voice.status === 'error'}
         <span class="smrt-voice-typing__error" role="alert" data-smrt-part="error"
-          >Voice typing could not start: {voice.error}</span
+          >{i18n.t(M["planner.copy.voice_typing_could_not_start_69c183"])} {i18n.message(voice.error)}</span
         >
       {:else if voice.cached}
         <span>
-          The speech model is already on this device. Turn on voice typing to
-          talk to the assistant?
+          {i18n.t(M["planner.copy.the_speech_model_is_already_on_this_device_turn_on_voic_c86a19"])}
         </span>
       {:else}
         <span>
-          Your browser can't do voice typing on its own. Download a {formatSize(
-            megabytes,
-          )} speech model to talk to the assistant?
+          {i18n.t(M["planner.copy.your_browser_can_t_do_voice_typing_on_its_own_download__716909"])} {formatSize(
+            megabytes, i18n.locale, i18n.t,
+          )} {i18n.t(M["planner.copy.speech_model_to_talk_to_the_assistant_b4e65c"])}
         </span>
       {/if}
     </div>
     <div class="smrt-voice-typing__actions" data-smrt-part="actions">
       {#if voice.status === 'downloading'}
-        <button type="button" onclick={() => voice.cancel()}>Cancel</button>
+        <button type="button" onclick={() => voice.cancel()}>{i18n.t(M["planner.copy.cancel_19766e"])}</button>
       {:else}
         <button type="button" onclick={() => void voice.enable()}>
           {voice.status === 'error'
-            ? 'Try again'
+            ? i18n.t(M["planner.copy.try_again_d8b839"])
             : voice.cached
-              ? 'Turn on'
-              : 'Download'}
+              ? i18n.t(M["planner.copy.turn_on_5a1f09"])
+              : i18n.t(M["planner.copy.download_d6eafe"])}
         </button>
-        <button type="button" onclick={() => voice.dismiss()}>Not now</button>
+        <button type="button" onclick={() => voice.dismiss()}>{i18n.t(M["planner.copy.not_now_a0e63d"])}</button>
       {/if}
     </div>
   </div>

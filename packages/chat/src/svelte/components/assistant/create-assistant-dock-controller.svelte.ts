@@ -64,6 +64,10 @@ import {
   describeAssistantQuestionAnswer,
   validateAssistantQuestionAnswer,
 } from './assistant-question.js';
+import {
+  type AssistantDockStatus,
+  createWorkflowStatus,
+} from './assistant-status.js';
 import type {
   AssistantAttachmentRef,
   AssistantMessage,
@@ -74,6 +78,7 @@ import type {
   AssistantWorkflowRun,
   ModelOption,
 } from './assistant-transport.js';
+import { normalizeAssistantWorkflowRun } from './assistant-transport.js';
 import {
   ASSISTANT_PROPOSE_ACTION_TOOL,
   type AssistantClientTool,
@@ -398,7 +403,7 @@ export interface AssistantDockController {
    * with a plain-language label while a turn, a browser tool, or an action
    * runs; `done` (with the number of changes applied) or `error` after;
    * `idle` otherwise. `cancellable` is true while `cancel()` can stop it. */
-  readonly status: AssistantStatus;
+  readonly status: AssistantDockStatus;
   /** The current turn's progress steps (#2908), newest last. */
   readonly steps: AssistantTurnStep[];
   /** Live preview of the reply being generated (#2908). Cleared once the
@@ -810,7 +815,7 @@ export function createAssistantDockController(
     const attachmentIdentity = (attachments ?? [])
       .map((a) => a.id || a.url || a.name)
       .sort()
-      .join(' ');
+      .join('\u0000');
     return `${threadId}\n${content}\n${attachmentIdentity}`;
   }
 
@@ -1109,7 +1114,7 @@ export function createAssistantDockController(
     if (!options.transport.workflowRun) return;
     const fresh = await options.transport.workflowRun(threadId);
     if (!disposed && epoch === contextEpoch && activeThreadId === threadId)
-      workflowRun = fresh;
+      workflowRun = normalizeAssistantWorkflowRun(fresh);
   }
 
   async function resumeWorkflowRun() {
@@ -1126,7 +1131,7 @@ export function createAssistantDockController(
     try {
       const fresh = await options.transport.resumeWorkflowRun(id);
       if (!disposed && epoch === contextEpoch && activeThreadId === threadId)
-        workflowRun = fresh;
+        workflowRun = normalizeAssistantWorkflowRun(fresh);
     } catch (cause) {
       if (!disposed && epoch === contextEpoch)
         error = cause instanceof Error ? cause.message : String(cause);
@@ -1590,7 +1595,7 @@ export function createAssistantDockController(
             epoch === contextEpoch &&
             activeThreadId === threadId
           )
-            workflowRun = fresh;
+            workflowRun = normalizeAssistantWorkflowRun(fresh);
         })
         .catch((cause) => {
           if (!disposed && epoch === contextEpoch)
@@ -1952,19 +1957,9 @@ export function createAssistantDockController(
     return results;
   }
 
-  function computeStatus(): AssistantStatus {
+  function computeStatus(): AssistantDockStatus {
     if (workflowRun && workflowRun.status !== 'done')
-      return {
-        state:
-          workflowRun.status === 'stopped' || workflowRun.status === 'failed'
-            ? 'idle'
-            : 'working',
-        label: `Thinking this through · ${workflowRun.step.name} (${workflowRun.step.index}/${workflowRun.step.count})${workflowRun.note ? ` · ${workflowRun.note}` : ''}`,
-        cancellable:
-          workflowRun.status === 'running' ||
-          workflowRun.status === 'checking' ||
-          workflowRun.status === 'waiting-approval',
-      };
+      return createWorkflowStatus(workflowRun);
     if (turnActive && runCore?.state === 'paused') {
       return { state: 'working', label: 'Paused', cancellable: true };
     }

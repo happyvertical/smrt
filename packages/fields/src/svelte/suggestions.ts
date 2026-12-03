@@ -1,3 +1,4 @@
+import { L } from './i18n.remaining.js';
 /**
  * Structural browser contracts for field-policy suggestion review.
  *
@@ -92,13 +93,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Human-readable evidence without assuming a server-side evidence schema. */
 export function fieldPolicySuggestionEvidence(
   suggestion: FieldPolicySuggestion,
+  translate?: (
+    key: string,
+    variables?: Record<string, string | number>,
+  ) => string,
+  locale = 'en',
 ): string {
   const summary = suggestion.evidence.summary;
   if (typeof summary === 'string' && summary.trim()) return summary;
   const distinctUsers = suggestion.evidence.distinctUsers;
   const setCount = suggestion.evidence.setCount;
   if (typeof distinctUsers === 'number' && typeof setCount === 'number') {
-    return `${distinctUsers} users set this field ${setCount} times.`;
+    return translate
+      ? translate(L['fields.policy.usage'], {
+          users: new Intl.NumberFormat(locale).format(distinctUsers),
+          count: new Intl.NumberFormat(locale).format(setCount),
+        })
+      : `${distinctUsers} users set this field ${setCount} times.`;
   }
-  return 'Based on recent organization field usage.';
+  return translate
+    ? translate(L['fields.policy.usage_fallback'])
+    : 'Based on recent organization field usage.';
 }

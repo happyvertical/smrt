@@ -6,6 +6,10 @@ export type {
 </script>
 
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+import { L } from '../i18n.remaining.js';
+const { t: uiText } = useUIText();
+
 import type { ImageLike } from '@happyvertical/smrt-images/svelte';
 import {
   createLongPress,
@@ -16,7 +20,7 @@ import {
   tryGetControlInteractionContext,
   useControlRegistration,
 } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { useI18n } from '../i18n-context.js';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy, type Snippet } from 'svelte';
 import { slide } from 'svelte/transition';
@@ -105,7 +109,7 @@ let {
   value,
   format = null,
   showFormatPicker = false,
-  placeholder = 'Start writing...',
+  placeholder: placeholderProp,
   id = 'content-body-input',
   name = 'body',
   label = undefined,
@@ -122,6 +126,8 @@ let {
   onCloseImagePanel = undefined,
   onRequestImageChange = undefined,
 }: Props = $props();
+
+const placeholder = $derived(placeholderProp ?? uiText(L["content.content_body_editor.dynamic_1"]));
 
 const imagePanelId = $derived(`${id}-image-panel`);
 const resolvedImagePanelLabel = $derived(
@@ -824,8 +830,8 @@ useControlRegistration(() => {
       label: resolvedLabel,
       description:
         currentFormat === 'markdown'
-          ? 'The story, in Markdown.'
-          : 'The story, in HTML.',
+          ? uiText(L["content.content_body_editor.dynamic_2"])
+          : uiText(L["content.content_body_editor.dynamic_3"]),
     },
     getValue: () => currentBody,
     setValue: replaceBody,
@@ -1624,13 +1630,13 @@ function handleEditorDragEnd() {
 <div bind:this={rootElement} class="smrt-content-body-editor__root" onpointerleave={handleRootPointerLeave} data-smrt-component="ContentBodyEditor">
   <div class="smrt-content-body-editor__toolbar" data-smrt-part="actions" aria-label={t(M['content.content_body_editor.toolbar'])}>
     <Button variant="ghost" size="sm" class="editor-toolbar-button" type="button" title={t(M['content.content_body_editor.bold'])} aria-label={t(M['content.content_body_editor.bold'])} onclick={() => runCommand('bold')}>
-      <strong>B</strong>
+      <strong>{uiText(L["content.content_body_editor.copy_1"])}</strong>
     </Button>
     <Button variant="ghost" size="sm" class="editor-toolbar-button" type="button" title={t(M['content.content_body_editor.italic'])} aria-label={t(M['content.content_body_editor.italic'])} onclick={() => runCommand('italic')}>
-      <em>I</em>
+      <em>{uiText(L["content.content_body_editor.copy_2"])}</em>
     </Button>
     <Button variant="ghost" size="sm" class="editor-toolbar-button" type="button" title={t(M['content.content_body_editor.heading'])} aria-label={t(M['content.content_body_editor.heading'])} onclick={() => runCommand('formatBlock', 'h2')}>
-      H2
+      {uiText(L["content.content_body_editor.copy_3"])}
     </Button>
     <Button variant="ghost" size="sm" class="editor-toolbar-button" type="button" title={t(M['content.content_body_editor.bulleted_list'])} aria-label={t(M['content.content_body_editor.bulleted_list'])} onclick={() => runCommand('insertUnorderedList')}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -1669,8 +1675,8 @@ function handleEditorDragEnd() {
           value={currentFormat}
           onchange={(event) => setBodyFormat((event.currentTarget as HTMLSelectElement).value as ContentBodyFormat)}
         >
-          <option value="html">HTML</option>
-          <option value="markdown">Markdown</option>
+          <option value="html">{uiText(L["content.content_body_editor.copy_4"])}</option>
+          <option value="markdown">{uiText(L["content.content_body_editor.copy_5"])}</option>
         </Select>
       </label>
     {/if}

@@ -770,6 +770,8 @@ export class Content
   @field({
     description:
       'What kind of piece this is, such as an article or a document.',
+    descriptionKey: 'content.schema.Content.type.description',
+    labelKey: 'content.schema.Content.type.label',
   })
   public type: string | null = null;
 
@@ -778,17 +780,23 @@ export class Content
    * Format: generator:domain:specific-type
    * Example: "praeco:meeting:upcoming"
    */
+  @field({ labelKey: 'content.schema.Content.variant.label' })
   public variant: string | null = null;
 
   /**
    * Reference to file storage key
    */
+  @field({ labelKey: 'content.schema.Content.fileKey.label' })
   public fileKey: string | null = null;
 
   /**
    * Author of the content
    */
-  @field({ description: 'Who wrote this piece.' })
+  @field({
+    description: 'Who wrote this piece.',
+    descriptionKey: 'content.schema.Content.author.description',
+    labelKey: 'content.schema.Content.author.label',
+  })
   public author: string | null = null;
 
   /**
@@ -796,62 +804,89 @@ export class Content
    */
   @field({
     description: 'A short name used to find this piece in lists.',
+    descriptionKey: 'content.schema.Content.name.description',
+    labelKey: 'content.schema.Content.name.label',
   })
   public name: string = '';
 
   /**
    * Content title
    */
-  @field({ description: 'The headline readers see.' })
+  @field({
+    description: 'The headline readers see.',
+    descriptionKey: 'content.schema.Content.title.description',
+    labelKey: 'content.schema.Content.title.label',
+  })
   public title = '';
 
   /**
    * Short description or summary
    */
-  @field({ description: 'A one or two sentence summary of the piece.' })
+  @field({
+    description: 'A one or two sentence summary of the piece.',
+    descriptionKey: 'content.schema.Content.description.description',
+    labelKey: 'content.schema.Content.description.label',
+  })
   public description: string | null = null;
 
   /**
    * Main content body text
    */
-  @field({ description: 'The full text of the piece.' })
+  @field({
+    description: 'The full text of the piece.',
+    descriptionKey: 'content.schema.Content.body.description',
+    labelKey: 'content.schema.Content.body.label',
+  })
   public body = '';
 
   /**
    * Format used to persist the body field.
    */
+  @field({ labelKey: 'content.schema.Content.bodyFormat.label' })
   public bodyFormat: ContentBodyFormat | null = null;
 
   /**
    * Date when content was published
    */
-  @field({ description: 'The date the piece went out, or is due to go out.' })
+  @field({
+    description: 'The date the piece went out, or is due to go out.',
+    descriptionKey: 'content.schema.Content.publish_date.description',
+    labelKey: 'content.schema.Content.publish_date.label',
+  })
   public publish_date: Date | null = null;
 
   /**
    * URL source of the content
    */
+  @field({ labelKey: 'content.schema.Content.url.label' })
   public url: string | null = null;
 
   /**
    * Original source identifier
    */
+  @field({ labelKey: 'content.schema.Content.source.label' })
   public source: string | null = null;
 
   /**
    * Original URL of the content
    */
+  @field({ labelKey: 'content.schema.Content.original_url.label' })
   public original_url: string | null = null;
 
   /**
    * Content language
    */
+  @field({ labelKey: 'content.schema.Content.language.label' })
   public language: string | null = null;
 
   /**
    * Content tags
    */
-  @field({ description: 'Words that group pieces by subject.' })
+  @field({
+    description: 'Words that group pieces by subject.',
+    descriptionKey: 'content.schema.Content.tags.description',
+    labelKey: 'content.schema.Content.tags.label',
+  })
   public tags: string[] = [];
 
   /**
@@ -861,6 +896,8 @@ export class Content
    */
   @field({
     description: 'The one section the piece belongs to, such as news or local.',
+    descriptionKey: 'content.schema.Content.category.description',
+    labelKey: 'content.schema.Content.category.label',
   })
   public category: string | null = null;
 
@@ -870,6 +907,8 @@ export class Content
   @field({
     description:
       'Where the piece stands: draft, in review, published or archived.',
+    descriptionKey: 'content.schema.Content.status.description',
+    labelKey: 'content.schema.Content.status.label',
   })
   public status: 'published' | 'draft' | 'review' | 'archived' | 'deleted' =
     'draft';
@@ -877,16 +916,19 @@ export class Content
   /**
    * Content state flag
    */
+  @field({ labelKey: 'content.schema.Content.state.label' })
   public state: 'deprecated' | 'active' | 'highlighted' = 'active';
 
   /**
    * Additional JSON metadata for flexible schema extension
    */
+  @field({ labelKey: 'content.schema.Content.metadata.label' })
   public metadata: Record<string, unknown> = {};
 
   /**
    * ID of the thumbnail asset for this content
    */
+  @field({ labelKey: 'content.schema.Content.thumbnailAssetId.label' })
   @crossPackageRef('@happyvertical/smrt-assets:Asset')
   public thumbnailAssetId: string | null = null;
 

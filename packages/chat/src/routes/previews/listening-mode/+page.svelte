@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../svelte/strings.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import type {
   STTAdapter,
   TTSAdapter,
@@ -50,7 +56,9 @@ let spokenEnabled = $state(true);
 let listeningMode = $state(true);
 let ready = $state(false);
 let sending = $state(false);
-let notice = $state('Start listening to use the synthetic speech controls.');
+let notice = $state(
+  t(L['chat.page.start_listening_to_use_the_synthetic_speech_controls']),
+);
 let projectStatus = $state('pending');
 let revision = $state(1);
 let sentTurns = $state(0);
@@ -69,7 +77,7 @@ const unregister = registry.register({
     version: 1,
     identity,
     schemaVersion: 1,
-    label: 'Project status',
+    label: t(L['chat.page.project_status']),
     rowKey: 'id',
     columns: [
       {
@@ -78,7 +86,11 @@ const unregister = registry.register({
         capabilities: ['read', 'project'],
         role: 'row-key',
       },
-      { id: 'status', label: 'Status', capabilities: ['read', 'project'] },
+      {
+        id: 'status',
+        label: t(L['chat.page.status']),
+        capabilities: ['read', 'project'],
+      },
     ],
     query: {
       modes: ['rows'],
@@ -90,13 +102,16 @@ const unregister = registry.register({
     actions: [
       {
         id: 'set-status',
-        label: 'Mark project ready',
+        label: t(L['chat.page.mark_project_ready']),
         selectionScopes: ['explicit-ids'],
         requiresConfirmation: true,
       },
     ],
     controls: [
-      { id: 'data-surface.action.set-status', label: 'Mark project ready' },
+      {
+        id: 'data-surface.action.set-status',
+        label: t(L['chat.page.mark_project_ready']),
+      },
     ],
     limits: { maxQueryRows: 1, maxQueryBytes: 1000, maxSelectionSize: 1 },
   },
@@ -130,7 +145,7 @@ const transport = createInMemoryAssistantTransport({
     threadId,
     content: isProjectRequest(message.content)
       ? reply
-      : 'Try saying: mark the project ready.',
+      : t(L['chat.page.try_saying_mark_the_project_ready']),
     role: 'assistant',
     createdAt: new Date(),
   }),
@@ -162,7 +177,7 @@ const dictation = new Dictation({
     const source = await createSttDictationSource()();
     if (disposed) {
       await source.dispose();
-      throw new Error('Listening workbench closed');
+      throw new Error(t(L['chat.page.listening_workbench_closed']));
     }
     realSpeech = source;
     realPlayback = new BrowserSynthesisTTSAdapter();
@@ -188,7 +203,7 @@ $effect(() => {
 async function connect(next: AssistantDockController) {
   controller = next;
   try {
-    const thread = await next.createThread('Listening demo');
+    const thread = await next.createThread(t(L['chat.page.listening_demo']));
     if (disposed) return;
     await next.openThread(thread.id);
     if (!disposed) ready = true;
@@ -200,8 +215,11 @@ async function connect(next: AssistantDockController) {
 async function sendFinal(text: string) {
   if (!controller || !ready || sending || disposed) return;
   if (approvalPending || controller.draft.trim()) {
-    notice =
-      'Review the pending action or finish the existing draft before another voice turn.';
+    notice = t(
+      L[
+        'chat.page.review_the_pending_action_or_finish_the_existing_draft_before_another_voice'
+      ],
+    );
     return;
   }
   sending = true;
@@ -212,7 +230,7 @@ async function sendFinal(text: string) {
     if (disposed) return;
     sentTurns++;
     if (!isProjectRequest(text)) {
-      notice = 'Try saying: mark the project ready.';
+      notice = t(L['chat.page.try_saying_mark_the_project_ready']);
       return;
     }
     await current.previewAction({
@@ -225,8 +243,11 @@ async function sendFinal(text: string) {
       payload: { rowId: 'project-1', status: 'ready' },
     });
     if (disposed) return;
-    notice =
-      'The project stays unchanged until you confirm. Speech cannot approve it.';
+    notice = t(
+      L[
+        'chat.page.the_project_stays_unchanged_until_you_confirm_speech_cannot_approve_it'
+      ],
+    );
     void speaking.speak(reply).catch((error) => {
       notice = error instanceof Error ? error.message : String(error);
     });
@@ -248,37 +269,37 @@ onDestroy(() => {
 });
 </script>
 
-<svelte:head><title>Listening mode fixture</title></svelte:head>
+<svelte:head><title>{t(L['chat.page.listening_mode_fixture'])}</title></svelte:head>
 
 <ThemeProvider preset="material" colorScheme="light">
 <main>
-  <h1>Watch the app, talk to your assistant</h1>
-  <p>Starts with synthetic voice and playback events. To talk to the app, choose Real microphone before starting and say “Mark the project ready.” Browser speech support is required.</p>
-  <section class="smrt-listening-mode__app" data-smrt-part="body" aria-label="Observed application">
-    <h2>Project status</h2>
-    <Input aria-label="Project name" value="Listening demo" readonly />
-    <Input aria-label="Project status" value={projectStatus} readonly />
-    <p>Application revision: <output data-testid="revision">{revision}</output></p>
+  <h1>{t(L['chat.page.watch_the_app_talk_to_your_assistant'])}</h1>
+  <p>{t(L['chat.page.starts_with_synthetic_voice_and_playback_events_to_talk_to_the_app_choose_r'])}</p>
+  <section class="smrt-listening-mode__app" data-smrt-part="body" aria-label={t(L['chat.page.observed_application'])}>
+    <h2>{t(L['chat.page.project_status'])}</h2>
+    <Input aria-label={t(L['chat.page.project_name'])} value="Listening demo" readonly />
+    <Input aria-label={t(L['chat.page.project_status'])} value={projectStatus} readonly />
+    <p>{t(L['chat.page.application_revision'])} <output data-testid="revision">{revision}</output></p>
   </section>
-  <section class="smrt-listening-mode__controls" data-smrt-part="actions" aria-label="Caption controls">
-    <Checkbox bind:checked={heardEnabled} label="Show what I said" />
-    <Checkbox bind:checked={spokenEnabled} label="Show assistant speech" />
-    <Checkbox bind:checked={listeningMode} label="Hide conversation history" />
+  <section class="smrt-listening-mode__controls" data-smrt-part="actions" aria-label={t(L['chat.page.caption_controls'])}>
+    <Checkbox bind:checked={heardEnabled} label={t(L['chat.page.show_what_i_said'])} />
+    <Checkbox bind:checked={spokenEnabled} label={t(L['chat.page.show_assistant_speech'])} />
+    <Checkbox bind:checked={listeningMode} label={t(L['chat.page.hide_conversation_history'])} />
   </section>
-  <Checkbox bind:checked={realMicrophone} disabled={sourceLocked} label="Real microphone and browser speech (opt in)" />
-  <p>{realMicrophone ? 'The Start listening button requests browser speech access. Browser speech may use its speech service.' : 'Synthetic mode: no microphone, provider, or audio device.'} Reload to change voice source after starting.</p>
-  <section class="smrt-listening-mode__controls" data-smrt-part="actions" aria-label="Voice controls">
-    <DictationButton {dictation} disabled={!ready} label="Start listening" stopLabel="Stop listening" title={realMicrophone ? "Start browser speech recognition" : "Start the synthetic speech source"} />
+  <Checkbox bind:checked={realMicrophone} disabled={sourceLocked} label={t(L['chat.page.real_microphone_and_browser_speech_opt_in'])} />
+  <p>{realMicrophone ? t(L['chat.listening.the_start_listening_button_requests_browser_speech_access_browser_speech_ma']) : t(L['chat.listening.synthetic_mode_no_microphone_provider_or_audio_device_reload_to_change_voic'])}</p>
+  <section class="smrt-listening-mode__controls" data-smrt-part="actions" aria-label={t(L['chat.page.voice_controls'])}>
+    <DictationButton {dictation} disabled={!ready} label={t(L['chat.page.start_listening'])} stopLabel={t(L['chat.page.stop_listening'])} title={realMicrophone ? t(L['chat.listening.start_browser_speech_recognition']) : t(L['chat.listening.start_the_synthetic_speech_source'])} />
     <DictationStatus {dictation} />
-    <Button disabled={!ready || realMicrophone} onclick={() => speech.emit('Mark the project', false)}>Synthetic interim</Button>
-    <Button disabled={!ready || realMicrophone} onclick={() => speech.emit('Mark the project ready.', true)}>Synthetic final</Button>
-    <Button disabled={realMicrophone} onclick={() => playback.start()}>Playback started</Button>
-    <Button disabled={realMicrophone} onclick={() => playback.boundary()}>Playback boundary</Button>
-    <Button disabled={realMicrophone} onclick={() => playback.end()}>Playback ended</Button>
-    <Button onclick={() => speaking.stop()}>Stop playback</Button>
+    <Button disabled={!ready || realMicrophone} onclick={() => speech.emit('Mark the project', false)}>{t(L['chat.page.synthetic_interim'])}</Button>
+    <Button disabled={!ready || realMicrophone} onclick={() => speech.emit('Mark the project ready.', true)}>{t(L['chat.page.synthetic_final'])}</Button>
+    <Button disabled={realMicrophone} onclick={() => playback.start()}>{t(L['chat.page.playback_started'])}</Button>
+    <Button disabled={realMicrophone} onclick={() => playback.boundary()}>{t(L['chat.page.playback_boundary'])}</Button>
+    <Button disabled={realMicrophone} onclick={() => playback.end()}>{t(L['chat.page.playback_ended'])}</Button>
+    <Button onclick={() => speaking.stop()}>{t(L['chat.page.stop_playback'])}</Button>
   </section>
   <p role="status">{notice}</p>
-  <p>Sent turns: <output data-testid="sent-turns">{sentTurns}</output></p>
+  <p>{t(L['chat.page.sent_turns'])} <output data-testid="sent-turns">{sentTurns}</output></p>
   <CaptionOverlay>
     <HeardCaptions enabled={heardEnabled} lines={heard.lines} interim={heard.interim} placement="bottom" />
     <SpokenCaptions enabled={spokenEnabled} lines={spoken.lines} interim={spoken.interim} placement="bottom" />

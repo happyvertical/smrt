@@ -1,5 +1,11 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+const { t } = useI18n();
+
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
 import type { ContentData } from '../../mock-smrt-client.js';
@@ -8,12 +14,14 @@ import ContentEditor from '../components/ContentEditor.svelte';
 import ContentList from '../components/ContentList.svelte';
 import GovernedContentEditor from '../components/GovernedContentEditor.svelte';
 import { M } from '../i18n.routes.js';
+import { useI18n } from '../i18n-context.js';
 import {
   buildPublishedArticlePath,
-  CONTENT_DEFAULT_ROUTE_NAVIGATION,
   CONTENT_ROUTE_IDS,
   type ContentRouteNavigationItem,
+  createContentRouteNavigation,
   getContentRouteHref,
+  localizeContentRouteNavigation,
 } from './shared.js';
 
 interface ContentWorkspaceRouteProps {
@@ -38,18 +46,23 @@ function defaultGetPublishedHref(content: ContentData): string | null {
 }
 
 let {
-  navigation = CONTENT_DEFAULT_ROUTE_NAVIGATION,
+  navigation: navigationProp,
   apiBaseUrl = '/api/v1',
   getPublishedHref = defaultGetPublishedHref,
   embedded = false,
   client = undefined,
 }: ContentWorkspaceRouteProps = $props();
+const navigation = $derived(
+  localizeContentRouteNavigation(
+    navigationProp ?? createContentRouteNavigation(),
+    t,
+  ),
+);
 
 const apiClient = $derived(client ?? createClient(apiBaseUrl));
 const governanceHref = $derived(
   getContentRouteHref(navigation, CONTENT_ROUTE_IDS.governance),
 );
-const { t } = useI18n();
 
 let contents = $state<ContentData[]>([]);
 let loading = $state(true);
@@ -76,7 +89,8 @@ async function loadContents() {
     error = null;
   } catch (err) {
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to load contents.';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_workspace_route.dynamic_1'];
   } finally {
     loading = false;
   }
@@ -108,7 +122,8 @@ async function handleSaveContent(formData: ContentData) {
     closeForms();
   } catch (err) {
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to save content.';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_workspace_route.dynamic_2'];
   }
 }
 
@@ -118,7 +133,8 @@ async function handleDeleteContent(content: ContentData) {
     contents = contents.filter((item) => item.id !== content.id);
   } catch (err) {
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to delete content.';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_workspace_route.dynamic_3'];
   }
 }
 
@@ -205,7 +221,7 @@ function closeForms() {
       </section>
     {:else if error}
       <section class="smrt-content-workspace-route__panel smrt-content-workspace-route__panel--error" data-smrt-part="panel">
-        <p><strong>Error:</strong> {error}</p>
+        <p><strong>{uiText(L["content.content_workspace_route.copy_1"])}</strong> {uiText(error)}</p>
         <Button variant="secondary" type="button" onclick={loadContents}>{t(M['content.workspace.try_again'])}</Button>
       </section>
     {:else if showAddForm || editingContent}

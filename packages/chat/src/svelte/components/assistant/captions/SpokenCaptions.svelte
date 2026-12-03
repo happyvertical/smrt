@@ -1,5 +1,11 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import { getContext } from 'svelte';
+import { L } from '../../../strings.js';
 import CaptionOverlay from './CaptionOverlay.svelte';
 import { CAPTION_OVERLAY } from './caption-overlay-context.js';
 import type { CaptionLine } from './caption-state.svelte.js';
@@ -27,7 +33,7 @@ let {
   interim = '',
   placement = 'bottom',
   maxLines = 3,
-  speakerLabel = 'Assistant is speaking',
+  speakerLabel,
   announce = false,
 }: Props = $props();
 const inOverlay = getContext<boolean>(CAPTION_OVERLAY) ?? false;
@@ -35,8 +41,8 @@ const visibleLines = $derived(lines.slice(-Math.max(1, maxLines)));
 </script>
 
 {#snippet surface()}
-  <section class="smrt-spoken-captions__root" aria-label={speakerLabel} data-smrt-component="SpokenCaptions">
-    <p class="smrt-spoken-captions__speaker" data-smrt-part="label"><span aria-hidden="true">◈</span> {speakerLabel}</p>
+  <section class="smrt-spoken-captions__root" aria-label={speakerLabel ?? t(L['chat.spokencaptions.assistant_is_speaking'])} data-smrt-component="SpokenCaptions">
+    <p class="smrt-spoken-captions__speaker" data-smrt-part="label"><span aria-hidden="true">◈</span> {speakerLabel ?? t(L['chat.spokencaptions.assistant_is_speaking'])}</p>
     <div class="smrt-spoken-captions__lines" data-smrt-part="body" aria-live={announce ? 'polite' : 'off'} aria-atomic="false">
       {#each visibleLines as line (line.id)}
         <p>{line.text}</p>

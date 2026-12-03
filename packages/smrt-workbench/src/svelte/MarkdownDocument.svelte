@@ -165,7 +165,7 @@ function headingTag(depth = 2) {
   }
   .smrt-markdown-document__root ul,
   .smrt-markdown-document__root ol {
-    padding-left: 1.2rem;
+    padding-inline-start: 1.2rem;
   }
   .smrt-markdown-document__root pre {
     margin: 0;

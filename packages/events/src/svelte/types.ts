@@ -34,6 +34,8 @@ export interface Meeting {
  * Props for MeetingView component
  */
 export interface MeetingViewProps {
+  /** Display override; falls back to the council zone, then UTC. */
+  timeZone?: string;
   meeting: Meeting;
   calendarUrl?: string;
 }

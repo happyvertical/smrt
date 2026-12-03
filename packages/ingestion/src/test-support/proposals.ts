@@ -7478,11 +7478,19 @@ export function proposalSuite(
       const plain = await generate();
       const handler = handlers.find((entry) => entry.id === CREATE)!;
       handler.label = '  Create a draft  ';
+      handler.labelKey = 'stock.handler.create.label';
+      handler.descriptionKey = 'stock.handler.create.description';
+      handler.candidateLabelKey = 'stock.handler.create.candidate';
       try {
         const listed = await service.listHandlers(plain.itemId);
         expect(listed.find((entry) => entry.id === CREATE)?.label).toBe(
           'Create a draft',
         );
+        expect(listed.find((entry) => entry.id === CREATE)).toMatchObject({
+          labelKey: 'stock.handler.create.label',
+          descriptionKey: 'stock.handler.create.description',
+          candidateLabelKey: 'stock.handler.create.candidate',
+        });
         // A label never stales existing work: the persisted catalog digest
         // and the generator's offered handlers are unchanged.
         await expect(
@@ -7491,14 +7499,23 @@ export function proposalSuite(
         calls.mockClear();
         const labelled = await generate();
         const offered = calls.mock.calls.at(-1)![0].offered;
-        expect(offered.every((entry) => !('label' in entry.handler))).toBe(
-          true,
-        );
+        expect(
+          offered.every(
+            (entry) =>
+              !('label' in entry.handler) &&
+              !('labelKey' in entry.handler) &&
+              !('descriptionKey' in entry.handler) &&
+              !('candidateLabelKey' in entry.handler),
+          ),
+        ).toBe(true);
         expect(labelled.output.provenance.catalogDigest).toBe(
           plain.output.provenance.catalogDigest,
         );
       } finally {
         delete handler.label;
+        delete handler.labelKey;
+        delete handler.descriptionKey;
+        delete handler.candidateLabelKey;
       }
     });
     it('filters actors, tenants, confidential scope, handlers and providers before sending any model input', async () => {

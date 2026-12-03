@@ -220,6 +220,11 @@
       "types": "./dist/components/workspace/admin-shell/settings-sections.d.ts",
       "import": "./dist/components/workspace/admin-shell/settings-sections.js",
       "default": "./dist/components/workspace/admin-shell/settings-sections.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "files": [

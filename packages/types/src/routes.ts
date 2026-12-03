@@ -23,8 +23,11 @@ export type SmrtRouteLoadKind = 'page' | 'page-server';
 export interface SmrtRouteNavigationMeta {
   /** Label shown in app navigation. */
   label: string;
+  /** Stable shipped interface message key; label remains the plain fallback. */
+  labelKey?: string;
   /** Optional route description for menus or docs. */
   description?: string;
+  descriptionKey?: string;
   /** Optional icon identifier. */
   icon?: string;
   /** Display order (lower first). */
@@ -43,8 +46,11 @@ export interface SmrtRouteNavigationItem {
   href: string;
   /** Label shown in the app navigation. */
   label: string;
+  /** Stable shipped interface message key; label remains the plain fallback. */
+  labelKey?: string;
   /** Optional description for menu UI. */
   description?: string;
+  descriptionKey?: string;
   /** Optional icon identifier. */
   icon?: string;
   /** Display order (lower first). */
@@ -69,8 +75,10 @@ export interface SmrtRouteDefinition<
   id: string;
   /** Human-readable page title. */
   title: string;
+  titleKey?: string;
   /** Optional description for docs and tooling. */
   description?: string;
+  descriptionKey?: string;
   /** Canonical path the package recommends by default. */
   defaultPath: string;
   /** Page component exported by the package. */
@@ -97,8 +105,10 @@ export interface SmrtRouteModule {
   packageName: string;
   /** Human-readable module name. */
   displayName: string;
+  displayNameKey?: string;
   /** Optional module description. */
   description?: string;
+  descriptionKey?: string;
   /**
    * Route definitions keyed by package-local name.
    *

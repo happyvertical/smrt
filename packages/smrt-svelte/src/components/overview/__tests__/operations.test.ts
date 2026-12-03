@@ -340,3 +340,35 @@ describe('createOverviewAssistantSurface', () => {
     });
   });
 });
+
+it('clears authored title hints on explicit configuration even for equal default text', () => {
+  const authored = {
+    ...definition,
+    defaults: definition.defaults.map((widget) =>
+      widget.id === 'w1'
+        ? {
+            ...widget,
+            options: { ...widget.options, title: 'Order records' },
+            titleKey: 'ui.overview.section_records',
+            titleVariables: { model: 'Order' },
+          }
+        : widget,
+    ),
+  };
+  const result = planOverviewOperations({
+    definition: authored,
+    registry,
+    override: null,
+    operations: [
+      { op: 'configure', id: 'w1', options: { title: 'Order records' } },
+    ],
+  });
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error(JSON.stringify(result.issues));
+  expect(
+    result.document.widgets.find((w) => w.id === 'w1')?.titleKey,
+  ).toBeUndefined();
+  expect(result.override).toMatchObject({
+    changed: { w1: { titleKey: null } },
+  });
+});

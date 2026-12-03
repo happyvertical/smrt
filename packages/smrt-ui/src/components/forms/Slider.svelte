@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '../../i18n/use-i18n.js';
+import '../../i18n/strings.foundation.js';
+
+const i18n = useI18n();
+
 import type { HTMLInputAttributes } from 'svelte/elements';
 import {
   emitControlChange,
@@ -48,7 +53,8 @@ let {
   label,
   unit,
   showInput = true,
-  formatValue = (next) => `${next}${unit ?? ''}`,
+  formatValue = (next) =>
+    `${new Intl.NumberFormat(i18n.locale).format(next)}${unit ?? ''}`,
   id,
   name,
   disabled = false,
@@ -146,7 +152,7 @@ useControlRegistration(() => {
       style={`--smrt-slider-percent: ${percent}%`} aria-valuetext={formatValue(value)} aria-describedby={formGroup?.().describedBy}
       oninput={handleInput} onchange={handleChange} {...rest} />
     {#if showInput}<input class="smrt-slider__number" data-smrt-part="input" type="number" {min} {max} {step} {disabled} value={value}
-      aria-label={label ? `${label} value` : 'Slider value'} onchange={(event) => setValue(event.currentTarget.value)} />{/if}
+      aria-label={label ? i18n.t('ui.slider.value_label', {label}) : i18n.t('ui.slider.default_value_label')} onchange={(event) => setValue(event.currentTarget.value)} />{/if}
   </div>
 </div>
 <style>

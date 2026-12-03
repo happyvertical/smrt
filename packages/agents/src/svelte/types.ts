@@ -2,6 +2,7 @@
  * Types for agent schedule UI components
  */
 import type { Snippet } from 'svelte';
+import { M } from './i18n.js';
 
 // Schedule status type (mirrors smrt-agents)
 export type ScheduleStatus = 'active' | 'paused' | 'disabled' | 'error';
@@ -174,7 +175,10 @@ export function getRunStatusVariant(
 /**
  * Helper function to format cron expression for display
  */
-export function formatCronExpression(cron: string): string {
+export function formatCronExpression(
+  cron: string,
+  translate?: (key: string, vars?: Record<string, string | number>) => string,
+): string {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 5) return cron;
 
@@ -188,7 +192,14 @@ export function formatCronExpression(cron: string): string {
     month === '*' &&
     dayOfWeek === '*'
   ) {
-    return `Daily at ${hour}:00`;
+    return translate
+      ? translate(
+          Number(hour) === 1
+            ? M['agents.interface.cron_daily_one']
+            : M['agents.interface.cron_daily'],
+          { hour: hour ?? '' },
+        )
+      : `Daily at ${hour}:00`;
   }
 
   if (
@@ -198,7 +209,12 @@ export function formatCronExpression(cron: string): string {
     month === '*' &&
     dayOfWeek === '0'
   ) {
-    return `Weekly on Sunday at ${hour}:${minute.padStart(2, '0')}`;
+    return translate
+      ? translate(M['agents.interface.cron_weekly'], {
+          hour: hour ?? '',
+          minute: minute?.padStart(2, '0') ?? '',
+        })
+      : `Weekly on Sunday at ${hour}:${minute.padStart(2, '0')}`;
   }
 
   if (
@@ -208,26 +224,68 @@ export function formatCronExpression(cron: string): string {
     month === '*' &&
     dayOfWeek === '*'
   ) {
-    return `Monthly on 1st at ${hour}:${minute.padStart(2, '0')}`;
+    return translate
+      ? translate(M['agents.interface.cron_monthly'], {
+          hour: hour ?? '',
+          minute: minute?.padStart(2, '0') ?? '',
+        })
+      : `Monthly on 1st at ${hour}:${minute.padStart(2, '0')}`;
   }
 
   if (minute.includes('/')) {
     const interval = minute.split('/')[1];
-    return `Every ${interval} minutes`;
+    return translate
+      ? translate(
+          interval === '1'
+            ? M['agents.interface.cron_minute']
+            : M['agents.interface.cron_minutes'],
+          { count: interval ?? '' },
+        )
+      : `Every ${interval} minutes`;
   }
 
   if (hour.includes('/')) {
     const interval = hour.split('/')[1];
-    return `Every ${interval} hours`;
+    return translate
+      ? translate(
+          interval === '1'
+            ? M['agents.interface.cron_hour']
+            : M['agents.interface.cron_hours'],
+          { count: interval ?? '' },
+        )
+      : `Every ${interval} hours`;
   }
 
   return cron;
 }
 
 /**
- * Helper function to format relative time
+ * Helper function to format relative time. An explicit locale uses Intl;
+ * omitting it preserves the legacy compact English format.
  */
-export function formatRelativeTime(date: Date | string | null): string {
+export function formatRelativeTime(
+  date: Date | string | null,
+  locale?: string,
+): string {
+  if (locale && date) {
+    const delta = new Date(date).getTime() - Date.now();
+    if (!Number.isFinite(delta)) return '–';
+    const unit =
+      Math.abs(delta) < 60000
+        ? 'second'
+        : Math.abs(delta) < 3600000
+          ? 'minute'
+          : Math.abs(delta) < 86400000
+            ? 'hour'
+            : 'day';
+    const scale = { second: 1000, minute: 60000, hour: 3600000, day: 86400000 }[
+      unit
+    ];
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
+      Math.round(delta / scale),
+      unit,
+    );
+  }
   if (!date) return '-';
   const d = typeof date === 'string' ? new Date(date) : date;
   const now = new Date();
@@ -248,9 +306,26 @@ export function formatRelativeTime(date: Date | string | null): string {
 }
 
 /**
- * Helper function to format duration
+ * Helper function to format duration. An explicit locale uses localized units;
+ * omitting it preserves the legacy compact format.
  */
-export function formatDuration(ms: number | null): string {
+export function formatDuration(ms: number | null, locale?: string): string {
+  if (locale && ms != null) {
+    const [value, unit] =
+      ms < 1000
+        ? [ms, 'millisecond']
+        : ms < 60000
+          ? [ms / 1000, 'second']
+          : ms < 3600000
+            ? [ms / 60000, 'minute']
+            : [ms / 3600000, 'hour'];
+    return new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: String(unit),
+      unitDisplay: 'narrow',
+      maximumFractionDigits: 1,
+    }).format(Number(value));
+  }
   if (ms === null || ms === undefined) return '-';
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;

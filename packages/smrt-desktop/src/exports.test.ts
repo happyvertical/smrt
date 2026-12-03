@@ -27,7 +27,7 @@ describe('the package root exports an explicit list', () => {
 });
 
 describe('the package subpaths', () => {
-  it('declares exactly the root, bundler, builder and launcher entries', () => {
+  it('declares exactly the runtime and catalog aggregate entries', () => {
     const exports = JSON.parse(read('package.json')).exports;
     expect(Object.keys(exports)).toEqual([
       '.',
@@ -35,7 +35,13 @@ describe('the package subpaths', () => {
       './builder',
       './launcher',
       './package.json',
+      './i18n/catalogs',
     ]);
+    expect(exports['./i18n/catalogs']).toEqual({
+      types: './dist/i18n/catalogs.d.ts',
+      import: './dist/i18n/catalogs.js',
+      default: './dist/i18n/catalogs.js',
+    });
   });
 
   it('depends on app-runtime (never as a peer) but only the launcher imports it', () => {

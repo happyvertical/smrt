@@ -228,19 +228,45 @@ describe('support Svelte client against the real kit handlers', () => {
 
   it('shows an error and keeps the text when the kit is not configured', async () => {
     const handler = createSupportHandler({ env: {} });
+    const responses: Array<{ status: number; body: unknown }> = [];
     const api = createSupportApi({
       tokenStore: createMemoryTokenStore(),
-      fetch: async (input, init) =>
-        (await handler(
+      fetch: async (input, init) => {
+        const response = await handler(
           new Request(new URL(String(input), 'https://app.test'), init),
-        )) as Response,
+        );
+        if (!response) throw new Error('Expected support route');
+        responses.push({
+          status: response.status,
+          body: await response.clone().json(),
+        });
+        return response;
+      },
     });
     render(ReportProblem, { props: { api } });
     const box = screen.getByLabelText('What happened?') as HTMLTextAreaElement;
     await userEvent.type(box, 'Please keep this text.');
     await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
     await flush();
-    expect(screen.getByRole('alert').textContent).toMatch(/not configured/i);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Support is temporarily unavailable. Try again later.',
+    );
+    expect(box.value).toBe('Please keep this text.');
+    expect(responses).toEqual([
+      {
+        status: 503,
+        body: {
+          error: 'Support is not configured',
+          code: 'support_unavailable',
+        },
+      },
+    ]);
+    expect(
+      screen.getByRole('button', { name: 'Send report' }),
+    ).not.toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(responses).toHaveLength(2);
     expect(box.value).toBe('Please keep this text.');
   });
 

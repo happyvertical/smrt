@@ -1,7 +1,20 @@
 <script lang="ts">
-import { cellText, indexReferences, orderRows } from '#lib/ui/columns.js';
-import { recordLabel, singularLabel } from '#lib/ui/fields.js';
-import { modelHref } from '#lib/ui/menu.js';
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { recordLabel, singularLabel } = $derived(
+  createLocalizedFields(shellT, shellI18n.locale),
+);
+const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
+const { cellText, indexReferences, orderRows } = $derived(
+  createLocalizedColumns(shellT, shellI18n.locale),
+);
+
+import { createLocalizedColumns } from '#lib/ui/columns.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
 import {
   arrangeTabs,
   countLabel,
@@ -89,11 +102,11 @@ function onTabKeys(event: KeyboardEvent) {
     {@const one = singularLabel(relInfo.label).toLowerCase()}
     <div class="smrt-related__panel" data-smrt-part="body">
       {#if rows.length === 0}
-        <p class="smrt-app-shell__muted" data-smrt-part="empty">No {lower} for {thisLabel} yet.</p>
+        <p class="smrt-app-shell__muted" data-smrt-part="empty">{shellT(ShellM["app_shell.related_records.no"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel} {shellT(ShellM["app_shell.related_records.yet_sentence"])}</p>
       {:else}
         <div class="smrt-app-shell__tablewrap">
           <table class="smrt-app-shell__table" data-smrt-part="table">
-            <caption class="smrt-related__sr">{rel.tabLabel} for {thisLabel}</caption>
+            <caption class="smrt-related__sr">{rel.tabLabel} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}</caption>
             <thead>
               <tr>{#each columns as col (col.name)}<th scope="col">{col.label}</th>{/each}</tr>
             </thead>
@@ -117,16 +130,16 @@ function onTabKeys(event: KeyboardEvent) {
           </table>
         </div>
         <p class="smrt-app-shell__muted" data-smrt-part="description">
-          Showing {rows.length} of {loaded?.total ?? rows.length}{loaded?.truncated ? '+' : ''}{loaded?.truncated ? ` (only the newest ${FILTER_SCAN_LIMIT} ${lower} were searched)` : ''}
+          {shellT(ShellM["app_shell.related_records.showing"])} {rows.length} {shellT(ShellM["app_shell.related_records.of"])} {loaded?.total ?? rows.length}{loaded?.truncated ? '+' : ''}{loaded?.truncated ? shellT(ShellM["app_shell.relatedrecords.only_the_newest_were_searched_98cd21"], { FILTER_SCAN_LIMIT: FILTER_SCAN_LIMIT, lower: lower }) : ''}
         </p>
       {/if}
       <div class="smrt-related__actions">
         <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
-          Add {one}
+          {shellT(ShellM["app_shell.related_records.add"])} {one}
         </a>
         {#if rows.length > 0}
           <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
-            See all {lower} for {thisLabel}
+            {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}
           </a>
         {/if}
       </div>
@@ -135,14 +148,14 @@ function onTabKeys(event: KeyboardEvent) {
 {/snippet}
 
 {#if relations.length > 0}
-  <section class="smrt-related__root" aria-label="Related records" data-smrt-part="related">
+  <section class="smrt-related__root" aria-label={shellT(ShellM["app_shell.related_records.related_records"])} data-smrt-part="related">
     {#if arranged.tabs.length === 0}
       <!-- Nothing links here yet: say so, instead of a lone "More" tab. -->
       <ul class="smrt-related__empty" data-smrt-part="empty">
         {#each relations as rel (rel.key)}
           <li>
-            <span class="smrt-app-shell__muted">No {rel.tabLabel.toLowerCase()} yet</span> ·
-            <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">Add {singularLabel(rel.modelLabel).toLowerCase()}</a>
+            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.no"])} {rel.tabLabel.toLowerCase()} {shellT(ShellM["app_shell.related_records.yet"])}</span> ·
+            <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
           </li>
         {/each}
       </ul>
@@ -158,7 +171,7 @@ function onTabKeys(event: KeyboardEvent) {
       {/each}
     {:else}
       <div class="smrt-related__bar">
-        <div role="tablist" aria-label="Related records" tabindex="-1" onkeydown={onTabKeys} class="smrt-related__tabs">
+        <div role="tablist" aria-label={shellT(ShellM["app_shell.related_records.related_records"])} tabindex="-1" onkeydown={onTabKeys} class="smrt-related__tabs">
           {#each arranged.tabs as key (key)}
             {@const rel = byKey.get(key)}
             {#if rel}
@@ -180,7 +193,7 @@ function onTabKeys(event: KeyboardEvent) {
         {#if arranged.more.length > 0}
           <div class="smrt-related__more">
             <button type="button" class="smrt-related__tab" aria-expanded={moreOpen} aria-haspopup="true" onclick={() => (moreOpen = !moreOpen)}>
-              More
+              {shellT(ShellM["app_shell.related_records.more"])}
             </button>
             {#if moreOpen}
               <ul class="smrt-related__menu" data-smrt-part="menu">

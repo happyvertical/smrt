@@ -28,8 +28,11 @@ export class AssistantRecipe extends SmrtRecipe {
   static id = 'chat.assistant';
   static help = './assistant.recipe.md';
   static label = 'Assistant';
+  static labelKey = 'chat.recipe.assistant';
   static summary =
     'Ask an AI assistant about the page you are on, from a dock in the app shell.';
+  static summaryKey =
+    'chat.recipe.ask_an_ai_assistant_about_the_page_you_are_on_from_a_dock_in_the_app_shell';
   static synonyms = [
     'ai assistant',
     'ai chat',
@@ -54,6 +57,7 @@ export class AssistantRecipe extends SmrtRecipe {
       slot: 'header.end',
       export: '@happyvertical/smrt-chat/svelte#AssistantDock',
       label: 'Assistant',
+      labelKey: 'chat.recipe.assistant',
       icon: 'bot',
     },
   ] as const;
@@ -75,8 +79,11 @@ export class ChatRoomsRecipe extends SmrtRecipe {
   static id = 'chat.rooms';
   static help = './chat-rooms.recipe.md';
   static label = 'Team Chat';
+  static labelKey = 'chat.recipe.team_chat';
   static summary =
     'Organize team conversations in rooms with threads and reactions.';
+  static summaryKey =
+    'chat.recipe.organize_team_conversations_in_rooms_with_threads_and_reactions';
   static synonyms = ['team chat', 'channels', 'group chat', 'conversations'];
   static models = [
     ChatRoom,
@@ -88,21 +95,30 @@ export class ChatRoomsRecipe extends SmrtRecipe {
   static group = {
     id: 'team-collaboration',
     label: 'Team collaboration',
+    labelKey: 'chat.recipe.team_collaboration',
     summary: 'Keep conversations and shared work in one place.',
+    summaryKey: 'chat.recipe.keep_conversations_and_shared_work_in_one_place',
   };
   static section = {
     id: 'team',
     label: 'Team',
+    labelKey: 'chat.recipe.team',
     icon: 'users',
     description: 'People and the conversations that keep them aligned.',
+    descriptionKey:
+      'chat.recipe.people_and_the_conversations_that_keep_them_aligned',
   };
   static nav = [
     {
       label: 'Chat rooms',
+      labelKey: 'chat.recipe.chat_rooms',
       model: ChatRoom,
       icon: 'users',
       description: 'Team conversations organized by topic or audience.',
+      descriptionKey:
+        'chat.recipe.team_conversations_organized_by_topic_or_audience',
       noun: 'chat room',
+      nounKey: 'chat.recipe.chat_room',
     },
   ];
   static runtime = 'both' as const;
@@ -112,6 +128,7 @@ export class ChatRoomsRecipe extends SmrtRecipe {
       path: '/chat/rooms',
       export: '@happyvertical/smrt-chat/svelte#ChatLayout',
       label: 'Team chat',
+      labelKey: 'chat.recipe.team_chat_2',
     },
   ] as const;
   static demoSeed = {
@@ -122,7 +139,11 @@ export class ChatRoomsRecipe extends SmrtRecipe {
       fields: {
         metadata: { visibility: 'hidden' },
         createdByProfileId: { visibility: 'hidden' },
-        lastMessageAt: { label: 'Last message', order: 1 },
+        lastMessageAt: {
+          label: 'Last message',
+          labelKey: 'chat.recipe.last_message',
+          order: 1,
+        },
       },
     },
     ChatMessage: {

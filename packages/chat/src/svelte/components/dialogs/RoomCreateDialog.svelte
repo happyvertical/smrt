@@ -12,8 +12,10 @@ import { Form, Input, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
+import { L } from '../../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Whether the dialog is open */
@@ -36,28 +38,28 @@ let description = $state('');
 
 const canCreate = $derived(name.trim().length > 0);
 
-const roomTypes = [
+const roomTypes = $derived([
   {
     value: 'public',
-    label: 'Public Channel',
-    description: 'Anyone can join and view messages',
+    label: t(L['chat.room_choices.public_channel']),
+    description: t(L['chat.room_choices.anyone_can_join_and_view_messages']),
   },
   {
     value: 'private',
-    label: 'Private Channel',
-    description: 'Invite-only, hidden from non-members',
+    label: t(L['chat.room_choices.private_channel']),
+    description: t(L['chat.room_choices.invite_only_hidden_from_non_members']),
   },
   {
     value: 'dm',
-    label: 'Direct Message',
-    description: 'Private conversation between users',
+    label: t(L['chat.room_choices.direct_message']),
+    description: t(L['chat.room_choices.private_conversation_between_users']),
   },
   {
     value: 'agent',
-    label: 'Agent',
-    description: 'Conversation with an AI agent',
+    label: t(L['chat.room_choices.agent']),
+    description: t(L['chat.room_choices.conversation_with_an_ai_agent']),
   },
-];
+]);
 
 function handleSubmit() {
   if (!canCreate) return;
@@ -148,7 +150,7 @@ $effect(() => {
     </fieldset>
 
     <div class="smrt-room-create-dialog__field" data-smrt-part="field">
-      <label class="smrt-room-create-dialog__label" data-smrt-part="label" for="room-description">Description</label>
+      <label class="smrt-room-create-dialog__label" data-smrt-part="label" for="room-description">{t(L['chat.roomcreatedialog.description'])}</label>
       <Textarea
         bind:value={description}
         id="room-description"
@@ -170,7 +172,7 @@ $effect(() => {
       type="button"
       onclick={handleClose}
     >
-      Cancel
+      {t(L['chat.roomcreatedialog.cancel'])}
     </Button>
     <Button
       variant="primary"
@@ -248,7 +250,7 @@ $effect(() => {
   .smrt-room-create-dialog__hint {
     font: var(--smrt-typography-body-small-font, 0.75rem / 1.25 sans-serif);
     color: var(--smrt-color-on-surface-variant);
-    text-align: right;
+    text-align: end;
   }
   .smrt-room-create-dialog__type-option {
     border: var(--smrt-hairline);

@@ -7,11 +7,13 @@
 
 import { Badge } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import { componentKindLabelKey, type RequirementLineView } from '../types.js';
 import RequirementsTreeLevel from './RequirementsTreeLevel.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface RequirementsTreeLevelProps {
   /** The lines of this level. */
@@ -23,7 +25,10 @@ export interface RequirementsTreeLevelProps {
 const { lines, label }: RequirementsTreeLevelProps = $props();
 
 function quantity(value: number): string {
-  return String(Number(value.toFixed(6)));
+  return formatLocalizedNumber(value, {
+    locale: i18n.locale,
+    options: { maximumFractionDigits: 6 },
+  });
 }
 
 function componentText(line: RequirementLineView): string {
@@ -100,8 +105,8 @@ function componentText(line: RequirementLineView): string {
     gap: 0.5rem;
   }
   .smrt-requirements-tree-level__children {
-    margin-left: 1rem;
-    padding-left: 0.75rem;
+    margin-inline-start: 1rem;
+    padding-inline-start: 0.75rem;
   }
 }
 
@@ -116,7 +121,7 @@ function componentText(line: RequirementLineView): string {
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-requirements-tree-level__children {
-    border-left: 2px solid var(--smrt-color-outline-variant, transparent);
+    border-inline-start: 2px solid var(--smrt-color-outline-variant, transparent);
   }
 }
 

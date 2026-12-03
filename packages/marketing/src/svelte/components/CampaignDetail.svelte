@@ -1,12 +1,17 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import { Badge, Card } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
-import {
-  formatCents,
-  formatDateRange,
-  formatNumber,
-  humanizeKey,
-} from '../format.js';
+import { formatCents, formatDateRange, formatNumber } from '../format.js';
 import type { CampaignChannelView, CampaignDetailView } from '../types.js';
 import { campaignStatusBadgeVariant } from '../types.js';
 
@@ -35,7 +40,7 @@ let {
 </script>
 
 {#if !campaign}
-  <p class="smrt-campaign-detail__empty" data-smrt-component="CampaignDetail" >Select a campaign to see its details.</p>
+  <p class="smrt-campaign-detail__empty" data-smrt-component="CampaignDetail" >{t(B["marketing.campaign_detail.select_a_campaign_to_see_its_details"])}</p>
 {:else}
   <article class="smrt-campaign-detail__root" data-smrt-component="CampaignDetail">
     <Card variant="outlined">
@@ -46,51 +51,51 @@ let {
           {#if campaign.description}<p class="smrt-campaign-detail__description" data-smrt-part="description">{campaign.description}</p>{/if}
         </div>
         <Badge variant={campaignStatusBadgeVariant(campaign.status)}>
-          {humanizeKey(campaign.status)}
+          {localizeStatus(campaign.status, t)}
         </Badge>
       </header>
 
       <dl class="smrt-campaign-detail__facts" data-smrt-part="meta">
         <div>
-          <dt>Objective</dt>
-          <dd>{campaign.objective ? humanizeKey(campaign.objective) : '—'}</dd>
+          <dt>{t(B["marketing.campaign_detail.objective"])}</dt>
+          <dd>{campaign.objective ? campaign.objective : '—'}</dd>
         </div>
         <div>
-          <dt>Schedule</dt>
-          <dd>{formatDateRange(campaign.startAt, campaign.endAt, locale)}</dd>
+          <dt>{t(B["marketing.campaign_detail.schedule"])}</dt>
+          <dd>{(campaign.startAt == null && campaign.endAt == null ? t(B["marketing.schedule.no_fixed_schedule"]) : formatDateRange(campaign.startAt, campaign.endAt, locale ?? i18n.locale))}</dd>
         </div>
         <div>
-          <dt>Budget</dt>
-          <dd>{formatCents(campaign.budgetCents, campaign.currency, locale)}</dd>
+          <dt>{t(B["marketing.campaign_detail.budget"])}</dt>
+          <dd>{formatCents(campaign.budgetCents, campaign.currency, locale ?? i18n.locale)}</dd>
         </div>
         <div>
-          <dt>Spend</dt>
-          <dd>{formatCents(campaign.spendCents ?? 0, campaign.currency, locale)}</dd>
+          <dt>{t(B["marketing.campaign_detail.spend"])}</dt>
+          <dd>{formatCents(campaign.spendCents ?? 0, campaign.currency, locale ?? i18n.locale)}</dd>
         </div>
         <div>
-          <dt>Impressions</dt>
-          <dd>{formatNumber(campaign.impressions ?? 0, locale)}</dd>
+          <dt>{t(B["marketing.campaign_detail.impressions"])}</dt>
+          <dd>{formatNumber(campaign.impressions ?? 0, locale ?? i18n.locale)}</dd>
         </div>
         <div>
-          <dt>Leads</dt>
-          <dd>{formatNumber(campaign.leads ?? 0, locale)}</dd>
+          <dt>{t(B["marketing.campaign_detail.leads"])}</dt>
+          <dd>{formatNumber(campaign.leads ?? 0, locale ?? i18n.locale)}</dd>
         </div>
       </dl>
     </Card>
 
     {#if channels.length > 0}
       <Card padding="sm">
-        <section class="smrt-campaign-detail__channels" data-smrt-part="group" aria-label="Campaign channels">
-          <h3>Executions</h3>
+        <section class="smrt-campaign-detail__channels" data-smrt-part="group" aria-label={t(B["marketing.campaign_detail.campaign_channels"])}>
+          <h3>{t(B["marketing.campaign_detail.executions"])}</h3>
           <ul>
             {#each channels as channel (channel.id)}
               <li data-smrt-part="row">
                 <span>
-                  <span class="smrt-campaign-detail__channel-name" data-smrt-part="title">{channel.label ?? humanizeKey(channel.channelKind)}</span>
+                  <span class="smrt-campaign-detail__channel-name" data-smrt-part="title">{channel.label ?? localizeTerm(channel.channelKind,t)}</span>
                   <span class="smrt-campaign-detail__channel-ref" data-smrt-part="meta">{channel.channelRef}</span>
                 </span>
                 <Badge variant={campaignStatusBadgeVariant(channel.status)} size="sm">
-                  {humanizeKey(channel.status)}
+                  {localizeStatus(channel.status, t)}
                 </Badge>
               </li>
             {/each}
@@ -99,8 +104,8 @@ let {
       </Card>
     {/if}
 
-    {#if pacing}<section aria-label="Budget pacing">{@render pacing()}</section>{/if}
-    {#if channelMix}<section aria-label="Channel mix">{@render channelMix()}</section>{/if}
+    {#if pacing}<section aria-label={t(B["marketing.campaign_detail.budget_pacing"])}>{@render pacing()}</section>{/if}
+    {#if channelMix}<section aria-label={t(B["marketing.campaign_detail.channel_mix"])}>{@render channelMix()}</section>{/if}
     {@render children?.()}
   </article>
 {/if}

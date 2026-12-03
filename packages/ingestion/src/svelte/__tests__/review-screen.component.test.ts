@@ -1,3 +1,4 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import {
   cleanup,
   fireEvent,
@@ -6,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProposalCatalogEntry } from '../../proposal-dto.js';
 import type { ItemReviewView, ReviewAction } from '../../review-dto.js';
@@ -13,6 +15,7 @@ import { argumentFields } from '../argument-fields.js';
 import { IntakeInbox, IntakeReview } from '../index.js';
 import { displayEntries } from '../view-utils.js';
 import { entry, host, view } from './review-fixtures.js';
+import ReviewLocaleHarness from './review-locale-harness.svelte';
 
 afterEach(cleanup);
 const HANDLER = 'teamworks:vendor-bill.record';
@@ -487,4 +490,50 @@ describe('assignee picker (#4503)', () => {
       screen.queryByRole('combobox', { name: 'Assignee: Row a' }),
     ).toBeNull();
   });
+});
+
+it('projects explicit reviewer handler and candidate hints live without rewriting canonical candidates', async () => {
+  const current = reviewView();
+  Object.assign(current.catalog![0], {
+    labelKey: 'stock.handler.label',
+    descriptionKey: 'stock.handler.description',
+    candidateLabelKey: 'stock.handler.candidate',
+  });
+  const rawCandidate = current.generation!.offered[0].candidates[0];
+  const rawLabel = rawCandidate.label;
+  const messages = (locale: string) => ({
+    locale,
+    messages:
+      locale === 'es'
+        ? {
+            'stock.handler.label': 'Extraer preguntas',
+            'stock.handler.description': 'Revisar las preguntas extraídas.',
+            'stock.handler.candidate': 'Intento capturado actual',
+          }
+        : {
+            'stock.handler.label': 'Extract questions',
+            'stock.handler.description': 'Review extracted questions.',
+            'stock.handler.candidate': 'Current captured attempt',
+          },
+  });
+  const store = createI18nContext(messages('es'));
+  render(ReviewLocaleHarness, { store, host: host(() => current) });
+  expect(
+    (await screen.findAllByRole('heading', { name: 'Extraer preguntas' }))
+      .length,
+  ).toBeGreaterThan(0);
+  expect(
+    screen.getAllByDisplayValue('Intento capturado actual').length,
+  ).toBeGreaterThan(0);
+  store.snapshot = messages('en');
+  await tick();
+  expect(
+    screen.getAllByRole('heading', { name: 'Extract questions' }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    screen.getAllByDisplayValue('Current captured attempt').length,
+  ).toBeGreaterThan(0);
+  expect(rawCandidate.label).toBe(rawLabel);
+  expect(rawCandidate.key).toBe('vendor-key');
+  expect(rawCandidate.id).toBe('vendor-uuid');
 });

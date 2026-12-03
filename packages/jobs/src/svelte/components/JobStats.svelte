@@ -9,7 +9,8 @@ import { M } from '../i18n.js';
 import type { JobStats as JobStatsData, QueueStats } from './types.js';
 import { formatDuration } from './types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Statistics data */
@@ -25,7 +26,12 @@ export interface Props {
 let { stats, queues = [], loading = false, compact = false }: Props = $props();
 
 const successRateFormatted = $derived(
-  stats.successRate !== null ? `${(stats.successRate * 100).toFixed(1)}%` : '-',
+  stats.successRate !== null
+    ? new Intl.NumberFormat(i18n.locale, {
+        style: 'percent',
+        maximumFractionDigits: 1,
+      }).format(stats.successRate)
+    : '-',
 );
 </script>
 
@@ -34,7 +40,7 @@ const successRateFormatted = $derived(
     <!-- Total Jobs -->
     <Card padding="sm">
       <div class="smrt-job-stats__card" data-smrt-part="item">
-        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.total.toLocaleString()}</div>
+        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.total.toLocaleString(i18n.locale)}</div>
         <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M['jobs.job_stats.total_jobs'])}</div>
       </div>
     </Card>
@@ -42,32 +48,32 @@ const successRateFormatted = $derived(
     <!-- Pending -->
     <Card padding="sm">
       <div class="smrt-job-stats__card smrt-job-stats__card-pending" data-smrt-part="item">
-        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.pending.toLocaleString()}</div>
-        <div class="smrt-job-stats__stat-label" data-smrt-part="label">Pending</div>
+        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.pending.toLocaleString(i18n.locale)}</div>
+        <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M["jobs.interface.pending"])}</div>
       </div>
     </Card>
 
     <!-- Running -->
     <Card padding="sm">
       <div class="smrt-job-stats__card smrt-job-stats__card-running" data-smrt-part="item">
-        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.running.toLocaleString()}</div>
-        <div class="smrt-job-stats__stat-label" data-smrt-part="label">Running</div>
+        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.running.toLocaleString(i18n.locale)}</div>
+        <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M["jobs.interface.running"])}</div>
       </div>
     </Card>
 
     <!-- Completed -->
     <Card padding="sm">
       <div class="smrt-job-stats__card smrt-job-stats__card-completed" data-smrt-part="item">
-        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.completed.toLocaleString()}</div>
-        <div class="smrt-job-stats__stat-label" data-smrt-part="label">Completed</div>
+        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.completed.toLocaleString(i18n.locale)}</div>
+        <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M["jobs.interface.completed"])}</div>
       </div>
     </Card>
 
     <!-- Failed -->
     <Card padding="sm">
       <div class="smrt-job-stats__card smrt-job-stats__card-failed" data-smrt-part="item">
-        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.failed.toLocaleString()}</div>
-        <div class="smrt-job-stats__stat-label" data-smrt-part="label">Failed</div>
+        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.failed.toLocaleString(i18n.locale)}</div>
+        <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M["jobs.interface.failed"])}</div>
       </div>
     </Card>
 
@@ -82,7 +88,7 @@ const successRateFormatted = $derived(
     <!-- Avg Duration -->
     <Card padding="sm">
       <div class="smrt-job-stats__card" data-smrt-part="item">
-        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{formatDuration(stats.avgDuration)}</div>
+        <div class="smrt-job-stats__stat-value" data-smrt-part="value">{formatDuration(stats.avgDuration, i18n.locale)}</div>
         <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M['jobs.job_stats.avg_duration'])}</div>
       </div>
     </Card>
@@ -90,33 +96,33 @@ const successRateFormatted = $derived(
 
   {#if queues.length > 0 && !compact}
     <div class="smrt-job-stats__queues" data-smrt-part="group">
-      <h3>Queues</h3>
+      <h3>{t(M["jobs.interface.queues"])}</h3>
       <div class="smrt-job-stats__queue-list" data-smrt-part="list">
         {#each queues as queue (queue.name)}
           <Card padding="sm">
             <div class="smrt-job-stats__queue-card" data-smrt-part="item">
               <div class="smrt-job-stats__queue-header" data-smrt-part="header">
                 <span class="smrt-job-stats__queue-name" data-smrt-part="title">{queue.name}</span>
-                <span class="smrt-job-stats__queue-running" data-smrt-part="meta">{queue.running} running</span>
+                <span class="smrt-job-stats__queue-running" data-smrt-part="meta">{new Intl.NumberFormat(i18n.locale).format(queue.running)} {t(M["jobs.interface.running"])}</span>
               </div>
               <div class="smrt-job-stats__queue-stats" data-smrt-part="group">
                 <div class="smrt-job-stats__queue-stat" data-smrt-part="value">
-                  <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value">{queue.pending}</span>
-                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">pending</span>
+                  <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value">{new Intl.NumberFormat(i18n.locale).format(queue.pending)}</span>
+                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">{t(M["jobs.interface.pending"])}</span>
                 </div>
                 <div class="smrt-job-stats__queue-stat" data-smrt-part="value">
-                  <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value">{queue.completed24h}</span>
-                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">completed/24h</span>
+                  <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value">{new Intl.NumberFormat(i18n.locale).format(queue.completed24h)}</span>
+                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">{t(M["jobs.interface.completed_24h"])}</span>
                 </div>
                 <div class="smrt-job-stats__queue-stat" data-smrt-part="value">
-                  <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value">{queue.failed24h}</span>
-                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">failed/24h</span>
+                  <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value">{new Intl.NumberFormat(i18n.locale).format(queue.failed24h)}</span>
+                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">{t(M["jobs.interface.failed_24h"])}</span>
                 </div>
                 <div class="smrt-job-stats__queue-stat" data-smrt-part="value">
                   <span class="smrt-job-stats__queue-stat-value" data-smrt-part="value"
-                    >{formatDuration(queue.avgDuration)}</span
+                    >{formatDuration(queue.avgDuration, i18n.locale)}</span
                   >
-                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">avg</span>
+                  <span class="smrt-job-stats__queue-stat-label" data-smrt-part="label">{t(M["jobs.interface.avg"])}</span>
                 </div>
               </div>
             </div>
@@ -130,6 +136,10 @@ const successRateFormatted = $derived(
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-job-stats__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-job-stats__root :global(input), .smrt-job-stats__root :global(select), .smrt-job-stats__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-job-stats__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-job-stats__root {
     width: 100%;
   }

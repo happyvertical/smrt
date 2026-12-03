@@ -9,6 +9,11 @@ import {
   type VoiceOptions,
   VoiceSession,
 } from '../assistant/voice.svelte.ts';
+import {
+  english,
+  type PlannerMessageReference,
+  type PlannerTranslate,
+} from '../i18n/translate.js';
 import { ByoModel } from '../inference/byo.svelte.ts';
 import {
   type ConfigResult,
@@ -120,6 +125,7 @@ export class AiState {
   availableModes = $state<InferenceMode[]>(['browser']);
   /** Set when the config was unusable and inference fails closed to manual. */
   notice = $state('');
+  noticeCause = $state<PlannerMessageReference | undefined>(undefined);
   /** The visitor's own endpoint (byo mode only). */
   byo = $state<ByoModel | null>(null);
 
@@ -186,6 +192,7 @@ export class AiState {
     this.pendingConfig = false;
     this.inference = config;
     this.notice = notice ?? '';
+    this.noticeCause = result.noticeCause;
     const configured = [config.mode, ...(config.alternatives ?? [])];
     this.availableModes = [
       ...configured,
@@ -215,6 +222,7 @@ export class AiState {
     this.pendingConfig = false;
     this.inference = { mode: 'host' };
     this.notice = '';
+    this.noticeCause = undefined;
     this.availableModes = ['host'];
     this.byo = null;
     this.session.setMode('host');
@@ -298,40 +306,68 @@ export class AiState {
 
   /** Before hydration every capability reads as not set up, as on the server. */
   get capabilities(): CapabilitySummary[] {
+    return this.capabilitiesFor();
+  }
+
+  capabilitiesFor(t: PlannerTranslate = english): CapabilitySummary[] {
     const model = getModel(this.session.prefs.modelId);
     const ready = this.hydrated;
-    return deriveCapabilities({
-      think: {
-        status: ready ? this.session.status : 'idle',
-        model: model ? shortLabel(model) : 'model',
-        progress: this.session.progress.progress,
-        downloaded: ready && this.session.prefs.consented.length > 0,
-        mode: this.session.mode,
-        remote: this.session.remoteLabel,
+    return deriveCapabilities(
+      {
+        think: {
+          status: ready ? this.session.status : 'idle',
+          model: model ? shortLabel(model) : 'model',
+          progress: this.session.progress.progress,
+          downloaded: ready && this.session.prefs.consented.length > 0,
+          mode: this.session.mode,
+          remote: this.session.remoteLabel,
+        },
+        hear: {
+          status: ready ? this.voice.status : 'checking',
+          mic: !ready || this.mic,
+        },
+        speak: {
+          supported: !ready || this.synth !== null,
+          readAloud: ready && this.prefs.readAloud,
+        },
       },
-      hear: {
-        status: ready ? this.voice.status : 'checking',
-        mic: !ready || this.mic,
-      },
-      speak: {
-        supported: !ready || this.synth !== null,
-        readAloud: ready && this.prefs.readAloud,
-      },
-    });
+      t,
+    );
   }
 
   /** One sentence on where what the visitor types goes, for the AI page. */
+  noticeFor(t: PlannerTranslate): string {
+    return this.noticeCause
+      ? t(
+          'planner.copy.the_assistant_settings_could_not_be_used_why_so_inferen_029a11',
+          { why: t(this.noticeCause.key, this.noticeCause.vars) },
+        )
+      : this.notice;
+  }
+
   get privacyNote(): string {
+    return this.privacyNoteFor();
+  }
+
+  privacyNoteFor(t: PlannerTranslate = english): string {
     if (this.inference.mode === 'manual') {
-      return 'Inference is off. Planning, validation and export still work without a model.';
+      return t(
+        'planner.copy.inference_is_off_planning_validation_and_export_still_w_10322b',
+      );
     }
     if (this.inference.mode === 'host') {
-      return "Your messages and a short summary of your plan go to this site's server. Voice typing and reading aloud stay on this device.";
+      return t(
+        'planner.copy.your_messages_and_a_short_summary_of_your_plan_go_to_th_33a8c1',
+      );
     }
     if (this.inference.mode === 'byo') {
-      return 'Your messages and a short summary of your plan go to the model endpoint you choose, and nowhere else. Voice typing and reading aloud stay on this device.';
+      return t(
+        'planner.copy.your_messages_and_a_short_summary_of_your_plan_go_to_th_0e4949',
+      );
     }
-    return 'Everything runs on this device. Nothing you type or say leaves the page.';
+    return t(
+      'planner.copy.everything_runs_on_this_device_nothing_you_type_or_say__0326a0',
+    );
   }
 
   get speakSupported(): boolean {

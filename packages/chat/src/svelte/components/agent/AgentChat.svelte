@@ -1,4 +1,7 @@
 <script lang="ts">
+import { pluralKey } from '../../localization.js';
+import { L } from '../../strings.js';
+
 /**
  * AgentChat - Full agent conversation interface
  * Shows agent info header, message list with tool call displays, and input bar.
@@ -6,7 +9,7 @@
  */
 
 import { Form, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
 import type {
@@ -18,9 +21,14 @@ import Avatar from '../shared/Avatar.svelte';
 import { parseAgentMessageBlocks } from './message-blocks.js';
 import ToolCallDisplay from './ToolCallDisplay.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Agent session data */
   session: AgentSessionData;
   /** Messages in this conversation */
@@ -38,6 +46,8 @@ export interface Props {
 }
 
 const {
+  formatLocale,
+  timeZone,
   session,
   messages,
   currentProfileId,
@@ -82,7 +92,16 @@ function handleKeydown(event: KeyboardEvent) {
 
 function formatTime(date: string | Date): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+    },
+  });
 }
 
 $effect(() => {
@@ -96,7 +115,7 @@ $effect(() => {
   <Form onsubmit={(e) => handleSubmit(e)}>
     {#if !isActive}
       <div class="smrt-agent-chat__notice" data-smrt-part="status">
-        {t(M['chat.agent_chat.inactive_notice'], { status: session.status })}
+        {t(M['chat.agent_chat.inactive_notice'], { status: t(session.status === 'closed' ? L['chat.session.closed'] : session.status === 'expired' ? L['chat.session.expired'] : L['chat.session.unknown']) })}
       </div>
     {:else}
       <Textarea
@@ -157,8 +176,8 @@ $effect(() => {
                     <span class="smrt-agent-chat__text" data-smrt-part="message">{block.content}</span>
                   {:else if block.type === 'fields'}
                     <div class="smrt-agent-chat__field-update" data-smrt-part="panel">
-                      <span class="smrt-agent-chat__badge" data-smrt-part="badge">{t(M['chat.agent_chat.updated_fields'], { count: Object.keys(block.fields).length, plural: Object.keys(block.fields).length !== 1 ? 's' : '' })}</span>
-                      <Button variant="ghost" size="sm" type="button" onclick={() => showDiff(block.fields)}>Diff</Button>
+                      <span class="smrt-agent-chat__badge" data-smrt-part="badge">{t(pluralKey('chat.agent_chat.updated_fields', Object.keys(block.fields).length, i18n.locale), { count: Object.keys(block.fields).length })}</span>
+                      <Button variant="ghost" size="sm" type="button" onclick={() => showDiff(block.fields)}>{t(L['chat.agentchat.diff'])}</Button>
                     </div>
                   {:else if block.type === 'markdown'}
                     <div class="smrt-agent-chat__markdown" data-smrt-part="body">
@@ -170,7 +189,7 @@ $effect(() => {
                           type="button"
                           onclick={() => onapplychange(block.content)}
                         >
-                          Apply
+                          {t(L['chat.agentchat.apply'])}
                         </Button>
                       {/if}
                     </div>
@@ -399,12 +418,12 @@ $effect(() => {
   .smrt-agent-chat__bubble--user {
     background: var(--smrt-color-primary-container);
     color: var(--smrt-color-on-primary-container);
-    border-bottom-right-radius: var(--smrt-radius-sm);
+    border-end-end-radius: var(--smrt-radius-sm);
   }
   .smrt-agent-chat__bubble--agent {
     background: var(--smrt-color-surface-container-high);
     color: var(--smrt-color-on-surface);
-    border-bottom-left-radius: var(--smrt-radius-sm);
+    border-end-start-radius: var(--smrt-radius-sm);
   }
   .smrt-agent-chat__msg--system .smrt-agent-chat__bubble {
     background: var(--smrt-color-surface-variant);

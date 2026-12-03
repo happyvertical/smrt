@@ -1,3 +1,4 @@
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 /** Documented local SvelteKit composition over the existing runtime and cookbook APIs. */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -3253,11 +3254,33 @@ export async function loadCookbookModelPage({
   if (!cookbookApp) error(404, 'This app has no cookbook.');
   const shell = buildCookbookShell({
     cookbook: cookbookApp.cookbook,
-    catalog: cookbookApp.catalog,
+    catalog: {
+      ...cookbookApp.catalog,
+      recipes: cookbookApp.catalog.recipes.map((recipe) =>
+        localizeRecipeDefinition(
+          recipe,
+          (key) =>
+            (
+              locals as SmrtRuntimeLocals & {
+                i18n?: { messages: Record<string, string> };
+              }
+            ).i18n?.messages[key] ?? key,
+        ),
+      ),
+    },
   });
   const id = `item:${params.pkg}:${params.model}${params.key ? `:${params.key}` : ''}`;
   const entry = shell.entries.get(id);
   if (!entry) error(404, 'This page is not in your app.');
+  const authoredNav = cookbookApp.catalog.recipes
+    .find((recipe) => recipe.id === entry.recipeId)
+    ?.nav.find(
+      (nav) =>
+        nav.model === entry.model.id &&
+        (nav.key ?? null) === (params.key ?? null),
+    );
+  const customLabel = cookbookApp.cookbook.layout?.items?.[id]?.label;
+
   if (
     !isRuntimeModelEnabled(ObjectRegistry.getExposureModel(entry.model.id), {
       surface: 'screen',
@@ -3279,6 +3302,10 @@ export async function loadCookbookModelPage({
     entry: {
       id: entry.id,
       label: entry.label,
+      labelKey:
+        customLabel === undefined || customLabel === null
+          ? authoredNav?.labelKey
+          : undefined,
       description: entry.description,
       noun: entry.noun ?? null,
       filter: entry.filter ?? null,

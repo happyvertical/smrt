@@ -6,7 +6,7 @@ import type { VersionInfo } from '#lib/ui/types.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-  await ownerOf(event).catch(loadError);
+  await ownerOf(event).catch((cause) => loadError(cause, event));
   const { parent, depends, fetch } = event;
   depends(DEPENDS.history);
   const description = needOwner((await parent()).description);

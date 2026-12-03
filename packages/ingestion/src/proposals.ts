@@ -446,12 +446,26 @@ export class IngestionProposalService {
   }
   /** Presentation copy with the registration's display label (#4503). */
   private labelled(entry: ProposalCatalogEntry): ProposalCatalogEntry {
-    const label = this.options.execution?.handlers.find(
+    const registration = this.options.execution?.handlers.find(
       (handler) => handler.id === entry.id && handler.version === entry.version,
-    )?.label;
+    );
+    const label = registration?.label;
+    const presentation: Pick<
+      ProposalCatalogEntry,
+      'labelKey' | 'descriptionKey' | 'candidateLabelKey'
+    > = {};
+    for (const key of [
+      'labelKey',
+      'descriptionKey',
+      'candidateLabelKey',
+    ] as const) {
+      const value = registration?.[key];
+      if (typeof value === 'string' && value.trim() && value.length <= 250)
+        presentation[key] = value.trim();
+    }
     return typeof label === 'string' && label.trim()
-      ? { ...entry, label: label.trim().slice(0, 200) }
-      : entry;
+      ? { ...entry, ...presentation, label: label.trim().slice(0, 200) }
+      : { ...entry, ...presentation };
   }
   /** Public retrieval derives catalog/candidates and compatibility on the server. */
   async retrieveFeedback(

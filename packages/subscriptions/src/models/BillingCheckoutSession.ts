@@ -43,7 +43,11 @@ export type BillingCheckoutSessionStatus =
 export class BillingCheckoutSession extends SmrtObject {
   @field({ required: true, requiredFor: 'idempotency' })
   sessionId: string = '';
-  @field({ description: 'The tenant the host created the session for.' })
+  @field({
+    description: 'The tenant the host created the session for.',
+    descriptionKey:
+      'subscriptions.fields.billingcheckoutsession.targettenantid.description',
+  })
   targetTenantId: string = '';
   status: BillingCheckoutSessionStatus = 'pending';
   expiresAt: Date = new Date(0);

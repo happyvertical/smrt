@@ -14,7 +14,7 @@ export function nextListSort(current: ListSort | null, key: string): ListSort {
   };
 }
 
-const collator = new Intl.Collator(undefined, {
+const collator = new Intl.Collator('en-US', {
   numeric: true,
   sensitivity: 'base',
 });

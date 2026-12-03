@@ -491,7 +491,7 @@ function handleSubmit(event?: Event) {
   }
   .smrt-assembly-form__errors ul {
     margin: 0;
-    padding-left: 1.25rem;
+    padding-inline-start: 1.25rem;
   }
   .smrt-assembly-form__actions {
     display: flex;

@@ -51,6 +51,7 @@ import {
   recordTotals,
   totalsFields,
 } from './record-header.js';
+import { screenPresentationValue } from './record-presentation.js';
 import type { ScreenRelation } from './relations.js';
 import { currencyCodeField, deriveFieldRoles } from './roles.js';
 import type { RecordScreenProps } from './types.js';
@@ -60,6 +61,7 @@ let {
   references = {},
   policy: suppliedPolicy,
   record,
+  recordPresentation,
   relations = [],
   mode,
   loaders,
@@ -77,7 +79,7 @@ let {
   fields,
   currency,
   lineItemStoredTotals,
-  locale,
+  locale: localeProp,
   backLabel,
   deleting = false,
   submitting = false,
@@ -105,12 +107,16 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const locale = $derived(localeProp ?? screenI18n.locale);
 
 /** Desktop breakpoint: the edit form sits beside the header from here up. */
 const DESKTOP_QUERY = '(min-width: 48rem)';
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const idField = $derived(definition.idField ?? 'id');
 const recordId = $derived(
   record[idField] === undefined || record[idField] === null
@@ -128,12 +134,31 @@ const viewFields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'view',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include: fields,
         references,
       }),
 );
 const header = $derived(
-  deriveRecordHeader(definition, viewFields, record, roles, { title }),
+  deriveRecordHeader(
+    definition,
+    viewFields,
+    definition.displayLabelField
+      ? {
+          ...record,
+          [definition.displayLabelField]: screenPresentationValue(
+            record,
+            definition,
+            definition.displayLabelField,
+            t,
+            recordPresentation,
+          ),
+        }
+      : record,
+    roles,
+    { title, translate: t, hasMessage: screenI18n.hasMessage },
+  ),
 );
 const hasItems = $derived(relations.some((r) => r.kind === 'items'));
 const currencyField = $derived(currencyCodeField(definition));
@@ -392,6 +417,7 @@ function cancel(): void {
       {extraActions}
     />
     <DetailScreen
+      {recordPresentation}
       {references}
       {definition}
       {policy}

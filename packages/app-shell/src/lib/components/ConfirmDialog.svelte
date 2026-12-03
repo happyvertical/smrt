@@ -1,4 +1,11 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type { Snippet } from 'svelte';
 
 interface Props {
@@ -46,10 +53,10 @@ $effect(() => {
 >
   <h2 id={titleId}>{title}</h2>
   {@render children?.()}
-  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{error}</p>{/if}
+  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
   <div class="smrt-app-shell__dialog-actions">
     <button type="button" class="smrt-app-shell__btn" disabled={busy} onclick={oncancel}>
-      Cancel
+      {shellT(ShellM["app_shell.confirm_dialog.cancel"])}
     </button>
     <button
       type="button"
@@ -57,7 +64,7 @@ $effect(() => {
       disabled={busy}
       onclick={onconfirm}
     >
-      {busy ? 'Working…' : confirmLabel}
+      {busy ? shellT(ShellM["app_shell.confirm_dialog.working"]) : confirmLabel}
     </button>
   </div>
 </dialog>

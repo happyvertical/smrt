@@ -222,6 +222,10 @@ export interface FieldOptions {
   readPermission?: string | null;
   /** Field description. `null` clears an inherited description. */
   description?: string | null;
+  /** Stable interface message key for code-owned help; null clears inheritance. */
+  descriptionKey?: string | null;
+  /** Stable interface message key for the code-owned field label. */
+  labelKey?: string | null;
   /**
    * Static UI hints for the field-policy rail (#2046, epic #2045).
    *

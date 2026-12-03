@@ -1,5 +1,15 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceMessage,
+  contentTokenText,
+  renderContentInterfaceMessage,
+} from '../interface-text.js';
+
+const { t: uiText } = useUIText();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   FactAuditClaimData,
@@ -8,6 +18,7 @@ import type {
 import { createClient } from '../../mock-smrt-client';
 import { normalizeApiBaseUrl } from '../api';
 import { M } from '../i18n.tools.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -34,7 +45,7 @@ const savedContentId = $derived(
 let factAudit = $state<FactAuditStateData | null>(null);
 let busy = $state(false);
 let error = $state<string | null>(null);
-let notice = $state<string | null>(null);
+let notice = $state<string | ContentInterfaceMessage | null>(null);
 let selectedClaimIds = $state<string[]>([]);
 let loadedContentId = $state<string | null>(null);
 
@@ -119,7 +130,8 @@ async function loadFactAudit(contentIdToLoad = savedContentId) {
   } catch (err) {
     if (savedContentId !== contentIdToLoad) return;
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to load claim audit';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_claim_audit_tool.dynamic_1'];
   } finally {
     if (savedContentId === contentIdToLoad) {
       busy = false;
@@ -139,13 +151,15 @@ async function repairFactAudit() {
     const response = await client.contents.repairFactAudit(contentIdToRepair);
     if (savedContentId !== contentIdToRepair) return;
     factAudit = response.data;
-    notice = `Fact audit repaired: ${response.data.counts.total} claim(s) checked.`;
+    notice = contentInterfaceMessage(L['content.interface.audit_repaired'], {
+      count: response.data.counts.total,
+    });
     onFactAuditChange?.(response.data);
   } catch (err) {
     if (savedContentId !== contentIdToRepair) return;
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to repair fact audit';
+      L['content.content_claim_audit_tool.dynamic_2'];
   } finally {
     if (savedContentId === contentIdToRepair) {
       busy = false;
@@ -170,14 +184,16 @@ async function recheckFactClaims(claimIds: string[]) {
     );
     if (savedContentId !== contentIdToRecheck) return;
     factAudit = response.data;
-    notice = `Rechecked ${claimIds.length} claim${claimIds.length === 1 ? '' : 's'} against current evidence.`;
+    notice = contentInterfaceMessage(L['content.interface.claims_rechecked'], {
+      count: claimIds.length,
+    });
     selectedClaimIds = selectedClaimIds.filter((id) => !claimIds.includes(id));
     onFactAuditChange?.(response.data);
   } catch (err) {
     if (savedContentId !== contentIdToRecheck) return;
     error =
       (err instanceof Error ? err.message : '') ||
-      'Failed to recheck claim support';
+      L['content.content_claim_audit_tool.dynamic_3'];
   } finally {
     if (savedContentId === contentIdToRecheck) {
       busy = false;
@@ -188,11 +204,11 @@ async function recheckFactClaims(claimIds: string[]) {
 
 <div class="smrt-content-claim-audit-tool__root" data-smrt-component="ContentClaimAuditTool">
   {#if error}
-    <p class="smrt-content-claim-audit-tool__error" data-smrt-part="error" role="alert" aria-live="assertive">{error}</p>
+    <p class="smrt-content-claim-audit-tool__error" data-smrt-part="error" role="alert" aria-live="assertive">{uiText(error)}</p>
   {/if}
 
   {#if notice}
-    <p class="smrt-content-claim-audit-tool__notice" data-smrt-part="status" role="status" aria-live="polite">{notice}</p>
+    <p class="smrt-content-claim-audit-tool__notice" data-smrt-part="status" role="status" aria-live="polite">{renderContentInterfaceMessage(notice, uiText)}</p>
   {/if}
 
   {#if !savedContentId}
@@ -201,10 +217,10 @@ async function recheckFactClaims(claimIds: string[]) {
     <div class="smrt-content-claim-audit-tool__toolbar" data-smrt-part="actions">
       <div class="smrt-content-claim-audit-tool__counts" data-smrt-part="meta">
         <span><strong>{factAudit?.counts.total ?? 0}</strong> {t(M['content.claim_audit_tool.article_claims'])}</span>
-        <span><strong>{factAudit?.counts.supported ?? 0}</strong> supported</span>
-        <span><strong>{factAudit?.counts.unsupported ?? 0}</strong> unsupported</span>
-        <span><strong>{factAudit?.counts.contradicted ?? 0}</strong> contradicted</span>
-        <span><strong>{factAudit?.counts.needs_review ?? 0}</strong> review</span>
+        <span><strong>{factAudit?.counts.supported ?? 0}</strong> {uiText(L["content.content_claim_audit_tool.copy_1"])}</span>
+        <span><strong>{factAudit?.counts.unsupported ?? 0}</strong> {uiText(L["content.content_claim_audit_tool.copy_2"])}</span>
+        <span><strong>{factAudit?.counts.contradicted ?? 0}</strong> {uiText(L["content.content_claim_audit_tool.copy_3"])}</span>
+        <span><strong>{factAudit?.counts.needs_review ?? 0}</strong> {uiText(L["content.content_claim_audit_tool.copy_4"])}</span>
       </div>
       <Button
         variant="secondary"
@@ -212,7 +228,7 @@ async function recheckFactClaims(claimIds: string[]) {
         disabled={busy || selectedClaimCount === 0}
         onclick={() => void recheckFactClaims(selectedClaimIds)}
       >
-        {busy ? 'Checking...' : `Recheck selected (${selectedClaimCount})`}
+        {busy ? uiText(L["content.content_claim_audit_tool.dynamic_4"]) : uiText(L["content.interface.recheck_selected"], { count: selectedClaimCount })}
       </Button>
       <Button
         variant="secondary"
@@ -220,7 +236,7 @@ async function recheckFactClaims(claimIds: string[]) {
         disabled={busy}
         onclick={() => void repairFactAudit()}
       >
-        {busy ? 'Working...' : 'Repair audit'}
+        {busy ? uiText(L["content.content_claim_audit_tool.dynamic_5"]) : uiText(L["content.content_claim_audit_tool.dynamic_6"])}
       </Button>
     </div>
     <p class="smrt-content-claim-audit-tool__empty" data-smrt-part="empty">
@@ -239,10 +255,10 @@ async function recheckFactClaims(claimIds: string[]) {
       <p class="smrt-content-claim-audit-tool__empty" data-smrt-part="empty">{t(M['content.claim_audit_tool.no_claim_audit_generated'])}</p>
     {:else}
       {#each [
-        ['contradicted', 'Contradicted'],
-        ['unsupported', 'Unsupported'],
-        ['needs_review', 'Needs review'],
-        ['supported', 'Supported']
+        ['contradicted', uiText(L["content.content_claim_audit_tool.dynamic_7"])],
+        ['unsupported', uiText(L["content.content_claim_audit_tool.dynamic_8"])],
+        ['needs_review', uiText(L["content.content_claim_audit_tool.dynamic_9"])],
+        ['supported', uiText(L["content.content_claim_audit_tool.dynamic_10"])]
       ] as group}
         {@const groupKey = group[0] as keyof typeof factAuditGroups}
         {@const groupClaims = factAuditGroups[groupKey]}
@@ -262,7 +278,7 @@ async function recheckFactClaims(claimIds: string[]) {
                     />
                   </label>
                   <span class={`smrt-content-claim-audit-tool__pill smrt-content-claim-audit-tool__pill--${claim.supportStatus === 'supported' ? 'passed' : claim.supportStatus === 'contradicted' ? 'failed' : 'flagged'}`} data-smrt-part="badge">
-                    {claim.supportStatus.replace('_', ' ')}
+                    {contentTokenText(claim.supportStatus.replace('_', ' '), uiText)}
                   </span>
                   <strong>{claim.fact.textRefined || claim.claimQuote || claim.id}</strong>
                 </summary>
@@ -294,7 +310,7 @@ async function recheckFactClaims(claimIds: string[]) {
                           <strong>{t(M['content.claim_audit_tool.source_claim_label'])} {matched.fact.textRefined || matched.fact.textRaw || matched.fact.id}</strong>
                           {#each matched.evidence ?? [] as evidence (evidence.id ?? evidence.evidenceKey)}
                             <span>
-                              {evidence.sourceTitle || 'Source'}
+                              {evidence.sourceTitle || uiText(L["content.content_claim_audit_tool.dynamic_11"])}
                               {#if evidence.locator}
                                 · {evidence.locator}
                               {/if}

@@ -30,6 +30,8 @@ export const M = defineMessages({
     '{count} file(s) exceed the maximum size of {size}',
 
   // Form
+  // Product wordmark: intentionally identical in every locale.
+  'ui.form.smrt_wordmark': 's-m-r-t',
   'ui.form.extracting': 'Extracting form fields…',
   'ui.form.listening_status': 'Listening. Say "done" to finish.',
   'ui.form.listening_button': 'Listening... (say "done" to finish)',
@@ -71,4 +73,11 @@ export const M = defineMessages({
   'ui.textarea_input.mic_aria_label': 'Hold to speak',
   'ui.textarea_input.downloading_model':
     'Downloading Whisper model... {progress}%',
+  'ui.file_upload.rejected_type_one': '{count} file rejected: type not allowed',
+  'ui.file_upload.rejected_type_other':
+    '{count} files rejected: type not allowed',
+  'ui.file_upload.exceeds_max_size_one':
+    '{count} file exceeds the maximum size of {size}',
+  'ui.file_upload.exceeds_max_size_other':
+    '{count} files exceed the maximum size of {size}',
 });

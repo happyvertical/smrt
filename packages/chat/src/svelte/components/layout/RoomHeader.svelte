@@ -6,9 +6,11 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
+import { L } from '../../strings.js';
 import type { ChatRoomData } from '../../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Current room data */
@@ -41,15 +43,15 @@ const roomIcon = $derived.by(() => {
 const roomTypeLabel = $derived.by(() => {
   switch (room.roomType) {
     case 'public':
-      return 'Public channel';
+      return t(L['chat.roomheader.public_channel']);
     case 'private':
-      return 'Private channel';
+      return t(L['chat.roomheader.private_channel']);
     case 'dm':
-      return 'Direct message';
+      return t(L['chat.roomheader.direct_message']);
     case 'agent':
-      return 'Agent conversation';
+      return t(L['chat.roomheader.agent_conversation']);
     default:
-      return 'Channel';
+      return t(L['chat.roomheader.channel']);
   }
 });
 </script>
@@ -170,7 +172,7 @@ const roomTypeLabel = $derived.by(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding-left: 1.75rem;
+    padding-inline-start: 1.75rem;
   }
   .smrt-room-header__actions {
     flex-shrink: 0;

@@ -22,6 +22,7 @@ import {
   screenSourceError,
   screenTitles,
 } from './fields.js';
+import { screenPresentationValue } from './record-presentation.js';
 import { useScreenReferenceLabels } from './reference-labels.svelte.js';
 import { screenReferenceId } from './references.js';
 import type {
@@ -37,6 +38,7 @@ let {
   references = {},
   policy: suppliedPolicy,
   rows,
+  recordPresentations,
   title,
   description,
   columns,
@@ -46,7 +48,7 @@ let {
   loading = false,
   error = null,
   currency,
-  locale,
+  locale: localeProp,
   showHeader = true,
   onselect,
   oncreate,
@@ -64,9 +66,13 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const locale = $derived(localeProp ?? screenI18n.locale);
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const heading = $derived(title ?? titles.plural);
 const sourceError = $derived(screenSourceError(definition, policy));
 const idField = $derived(definition.idField ?? 'id');
@@ -76,6 +82,8 @@ const fields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'list',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include: columns,
         maxListColumns: maxColumns,
       }),
@@ -95,6 +103,8 @@ const formatContext = $derived({
   locale,
   yes: t(M['ui.screens.yes']),
   no: t(M['ui.screens.no']),
+  translate: t,
+  hasMessage: screenI18n.hasMessage,
 });
 
 const displayRows = $derived<DisplayRow[]>(
@@ -106,7 +116,20 @@ const displayRows = $derived<DisplayRow[]>(
         field.kind === 'reference' && id
           ? (referenceNames.label(field, id) ??
             t(M['ui.screens.reference_unavailable']))
-          : formatScreenValue(field, row[field.name], formatContext);
+          : formatScreenValue(
+              field,
+              screenPresentationValue(
+                row,
+                definition,
+                field.name,
+                t,
+                recordPresentations &&
+                  Object.hasOwn(recordPresentations, String(row[idField]))
+                  ? recordPresentations[String(row[idField])]
+                  : undefined,
+              ),
+              formatContext,
+            );
     }
     return display;
   }),

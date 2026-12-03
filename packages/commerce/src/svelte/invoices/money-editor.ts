@@ -133,21 +133,67 @@ export type MoneyEditorCalculation =
       message: string;
     };
 
+class EditorInputError extends Error {
+  constructor(
+    readonly messageKey: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const localizedMoneyCodes = new Set([
+  'DISCOUNT_BOTH_FORMS',
+  'DISCOUNT_EXCEEDS_GROSS',
+  'DISCOUNT_SIGN',
+  'PERCENT_OUT_OF_RANGE',
+  'COMPOUND_UNSUPPORTED',
+  'TAX_COMPONENT_DEPENDENCY_CYCLE',
+  'INVALID_MONEY_INPUT',
+  'TAX_CODE_DUPLICATE_COMPONENT',
+  'TAX_CODE_KIND',
+  'TAX_CODE_NON_TAXABLE_COMPONENTS',
+  'TAX_CODE_NOT_FOUND',
+  'TAX_CODE_TAXABLE_EMPTY',
+  'TAX_COMPONENT_RATE_CONFLICT',
+  'TAX_CODE_INACTIVE',
+  'TAX_CODE_SCOPE',
+  'UNSAFE_MONEY',
+  'FROZEN_DOCUMENT',
+  'CURRENCY_MISMATCH',
+  'ACCOUNTING_SYNC_IN_PROGRESS',
+  'ACCOUNTING_SYNC_RECONCILIATION_REQUIRED',
+  'ACCOUNTING_SYNC_UNSUPPORTED',
+  'CREDIT_EXCEEDS_LINE',
+  'CREDIT_TARGET_NOT_ISSUED',
+]);
+
 function minor(text: string, exponent: number): number {
   if (!/^\d+(?:\.\d+)?$/u.test(text))
-    throw new Error('Amounts must be non-negative decimal text.');
+    throw new EditorInputError(
+      'commerce.money_error.amount_text',
+      'Amounts must be non-negative decimal text.',
+    );
   const [whole, fraction = ''] = text.split('.');
   if (fraction.length > exponent)
-    throw new Error('Amount exceeds the currency minor-unit precision.');
+    throw new EditorInputError(
+      'commerce.money_error.precision',
+      'Amount exceeds the currency minor-unit precision.',
+    );
   const value = BigInt(whole + fraction.padEnd(exponent, '0'));
   if (value > BigInt(Number.MAX_SAFE_INTEGER))
-    throw new Error('Amount exceeds safe integer minor units.');
+    throw new EditorInputError(
+      'commerce.money_error.safe_minor',
+      'Amount exceeds safe integer minor units.',
+    );
   return Number(value);
 }
 
 function quantity(text: string): number {
   if (!/^\d+(?:\.\d+)?$/u.test(text))
-    throw new Error('Quantity must be a non-negative decimal.');
+    throw new EditorInputError(
+      'commerce.money_error.quantity',
+      'Quantity must be a non-negative decimal.',
+    );
   return Number(text);
 }
 
@@ -169,6 +215,7 @@ function discount(
 export function calculateMoneyEditorDraft(
   draft: MoneyEditorDraft,
   taxCodes: readonly MoneyEditorTaxCode[],
+  translate?: (key: string) => string,
 ): MoneyEditorCalculation {
   try {
     const codes = new Map(taxCodes.map((code) => [code.id, code]));
@@ -178,7 +225,10 @@ export function calculateMoneyEditorDraft(
         line.taxMode === 'override' ? line.taxCodeId : line.inheritedTaxCodeId;
       const taxCode = codeId ? (codes.get(codeId) ?? null) : null;
       if (codeId && !taxCode)
-        throw new Error('The selected tax code is no longer available.');
+        throw new EditorInputError(
+          'commerce.money_error.tax_unavailable',
+          'The selected tax code is no longer available.',
+        );
       return {
         id: line.id,
         quantity: quantity(line.quantity),
@@ -197,18 +247,30 @@ export function calculateMoneyEditorDraft(
       }),
     };
   } catch (error) {
+    const key =
+      error instanceof EditorInputError
+        ? error.messageKey
+        : error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            localizedMoneyCodes.has(String(error.code))
+          ? 'commerce.money_error.' + String(error.code)
+          : 'commerce.money_error.invalid_input';
+    const message = translate
+      ? translate(key)
+      : error instanceof Error
+        ? error.message
+        : 'Money validation failed.';
     if (error && typeof error === 'object' && 'code' in error)
       return {
         valid: false,
         code: (error as { code: MoneyValidationCode }).code,
-        message:
-          error instanceof Error ? error.message : 'Money validation failed.',
+        message,
       };
     return {
       valid: false,
       code: 'INVALID_EDITOR_INPUT',
-      message:
-        error instanceof Error ? error.message : 'Money validation failed.',
+      message,
     };
   }
 }
@@ -229,4 +291,33 @@ export function moneyEditorSubmission(draft: MoneyEditorDraft) {
       taxCodeId: line.taxCodeId ?? '',
     })),
   };
+}
+
+/** Localize an exact non-negative percentage without a floating-point round trip. */
+export function formatMoneyEditorPercent(
+  value: string,
+  locale: string,
+): string {
+  const parts = /^(\d+)(?:\.(\d+))?$/.exec(value);
+  if (!parts) return value;
+  const integer = new Intl.NumberFormat(locale, { useGrouping: false }).format(
+    BigInt(parts[1]),
+  );
+  const decimal =
+    new Intl.NumberFormat(locale)
+      .formatToParts(1.1)
+      .find((part) => part.type === 'decimal')?.value ?? '.';
+  const digit = new Intl.NumberFormat(locale, {
+    useGrouping: false,
+    maximumFractionDigits: 0,
+  });
+  const fraction = parts[2]
+    ?.split('')
+    .map((value) => digit.format(Number(value)))
+    .join('');
+  const exact = integer + (fraction ? decimal + fraction : '');
+  return new Intl.NumberFormat(locale, { style: 'percent', useGrouping: false })
+    .formatToParts(0)
+    .map((part) => (part.type === 'integer' ? exact : part.value))
+    .join('');
 }

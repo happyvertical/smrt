@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 
 const HOSTED_THEME = Symbol('smrt-planner.hosted-theme');
 
@@ -17,6 +18,11 @@ export function useHostedTheme(): boolean {
 }
 
 /** The Theme tab's Auto helper text, truthful for where the planner runs. */
-export function autoSchemeHint(hosted: boolean): string {
-  return hosted ? 'Match the surrounding app' : 'Follow this device';
+export function autoSchemeHint(
+  hosted: boolean,
+  t: PlannerTranslate = english,
+): string {
+  return hosted
+    ? t('planner.copy.match_the_surrounding_app_864f63')
+    : t('planner.copy.follow_this_device_78fc57');
 }

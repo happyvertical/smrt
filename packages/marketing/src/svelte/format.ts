@@ -9,7 +9,7 @@ export function formatCents(
   const sign = cents < 0 ? -1 : 1;
   const major = (sign * Math.round(Math.abs(cents))) / 100;
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(locale ?? 'en', {
       style: 'currency',
       currency,
     }).format(major);
@@ -19,11 +19,11 @@ export function formatCents(
 }
 
 export function formatNumber(value: number, locale?: string): string {
-  return new Intl.NumberFormat(locale).format(value);
+  return new Intl.NumberFormat(locale ?? 'en').format(value);
 }
 
 export function formatPercent(value: number, locale?: string): string {
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(locale ?? 'en', {
     style: 'percent',
     maximumFractionDigits: 1,
   }).format(value);
@@ -33,7 +33,10 @@ export function formatDate(value: DateLike, locale?: string): string {
   if (value == null) return '—';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  return new Intl.DateTimeFormat(locale ?? 'en', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 export function formatDateRange(

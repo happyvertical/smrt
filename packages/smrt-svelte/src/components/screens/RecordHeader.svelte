@@ -15,7 +15,7 @@ import type { Snippet } from 'svelte';
 import { M } from '../../i18n/strings.screens.js';
 import type { RecordStatusTone } from '../overview/widgets/data.js';
 import { statusLabel, statusTone } from '../overview/widgets/record-table.js';
-import { screenTitles } from './fields.js';
+import { screenEnumLabel, screenTitles } from './fields.js';
 import type { RecordFact, RecordHeaderModel } from './record-header.js';
 import { useScreenReferenceLabels } from './reference-labels.svelte.js';
 import { screenReferenceTarget } from './references.js';
@@ -66,8 +66,11 @@ let {
   extraActions,
 }: Props = $props();
 
-const { t } = useI18n();
-const titles = $derived(screenTitles(definition));
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const hasMenu = $derived(Boolean(extraActions || ondelete));
 
 const referenceNames = useScreenReferenceLabels(() => ({
@@ -145,7 +148,7 @@ function contactHref(fact: RecordFact, text: string): string | undefined {
       {/if}
       {#if model.status}
         <Badge variant={statusTone(model.status.value, statusTones)}>
-          <span class="smrt-record-header__sr" data-smrt-part="label">{model.status.field.label}: </span>{statusLabel(model.status.value)}
+          <span class="smrt-record-header__sr" data-smrt-part="label">{model.status.field.label}: </span>{screenEnumLabel(model.status.value, model.status.field.definition, {translate:t,hasMessage:screenI18n.hasMessage}, statusLabel)}
         </Badge>
       {/if}
     </div>

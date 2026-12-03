@@ -1,15 +1,24 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { recordLabel, singularLabel } = $derived(
+  createLocalizedFields(shellT, shellI18n.locale),
+);
+const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
+const { cellText, indexReferences, orderRows, selectColumns } = $derived(
+  createLocalizedColumns(shellT, shellI18n.locale),
+);
+
 import { can } from '#lib/ui/access.js';
 import { ApiError, records as api, isPendingApproval } from '#lib/ui/api.js';
-import {
-  cellText,
-  indexReferences,
-  orderRows,
-  selectColumns,
-} from '#lib/ui/columns.js';
+import { createLocalizedColumns } from '#lib/ui/columns.js';
 import { DEPENDS } from '#lib/ui/events.js';
-import { recordLabel, singularLabel } from '#lib/ui/fields.js';
-import { modelHref } from '#lib/ui/menu.js';
+import { createLocalizedFields } from '#lib/ui/fields.js';
+import { createLocalizedMenu } from '#lib/ui/menu.js';
 import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -99,7 +108,10 @@ async function confirmDelete() {
       await invalidate(DEPENDS.records);
     }
   } catch (e) {
-    deleteError = e instanceof ApiError ? e.message : 'Could not delete.';
+    deleteError =
+      e instanceof ApiError
+        ? e.message
+        : ShellM['app_shell.record_list.could_not_delete'];
   } finally {
     deleting = false;
   }
@@ -108,27 +120,27 @@ async function confirmDelete() {
 
 {#if pending}
   <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" role="status" data-smrt-part="status">
-    Waiting for your approval: {pending.summary}. Nothing is deleted yet.
-    <a class="smrt-app-shell__link" href="/approvals" data-smrt-part="link">Review it on the Approvals page</a>.
+    {shellT(ShellM["app_shell.record_list.waiting_for_your_approval"])} {pending.summary}{shellT(ShellM["app_shell.record_list.nothing_is_deleted_yet"])}
+    <a class="smrt-app-shell__link" href="/approvals" data-smrt-part="link">{shellT(ShellM["app_shell.record_list.review_it_on_the_approvals_page"])}</a>.
   </p>
 {/if}
 
 {#if sorted.length === 0}
   <div class="smrt-app-shell__empty" data-smrt-part="empty">
-    <p><strong>No {info.label.toLowerCase()} yet</strong></p>
+    <p><strong>{shellT(ShellM["app_shell.record_list.no"])} {info.label.toLowerCase()} {shellT(ShellM["app_shell.record_list.yet"])}</strong></p>
     {#if canCreate}
-      <p class="smrt-app-shell__muted" data-smrt-part="description">Add the first one to get started.</p>
-      <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{base}/new" data-smrt-part="trigger">New {singularLabel(info.label).toLowerCase()}</a>
+      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.record_list.add_the_first_one_to_get_started"])}</p>
+      <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</a>
     {/if}
   </div>
 {:else}
   <div class="smrt-app-shell__tablewrap" data-smrt-part="body">
     <table class="smrt-app-shell__table" data-smrt-part="table">
-      <caption class="smrt-record-list__sr-only" data-smrt-part="label">{info.label}, {sortField ? `${columns.find((column) => column.name === sortField)?.label ?? sortField}, ${descending ? 'descending' : 'ascending'}` : 'newest first'}</caption>
+      <caption class="smrt-record-list__sr-only" data-smrt-part="label">{info.label}, {sortField ? `${columns.find((column) => column.name === sortField)?.label ?? sortField}, ${descending ? shellT(ShellM['app_shell.table.descending']) : shellT(ShellM['app_shell.table.ascending'])}` : shellT(ShellM["app_shell.record_list.newest_first"])}</caption>
       <thead>
         <tr>
           {#each columns as col (col.name)}<th scope="col" aria-sort={sortField === col.name ? descending ? 'descending' : 'ascending' : 'none'}><button class="smrt-app-shell__btn smrt-app-shell__btn-small" data-smrt-part="trigger" onclick={() => sort(col.name)}>{col.label}</button></th>{/each}
-          <th scope="col" class="smrt-record-list__sr-only" data-smrt-part="label">Actions</th>
+          <th scope="col" class="smrt-record-list__sr-only" data-smrt-part="label">{shellT(ShellM["app_shell.record_list.actions"])}</th>
         </tr>
       </thead>
       <tbody>
@@ -152,7 +164,7 @@ async function confirmDelete() {
             <td class="smrt-app-shell__row-actions" data-smrt-part="actions">
               {#if canUpdate}
               <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href="{base}/{encodeURIComponent(row.id)}" data-smrt-part="trigger">
-                Edit<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
+                {shellT(ShellM["app_shell.record_list.edit"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
               </a>
               {/if}
               {#if canDelete}
@@ -164,7 +176,7 @@ async function confirmDelete() {
                   target = row;
                 }} data-smrt-part="trigger"
               >
-                Delete<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
+                {shellT(ShellM["app_shell.record_list.delete"])}<span class="smrt-record-list__sr-only" data-smrt-part="label"> {recordLabel(info, row)}</span>
               </button>
               {/if}
             </td>
@@ -176,8 +188,8 @@ async function confirmDelete() {
 {/if}
 
 {#if methods.length}
-  <section class="smrt-record-list__methods" aria-label="Actions for {info.label}" data-smrt-part="actions">
-    <h2>Actions</h2>
+  <section class="smrt-record-list__methods" aria-label={shellT(ShellM["app_shell.recordlist.actions_for_90b2bf"], { value1: info.label })} data-smrt-part="actions">
+    <h2>{shellT(ShellM["app_shell.record_list.actions"])}</h2>
     {#each methods as [name, method] (name)}
       <MethodRunner target={description.mode} className={info.className} {name} {method} />
     {/each}
@@ -186,21 +198,19 @@ async function confirmDelete() {
 
 <ConfirmDialog
   open={target !== null}
-  title="Delete this {singularLabel(info.label).toLowerCase()}?"
-  confirmLabel={description.mode === 'draft' ? 'Delete' : 'Ask to delete'}
+  title={shellT(ShellM["app_shell.recordlist.delete_this_3eab72"], { value1: singularLabel(info.label).toLowerCase() })}
+  confirmLabel={description.mode === 'draft' ? shellT(ShellM["app_shell.record_list.delete"]) : shellT(ShellM["app_shell.record_list.ask_to_delete"])}
   danger
   busy={deleting}
-  error={deleteError}
+  error={localizeStoredMessage(deleteError,shellT)}
   onconfirm={confirmDelete}
   oncancel={() => (target = null)}
 >
   <p>
     {#if description.mode === 'draft'}
-      Delete <strong>{target ? recordLabel(info, target) : ''}</strong> from the draft? Your live record stays unchanged.
+      {shellT(ShellM["app_shell.record_list.delete"])} <strong>{target ? recordLabel(info, target) : ''}</strong> {shellT(ShellM["app_shell.record_list.from_the_draft_your_live_record_stays_unchanged"])}
     {:else}
-      <strong>{target ? recordLabel(info, target) : ''}</strong> will not be
-      deleted right away. The request goes to your Approvals page and the record
-      stays until you approve it.
+      <strong>{target ? recordLabel(info, target) : ''}</strong> {shellT(ShellM["app_shell.record_list.will_not_be_deleted_right_away_the_request_goes_to_your_approvals_page_and_"])}
     {/if}
   </p>
 </ConfirmDialog>

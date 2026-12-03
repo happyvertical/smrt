@@ -9,7 +9,7 @@ import { declarations } from '../../scripts/declarations.js';
 export default defineConfig({
   build: {
     lib: {
-      entry: {
+      entry: {'i18n/catalogs': 'src/i18n/catalogs.ts',
         index: 'src/index.ts',
         'bin/smrt-app': 'src/bin/smrt-app.ts',
         'bin/smrt-mcp-bridge': 'src/bin/smrt-mcp-bridge.ts',

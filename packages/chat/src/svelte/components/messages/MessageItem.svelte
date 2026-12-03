@@ -1,20 +1,28 @@
 <script lang="ts">
+import { feedbackText } from '../../feedback.js';
+import { L } from '../../strings.js';
+
 /**
  * MessageItem - Individual message row
  * Displays avatar, message bubble, reactions, reply preview, and tool call data.
  */
 
 import { MessageBubble } from '@happyvertical/smrt-ui/chat';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
 import type { ChatMessageData } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 import ReactionPicker from '../shared/ReactionPicker.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Message data to render */
   message: ChatMessageData;
   /** Whether this message was sent by the current user */
@@ -29,7 +37,16 @@ export interface Props {
   ondelete?: (id: string) => void;
 }
 
-const { message, isOwn, onreply, onreact, onedit, ondelete }: Props = $props();
+const {
+  formatLocale,
+  timeZone,
+  message,
+  isOwn,
+  onreply,
+  onreact,
+  onedit,
+  ondelete,
+}: Props = $props();
 
 let showReactionPicker = $state(false);
 let showActions = $state(false);
@@ -51,12 +68,24 @@ const formattedTime = $derived.by(() => {
     message.createdAt instanceof Date
       ? message.createdAt
       : new Date(message.createdAt);
-  return d.toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+    },
   });
 });
 
+const toolStatusMessages: Record<string, string> = {
+  pending: 'chat.message_tool_status.pending',
+  running: 'chat.message_tool_status.running',
+  success: 'chat.message_tool_status.completed',
+  error: 'chat.message_tool_status.failed',
+};
 const hasActions = $derived(
   Boolean(onreact || onreply || (isOwn && (onedit || ondelete))),
 );
@@ -156,16 +185,16 @@ function handleEscape(event: KeyboardEvent) {
           <span class="smrt-message-item__tool-name" data-smrt-part="title">
             {message.toolCallData.toolName}
           </span>
-          <span class="smrt-message-item__status smrt-message-item__{message.toolCallData.status}" data-smrt-part="status">
-            {message.toolCallData.status}
+          <span class="smrt-message-item__status smrt-message-item__{t(toolStatusMessages[message.toolCallData.status] ?? L['chat.tool_call.unknown_status'])}" data-smrt-part="status">
+            {t(toolStatusMessages[message.toolCallData.status] ?? L['chat.tool_call.unknown_status'])}
           </span>
           {#if message.toolCallData.duration}
             <span class="smrt-message-item__duration" data-smrt-part="meta">
-              {message.toolCallData.duration}ms
+              {t(L['chat.messageitem.ms'], { duration: message.toolCallData.duration })}
             </span>
           {/if}
           {#if message.toolCallData.error}
-            <span class="smrt-message-item__error" data-smrt-part="error">{message.toolCallData.error}</span>
+            <span class="smrt-message-item__error" data-smrt-part="error">{feedbackText(message.toolCallData.error, t)}</span>
           {/if}
         </div>
       {/if}
@@ -179,10 +208,10 @@ function handleEscape(event: KeyboardEvent) {
               class={reaction.reacted ? 'smrt-message-item__reaction--active' : ''}
               type="button"
               onclick={() => onreact?.(message.id, reaction.emoji)}
-              aria-label="{reaction.emoji} {reaction.count}"
+              aria-label="{reaction.emoji} {new Intl.NumberFormat(i18n.locale).format(reaction.count)}"
             >
               <span class="smrt-message-item__emoji" data-smrt-part="icon">{reaction.emoji}</span>
-              <span class="smrt-message-item__count" data-smrt-part="count">{reaction.count}</span>
+              <span class="smrt-message-item__count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(reaction.count)}</span>
             </Button>
           {/each}
         </div>
@@ -191,7 +220,7 @@ function handleEscape(event: KeyboardEvent) {
       <div class="smrt-message-item__meta" data-smrt-part="meta">
         <span class="smrt-message-item__time" data-smrt-part="time">{formattedTime}</span>
         {#if message.isEdited}
-          <span class="smrt-message-item__edited" data-smrt-part="meta">(edited)</span>
+          <span class="smrt-message-item__edited" data-smrt-part="meta">{t(L['chat.messageitem.edited'])}</span>
         {/if}
       </div>
     </div>
@@ -306,7 +335,7 @@ function handleEscape(event: KeyboardEvent) {
     align-items: flex-end;
   }
   .smrt-message-item__sender {
-    padding-left: var(--smrt-spacing-1, 0.25rem);
+    padding-inline-start: var(--smrt-spacing-1, 0.25rem);
   }
   .smrt-message-item__reply {
     display: flex;
@@ -344,7 +373,7 @@ function handleEscape(event: KeyboardEvent) {
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-1, 0.25rem);
-    padding-left: var(--smrt-spacing-1, 0.25rem);
+    padding-inline-start: var(--smrt-spacing-1, 0.25rem);
   }
   /* :global() pierces into the Button child's rendered <button> (see #1589). */
   .smrt-message-item__root > :global([data-smrt-component="Button"]) {
@@ -353,12 +382,12 @@ function handleEscape(event: KeyboardEvent) {
     padding: 0;
     position: absolute;
     top: 0;
-    right: var(--smrt-spacing-4, 1rem);
+    inset-inline-end: var(--smrt-spacing-4, 1rem);
     opacity: 0;
   }
   .smrt-message-item__own > :global([data-smrt-component="Button"]) {
-    right: auto;
-    left: var(--smrt-spacing-4, 1rem);
+    inset-inline-end: auto;
+    inset-inline-start: var(--smrt-spacing-4, 1rem);
   }
   .smrt-message-item__actions {
     display: flex;
@@ -366,13 +395,13 @@ function handleEscape(event: KeyboardEvent) {
     gap: var(--smrt-spacing-1);
     position: absolute;
     top: 0;
-    right: var(--smrt-spacing-4, 1rem);
+    inset-inline-end: var(--smrt-spacing-4, 1rem);
     padding: var(--smrt-spacing-1);
     z-index: 1;
   }
   .smrt-message-item__own .smrt-message-item__actions {
-    right: auto;
-    left: var(--smrt-spacing-4, 1rem);
+    inset-inline-end: auto;
+    inset-inline-start: var(--smrt-spacing-4, 1rem);
   }
   /* :global() pierces into each Button's rendered <button> (see #1589). */
   .smrt-message-item__actions :global([data-smrt-component="Button"]) {
@@ -398,13 +427,13 @@ function handleEscape(event: KeyboardEvent) {
   .smrt-message-item__picker {
     position: absolute;
     top: -8px;
-    right: var(--smrt-spacing-4, 1rem);
+    inset-inline-end: var(--smrt-spacing-4, 1rem);
     z-index: 10;
     transform: translateY(-100%);
   }
   .smrt-message-item__own .smrt-message-item__picker {
-    right: auto;
-    left: var(--smrt-spacing-4, 1rem);
+    inset-inline-end: auto;
+    inset-inline-start: var(--smrt-spacing-4, 1rem);
   }
 }
 
@@ -415,7 +444,7 @@ function handleEscape(event: KeyboardEvent) {
     color: var(--smrt-color-on-surface-variant);
   }
   .smrt-message-item__reply {
-    border-left: 2px solid var(--smrt-color-primary);
+    border-inline-start: 2px solid var(--smrt-color-primary);
     border-radius: var(--smrt-radius-small, 0.25rem);
     background: var(--smrt-color-surface-container-low);
     font-size: var(--smrt-typography-body-small-size, 0.75rem);

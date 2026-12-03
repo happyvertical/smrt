@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * ConfirmDialog - Modal confirmation dialog
  * refactored for Material 3
@@ -39,13 +44,20 @@ const {
   open,
   title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel: providedConfirmLabel,
+  cancelLabel: providedCancelLabel,
   destructive = false,
   loading = false,
   onconfirm,
   oncancel,
 }: Props = $props();
+
+const confirmLabel = $derived(
+  providedConfirmLabel ?? t('ui.confirm_dialog.confirm_label'),
+);
+const cancelLabel = $derived(
+  providedCancelLabel ?? t('ui.confirm_dialog.cancel_label'),
+);
 
 const instanceId = $props.id();
 let backdropEl = $state<HTMLDialogElement | null>(null);

@@ -9,6 +9,10 @@
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import {
+  fieldDescriptionMessageKey,
+  fieldLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
+import {
   FieldPolicyCollection,
   MAX_FIELD_POLICY_AUDIT_OBJECT_REFS,
 } from './collections/FieldPolicyCollection.js';
@@ -60,6 +64,8 @@ export interface FieldPolicyCatalogField {
   required?: boolean;
   default?: unknown;
   description?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   ui?: {
     basic?: boolean;
     group?: string;
@@ -74,6 +80,8 @@ export interface FieldPolicySummaryItem {
   id: string;
   label: string;
   description?: string;
+  descriptionKey?: string;
+  labelKey?: string;
   eyebrow?: string;
   status?: string;
   objectRef: string;
@@ -215,6 +223,10 @@ export async function buildFieldPolicySettingsCatalog(
         item: {
           id: fieldPolicyCatalogItemId(object.objectRef, fieldName),
           label: fieldName,
+          ...(field.labelKey ? { labelKey: field.labelKey } : {}),
+          ...(field.descriptionKey
+            ? { descriptionKey: field.descriptionKey }
+            : {}),
           ...(field.description ? { description: field.description } : {}),
           eyebrow: `${object.className} · ${object.packageName}`,
           objectRef: object.objectRef,
@@ -309,6 +321,30 @@ async function listCatalogObjects(
         !FORM_TYPES.has(String(definition.type))
       )
         continue;
+      const publicDescriptionKey = (definition as { descriptionKey?: unknown })
+        .descriptionKey;
+      const publicLabelKey = (definition as { labelKey?: unknown }).labelKey;
+      const explicitDescriptionKey =
+        publicDescriptionKey !== undefined
+          ? publicDescriptionKey
+          : definition._meta?.descriptionKey;
+      const explicitLabelKey =
+        publicLabelKey !== undefined
+          ? publicLabelKey
+          : definition._meta?.labelKey;
+      const descriptionKey =
+        typeof explicitDescriptionKey === 'string'
+          ? explicitDescriptionKey
+          : explicitDescriptionKey === undefined &&
+              typeof definition.description === 'string'
+            ? fieldDescriptionMessageKey(objectRef, name)
+            : undefined;
+      const labelKey =
+        typeof explicitLabelKey === 'string'
+          ? explicitLabelKey
+          : explicitLabelKey === undefined
+            ? fieldLabelMessageKey(objectRef, name)
+            : undefined;
       selected[name] = {
         type: definition.type as FieldPolicyCatalogField['type'],
         ...(definition.required === true ? { required: true } : {}),
@@ -318,6 +354,16 @@ async function listCatalogObjects(
         ...(typeof definition.description === 'string'
           ? { description: definition.description }
           : {}),
+        ...(explicitDescriptionKey === null
+          ? { descriptionKey: null }
+          : descriptionKey?.trim()
+            ? { descriptionKey }
+            : {}),
+        ...(explicitLabelKey === null
+          ? { labelKey: null }
+          : labelKey?.trim()
+            ? { labelKey }
+            : {}),
       };
     }
     if (!Object.keys(selected).length) continue;

@@ -158,6 +158,7 @@ export class Contract extends SmrtObject {
   @field({
     description:
       'The kind of contract: order, estimate, lease, agreement and so on.',
+    descriptionKey: 'commerce.fields.contract.contracttype.description',
   })
   contractType: ContractType = ContractType.ORDER;
 
@@ -167,6 +168,7 @@ export class Contract extends SmrtObject {
   @field({
     description:
       'Where the order or agreement stands, for example draft, sent, accepted or completed.',
+    descriptionKey: 'commerce.fields.contract.status.description',
   })
   status: ContractStatus = ContractStatus.DRAFT;
 
@@ -178,7 +180,11 @@ export class Contract extends SmrtObject {
    * as minor units and never as a float — `$19.99` is `1999`, not `19.99`
    * (#2401).
    */
-  @field({ description: 'The amount before tax.', ui: { format: 'money' } })
+  @field({
+    description: 'The amount before tax.',
+    descriptionKey: 'commerce.fields.contract.subtotal.description',
+    ui: { format: 'money' },
+  })
   subtotal: number = 0;
 
   /** Informational sum of resolved line discounts, in integer minor units. */
@@ -188,7 +194,11 @@ export class Contract extends SmrtObject {
   /**
    * Tax amount, in integer minor units (#2401).
    */
-  @field({ description: 'The tax charged.', ui: { format: 'money' } })
+  @field({
+    description: 'The tax charged.',
+    descriptionKey: 'commerce.fields.contract.taxamount.description',
+    ui: { format: 'money' },
+  })
   taxAmount: number = 0;
 
   /**
@@ -196,6 +206,7 @@ export class Contract extends SmrtObject {
    */
   @field({
     description: 'The full amount, tax included.',
+    descriptionKey: 'commerce.fields.contract.totalamount.description',
     ui: { format: 'money' },
   })
   totalAmount: number = 0;
@@ -205,6 +216,7 @@ export class Contract extends SmrtObject {
    */
   @field({
     description: 'The currency of the amounts.',
+    descriptionKey: 'commerce.fields.contract.currency.description',
     ui: { widget: 'currency' },
   })
   currency: string = 'USD';
@@ -213,6 +225,7 @@ export class Contract extends SmrtObject {
   @field({
     description:
       'Whether amounts were calculated or recorded from reviewed original paperwork.',
+    descriptionKey: 'commerce.fields.contract.moneyauthority.description',
   })
   moneyAuthority: 'calculated' | 'received' = 'calculated';
 
@@ -269,6 +282,7 @@ export class Contract extends SmrtObject {
    */
   @field({
     description: 'The date it was issued or placed.',
+    descriptionKey: 'commerce.fields.contract.issuedate.description',
     // A business date: the natural time axis of contract reports (#4100).
     ui: { format: 'date' },
   })
@@ -277,13 +291,19 @@ export class Contract extends SmrtObject {
   /**
    * Payment due date
    */
-  @field({ description: 'The date payment or delivery is due.' })
+  @field({
+    description: 'The date payment or delivery is due.',
+    descriptionKey: 'commerce.fields.contract.duedate.description',
+  })
   dueDate: Date | null = null;
 
   /**
    * Expiry date (for estimates/quotes)
    */
-  @field({ description: 'The last day the price or offer is good for.' })
+  @field({
+    description: 'The last day the price or offer is good for.',
+    descriptionKey: 'commerce.fields.contract.expirydate.description',
+  })
   expiryDate: Date | null = null;
 
   /**
@@ -292,6 +312,7 @@ export class Contract extends SmrtObject {
   @field({
     description:
       'Your own number or note for finding this later, such as a purchase order or quote number.',
+    descriptionKey: 'commerce.fields.contract.reference.description',
   })
   reference: string = '';
 
@@ -300,6 +321,7 @@ export class Contract extends SmrtObject {
    */
   @field({
     description: 'Anything worth remembering about this.',
+    descriptionKey: 'commerce.fields.contract.notes.description',
     ui: { widget: 'textarea' },
   })
   notes: string = '';
@@ -310,6 +332,7 @@ export class Contract extends SmrtObject {
   @field({
     description:
       'The conditions agreed, such as deposits, payment or delivery conditions.',
+    descriptionKey: 'commerce.fields.contract.terms.description',
     ui: { widget: 'textarea' },
   })
   terms: string = '';
@@ -324,6 +347,7 @@ export class Contract extends SmrtObject {
   @field({
     description:
       'Where it came from, for example your shop, a marketplace or a phone call.',
+    descriptionKey: 'commerce.fields.contract.channelid.description',
   })
   channelId: string = '';
 
@@ -561,6 +585,7 @@ export class Contract extends SmrtObject {
 export abstract class SalesContract extends Contract {
   @foreignKey(Customer, {
     description: 'The customer a sales order or agreement is for.',
+    descriptionKey: 'commerce.fields.salescontract.customerid.description',
   })
   customerId: string | null = null;
 
@@ -576,6 +601,7 @@ export abstract class SalesContract extends Contract {
 export abstract class PurchaseContract extends Contract {
   @foreignKey(Vendor, {
     description: 'The vendor supplying this quote or purchase contract.',
+    descriptionKey: 'commerce.fields.purchasecontract.vendorid.description',
   })
   vendorId: string | null = null;
 
@@ -614,6 +640,7 @@ export class Order extends SalesContract {
   /** Accepted Estimate this Order was converted from; empty for a direct Order. */
   @field({
     description: 'The accepted estimate this order was converted from, if any.',
+    descriptionKey: 'commerce.fields.order.sourceestimateid.description',
   })
   sourceEstimateId: Meta<string> = '';
 
@@ -621,6 +648,7 @@ export class Order extends SalesContract {
   @field({
     description:
       'The request identity of the conversion that created this order.',
+    descriptionKey: 'commerce.fields.order.conversionrequestid.description',
   })
   conversionRequestId: Meta<string> = '';
 
@@ -628,6 +656,7 @@ export class Order extends SalesContract {
   @field({
     description:
       'Where the proof of the customer accepting the estimate is kept.',
+    descriptionKey: 'commerce.fields.order.acceptanceevidenceref.description',
   })
   acceptanceEvidenceRef: Meta<string> = '';
 
@@ -702,6 +731,7 @@ export class PurchaseOrder extends PurchaseContract {
   @field({
     description:
       'The date you expect the delivery, as YYYY-MM-DD. Leave blank if it is not known.',
+    descriptionKey: 'commerce.fields.purchaseorder.expecteddate.description',
   })
   expectedDate: Meta<string> = '';
 
@@ -709,6 +739,7 @@ export class PurchaseOrder extends PurchaseContract {
   @field({
     description:
       'Where this order should be delivered, including any delivery instructions.',
+    descriptionKey: 'commerce.fields.purchaseorder.shipto.description',
   })
   shipTo: Meta<string> = '';
 

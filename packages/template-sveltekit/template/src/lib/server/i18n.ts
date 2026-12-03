@@ -7,9 +7,9 @@ import { languagePreferences } from '#lib/server/languages.js';
 import { runtime } from '#lib/server/smrt.js';
 
 /** Shared page-load contract for ordinary and cookbook hosts; authority stays in locals. */
-export async function loadLanguageState(event: Pick<ServerLoadEvent, 'locals' | 'url' | 'request' | 'cookies' | 'depends'>) {
+export async function loadLanguageState(event: Pick<ServerLoadEvent, 'locals' | 'url' | 'request' | 'cookies'> & Partial<Pick<ServerLoadEvent, 'depends'>>) {
   const explicit = event.url.searchParams.get('lang');
-  event.depends('smrt:i18n');
+  event.depends?.('smrt:i18n');
   const tenantId = event.locals.tenantId ?? null;
   const preferences = await languagePreferences(tenantId);
   const languageConfiguration = await preferences.getPreferences();
@@ -45,4 +45,9 @@ export function withLanguageDocument(handle: Handle): Handle {
       },
     }),
   });
+}
+
+/** Native POSTs do not run page loads. Resolve the same verified request policy. */
+export async function nativeLanguageSnapshot(event: Parameters<typeof loadLanguageState>[0]) {
+  return (await loadLanguageState(event)).i18n;
 }

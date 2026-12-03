@@ -2,6 +2,10 @@
 import type { MessageData } from '../types.js';
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Message to reply to, shown as quoted text. */
   originalMessage: MessageData;
   /** Reply to all recipients when true; reply to sender only when false. */
@@ -14,14 +18,20 @@ export interface Props {
 </script>
 
 <script lang="ts">
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { messagingFeedback } from '../feedback.js';
+import { L } from '../strings.js';
+
+  import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
   import { Textarea } from '@happyvertical/smrt-ui/forms';
   import { Button } from '@happyvertical/smrt-ui/ui';
   import { M } from '../i18n.js';
 
-  const { t } = useI18n();
+  const i18n = useI18n();
+const { t } = i18n;
 
   let {
+    formatLocale,
+    timeZone,
     originalMessage,
     replyAll = false,
     onsend,
@@ -34,14 +44,14 @@ export interface Props {
 
   const quotedBody = $derived.by(() => {
     const dateStr = originalMessage.date
-      ? new Date(originalMessage.date).toLocaleString()
-      : 'unknown date';
+      ? formatLocalizedDate(new Date(originalMessage.date), { locale: i18n.locale, formatLocale, timeZone, options: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', ...{ timeZone } } })
+      : t(L['messages.replyform.unknown_date']);
     const from = originalMessage.senderName || originalMessage.senderAddress;
     const lines = (originalMessage.body || '')
       .split('\n')
       .map((l) => `> ${l}`)
       .join('\n');
-    return `On ${dateStr}, ${from} wrote:\n${lines}`;
+    return t(L['messages.reply_form.on_wrote'], { date: dateStr, name: from, body: lines });
   });
 
   async function handleSend() {
@@ -62,7 +72,7 @@ export interface Props {
 
 <div class="smrt-reply-form__root" data-smrt-component="ReplyForm">
   <div class="smrt-reply-form__header" data-smrt-part="header">
-    {replyAll ? 'Reply All' : 'Reply'} to {originalMessage.senderName || originalMessage.senderAddress}
+    {t(replyAll ? L['messages.reply_form.reply_all_to'] : L['messages.reply_form.reply_to'], { name: originalMessage.senderName || originalMessage.senderAddress })}
   </div>
 
   <Textarea
@@ -77,7 +87,7 @@ export interface Props {
 
   {#if sendError}
     <div class="smrt-reply-form__message" role="alert" aria-live="assertive" data-smrt-part="message">
-      {sendError}
+      {t(L['messages.replyform.could_not_send_reply'], { message: messagingFeedback(sendError, t) })}
     </div>
   {/if}
 
@@ -87,10 +97,10 @@ export interface Props {
       disabled={isSending || !body.trim()}
       onclick={handleSend}
     >
-      {isSending ? 'Sending...' : 'Send Reply'}
+      {isSending ? t(L['messages.replyform.sending']) : t(L['messages.replyform.send_reply'])}
     </Button>
     <Button variant="ghost" class="btn-text" onclick={() => oncancel?.()}>
-      Cancel
+      {t(L['messages.replyform.cancel'])}
     </Button>
   </div>
 </div>
@@ -135,7 +145,7 @@ export interface Props {
     font-weight: var(--smrt-typography-weight-medium, 500);
   }
   .smrt-reply-form__body {
-    border-left: 3px solid var(--smrt-color-outline-variant);
+    border-inline-start: 3px solid var(--smrt-color-outline-variant);
     background: var(--smrt-color-surface-variant);
     border-radius: 0 var(--smrt-radius-sm) var(--smrt-radius-sm) 0;
   }

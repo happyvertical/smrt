@@ -20,6 +20,7 @@ import {
   serializeSmrtGenerationSnapshot,
   sha256SmrtGenerationSnapshot,
 } from '../generation-snapshot.js';
+import { buildDomainKnowledgeManifest } from '../knowledge.js';
 import { smrtPlugin } from './index';
 
 function createExternalSmrtPackage(
@@ -638,16 +639,195 @@ describe('smrtPlugin local manifest writing (Issue #963)', () => {
       );
     }
 
-    async function aggregateConsumedPackages(): Promise<void> {
+    async function aggregateConsumedPackages(producer?: any): Promise<void> {
       const consumer: any = smrtConsumer({
         packages: [externalPackage],
         generateTypes: false,
         projectRoot: tmpDir,
         disableScanning: true,
       });
-      consumer.configResolved?.(viteConfig());
+      consumer.configResolved?.(
+        producer
+          ? { ...viteConfig(), plugins: [producer, consumer] }
+          : viteConfig(),
+      );
       await consumer.buildStart?.call({});
     }
+
+    it.each([
+      'producer-consumer',
+      'consumer-producer',
+      'concurrent',
+    ])('preserves local and consumed recipes in %s order', async (order) => {
+      createConsumerProject();
+      createLocalSmrtObject(tmpDir);
+      writeFileSync(
+        join(tmpDir, 'src', 'local-recipe.ts'),
+        [
+          "import { SmrtRecipe } from '@happyvertical/smrt-core';",
+          "import { LocalThing } from './LocalThing.js';",
+          'export class LocalRecipe extends SmrtRecipe {',
+          "  static id = 'local.recipe';",
+          "  static label = 'Local recipe';",
+          "  static summary = 'Local project recipe';",
+          '  static models = [LocalThing];',
+          '}',
+        ].join('\n'),
+      );
+      const providerPath = join(
+        tmpDir,
+        'node_modules',
+        ...externalPackage.split('/'),
+        'dist',
+        'manifest.json',
+      );
+      const provider = JSON.parse(readFileSync(providerPath, 'utf8'));
+      provider.recipes = [
+        {
+          id: 'external.recipe',
+          label: 'External recipe',
+          summary: 'Consumed recipe',
+          models: [externalEntry],
+          requires: [],
+        },
+      ];
+      writeFileSync(providerPath, JSON.stringify(provider));
+      const producer: any = smrtPlugin({
+        include: ['src/**/*.ts'],
+        generateTypes: false,
+      });
+      if (order === 'producer-consumer') {
+        await producer.configResolved(viteConfig());
+        await aggregateConsumedPackages(producer);
+      } else if (order === 'consumer-producer') {
+        await aggregateConsumedPackages(producer);
+        await producer.configResolved(viteConfig());
+      } else {
+        await Promise.all([
+          producer.configResolved(viteConfig()),
+          aggregateConsumedPackages(producer),
+        ]);
+      }
+      const manifest = readManifest();
+      expect(manifest.packageName).toBe('@fixture/test-app');
+      expect(Object.keys(manifest.objects).sort()).toEqual(
+        [externalEntry, '@fixture/test-app:LocalThing'].sort(),
+      );
+      expect(
+        manifest.recipes.map((recipe: { id: string }) => recipe.id).sort(),
+      ).toEqual(['external.recipe', 'local.recipe']);
+      const knowledge = JSON.parse(
+        readFileSync(join(tmpDir, '.smrt', 'smrt-knowledge.json'), 'utf8'),
+      );
+      expect(
+        knowledge.recipes.map((recipe: { id: string }) => recipe.id),
+      ).toEqual(['local.recipe']);
+      expect(knowledge.sourceManifestPath).toBe('.smrt/manifest.json');
+      const knowledgeBytes = readFileSync(
+        join(tmpDir, '.smrt', 'smrt-knowledge.json'),
+        'utf8',
+      );
+      await producer.configResolved(viteConfig());
+      await aggregateConsumedPackages(producer);
+      expect(
+        readFileSync(join(tmpDir, '.smrt', 'smrt-knowledge.json'), 'utf8'),
+      ).toBe(knowledgeBytes);
+      await Promise.all([
+        producer.buildStart(),
+        aggregateConsumedPackages(producer),
+      ]);
+      expect(
+        readFileSync(join(tmpDir, '.smrt', 'smrt-knowledge.json'), 'utf8'),
+      ).toBe(knowledgeBytes);
+      provider.recipes[0].label = 'Refreshed dependency recipe';
+      writeFileSync(providerPath, JSON.stringify(provider));
+      await aggregateConsumedPackages(producer);
+      expect(
+        readManifest().recipes.find(
+          (recipe: { id: string }) => recipe.id === 'external.recipe',
+        ).label,
+      ).toBe('Refreshed dependency recipe');
+      expect(
+        JSON.parse(
+          readFileSync(join(tmpDir, '.smrt', 'smrt-knowledge.json'), 'utf8'),
+        ).recipes,
+      ).toEqual(knowledge.recipes);
+      // Current source, not a prior knowledge artifact, owns refresh/removal.
+      const recipeSource = join(tmpDir, 'src', 'local-recipe.ts');
+      writeFileSync(
+        recipeSource,
+        readFileSync(recipeSource, 'utf8').replace(
+          'Local recipe',
+          'Updated local recipe',
+        ),
+      );
+      await producer.configResolved(viteConfig());
+      await aggregateConsumedPackages(producer);
+      expect(
+        readManifest().recipes.find(
+          (recipe: { id: string }) => recipe.id === 'local.recipe',
+        ).label,
+      ).toBe('Updated local recipe');
+      writeFileSync(recipeSource, 'export {};');
+      provider.recipes = [];
+      writeFileSync(providerPath, JSON.stringify(provider));
+      await producer.configResolved(viteConfig());
+      await aggregateConsumedPackages(producer);
+      expect(readManifest().recipes).toBeUndefined();
+      expect(
+        JSON.parse(
+          readFileSync(join(tmpDir, '.smrt', 'smrt-knowledge.json'), 'utf8'),
+        ).recipes,
+      ).toBeUndefined();
+    });
+
+    it.each([
+      'producer-consumer',
+      'consumer-producer',
+    ])('rejects conflicting recipe IDs across local and dependency declarations in %s order', async (order) => {
+      createConsumerProject();
+      createLocalSmrtObject(tmpDir);
+      writeFileSync(
+        join(tmpDir, 'src', 'recipe.ts'),
+        [
+          "import { SmrtRecipe } from '@happyvertical/smrt-core';",
+          "import { LocalThing } from './LocalThing.js';",
+          "export class LocalRecipe extends SmrtRecipe { static id = 'same.recipe'; static label = 'Local'; static summary = 'Local'; static models = [LocalThing]; }",
+        ].join('\n'),
+      );
+      const providerPath = join(
+        tmpDir,
+        'node_modules',
+        ...externalPackage.split('/'),
+        'dist',
+        'manifest.json',
+      );
+      const provider = JSON.parse(readFileSync(providerPath, 'utf8'));
+      provider.recipes = [
+        {
+          id: 'same.recipe',
+          label: 'Different dependency declaration',
+          models: [externalEntry],
+          requires: [],
+        },
+      ];
+      writeFileSync(providerPath, JSON.stringify(provider));
+      const producer: any = smrtPlugin({
+        include: ['src/**/*.ts'],
+        generateTypes: false,
+      });
+      if (order === 'producer-consumer') {
+        await producer.configResolved(viteConfig());
+        await expect(aggregateConsumedPackages(producer)).rejects.toThrow(
+          'Failed to save aggregated manifest',
+        );
+      } else {
+        await aggregateConsumedPackages(producer);
+        await expect(producer.configResolved(viteConfig())).rejects.toThrow(
+          'Conflicting recipe same.recipe',
+        );
+      }
+    });
 
     it('survive a later build pass that only runs the local write', async () => {
       // A SvelteKit adapter-node build runs several passes. smrtConsumer()

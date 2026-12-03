@@ -1,7 +1,17 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../i18n/messages.js';
+import { localizeStoredMessage } from '../../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { postSetting } = $derived(
+  createLocalizedSettingsClient(shellT, shellI18n.locale),
+);
+
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
-import { postSetting } from '#lib/ui/settings-client.js';
+import { createLocalizedSettingsClient } from '#lib/ui/settings-client.js';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { PageProps } from './$types';
@@ -24,15 +34,19 @@ async function save(action: string, payload: unknown): Promise<void> {
   message = error = null;
   const outcome = await postSetting(action, payload);
   busy = false;
-  if (outcome.ok) message = 'Saved.';
-  else error = outcome.error ?? 'The change was refused.';
+  if (outcome.ok) message = ShellM['app_shell.page.saved'];
+  else error = outcome.error ?? ShellM['app_shell.page.the_change_was_refused'];
 }
 
 // A probe returns a result instead of saving anything.
 async function probe(action: string, payload: unknown) {
   const outcome = await postSetting(action, payload, { reload: false });
   if (!outcome.ok || !outcome.data?.result) {
-    return { reachable: false, detail: outcome.error ?? 'The probe failed.' };
+    return {
+      reachable: false,
+      detail:
+        outcome.error ?? shellT(ShellM['app_shell.page.the_probe_failed']),
+    };
   }
   return outcome.data.result as { reachable: boolean; detail: string };
 }
@@ -44,17 +58,16 @@ async function discover(): Promise<void> {
 </script>
 
 <svelte:head>
-  <title>Inference · Settings</title>
+  <title>{shellT(ShellM["app_shell.page.inference_settings"])}</title>
 </svelte:head>
 
-<ShellSettingsPage basePath="/settings" title="Inference">
+<ShellSettingsPage basePath="/settings" title={shellT(ShellM["app_shell.page.inference"])}>
   {#if fromWelcome}
-    <p><a class="smrt-app-shell__link" href="/welcome">Back to the welcome steps</a></p>
+    <p><a class="smrt-app-shell__link" href="/welcome">{shellT(ShellM["app_shell.page.back_to_the_welcome_steps"])}</a></p>
   {/if}
   <p class="smrt-app-shell__muted">
-    Advanced. Fine-tune the API provider, model and key the assistant uses when
-    you chose an API key. To pick what runs the assistant, use
-    <a class="smrt-app-shell__link" href="/settings/assistant">Assistant settings</a>.
+    {shellT(ShellM["app_shell.page.advanced_finetune_the_api_provider_model_and_key_the_assistant_uses_when_yo"])}
+    <a class="smrt-app-shell__link" href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>.
   </p>
   <!-- The owner is the only person here: the key they save is the one the
        assistant uses on its next turn. The page never receives a key back. -->
@@ -72,8 +85,8 @@ async function discover(): Promise<void> {
     scope={data.hosted ? 'tenant' : 'app'}
     contextKey={data.tenantId}
     {busy}
-    {message}
-    {error}
+    message={localizeStoredMessage(message,shellT)}
+    error={localizeStoredMessage(error,shellT)}
     onSaveDefaults={(change) => save('saveDefaults', change)}
     onSaveKey={(change) => save('saveKey', change)}
     onTestConnection={(request) => probe('testConnection', request)}

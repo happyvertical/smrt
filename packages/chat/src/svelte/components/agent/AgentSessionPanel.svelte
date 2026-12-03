@@ -4,15 +4,22 @@
  * Lists past agent sessions with status, message count, and allowed tools.
  * Allows selecting an existing session or creating a new one.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
+import { pluralKey } from '../../localization.js';
+import { L } from '../../strings.js';
 import type { AgentSessionData } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Available sessions */
   sessions: AgentSessionData[];
   /** Currently active session ID */
@@ -23,32 +30,55 @@ export interface Props {
   onnewsession?: () => void;
 }
 
-const { sessions, currentSessionId, onselectsession, onnewsession }: Props =
-  $props();
+const {
+  formatLocale,
+  timeZone,
+  sessions,
+  currentSessionId,
+  onselectsession,
+  onnewsession,
+}: Props = $props();
 
 function formatDate(date: string | Date): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   const now = new Date();
-  const isToday = d.toDateString() === now.toDateString();
+  const isToday =
+    formatLocalizedDate(d, { locale: i18n.locale, formatLocale, timeZone }) ===
+    formatLocalizedDate(now, { locale: i18n.locale, formatLocale, timeZone });
   if (isToday) {
-    return d.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
+    return formatLocalizedDate(d, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+      options: {
+        timeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+      },
     });
   }
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      month: 'short',
+      day: 'numeric',
+    },
+  });
 }
 
-const statusLabel: Record<string, string> = {
-  active: 'Active',
-  closed: 'Closed',
-  expired: 'Expired',
-};
+const statusLabel: Record<string, string> = $derived({
+  active: t(L['chat.agentsessionpanel.active']),
+  closed: t(L['chat.agentsessionpanel.closed']),
+  expired: t(L['chat.agentsessionpanel.expired']),
+});
 </script>
 
 <aside class="smrt-agent-session-panel__root" aria-label={t(M['chat.agent_session_panel.sessions'])} data-smrt-component="AgentSessionPanel">
   <div class="smrt-agent-session-panel__header" data-smrt-part="header">
-    <h2 class="smrt-agent-session-panel__title" data-smrt-part="title">Sessions</h2>
+    <h2 class="smrt-agent-session-panel__title" data-smrt-part="title">{t(L['chat.agentsessionpanel.sessions'])}</h2>
     {#if onnewsession}
       <Button
         variant="ghost"
@@ -101,10 +131,10 @@ const statusLabel: Record<string, string> = {
   class:smrt-agent-session-panel__item-status--closed={session.status === 'closed'}
   class:smrt-agent-session-panel__item-status--expired={session.status === 'expired'}
 >
-              {statusLabel[session.status] ?? session.status}
+              {statusLabel[session.status] ?? t(L['chat.session.unknown'])}
             </span>
             <span class="smrt-agent-session-panel__item-count" data-smrt-part="count">
-              {session.messageCount} msg{session.messageCount !== 1 ? 's' : ''}
+              {t(pluralKey('chat.agent_session_panel.messages', session.messageCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(session.messageCount) })}
             </span>
           </div>
 
@@ -225,7 +255,7 @@ const statusLabel: Record<string, string> = {
 @layer smrt.theme {
   .smrt-agent-session-panel__root {
     background: var(--smrt-color-surface-container);
-    border-right: var(--smrt-hairline);
+    border-inline-end: var(--smrt-hairline);
   }
   .smrt-agent-session-panel__header {
     border-bottom: var(--smrt-hairline);
@@ -249,7 +279,7 @@ const statusLabel: Record<string, string> = {
     border: none;
     background: transparent;
     border-radius: var(--smrt-radius-medium);
-    text-align: left;
+    text-align: start;
     color: var(--smrt-color-on-surface);
     transition: background var(--smrt-duration-short2, 150ms);
   }

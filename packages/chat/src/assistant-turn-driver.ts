@@ -624,6 +624,9 @@ async function runExternalAssistantAttempt<M>(
   );
   const message = await persist(content, 'text', undefined, {
     ...replyMetadataFor({ stoppedReason }, reply),
+    ...(reply.fallback && !options.emptyAnswerFallback?.trim()
+      ? { _smrtInterfaceMessage: 'empty-answer' }
+      : {}),
     ...formatted?.metadata,
   });
   if (final.usage) {
@@ -670,6 +673,7 @@ async function endAtBudget<M>(
         kind: 'assistant',
         content: TURN_BUDGET_REPLY,
         metadata: {
+          _smrtInterfaceMessage: 'turn-budget',
           ...replyMetadataFor(
             { stoppedReason: 'budget' },
             { content: TURN_BUDGET_REPLY },
@@ -721,6 +725,9 @@ export async function recordWorkflowHandoff<M>(
         metadata: {
           ...author.metadata,
           runId: accepted.runId,
+          ...(accepted.message == null
+            ? { _smrtInterfaceMessage: 'workflow-handoff' }
+            : {}),
         },
       }),
     );

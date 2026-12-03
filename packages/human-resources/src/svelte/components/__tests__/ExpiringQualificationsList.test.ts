@@ -43,7 +43,7 @@ describe('ExpiringQualificationsList', () => {
     render(ExpiringQualificationsList, { props: { items: [items[0]] } });
     expect(screen.getByText('Cy Young')).toBeInTheDocument();
     expect(screen.getByText('Forklift')).toBeInTheDocument();
-    expect(screen.getByText('Expires 2026-10-20')).toBeInTheDocument();
+    expect(screen.getByText('Expires Oct 20, 2026')).toBeInTheDocument();
     expect(screen.getByText('In 17 days')).toBeInTheDocument();
   });
 

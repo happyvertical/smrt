@@ -1,4 +1,6 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
 /**
  * FileUpload - Drag-and-drop file upload component
  *
@@ -26,7 +28,8 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n/strings.forms.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Accepted file types (e.g., '.pdf,.csv' or 'application/pdf,text/csv') */
@@ -62,8 +65,8 @@ let {
   onchange,
   maxSize,
   disabled = false,
-  label = 'Drag and drop files here',
-  hint = 'or click to browse',
+  label,
+  hint,
   name,
   capture,
   required = false,
@@ -204,7 +207,14 @@ function addFiles(newFiles: File[]) {
   const rejected = filtered.filter((f) => !isFileAccepted(f));
   if (rejected.length > 0) {
     errorMessages.push(
-      t(M['ui.file_upload.rejected_type'], { count: rejected.length }),
+      t(
+        M[
+          new Intl.PluralRules(i18n.locale).select(rejected.length) === 'one'
+            ? 'ui.file_upload.rejected_type_one'
+            : 'ui.file_upload.rejected_type_other'
+        ],
+        { count: new Intl.NumberFormat(i18n.locale).format(rejected.length) },
+      ),
     );
     filtered = filtered.filter((f) => isFileAccepted(f));
   }
@@ -215,10 +225,17 @@ function addFiles(newFiles: File[]) {
     const oversized = filtered.filter((f) => f.size > limit);
     if (oversized.length > 0) {
       errorMessages.push(
-        t(M['ui.file_upload.exceeds_max_size'], {
-          count: oversized.length,
-          size: formatFileSize(limit),
-        }),
+        t(
+          M[
+            new Intl.PluralRules(i18n.locale).select(oversized.length) === 'one'
+              ? 'ui.file_upload.exceeds_max_size_one'
+              : 'ui.file_upload.exceeds_max_size_other'
+          ],
+          {
+            count: new Intl.NumberFormat(i18n.locale).format(oversized.length),
+            size: formatFileSize(limit),
+          },
+        ),
       );
       filtered = filtered.filter((f) => f.size <= limit);
     }
@@ -246,10 +263,19 @@ function removeFile(index: number) {
 }
 
 function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024)
+    return `${new Intl.NumberFormat(i18n.locale).format(bytes)} B`;
+  if (bytes < 1024 * 1024)
+    return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }
+const localizedLabel = $derived(
+  label ?? t(L['ui.localized.file_upload.drag_and_drop_files_here']),
+);
+
+const localizedHint = $derived(
+  hint ?? t(L['ui.localized.file_upload.or_click_to_browse']),
+);
 </script>
 
 <div class="smrt-file-upload__root" class:smrt-file-upload__disabled={disabled} data-density={density} data-smrt-component="FileUpload">
@@ -273,8 +299,8 @@ function formatFileSize(bytes: number): string {
         <line x1="12" y1="3" x2="12" y2="15" />
       </svg>
     </div>
-    <p class="smrt-file-upload__drop-zone-label" data-smrt-part="label">{label}</p>
-    <p class="smrt-file-upload__drop-zone-hint" data-smrt-part="description">{hint}</p>
+    <p class="smrt-file-upload__drop-zone-label" data-smrt-part="label">{localizedLabel}</p>
+    <p class="smrt-file-upload__drop-zone-hint" data-smrt-part="description">{localizedHint}</p>
   </div>
   <!-- Visually hidden rather than `hidden`: a hidden control cannot be focused,
        so the browser could not show its `required` validation bubble and would

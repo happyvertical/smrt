@@ -1,0 +1,21 @@
+/** English captions for exact fields selected by stock generated web screens. */
+export const screenFieldEnglishMessages = {
+  'video.fields.CharacterAsset.created_at.label': 'Created at',
+  'video.fields.CharacterAsset.updated_at.label': 'Updated at',
+  'video.fields.CharacterAsset.createdAt.label': 'Created at',
+  'video.fields.CharacterAsset.updatedAt.label': 'Updated at',
+  'video.fields.Character.created_at.label': 'Created at',
+  'video.fields.Character.updated_at.label': 'Updated at',
+  'video.fields.CompositeJob.created_at.label': 'Created at',
+  'video.fields.CompositeJob.updated_at.label': 'Updated at',
+  'video.fields.VideoComposition.created_at.label': 'Created at',
+  'video.fields.VideoComposition.updated_at.label': 'Updated at',
+  'video.fields.Performer.created_at.label': 'Created at',
+  'video.fields.Performer.updated_at.label': 'Updated at',
+  'video.fields.Scene.created_at.label': 'Created at',
+  'video.fields.Scene.updated_at.label': 'Updated at',
+  'video.fields.VideoShotCharacter.created_at.label': 'Created at',
+  'video.fields.VideoShotCharacter.updated_at.label': 'Updated at',
+  'video.fields.VideoWorkflow.created_at.label': 'Created at',
+  'video.fields.VideoWorkflow.updated_at.label': 'Updated at',
+} as const;

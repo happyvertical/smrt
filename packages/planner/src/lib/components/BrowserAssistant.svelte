@@ -1,4 +1,14 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { captionMessages } from '../i18n/strings.captions.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+
 import { AssistantDock } from '@happyvertical/smrt-chat/svelte';
 import {
   type ReportConfirmationOutcome,
@@ -14,12 +24,14 @@ import { plannerConversationStarters } from '../assistant/starters.ts';
 import { isThemeUndoRef } from '../assistant/theme-undo.svelte.ts';
 import { createHandsFreeCapture as handsFreeCapture } from '../assistant/voice-host.ts';
 import { cookbookStore } from '../cookbook/store.svelte.ts';
+import { parseCookbook } from '../cookbook/validate.js';
 import { useDataSource } from '../data/context.ts';
 import { applyLibraryCookbook, needsConfirm } from '../library/apply.ts';
+import { resolveLibraryCookbook } from '../library/document.js';
 import { getLibraryCookbook } from '../library/index.ts';
 import { previewMenu } from '../library/menu.ts';
 import { appHref } from '../planner/app.svelte.ts';
-import { recipes } from '../recipes/index.ts';
+import { recipes as authoredRecipes } from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { plannerReportsFor } from '../reports/planner.ts';
 import { plannerReportSources } from '../reports/sources.ts';
@@ -54,17 +66,20 @@ $effect(() => {
 const model = $derived(getModel(session.prefs.modelId));
 const dataSource = useDataSource();
 const suggestions = $derived(
-  plannerConversationStarters(plannerReportSources(recipeState.ids, recipes)),
+  plannerConversationStarters(
+    plannerReportSources(recipeState.ids, recipes),
+    i18n.t,
+  ),
 );
 const thinkName = $derived(
   session.mode === 'manual'
-    ? 'Off'
+    ? i18n.t(M['planner.copy.off_ca7981'])
     : session.mode === 'browser'
       ? model
         ? shortLabel(model)
         : ''
       : session.mode === 'host'
-        ? 'Server'
+        ? i18n.t(M['planner.copy.server_aef7de'])
         : session.remoteLabel,
 );
 
@@ -72,6 +87,14 @@ const thinkName = $derived(
 // settings. It only ever runs from the confirm button below.
 $effect(() => {
   const offers = session.offers;
+  offers.presentError = (cookbook, error, t) => {
+    const parsed = resolveLibraryCookbook(
+      cookbook,
+      (input) => parseCookbook(input, { translate: t }),
+      settingsOfCookbook(cookbook.settings),
+    );
+    return parsed.ok ? error : parsed.error;
+  };
   offers.applier = (cookbook) => {
     const result = applyLibraryCookbook(
       cookbook,
@@ -84,6 +107,7 @@ $effect(() => {
   };
   return () => {
     offers.applier = null;
+    offers.presentError = null;
   };
 });
 
@@ -96,34 +120,39 @@ $effect(() => {
 });
 </script>
 
+{#snippet localizedMessage({ message }: { message: import('@happyvertical/smrt-chat/svelte').AssistantMessage })}
+  <p class="smrt-browser-assistant__message" data-smrt-part="message">{session.transport.presentMessage?.(message, i18n.t, i18n.locale) ?? message.content}</p>
+{/snippet}
+
 {#snippet themeUndo(ref: unknown)}
   {#if isThemeUndoRef(ref) && session.themeUndos}
     {@const entry = session.themeUndos.undos[ref.undoId]}
     {#if entry?.status === 'available'}
-      <div class="smrt-browser-assistant__offer" data-smrt-part="status" role="group" aria-label="Theme change">
+      <div class="smrt-browser-assistant__offer" data-smrt-part="status" role="group" aria-label={i18n.t(M["planner.copy.theme_change_6439c3"])}>
         <Button variant="secondary" onclick={() => session.themeUndos?.undo(entry.id)}>
-          Undo theme change
+          {i18n.t(M["planner.copy.undo_theme_change_fd61d5"])}
         </Button>
       </div>
     {:else if entry?.status === 'undone'}
-      <p class="smrt-browser-assistant__offer-note" data-smrt-part="status" role="status">Theme restored.</p>
+      <p class="smrt-browser-assistant__offer-note" data-smrt-part="status" role="status">{i18n.t(M["planner.copy.theme_restored_1c580b"])}</p>
     {/if}
   {/if}
 {/snippet}
 
-{#snippet toolCard(message: { toolCallData?: unknown })}
+{#snippet toolCard(message: {id?:string; toolCallData?: unknown })}
   {#each Array.isArray(message.toolCallData) ? message.toolCallData : [message.toolCallData] as ref, i (i)}
     {@render offerCard(ref)}
     {@render themeUndo(ref)}
-    {@render reportCard(ref)}
+    {@render reportCard(ref,message.id)}
   {/each}
 {/snippet}
 
-{#snippet reportCard(ref: unknown)}
+{#snippet reportCard(ref: unknown,messageId?:string)}
   {@const proposal = runtimeReportProposalFromMessage({ toolCallData: ref })}
   {#if proposal}
     <ReportProposalCard
       {proposal}
+      displayDescription={session.transport.presentReportDescription?.(messageId,proposal.specHash,i18n.t,i18n.locale)}
       answered={(ref as { outcome?: ReportConfirmationOutcome }).outcome ?? null}
       onoutcome={(outcome) => session.transport.recordReportOutcome(proposal.specHash, outcome)}
     />
@@ -137,9 +166,9 @@ $effect(() => {
     {#if offer && cookbook}
       {#if offer.status === 'pending'}
         {@const menu = previewMenu(cookbook.document)}
-        <div class="smrt-browser-assistant__offer" data-smrt-part="status" role="group" aria-label="Add the {cookbook.name} cookbook">
+        <div class="smrt-browser-assistant__offer" data-smrt-part="status" role="group" aria-label={i18n.t(M["planner.copy.add_the_name_cookbook_17b671"], { name: cookbook.name })}>
           <div class="smrt-browser-assistant__offer-text" data-smrt-part="description">
-            <strong>{cookbook.name} cookbook</strong>
+            <strong>{i18n.t(captionMessages["planner.captions.cookbook_title"], { name: cookbook.name })}</strong>
             <span>{cookbook.summary}</span>
             {#if menu.length}
               <ul class="smrt-browser-assistant__offer-menu" data-smrt-part="list">
@@ -153,19 +182,19 @@ $effect(() => {
             {/if}
           </div>
           <Button onclick={() => session.offers.accept(offer.id)}>
-            Add {cookbook.name} cookbook
+            {i18n.t(captionMessages["planner.captions.add_cookbook"], { name: cookbook.name })}
           </Button>
           <Button variant="secondary" onclick={() => session.offers.decline(offer.id)}>
-            No thanks
+            {i18n.t(M["planner.copy.no_thanks_497807"])}
           </Button>
           {#if needsConfirm(cookbookStore)}
-            <small>Replaces your recipes, menu and sample records.</small>
+            <small>{i18n.t(M["planner.copy.replaces_your_recipes_menu_and_sample_records_bf4d02"])}</small>
           {/if}
         </div>
       {:else if offer.status === 'applied'}
-        <p class="smrt-browser-assistant__offer-note" data-smrt-part="status" role="status">{cookbook.name} set up.</p>
+        <p class="smrt-browser-assistant__offer-note" data-smrt-part="status" role="status">{cookbook.name} {i18n.t(M["planner.copy.set_up_cff454"])}</p>
       {:else if offer.status === 'failed'}
-        <p class="smrt-browser-assistant__offer-note" data-smrt-part="error" role="alert">{offer.error}</p>
+        <p class="smrt-browser-assistant__offer-note" data-smrt-part="error" role="alert">{session.offers.errorFor(offer.id, i18n.t, i18n.locale)}</p>
       {/if}
     {/if}
   {/if}
@@ -174,12 +203,9 @@ $effect(() => {
 <div class="smrt-browser-assistant__root" data-smrt-component="BrowserAssistant">
   {#if session.status === 'unsupported'}
     <div class="smrt-browser-assistant__panel" data-smrt-part="panel" role="status">
-      <h2>Assistant unavailable</h2>
+      <h2>{i18n.t(M["planner.copy.assistant_unavailable_5efc56"])}</h2>
       <p>
-        The assistant runs a small model on your graphics card using WebGPU, and
-        this browser does not offer it. Try a recent Chrome, Edge or Safari on a
-        computer. Nothing else changes: the cards on the Planner page add and
-        remove recipes without it.
+        {i18n.t(M["planner.copy.the_assistant_runs_a_small_model_on_your_graphics_card__d808b7"])}
       </p>
     </div>
   {:else if session.status === 'ready'}
@@ -189,8 +215,8 @@ $effect(() => {
         <a
           class="smrt-browser-assistant__model-link" data-smrt-part="icon"
           href={settingsHref}
-          aria-label="AI settings: change model or voice"
-          title="AI settings"
+          aria-label={i18n.t(M["planner.copy.ai_settings_change_model_or_voice_94776c"])}
+          title={i18n.t(M["planner.copy.ai_settings_377c48"])}
         >
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
             <path
@@ -225,8 +251,9 @@ $effect(() => {
         contextMode="server"
         conversations="single"
         {suggestions}
-        composerPlaceholder="I run a bakery…"
+        composerPlaceholder={i18n.t(M["planner.copy.i_run_a_bakery_3c612b"])}
         toolCall={toolCard}
+        renderMessage={localizedMessage}
         dictation={voice.dictation}
         dictationMode={aiState.handsFreeActive ? 'hands-free' : 'push'}
         {handsFreeCapture}
@@ -239,9 +266,9 @@ $effect(() => {
     <!-- The header control only opens the dock once the assistant is ready;
          this covers a dock left open when the model goes away. -->
     <div class="smrt-browser-assistant__panel" data-smrt-part="panel" role="status">
-      <h2>Assistant</h2>
-      <p>The assistant is not set up.</p>
-      <a href={settingsHref}>Set up the assistant</a>
+      <h2>{i18n.t(M["planner.copy.assistant_391e40"])}</h2>
+      <p>{i18n.t(M["planner.copy.the_assistant_is_not_set_up_adac8b"])}</p>
+      <a href={settingsHref}>{i18n.t(M["planner.copy.set_up_the_assistant_472a04"])}</a>
     </div>
   {/if}
 </div>
@@ -249,6 +276,7 @@ $effect(() => {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-browser-assistant__message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .smrt-browser-assistant__root {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

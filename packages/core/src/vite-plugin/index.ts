@@ -58,6 +58,13 @@ import {
   selectObjectDeclarations,
   warnObjectDeclarationCollisions,
 } from '../manifest/object-declarations.js';
+import {
+  canonicalManifestObjects,
+  consumedRecipes,
+  localKnowledgeRecipes,
+  mergeManifestRecipes,
+  registerRecipeProducer,
+} from '../manifest/recipe-producer-context.js';
 import { isTestArtifactManifest } from '../manifest/test-artifacts.js';
 import {
   BUILD_SCHEMA_MODULE,
@@ -967,6 +974,7 @@ export function smrtPlugin(
   /** The watcher rescan that has not started yet, if any. */
   let queuedWatchedRescan: Promise<void> | undefined;
   let activeBuildStart: Promise<void> | undefined;
+  let activeConfigResolved: Promise<void> | undefined;
   let pluginMode: 'server' | 'client' = 'server';
   let projectRoot: string = process.cwd();
   let config: SmrtResolvedConfig | null = null; // Store resolved config for closeBundle hook
@@ -1043,6 +1051,10 @@ export function smrtPlugin(
     m: SmartObjectManifest,
     rootDir: string,
   ): Promise<void> {
+    const recipes = mergeManifestRecipes(
+      m.recipes,
+      consumedRecipes(plugin.api),
+    );
     try {
       const { mkdirSync } = await import('node:fs');
       const { resolve } = await import('node:path');
@@ -1051,7 +1063,10 @@ export function smrtPlugin(
       mkdirSync(smrtDir, { recursive: true });
 
       const manifestPath = resolve(smrtDir, 'manifest.json');
-      const merged = mergeExternalManifestEntries(m, manifestPath);
+      const merged = { ...mergeExternalManifestEntries(m, manifestPath) };
+      merged.objects = canonicalManifestObjects(merged.objects);
+      if (recipes.length) merged.recipes = recipes;
+      else delete merged.recipes;
       merged.schemaFingerprint = tryComputeManifestSchemaFingerprint(
         merged,
         (error) =>
@@ -1111,13 +1126,16 @@ export function smrtPlugin(
     const { mkdirSync } = await import('node:fs');
     const { dirname } = await import('node:path');
     mkdirSync(dirname(outputPath), { recursive: true });
-    const artifact = buildDomainKnowledgeManifest({
-      manifest: m,
-      rootDir,
-      manifestPath,
-      config: resolvedKnowledge,
-      agentSurface,
-    });
+    const artifact = localKnowledgeRecipes(
+      buildDomainKnowledgeManifest({
+        manifest: m,
+        rootDir,
+        manifestPath,
+        config: resolvedKnowledge,
+        agentSurface,
+      }),
+      manifest,
+    );
     const emitted = deterministic
       ? { ...artifact, generatedAt: DETERMINISTIC_GENERATED_AT }
       : preserveKnowledgeGeneratedAt(outputPath, artifact);
@@ -1333,70 +1351,78 @@ export function smrtPlugin(
       resolveKnowledgeConfig: (currentManifest: SmartObjectManifest) =>
         resolveKnowledgeConfig(projectRoot, currentManifest),
       async resolveKnowledgeAgentSurface() {
-        await (activeBuildStart ?? activeManifestScan);
+        await (activeBuildStart ?? activeConfigResolved ?? activeManifestScan);
         return agentSurface;
       },
     } satisfies SmrtPluginApi,
 
     async configResolved(resolvedConfig) {
-      hasFreshConfigResolvedManifest = false;
-      // Store config for closeBundle hook
-      config = resolvedConfig;
-      resolvedPluginNames = (resolvedConfig.plugins || []).map(
-        (plugin) => plugin?.name || '',
-      );
-
-      // Store project root for file scanning
-      projectRoot = configuredProjectRoot ?? resolvedConfig.root;
-      if (svelteKit.enabled && routeLifecycleConfig) {
-        assertSvelteKitRouteCoordinationComplete(routeLifecycleConfig);
-      }
-
-      // Detect plugin mode based on build configuration
-      if (mode === 'auto') {
-        const isSSRBuild = resolvedConfig.build?.ssr;
-        const isFederationBuild = resolvedConfig.plugins.some((p) =>
-          p.name?.includes('federation'),
+      const work = (async () => {
+        hasFreshConfigResolvedManifest = false;
+        // Store config for closeBundle hook
+        config = resolvedConfig;
+        resolvedPluginNames = (resolvedConfig.plugins || []).map(
+          (plugin) => plugin?.name || '',
         );
-        const isClientBuild =
-          isFederationBuild ||
-          (!isSSRBuild && resolvedConfig.build?.target === 'esnext');
 
-        pluginMode = isClientBuild ? 'client' : 'server';
-      } else {
-        pluginMode = mode;
-      }
-
-      console.log(`[smrt] Running in ${pluginMode} mode`);
-
-      // Scan files and generate initial manifest in all modes
-      manifest =
-        configHookManifest ?? (await scanAndGenerateManifest(projectRoot));
-      configHookManifest = null;
-
-      // Write local manifest for CLI discovery (Issue #963)
-      if (manifest && !generationSnapshot) {
-        await writeLocalManifest(manifest, projectRoot);
-      }
-      if (manifest) {
-        validateLibraryMinifySetup(manifest, 'configResolved');
-        validateConsumerPluginSetup(manifest, 'configResolved');
-        if (validateCliApiCoherence) {
-          validateCliIncludeAgainstApi(manifest);
+        // Store project root for file scanning
+        projectRoot = configuredProjectRoot ?? resolvedConfig.root;
+        if (svelteKit.enabled && routeLifecycleConfig) {
+          assertSvelteKitRouteCoordinationComplete(routeLifecycleConfig);
         }
-      }
 
-      // Generate SvelteKit routes if enabled
-      if (svelteKit.enabled && manifest && !generatedRoutesDuringConfig) {
-        await generateConfiguredSvelteKitRoutes(projectRoot, manifest);
-      }
-      generatedRoutesDuringConfig = false;
+        // Detect plugin mode based on build configuration
+        if (mode === 'auto') {
+          const isSSRBuild = resolvedConfig.build?.ssr;
+          const isFederationBuild = resolvedConfig.plugins.some((p) =>
+            p.name?.includes('federation'),
+          );
+          const isClientBuild =
+            isFederationBuild ||
+            (!isSSRBuild && resolvedConfig.build?.target === 'esnext');
 
-      // Vite calls buildStart immediately after configResolved for the initial
-      // build. The manifest already reflects the same source tree, so let that
-      // first hook reuse it. Later buildStart calls are watch rebuilds and must
-      // rescan changed classes.
-      hasFreshConfigResolvedManifest = true;
+          pluginMode = isClientBuild ? 'client' : 'server';
+        } else {
+          pluginMode = mode;
+        }
+
+        console.log(`[smrt] Running in ${pluginMode} mode`);
+
+        // Scan files and generate initial manifest in all modes
+        manifest =
+          configHookManifest ?? (await scanAndGenerateManifest(projectRoot));
+        configHookManifest = null;
+
+        // Write local manifest for CLI discovery (Issue #963)
+        if (manifest && !generationSnapshot) {
+          await writeLocalManifest(manifest, projectRoot);
+        }
+        if (manifest) {
+          validateLibraryMinifySetup(manifest, 'configResolved');
+          validateConsumerPluginSetup(manifest, 'configResolved');
+          if (validateCliApiCoherence) {
+            validateCliIncludeAgainstApi(manifest);
+          }
+        }
+
+        // Generate SvelteKit routes if enabled
+        if (svelteKit.enabled && manifest && !generatedRoutesDuringConfig) {
+          await generateConfiguredSvelteKitRoutes(projectRoot, manifest);
+        }
+        generatedRoutesDuringConfig = false;
+
+        // Vite calls buildStart immediately after configResolved for the initial
+        // build. The manifest already reflects the same source tree, so let that
+        // first hook reuse it. Later buildStart calls are watch rebuilds and must
+        // rescan changed classes.
+        hasFreshConfigResolvedManifest = true;
+      })();
+      activeConfigResolved = work;
+      try {
+        await work;
+      } finally {
+        if (activeConfigResolved === work) activeConfigResolved = undefined;
+      }
     },
 
     async buildStart() {
@@ -1723,6 +1749,10 @@ export function smrtPlugin(
       }
     },
   };
+  registerRecipeProducer(plugin.api, async () => {
+    await (activeBuildStart ?? activeConfigResolved ?? activeManifestScan);
+    return manifest;
+  });
   markSvelteKitRouteParticipant(
     plugin,
     'producer',
@@ -2705,6 +2735,12 @@ declare module '@happyvertical/smrt-virt-web' {
     default?: unknown;
     /** Developer-authored \`@field({ description })\` (#2046) — end-user help seed. */
     description?: string;
+  descriptionKey?: string | null;
+  label?: string;
+  labelKey?: string | null;
+  /** Presentation only; canonical enum values and control roles are unchanged. */
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
+  enumLabels?: Readonly<Record<string, string>>;
     /** Static \`@field({ ui })\` hints (#2046). */
     ui?: SmrtWebFieldUIHints;
   }
@@ -2769,6 +2805,9 @@ declare module '@happyvertical/smrt-virt-web' {
     className: string;
     endpoint: string;
     idField: string;
+    displayLabelField?: string;
+    listFields?: string[];
+    displayLabelProjection?: { via: string; field: string; fallback: string; fallbackKey?: string };
     actions: string[];
     fields: Record<string, SmrtWebFieldDefinition>;
     /** Manifest-derived relationship edges to sibling REST collections. */

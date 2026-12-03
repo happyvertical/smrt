@@ -13,6 +13,11 @@ import {
   parseOverviewOverride,
 } from '@happyvertical/smrt-svelte/overview';
 import type { ShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
+import {
+  english,
+  type PlannerPresenter,
+  type PlannerTranslate,
+} from '../i18n/translate.js';
 import { isOverviewId, overviewDefinition } from './definitions.ts';
 import { overviewRegistry } from './registry.ts';
 
@@ -28,14 +33,25 @@ export interface ParsedOverviews {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function describe(id: string, issue: OverviewIssue): string {
+function describe(
+  id: string,
+  issue: OverviewIssue,
+  t: PlannerTranslate = english,
+): string {
   const what = issue.widgetId
-    ? `widget ${issue.widgetId}${issue.type ? ` (${issue.type})` : ''}`
-    : 'an entry';
+    ? t('planner.copy.widget_id_type_112f42', {
+        id: issue.widgetId,
+        type: issue.type ? ` (${issue.type})` : '',
+      })
+    : t('planner.copy.an_entry_9fb7f2');
   const options = issue.options?.length
     ? `: ${issue.options.map((o) => `${o.key} ${o.code}`).join(', ')}`
     : '';
-  return `Overview ${id}: ${what} was dropped (${issue.code}${options}).`;
+  return t('planner.copy.overview_id_entry_was_dropped_reason_ca8706', {
+    id,
+    entry: what,
+    reason: issue.code + options,
+  });
 }
 
 /**
@@ -120,17 +136,28 @@ export function checkStoredOverride(
 export function parseOverviews(
   input: unknown,
   layout: ShellLayout | undefined,
+  t: PlannerTranslate = english,
+  onDrop?: (present: PlannerPresenter) => void,
 ): ParsedOverviews | null {
   if (!isObject(input)) return null;
   const entries: [string, OverviewOverride][] = [];
   const dropped: string[] = [];
   for (const id of Object.keys(input).sort()) {
     if (!isOverviewId(id, layout)) {
-      dropped.push(`Overview ${id} is not a page in this app and was dropped.`);
+      const present: PlannerPresenter = (t) =>
+        t(
+          'planner.copy.overview_id_is_not_a_page_in_this_app_and_was_dropped_70b750',
+          { id },
+        );
+      dropped.push(present(t, 'en'));
+      onDrop?.(present);
       continue;
     }
     const { override, issues } = checkStoredOverride(id, input[id]);
-    for (const issue of issues) dropped.push(describe(id, issue));
+    for (const issue of issues) {
+      dropped.push(describe(id, issue, t));
+      onDrop?.((t) => describe(id, issue, t));
+    }
     if (override) entries.push([id, override]);
   }
   // fromEntries defines own keys, so a "__proto__" id cannot touch the prototype.

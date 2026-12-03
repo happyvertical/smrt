@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
 import CustomerForm from '../components/CustomerForm.svelte';
 import VendorForm from '../components/VendorForm.svelte';
 import { M } from '../i18n.js';

@@ -119,7 +119,7 @@ async function handleSave(slotId: string, config: unknown) {
 <div class="smrt-agent-settings-shell__root" class:smrt-agent-settings-shell__single-agent={agents.length === 1} data-smrt-component="AgentSettingsShell">
 	{#if agents.length > 1}
 		<aside class="smrt-agent-settings-shell__sidebar" data-smrt-part="panel">
-			<h3 class="smrt-agent-settings-shell__sidebar-title" data-smrt-part="title" id="{idBase}-agents-title">Agents</h3>
+			<h3 class="smrt-agent-settings-shell__sidebar-title" data-smrt-part="title" id="{idBase}-agents-title">{t(M["agents.interface.agents"])}</h3>
 			<div
 				class="smrt-agent-settings-shell__list" data-smrt-part="list"
 				role="tablist"
@@ -192,6 +192,10 @@ async function handleSave(slotId: string, config: unknown) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-agent-settings-shell__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-agent-settings-shell__root :global(input), .smrt-agent-settings-shell__root :global(select), .smrt-agent-settings-shell__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-agent-settings-shell__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-agent-settings-shell__root {
     display: grid;
     grid-template-columns: 220px 1fr;
@@ -273,7 +277,7 @@ async function handleSave(slotId: string, config: unknown) {
     border: none;
     background: transparent;
     border-radius: var(--smrt-radius-md);
-    text-align: left;
+    text-align: start;
     transition:
 			background-color var(--smrt-duration-short2, 150ms) var(--smrt-easing-standard, ease),
 			color var(--smrt-duration-short2, 150ms) var(--smrt-easing-standard, ease);

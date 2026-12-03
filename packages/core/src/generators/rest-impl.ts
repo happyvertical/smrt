@@ -22,7 +22,7 @@ import { resolveDispatchTenantId } from '../dispatch';
 import { ConfigurationError } from '../errors';
 import { resolveGetStringFilter } from '../interceptors';
 import type { PublicJsonOptions, SmrtObject } from '../object';
-import { publicSerializerOf } from '../public-json';
+import { publicSerializerOf, toPublicJSONProjection } from '../public-json';
 import { assertQueryAccess, parseRestListWhere } from '../query-access';
 import {
   buildDefaultListOrderBy,
@@ -88,6 +88,7 @@ import {
 } from '../sync/apply';
 import {
   DISPLAY_LABEL_FIELD,
+  getDisplayLabelProjectionOrigin,
   resolveDisplayLabelProjection,
 } from '../ui-metadata';
 import { computeWebManifestHash } from '../vite-plugin/web-collections';
@@ -2903,6 +2904,12 @@ export class APIGeneratorImpl {
    * (`publicSerializerOf`), never a property read from the instance.
    */
   private toPublicData(object: unknown, req: Request): unknown {
+    if (
+      req.method === 'GET' &&
+      getDisplayLabelProjectionOrigin(object) !== undefined &&
+      new URL(req.url).searchParams.get('smrt[presentation]') === 'displayLabel'
+    )
+      return toPublicJSONProjection(object, this.getPublicJsonOptions(req));
     const serialize = publicSerializerOf(object);
     return serialize ? serialize(this.getPublicJsonOptions(req)) : object;
   }

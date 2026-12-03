@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * ReferralStatusList — referrer-portal referral status view (#1931).
  *
@@ -23,18 +29,18 @@ let { referrals = [], locale }: Props = $props();
 
 <div class="smrt-referral-status-list__root" data-smrt-component="ReferralStatusList">
   {#if referrals.length === 0}
-    <p class="smrt-referral-status-list__empty" data-smrt-part="empty">No referrals yet.</p>
+    <p class="smrt-referral-status-list__empty" data-smrt-part="empty">{t(B["sales.referral_status_list.no_referrals_yet"])}</p>
   {:else}
     <table>
       <thead data-smrt-part="header">
         <tr>
-          <th scope="col">Status</th>
-          <th scope="col">Target</th>
-          <th scope="col">Credit</th>
-          <th scope="col">Program</th>
-          <th scope="col">Attributed</th>
-          <th scope="col">Qualified</th>
-          <th scope="col">Expires</th>
+          <th scope="col">{t(B["sales.referral_status_list.status"])}</th>
+          <th scope="col">{t(B["sales.referral_status_list.target"])}</th>
+          <th scope="col">{t(B["sales.referral_status_list.credit"])}</th>
+          <th scope="col">{t(B["sales.referral_status_list.program"])}</th>
+          <th scope="col">{t(B["sales.referral_status_list.attributed"])}</th>
+          <th scope="col">{t(B["sales.referral_status_list.qualified"])}</th>
+          <th scope="col">{t(B["sales.referral_status_list.expires"])}</th>
         </tr>
       </thead>
       <tbody data-smrt-part="body">
@@ -52,15 +58,15 @@ let { referrals = [], locale }: Props = $props();
               {/if}
             </td>
             <td class="smrt-referral-status-list__credit" data-smrt-part="cell">
-              {formatPercent(referral.creditFraction, locale)}
+              {formatPercent(referral.creditFraction, locale ?? i18n.locale)}
               {#if referral.splitGroupId}
-                <Badge variant="info" size="sm">split</Badge>
+                <Badge variant="info" size="sm">{t(B["sales.referral_status_list.split"])}</Badge>
               {/if}
             </td>
             <td>{referral.programName ?? '—'}</td>
-            <td>{formatDate(referral.attributedAt, locale)}</td>
-            <td>{formatDate(referral.qualifiedAt, locale)}</td>
-            <td>{formatDate(referral.expiresAt, locale)}</td>
+            <td>{formatDate(referral.attributedAt, locale ?? i18n.locale)}</td>
+            <td>{formatDate(referral.qualifiedAt, locale ?? i18n.locale)}</td>
+            <td>{formatDate(referral.expiresAt, locale ?? i18n.locale)}</td>
           </tr>
         {/each}
       </tbody>

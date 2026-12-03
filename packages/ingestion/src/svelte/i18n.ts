@@ -182,7 +182,7 @@ export const M = defineMessages({
 });
 /**
  * The message key for a server value (a review state, a generation outcome),
- * or undefined when none exists; callers then draw the value itself.
+ * or undefined for an unknown server value, which the caller preserves verbatim.
  */
 export function messageKey(
   prefix: 'ingestion.reviewState.' | 'ingestion.outcome.',

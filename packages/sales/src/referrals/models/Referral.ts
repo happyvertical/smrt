@@ -68,12 +68,18 @@ export class Referral extends SmrtObject {
   tenantId: string | null = null;
 
   /** The Referrer credited with the introduction. Required. */
-  @field({ description: 'The affiliate who sent this person.' })
+  @field({
+    description: 'The affiliate who sent this person.',
+    descriptionKey: 'sales.fields.referral.referrerid.description',
+  })
   @foreignKey('Referrer', { required: true, requiredFor: 'identity' })
   referrerId: string = '';
 
   /** The ReferralProgram the referral belongs to. Required. */
-  @field({ description: 'The program this referral counts towards.' })
+  @field({
+    description: 'The program this referral counts towards.',
+    descriptionKey: 'sales.fields.referral.programid.description',
+  })
   @foreignKey('ReferralProgram', { required: true, requiredFor: 'identity' })
   programId: string = '';
 
@@ -90,6 +96,7 @@ export class Referral extends SmrtObject {
   @field({
     description:
       'Whether the referral is waiting, has led to a sale or has lapsed.',
+    descriptionKey: 'sales.fields.referral.status.description',
   })
   status: ReferralStatus = 'pending';
 

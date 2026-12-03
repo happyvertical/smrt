@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { Icon } from '@happyvertical/smrt-ui';
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
 import { matchOption } from '@happyvertical/smrt-ui/utils/forms/formatters.js';
@@ -36,7 +42,7 @@ let {
   label,
   description,
   options,
-  placeholder = 'Select an option...',
+  placeholder,
   value = $bindable(''),
   disabled = false,
   required = false,
@@ -82,8 +88,13 @@ $effect(() => {
       get description() {
         const optionsDescription = options.map((o) => o.label).join(', ');
         return description
-          ? `${description}. Options: ${optionsDescription}`
-          : `Options: ${optionsDescription}`;
+          ? t(L['ui.select_input.description_options'], {
+              description,
+              options: optionsDescription,
+            })
+          : t(L['ui.select_input.options_description'], {
+              options: optionsDescription,
+            });
       },
       setValue: (v: unknown) => {
         const strVal = String(v ?? '');
@@ -129,6 +140,9 @@ function handleChange(e: Event) {
   const target = e.target as HTMLSelectElement;
   updateValue(target.value);
 }
+const localizedPlaceholder = $derived(
+  placeholder ?? t(L['ui.localized.select_input.select_an_option']),
+);
 </script>
 
 <div 
@@ -158,7 +172,7 @@ function handleChange(e: Event) {
         onblur={() => isFocused = false}
       >
         {#if !hasEmptyOption}
-          <option value="" disabled selected={!value}>{placeholder}</option>
+          <option value="" disabled selected={!value}>{localizedPlaceholder}</option>
         {/if}
         {#each uniqueOptions as option (option.value)}
           <option value={option.value}>{option.label}</option>

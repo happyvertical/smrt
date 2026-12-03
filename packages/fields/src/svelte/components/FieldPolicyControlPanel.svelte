@@ -1,4 +1,17 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { validationMessages } from '../i18n.validation.js';
+
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  fieldPolicyHelp,
+  fieldPolicyInterfaceError,
+  fieldPolicyLabel,
+} from '../interface-text.js';
+
+const localeStore = useUIText();
+const { t: uiText } = localeStore;
+
 /**
  * Main-content tenant-admin destination for field defaults. The host supplies
  * the SettingsCatalog shell and generated-client adapter, keeping this package
@@ -65,11 +78,15 @@ let {
   catalog,
   baseUrl,
   permissions,
-  heading = 'Field settings',
+  heading: headingProp,
   onchanged,
   confirmAction,
   suggestionAdapter,
 }: FieldPolicyControlPanelProps = $props();
+
+const heading = $derived(
+  headingProp ?? uiText(L['fields.field_policy_control_panel.dynamic_1']),
+);
 
 // Before client effects run (including SSR), render the server snapshot.
 // Later mutations replace `audit`; prop changes continue to resync it below.
@@ -89,7 +106,9 @@ const canManage = $derived(
     (permissions === undefined || permissions.includes('fields.policy.manage')),
 );
 const selected = $derived(data.page.selected);
-const decoratedPage = $derived(decorateCatalogPage(data.page, visibleAudit));
+const decoratedPage = $derived(
+  decorateCatalogPage(data.page, visibleAudit, uiText, localeStore.locale),
+);
 const preservedParams = $derived(fieldPolicyCatalogPreservedParams(data));
 
 $effect(() => {
@@ -120,8 +139,8 @@ async function loadEditor(): Promise<void> {
     if (token === generation)
       error =
         cause instanceof Error
-          ? cause.message
-          : 'Unable to load field settings.';
+          ? fieldPolicyInterfaceError(cause.message)
+          : L['fields.field_policy_control_panel.dynamic_2'];
   } finally {
     if (token === generation) loadingEditor = false;
   }
@@ -139,8 +158,8 @@ async function refreshAudit(): Promise<boolean> {
     if (token !== auditGeneration) return false;
     error =
       cause instanceof Error
-        ? cause.message
-        : 'Unable to refresh field settings.';
+        ? fieldPolicyInterfaceError(cause.message)
+        : L['fields.field_policy_control_panel.dynamic_3'];
     return false;
   }
 }
@@ -155,9 +174,7 @@ async function resetOrganization(): Promise<void> {
   const ids = orgRowIdsForObject(visibleAudit, selected.objectRef);
   if (!ids.length) return;
   if (
-    !(await confirm(
-      'Reset every organization override for this object? This cannot be undone.',
-    ))
+    !(await confirm(uiText(L['fields.field_policy_control_panel.dynamic_4'])))
   )
     return;
   busy = true;
@@ -171,8 +188,8 @@ async function resetOrganization(): Promise<void> {
   } catch (cause) {
     error =
       cause instanceof Error
-        ? cause.message
-        : 'Unable to reset organization overrides.';
+        ? fieldPolicyInterfaceError(cause.message)
+        : L['fields.field_policy_control_panel.dynamic_5'];
   } finally {
     const refreshed = await refreshAudit();
     await loadEditor();
@@ -183,7 +200,9 @@ async function resetOrganization(): Promise<void> {
 
 async function prune(id: string): Promise<void> {
   if (busy) return;
-  if (!(await confirm('Prune this stale policy row? This cannot be undone.')))
+  if (
+    !(await confirm(uiText(L['fields.field_policy_control_panel.dynamic_6'])))
+  )
     return;
   busy = true;
   error = null;
@@ -192,7 +211,9 @@ async function prune(id: string): Promise<void> {
     if (await refreshAudit()) onchanged?.();
   } catch (cause) {
     error =
-      cause instanceof Error ? cause.message : 'Unable to prune stale policy.';
+      cause instanceof Error
+        ? fieldPolicyInterfaceError(cause.message)
+        : L['fields.field_policy_control_panel.dynamic_7'];
   } finally {
     busy = false;
   }
@@ -206,7 +227,8 @@ async function editorMutated(): Promise<void> {
 }
 
 function valueText(cell: FieldPolicyLayerCell): string {
-  if (!cell.hasDefault) return 'No default';
+  if (!cell.hasDefault)
+    return uiText(L['fields.field_policy_control_panel.dynamic_8']);
   try {
     return JSON.stringify(cell.defaultValue) ?? 'undefined';
   } catch {
@@ -220,32 +242,41 @@ async function suggestionChanged(): Promise<void> {
     onchanged?.();
   }
 }
+function driftReasonText(reason: string): string {
+  if (reason === 'unknown-object')
+    return uiText(L['fields.policy.drift_unknown_object']);
+  if (reason === 'unknown-field')
+    return uiText(L['fields.policy.drift_unknown_field']);
+  if (reason === 'excluded-field')
+    return uiText(validationMessages['fields.policy.drift_excluded_field']);
+  return reason;
+}
 </script>
 
 {#if canManage}
   <section class="smrt-field-policy-control-panel__root" aria-label={heading} data-smrt-component="FieldPolicyControlPanel">
     <header>
       <h1>{heading}</h1>
-      <p>Manage inherited defaults, visibility, help, labels, order, and locks for every registered field.</p>
+      <p>{uiText(L["fields.field_policy_control_panel.copy_1"])}</p>
     </header>
-    {#if error}<p class="smrt-field-policy-control-panel__error" data-smrt-part="error" role="alert">{error}</p>{/if}
-    <Catalog page={decoratedPage} {baseUrl} {preservedParams} searchPlaceholder="Search fields">
+    {#if error}<p class="smrt-field-policy-control-panel__error" data-smrt-part="error" role="alert">{uiText(error)}</p>{/if}
+    <Catalog page={decoratedPage} {baseUrl} {preservedParams} searchPlaceholder={uiText(L["fields.field_policy_control_panel.copy_2"])}>
       {#snippet detail({ item }: { item: FieldPolicyDetailItem })}
         {@const rollup = fieldPolicyRollup(visibleAudit, item.objectRef, item.fieldName)}
         <article class="smrt-field-policy-control-panel__detail" data-smrt-part="body">
-          <h2>{rollup.resolved?.label ?? item.label}</h2>
-          <p>{rollup.resolved?.help ?? item.description ?? 'No help text.'}</p>
+          <h2>{fieldPolicyLabel(rollup.resolved, uiText, item.label)}</h2>
+          <p>{fieldPolicyHelp(rollup.resolved, uiText, item.description ?? null) ?? uiText(L["fields.field_policy_control_panel.dynamic_9"])}</p>
           <dl class="smrt-field-policy-control-panel__layers" data-smrt-part="group">
-            <div><dt>Code {rollup.code.contributed ? 'override' : 'inherited'}</dt><dd><code>{valueText(rollup.code)}</code> · {rollup.code.visibility}{rollup.code.locked ? ' · locked' : ''}</dd></div>
-            <div><dt>App {rollup.app.contributed ? 'override' : 'inherited'}</dt><dd><code>{valueText(rollup.app)}</code> · {rollup.app.visibility}{rollup.app.locked ? ' · locked' : ''}</dd></div>
-            <div><dt>Organization {rollup.org.contributed ? 'override' : 'inherited'}</dt><dd><code>{valueText(rollup.org)}</code> · {rollup.org.visibility}{rollup.org.locked ? ' · locked' : ''}</dd></div>
-            <div><dt>Users</dt><dd>{rollup.userCount} personal override{rollup.userCount === 1 ? '' : 's'}</dd></div>
+            <div><dt>{uiText(L["fields.field_policy_control_panel.copy_3"])} {rollup.code.contributed ? uiText(L["fields.policy.override"]) : uiText(L["fields.policy.inherited"])}</dt><dd><code>{valueText(rollup.code)}</code> · {uiText(L[`fields.policy.visibility_${rollup.code.visibility}`])}{rollup.code.locked ? uiText(L["fields.field_policy_control_panel.dynamic_10"]) : ''}</dd></div>
+            <div><dt>{uiText(L["fields.field_policy_control_panel.copy_4"])} {rollup.app.contributed ? uiText(L["fields.policy.override"]) : uiText(L["fields.policy.inherited"])}</dt><dd><code>{valueText(rollup.app)}</code> · {uiText(L[`fields.policy.visibility_${rollup.app.visibility}`])}{rollup.app.locked ? uiText(L["fields.field_policy_control_panel.dynamic_11"]) : ''}</dd></div>
+            <div><dt>{uiText(L["fields.field_policy_control_panel.copy_5"])} {rollup.org.contributed ? uiText(L["fields.policy.override"]) : uiText(L["fields.policy.inherited"])}</dt><dd><code>{valueText(rollup.org)}</code> · {uiText(L[`fields.policy.visibility_${rollup.org.visibility}`])}{rollup.org.locked ? uiText(L["fields.field_policy_control_panel.dynamic_12"]) : ''}</dd></div>
+            <div><dt>{uiText(L["fields.field_policy_control_panel.copy_6"])}</dt><dd>{uiText(L[rollup.userCount === 1 ? "fields.policy.personal_one" : "fields.policy.personal_other"], { count: localeStore.number(rollup.userCount) })}</dd></div>
           </dl>
-          {#if rollup.orgRow}<p>Organization row last changed {rollup.orgRow.updatedAt ?? 'unknown'}{rollup.orgRow.updatedBy ? ` by ${rollup.orgRow.updatedBy}` : ''}.</p>{/if}
-          {#if rollup.appRow}<p>App row is read-only{rollup.appRow.updatedBy ? ` (last changed by ${rollup.appRow.updatedBy})` : ''}.</p>{/if}
+          {#if rollup.orgRow}<p>{uiText(L["fields.policy.org_changed"], {time: rollup.orgRow.updatedAt ? localeStore.date(rollup.orgRow.updatedAt) : uiText(L["fields.policy.unknown"]), author: rollup.orgRow.updatedBy ? uiText(L["fields.policy.changed_by"], { name: rollup.orgRow.updatedBy }) : ""})}</p>{/if}
+          {#if rollup.appRow}<p>{uiText(L["fields.policy.app_readonly"], {author: rollup.appRow.updatedBy ? uiText(L["fields.policy.app_author"], { name: rollup.appRow.updatedBy }) : ""})}</p>{/if}
           <div class="smrt-field-policy-control-panel__actions" data-smrt-part="actions">
-            <Button type="button" disabled={busy || loadingEditor || !editorState} onclick={() => editorOpen = true}>Edit settings</Button>
-            <Button type="button" variant="ghost" disabled={busy || orgRowIdsForObject(visibleAudit, item.objectRef).length === 0} onclick={resetOrganization}>Reset all organization overrides for this object</Button>
+            <Button type="button" disabled={busy || loadingEditor || !editorState} onclick={() => editorOpen = true}>{uiText(L["fields.field_policy_control_panel.copy_10"])}</Button>
+            <Button type="button" variant="ghost" disabled={busy || orgRowIdsForObject(visibleAudit, item.objectRef).length === 0} onclick={resetOrganization}>{uiText(L["fields.field_policy_control_panel.copy_11"])}</Button>
           </div>
         </article>
       {/snippet}
@@ -267,12 +298,12 @@ async function suggestionChanged(): Promise<void> {
       />
     {/if}
     {#if prunableDriftRows(visibleAudit).length}
-      <section class="smrt-field-policy-control-panel__drift" data-smrt-part="group" aria-label="Manifest drift">
-        <h2>Manifest drift</h2>
-        <p>These policy rows no longer match a registered field and are ignored by the resolver.</p>
+      <section class="smrt-field-policy-control-panel__drift" data-smrt-part="group" aria-label={uiText(L["fields.field_policy_control_panel.copy_12"])}>
+        <h2>{uiText(L["fields.field_policy_control_panel.copy_13"])}</h2>
+        <p>{uiText(L["fields.field_policy_control_panel.copy_14"])}</p>
         <ul>
           {#each prunableDriftRows(visibleAudit) as row (row.id)}
-            <li><code>{row.objectRef}.{row.fieldName}</code> — {row.reason} <Button type="button" variant="ghost" disabled={busy} onclick={() => prune(row.id)}>Prune</Button></li>
+            <li><code>{row.objectRef}.{row.fieldName}</code> — {driftReasonText(row.reason)} <Button type="button" variant="ghost" disabled={busy} onclick={() => prune(row.id)}>{uiText(L["fields.field_policy_control_panel.copy_15"])}</Button></li>
           {/each}
         </ul>
       </section>

@@ -39,7 +39,7 @@ describe('EmployeeList', () => {
     expect(within(row).getByText('Carpenter')).toBeInTheDocument();
     expect(within(row).getByText('apprentice')).toBeInTheDocument();
     expect(within(row).getByText('Active')).toBeInTheDocument();
-    expect(within(row).getByText('2025-04-01')).toBeInTheDocument();
+    expect(within(row).getByText('Apr 1, 2025')).toBeInTheDocument();
     for (const heading of [
       'Name',
       'Employee number',
@@ -87,7 +87,7 @@ describe('EmployeeList', () => {
     });
     const cyd = within(screen.getByRole('row', { name: /Cyd/ }));
     expect(cyd.getByText('Ended')).toBeInTheDocument();
-    expect(cyd.getByText('Last day 2026-12-31')).toBeInTheDocument();
+    expect(cyd.getByText('Last day Dec 31, 2026')).toBeInTheDocument();
     expect(screen.getAllByText(/Last day/)).toHaveLength(1);
   });
 

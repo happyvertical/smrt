@@ -35,6 +35,7 @@ import {
   type OverviewOperationResult,
   planOverviewOperations,
 } from './operations.js';
+import { widgetText } from './presentation.js';
 import type { OverviewOverride } from './types.js';
 
 /** One applied batch, kept for Undo. */
@@ -136,11 +137,25 @@ export class OverviewAssistant {
 
   /** Text for the Undo affordance. */
   message(batch: OverviewAssistantBatch): string {
-    return (this.#options.message ?? defaultMessage)(batch);
+    return (
+      this.#options.message?.(batch) ??
+      widgetText(
+        this.#options.translate ?? ((key) => key),
+        defaultMessage(batch),
+        'ui.overview.assistant_applied',
+      )
+    );
   }
 
   get undoLabel(): string {
-    return this.#options.undoLabel ?? 'Undo';
+    return (
+      this.#options.undoLabel ??
+      widgetText(
+        this.#options.translate ?? ((key) => key),
+        'Undo',
+        'ui.overview.assistant_undo',
+      )
+    );
   }
 
   /** What the overview allows and shows now. */
@@ -237,9 +252,18 @@ export class OverviewAssistant {
     if (this.#toastId) toaster.dismiss(this.#toastId);
     this.#toastId = toaster.show({
       message: this.message(batch),
+      ...(this.#options.message
+        ? {}
+        : { messageKey: 'ui.overview.assistant_applied' }),
       variant: 'info',
       duration: 10_000,
-      action: { label: this.undoLabel, run: () => void this.undo(batch.id) },
+      action: {
+        label: this.undoLabel,
+        ...(this.#options.undoLabel === undefined
+          ? { labelKey: 'ui.overview.assistant_undo' }
+          : {}),
+        run: () => void this.undo(batch.id),
+      },
     });
   }
 

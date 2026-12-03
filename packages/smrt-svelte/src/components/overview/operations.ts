@@ -1,3 +1,5 @@
+import { clearWidgetTitleHints } from './model.js';
+import { widgetText } from './presentation.js';
 /**
  * Structured overview operations (#3727 phase 4): the batch an assistant (or
  * any other non-UI caller) applies to an overview, and the description it
@@ -417,7 +419,9 @@ export function planOverviewOperations(
       return;
     }
     widgets[position] = {
-      ...widget,
+      ...(Object.hasOwn(raw.options, 'title')
+        ? clearWidgetTitleHints(widget)
+        : widget),
       options: checked.options,
       version: def.version,
     };
@@ -533,9 +537,9 @@ export function describeOverview(
     const out: OverviewOptionDescription = {
       key: field.key,
       type: field.type,
-      label: t(field.label),
+      label: widgetText(t, field.label, field.labelKey),
     };
-    if (field.help) out.help = t(field.help);
+    if (field.help) out.help = widgetText(t, field.help, field.helpKey);
     if (field.required) out.required = true;
     if (field.default !== undefined) out.default = field.default;
     if (field.min !== undefined) out.min = field.min;
@@ -551,7 +555,7 @@ export function describeOverview(
     const title = widget.options.title;
     if (typeof title === 'string' && title) return title;
     const def = registry.get(widget.type);
-    return def ? t(def.title) : widget.type;
+    return def ? widgetText(t, def.title, def.titleKey) : widget.type;
   };
   return {
     id: definition.id,
@@ -561,8 +565,10 @@ export function describeOverview(
     maxOperations: input.maxOperations ?? OVERVIEW_MAX_OPERATIONS,
     widgetTypes: allowedWidgetTypes(definition, registry).map((def) => ({
       type: def.type,
-      title: t(def.title),
-      ...(def.description ? { description: t(def.description) } : {}),
+      title: widgetText(t, def.title, def.titleKey),
+      ...(def.description
+        ? { description: widgetText(t, def.description, def.descriptionKey) }
+        : {}),
       version: def.version,
       span: { default: def.defaultSpan, min: def.minSpan, max: def.maxSpan },
       options: def.options.map(describeField),

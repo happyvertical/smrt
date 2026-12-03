@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 // Think, Hear and Speak as three icon links for the sidebar footer. Each opens
 // the AI models page and shows its state: ready (tinted circle), available
 // (plain) or off (dashed outline, muted).
@@ -15,8 +20,8 @@ const icons: Record<CapabilityId, string> = {
 };
 </script>
 
-<div class="smrt-ai-status-icons__root" role="group" aria-label="AI models" data-smrt-component="AiStatusIcons">
-  {#each aiState.capabilities as capability (capability.id)}
+<div class="smrt-ai-status-icons__root" role="group" aria-label={i18n.t(M["planner.copy.ai_models_35b8cb"])} data-smrt-component="AiStatusIcons">
+  {#each aiState.capabilitiesFor(i18n.t) as capability (capability.id)}
     <a
       href={appHref('/ai/')}
       class="smrt-ai-status-icons__cap" data-smrt-part="icon"

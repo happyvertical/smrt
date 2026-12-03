@@ -21,8 +21,10 @@ export class AssembliesRecipe extends SmrtRecipe {
   static id = 'manufacturing.assemblies';
   static help = './assemblies.recipe.md';
   static label = 'Assemblies';
+  static labelKey = 'manufacturing.recipes.manufacturing.assemblies.label';
   static summary =
     'Define what you make, what goes into it and the steps to make it.';
+  static summaryKey = 'manufacturing.recipes.manufacturing.assemblies.summary';
   static synonyms = [
     'bill of materials',
     'bills of materials',
@@ -34,30 +36,49 @@ export class AssembliesRecipe extends SmrtRecipe {
   static section = {
     id: 'make',
     label: 'Make',
+    labelKey: 'manufacturing.recipes.manufacturing.assemblies.section.label',
     icon: 'wrench',
     description: 'Make what you sell from the parts you hold.',
+    descriptionKey:
+      'manufacturing.recipes.manufacturing.assemblies.section.description',
   };
   static models = [Assembly, BillOfMaterials, BomLine, Operation, RoutingStep];
   static nav = [
     {
       label: 'Assemblies',
+      labelKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.assembly.label',
       model: Assembly,
       icon: 'package',
       description: 'The things you make, each built from parts.',
+      descriptionKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.assembly.description',
       noun: 'assembly',
+      nounKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.assembly.noun',
     },
     {
       label: 'Bills of materials',
+      labelKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.billofmaterials.label',
       model: BillOfMaterials,
       icon: 'fileText',
       description: 'The list of parts and amounts that go into each assembly.',
+      descriptionKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.billofmaterials.description',
       noun: 'bill of materials',
+      nounKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.billofmaterials.noun',
     },
     {
       label: 'Operations',
+      labelKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.operation.label',
       model: Operation,
       icon: 'wrench',
       description: 'The kinds of work done to make something, like cutting.',
+      descriptionKey:
+        'manufacturing.recipes.manufacturing.assemblies.nav.operation.description',
     },
   ];
   static requiresAny = [['products.simple', 'products.clothing']];
@@ -68,8 +89,18 @@ export class AssembliesRecipe extends SmrtRecipe {
         partReference: { order: 2 },
         description: { order: 3 },
         price: { order: 4 },
-        estimatedLabourMinutes: { label: 'Minutes to make one', order: 5 },
-        defaultOperationId: { label: 'Usual operation', order: 6 },
+        estimatedLabourMinutes: {
+          label: 'Minutes to make one',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.assembly.fields.estimatedlabourminutes.label',
+          order: 5,
+        },
+        defaultOperationId: {
+          label: 'Usual operation',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.assembly.fields.defaultoperationid.label',
+          order: 6,
+        },
         tenantId: { visibility: 'hidden' },
         productType: { visibility: 'hidden' },
         category: { visibility: 'advanced' },
@@ -84,7 +115,12 @@ export class AssembliesRecipe extends SmrtRecipe {
     },
     BillOfMaterials: {
       fields: {
-        productId: { label: 'Assembly', order: 1 },
+        productId: {
+          label: 'Assembly',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.billofmaterials.fields.productid.label',
+          order: 1,
+        },
         version: { order: 2 },
         status: { order: 3 },
         effectiveDate: { order: 4 },
@@ -95,10 +131,30 @@ export class AssembliesRecipe extends SmrtRecipe {
     },
     BomLine: {
       fields: {
-        bomId: { label: 'Bill of materials', order: 1 },
-        componentSkuId: { label: 'Part', order: 2 },
-        qtyPerUnit: { label: 'Amount per unit', order: 3 },
-        uom: { label: 'Unit of measure', order: 4 },
+        bomId: {
+          label: 'Bill of materials',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.bomline.fields.bomid.label',
+          order: 1,
+        },
+        componentSkuId: {
+          label: 'Part',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.bomline.fields.componentskuid.label',
+          order: 2,
+        },
+        qtyPerUnit: {
+          label: 'Amount per unit',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.bomline.fields.qtyperunit.label',
+          order: 3,
+        },
+        uom: {
+          label: 'Unit of measure',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.bomline.fields.uom.label',
+          order: 4,
+        },
         wastePercent: { visibility: 'advanced' },
         notes: { visibility: 'advanced' },
         tenantId: { visibility: 'hidden' },
@@ -116,9 +172,24 @@ export class AssembliesRecipe extends SmrtRecipe {
     },
     RoutingStep: {
       fields: {
-        bomId: { label: 'Bill of materials', order: 1 },
-        operationId: { label: 'Operation', order: 2 },
-        sequence: { label: 'Step number', order: 3 },
+        bomId: {
+          label: 'Bill of materials',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.routingstep.fields.bomid.label',
+          order: 1,
+        },
+        operationId: {
+          label: 'Operation',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.routingstep.fields.operationid.label',
+          order: 2,
+        },
+        sequence: {
+          label: 'Step number',
+          labelKey:
+            'manufacturing.recipes.manufacturing.assemblies.options.routingstep.fields.sequence.label',
+          order: 3,
+        },
         estimatedMinutes: { order: 4 },
         notes: { visibility: 'advanced' },
         tenantId: { visibility: 'hidden' },
@@ -132,8 +203,10 @@ export class ProductionRecipe extends SmrtRecipe {
   static id = 'manufacturing.production';
   static help = './production.recipe.md';
   static label = 'Production';
+  static labelKey = 'manufacturing.recipes.manufacturing.production.label';
   static summary =
     'Plan how many to make, record what came out and see each run through to done.';
+  static summaryKey = 'manufacturing.recipes.manufacturing.production.summary';
   static synonyms = [
     'production runs',
     'work orders',
@@ -144,35 +217,75 @@ export class ProductionRecipe extends SmrtRecipe {
   static section = {
     id: 'make',
     label: 'Make',
+    labelKey: 'manufacturing.recipes.manufacturing.production.section.label',
     icon: 'wrench',
     description: 'Make what you sell from the parts you hold.',
+    descriptionKey:
+      'manufacturing.recipes.manufacturing.production.section.description',
   };
   static models = [ProductionRun, ProductionRunCompletion];
   static nav = [
     {
       label: 'Production runs',
+      labelKey:
+        'manufacturing.recipes.manufacturing.production.nav.productionrun.label',
       model: ProductionRun,
       icon: 'layers',
       description: 'Each batch you plan to make, and how far along it is.',
+      descriptionKey:
+        'manufacturing.recipes.manufacturing.production.nav.productionrun.description',
       noun: 'production run',
+      nounKey:
+        'manufacturing.recipes.manufacturing.production.nav.productionrun.noun',
     },
   ];
   static requires = ['manufacturing.assemblies'];
   static options = {
     ProductionRun: {
       fields: {
-        bomId: { label: 'Bill of materials', order: 1 },
-        targetQty: { label: 'How many to make', order: 2 },
-        completedQty: { label: 'How many made so far', locked: true, order: 3 },
+        bomId: {
+          label: 'Bill of materials',
+          labelKey:
+            'manufacturing.recipes.manufacturing.production.options.productionrun.fields.bomid.label',
+          order: 1,
+        },
+        targetQty: {
+          label: 'How many to make',
+          labelKey:
+            'manufacturing.recipes.manufacturing.production.options.productionrun.fields.targetqty.label',
+          order: 2,
+        },
+        completedQty: {
+          label: 'How many made so far',
+          labelKey:
+            'manufacturing.recipes.manufacturing.production.options.productionrun.fields.completedqty.label',
+          locked: true,
+          order: 3,
+        },
         status: { locked: true, order: 4 },
         tenantId: { visibility: 'hidden' },
       },
     },
     ProductionRunCompletion: {
       fields: {
-        runId: { label: 'Production run', order: 1 },
-        qty: { label: 'How many finished', order: 2 },
-        completedAt: { label: 'Finished on', order: 3 },
+        runId: {
+          label: 'Production run',
+          labelKey:
+            'manufacturing.recipes.manufacturing.production.options.productionruncompletion.fields.runid.label',
+          order: 1,
+        },
+        qty: {
+          label: 'How many finished',
+          labelKey:
+            'manufacturing.recipes.manufacturing.production.options.productionruncompletion.fields.qty.label',
+          order: 2,
+        },
+        completedAt: {
+          label: 'Finished on',
+          labelKey:
+            'manufacturing.recipes.manufacturing.production.options.productionruncompletion.fields.completedat.label',
+          order: 3,
+        },
         tenantId: { visibility: 'hidden' },
       },
     },

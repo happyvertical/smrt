@@ -77,7 +77,10 @@ import {
   type SmrtServiceOptionKey,
 } from './service-options';
 import { prependSmrtSystemFields } from './system-fields';
-import { resolveDisplayLabelProjection } from './ui-metadata';
+import {
+  resolveDisplayLabelProjection,
+  setDisplayLabelProjectionOrigin,
+} from './ui-metadata';
 import {
   classnameToTablename,
   fieldsFromClass,
@@ -1865,6 +1868,14 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     ) {
       throw new Error('displayLabel is reserved for the projected label.');
     }
+    if (
+      Object.keys(fields).some(
+        (name) => toSnakeCase(name) === '_smrt_display_label_is_fallback',
+      )
+    )
+      throw new Error(
+        '_smrt_display_label_is_fallback is reserved for display projection provenance.',
+      );
     // Validate the link itself as well as the target scalar: a secret/gated FK
     // must not become a name oracle through a public projection.
     this.resolveProjectionSelect([projection.via], fields, false);
@@ -2000,7 +2011,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         error.details?.tableName === target.tableName
       ) {
         return {
-          from: `(SELECT p.*, CAST($1 AS TEXT) AS ${q('display_label')}${[
+          from: `(SELECT p.*, CAST($1 AS TEXT) AS ${q('display_label')}, 1 AS ${q('_smrt_display_label_is_fallback')}${[
             ...inlineFields,
             ...virtualNames,
           ]
@@ -2054,7 +2065,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     ]
       .map(q)
       .join(', ');
-    const from = `(SELECT p.*, COALESCE(${value}, $1) AS ${q('display_label')}${extra.length ? `, ${extra.join(', ')}` : ''} FROM ${q(this.tableName)} p LEFT JOIN (SELECT ${targetColumns} FROM ${q(target.tableName)} ${targetWhereSql}) r ON ${conditions.join(' AND ')}) AS ${q(this.tableName)}`;
+    const from = `(SELECT p.*, COALESCE(${value}, $1) AS ${q('display_label')}, CASE WHEN ${value} IS NULL THEN 1 ELSE 0 END AS ${q('_smrt_display_label_is_fallback')}${extra.length ? `, ${extra.join(', ')}` : ''} FROM ${q(this.tableName)} p LEFT JOIN (SELECT ${targetColumns} FROM ${q(target.tableName)} ${targetWhereSql}) r ON ${conditions.join(' AND ')}) AS ${q(this.tableName)}`;
     return { from, values };
   }
 
@@ -5512,6 +5523,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
               Object.entries(row).filter(
                 ([key]) =>
                   key !== 'display_label' &&
+                  key !== '_smrt_display_label_is_fallback' &&
                   key !== '_smrt_inline_target' &&
                   !this.inlineReadNames().includes(key),
               ),
@@ -5528,8 +5540,14 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         formattedData,
         row,
       );
-      if (this.getDisplayLabelProjection())
+      if (this.getDisplayLabelProjection()) {
         polymorphicInstance._setDisplayLabel(row.display_label);
+        if (typeof row.display_label === 'string')
+          setDisplayLabelProjectionOrigin(
+            polymorphicInstance,
+            Number(row._smrt_display_label_is_fallback) === 1,
+          );
+      }
       this.setInlineRead(polymorphicInstance, row);
       return polymorphicInstance;
     }
@@ -5551,8 +5569,14 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     // caller-created `_skipLoad` instance remains unpersisted.
     instance.markAsPersisted();
     await instance.initialize();
-    if (this.getDisplayLabelProjection())
+    if (this.getDisplayLabelProjection()) {
       instance._setDisplayLabel(row.display_label);
+      if (typeof row.display_label === 'string')
+        setDisplayLabelProjectionOrigin(
+          instance,
+          Number(row._smrt_display_label_is_fallback) === 1,
+        );
+    }
 
     if (isSTI) {
       // Dynamic STI discriminator write — `_meta_type` is a runtime-only field

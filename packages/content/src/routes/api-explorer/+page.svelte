@@ -1,4 +1,9 @@
 <script lang="ts">
+import { E } from '../../svelte/i18n.examples.js';
+import { useI18n as useExampleI18n } from '../../svelte/i18n-context.js';
+
+const { t: exampleText } = useExampleI18n();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 
 let activeGroup = $state<string>('contents');
@@ -20,399 +25,545 @@ interface EndpointGroup {
   endpoints: Endpoint[];
 }
 
-const groups: EndpointGroup[] = [
+const groups: EndpointGroup[] = $derived([
   {
     key: 'contents',
-    label: 'Contents',
+    label: exampleText(E['content.examples.routes_api_explorer_page_svelte_8']),
     icon: '📝',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contents',
-        description: 'List all contents',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_9'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contents',
-        description: 'Create content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_10'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}',
-        description: 'Get content by ID',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_11'],
+        ),
       },
       {
         method: 'PUT',
         path: '/api/v1/contents/{id}',
-        description: 'Update content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_12'],
+        ),
       },
       {
         method: 'DELETE',
         path: '/api/v1/contents/{id}',
-        description: 'Delete content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_13'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/by-slug?slug=...',
-        description: 'Get content by slug',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_14'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/facts',
-        description: 'Browse fact catalog',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_15'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/facts',
-        description: 'Get facts for content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_16'],
+        ),
       },
       {
         method: 'PUT',
         path: '/api/v1/contents/{id}/facts',
-        description: 'Sync facts for content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_17'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/reviews',
-        description: 'List reviews for content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_18'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contents/{id}/reviews',
-        description: 'Run AI review on content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_19'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/review-profiles',
-        description: 'Get review readiness profiles',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_20'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/corrections',
-        description: 'List corrections',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_21'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contents/{id}/corrections',
-        description: 'Issue correction',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_22'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/versions',
-        description: 'List content versions',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_23'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contents/{id}/versions',
-        description: 'Create version snapshot',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_24'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/transparency',
-        description: 'Published transparency',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_25'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/transparency/preview',
-        description: 'Preview transparency',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_26'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/chat',
-        description: 'Get chat session for content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_27'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contents/{id}/chat',
-        description: 'Create chat thread',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_28'],
+        ),
       },
     ],
   },
   {
     key: 'governance',
-    label: 'Governance',
+    label: exampleText(
+      E['content.examples.routes_api_explorer_page_svelte_29'],
+    ),
     icon: '🛡️',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contents/governance',
-        description: 'Get governance definitions (effective + persisted)',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_30'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/governance/resolve?type=article',
-        description: 'Resolve governance for content type',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_31'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contents/{id}/governance',
-        description: 'Get governance state for content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_32'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentgovernancepolicies',
-        description: 'List governance policies',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_33'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentgovernancepolicies',
-        description: 'Create policy',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_34'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentgovernancepolicies/{id}',
-        description: 'Get policy',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_35'],
+        ),
       },
       {
         method: 'PUT',
         path: '/api/v1/contentgovernancepolicies/{id}',
-        description: 'Update policy',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_36'],
+        ),
       },
       {
         method: 'DELETE',
         path: '/api/v1/contentgovernancepolicies/{id}',
-        description: 'Delete policy',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_37'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentgovernanceprofiles',
-        description: 'List profiles',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_38'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentgovernanceprofiles',
-        description: 'Create profile',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_39'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentgovernanceassignments',
-        description: 'List assignments',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_40'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentgovernanceassignments',
-        description: 'Create assignment',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_41'],
+        ),
       },
     ],
   },
   {
     key: 'contributions',
-    label: 'Contributions',
+    label: exampleText(
+      E['content.examples.routes_api_explorer_page_svelte_42'],
+    ),
     icon: '📬',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contentcontributions',
-        description: 'List all contributions',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_43'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/submit',
-        description: 'Submit web contribution',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_44'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/ingest-email',
-        description: 'Ingest email contribution',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_45'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributions/inbox',
-        description: 'Editorial inbox (held items)',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_46'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributions/by-contributor?email=...',
-        description: 'Contributions by contributor',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_47'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributions/types',
-        description: 'Get contribution type config',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_48'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributions/{id}',
-        description: 'Get contribution',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_49'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/{id}/approve',
-        description: 'Approve contribution',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_50'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/{id}/reject',
-        description: 'Reject contribution',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_51'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/{id}/request-changes',
-        description: 'Request changes',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_52'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/{id}/withdraw',
-        description: 'Withdraw contribution',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_53'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/{id}/promote',
-        description: 'Promote to content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_54'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributions/{id}/revisions',
-        description: 'Append revision',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_55'],
+        ),
       },
     ],
   },
   {
     key: 'contributors',
-    label: 'Contributors',
+    label: exampleText(
+      E['content.examples.routes_api_explorer_page_svelte_56'],
+    ),
     icon: '👥',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contentcontributors',
-        description: 'List contributors',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_57'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributors',
-        description: 'Create contributor',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_58'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributors/{id}',
-        description: 'Get contributor',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_59'],
+        ),
       },
       {
         method: 'PUT',
         path: '/api/v1/contentcontributors/{id}',
-        description: 'Update contributor',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_60'],
+        ),
       },
       {
         method: 'DELETE',
         path: '/api/v1/contentcontributors/{id}',
-        description: 'Delete contributor',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_61'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributors/getByEmail?email=...',
-        description: 'Find by email',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_62'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributors/getByProfileId?profileId=...',
-        description: 'Find by profile',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_63'],
+        ),
       },
     ],
   },
   {
     key: 'types',
-    label: 'Contribution Types',
+    label: exampleText(
+      E['content.examples.routes_api_explorer_page_svelte_64'],
+    ),
     icon: '⚙️',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contentcontributiontypes',
-        description: 'List types',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_65'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcontributiontypes',
-        description: 'Create type',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_66'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcontributiontypes/{id}',
-        description: 'Get type',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_67'],
+        ),
       },
       {
         method: 'PUT',
         path: '/api/v1/contentcontributiontypes/{id}',
-        description: 'Update type',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_68'],
+        ),
       },
       {
         method: 'DELETE',
         path: '/api/v1/contentcontributiontypes/{id}',
-        description: 'Delete type',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_69'],
+        ),
       },
     ],
   },
   {
     key: 'references',
-    label: 'References',
+    label: exampleText(
+      E['content.examples.routes_api_explorer_page_svelte_70'],
+    ),
     icon: '🔗',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contentreferences',
-        description: 'List references',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_71'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentreferences',
-        description:
-          'Create a reference (sourceId, targetId) — upsert; rewrites id/createdAt on duplicates',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_72'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentreferences/attach',
-        description:
-          'Create-or-find a reference idempotently — preserves id/createdAt on duplicates',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_73'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentreferences/[id]',
-        description: 'Get reference by id',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_74'],
+        ),
       },
     ],
   },
   {
     key: 'reviews',
-    label: 'Reviews & Corrections',
+    label: exampleText(
+      E['content.examples.routes_api_explorer_page_svelte_75'],
+    ),
     icon: '📋',
     endpoints: [
       {
         method: 'GET',
         path: '/api/v1/contentreviews',
-        description: 'List all reviews',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_76'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentreviews/{id}',
-        description: 'Get review',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_77'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcorrections',
-        description: 'List all corrections',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_78'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcorrections/{id}',
-        description: 'Get correction',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_79'],
+        ),
       },
       {
         method: 'POST',
         path: '/api/v1/contentcorrections/issue',
-        description: 'Issue correction (standalone)',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_80'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentcorrections/listForContent?contentId=...',
-        description: 'Corrections for content',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_81'],
+        ),
       },
       {
         method: 'GET',
         path: '/api/v1/contentversions/{id}/transparency',
-        description: 'Version transparency',
+        description: exampleText(
+          E['content.examples.routes_api_explorer_page_svelte_82'],
+        ),
       },
     ],
   },
-];
+]);
 
 const activeGroupData = $derived(
   groups.find((g) => g.key === activeGroup) || groups[0],
@@ -463,8 +614,8 @@ function closeTry() {
 
 <div class="smrt-api-explorer__root" data-smrt-component="ApiExplorer">
   <div class="smrt-api-explorer__header" data-smrt-part="header">
-    <h1>🔌 API Explorer</h1>
-    <p>Browse and test the {groups.reduce((n, g) => n + g.endpoints.length, 0)} auto-generated REST endpoints from the Content Service.</p>
+    <h1>{exampleText(E["content.examples.routes_api_explorer_page_svelte_1"])}</h1>
+    <p>{exampleText(E["content.examples.routes_api_explorer_page_svelte_2"])} {groups.reduce((n, g) => n + g.endpoints.length, 0)} {exampleText(E["content.examples.routes_api_explorer_page_svelte_3"])}</p>
   </div>
 
   <div class="smrt-api-explorer__layout" data-smrt-part="body">
@@ -493,7 +644,7 @@ function closeTry() {
             <code class="smrt-api-explorer__path" data-smrt-part="meta">{endpoint.path}</code>
             <span class="smrt-api-explorer__desc" data-smrt-part="description">{endpoint.description}</span>
             {#if canTry(endpoint)}
-              <Button variant="ghost" size="sm" class="try-btn" onclick={() => void handleTry(endpoint)}>Try</Button>
+              <Button variant="ghost" size="sm" class="try-btn" onclick={() => void handleTry(endpoint)}>{exampleText(E["content.examples.routes_api_explorer_page_svelte_4"])}</Button>
             {/if}
           </div>
         {/each}
@@ -504,10 +655,10 @@ function closeTry() {
           <div class="smrt-api-explorer__try-header" data-smrt-part="actions">
             <span class="smrt-api-explorer__badge" data-smrt-part="badge" style="background: {methodColor(tryEndpoint.method)}">{tryEndpoint.method}</span>
             <code>{tryEndpoint.path}</code>
-            <Button variant="ghost" size="sm" class="close-btn" onclick={closeTry} aria-label="Close" title="Close">✕</Button>
+            <Button variant="ghost" size="sm" class="close-btn" onclick={closeTry} aria-label={exampleText(E["content.examples.routes_api_explorer_page_svelte_5"])} title={exampleText(E["content.examples.routes_api_explorer_page_svelte_6"])}>✕</Button>
           </div>
           {#if tryLoading}
-            <p class="smrt-api-explorer__try-loading" data-smrt-part="status">Fetching...</p>
+            <p class="smrt-api-explorer__try-loading" data-smrt-part="status">{exampleText(E["content.examples.routes_api_explorer_page_svelte_7"])}</p>
           {:else if tryError}
             <pre class="smrt-api-explorer__try-error" data-smrt-part="error">{tryError}</pre>
           {:else if tryResult}

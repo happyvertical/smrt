@@ -1,3 +1,7 @@
+import {
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 /**
  * Providers the shell ships with (#3713):
  *
@@ -8,7 +12,9 @@
  * Both are plain `PaletteProvider`s; an app is free to ignore them and
  * register its own.
  */
+import { I18nStore } from '@happyvertical/smrt-ui/i18n';
 import { unwrapListResult } from '@happyvertical/smrt-web';
+import { L } from '../../i18n/strings.localization.js';
 import type {
   ShellNavGroup,
   ShellNavItem,
@@ -33,6 +39,8 @@ function read<T>(value: MaybeGetter<T> | undefined, fallback: T): T {
 // ---------------------------------------------------------------------------
 
 export interface NavigationProviderOptions {
+  /** Request-local translator; labels follow subsequent locale changes. */
+  translate?: I18nStore['t'];
   /** Flat nav items (the `AppShell` `nav` prop). A getter follows reactive state. */
   nav?: MaybeGetter<readonly ShellNavItem[]>;
   /** Grouped nav (the `AppShell` `groups` prop). */
@@ -88,7 +96,12 @@ export function createNavigationProvider(
 ): PaletteProvider {
   return {
     id: options.id ?? 'navigation',
-    label: options.label ?? 'Go to',
+    get label() {
+      return (
+        options.label ??
+        (options.translate ?? new I18nStore().t)(L['ui.command_palette.go_to'])
+      );
+    },
     order: options.order ?? 10,
     items() {
       const out: PaletteItem[] = [];
@@ -156,6 +169,9 @@ export interface PaletteRecordSearch {
 }
 
 export interface ModelProvidersOptions {
+  /** Request-local translator; caller-authored labels remain literal. */
+  translate?: I18nStore['t'];
+  hasMessage?: I18nStore['hasMessage'];
   /** The app manifest. */
   manifest: PaletteManifestLike;
   /**
@@ -265,7 +281,12 @@ function isSearchableField(field: PaletteManifestFieldLike | undefined) {
 export function paletteModelsFromManifest(
   options: Pick<
     ModelProvidersOptions,
-    'manifest' | 'permittedResources' | 'searchFields' | 'fieldsPerModel'
+    | 'manifest'
+    | 'permittedResources'
+    | 'searchFields'
+    | 'fieldsPerModel'
+    | 'translate'
+    | 'hasMessage'
   >,
 ): PaletteModel[] {
   const perModel = Math.max(1, options.fieldsPerModel ?? 1);
@@ -292,10 +313,20 @@ export function paletteModelsFromManifest(
       return {
         entry,
         qualifier,
-        label:
-          entry.decoratorConfig?.ui?.label ??
-          pluralizeClassName(humanize(entry.className)),
-        singular: humanize(entry.className),
+        get label() {
+          const literal = entry.decoratorConfig?.ui?.label;
+          if (typeof literal === 'string') return literal;
+          const key = modelPluralLabelMessageKey(qualifier);
+          return key && options.translate && options.hasMessage?.(key)
+            ? options.translate(key)
+            : pluralizeClassName(humanize(entry.className));
+        },
+        get singular() {
+          const key = modelLabelMessageKey(qualifier);
+          return key && options.translate && options.hasMessage?.(key)
+            ? options.translate(key)
+            : humanize(entry.className);
+        },
         collection: entry.collection ?? kebab(entry.className),
         creatable,
         searchFields: candidates.slice(0, perModel),
@@ -414,6 +445,7 @@ function rowTitle(model: PaletteModel, row: PaletteRecordRow): string {
 export function createModelProviders(
   options: ModelProvidersOptions,
 ): PaletteProvider[] {
+  const t = options.translate ?? new I18nStore().t;
   const models = paletteModelsFromManifest(options);
   const pagesBase = options.pagesBasePath ?? '';
   const apiBase = options.apiBasePath ?? '/api/v1';
@@ -434,7 +466,9 @@ export function createModelProviders(
 
   const commands: PaletteProvider = {
     id: 'models.commands',
-    label: options.commandsLabel ?? 'Create',
+    get label() {
+      return options.commandsLabel ?? t(L['ui.command_palette.create']);
+    },
     order: options.commandsOrder ?? 20,
     items() {
       const items: PaletteItem[] = [];
@@ -446,9 +480,11 @@ export function createModelProviders(
               id: `create:${model.qualifier}`,
               title:
                 options.createTitle?.(model) ??
-                `New ${model.singular.toLowerCase()}`,
+                t(L['ui.command_palette.new_model'], {
+                  model: model.singular.toLowerCase(),
+                }),
               subtitle: model.label,
-              keywords: ['create', 'add', model.singular],
+              keywords: ['create', 'add', humanize(model.entry.className)],
               icon: 'add',
               kind: 'create',
               href,
@@ -461,7 +497,7 @@ export function createModelProviders(
             items.push({
               id: `list:${model.qualifier}`,
               title: options.listTitle?.(model) ?? model.label,
-              keywords: [model.singular],
+              keywords: [humanize(model.entry.className)],
               kind: 'navigation',
               href,
             });
@@ -485,7 +521,9 @@ export function createModelProviders(
 
   const records: PaletteProvider = {
     id: 'models.records',
-    label: options.recordsLabel ?? 'Records',
+    get label() {
+      return options.recordsLabel ?? t(L['ui.command_palette.records']);
+    },
     order: options.recordsOrder ?? 30,
     minQueryLength: 2,
     async search(query, { signal, limit }) {

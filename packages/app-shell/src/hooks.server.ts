@@ -132,4 +132,11 @@ export const handle = sequence(
   runtime.handle,
   storageMeteringHandle,
   appsRestHandle,
+  async ({ event, resolve }) =>
+    resolve(event, {
+      transformPageChunk: ({ html }) =>
+        html
+          .replaceAll('%smrt.locale%', event.locals.i18n?.locale ?? 'en')
+          .replaceAll('%smrt.direction%', event.locals.direction ?? 'ltr'),
+    }),
 );

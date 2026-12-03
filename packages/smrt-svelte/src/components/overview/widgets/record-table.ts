@@ -8,7 +8,11 @@
  * a date cell shows in `timeZone` (default UTC), so the server and the
  * browser render the same text.
  */
-import { humanizeFieldName } from '../../screens/fields.js';
+import {
+  type DeriveScreenFieldsOptions,
+  humanizeFieldName,
+  screenEnumLabel,
+} from '../../screens/fields.js';
 import type { FieldRole } from '../../screens/roles.js';
 import { formatScreenValue } from '../../screens/values.js';
 import {
@@ -112,15 +116,22 @@ export interface RecordCellContext {
   currency?: string;
   locale?: string;
   timeZone?: string;
+  translate?: DeriveScreenFieldsOptions['translate'];
+  hasMessage?: DeriveScreenFieldsOptions['hasMessage'];
 }
 
 /** A cell's text, by its column role. Empty values are `''`. */
 export function formatRecordCell(
-  column: Pick<RecordListColumn, 'role'>,
+  column: Pick<
+    RecordListColumn,
+    'role' | 'enum' | 'enumLabels' | 'enumLabelKeys'
+  >,
   value: unknown,
   context: RecordCellContext = {},
 ): string {
   if (value === null || value === undefined || value === '') return '';
+  if (typeof value === 'string' && (column.enumLabelKeys || column.enumLabels))
+    return screenEnumLabel(value, column, context, statusLabel);
   switch (column.role) {
     case 'money':
       return formatScreenValue({ kind: 'money' }, value, {
@@ -140,7 +151,10 @@ export function formatRecordCell(
         locale: context.locale,
       });
     case 'status':
-      return statusLabel(value);
+      return typeof value === 'string' &&
+        (column.enum || column.enumLabels || column.enumLabelKeys)
+        ? screenEnumLabel(value, column, context, statusLabel)
+        : statusLabel(value);
     default:
       if (typeof value === 'number')
         return formatScreenValue({ kind: 'decimal' }, value, {
@@ -220,6 +234,28 @@ export function resolveRecordColumns(
           typeof entry.label === 'string' && entry.label !== ''
             ? entry.label
             : humanizeFieldName(entry.key),
+        ...(Array.isArray(entry.enum) &&
+        entry.enum.every((value) => typeof value === 'string')
+          ? { enum: entry.enum as string[] }
+          : {}),
+        ...(isRecord(entry.enumLabels)
+          ? {
+              enumLabels: Object.fromEntries(
+                Object.entries(entry.enumLabels).filter(
+                  ([, value]) => typeof value === 'string',
+                ),
+              ) as Record<string, string>,
+            }
+          : {}),
+        ...(isRecord(entry.enumLabelKeys)
+          ? {
+              enumLabelKeys: Object.fromEntries(
+                Object.entries(entry.enumLabelKeys).filter(
+                  ([, value]) => typeof value === 'string' || value === null,
+                ),
+              ) as Record<string, string | null>,
+            }
+          : {}),
         ...(typeof entry.role === 'string' && ROLES.has(entry.role)
           ? { role: entry.role as FieldRole }
           : {}),

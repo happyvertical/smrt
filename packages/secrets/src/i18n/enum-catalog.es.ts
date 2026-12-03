@@ -1,0 +1,21 @@
+/** Spanish captions for canonical stock enum values; values remain unchanged. */
+export const enumSpanishMessages = {
+  'secrets.fields.Secret.status.values.active.label': 'Activo',
+  'secrets.fields.Secret.status.values.disabled.label': 'Deshabilitado',
+  'secrets.fields.Secret.status.values.expired.label': 'Caducado',
+  'secrets.fields.SecretAuditLog.action.values.create.label': 'Crear',
+  'secrets.fields.SecretAuditLog.action.values.read.label': 'Leer',
+  'secrets.fields.SecretAuditLog.action.values.update.label': 'Actualizar',
+  'secrets.fields.SecretAuditLog.action.values.delete.label': 'Eliminar',
+  'secrets.fields.SecretAuditLog.action.values.rotate_key.label': 'Rotar clave',
+  'secrets.fields.SecretAuditLog.action.values.disable.label': 'Deshabilitar',
+  'secrets.fields.SecretAuditLog.action.values.enable.label': 'Habilitar',
+  'secrets.fields.SecretAuditLog.action.values.expire.label': 'Hacer caducar',
+  'secrets.fields.SecretAuditLog.result.values.success.label': 'Éxito',
+  'secrets.fields.SecretAuditLog.result.values.failure.label': 'Fallo',
+  'secrets.fields.SecretAuditLog.result.values.denied.label': 'Denegado',
+  'secrets.fields.TenantKey.status.values.active.label': 'Activo',
+  'secrets.fields.TenantKey.status.values.rotating.label': 'Rotando',
+  'secrets.fields.TenantKey.status.values.retired.label': 'Retirado',
+  'secrets.fields.TenantKey.status.values.compromised.label': 'Comprometido',
+} as const;

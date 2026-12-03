@@ -46,7 +46,13 @@ export function assertObjectFormCollectionDefinition(
       !name ||
       !isRecord(field) ||
       !WIRE_TYPES.has(field.type as ObjectFormWireType) ||
-      (field.required !== undefined && typeof field.required !== 'boolean')
+      (field.required !== undefined && typeof field.required !== 'boolean') ||
+      (field.descriptionKey !== undefined &&
+        field.descriptionKey !== null &&
+        typeof field.descriptionKey !== 'string') ||
+      (field.labelKey !== undefined &&
+        field.labelKey !== null &&
+        typeof field.labelKey !== 'string')
     ) {
       invalid(`field '${name}' is not a supported generated wire field`);
     }
@@ -73,6 +79,8 @@ function assertResolvedPolicy(
       typeof field.hasDefault !== 'boolean' ||
       (field.help !== null && typeof field.help !== 'string') ||
       (field.label !== null && typeof field.label !== 'string') ||
+      (field.helpKey !== undefined && typeof field.helpKey !== 'string') ||
+      (field.labelKey !== undefined && typeof field.labelKey !== 'string') ||
       (field.order !== null && typeof field.order !== 'number') ||
       (field.group !== null && typeof field.group !== 'string') ||
       typeof field.locked !== 'boolean'

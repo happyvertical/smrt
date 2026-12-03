@@ -617,3 +617,24 @@ compares canonical approved loaded costs with an explicitly selected analytical
 aggregate; it never reprices or posts approval facts. Both retain private
 compensation boundaries. See [the exact contract and validation matrix](agents/labour-valuation.md)
 for input units, immutable provenance, supported modes and host responsibilities.
+
+## Localization
+
+The server-safe `@happyvertical/smrt-timesheets/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales take precedence over the context locale;
+shared date displays use UTC for consistent SSR and hydration.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.
+
+
+### Localization regression checks
+
+Run `pnpm --filter @happyvertical/smrt-timesheets exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Approval status labels follow the active locale; bare monetary amounts keep their currency exponent and integer-minor-unit scaling. Caller hours formatters and callbacks retain priority and original values.

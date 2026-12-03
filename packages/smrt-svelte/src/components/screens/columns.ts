@@ -6,9 +6,9 @@
  * them for hosts that build their own.
  */
 import type { RecordListColumn } from '../overview/widgets/data.js';
-import { humanizeFieldName } from './fields.js';
+import { type DeriveScreenFieldsOptions, humanizeLabel } from './fields.js';
 import type { FieldRole, ScreenFieldRoles } from './roles.js';
-import type { ScreenCollectionDefinition } from './types.js';
+import type { ScreenCollectionDefinition, ScreenPolicy } from './types.js';
 
 /** Roles that render one column each, in table order. */
 const COLUMN_ROLE_ORDER: readonly FieldRole[] = [
@@ -45,7 +45,11 @@ function renderRole(roles: readonly FieldRole[]): FieldRole | undefined {
 export function relatedColumns(
   definition: ScreenCollectionDefinition,
   roles: ScreenFieldRoles,
-  options: { exclude?: readonly string[]; max?: number } = {},
+  options: {
+    exclude?: readonly string[];
+    max?: number;
+    policy?: ScreenPolicy | null;
+  } & Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
 ): RecordListColumn[] {
   const exclude = new Set(options.exclude ?? []);
   const max = options.max ?? 4;
@@ -79,7 +83,15 @@ export function relatedColumns(
   }
   return chosen.slice(0, max).map((name) => ({
     key: name,
-    label: humanizeColumnLabel(name, definition),
+    ...(definition.fields[name].enumLabels ||
+    definition.fields[name].enumLabelKeys
+      ? {
+          enum: definition.fields[name].enum,
+          enumLabels: definition.fields[name].enumLabels,
+          enumLabelKeys: definition.fields[name].enumLabelKeys,
+        }
+      : {}),
+    label: humanizeColumnLabel(name, definition, options),
     ...(renderRole(roles[name] ?? [])
       ? { role: renderRole(roles[name] ?? []) }
       : {}),
@@ -94,7 +106,10 @@ export function relatedColumns(
 export function lineItemColumns(
   definition: ScreenCollectionDefinition,
   roles: ScreenFieldRoles,
-  options: { exclude?: readonly string[] } = {},
+  options: { exclude?: readonly string[]; policy?: ScreenPolicy | null } & Pick<
+    DeriveScreenFieldsOptions,
+    'translate' | 'hasMessage'
+  > = {},
 ): RecordListColumn[] {
   const exclude = new Set(options.exclude ?? []);
   const names = Object.keys(roles).filter(
@@ -113,40 +128,66 @@ export function lineItemColumns(
     [...money].reverse().find((n) => n !== unit);
   const out: RecordListColumn[] = [];
   if (item)
-    out.push({ key: item, label: humanizeColumnLabel(item, definition) });
+    out.push({
+      key: item,
+      label: humanizeColumnLabel(item, definition, options),
+    });
   if (quantity)
     out.push({
       key: quantity,
-      label: humanizeColumnLabel(quantity, definition),
+      label: humanizeColumnLabel(quantity, definition, options),
       role: 'quantity',
     });
   if (unit)
     out.push({
       key: unit,
-      label: humanizeColumnLabel(unit, definition),
+      label: humanizeColumnLabel(unit, definition, options),
       role: 'money',
       summarize: false,
     });
   if (amount && amount !== unit)
     out.push({
       key: amount,
-      label: humanizeColumnLabel(amount, definition),
+      label: humanizeColumnLabel(amount, definition, options),
       role: 'money',
     });
-  return out;
+  return out.map((column) => {
+    const field = definition.fields[column.key];
+    return field.enumLabels || field.enumLabelKeys
+      ? {
+          ...column,
+          enum: field.enum,
+          enumLabels: field.enumLabels,
+          enumLabelKeys: field.enumLabelKeys,
+        }
+      : column;
+  });
 }
 
 function humanizeColumnLabel(
   name: string,
   definition: ScreenCollectionDefinition,
+  options: { policy?: ScreenPolicy | null } & Pick<
+    DeriveScreenFieldsOptions,
+    'translate' | 'hasMessage'
+  >,
 ): string {
   const field = definition.fields[name];
-  if (
-    field &&
-    (field.type === 'foreignKey' || field.type === 'crossPackageRef') &&
-    /.[a-z]Id$/.test(name)
-  ) {
-    return humanizeFieldName(name.slice(0, -2));
-  }
-  return humanizeFieldName(name);
+  const policy = options.policy?.fields[name];
+  const key = policy
+    ? Object.hasOwn(policy, 'labelKey')
+      ? policy.labelKey
+      : undefined
+    : typeof field?.label === 'string'
+      ? undefined
+      : field && Object.hasOwn(field, 'labelKey')
+        ? field.labelKey
+        : undefined;
+  if (typeof key === 'string' && options.translate && options.hasMessage?.(key))
+    return options.translate(key);
+  return typeof policy?.label === 'string'
+    ? policy.label
+    : typeof field?.label === 'string'
+      ? field.label
+      : humanizeLabel(name, field);
 }

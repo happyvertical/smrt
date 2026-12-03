@@ -1,4 +1,12 @@
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 /**
  * ArticleCard - Displays an article preview card
  *
@@ -31,7 +39,8 @@ const {
 
 const _formattedDate = $derived(
   article.publish_date
-    ? new Date(article.publish_date).toLocaleDateString('en-US', {
+    ? localeStore.date(article.publish_date, {
+        timeZone: 'UTC',
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -81,7 +90,7 @@ const _tags = $derived.by(() => {
         {/if}
 
         {#if showAuthor && article.author}
-          <span class="smrt-article-card__author" data-smrt-part="item">By {article.author}</span>
+          <span class="smrt-article-card__author" data-smrt-part="item">{uiText(L["content.article_card.copy_1"])} {article.author}</span>
         {/if}
       </div>
 

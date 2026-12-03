@@ -23,8 +23,11 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
   static id = 'affiliates.referrals';
   static help = './referrals.recipe.md';
   static label = 'Affiliates';
+  static labelKey = 'sales.recipes.affiliates';
   static summary =
     'Reward partners for the customers they send you, and pay them what they earn.';
+  static summaryKey =
+    'sales.recipes.reward_partners_for_the_customers_they_send_you_and_pay_them_what_they_earn';
   static synonyms = [
     'referrals',
     'referral program',
@@ -36,8 +39,11 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
   static section = {
     id: 'grow',
     label: 'Grow',
+    labelKey: 'sales.recipes.grow',
     icon: 'tag',
     description: 'Bring in new customers and reward the people who help.',
+    descriptionKey:
+      'sales.recipes.bring_in_new_customers_and_reward_the_people_who_help',
   };
   static models = [
     Referrer,
@@ -50,52 +56,85 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
   static nav = [
     {
       label: 'Affiliates',
+      labelKey: 'sales.recipes.affiliates',
       model: Referrer,
       icon: 'users',
       description: 'The partners and customers who send people your way.',
+      descriptionKey:
+        'sales.recipes.the_partners_and_customers_who_send_people_your_way',
       noun: 'affiliate',
+      nounKey: 'sales.recipes.affiliate',
     },
     {
       label: 'Programs',
+      labelKey: 'sales.recipes.programs',
       model: ReferralProgram,
       icon: 'layers',
       description: 'The offers that decide what a referral earns.',
+      descriptionKey:
+        'sales.recipes.the_offers_that_decide_what_a_referral_earns',
       noun: 'program',
+      nounKey: 'sales.recipes.program',
     },
     {
       label: 'Referrals',
+      labelKey: 'sales.recipes.referrals',
       model: Referral,
       icon: 'repeat',
       description: 'Each person sent to you, and whether it led to a sale.',
+      descriptionKey:
+        'sales.recipes.each_person_sent_to_you_and_whether_it_led_to_a_sale',
     },
     {
       label: 'Commissions',
+      labelKey: 'sales.recipes.commissions',
       model: Commission,
       icon: 'receipt',
       description: 'What each affiliate has earned and where it stands.',
+      descriptionKey:
+        'sales.recipes.what_each_affiliate_has_earned_and_where_it_stands',
     },
     {
       label: 'Payouts',
+      labelKey: 'sales.recipes.payouts',
       model: CommissionPayout,
       icon: 'bank',
       description: 'Payments made to affiliates for what they earned.',
+      descriptionKey:
+        'sales.recipes.payments_made_to_affiliates_for_what_they_earned',
     },
   ];
   static options = {
     Referrer: {
       fields: {
-        displayName: { label: 'Name', order: 1 },
+        displayName: {
+          label: 'Name',
+          labelKey: 'sales.recipes.name',
+          order: 1,
+        },
         status: { order: 2 },
-        profileId: { label: 'Person', visibility: 'advanced' },
+        profileId: {
+          label: 'Person',
+          labelKey: 'sales.recipes.person',
+          visibility: 'advanced',
+        },
         tenantId: { visibility: 'hidden' },
-        earnerId: { label: 'Payee', visibility: 'advanced' },
+        earnerId: {
+          label: 'Payee',
+          labelKey: 'sales.recipes.payee',
+          visibility: 'advanced',
+        },
         metadata: { visibility: 'hidden' },
       },
     },
     ReferralProgram: {
       fields: {
         name: { order: 1 },
-        key: { label: 'Short name', order: 2 },
+        key: {
+          label: 'Short name',
+          labelKey: 'sales.recipes.short_name',
+          order: 2,
+        },
         status: { order: 3 },
         defaultCommissionPlanKey: { visibility: 'advanced' },
         defaultAttributionPolicyKey: { visibility: 'advanced' },
@@ -105,8 +144,16 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
     },
     Referral: {
       fields: {
-        referrerId: { label: 'Affiliate', order: 1 },
-        programId: { label: 'Program', order: 2 },
+        referrerId: {
+          label: 'Affiliate',
+          labelKey: 'sales.recipes.affiliate',
+          order: 1,
+        },
+        programId: {
+          label: 'Program',
+          labelKey: 'sales.recipes.program',
+          order: 2,
+        },
         status: { order: 3 },
         tenantId: { visibility: 'hidden' },
         policyKey: { visibility: 'hidden' },
@@ -125,7 +172,11 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
     },
     Earner: {
       fields: {
-        displayName: { label: 'Name', order: 1 },
+        displayName: {
+          label: 'Name',
+          labelKey: 'sales.recipes.name',
+          order: 1,
+        },
         status: { order: 2 },
         tenantId: { visibility: 'hidden' },
         kind: { visibility: 'advanced' },
@@ -140,8 +191,16 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
     },
     Commission: {
       fields: {
-        earnerId: { label: 'Affiliate', order: 1 },
-        amountCents: { label: 'Amount', order: 2 },
+        earnerId: {
+          label: 'Affiliate',
+          labelKey: 'sales.recipes.affiliate',
+          order: 1,
+        },
+        amountCents: {
+          label: 'Amount',
+          labelKey: 'sales.recipes.amount',
+          order: 2,
+        },
         currency: { order: 3 },
         status: { order: 4 },
         tenantId: { visibility: 'hidden' },
@@ -171,8 +230,16 @@ export class AffiliatesReferralsRecipe extends SmrtRecipe {
     },
     CommissionPayout: {
       fields: {
-        earnerId: { label: 'Affiliate', order: 1 },
-        totalAmountCents: { label: 'Total', order: 2 },
+        earnerId: {
+          label: 'Affiliate',
+          labelKey: 'sales.recipes.affiliate',
+          order: 1,
+        },
+        totalAmountCents: {
+          label: 'Total',
+          labelKey: 'sales.recipes.total',
+          order: 2,
+        },
         currency: { order: 3 },
         status: { order: 4 },
         paidAt: { order: 5 },

@@ -28,6 +28,9 @@
 </script>
 
 <script lang="ts">
+import { L } from '../../../i18n/strings.localization.js';
+const packageI18n = useI18n();
+const { t } = packageI18n;
   import { onDestroy, onMount, tick } from 'svelte';
   import { M } from '../../../i18n/strings.workspace.js';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -35,7 +38,6 @@
   import type { ToolsDockContext } from '../types.js';
   import type { ToolsDockInstance } from './define-tools-dock.svelte.js';
 
-  const { t } = useI18n();
 
   interface Props {
     /** Instance produced by `defineToolsDock(...)`. */
@@ -46,7 +48,7 @@
     closeLabel?: string;
   }
 
-  let { dock, context = undefined, closeLabel = 'Close tools panel' }: Props =
+  let { dock, context = undefined, closeLabel }: Props =
     $props();
 
   // Forward the `context` prop into the dock fully reactively: every time
@@ -69,7 +71,7 @@
   let lastActivatorEl: HTMLButtonElement | null = null;
   const announcement = $derived(
     dock.isOpen && dock.activeTool
-      ? `${labelFor(dock.activeTool)} tool opened`
+      ? t(L['ui.tools_dock.opened'], { label: labelFor(dock.activeTool) })
       : '',
   );
 
@@ -152,6 +154,7 @@
   onDestroy(() => {
     removeKeydown?.();
   });
+const localizedCloseLabel = $derived(closeLabel ?? t(L["ui.localized.tools_dock.close_tools_panel"]));
 </script>
 
 {#snippet toolButton(tool: { id: string; label?: string; badge?: number | string | null }, variant: 'rail' | 'topbar')}
@@ -205,20 +208,20 @@
     class="smrt-tools-dock__panel"
     class:smrt-tools-dock__panel--open={dock.isOpen}
     role="dialog"
-    aria-label={dock.activeTool ? `${labelFor(dock.activeTool)} tool panel` : 'Tools panel'}
+    aria-label={dock.activeTool ? t(L["ui.localized.tools_dock.label_tool_panel"], { label: labelFor(dock.activeTool) }) : t(L["ui.localized.tools_dock.tools_panel"])}
     aria-modal="false"
     aria-hidden={!dock.isOpen}
     inert={!dock.isOpen} data-smrt-part="panel"
   >
     <header class="smrt-tools-dock__panel-header" data-smrt-part="header">
-      <h3>{dock.activeTool ? labelFor(dock.activeTool) : 'Tools'}</h3>
+      <h3>{dock.activeTool ? labelFor(dock.activeTool) : t(L["ui.localized.tools_dock.tools"])}</h3>
       <Button
         variant="ghost"
         size="sm"
         class="smrt-tools-dock__close"
         onclick={handleClose}
-        aria-label={closeLabel}
-        title={closeLabel}
+        aria-label={localizedCloseLabel}
+        title={localizedCloseLabel}
       >
         ×
       </Button>
@@ -262,7 +265,7 @@
       <button
         type="button"
         class="smrt-tools-dock__overlay"
-        aria-label={closeLabel}
+        aria-label={localizedCloseLabel}
         onclick={handleClose} data-smrt-part="scrim"
       ></button>
     {/if}

@@ -1,0 +1,22 @@
+/** English labels and authored help for stock field-policy controls. */
+export const fieldEnglishMessages = {
+  'properties.fields.Property.name.label': 'Name',
+  'properties.fields.Property.domain.label': 'Domain',
+  'properties.fields.Property.url.label': 'URL',
+  'properties.fields.Property.description.label': 'Description',
+  'properties.fields.Property.repositoryId.label': 'Repository',
+  'properties.fields.Property.ownerId.label': 'Owner',
+  'properties.fields.Property.status.label': 'Status',
+  'properties.fields.Property.metadata.label': 'Metadata',
+  'properties.fields.Zone.propertyId.label': 'Property',
+  'properties.fields.Zone.name.label': 'Name',
+  'properties.fields.Zone.type.label': 'Type',
+  'properties.fields.Zone.path.label': 'Path',
+  'properties.fields.Zone.selector.label': 'Selector',
+  'properties.fields.Zone.position.label': 'Position',
+  'properties.fields.Zone.width.label': 'Width',
+  'properties.fields.Zone.height.label': 'Height',
+  'properties.fields.Zone.allowedFormats.label': 'Allowed formats',
+  'properties.fields.Zone.defaultContentId.label': 'Default content',
+  'properties.fields.Zone.metadata.label': 'Metadata',
+} as const;

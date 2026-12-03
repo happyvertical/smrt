@@ -19,6 +19,7 @@ import {
   localDateTime,
 } from '../argument-fields.js';
 import { M } from '../i18n.js';
+import { proposalCandidateCaption } from '../proposal-presentation.js';
 import { argumentsObject } from '../view-utils.js';
 export interface Props {
   /** The arguments draft as JSON text (bindable); the fields edit it in place. */
@@ -50,7 +51,8 @@ let {
   itemId,
   deny,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const fields = $derived(
   catalog ? argumentFields(catalog.argsSchema, catalog.references) : [],
 );
@@ -73,10 +75,12 @@ onDestroy(() => {
 });
 function candidateLabel(model: string, id: unknown): string | undefined {
   if (typeof id !== 'string' || !id) return undefined;
-  return (
+  const fallback =
     known[`${model}:${id}`] ??
-    candidates.find((entry) => entry.model === model && entry.id === id)?.label
-  );
+    candidates.find((entry) => entry.model === model && entry.id === id)?.label;
+  return fallback === undefined
+    ? undefined
+    : proposalCandidateCaption(fallback, catalog, i18n);
 }
 function set(name: string, next: unknown) {
   if (!parsed) return;
@@ -142,7 +146,7 @@ function text(input: unknown): string {
 {@const name = field.required ? `${field.title} *` : field.title}
 <div class="smrt-argument-fields__field" data-smrt-part="field" data-field={field.name}>
 {#if field.kind === 'candidate'}
-{@const options = (found[field.name] ?? []).map((entry) => ({ value: entry.id, label: entry.label }))}
+{@const options = (found[field.name] ?? []).map((entry) => ({ value: entry.id, label: proposalCandidateCaption(entry.label, catalog, i18n) }))}
 <Combobox label={name} {options} value={text(current)} valueLabel={candidateLabel(field.model, current) ?? text(current)} filter={false} disabled={readonly || !parsed} busy={!!searching[field.name]} status={searching[field.name] ? t(M['ingestion.searching']) : options.length ? undefined : t(M['ingestion.noMatches'])} onquery={(query) => search(field, query)} onvaluechange={(id) => choose(field, id)} />
 {:else if field.kind === 'boolean'}
 <Checkbox label={name} checked={current === true} disabled={readonly || !parsed} onchange={(event) => set(field.name, (event.currentTarget as HTMLInputElement).checked)} />

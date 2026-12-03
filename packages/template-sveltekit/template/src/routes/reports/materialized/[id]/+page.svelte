@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../../lib/i18n/surface.js';
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { MaterializedReportTable } from '@happyvertical/smrt-reports/svelte';
@@ -28,13 +33,13 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(cell),
       });
-      if (!response.ok) throw new Error('Report drilldown unavailable');
+      if (!response.ok) throw new Error(shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"]));
       const responseDetails = await response.json();
       if (request !== requestSequence) return;
       details = responseDetails;
     } catch {
       if (request !== requestSequence) return;
-      drilldownError = 'Report drilldown unavailable';
+      drilldownError = shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"]);
     } finally {
       if (request === requestSequence) loading = false;
     }
@@ -71,11 +76,11 @@
   />
 
   {#if loading}
-    <Alert variant="info" title="Loading report details">
-      Loading the contributors for the selected amount.
+    <Alert variant="info" title={shellT(ShellM["template_sveltekit.page.loading_report_details"])}>
+      {shellT(ShellM["template_sveltekit.page.loading_the_contributors_for_the_selected_amount"])}
     </Alert>
   {:else if drilldownError}
-    <Alert variant="error" title="Report drilldown unavailable">
+    <Alert variant="error" title={shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"])}>
       {drilldownError}
     </Alert>
   {:else if details}

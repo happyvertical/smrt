@@ -10,16 +10,20 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
 import { onDestroy } from 'svelte';
 import { M } from '../../i18n/strings.import-export.js';
+import { L } from '../../i18n/strings.localization.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
+import { screenTitles } from '../screens/fields.js';
 import { CsvParseError, parseTable } from './csv.js';
 import { downloadFile } from './download.js';
 import { buildExportFile, type ExportFormat } from './export.js';
+import { importExportFailure } from './failure.js';
 import { fieldsFromCollectionDefinition } from './fields.js';
 import { autoMapColumns, setColumnTarget } from './mapping.js';
 import type { ImportExportProps } from './props.js';
 import { buildErrorReport, type IssueMessages } from './report.js';
 import { runImport } from './runner.js';
 import type {
+  ImportExportField,
   ImportIssue,
   ImportIssueCode,
   ImportRunResult,
@@ -71,15 +75,52 @@ const definition = $derived(
       suppliedDefinition),
 );
 const policy = $derived(
-  suppliedPolicy ?? (definition && cookbookContext?.fieldPolicy?.(definition)),
+  suppliedPolicy ??
+    (suppliedDefinition && cookbookContext?.fieldPolicy?.(suppliedDefinition)),
 );
 const fields = $derived(
-  definition
-    ? fieldsFromCollectionDefinition(definition, { policy: policy?.fields })
+  suppliedDefinition
+    ? fieldsFromCollectionDefinition(suppliedDefinition, {
+        policy: policy?.fields,
+      })
     : (suppliedFields ?? []),
 );
-const collectionLabel = $derived(suppliedCollectionLabel ?? definition?.label);
-const { t } = useI18n();
+// Cookbook vocabulary and locale belong to the UI projection. Canonical
+// fields above continue to drive file headers, matching and validation.
+const displayFields = $derived(
+  definition
+    ? fieldsFromCollectionDefinition(definition, {
+        policy: (suppliedPolicy ?? cookbookContext?.fieldPolicy?.(definition))
+          ?.fields,
+      })
+    : (suppliedFields ?? []),
+);
+const displayFieldByName = $derived(
+  new Map(displayFields.map((field) => [field.name, field])),
+);
+const i18n = useI18n();
+const { t } = i18n;
+const collectionLabel = $derived(
+  suppliedCollectionLabel ??
+    (definition
+      ? screenTitles(definition, { translate: t, hasMessage: i18n.hasMessage })
+          .plural
+      : undefined),
+);
+
+function displayFieldLabel(field: ImportExportField): string {
+  const display = displayFieldByName.get(field.name) ?? field;
+  return display.labelKey && i18n.hasMessage(display.labelKey)
+    ? t(display.labelKey)
+    : display.label;
+}
+
+function displayFieldHelp(field: ImportExportField): string | undefined {
+  const display = displayFieldByName.get(field.name) ?? field;
+  return display.helpKey && i18n.hasMessage(display.helpKey)
+    ? t(display.helpKey)
+    : display.help;
+}
 
 const canImport = $derived(mode !== 'export' && createRecord !== undefined);
 const canExport = $derived(mode !== 'import' && loadRows !== undefined);
@@ -107,7 +148,7 @@ let fileName = $state('');
 let files = $state<File[]>([]);
 let table = $state<ParsedTable | null>(null);
 let mapping = $state<(string | null)[]>([]);
-let fileError = $state<string | null>(null);
+let fileError = $state<(() => string) | null>(null);
 let reading = $state(false);
 let running = $state(false);
 let progress = $state({ done: 0, total: 0 });
@@ -187,11 +228,18 @@ async function onFiles(picked: File[]) {
   if (!file) return;
   fileName = file.name;
   if (file.size > maxFileBytes) {
-    fileError = t(M['ui.importExport.import.tooLarge'], {
-      name: file.name,
-      size: (file.size / (1024 * 1024)).toFixed(1),
-      limit: (maxFileBytes / (1024 * 1024)).toFixed(1),
-    });
+    fileError = () =>
+      t(M['ui.importExport.import.tooLarge'], {
+        name: file.name,
+        size: new Intl.NumberFormat(i18n.locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(file.size / (1024 * 1024)),
+        limit: new Intl.NumberFormat(i18n.locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        }).format(maxFileBytes / (1024 * 1024)),
+      });
     return;
   }
   reading = true;
@@ -205,7 +253,7 @@ async function onFiles(picked: File[]) {
   } catch (error) {
     if (token !== readToken) return;
     if (error instanceof CsvParseError) {
-      fileError =
+      fileError = () =>
         error.code === 'too-many-rows'
           ? t(M['ui.importExport.import.tooManyRows'], { limit: maxRows })
           : error.code === 'unterminated-quote'
@@ -214,7 +262,7 @@ async function onFiles(picked: File[]) {
               })
             : t(M['ui.importExport.import.empty']);
     } else {
-      fileError = t(M['ui.importExport.import.readFailed']);
+      fileError = () => t(M['ui.importExport.import.readFailed']);
     }
   } finally {
     if (token === readToken) reading = false;
@@ -264,16 +312,38 @@ function downloadReport() {
     ...(validation?.issues ?? []),
     ...(runResult?.failed ?? []),
   ];
-  deliver(buildErrorReport(issues, issueMessages, 'import-errors'));
+  deliver(
+    buildErrorReport(issues, issueMessages, 'import-errors', issueDetail),
+  );
 }
 
+function issueDetail(issue: ImportIssue): string | undefined {
+  if (!issue.detailKey || !i18n.hasMessage(issue.detailKey))
+    return issue.detail;
+  const variables =
+    issue.detailKey === L['ui.importExport.issue.extraCellsDetail']
+      ? Object.fromEntries(
+          Object.entries(issue.detailVariables ?? {}).map(([key, value]) => [
+            key,
+            typeof value === 'number'
+              ? new Intl.NumberFormat(i18n.locale).format(value)
+              : value,
+          ]),
+        )
+      : issue.detailVariables;
+  return t(issue.detailKey, variables);
+}
 function issueText(issue: ImportIssue): string {
   const base = issueMessages[issue.code] ?? issue.code;
-  return issue.detail ? `${base} (${issue.detail})` : base;
+  const detail = issueDetail(issue);
+  return detail
+    ? t(L['ui.importExport.issue.withDetail'], { base, detail })
+    : base;
 }
 
 function fieldLabel(name: string | undefined): string {
-  return (name && fieldByName.get(name)?.label) || name || '';
+  const field = name ? fieldByName.get(name) : undefined;
+  return field ? displayFieldLabel(field) : name || '';
 }
 
 // ---- export ---------------------------------------------------------------
@@ -323,13 +393,16 @@ async function startExport() {
     };
   } catch (error) {
     const limit = (error as { maxRows?: number } | null)?.maxRows;
+    const failure = importExportFailure(error);
     exportMessage = {
       kind: 'error',
       text:
         typeof limit === 'number'
           ? t(M['ui.importExport.export.limit'], { limit })
           : t(M['ui.importExport.export.failed'], {
-              reason: error instanceof Error ? error.message : String(error),
+              reason:
+                issueDetail({ code: 'import-failed', line: 0, ...failure }) ??
+                failure.detail,
             }),
     };
   } finally {
@@ -369,7 +442,7 @@ async function startExport() {
         <p role="status" data-smrt-part="status">{t(M['ui.importExport.import.reading'], { name: fileName })}</p>
       {/if}
       {#if fileError}
-        <Alert variant="error">{fileError}</Alert>
+        <Alert variant="error">{fileError()}</Alert>
       {/if}
 
       {#if table && validation}
@@ -410,10 +483,10 @@ async function startExport() {
                       >
                         <option value="">{t(M['ui.importExport.map.ignore'])}</option>
                         {#each importable as field (field.name)}
-                          <option value={field.name}>
+                          <option value={field.name} title={displayFieldHelp(field)}>
                             {field.required
-                              ? t(M['ui.importExport.map.required'], { label: field.label })
-                              : field.label}
+                              ? t(M['ui.importExport.map.required'], { label: displayFieldLabel(field) })
+                              : displayFieldLabel(field)}
                           </option>
                         {/each}
                       </Select>
@@ -598,7 +671,8 @@ async function startExport() {
           <legend>{t(M['ui.importExport.export.columns'])}</legend>
           {#each exportable as field (field.name)}
             <Checkbox
-              label={field.label}
+              label={displayFieldLabel(field)}
+              title={displayFieldHelp(field)}
               checked={selectedColumns.includes(field.name)}
               disabled={exporting}
               onchange={(event) => toggleColumn(field.name, event.currentTarget.checked)}

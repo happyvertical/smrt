@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * SMRTSearchInput - A search input with built-in functionality
  *
@@ -13,8 +18,6 @@
 
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n/strings.forms.js';
-
-const { t } = useI18n();
 
 export interface Props {
   /** Current search value */
@@ -45,14 +48,14 @@ export interface Props {
 
 let {
   value = $bindable(''),
-  placeholder = 'Search...',
+  placeholder,
   debounce = 300,
   loading = false,
   disabled = false,
   size = 'md',
   id,
   name,
-  ariaLabel = 'Search',
+  ariaLabel,
   onsearch,
   oninput,
   onsubmit,
@@ -127,6 +130,14 @@ const sizeClasses = {
   md: 'smrt-search-input__md',
   lg: 'smrt-search-input__lg',
 };
+
+const localizedPlaceholder = $derived(
+  placeholder ?? t(L['ui.search_input.default_placeholder']),
+);
+
+const localizedAriaLabel = $derived(
+  ariaLabel ?? t(L['ui.localized.search_input.search']),
+);
 </script>
 
 <div
@@ -181,12 +192,12 @@ const sizeClasses = {
     data-smrt-part="input"
     {id}
     {name}
-    {placeholder}
+    placeholder={localizedPlaceholder}
     {disabled}
     {value}
     oninput={handleInput}
     onkeydown={handleKeydown}
-    aria-label={ariaLabel}
+    aria-label={localizedAriaLabel}
   />
 
   {#if value && !disabled}

@@ -1,0 +1,21 @@
+/** English captions for canonical stock enum values; values remain unchanged. */
+export const enumEnglishMessages = {
+  'secrets.fields.Secret.status.values.active.label': 'Active',
+  'secrets.fields.Secret.status.values.disabled.label': 'Disabled',
+  'secrets.fields.Secret.status.values.expired.label': 'Expired',
+  'secrets.fields.SecretAuditLog.action.values.create.label': 'Create',
+  'secrets.fields.SecretAuditLog.action.values.read.label': 'Read',
+  'secrets.fields.SecretAuditLog.action.values.update.label': 'Update',
+  'secrets.fields.SecretAuditLog.action.values.delete.label': 'Delete',
+  'secrets.fields.SecretAuditLog.action.values.rotate_key.label': 'Rotate key',
+  'secrets.fields.SecretAuditLog.action.values.disable.label': 'Disable',
+  'secrets.fields.SecretAuditLog.action.values.enable.label': 'Enable',
+  'secrets.fields.SecretAuditLog.action.values.expire.label': 'Expire',
+  'secrets.fields.SecretAuditLog.result.values.success.label': 'Success',
+  'secrets.fields.SecretAuditLog.result.values.failure.label': 'Failure',
+  'secrets.fields.SecretAuditLog.result.values.denied.label': 'Denied',
+  'secrets.fields.TenantKey.status.values.active.label': 'Active',
+  'secrets.fields.TenantKey.status.values.rotating.label': 'Rotating',
+  'secrets.fields.TenantKey.status.values.retired.label': 'Retired',
+  'secrets.fields.TenantKey.status.values.compromised.label': 'Compromised',
+} as const;

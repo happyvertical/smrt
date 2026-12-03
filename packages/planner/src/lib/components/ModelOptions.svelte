@@ -1,4 +1,10 @@
 <script lang="ts">
+import type { PlannerDisplayMessage } from '../i18n/stock.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { Input, Switch } from '@happyvertical/smrt-ui/forms';
 import type { CatalogModel } from '../catalog/types.ts';
 import {
@@ -37,7 +43,7 @@ function fresh(): ModelDraft {
 
 // The draft is the form's own copy; it is only written back on Save.
 let draft = $state<ModelDraft>(fresh());
-let status = $state('');
+let status = $state<PlannerDisplayMessage>('');
 
 // What the recipe starts from, so locks and hidden parameters are known.
 const seed = $derived(formFields(model, hints));
@@ -55,13 +61,17 @@ function save(event: SubmitEvent) {
     rowsFromDraft(model, hints, draft),
     narrowedFromDraft(model, hints, draft),
   );
-  status = 'Options saved. The views below use them.';
+  status = {
+    key: M['planner.copy.options_saved_the_views_below_use_them_6f1e1b'],
+  };
 }
 
 function reset() {
   recipeState.reset(model.id);
   draft = fresh();
-  status = 'Options reset to the recipe defaults.';
+  status = {
+    key: M['planner.copy.options_reset_to_the_recipe_defaults_e6e0a2'],
+  };
 }
 
 function setOrder(name: string, raw: string) {
@@ -72,22 +82,21 @@ function setOrder(name: string, raw: string) {
 }
 </script>
 
-<form class="smrt-model-options__root" onsubmit={save} aria-label={`Options for ${model.name}`} data-smrt-component="ModelOptions">
-  <svelte:element this={`h${Math.min(headingLevel, 6)}`}>{model.name} options</svelte:element>
+<form class="smrt-model-options__root" onsubmit={save} aria-label={i18n.t(M["planner.copy.options_for_value1_82d262"], { value1: model.name })} data-smrt-component="ModelOptions">
+  <svelte:element this={`h${Math.min(headingLevel, 6)}`}>{model.name} {i18n.t(M["planner.copy.options_a793ab"])}</svelte:element>
   <p class="smrt-model-options__hint" data-smrt-part="description">
-    Stored in the <code>{model.collection}</code> table. Switch fields on or
-    off and set their label, help, default and order. Saved as field policies.
+    {i18n.t(M["planner.copy.stored_in_the_05f2bf"])} <code>{model.collection}</code> {i18n.t(M["planner.copy.table_switch_fields_on_or_off_and_set_their_label_help__0fb9ba"])}
   </p>
 
   <fieldset>
-    <legend>Exposure (can only be narrowed)</legend>
+    <legend>{i18n.t(M["planner.copy.exposure_can_only_be_narrowed_20c61c"])}</legend>
     <div class="smrt-model-options__surfaces" data-smrt-part="grid">
       {#each SURFACES as surface (surface)}
         <Switch
           checked={draft.exposure[surface]}
           disabled={exposure[surface].locked}
           onchange={(event) => (draft.exposure[surface] = event.currentTarget.checked)}
-          label={`Expose ${model.name} over ${SURFACE_LABEL[surface]}${exposure[surface].available ? '' : ' (none declared)'}`}
+          label={i18n.t(M["planner.copy.expose_value1_over_value2_value3_e295f8"], { value1: model.name, value2: SURFACE_LABEL[surface], value3: exposure[surface].available ? '' : i18n.t(M["planner.copy.none_declared_144c6e"]) })}
         />
       {/each}
     </div>
@@ -104,23 +113,23 @@ function setOrder(name: string, raw: string) {
           checked={draft.fields[name].use}
           disabled={lockedOn}
           onchange={(event) => (draft.fields[name].use = event.currentTarget.checked)}
-          label={`Use field ${name}${entry.required ? ' (required)' : frozen ? ' (locked)' : ''}`}
+          label={i18n.t(M["planner.copy.use_field_value1_value2_7e90c7"], { value1: name, value2: entry.required ? i18n.t(M["planner.copy.required_e68d8d"]) : frozen ? i18n.t(M["planner.copy.locked_d990ae"]) : '' })}
         />
         <div class="smrt-model-options__controls" data-smrt-part="grid">
           <label>
-            <span>Label</span>
+            <span>{i18n.t(M["planner.copy.label_0e6637"])}</span>
             <Input
               bind:value={draft.fields[name].label}
               disabled={frozen}
-              aria-label={`Label for ${name}`}
+              aria-label={i18n.t(M["planner.copy.label_for_value1_a6750e"], { value1: name })}
             />
           </label>
           <label>
-            <span>Help text</span>
+            <span>{i18n.t(M["planner.copy.help_text_c4cd2b"])}</span>
             <Input
               bind:value={draft.fields[name].help}
               disabled={frozen}
-              aria-label={`Help text for ${name}`}
+              aria-label={i18n.t(M["planner.copy.help_text_for_value1_3cf299"], { value1: name })}
             />
           </label>
           <fieldset class="smrt-model-options__default" disabled={frozen} data-smrt-part="value">
@@ -128,7 +137,7 @@ function setOrder(name: string, raw: string) {
               field={{ ...entry.field, required: false }}
               modelId={model.id}
               creatable={false}
-              label={`Default value for ${name}`}
+              label={i18n.t(M["planner.copy.default_value_for_value1_04a958"], { value1: name })}
               idPrefix={`default-${model.name}`}
               value={draft.fields[name].default}
               onchange={(value) => {
@@ -137,13 +146,13 @@ function setOrder(name: string, raw: string) {
             />
           </fieldset>
           <label>
-            <span>Order</span>
+            <span>{i18n.t(M["planner.copy.order_6be090"])}</span>
             <Input
               type="number"
               value={draft.fields[name].order}
               disabled={frozen}
               oninput={(event) => setOrder(name, event.currentTarget.value)}
-              aria-label={`Order of ${name}`}
+              aria-label={i18n.t(M["planner.copy.order_of_value1_45ffc0"], { value1: name })}
             />
           </label>
         </div>
@@ -153,17 +162,17 @@ function setOrder(name: string, raw: string) {
 
   {#if hiddenByRecipe.length}
     <p class="smrt-model-options__hint" data-smrt-part="description">
-      Hidden by the recipe: {hiddenByRecipe.join(', ')}.
+      {i18n.t(M["planner.copy.hidden_by_the_recipe_e89fb2"])} {hiddenByRecipe.join(', ')}.
     </p>
   {/if}
 
   <div class="smrt-model-options__actions" data-smrt-part="actions">
-    <button type="submit">Save options</button>
+    <button type="submit">{i18n.t(M["planner.copy.save_options_8d9fe6"])}</button>
     <button type="button" class="smrt-model-options__secondary" onclick={reset} data-smrt-part="action">
-      Reset to recipe defaults
+      {i18n.t(M["planner.copy.reset_to_recipe_defaults_abb801"])}
     </button>
   </div>
-  <p class="smrt-model-options__status" role="status" aria-live="polite" data-smrt-part="status">{status}</p>
+  <p class="smrt-model-options__status" role="status" aria-live="polite" data-smrt-part="status">{i18n.message(status)}</p>
 </form>
 
 <style>

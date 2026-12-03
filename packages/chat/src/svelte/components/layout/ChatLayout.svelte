@@ -37,6 +37,9 @@ let {
 
 let sidebarWidth = $state(260);
 let isResizing = $state(false);
+let resizeStartX = 0;
+let resizeStartWidth = 0;
+let resizeDirection = 1;
 
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 400;
@@ -44,12 +47,21 @@ const MAX_WIDTH = 400;
 function handlePointerDown(event: PointerEvent) {
   isResizing = true;
   const target = event.currentTarget as HTMLElement;
+  resizeStartX = event.clientX;
+  resizeStartWidth = sidebarWidth;
+  resizeDirection = getComputedStyle(target).direction === 'rtl' ? -1 : 1;
   target.setPointerCapture(event.pointerId);
 }
 
 function handlePointerMove(event: PointerEvent) {
   if (!isResizing) return;
-  const newWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, event.clientX));
+  const newWidth = Math.min(
+    MAX_WIDTH,
+    Math.max(
+      MIN_WIDTH,
+      resizeStartWidth + (event.clientX - resizeStartX) * resizeDirection,
+    ),
+  );
   sidebarWidth = newWidth;
 }
 
@@ -85,8 +97,11 @@ function handlePointerUp() {
     onpointermove={handlePointerMove}
     onpointerup={handlePointerUp}
     onkeydown={(e) => {
-      if (e.key === 'ArrowLeft') sidebarWidth = Math.max(MIN_WIDTH, sidebarWidth - 10);
-      if (e.key === 'ArrowRight') sidebarWidth = Math.min(MAX_WIDTH, sidebarWidth + 10);
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const direction = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1;
+      const delta = (e.key === 'ArrowRight' ? 10 : -10) * direction;
+      sidebarWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, sidebarWidth + delta));
     }}
   ></button>
 
@@ -150,7 +165,7 @@ function handlePointerUp() {
   }
   .smrt-chat-layout__sidebar {
     background: var(--smrt-color-surface-container);
-    border-right: var(--smrt-hairline);
+    border-inline-end: var(--smrt-hairline);
   }
   .smrt-chat-layout__handle {
     border: 0;
@@ -168,7 +183,7 @@ function handlePointerUp() {
   }
   @media (max-width: 600px) {
     .smrt-chat-layout__sidebar {
-      border-right: 0;
+      border-inline-end: 0;
       border-bottom: var(--smrt-hairline);
     }
   }

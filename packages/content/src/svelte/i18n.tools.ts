@@ -1,6 +1,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'content.transparency_report.linked_relationship': 'linked',
+  'content.transparency_report.extracted_relationship': 'Extracted from',
   // ContentClaimAuditTool
   'content.claim_audit_tool.save_to_audit_claims':
     'Save this content to audit article claims against evidence.',

@@ -7,6 +7,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { PreviewApprovalView } from './delivery-types.js';
 import { M } from './i18n.js';
+import { enumLabel } from './strings.js';
 
 export interface Props {
   /** Preview item awaiting approval decision. */
@@ -18,7 +19,8 @@ export interface Props {
 }
 
 let { preview, busy = false, ondecide }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const analytics = getAnalyticsContext();
 const observe = createAnalyticsTransitions(analytics);
 $effect(() =>
@@ -32,7 +34,7 @@ $effect(() =>
 <section class="smrt-preview-approval-panel__root" data-smrt-component="PreviewApprovalPanel">
   <div>
     <span>{t(M['projects.preview.label'], { id: preview.previewId })}</span>
-    <strong>{preview.status}</strong>
+    <strong>{enumLabel(t, preview.status)}</strong>
   </div>
   {#if preview.previewUrl}
     <a onclick={() => analytics("project_preview_opened")} href={preview.previewUrl} target="_blank" rel="noopener noreferrer">

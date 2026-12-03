@@ -1,4 +1,12 @@
 <script lang="ts">
+import { parseCookbook } from '../cookbook/validate.js';
+import type { PlannerDisplayMessage } from '../i18n/stock.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+import { resolveLibraryCookbook } from '../library/document.js';
+
+const i18n = usePlannerI18n();
+
 import { tryUseAdminShell } from '@happyvertical/smrt-svelte/workspace';
 import { Button } from '@happyvertical/smrt-ui';
 import { Alert, ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
@@ -29,8 +37,8 @@ import AppSettings from './AppSettings.svelte';
 const dataSource = useDataSource();
 const shell = tryUseAdminShell();
 let confirming = $state(false);
-let error = $state('');
-let notice = $state('');
+let error = $state<PlannerDisplayMessage>('');
+let notice = $state<PlannerDisplayMessage>('');
 
 onMount(() => {
   libraryState.load();
@@ -117,10 +125,25 @@ function commit() {
     dataSource.reset?.();
     error = '';
     const count = previewMenu(selected.document).length;
-    notice = `${selected.name} added ${count} menu sections. Explore them in the left sidebar.`;
+    notice = {
+      key: M[
+        'planner.copy.value1_added_value2_menu_sections_explore_them_in_the_l_cc9f81'
+      ],
+      vars: { value1: selected.name, value2: count },
+    };
     shell?.setPanelState('left', 'expanded');
   } else {
-    error = result.error;
+    const cookbook = selected;
+    error = {
+      present: (t) => {
+        const parsed = resolveLibraryCookbook(
+          cookbook,
+          (input) => parseCookbook(input, { translate: t }),
+          settingsOfCookbook(cookbook.settings),
+        );
+        return parsed.ok ? result.error : parsed.error;
+      },
+    };
     notice = '';
   }
 }
@@ -128,17 +151,15 @@ function commit() {
 
 <div class="smrt-cookbooks-panel__root" data-smrt-component="CookbooksPanel">
   {#if notice}
-    <Alert variant="success" title="Cookbook applied">{notice}</Alert>
+    <Alert variant="success" title={i18n.t(M["planner.copy.cookbook_applied_586502"])}>{i18n.message(notice)}</Alert>
   {/if}
   <p class="smrt-cookbooks-panel__meta" data-smrt-part="meta">
-    A cookbook is a ready-made starting point: the recipes, menu and settings a
-    kind of business usually needs. Pick one, look it over, then change
-    anything in the other tabs.
+    {i18n.t(M["planner.copy.a_cookbook_is_a_ready_made_starting_point_the_recipes_m_1a5811"])}
   </p>
 
   <div class="smrt-cookbooks-panel__swap" data-smrt-part="body">
   {#if !selected}
-  <ul class="smrt-cookbooks-panel__grid" data-smrt-part="grid" aria-label="Cookbooks" bind:this={grid}>
+  <ul class="smrt-cookbooks-panel__grid" data-smrt-part="grid" aria-label={i18n.t(M["planner.copy.cookbooks_9a0d9d"])} bind:this={grid}>
     {#each libraryCookbooks as cookbook (cookbook.id)}
       {@const active = isActive(cookbook)}
       <li>
@@ -168,7 +189,7 @@ function commit() {
             <span class="smrt-cookbooks-panel__name" data-smrt-part="title">{cookbook.name}</span>
           </span>
           <span class="smrt-cookbooks-panel__summary" data-smrt-part="summary">{cookbook.summary}</span>
-          {#if active}<span class="smrt-cookbooks-panel__badge" data-smrt-part="badge">In use</span>{/if}
+          {#if active}<span class="smrt-cookbooks-panel__badge" data-smrt-part="badge">{i18n.t(M["planner.copy.in_use_750af7"])}</span>{/if}
         </button>
       </li>
     {/each}
@@ -185,21 +206,21 @@ function commit() {
     >
       <div class="smrt-cookbooks-panel__back" data-smrt-part="nav">
         <Button variant="ghost" onclick={back}>
-          <span aria-hidden="true">←</span> Back to cookbooks
+          <span aria-hidden="true">←</span> {i18n.t(M["planner.copy.back_to_cookbooks_ccc118"])}
         </Button>
       </div>
       <h2 id="preview-heading" tabindex="-1" bind:this={detailHeading}>{selected.name}</h2>
       <p class="smrt-cookbooks-panel__summary" data-smrt-part="summary">{selected.summary}</p>
       <div class="smrt-cookbooks-panel__block" data-smrt-part="group">
-        <h3>Recipes</h3>
-        <ul class="smrt-cookbooks-panel__chips" data-smrt-part="list" aria-label="Recipes">
+        <h3>{i18n.t(M["planner.copy.recipes_d66428"])}</h3>
+        <ul class="smrt-cookbooks-panel__chips" data-smrt-part="list" aria-label={i18n.t(M["planner.copy.recipes_d66428"])}>
           {#each libraryRecipeLabels(selected) as label (label)}
             <li>{label}</li>
           {/each}
         </ul>
       </div>
       <div class="smrt-cookbooks-panel__block" data-smrt-part="group">
-        <h3>Menu</h3>
+        <h3>{i18n.t(M["planner.copy.menu_99af66"])}</h3>
         <div class="smrt-cookbooks-panel__menu" data-smrt-part="list">
           {#each menu as section (section.id)}
             <div>
@@ -214,7 +235,7 @@ function commit() {
         </div>
       </div>
       <div class="smrt-cookbooks-panel__block" data-smrt-part="group">
-        <h3>Settings</h3>
+        <h3>{i18n.t(M["planner.copy.settings_74a883"])}</h3>
         <AppSettings
           value={settings}
           onchange={(next) => (settings = next)}
@@ -222,23 +243,23 @@ function commit() {
         />
       </div>
       <div class="smrt-cookbooks-panel__actions" data-smrt-part="actions">
-        <Button onclick={use}>Use this cookbook</Button>
-        <span class="smrt-cookbooks-panel__meta" data-smrt-part="meta">Replaces your current recipes, menu and sample records.</span>
+        <Button onclick={use}>{i18n.t(M["planner.copy.use_this_cookbook_c313b5"])}</Button>
+        <span class="smrt-cookbooks-panel__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.replaces_your_current_recipes_menu_and_sample_records_73910f"])}</span>
       </div>
     </section>
   {/if}
   </div>
 
   {#if error}
-    <Alert variant="error" title="Could not use this cookbook">{error}</Alert>
+    <Alert variant="error" title={i18n.t(M["planner.copy.could_not_use_this_cookbook_576ea8"])}>{i18n.message(error)}</Alert>
   {/if}
 </div>
 
 <ConfirmDialog
   open={confirming}
-  title={selected ? `Use the ${selected.name} cookbook?` : 'Use this cookbook?'}
-  message="Replaces your current recipes, menu and sample records."
-  confirmLabel="Replace"
+  title={selected ? i18n.t(M["planner.copy.use_the_value1_cookbook_c85aab"], { value1: selected.name }) : i18n.t(M["planner.copy.use_this_cookbook_d43d4e"])}
+  message={i18n.t(M["planner.copy.replaces_your_current_recipes_menu_and_sample_records_73910f"])}
+  confirmLabel={i18n.t(M["planner.copy.replace_95e154"])}
   destructive
   onconfirm={commit}
   oncancel={() => (confirming = false)}

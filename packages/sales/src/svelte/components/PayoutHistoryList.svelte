@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * PayoutHistoryList — settlement batch history (#1933).
  *
@@ -22,44 +32,44 @@ export interface Props {
 let { payouts = [], locale }: Props = $props();
 
 function methodLabel(method: string): string {
-  return method.replace(/_/g, ' ');
+  return localizeTerm(method, t);
 }
 </script>
 
 <div class="smrt-payout-history-list__root" data-smrt-component="PayoutHistoryList">
   {#if payouts.length === 0}
-    <p class="smrt-payout-history-list__empty" data-smrt-part="empty">No payouts yet.</p>
+    <p class="smrt-payout-history-list__empty" data-smrt-part="empty">{t(B["sales.payout_history_list.no_payouts_yet"])}</p>
   {:else}
     <ul class="smrt-payout-history-list__list" data-smrt-part="list">
       {#each payouts as payout (payout.id)}
         <li class="smrt-payout-history-list__payout" data-smrt-part="item">
           <div class="smrt-payout-history-list__header" data-smrt-part="header">
             <span class="smrt-payout-history-list__period" data-smrt-part="title">
-              {formatDate(payout.periodStart, locale)} – {formatDate(payout.periodEnd, locale)}
+              {formatDate(payout.periodStart, locale ?? i18n.locale)} – {formatDate(payout.periodEnd, locale ?? i18n.locale)}
             </span>
             <span class="smrt-payout-history-list__meta" data-smrt-part="meta">
               <span class="smrt-payout-history-list__method" data-smrt-part="meta">{methodLabel(payout.payoutMethod)}</span>
               <Badge variant={payoutStatusBadgeVariant(payout.status)} size="sm">
-                {payout.status}
+                {localizeStatus(payout.status, t)}
               </Badge>
             </span>
           </div>
 
           <dl class="smrt-payout-history-list__totals" data-smrt-part="meta">
             <div class="smrt-payout-history-list__total" data-smrt-part="value">
-              <dt>Commissions</dt>
-              <dd>{formatCents(payout.commissionTotalCents, payout.currency, locale)}</dd>
+              <dt>{t(B["sales.payout_history_list.commissions"])}</dt>
+              <dd>{formatCents(payout.commissionTotalCents, payout.currency, locale ?? i18n.locale)}</dd>
             </div>
             <div class="smrt-payout-history-list__total" data-smrt-part="value">
-              <dt>Adjustments</dt>
+              <dt>{t(B["sales.payout_history_list.adjustments"])}</dt>
               <dd class:smrt-payout-history-list__negative={payout.adjustmentTotalCents < 0} data-smrt-part="value">
-                {formatCents(payout.adjustmentTotalCents, payout.currency, locale)}
+                {formatCents(payout.adjustmentTotalCents, payout.currency, locale ?? i18n.locale)}
               </dd>
             </div>
             <div class="smrt-payout-history-list__total smrt-payout-history-list__total--net" data-smrt-part="value">
-              <dt>Net</dt>
+              <dt>{t(B["sales.payout_history_list.net"])}</dt>
               <dd class:smrt-payout-history-list__negative={payout.totalAmountCents < 0} data-smrt-part="value">
-                {formatCents(payout.totalAmountCents, payout.currency, locale)}
+                {formatCents(payout.totalAmountCents, payout.currency, locale ?? i18n.locale)}
               </dd>
             </div>
           </dl>
@@ -72,7 +82,7 @@ function methodLabel(method: string): string {
                 aria-current={step.state === 'current' ? 'step' : undefined}
                 data-smrt-part="item"
               >
-                {step.status}
+                {localizeStatus(step.status, t)}
               </li>
             {/each}
           </ol>
@@ -81,20 +91,20 @@ function methodLabel(method: string): string {
             <dl class="smrt-payout-history-list__refs" data-smrt-part="meta">
               {#if payout.paymentReference}
                 <div class="smrt-payout-history-list__ref" data-smrt-part="label">
-                  <dt>Payment reference</dt>
+                  <dt>{t(B["sales.payout_history_list.payment_reference"])}</dt>
                   <dd><code>{payout.paymentReference}</code></dd>
                 </div>
               {/if}
               {#if payout.providerRef}
                 <div class="smrt-payout-history-list__ref" data-smrt-part="label">
-                  <dt>Provider reference</dt>
+                  <dt>{t(B["sales.payout_history_list.provider_reference"])}</dt>
                   <dd><code>{payout.providerRef}</code></dd>
                 </div>
               {/if}
               {#if payout.paidAt}
                 <div class="smrt-payout-history-list__ref" data-smrt-part="label">
-                  <dt>Paid</dt>
-                  <dd>{formatDate(payout.paidAt, locale)}</dd>
+                  <dt>{t(B["sales.payout_history_list.paid"])}</dt>
+                  <dd>{formatDate(payout.paidAt, locale ?? i18n.locale)}</dd>
                 </div>
               {/if}
             </dl>

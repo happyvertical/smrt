@@ -1,6 +1,9 @@
 import { exposedModels, getModelByQualifiedName } from '../catalog/index.ts';
 import type { Catalog, CatalogPackage } from '../catalog/types.ts';
-import { humanize } from '../data/format.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
+import { presentModelDescription, presentModelLabel } from '../i18n/models.js';
+import { presentPackageLabel } from '../i18n/packages.js';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { childModels, isPlumbing } from './plumbing.ts';
 import { entryDescription, navItemId } from './sections.ts';
 import type { Recipe, RecipeNavSection } from './types.ts';
@@ -35,14 +38,20 @@ export interface FeatureEntry {
   /** Link tables, child records and tiny lookups; hidden unless "Show all". */
   plumbing: boolean;
   fieldNames: string[];
+  /** Owning factory count excludes system fields; absent on custom entries. */
+  fieldCount?: number;
   /** Humanized names of the child models that come along (line items). */
   includes: string[];
 }
 
 /** One line for a row: the model's description, else how many fields it has. */
-function describeModel(model: CatalogPackage['models'][number]): string {
-  const description = model.description?.trim();
-  if (description) return description.split(/(?<=[.!?])\s/)[0] ?? description;
+function describeModel(
+  model: CatalogPackage['models'][number],
+  i18n?: PlannerFieldTranslator,
+): string {
+  const description = presentModelDescription(model, i18n)?.trim();
+  if (description !== undefined)
+    return description.split(/(?<=[.!?])\s/)[0] ?? description;
   const count = model.fields.filter((f) => !f.system).length;
   return `${count} ${count === 1 ? 'field' : 'fields'}`;
 }
@@ -51,6 +60,7 @@ function describeModel(model: CatalogPackage['models'][number]): string {
 export function featureEntries(
   catalog: Catalog,
   recipes: readonly Recipe[],
+  i18n?: PlannerFieldTranslator,
 ): FeatureEntry[] {
   const covered = new Set(recipes.flatMap((recipe) => recipe.models));
   return catalog.packages.flatMap((pkg) =>
@@ -59,22 +69,49 @@ export function featureEntries(
       .map((model) => ({
         id: model.id,
         name: model.name,
-        label: humanize(model.name),
+        label: presentModelLabel(model, i18n),
         packageId: pkg.id,
-        description: describeModel(model),
-        described: Boolean(model.description?.trim()),
+        description: describeModel(model, i18n),
+        described: model.description != null,
         plumbing: isPlumbing(model),
         fieldNames: model.fields.map((f) => f.name),
-        includes: childModels(catalog, model.id).map((c) => humanize(c.name)),
+        fieldCount: model.fields.filter((f) => !f.system).length,
+        includes: childModels(catalog, model.id).map((c) =>
+          presentModelLabel(c, i18n),
+        ),
       })),
   );
 }
 
 /** The row's second line: the description, else "Package · N fields". */
-export function featureSummary(entry: FeatureEntry): string {
+export function featureSummary(
+  entry: FeatureEntry,
+  t: PlannerTranslate = english,
+  locale?: string,
+  hasMessage?: (key: string) => boolean,
+): string {
   return entry.described
     ? entry.description
-    : `${humanize(entry.packageId)} · ${entry.description}`;
+    : presentPackageLabel(
+        entry.packageId,
+        hasMessage ? { t, hasMessage } : undefined,
+      ) +
+        ' · ' +
+        (entry.fieldCount === undefined ||
+        !Number.isSafeInteger(entry.fieldCount) ||
+        entry.fieldCount < 0
+          ? entry.description
+          : t(
+              new Intl.PluralRules(locale ?? 'en').select(entry.fieldCount) ===
+                'one'
+                ? 'planner.copy.count_field_86a1e5'
+                : 'planner.copy.count_fields_38edde',
+              {
+                count: locale
+                  ? new Intl.NumberFormat(locale).format(entry.fieldCount)
+                  : entry.fieldCount,
+              },
+            ));
 }
 
 /** Entries to list: features only, or everything when `showAll`. */
@@ -128,7 +165,10 @@ export interface FeatureNavItem {
 }
 
 /** Nav items for the added feature models; unknown or internal ones are dropped. */
-export function featureNavItems(features: readonly string[]): FeatureNavItem[] {
+export function featureNavItems(
+  features: readonly string[],
+  i18n?: PlannerFieldTranslator,
+): FeatureNavItem[] {
   return features.flatMap((qualified) => {
     const found = getModelByQualifiedName(qualified);
     if (!found?.model.exposed) return [];
@@ -137,9 +177,14 @@ export function featureNavItems(features: readonly string[]): FeatureNavItem[] {
         id: navItemId(found.pkg.id, found.model.name),
         packageId: found.pkg.id,
         modelName: found.model.name,
-        label: humanize(found.model.name),
+        label: presentModelLabel(found.model, i18n),
         icon: FEATURE_ENTRY_ICON,
-        description: entryDescription(undefined, found.model),
+        description: entryDescription(
+          undefined,
+          found.model,
+          i18n?.t,
+          i18n?.hasMessage,
+        ),
       },
     ];
   });

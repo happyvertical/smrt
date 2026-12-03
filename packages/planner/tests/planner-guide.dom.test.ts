@@ -308,3 +308,130 @@ it('lets the host reset the saved plan, quietly or through its onreset', async (
   expect(handle?.reset?.()).toBe(true);
   expect(onreset).toHaveBeenCalledTimes(2);
 });
+
+it('resolves keyed More through the mounted current locale and preserves custom equal-English labels across undo/reset', async () => {
+  const { createI18nContext } = await import('@happyvertical/smrt-ui/i18n');
+  const { messageCatalog } = await import('../src/lib/i18n/catalog.ts');
+  const { messageCatalog: shellCatalog } = await import(
+    '@happyvertical/smrt-svelte/i18n/catalog'
+  );
+  const { default: Host } = await import('./localization-host.fixture.svelte');
+  const snapshot = (locale: string) => ({
+    locale,
+    messages: Object.fromEntries(
+      [...messageCatalog.messages, ...shellCatalog.messages]
+        .filter((m) => m.locale === locale)
+        .map((m) => [m.key, m.template]),
+    ),
+  });
+  const store = createI18nContext(snapshot('en'));
+  app = mount(Host, {
+    target,
+    props: {
+      store,
+      onready: (value: PlannerHandle) => {
+        handle = value;
+      },
+    },
+  });
+  await settle();
+  const controller = handle?.controller,
+    guide = handle?.guide;
+  if (!controller || !guide) throw new Error('Mounted guide unavailable');
+  const before = controller.snapshot();
+  const result = controller.batch({
+    id: 'localized-more-add',
+    expectedRevision: before.revision,
+    commands: [
+      {
+        name: 'add_features',
+        input: { ids: ['@happyvertical/smrt-tags:Tag'] },
+      },
+    ],
+  });
+  if (!result.ok) throw new Error(result.error.message);
+  await settle();
+  const generated = result.snapshot.sections.find((s) => s.labelKey);
+  if (!generated) throw new Error('Generated section lost label provenance');
+  expect(generated.label).toBe('More');
+  expect(generated.labelKey).toBe('ui.cookbook.features_label');
+  const canonical = JSON.stringify(controller.snapshot());
+  expect(
+    await guide.highlight({ kind: 'addition', before, result }),
+  ).toMatchObject({ ok: true, label: 'More' });
+  store.snapshot = snapshot('es');
+  await settle();
+  expect(handle?.guide).toBe(guide);
+  const localized = await guide.highlight({ kind: 'addition', before, result });
+  expect(localized).toMatchObject({ ok: true, label: 'Más' });
+  expect(localized.description).toContain('Más');
+  expect(localized.description).not.toContain('More');
+  expect(JSON.stringify(controller.snapshot())).toBe(canonical);
+  store.snapshot = snapshot('en');
+  await settle();
+  expect(
+    await guide.highlight({ kind: 'addition', before, result }),
+  ).toMatchObject({ ok: true, label: 'More' });
+  store.snapshot = snapshot('es');
+  await settle();
+  const renamed = controller.run({
+    name: 'rename_section',
+    input: { id: generated.id, label: 'More' },
+  });
+  if (!renamed.ok || !renamed.receipt.undoId)
+    throw new Error('Missing rename undo');
+  const customSnapshot = controller.snapshot();
+  expect(
+    customSnapshot.sections.find((s) => s.id === generated.id)?.labelKey,
+  ).toBeUndefined();
+  const customized = { ...result, snapshot: customSnapshot };
+  const customCanonical = JSON.stringify(customSnapshot);
+  expect(
+    await guide.highlight({ kind: 'addition', before, result: customized }),
+  ).toMatchObject({
+    ok: true,
+    label: 'More',
+    description: expect.stringContaining('More'),
+  });
+  expect(JSON.stringify(controller.snapshot())).toBe(customCanonical);
+  const unknown = {
+    ...result,
+    snapshot: {
+      ...result.snapshot,
+      sections: result.snapshot.sections.map((s) =>
+        s.id === generated.id
+          ? { ...s, labelKey: 'unknown.future.section' }
+          : s,
+      ),
+    },
+  };
+  expect(
+    await guide.highlight({ kind: 'addition', before, result: unknown }),
+  ).toMatchObject({ ok: true, label: 'More' });
+  expect(
+    controller.run({ name: 'undo', input: { undoId: renamed.receipt.undoId } })
+      .ok,
+  ).toBe(true);
+  expect(
+    controller.snapshot().sections.find((s) => s.id === generated.id)?.labelKey,
+  ).toBe('ui.cookbook.features_label');
+  const customAgain = controller.run({
+    name: 'rename_section',
+    input: { id: generated.id, label: 'More' },
+  });
+  if (!customAgain.ok) throw new Error(customAgain.error.message);
+  // The public layout reset removes custom labels; rename_section requires non-empty input.
+  cookbookStore.setLayout({ version: 1 });
+  const reset = controller.snapshot();
+  expect(reset.sections.find((s) => s.id === generated.id)?.labelKey).toBe(
+    'ui.cookbook.features_label',
+  );
+  expect(
+    await guide.highlight({
+      kind: 'addition',
+      before,
+      result: { ...result, snapshot: reset },
+    }),
+  ).toMatchObject({ ok: true, label: 'Más' });
+  expect(JSON.stringify(controller.snapshot())).toBe(JSON.stringify(reset));
+});

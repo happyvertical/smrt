@@ -8,7 +8,7 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
   // The owner, or staff: the record route re-checks every write per model.
-  await callerOf(event).catch(loadError);
+  await callerOf(event).catch((cause) => loadError(cause, event));
   const { params, parent, depends, fetch, url } = event;
   depends(DEPENDS.records);
   const description = needOwner((await parent()).description);

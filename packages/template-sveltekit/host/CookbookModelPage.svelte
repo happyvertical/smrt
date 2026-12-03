@@ -1,4 +1,10 @@
 <script lang="ts" generics="Definitions extends object">
+import { M as ShellM } from '@happyvertical/smrt-template-sveltekit/host/i18n';
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type { ScreenCollectionDefinition } from '@happyvertical/smrt-svelte/screens';
 import {
   createRecipeScreenReferences,
@@ -36,6 +42,13 @@ const definitions = $derived.by(() => {
     ),
   );
 });
+const entryLabel = $derived(
+  data.entry.labelKey
+    ? shellT(data.entry.labelKey) === data.entry.labelKey
+      ? data.entry.label
+      : shellT(data.entry.labelKey)
+    : data.entry.label,
+);
 const records = $derived(entryRecords(definitions, data.entry));
 const references = $derived(
   createRecipeScreenReferences(definitions, {
@@ -47,18 +60,17 @@ const references = $derived(
 );
 </script>
 
-<svelte:head><title>{data.entry.label}</title></svelte:head>
+<svelte:head><title>{entryLabel}</title></svelte:head>
 
 <main data-smrt-component="CookbookModelPage">
   {#if records}
     {#key data.entry.id}
-      <RecipeScreens definition={records.definition} source={records.source} entryId={data.entry.id} title={data.entry.label} {definitions} {references} view={data.recordId ? 'view' : 'list'} recordId={data.recordId} />
+      <RecipeScreens definition={records.definition} source={records.source} entryId={data.entry.id} title={entryLabel} {definitions} {references} view={data.recordId ? 'view' : 'list'} recordId={data.recordId} />
     {/key}
   {:else}
-    <h1>{data.entry.label}</h1>
+    <h1>{entryLabel}</h1>
     <p>
-      {data.entry.className} is not exposed over this app's API, so there
-      are no record screens for it.
+      {data.entry.className} {shellT(ShellM["template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it"])}
     </p>
   {/if}
 </main>

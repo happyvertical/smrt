@@ -27,6 +27,7 @@ import {
   screenSourceError,
   screenTitles,
 } from './fields.js';
+import { screenPresentationValue } from './record-presentation.js';
 import { useScreenReferenceLabels } from './reference-labels.svelte.js';
 import { screenReferenceTarget } from './references.js';
 import type {
@@ -43,10 +44,11 @@ let {
   references = {},
   policy: suppliedPolicy,
   record,
+  recordPresentation,
   title,
   fields: include,
   currency,
-  locale,
+  locale: localeProp,
   showHeader = true,
   backLabel,
   deleting = false,
@@ -73,9 +75,13 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const locale = $derived(localeProp ?? screenI18n.locale);
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const sourceError = $derived(screenSourceError(definition, policy));
 
 const allFields = $derived(
@@ -83,6 +89,8 @@ const allFields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'view',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include,
         references,
       }),
@@ -104,7 +112,15 @@ const heading = $derived.by(() => {
   const label =
     allFields.find((f) => f.name === definition.displayLabelField) ??
     allFields.find((f) => f.kind === 'text' && f.tier === 'basic');
-  const value = label ? record[label.name] : undefined;
+  const value = label
+    ? screenPresentationValue(
+        record,
+        definition,
+        label.name,
+        t,
+        recordPresentation,
+      )
+    : undefined;
   return typeof value === 'string' && value.trim() !== ''
     ? value
     : titles.singular;
@@ -115,10 +131,22 @@ const formatContext = $derived({
   locale,
   yes: t(M['ui.screens.yes']),
   no: t(M['ui.screens.no']),
+  translate: t,
+  hasMessage: screenI18n.hasMessage,
 });
 
 function display(field: ScreenField): string {
-  return formatScreenValue(field, record[field.name], formatContext);
+  return formatScreenValue(
+    field,
+    screenPresentationValue(
+      record,
+      definition,
+      field.name,
+      t,
+      recordPresentation,
+    ),
+    formatContext,
+  );
 }
 
 /** Only http(s) URLs become links; anything else renders as text. */

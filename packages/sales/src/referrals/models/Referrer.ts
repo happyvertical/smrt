@@ -69,7 +69,10 @@ export class Referrer extends SmrtObject {
   earnerId: string = '';
 
   /** Human-readable display name for portals and operator views. */
-  @field({ description: 'The name you know this affiliate by.' })
+  @field({
+    description: 'The name you know this affiliate by.',
+    descriptionKey: 'sales.fields.referrer.displayname.description',
+  })
   displayName: string = '';
 
   /**
@@ -78,6 +81,7 @@ export class Referrer extends SmrtObject {
    */
   @field({
     description: 'Whether this affiliate is approved to send you referrals.',
+    descriptionKey: 'sales.fields.referrer.status.description',
   })
   status: ReferrerStatus = 'pending';
 

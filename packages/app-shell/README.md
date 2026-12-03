@@ -709,3 +709,19 @@ writes check the same origin. The adapter-node build's entry wrapper defaults
 `BODY_SIZE_LIMIT` to 25 MiB before loading its handler (also for desktop starts).
 Operators may supply a lower ceiling. No listening service is added.
 See [import invariants](agents/imports.md) for ownership, recovery and validation.
+
+Interface defaults ship in the server-safe `/i18n/catalog` export, including lazy
+shell routes. Page loads choose enabled URL `lang`, then `smrt-locale` cookie,
+then weighted browser preferences, then English. English and Spanish are enabled.
+Each request builds its own snapshot; data navigation updates the mounted context
+and document language/direction. Date display uses an explicit UTC default;
+format helpers accept a caller-supplied locale and time zone. Domain labels,
+record values, method code and canonical persisted command grammar stay literal.
+Approval/undo status messages translate only their fixed interface fragments;
+returned human summaries remain literal. Assistant counts use canonical finite
+nouns, and batch-undo confirmation uses one complete plural-aware sentence.
+
+Assistant engine summaries carry explicit parser provenance in presentation helpers;
+unrecognized summaries stay literal, including text resembling fallback messages.
+Import finding nulls use a localized blank sentinel; supplied values and omitted
+undefined values retain their original meaning.

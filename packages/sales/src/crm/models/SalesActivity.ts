@@ -79,6 +79,7 @@ export class SalesActivity extends SmrtObject {
   /** Which model the activity attaches to: `'lead'` or `'opportunity'`. */
   @field({
     description: 'What the activity is about: a lead or an opportunity.',
+    descriptionKey: 'sales.fields.salesactivity.subjectkind.description',
   })
   subjectKind: SalesActivitySubjectKind = 'lead';
 
@@ -87,6 +88,7 @@ export class SalesActivity extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The lead or opportunity it is about.',
+    descriptionKey: 'sales.fields.salesactivity.subjectid.description',
   })
   subjectId: string = '';
 
@@ -98,19 +100,29 @@ export class SalesActivity extends SmrtObject {
    */
   @field({
     description: 'The kind of activity, for example call, note or email.',
+    descriptionKey: 'sales.fields.salesactivity.activitykind.description',
   })
   activityKind: string = 'note';
 
   /** One-line human-readable description. */
-  @field({ description: 'What happened or what needs doing.' })
+  @field({
+    description: 'What happened or what needs doing.',
+    descriptionKey: 'sales.fields.salesactivity.summary.description',
+  })
   summary: string = '';
 
   /** Next-action due date — set for `task`-like activities. */
-  @field({ description: 'When it is due.' })
+  @field({
+    description: 'When it is due.',
+    descriptionKey: 'sales.fields.salesactivity.dueat.description',
+  })
   dueAt: Date | null = null;
 
   /** When the next action was completed; `null` while open. */
-  @field({ description: 'When it was done.' })
+  @field({
+    description: 'When it was done.',
+    descriptionKey: 'sales.fields.salesactivity.completedat.description',
+  })
   completedAt: Date | null = null;
 
   /**

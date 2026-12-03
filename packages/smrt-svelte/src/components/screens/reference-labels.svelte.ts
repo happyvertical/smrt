@@ -1,3 +1,5 @@
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { screenPresentationValue } from './record-presentation.js';
 import {
   screenRecordLabel,
   screenReferenceId,
@@ -19,7 +21,13 @@ export function useScreenReferenceLabels(
     references: ScreenReferenceSources;
   },
 ) {
-  let names = $state<Record<string, string>>({});
+  const { t } = useI18n();
+  let names = $state.raw<
+    Record<
+      string,
+      { record: ScreenRecord; definition: ScreenCollectionDefinition }
+    >
+  >({});
   $effect(() => {
     const { definition, fields, rows, references } = context();
     let disposed = false;
@@ -35,7 +43,7 @@ export function useScreenReferenceLabels(
     // Coalesce repeated IDs across fields targeting the same source as well as across rows.
     const bySource = new Map<
       object,
-      Map<string, Promise<string | undefined>>
+      Map<string, Promise<ScreenRecord | undefined>>
     >();
     for (const [key, { field, id }] of requests) {
       const target = screenReferenceTarget(definition, field, references);
@@ -49,14 +57,15 @@ export function useScreenReferenceLabels(
       if (!request) {
         request = Promise.resolve()
           .then(() => target.source.get?.(id))
-          .then((record) =>
-            record ? screenRecordLabel(target.definition, record) : undefined,
-          )
           .catch(() => undefined);
         cache.set(id, request);
       }
-      void request.then((name) => {
-        if (!disposed && name) names = { ...names, [key]: name };
+      void request.then((record) => {
+        if (!disposed && record)
+          names = {
+            ...names,
+            [key]: { record, definition: target.definition },
+          };
       });
     }
     return () => {
@@ -64,7 +73,24 @@ export function useScreenReferenceLabels(
     };
   });
   return {
-    label: (field: ScreenField, id: string) =>
-      names[JSON.stringify([field.name, id])],
+    label: (field: ScreenField, id: string) => {
+      const entry = names[JSON.stringify([field.name, id])];
+      if (!entry) return undefined;
+      const labelField = entry.definition.displayLabelField;
+      return screenRecordLabel(
+        entry.definition,
+        labelField
+          ? {
+              ...entry.record,
+              [labelField]: screenPresentationValue(
+                entry.record,
+                entry.definition,
+                labelField,
+                t,
+              ),
+            }
+          : entry.record,
+      );
+    },
   };
 }

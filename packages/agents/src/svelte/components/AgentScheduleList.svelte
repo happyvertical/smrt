@@ -15,7 +15,8 @@ import {
 } from '../types.js';
 import ScheduleStatusBadge from './ScheduleStatusBadge.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Schedules to display */
@@ -70,15 +71,15 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
   <table class="smrt-agent-schedule-list__table" data-smrt-part="table" class:smrt-agent-schedule-list__loading={loading}>
     <thead class="smrt-agent-schedule-list__head" data-smrt-part="header">
       <tr>
-        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">Status</th>
-        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">Agent</th>
-        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">Schedule</th>
+        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M["agents.interface.status"])}</th>
+        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M["agents.interface.agent"])}</th>
+        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M["agents.interface.schedule"])}</th>
         <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M['agents.schedule_list.last_run'])}</th>
         <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M['agents.schedule_list.next_run'])}</th>
         <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M['agents.schedule_list.success_rate'])}</th>
-        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">Runs</th>
+        <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M["agents.interface.runs"])}</th>
         {#if showActions}
-          <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">Actions</th>
+          <th class="smrt-agent-schedule-list__cell" data-smrt-part="cell">{t(M["agents.interface.actions"])}</th>
         {/if}
       </tr>
     </thead>
@@ -132,7 +133,7 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
               <span class="smrt-agent-schedule-list__agent-method" data-smrt-part="meta">.{schedule.method}()</span>
             </td>
             <td class="smrt-agent-schedule-list__cell smrt-agent-schedule-list__cell-schedule" data-smrt-part="cell">
-              <span class="smrt-agent-schedule-list__cron-human" data-smrt-part="label">{formatCronExpression(schedule.cron)}</span>
+              <span class="smrt-agent-schedule-list__cron-human" data-smrt-part="label">{formatCronExpression(schedule.cron, t)}</span>
               <span class="smrt-agent-schedule-list__cron-raw" data-smrt-part="meta">{schedule.cron}</span>
             </td>
             <td class="smrt-agent-schedule-list__cell smrt-agent-schedule-list__cell-date" data-smrt-part="cell">
@@ -141,11 +142,11 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
                 class:smrt-agent-schedule-list__success={schedule.lastStatus === 'success'}
                 class:smrt-agent-schedule-list__failed={schedule.lastStatus === 'failed'}
               >
-                {formatRelativeTime(schedule.lastRun)}
+                {formatRelativeTime(schedule.lastRun, i18n.locale)}
               </span>
             </td>
             <td class="smrt-agent-schedule-list__cell smrt-agent-schedule-list__cell-date" data-smrt-part="cell">
-              {formatRelativeTime(schedule.nextRun)}
+              {formatRelativeTime(schedule.nextRun, i18n.locale)}
             </td>
             <td class="smrt-agent-schedule-list__cell smrt-agent-schedule-list__cell-rate" data-smrt-part="cell">
               {#if successRate !== null}
@@ -155,16 +156,16 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
                   class:smrt-agent-schedule-list__warning={successRate >= 0.7 && successRate < 0.9}
                   class:smrt-agent-schedule-list__bad={successRate < 0.7}
                 >
-                  {(successRate * 100).toFixed(0)}%
+                  {new Intl.NumberFormat(i18n.locale, { style: "percent", maximumFractionDigits: 0 }).format(successRate)}
                 </span>
               {:else}
                 <span class="smrt-agent-schedule-list__success-rate" data-smrt-part="value">-</span>
               {/if}
             </td>
             <td class="smrt-agent-schedule-list__cell smrt-agent-schedule-list__cell-runs" data-smrt-part="cell">
-              {schedule.runCount}
+              {new Intl.NumberFormat(i18n.locale).format(schedule.runCount)}
               {#if schedule.runningCount > 0}
-                <span class="smrt-agent-schedule-list__running-indicator" data-smrt-part="indicator">({schedule.runningCount} running)</span>
+                <span class="smrt-agent-schedule-list__running-indicator" data-smrt-part="indicator">{t(M["agents.interface.running_count"], { count: new Intl.NumberFormat(i18n.locale).format(schedule.runningCount) })}</span>
               {/if}
             </td>
             {#if showActions}
@@ -175,7 +176,7 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
                     size="sm"
                     onclick={(event: MouseEvent) => handleToggle(schedule, event)}
                   >
-                    {schedule.enabled ? 'Disable' : 'Enable'}
+                    {schedule.enabled ? t(M["agents.interface.disable"]) : t(M["agents.interface.enable"])}
                   </Button>
                   {#if schedule.enabled && schedule.status === 'active'}
                     <Button
@@ -199,6 +200,10 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-agent-schedule-list__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-agent-schedule-list__root :global(input), .smrt-agent-schedule-list__root :global(select), .smrt-agent-schedule-list__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-agent-schedule-list__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-agent-schedule-list__root {
     width: 100%;
     overflow-x: auto;
@@ -217,10 +222,10 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
     max-width: 250px;
   }
   .smrt-agent-schedule-list__agent-id {
-    margin-left: var(--smrt-spacing-xs, 0.25rem);
+    margin-inline-start: var(--smrt-spacing-xs, 0.25rem);
   }
   .smrt-agent-schedule-list__agent-method {
-    margin-left: var(--smrt-spacing-xs, 0.25rem);
+    margin-inline-start: var(--smrt-spacing-xs, 0.25rem);
   }
   .smrt-agent-schedule-list__cell-schedule {
     max-width: 200px;
@@ -275,7 +280,7 @@ function handleRunNow(schedule: AgentScheduleData, event: Event) {
   }
   .smrt-agent-schedule-list__head th {
     font-weight: var(--smrt-typography-weight-semibold, 600);
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-agent-schedule-list__body tr {

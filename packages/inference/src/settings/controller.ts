@@ -1,3 +1,7 @@
+import {
+  type InferenceTranslate,
+  knownInferenceText,
+} from '../i18n/presentation.js';
 /**
  * What a page that hosts `InferenceSettingsPanel` does on the server, minus
  * the web framework: the data the panel loads and the writes behind its
@@ -85,6 +89,8 @@ type Tier = 'cheap' | 'good' | 'great' | 'best';
 
 /** The principal of a settings request. */
 export interface InferenceControllerSession {
+  /** Request-local UI translation; omitted for protocol-only consumers. */
+  translate?: InferenceTranslate;
   tenantId: string;
   /** Whether the session holds `permission` (the host's own check). */
   can(permission: string): boolean;
@@ -201,10 +207,13 @@ export function createInferenceSettingsController(
     try {
       await run(await service(session));
     } catch (cause) {
-      const failure = inferenceSettingsFailure(cause);
+      const failure = inferenceSettingsFailure(cause, session.translate);
       return { ok: false, ...failure };
     }
-    return { ok: true, message: 'Saved.' };
+    return {
+      ok: true,
+      message: knownInferenceText('Saved.', session.translate),
+    };
   };
 
   const probe = async (
@@ -217,7 +226,7 @@ export function createInferenceSettingsController(
       return {
         ok: false,
         status: 400,
-        error: inferenceSettingsFailure(cause).error,
+        error: inferenceSettingsFailure(cause, session.translate).error,
       };
     }
   };
@@ -246,21 +255,39 @@ export function createInferenceSettingsController(
             status: result.reason === 'not_allowed' ? 403 : 400,
             error:
               result.reason === 'conflict'
-                ? 'These settings changed elsewhere. Reload and try again.'
-                : 'These choices were refused.',
+                ? knownInferenceText(
+                    'These settings changed elsewhere. Reload and try again.',
+                    session.translate,
+                  )
+                : knownInferenceText(
+                    'These choices were refused.',
+                    session.translate,
+                  ),
           };
         }
       } catch (cause) {
-        return { ok: false, ...inferenceSettingsFailure(cause) };
+        return {
+          ok: false,
+          ...inferenceSettingsFailure(cause, session.translate),
+        };
       }
-      return { ok: true, message: 'Saved.' };
+      return {
+        ok: true,
+        message: knownInferenceText('Saved.', session.translate),
+      };
     },
 
     // Owner only: the key is stored through the user resolver (as the
     // `inference.provider-config` secret) and never comes back to the browser.
     async saveKey(session, change) {
       if (!session.can(CUSTOMIZE_INFERENCE_PERMISSION)) {
-        return { ...NOT_ALLOWED_OUTCOME };
+        return {
+          ...NOT_ALLOWED_OUTCOME,
+          error: knownInferenceText(
+            NOT_ALLOWED_OUTCOME.error,
+            session.translate,
+          ),
+        };
       }
       try {
         // A preset key needs a model: the owner's saved default.
@@ -273,9 +300,15 @@ export function createInferenceSettingsController(
           saved.choices.model,
         );
       } catch (cause) {
-        return { ok: false, ...inferenceSettingsFailure(cause) };
+        return {
+          ok: false,
+          ...inferenceSettingsFailure(cause, session.translate),
+        };
       }
-      return { ok: true, message: 'Saved.' };
+      return {
+        ok: true,
+        message: knownInferenceText('Saved.', session.translate),
+      };
     },
 
     saveTier: (session, change) =>

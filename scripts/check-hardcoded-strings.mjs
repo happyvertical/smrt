@@ -15,8 +15,8 @@ const { tokenizer } = acornPath
 const ROOT = join(import.meta.dirname, '..');
 const PACKAGES = join(ROOT, 'packages');
 
-// Dev/playground host, not a shippable library (consistent with the other ratchets).
-const SCOPE_EXCLUDED_PACKAGES = new Set(['smrt-playground']);
+// Published smrt-playground/src/svelte is library UI. Its standalone host/
+// application remains outside package src, like other local preview apps.
 
 const USER_FACING_ATTRS = ['placeholder', 'title', 'alt', 'aria-label', 'aria-description', 'ariaLabel', 'ariaDescription', 'closeLabel', 'label', 'emptyMessage'];
 
@@ -57,7 +57,10 @@ const blank = (m) => m.replace(/[^\n]/g, ' ');
 function extractMarkup(source) {
   return source
     .replace(/<script[\s\S]*?<\/script>/gi, blank)
-    .replace(/<style[\s\S]*?<\/style>/gi, blank);
+    .replace(/<style[\s\S]*?<\/style>/gi, blank)
+    // Explicit non-accessible icon parts are graphic glyphs, not copy. Hidden
+    // ordinary prose remains in scope; neither text nor paths are allowlisted.
+    .replace(/<([a-z][\w:-]*)\b(?=[^>]*\bdata-smrt-part\s*=\s*["']icon["'])(?=[^>]*\baria-hidden\s*=\s*(?:["']true["']|\{true\}))[^>]*>[\s\S]*?<\/\1\s*>/gi, blank);
 }
 
 /** Blank `{...}` expressions and HTML comments (kept offset-stable). */
@@ -157,10 +160,22 @@ function packageNameOf(relPath) {
   return parts[0] === 'packages' ? parts[1] : null;
 }
 
-/** Only `packages/<pkg>/src/**` is shippable source (matches the other ratchets). */
-function isInPackageSrc(relPath) {
+/** Published component sources plus copied framework chrome (editorial pages are separately reviewed data). */
+export function isInterfaceSource(relPath) {
   const parts = relPath.split(sep);
-  return parts[0] === 'packages' && (parts[2] === 'src' || (parts[1] === 'template-sveltekit' && parts[2] === 'template' && parts[3] === 'src'));
+  if (parts[0] !== 'packages') return false;
+  if (parts[2] === 'src') return true;
+  if (parts[2] !== 'template' || parts[3] !== 'src') return false;
+  if (parts[1] === 'template-sveltekit') return true;
+  // template-site-static-json publishes template/**. These three sources own
+  // its reusable shell; about/contact contain editable starter editorial copy.
+  // Newly added copied sources also require semantic closure review before use.
+  if (parts[1] === 'template-site-static-json') return [
+    'lib/components/WeatherHeader.svelte',
+    'routes/+layout.svelte',
+    'routes/+page.svelte',
+  ].includes(parts.slice(4).join('/'));
+  return false;
 }
 
 export const findingKey = (hit) => JSON.stringify([hit.rel, hit.kind, hit.text]);
@@ -183,7 +198,7 @@ function main() {
   for (const file of listSvelteFiles(PACKAGES)) {
     const rel = relative(ROOT, file);
     const pkg = packageNameOf(rel);
-    if (!pkg || !isInPackageSrc(rel) || SCOPE_EXCLUDED_PACKAGES.has(pkg))
+    if (!pkg || !isInterfaceSource(rel))
       continue;
     const violations = findViolations(readFileSync(file, 'utf8'));
     if (violations.length === 0) continue;

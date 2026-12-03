@@ -24,7 +24,9 @@ export interface RecipeFieldOptions {
   /** A different starting value for the field. */
   default?: unknown;
   label?: string;
+  labelKey?: string;
   help?: string;
+  helpKey?: string;
   order?: number;
   visibility?: RecipeFieldVisibility;
   locked?: boolean;
@@ -52,11 +54,13 @@ export interface RecipeModelOptions {
 /** One navigation entry of a recipe. `model` is a qualified class name. */
 export interface RecipeNavEntry {
   label: string;
+  labelKey?: string;
   model: string;
   /** A shell icon name (`users`, `calendar`...) drawn on the entry's row. */
   icon?: string;
   /** One friendly line for a business owner, shown on the section card. */
   description?: string;
+  descriptionKey?: string;
   /**
    * Fixed key making the entry's layout id `item:<pkg>:<Model>:<key>`. Needed
    * for a second entry over the same model, and for a `filter`. Never derived
@@ -68,6 +72,7 @@ export interface RecipeNavEntry {
    * -> "stock entry"). Without it a host singularises the label.
    */
   noun?: string;
+  nounKey?: string;
   /**
    * Narrows the entry to rows whose `field` equals `value` (an Ingredients
    * entry over Products: `productType` = `material`). Needs a `key`. New rows
@@ -85,7 +90,9 @@ export interface RecipeNavEntry {
 export interface RecipeGroup {
   id: string;
   label: string;
+  labelKey?: string;
   summary?: string;
+  summaryKey?: string;
 }
 
 /**
@@ -96,10 +103,12 @@ export interface RecipeGroup {
 export interface RecipeSection {
   id: string;
   label: string;
+  labelKey?: string;
   /** A shell icon name (`shoppingBag`, `receipt`...). */
   icon?: string;
   /** One line for the section's page, under its title. */
   description?: string;
+  descriptionKey?: string;
 }
 
 /**
@@ -146,11 +155,28 @@ export type RecipeSurface =
       slot: RecipeShellSlot;
       export: RecipeExportRef;
       label: string;
+      labelKey?: string;
       icon?: string;
     }
-  | { kind: 'route'; path: string; export: RecipeExportRef; label: string }
-  | { kind: 'settings-panel'; export: RecipeExportRef; label: string }
-  | { kind: 'playground'; export: RecipeExportRef; label?: string }
+  | {
+      kind: 'route';
+      path: string;
+      export: RecipeExportRef;
+      label: string;
+      labelKey?: string;
+    }
+  | {
+      kind: 'settings-panel';
+      export: RecipeExportRef;
+      label: string;
+      labelKey?: string;
+    }
+  | {
+      kind: 'playground';
+      export: RecipeExportRef;
+      label?: string;
+      labelKey?: string;
+    }
   | RecipeWidgetSurface;
 
 /** A provider the recipe needs or can use (email, oauth, storage, llm...). */
@@ -228,7 +254,9 @@ export interface RecipeDefinition {
   /** The recipe's class name, for traceability. */
   className: string;
   label: string;
+  labelKey?: string;
   summary: string;
+  summaryKey?: string;
   synonyms: string[];
   /** Qualified class names (`@scope/pkg:Class`) of the models it brings. */
   models: string[];

@@ -1,4 +1,10 @@
 <script lang="ts">
+import type { PlannerDisplayMessage } from '../i18n/stock.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import {
   shellTargetAction,
   tryUseShellTargets,
@@ -23,7 +29,7 @@ let {
 const target = shellTargetAction(tryUseShellTargets());
 let pending = $state(false);
 let busy = $state(false);
-let error = $state('');
+let error = $state<PlannerDisplayMessage>('');
 $effect(() => {
   busy = nativeAssistant?.busy ?? false;
   return nativeAssistant?.subscribeConversation(() => {
@@ -40,7 +46,9 @@ async function run() {
     error =
       cause instanceof Error
         ? cause.message
-        : 'The action could not finish. Try again.';
+        : {
+            key: M['planner.copy.the_action_could_not_finish_try_again_7a01dd'],
+          };
   } finally {
     pending = false;
   }
@@ -49,7 +57,7 @@ async function run() {
 
 <div use:target={'item:planner-host-action'} class="smrt-planner-host-action__root" data-planner-host-action data-smrt-component="PlannerHostAction">
   <Button disabled={pending || busy} onclick={run}>{action.label}</Button>
-  {#if error}<span class="smrt-planner-host-action__error" role="alert" data-smrt-part="error">{error}</span>{/if}
+  {#if error}<span class="smrt-planner-host-action__error" role="alert" data-smrt-part="error">{i18n.message(error)}</span>{/if}
 </div>
 
 <style>

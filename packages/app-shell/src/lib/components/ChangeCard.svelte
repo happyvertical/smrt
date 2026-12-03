@@ -1,13 +1,20 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { cardKind, dependencyActions, planQuickEdit, quickEditCalls } = $derived(
+  createLocalizedChanges(shellT, shellI18n.locale),
+);
+
 import { Button } from '@happyvertical/smrt-ui';
 import type { Snippet } from 'svelte';
 import {
   type CardKind,
-  cardKind,
-  dependencyActions,
-  planQuickEdit,
+  createLocalizedChanges,
   type QuickEdit,
-  quickEditCalls,
 } from '#lib/ui/changes.js';
 import type { ChangeBlocker, ChangeCardView } from '#lib/ui/types.js';
 
@@ -119,23 +126,23 @@ const dependency = $derived(dependencyActions(card));
       </svg>
     </span>
     <div class="smrt-change-card__main">
-      <h3 id="{uid}-title">{card.summary || 'A change to your app'}</h3>
+      <h3 id="{uid}-title">{card.summary || shellT(ShellM["app_shell.change_card.a_change_to_your_app"])}</h3>
       <div class="smrt-change-card__chips">
         {#each shownChoices as c (c)}<span class="smrt-change-card__chip">{c}</span>{/each}
-        {#if checking}<span class="smrt-change-card__chip" role="status">Checking…</span>{/if}
+        {#if checking}<span class="smrt-change-card__chip" role="status">{shellT(ShellM["app_shell.change_card.checking"])}</span>{/if}
         {#each problems as p (p)}<span class="smrt-change-card__chip smrt-change-card__chip-bad">{p}</span>{/each}
-        {#if card.opaque}<span class="smrt-change-card__chip">Made before changes waiting</span>{/if}
+        {#if card.opaque}<span class="smrt-change-card__chip">{shellT(ShellM["app_shell.change_card.made_before_changes_waiting"])}</span>{/if}
       </div>
     </div>
     <div class="smrt-change-card__tools">
       {#if edit}
-        <Button variant="ghost" size="sm" aria-label="Quick edit: {card.summary}" aria-expanded={editing} aria-controls="{uid}-edit" disabled={busy} onclick={() => (editing ? (editing = false) : openEdit())}>Quick edit</Button>
+        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.quick_edit_6bf27c"], { value1: card.summary })} aria-expanded={editing} aria-controls="{uid}-edit" disabled={busy} onclick={() => (editing ? (editing = false) : openEdit())}>{shellT(ShellM["app_shell.change_card.quick_edit"])}</Button>
       {/if}
       {#if oncomment}
-        <Button variant="ghost" size="sm" aria-label="Comment on: {card.summary}" disabled={busy} onclick={() => oncomment(card)}>Comment</Button>
+        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.comment_on_810e6e"], { value1: card.summary })} disabled={busy} onclick={() => oncomment(card)}>{shellT(ShellM["app_shell.change_card.comment"])}</Button>
       {/if}
       {#if card.editable}
-        <Button variant="ghost" size="sm" aria-label="Remove this change: {card.summary}" title="Remove this change" disabled={busy} onclick={onremove}>×</Button>
+        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.remove_this_change_632a47"], { value1: card.summary })} title={shellT(ShellM["app_shell.change_card.remove_this_change"])} disabled={busy} onclick={onremove}>×</Button>
       {/if}
     </div>
   </div>
@@ -143,10 +150,10 @@ const dependency = $derived(dependencyActions(card));
   {#if dependency}
     <div class="smrt-change-card__row smrt-change-card__fix" data-testid="dependency-actions">
       {#if dependency.putBack && onputback}
-        <Button size="sm" variant="secondary" disabled={busy} onclick={() => onputback(dependency.putBack as string)}>Put it back</Button>
+        <Button size="sm" variant="secondary" disabled={busy} onclick={() => onputback(dependency.putBack as string)}>{shellT(ShellM["app_shell.change_card.put_it_back"])}</Button>
       {/if}
       {#if onremovedependents}
-        <Button size="sm" variant="ghost" disabled={busy} onclick={onremovedependents}>Remove those too</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onclick={onremovedependents}>{shellT(ShellM["app_shell.change_card.remove_those_too"])}</Button>
       {/if}
     </div>
   {/if}
@@ -164,21 +171,21 @@ const dependency = $derived(dependencyActions(card));
           <div class="smrt-change-card__choices" role="group" aria-labelledby="{uid}-ch{i}">
             {#each choices[i] ?? [] as c, j (c)}
               <span class="smrt-change-card__chip">{c}
-                <button type="button" class="smrt-change-card__chip-x" aria-label="Remove choice {c}" disabled={(choices[i]?.length ?? 0) <= 1} onclick={() => (choices[i] = choices[i].filter((_, k) => k !== j))}>×</button>
+                <button type="button" class="smrt-change-card__chip-x" aria-label={shellT(ShellM["app_shell.changecard.remove_choice_d36f79"], { c: c })} disabled={(choices[i]?.length ?? 0) <= 1} onclick={() => (choices[i] = choices[i].filter((_, k) => k !== j))}>×</button>
               </span>
             {/each}
-            <input class="smrt-change-card__add" aria-label="Add a choice" placeholder="Add a choice…" bind:value={adding[i]} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addChoice(i); } }} />
+            <input class="smrt-change-card__add" aria-label={shellT(ShellM["app_shell.change_card.add_a_choice_label"])} placeholder={shellT(ShellM["app_shell.change_card.add_a_choice"])} bind:value={adding[i]} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addChoice(i); } }} />
           </div>
         </div>
       {/each}
       <div class="smrt-change-card__row">
-        <Button variant="ghost" size="sm" type="button" disabled={saving} onclick={() => (editing = false)}>Cancel</Button>
-        <Button size="sm" type="submit" disabled={saving}>Save</Button>
+        <Button variant="ghost" size="sm" type="button" disabled={saving} onclick={() => (editing = false)}>{shellT(ShellM["app_shell.change_card.cancel"])}</Button>
+        <Button size="sm" type="submit" disabled={saving}>{shellT(ShellM["app_shell.change_card.save"])}</Button>
       </div>
     </form>
   {/if}
 
-  {#if message}<p class="smrt-change-card__err" role="alert">{message}</p>{/if}
+  {#if message}<p class="smrt-change-card__err" role="alert">{localizeStoredMessage(message,shellT)}</p>{/if}
   {#if more}{@render more(card)}{/if}
 </article>
 

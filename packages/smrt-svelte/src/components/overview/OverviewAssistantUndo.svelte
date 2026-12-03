@@ -32,10 +32,10 @@ function undo(): void {
   if (!current) return;
   const result = assistant.undo(current.id);
   outcome = result.ok
-    ? t(M['ui.overview.assistant_undone'])
+    ? M['ui.overview.assistant_undone']
     : result.reason === 'changed_since'
-      ? t(M['ui.overview.assistant_changed_since'])
-      : t(M['ui.overview.assistant_undo_failed']);
+      ? M['ui.overview.assistant_changed_since']
+      : M['ui.overview.assistant_undo_failed'];
 }
 
 $effect(() => {
@@ -50,7 +50,7 @@ $effect(() => {
     {#if batch}
       {message ? message(batch) : t(M['ui.overview.assistant_applied'])}
     {:else}
-      {outcome}
+      {outcome ? t(outcome) : ''}
     {/if}
   </span>
   {#if batch}

@@ -1,0 +1,1967 @@
+{
+  "schemaVersion": 1,
+  "fields": 280,
+  "help": 73,
+  "evidence": [
+    {
+      "objectRef": "@happyvertical/smrt-analytics:AnalyticsProperty",
+      "field": "apiSecret",
+      "labelKey": "analytics.fields.AnalyticsProperty.apiSecret.label",
+      "helpKey": "analytics.fields.AnalyticsProperty.apiSecret.description",
+      "englishLabel": "Api secret"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-analytics:AnalyticsProperty",
+      "field": "providerMetadata",
+      "labelKey": "analytics.fields.AnalyticsProperty.providerMetadata.label",
+      "helpKey": "analytics.fields.AnalyticsProperty.providerMetadata.description",
+      "englishLabel": "Provider metadata"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:AgentSession",
+      "field": "sessionContext",
+      "labelKey": "chat.fields.AgentSession.sessionContext.label",
+      "helpKey": null,
+      "englishLabel": "Session context"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:AccountingConnection",
+      "field": "leaseToken",
+      "labelKey": "commerce.fields.AccountingConnection.leaseToken.label",
+      "helpKey": null,
+      "englishLabel": "Lease token"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:AccountingConnection",
+      "field": "leaseExpiresAt",
+      "labelKey": "commerce.fields.AccountingConnection.leaseExpiresAt.label",
+      "helpKey": null,
+      "englishLabel": "Lease expires at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Customer",
+      "field": "taxId",
+      "labelKey": "commerce.fields.Customer.taxId.label",
+      "helpKey": "commerce.fields.customer.taxid.description",
+      "englishLabel": "Tax id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "skuId",
+      "labelKey": "commerce.fields.LicenseSale.skuId.label",
+      "helpKey": null,
+      "englishLabel": "Sku id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "paymentId",
+      "labelKey": "commerce.fields.LicenseSale.paymentId.label",
+      "helpKey": null,
+      "englishLabel": "Payment id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "licenseeEmail",
+      "labelKey": "commerce.fields.LicenseSale.licenseeEmail.label",
+      "helpKey": null,
+      "englishLabel": "Licensee email"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "licenseeLegalEntity",
+      "labelKey": "commerce.fields.LicenseSale.licenseeLegalEntity.label",
+      "helpKey": null,
+      "englishLabel": "Licensee legal entity"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "licenseeJurisdiction",
+      "labelKey": "commerce.fields.LicenseSale.licenseeJurisdiction.label",
+      "helpKey": null,
+      "englishLabel": "Licensee jurisdiction"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsMedium",
+      "labelKey": "commerce.fields.LicenseSale.rightsMedium.label",
+      "helpKey": null,
+      "englishLabel": "Rights medium"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsDistributionScope",
+      "labelKey": "commerce.fields.LicenseSale.rightsDistributionScope.label",
+      "helpKey": null,
+      "englishLabel": "Rights distribution scope"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsExclusivity",
+      "labelKey": "commerce.fields.LicenseSale.rightsExclusivity.label",
+      "helpKey": null,
+      "englishLabel": "Rights exclusivity"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsDuration",
+      "labelKey": "commerce.fields.LicenseSale.rightsDuration.label",
+      "helpKey": null,
+      "englishLabel": "Rights duration"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsTerritory",
+      "labelKey": "commerce.fields.LicenseSale.rightsTerritory.label",
+      "helpKey": null,
+      "englishLabel": "Rights territory"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsSublicensing",
+      "labelKey": "commerce.fields.LicenseSale.rightsSublicensing.label",
+      "helpKey": null,
+      "englishLabel": "Rights sublicensing"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "rightsDerivatives",
+      "labelKey": "commerce.fields.LicenseSale.rightsDerivatives.label",
+      "helpKey": null,
+      "englishLabel": "Rights derivatives"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "pdfUrl",
+      "labelKey": "commerce.fields.LicenseSale.pdfUrl.label",
+      "helpKey": null,
+      "englishLabel": "Pdf url"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "pdfHash",
+      "labelKey": "commerce.fields.LicenseSale.pdfHash.label",
+      "helpKey": null,
+      "englishLabel": "Pdf hash"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "field": "onChainHashRegistryRef",
+      "labelKey": "commerce.fields.LicenseSale.onChainHashRegistryRef.label",
+      "helpKey": null,
+      "englishLabel": "On chain hash registry ref"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Order",
+      "field": "sourceEstimateId",
+      "labelKey": "commerce.fields.Order.sourceEstimateId.label",
+      "helpKey": "commerce.fields.order.sourceestimateid.description",
+      "englishLabel": "Source estimate id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Order",
+      "field": "conversionRequestId",
+      "labelKey": "commerce.fields.Order.conversionRequestId.label",
+      "helpKey": "commerce.fields.order.conversionrequestid.description",
+      "englishLabel": "Conversion request id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Order",
+      "field": "acceptanceEvidenceRef",
+      "labelKey": "commerce.fields.Order.acceptanceEvidenceRef.label",
+      "helpKey": "commerce.fields.order.acceptanceevidenceref.description",
+      "englishLabel": "Acceptance evidence ref"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:ProductionOrder",
+      "field": "productId",
+      "labelKey": "commerce.fields.ProductionOrder.productId.label",
+      "helpKey": null,
+      "englishLabel": "Product id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:ProductionOrder",
+      "field": "bomId",
+      "labelKey": "commerce.fields.ProductionOrder.bomId.label",
+      "helpKey": null,
+      "englishLabel": "Bom id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PurchaseOrder",
+      "field": "expectedDate",
+      "labelKey": "commerce.fields.PurchaseOrder.expectedDate.label",
+      "helpKey": "commerce.fields.purchaseorder.expecteddate.description",
+      "englishLabel": "Expected date"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PurchaseOrder",
+      "field": "shipTo",
+      "labelKey": "commerce.fields.PurchaseOrder.shipTo.label",
+      "helpKey": "commerce.fields.purchaseorder.shipto.description",
+      "englishLabel": "Ship to"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Vendor",
+      "field": "taxId",
+      "labelKey": "commerce.fields.Vendor.taxId.label",
+      "helpKey": "commerce.fields.vendor.taxid.description",
+      "englishLabel": "Tax id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Vendor",
+      "field": "payoutAddresses",
+      "labelKey": "commerce.fields.Vendor.payoutAddresses.label",
+      "helpKey": "commerce.fields.vendor.payoutaddresses.description",
+      "englishLabel": "Payout addresses"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:Fact",
+      "field": "catalogSearch",
+      "labelKey": "facts.fields.Fact.catalogSearch.label",
+      "helpKey": null,
+      "englishLabel": "Catalog search"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "objectRef",
+      "labelKey": "fields.fields.FieldPolicy.objectRef.label",
+      "helpKey": null,
+      "englishLabel": "Object ref"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "fieldName",
+      "labelKey": "fields.fields.FieldPolicy.fieldName.label",
+      "helpKey": null,
+      "englishLabel": "Field name"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "scopeType",
+      "labelKey": "fields.fields.FieldPolicy.scopeType.label",
+      "helpKey": null,
+      "englishLabel": "Scope type"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "userId",
+      "labelKey": "fields.fields.FieldPolicy.userId.label",
+      "helpKey": null,
+      "englishLabel": "User"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "scopeKey",
+      "labelKey": "fields.fields.FieldPolicy.scopeKey.label",
+      "helpKey": null,
+      "englishLabel": "Scope key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "defaultValue",
+      "labelKey": "fields.fields.FieldPolicy.defaultValue.label",
+      "helpKey": "fields.schema.FieldPolicy.defaultValue.description",
+      "englishLabel": "Default value"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "visibility",
+      "labelKey": "fields.fields.FieldPolicy.visibility.label",
+      "helpKey": "fields.schema.FieldPolicy.visibility.description",
+      "englishLabel": "Visibility"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "help",
+      "labelKey": "fields.fields.FieldPolicy.help.label",
+      "helpKey": "fields.schema.FieldPolicy.help.description",
+      "englishLabel": "Help"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "label",
+      "labelKey": "fields.fields.FieldPolicy.label.label",
+      "helpKey": "fields.schema.FieldPolicy.label.description",
+      "englishLabel": "Label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "displayOrder",
+      "labelKey": "fields.fields.FieldPolicy.displayOrder.label",
+      "helpKey": "fields.schema.FieldPolicy.displayOrder.description",
+      "englishLabel": "Display order"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "locked",
+      "labelKey": "fields.fields.FieldPolicy.locked.label",
+      "helpKey": "fields.schema.FieldPolicy.locked.description",
+      "englishLabel": "Locked"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "field": "updatedBy",
+      "labelKey": "fields.fields.FieldPolicy.updatedBy.label",
+      "helpKey": null,
+      "englishLabel": "Updated by"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "objectRef",
+      "labelKey": "fields.fields.FieldPolicySuggestion.objectRef.label",
+      "helpKey": null,
+      "englishLabel": "Object ref"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "fieldName",
+      "labelKey": "fields.fields.FieldPolicySuggestion.fieldName.label",
+      "helpKey": null,
+      "englishLabel": "Field name"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "kind",
+      "labelKey": "fields.fields.FieldPolicySuggestion.kind.label",
+      "helpKey": null,
+      "englishLabel": "Kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "proposedValue",
+      "labelKey": "fields.fields.FieldPolicySuggestion.proposedValue.label",
+      "helpKey": null,
+      "englishLabel": "Proposed value"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "evidence",
+      "labelKey": "fields.fields.FieldPolicySuggestion.evidence.label",
+      "helpKey": null,
+      "englishLabel": "Evidence"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "status",
+      "labelKey": "fields.fields.FieldPolicySuggestion.status.label",
+      "helpKey": null,
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "activeKey",
+      "labelKey": "fields.fields.FieldPolicySuggestion.activeKey.label",
+      "helpKey": null,
+      "englishLabel": "Active key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "cooldownUntil",
+      "labelKey": "fields.fields.FieldPolicySuggestion.cooldownUntil.label",
+      "helpKey": null,
+      "englishLabel": "Cooldown until"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "decidedBy",
+      "labelKey": "fields.fields.FieldPolicySuggestion.decidedBy.label",
+      "helpKey": null,
+      "englishLabel": "Decided by"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "field": "decidedAt",
+      "labelKey": "fields.fields.FieldPolicySuggestion.decidedAt.label",
+      "helpKey": null,
+      "englishLabel": "Decided at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "objectRef",
+      "labelKey": "fields.fields.FieldUsageCounter.objectRef.label",
+      "helpKey": null,
+      "englishLabel": "Object ref"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "fieldName",
+      "labelKey": "fields.fields.FieldUsageCounter.fieldName.label",
+      "helpKey": null,
+      "englishLabel": "Field name"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "period",
+      "labelKey": "fields.fields.FieldUsageCounter.period.label",
+      "helpKey": null,
+      "englishLabel": "Period"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "submissionCount",
+      "labelKey": "fields.fields.FieldUsageCounter.submissionCount.label",
+      "helpKey": null,
+      "englishLabel": "Submission count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "setCount",
+      "labelKey": "fields.fields.FieldUsageCounter.setCount.label",
+      "helpKey": null,
+      "englishLabel": "Set count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "distinctUserCount",
+      "labelKey": "fields.fields.FieldUsageCounter.distinctUserCount.label",
+      "helpKey": null,
+      "englishLabel": "Distinct user count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "distinctUserIds",
+      "labelKey": "fields.fields.FieldUsageCounter.distinctUserIds.label",
+      "helpKey": null,
+      "englishLabel": "Distinct user ids"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "distinctUsersOverflowed",
+      "labelKey": "fields.fields.FieldUsageCounter.distinctUsersOverflowed.label",
+      "helpKey": null,
+      "englishLabel": "Distinct users overflowed"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "valueHistogram",
+      "labelKey": "fields.fields.FieldUsageCounter.valueHistogram.label",
+      "helpKey": null,
+      "englishLabel": "Value histogram"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "field": "valueHistogramOverflowed",
+      "labelKey": "fields.fields.FieldUsageCounter.valueHistogramOverflowed.label",
+      "helpKey": null,
+      "englishLabel": "Value histogram overflowed"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Account",
+      "field": "credentialSecretId",
+      "labelKey": "messages.fields.Account.credentialSecretId.label",
+      "helpKey": null,
+      "englishLabel": "Credential secret id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Account",
+      "field": "settings",
+      "labelKey": "messages.fields.Account.settings.label",
+      "helpKey": null,
+      "englishLabel": "Settings"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:EmailAccount",
+      "field": "credentialSecretId",
+      "labelKey": "messages.fields.EmailAccount.credentialSecretId.label",
+      "helpKey": null,
+      "englishLabel": "Credential secret id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:EmailAccount",
+      "field": "settings",
+      "labelKey": "messages.fields.EmailAccount.settings.label",
+      "helpKey": null,
+      "englishLabel": "Settings"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:EmailAccount",
+      "field": "syncCursor",
+      "labelKey": "messages.fields.EmailAccount.syncCursor.label",
+      "helpKey": "messages.fields.EmailAccount.syncCursor.description",
+      "englishLabel": "Sync cursor"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:MessagingEndpoint",
+      "field": "address",
+      "labelKey": "messages.fields.MessagingEndpoint.address.label",
+      "helpKey": null,
+      "englishLabel": "Address"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:SlackAccount",
+      "field": "credentialSecretId",
+      "labelKey": "messages.fields.SlackAccount.credentialSecretId.label",
+      "helpKey": null,
+      "englishLabel": "Credential secret id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:SlackAccount",
+      "field": "settings",
+      "labelKey": "messages.fields.SlackAccount.settings.label",
+      "helpKey": null,
+      "englishLabel": "Settings"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:TelegramAccount",
+      "field": "credentialSecretId",
+      "labelKey": "messages.fields.TelegramAccount.credentialSecretId.label",
+      "helpKey": null,
+      "englishLabel": "Credential secret id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:TelegramAccount",
+      "field": "settings",
+      "labelKey": "messages.fields.TelegramAccount.settings.label",
+      "helpKey": null,
+      "englishLabel": "Settings"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:TwitterAccount",
+      "field": "credentialSecretId",
+      "labelKey": "messages.fields.TwitterAccount.credentialSecretId.label",
+      "helpKey": null,
+      "englishLabel": "Credential secret id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:TwitterAccount",
+      "field": "settings",
+      "labelKey": "messages.fields.TwitterAccount.settings.label",
+      "helpKey": null,
+      "englishLabel": "Settings"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:ZulipAccount",
+      "field": "credentialSecretId",
+      "labelKey": "messages.fields.ZulipAccount.credentialSecretId.label",
+      "helpKey": null,
+      "englishLabel": "Credential secret id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:ZulipAccount",
+      "field": "settings",
+      "labelKey": "messages.fields.ZulipAccount.settings.label",
+      "helpKey": null,
+      "englishLabel": "Settings"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Material",
+      "field": "materialKind",
+      "labelKey": "products.fields.Material.materialKind.label",
+      "helpKey": null,
+      "englishLabel": "Material kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Material",
+      "field": "uom",
+      "labelKey": "products.fields.Material.uom.label",
+      "helpKey": null,
+      "englishLabel": "Uom"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Material",
+      "field": "costPerUnit",
+      "labelKey": "products.fields.Material.costPerUnit.label",
+      "helpKey": null,
+      "englishLabel": "Cost per unit"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:ProjectIntegration",
+      "field": "credentialHash",
+      "labelKey": "projects.fields.ProjectIntegration.credentialHash.label",
+      "helpKey": null,
+      "englishLabel": "Credential hash"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtPrincipalReportRefreshTask",
+      "field": "reportClass",
+      "labelKey": "reports.fields.SmrtPrincipalReportRefreshTask.reportClass.label",
+      "helpKey": null,
+      "englishLabel": "Report class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtPrincipalReportRefreshTask",
+      "field": "mode",
+      "labelKey": "reports.fields.SmrtPrincipalReportRefreshTask.mode.label",
+      "helpKey": null,
+      "englishLabel": "Mode"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtPrincipalReportRefreshTask",
+      "field": "trigger",
+      "labelKey": "reports.fields.SmrtPrincipalReportRefreshTask.trigger.label",
+      "helpKey": null,
+      "englishLabel": "Trigger"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtPrincipalReportRefreshTask",
+      "field": "args",
+      "labelKey": "reports.fields.SmrtPrincipalReportRefreshTask.args.label",
+      "helpKey": null,
+      "englishLabel": "Args"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "field": "scopeKey",
+      "labelKey": "reports.fields.SmrtReportLock.scopeKey.label",
+      "helpKey": null,
+      "englishLabel": "Scope key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "field": "reportClass",
+      "labelKey": "reports.fields.SmrtReportLock.reportClass.label",
+      "helpKey": null,
+      "englishLabel": "Report class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "field": "ownerId",
+      "labelKey": "reports.fields.SmrtReportLock.ownerId.label",
+      "helpKey": null,
+      "englishLabel": "Owner id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "field": "acquiredAt",
+      "labelKey": "reports.fields.SmrtReportLock.acquiredAt.label",
+      "helpKey": null,
+      "englishLabel": "Acquired at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "field": "heartbeatAt",
+      "labelKey": "reports.fields.SmrtReportLock.heartbeatAt.label",
+      "helpKey": null,
+      "englishLabel": "Heartbeat at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "field": "expiresAt",
+      "labelKey": "reports.fields.SmrtReportLock.expiresAt.label",
+      "helpKey": null,
+      "englishLabel": "Expires at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRefreshTask",
+      "field": "reportClass",
+      "labelKey": "reports.fields.SmrtReportRefreshTask.reportClass.label",
+      "helpKey": null,
+      "englishLabel": "Report class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRefreshTask",
+      "field": "mode",
+      "labelKey": "reports.fields.SmrtReportRefreshTask.mode.label",
+      "helpKey": null,
+      "englishLabel": "Mode"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRefreshTask",
+      "field": "trigger",
+      "labelKey": "reports.fields.SmrtReportRefreshTask.trigger.label",
+      "helpKey": null,
+      "englishLabel": "Trigger"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRefreshTask",
+      "field": "args",
+      "labelKey": "reports.fields.SmrtReportRefreshTask.args.label",
+      "helpKey": null,
+      "englishLabel": "Args"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "scopeKey",
+      "labelKey": "reports.fields.SmrtReportRun.scopeKey.label",
+      "helpKey": null,
+      "englishLabel": "Scope key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "reportClass",
+      "labelKey": "reports.fields.SmrtReportRun.reportClass.label",
+      "helpKey": null,
+      "englishLabel": "Report class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "sourceClass",
+      "labelKey": "reports.fields.SmrtReportRun.sourceClass.label",
+      "helpKey": null,
+      "englishLabel": "Source class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "mode",
+      "labelKey": "reports.fields.SmrtReportRun.mode.label",
+      "helpKey": null,
+      "englishLabel": "Mode"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "trigger",
+      "labelKey": "reports.fields.SmrtReportRun.trigger.label",
+      "helpKey": null,
+      "englishLabel": "Trigger"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "status",
+      "labelKey": "reports.fields.SmrtReportRun.status.label",
+      "helpKey": "reports.fields.SmrtReportRun.status.description",
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "startedAt",
+      "labelKey": "reports.fields.SmrtReportRun.startedAt.label",
+      "helpKey": "reports.fields.SmrtReportRun.startedAt.description",
+      "englishLabel": "Started at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "completedAt",
+      "labelKey": "reports.fields.SmrtReportRun.completedAt.label",
+      "helpKey": "reports.fields.SmrtReportRun.completedAt.description",
+      "englishLabel": "Completed at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "rowCount",
+      "labelKey": "reports.fields.SmrtReportRun.rowCount.label",
+      "helpKey": "reports.fields.SmrtReportRun.rowCount.description",
+      "englishLabel": "Row count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "changedGroupCount",
+      "labelKey": "reports.fields.SmrtReportRun.changedGroupCount.label",
+      "helpKey": null,
+      "englishLabel": "Changed group count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "watermarkBefore",
+      "labelKey": "reports.fields.SmrtReportRun.watermarkBefore.label",
+      "helpKey": null,
+      "englishLabel": "Watermark before"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "watermarkAfter",
+      "labelKey": "reports.fields.SmrtReportRun.watermarkAfter.label",
+      "helpKey": null,
+      "englishLabel": "Watermark after"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "error",
+      "labelKey": "reports.fields.SmrtReportRun.error.label",
+      "helpKey": "reports.fields.SmrtReportRun.error.description",
+      "englishLabel": "Error"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "field": "metadata",
+      "labelKey": "reports.fields.SmrtReportRun.metadata.label",
+      "helpKey": null,
+      "englishLabel": "Metadata"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "scopeKey",
+      "labelKey": "reports.fields.SmrtReportSchedule.scopeKey.label",
+      "helpKey": null,
+      "englishLabel": "Scope key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "reportClass",
+      "labelKey": "reports.fields.SmrtReportSchedule.reportClass.label",
+      "helpKey": null,
+      "englishLabel": "Report class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "cron",
+      "labelKey": "reports.fields.SmrtReportSchedule.cron.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.cron.description",
+      "englishLabel": "Cron"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "trigger",
+      "labelKey": "reports.fields.SmrtReportSchedule.trigger.label",
+      "helpKey": null,
+      "englishLabel": "Trigger"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "mode",
+      "labelKey": "reports.fields.SmrtReportSchedule.mode.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.mode.description",
+      "englishLabel": "Mode"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "enabled",
+      "labelKey": "reports.fields.SmrtReportSchedule.enabled.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.enabled.description",
+      "englishLabel": "Enabled"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "status",
+      "labelKey": "reports.fields.SmrtReportSchedule.status.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.status.description",
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "nextRun",
+      "labelKey": "reports.fields.SmrtReportSchedule.nextRun.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.nextRun.description",
+      "englishLabel": "Next run"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "lastRun",
+      "labelKey": "reports.fields.SmrtReportSchedule.lastRun.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.lastRun.description",
+      "englishLabel": "Last run"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "lastStatus",
+      "labelKey": "reports.fields.SmrtReportSchedule.lastStatus.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.lastStatus.description",
+      "englishLabel": "Last status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "lastError",
+      "labelKey": "reports.fields.SmrtReportSchedule.lastError.label",
+      "helpKey": "reports.fields.SmrtReportSchedule.lastError.description",
+      "englishLabel": "Last error"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "runCount",
+      "labelKey": "reports.fields.SmrtReportSchedule.runCount.label",
+      "helpKey": null,
+      "englishLabel": "Run count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "successCount",
+      "labelKey": "reports.fields.SmrtReportSchedule.successCount.label",
+      "helpKey": null,
+      "englishLabel": "Success count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "failureCount",
+      "labelKey": "reports.fields.SmrtReportSchedule.failureCount.label",
+      "helpKey": null,
+      "englishLabel": "Failure count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "runningCount",
+      "labelKey": "reports.fields.SmrtReportSchedule.runningCount.label",
+      "helpKey": null,
+      "englishLabel": "Running count"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "maxConcurrent",
+      "labelKey": "reports.fields.SmrtReportSchedule.maxConcurrent.label",
+      "helpKey": null,
+      "englishLabel": "Max concurrent"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "queue",
+      "labelKey": "reports.fields.SmrtReportSchedule.queue.label",
+      "helpKey": null,
+      "englishLabel": "Queue"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "priority",
+      "labelKey": "reports.fields.SmrtReportSchedule.priority.label",
+      "helpKey": null,
+      "englishLabel": "Priority"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "field": "timeout",
+      "labelKey": "reports.fields.SmrtReportSchedule.timeout.label",
+      "helpKey": null,
+      "englishLabel": "Timeout"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "field": "scopeKey",
+      "labelKey": "reports.fields.SmrtReportWatermark.scopeKey.label",
+      "helpKey": null,
+      "englishLabel": "Scope key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "field": "reportClass",
+      "labelKey": "reports.fields.SmrtReportWatermark.reportClass.label",
+      "helpKey": null,
+      "englishLabel": "Report class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "field": "sourceClass",
+      "labelKey": "reports.fields.SmrtReportWatermark.sourceClass.label",
+      "helpKey": null,
+      "englishLabel": "Source class"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "field": "watermarkColumn",
+      "labelKey": "reports.fields.SmrtReportWatermark.watermarkColumn.label",
+      "helpKey": null,
+      "englishLabel": "Watermark column"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "field": "watermarkValue",
+      "labelKey": "reports.fields.SmrtReportWatermark.watermarkValue.label",
+      "helpKey": null,
+      "englishLabel": "Watermark value"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "field": "lastRunId",
+      "labelKey": "reports.fields.SmrtReportWatermark.lastRunId.label",
+      "helpKey": null,
+      "englishLabel": "Last run id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "clientChargeId",
+      "labelKey": "subscriptions.fields.BillingAdjustment.clientChargeId.label",
+      "helpKey": null,
+      "englishLabel": "Client charge"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "amount",
+      "labelKey": "subscriptions.fields.BillingAdjustment.amount.label",
+      "helpKey": null,
+      "englishLabel": "Amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.BillingAdjustment.currency.label",
+      "helpKey": null,
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "reason",
+      "labelKey": "subscriptions.fields.BillingAdjustment.reason.label",
+      "helpKey": null,
+      "englishLabel": "Reason"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "source",
+      "labelKey": "subscriptions.fields.BillingAdjustment.source.label",
+      "helpKey": null,
+      "englishLabel": "Source"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "sourceId",
+      "labelKey": "subscriptions.fields.BillingAdjustment.sourceId.label",
+      "helpKey": null,
+      "englishLabel": "Source id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "field": "createdBy",
+      "labelKey": "subscriptions.fields.BillingAdjustment.createdBy.label",
+      "helpKey": null,
+      "englishLabel": "Created by"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "usageEventId",
+      "labelKey": "subscriptions.fields.ClientCharge.usageEventId.label",
+      "helpKey": null,
+      "englishLabel": "Usage event"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "usageTenantId",
+      "labelKey": "subscriptions.fields.ClientCharge.usageTenantId.label",
+      "helpKey": null,
+      "englishLabel": "Usage tenant"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "subscriberKind",
+      "labelKey": "subscriptions.fields.ClientCharge.subscriberKind.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "subscriberExternalId",
+      "labelKey": "subscriptions.fields.ClientCharge.subscriberExternalId.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber external id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "projectId",
+      "labelKey": "subscriptions.fields.ClientCharge.projectId.label",
+      "helpKey": null,
+      "englishLabel": "Project id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "workRefType",
+      "labelKey": "subscriptions.fields.ClientCharge.workRefType.label",
+      "helpKey": null,
+      "englishLabel": "Work ref type"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "workRefId",
+      "labelKey": "subscriptions.fields.ClientCharge.workRefId.label",
+      "helpKey": null,
+      "englishLabel": "Work ref id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "provider",
+      "labelKey": "subscriptions.fields.ClientCharge.provider.label",
+      "helpKey": "subscriptions.fields.clientcharge.provider.description",
+      "englishLabel": "Provider"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "serviceKey",
+      "labelKey": "subscriptions.fields.ClientCharge.serviceKey.label",
+      "helpKey": "subscriptions.fields.clientcharge.servicekey.description",
+      "englishLabel": "Service key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "metricKey",
+      "labelKey": "subscriptions.fields.ClientCharge.metricKey.label",
+      "helpKey": "subscriptions.fields.clientcharge.metrickey.description",
+      "englishLabel": "Metric key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "quantity",
+      "labelKey": "subscriptions.fields.ClientCharge.quantity.label",
+      "helpKey": "subscriptions.fields.clientcharge.quantity.description",
+      "englishLabel": "Quantity"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "amount",
+      "labelKey": "subscriptions.fields.ClientCharge.amount.label",
+      "helpKey": "subscriptions.fields.clientcharge.amount.description",
+      "englishLabel": "Amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.ClientCharge.currency.label",
+      "helpKey": "subscriptions.fields.clientcharge.currency.description",
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "pricingRuleId",
+      "labelKey": "subscriptions.fields.ClientCharge.pricingRuleId.label",
+      "helpKey": null,
+      "englishLabel": "Pricing rule"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "priceBookId",
+      "labelKey": "subscriptions.fields.ClientCharge.priceBookId.label",
+      "helpKey": null,
+      "englishLabel": "Price book"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "pricingSnapshot",
+      "labelKey": "subscriptions.fields.ClientCharge.pricingSnapshot.label",
+      "helpKey": null,
+      "englishLabel": "Pricing snapshot"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "status",
+      "labelKey": "subscriptions.fields.ClientCharge.status.label",
+      "helpKey": "subscriptions.fields.clientcharge.status.description",
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "field": "approvedAt",
+      "labelKey": "subscriptions.fields.ClientCharge.approvedAt.label",
+      "helpKey": "subscriptions.fields.clientcharge.approvedat.description",
+      "englishLabel": "Approved at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "spendingPolicyId",
+      "labelKey": "subscriptions.fields.CreditGrant.spendingPolicyId.label",
+      "helpKey": null,
+      "englishLabel": "Spending policy"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "amount",
+      "labelKey": "subscriptions.fields.CreditGrant.amount.label",
+      "helpKey": null,
+      "englishLabel": "Amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.CreditGrant.currency.label",
+      "helpKey": null,
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "reason",
+      "labelKey": "subscriptions.fields.CreditGrant.reason.label",
+      "helpKey": null,
+      "englishLabel": "Reason"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "source",
+      "labelKey": "subscriptions.fields.CreditGrant.source.label",
+      "helpKey": null,
+      "englishLabel": "Source"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "sourceId",
+      "labelKey": "subscriptions.fields.CreditGrant.sourceId.label",
+      "helpKey": null,
+      "englishLabel": "Source id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "field": "grantedByTenantId",
+      "labelKey": "subscriptions.fields.CreditGrant.grantedByTenantId.label",
+      "helpKey": null,
+      "englishLabel": "Granted by tenant"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "ruleKey",
+      "labelKey": "subscriptions.fields.PricingRule.ruleKey.label",
+      "helpKey": null,
+      "englishLabel": "Rule key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "metricKey",
+      "labelKey": "subscriptions.fields.PricingRule.metricKey.label",
+      "helpKey": null,
+      "englishLabel": "Metric key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "serviceKey",
+      "labelKey": "subscriptions.fields.PricingRule.serviceKey.label",
+      "helpKey": null,
+      "englishLabel": "Service key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "strategy",
+      "labelKey": "subscriptions.fields.PricingRule.strategy.label",
+      "helpKey": null,
+      "englishLabel": "Strategy"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.PricingRule.currency.label",
+      "helpKey": null,
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "effectiveFrom",
+      "labelKey": "subscriptions.fields.PricingRule.effectiveFrom.label",
+      "helpKey": null,
+      "englishLabel": "Effective from"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "effectiveTo",
+      "labelKey": "subscriptions.fields.PricingRule.effectiveTo.label",
+      "helpKey": null,
+      "englishLabel": "Effective to"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "priority",
+      "labelKey": "subscriptions.fields.PricingRule.priority.label",
+      "helpKey": null,
+      "englishLabel": "Priority"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "terms",
+      "labelKey": "subscriptions.fields.PricingRule.terms.label",
+      "helpKey": null,
+      "englishLabel": "Terms"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "active",
+      "labelKey": "subscriptions.fields.PricingRule.active.label",
+      "helpKey": null,
+      "englishLabel": "Active"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "field": "priceBookId",
+      "labelKey": "subscriptions.fields.PricingRule.priceBookId.label",
+      "helpKey": null,
+      "englishLabel": "Price book"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "resellerTenantId",
+      "labelKey": "subscriptions.fields.RetailCharge.resellerTenantId.label",
+      "helpKey": null,
+      "englishLabel": "Reseller tenant"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "usageEventId",
+      "labelKey": "subscriptions.fields.RetailCharge.usageEventId.label",
+      "helpKey": null,
+      "englishLabel": "Usage event"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "clientChargeId",
+      "labelKey": "subscriptions.fields.RetailCharge.clientChargeId.label",
+      "helpKey": null,
+      "englishLabel": "Client charge"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "subscriberKind",
+      "labelKey": "subscriptions.fields.RetailCharge.subscriberKind.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "subscriberExternalId",
+      "labelKey": "subscriptions.fields.RetailCharge.subscriberExternalId.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber external id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "projectId",
+      "labelKey": "subscriptions.fields.RetailCharge.projectId.label",
+      "helpKey": null,
+      "englishLabel": "Project id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "workRefType",
+      "labelKey": "subscriptions.fields.RetailCharge.workRefType.label",
+      "helpKey": null,
+      "englishLabel": "Work ref type"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "workRefId",
+      "labelKey": "subscriptions.fields.RetailCharge.workRefId.label",
+      "helpKey": null,
+      "englishLabel": "Work ref id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "provider",
+      "labelKey": "subscriptions.fields.RetailCharge.provider.label",
+      "helpKey": null,
+      "englishLabel": "Provider"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "serviceKey",
+      "labelKey": "subscriptions.fields.RetailCharge.serviceKey.label",
+      "helpKey": null,
+      "englishLabel": "Service key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "metricKey",
+      "labelKey": "subscriptions.fields.RetailCharge.metricKey.label",
+      "helpKey": null,
+      "englishLabel": "Metric key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "quantity",
+      "labelKey": "subscriptions.fields.RetailCharge.quantity.label",
+      "helpKey": null,
+      "englishLabel": "Quantity"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "amount",
+      "labelKey": "subscriptions.fields.RetailCharge.amount.label",
+      "helpKey": null,
+      "englishLabel": "Amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.RetailCharge.currency.label",
+      "helpKey": null,
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "priceBookId",
+      "labelKey": "subscriptions.fields.RetailCharge.priceBookId.label",
+      "helpKey": null,
+      "englishLabel": "Price book"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "pricingRuleId",
+      "labelKey": "subscriptions.fields.RetailCharge.pricingRuleId.label",
+      "helpKey": null,
+      "englishLabel": "Pricing rule"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "pricingSnapshot",
+      "labelKey": "subscriptions.fields.RetailCharge.pricingSnapshot.label",
+      "helpKey": null,
+      "englishLabel": "Pricing snapshot"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "status",
+      "labelKey": "subscriptions.fields.RetailCharge.status.label",
+      "helpKey": null,
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "field": "approvedAt",
+      "labelKey": "subscriptions.fields.RetailCharge.approvedAt.label",
+      "helpKey": null,
+      "englishLabel": "Approved at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "name",
+      "labelKey": "subscriptions.fields.SpendingPolicy.name.label",
+      "helpKey": null,
+      "englishLabel": "Name"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "subscriberKind",
+      "labelKey": "subscriptions.fields.SpendingPolicy.subscriberKind.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "subscriberExternalId",
+      "labelKey": "subscriptions.fields.SpendingPolicy.subscriberExternalId.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber external id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "projectId",
+      "labelKey": "subscriptions.fields.SpendingPolicy.projectId.label",
+      "helpKey": null,
+      "englishLabel": "Project id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "serviceKey",
+      "labelKey": "subscriptions.fields.SpendingPolicy.serviceKey.label",
+      "helpKey": null,
+      "englishLabel": "Service key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "metricKey",
+      "labelKey": "subscriptions.fields.SpendingPolicy.metricKey.label",
+      "helpKey": null,
+      "englishLabel": "Metric key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "period",
+      "labelKey": "subscriptions.fields.SpendingPolicy.period.label",
+      "helpKey": null,
+      "englishLabel": "Period"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "rollingSeconds",
+      "labelKey": "subscriptions.fields.SpendingPolicy.rollingSeconds.label",
+      "helpKey": null,
+      "englishLabel": "Rolling seconds"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "limitAmount",
+      "labelKey": "subscriptions.fields.SpendingPolicy.limitAmount.label",
+      "helpKey": null,
+      "englishLabel": "Limit amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.SpendingPolicy.currency.label",
+      "helpKey": null,
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "behavior",
+      "labelKey": "subscriptions.fields.SpendingPolicy.behavior.label",
+      "helpKey": null,
+      "englishLabel": "Behavior"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "priority",
+      "labelKey": "subscriptions.fields.SpendingPolicy.priority.label",
+      "helpKey": null,
+      "englishLabel": "Priority"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "active",
+      "labelKey": "subscriptions.fields.SpendingPolicy.active.label",
+      "helpKey": null,
+      "englishLabel": "Active"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "basis",
+      "labelKey": "subscriptions.fields.SpendingPolicy.basis.label",
+      "helpKey": null,
+      "englishLabel": "Basis"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "setByTenantId",
+      "labelKey": "subscriptions.fields.SpendingPolicy.setByTenantId.label",
+      "helpKey": null,
+      "englishLabel": "Set by tenant"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "field": "balanceFrom",
+      "labelKey": "subscriptions.fields.SpendingPolicy.balanceFrom.label",
+      "helpKey": null,
+      "englishLabel": "Balance from"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "planKey",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.planKey.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.plankey.description",
+      "englishLabel": "Plan key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "name",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.name.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.name.description",
+      "englishLabel": "Name"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "description",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.description.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.description.description",
+      "englishLabel": "Description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "status",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.status.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.status.description",
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "sortOrder",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.sortOrder.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.sortorder.description",
+      "englishLabel": "Sort order"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "priceAmount",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.priceAmount.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.priceamount.description",
+      "englishLabel": "Price amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.currency.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.currency.description",
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "billingInterval",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.billingInterval.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.billinginterval.description",
+      "englishLabel": "Billing interval"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "pricingMode",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.pricingMode.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.pricingmode.description",
+      "englishLabel": "Pricing mode"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "minimumAmount",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.minimumAmount.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.minimumamount.description",
+      "englishLabel": "Minimum amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "suggestedAmount",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.suggestedAmount.label",
+      "helpKey": "subscriptions.fields.subscriptionplan.suggestedamount.description",
+      "englishLabel": "Suggested amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "externalProvider",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.externalProvider.label",
+      "helpKey": null,
+      "englishLabel": "External provider"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "providerProductId",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.providerProductId.label",
+      "helpKey": null,
+      "englishLabel": "Provider product id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "providerPriceId",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.providerPriceId.label",
+      "helpKey": null,
+      "englishLabel": "Provider price id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "stripeProductId",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.stripeProductId.label",
+      "helpKey": null,
+      "englishLabel": "Stripe product id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "stripePriceId",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.stripePriceId.label",
+      "helpKey": null,
+      "englishLabel": "Stripe price id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "features",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.features.label",
+      "helpKey": null,
+      "englishLabel": "Features"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "thresholds",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.thresholds.label",
+      "helpKey": null,
+      "englishLabel": "Thresholds"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "field": "metadata",
+      "labelKey": "subscriptions.fields.SubscriptionPlan.metadata.label",
+      "helpKey": null,
+      "englishLabel": "Metadata"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "planId",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.planId.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.planid.description",
+      "englishLabel": "Plan"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "planKey",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.planKey.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.plankey.description",
+      "englishLabel": "Plan key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "version",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.version.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.version.description",
+      "englishLabel": "Version"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "effectiveFrom",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.effectiveFrom.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.effectivefrom.description",
+      "englishLabel": "Effective from"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "name",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.name.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.name.description",
+      "englishLabel": "Name"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "status",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.status.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.status.description",
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "priceAmount",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.priceAmount.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.priceamount.description",
+      "englishLabel": "Price amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "currency",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.currency.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.currency.description",
+      "englishLabel": "Currency"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "billingInterval",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.billingInterval.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.billinginterval.description",
+      "englishLabel": "Billing interval"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "pricingMode",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.pricingMode.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.pricingmode.description",
+      "englishLabel": "Pricing mode"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "minimumAmount",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.minimumAmount.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.minimumamount.description",
+      "englishLabel": "Minimum amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "suggestedAmount",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.suggestedAmount.label",
+      "helpKey": "subscriptions.fields.subscriptionplanversion.suggestedamount.description",
+      "englishLabel": "Suggested amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "features",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.features.label",
+      "helpKey": null,
+      "englishLabel": "Features"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "field": "thresholds",
+      "labelKey": "subscriptions.fields.SubscriptionPlanVersion.thresholds.label",
+      "helpKey": null,
+      "englishLabel": "Thresholds"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "subscriberKind",
+      "labelKey": "subscriptions.fields.TenantSubscription.subscriberKind.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.subscriberkind.description",
+      "englishLabel": "Subscriber kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "subscriberExternalId",
+      "labelKey": "subscriptions.fields.TenantSubscription.subscriberExternalId.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.subscriberexternalid.description",
+      "englishLabel": "Subscriber external id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "planId",
+      "labelKey": "subscriptions.fields.TenantSubscription.planId.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.planid.description",
+      "englishLabel": "Plan"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "status",
+      "labelKey": "subscriptions.fields.TenantSubscription.status.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.status.description",
+      "englishLabel": "Status"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "startedAt",
+      "labelKey": "subscriptions.fields.TenantSubscription.startedAt.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.startedat.description",
+      "englishLabel": "Started at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "currentPeriodStart",
+      "labelKey": "subscriptions.fields.TenantSubscription.currentPeriodStart.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.currentperiodstart.description",
+      "englishLabel": "Current period start"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "currentPeriodEnd",
+      "labelKey": "subscriptions.fields.TenantSubscription.currentPeriodEnd.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.currentperiodend.description",
+      "englishLabel": "Current period end"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "trialEndsAt",
+      "labelKey": "subscriptions.fields.TenantSubscription.trialEndsAt.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.trialendsat.description",
+      "englishLabel": "Trial ends at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "cancelAtPeriodEnd",
+      "labelKey": "subscriptions.fields.TenantSubscription.cancelAtPeriodEnd.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.cancelatperiodend.description",
+      "englishLabel": "Cancel at period end"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "canceledAt",
+      "labelKey": "subscriptions.fields.TenantSubscription.canceledAt.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.canceledat.description",
+      "englishLabel": "Canceled at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "agreedAmount",
+      "labelKey": "subscriptions.fields.TenantSubscription.agreedAmount.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.agreedamount.description",
+      "englishLabel": "Agreed amount"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "planVersionId",
+      "labelKey": "subscriptions.fields.TenantSubscription.planVersionId.label",
+      "helpKey": "subscriptions.fields.tenantsubscription.planversionid.description",
+      "englishLabel": "Plan version"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "planVersionPinnedAt",
+      "labelKey": "subscriptions.fields.TenantSubscription.planVersionPinnedAt.label",
+      "helpKey": null,
+      "englishLabel": "Plan version pinned at"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "planVersionPinReason",
+      "labelKey": "subscriptions.fields.TenantSubscription.planVersionPinReason.label",
+      "helpKey": null,
+      "englishLabel": "Plan version pin reason"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "planVersionPinNote",
+      "labelKey": "subscriptions.fields.TenantSubscription.planVersionPinNote.label",
+      "helpKey": null,
+      "englishLabel": "Plan version pin note"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "retainsPaidPeriod",
+      "labelKey": "subscriptions.fields.TenantSubscription.retainsPaidPeriod.label",
+      "helpKey": null,
+      "englishLabel": "Retains paid period"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "externalProvider",
+      "labelKey": "subscriptions.fields.TenantSubscription.externalProvider.label",
+      "helpKey": null,
+      "englishLabel": "External provider"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "stripeCustomerId",
+      "labelKey": "subscriptions.fields.TenantSubscription.stripeCustomerId.label",
+      "helpKey": null,
+      "englishLabel": "Stripe customer id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "stripeSubscriptionId",
+      "labelKey": "subscriptions.fields.TenantSubscription.stripeSubscriptionId.label",
+      "helpKey": null,
+      "englishLabel": "Stripe subscription id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "stripeCheckoutSessionId",
+      "labelKey": "subscriptions.fields.TenantSubscription.stripeCheckoutSessionId.label",
+      "helpKey": null,
+      "englishLabel": "Stripe checkout session id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "field": "metadata",
+      "labelKey": "subscriptions.fields.TenantSubscription.metadata.label",
+      "helpKey": null,
+      "englishLabel": "Metadata"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "subscriberKind",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.subscriberKind.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber kind"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "subscriberExternalId",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.subscriberExternalId.label",
+      "helpKey": null,
+      "englishLabel": "Subscriber external id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "metricKey",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.metricKey.label",
+      "helpKey": null,
+      "englishLabel": "Metric key"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "quantity",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.quantity.label",
+      "helpKey": null,
+      "englishLabel": "Quantity"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "windowStart",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.windowStart.label",
+      "helpKey": null,
+      "englishLabel": "Window start"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "windowEnd",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.windowEnd.label",
+      "helpKey": null,
+      "englishLabel": "Window end"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "source",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.source.label",
+      "helpKey": null,
+      "englishLabel": "Source"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "sourceId",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.sourceId.label",
+      "helpKey": null,
+      "englishLabel": "Source id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "projectId",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.projectId.label",
+      "helpKey": null,
+      "englishLabel": "Project id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "workRefType",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.workRefType.label",
+      "helpKey": null,
+      "englishLabel": "Work ref type"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "workRefId",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.workRefId.label",
+      "helpKey": null,
+      "englishLabel": "Work ref id"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "provider",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.provider.label",
+      "helpKey": null,
+      "englishLabel": "Provider"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "field": "dimensions",
+      "labelKey": "subscriptions.fields.TenantUsageMetric.dimensions.label",
+      "helpKey": null,
+      "englishLabel": "Dimensions"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Session",
+      "field": "parentSessionId",
+      "labelKey": "users.fields.Session.parentSessionId.label",
+      "helpKey": null,
+      "englishLabel": "Parent session id"
+    }
+  ]
+}

@@ -109,26 +109,43 @@ $effect(() => {
   };
 });
 
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
 const referenceSources = $derived(
   references ?? createRecipeScreenReferences(definitions ?? {}),
 );
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const idField = $derived(definition.idField ?? 'id');
 const allowCreate = $derived(can.create !== false && !!source.create);
 const allowUpdate = $derived(can.update !== false && !!source.update);
 const allowDelete = $derived(can.delete !== false && !!source.delete);
 const relations = $derived(
-  definitions ? deriveScreenRelations(definitions, definition.objectRef) : [],
+  definitions
+    ? deriveScreenRelations(definitions, definition.objectRef, {
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
+        policies: Object.fromEntries(
+          Object.values(definitions).flatMap((definition) => {
+            const policy =
+              cookbookContext?.fieldPolicy?.(definition) ??
+              cookbookContext?.fieldPolicies?.[definition.objectRef];
+            return policy ? [[definition.objectRef, policy]] : [];
+          }),
+        ),
+      })
+    : [],
 );
 
-let rows = $state<readonly ScreenRecord[]>([]);
+// Keep immutable transport identities so request-local presentation sidecars survive.
+let rows = $state.raw<readonly ScreenRecord[]>([]);
 let loading = $state(true);
 let loadFailed = $state(false);
 let saving = $state(false);
 let deleting = $state(false);
-let fetched = $state<ScreenRecord | undefined>(undefined);
+let fetched = $state.raw<ScreenRecord | undefined>(undefined);
 let fetchSettled = $state(false);
 
 async function refresh(): Promise<void> {

@@ -140,3 +140,73 @@ export function mergePlaygroundModules(
     }))
     .sort((left, right) => left.displayName.localeCompare(right.displayName));
 }
+
+/** Resolve public presentation keys without changing IDs, props or loaders. */
+export function localizePlaygroundModules(
+  modules: SmrtPlaygroundModule[],
+  t: (key: string) => string,
+): SmrtPlaygroundModule[] {
+  const text = (key: string | undefined, fallback: string | undefined) => {
+    if (!key) return fallback;
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
+  return modules.map((input) => {
+    const module = input.localize?.(t) ?? input;
+    const moduleMeta = module.moduleMeta;
+    return {
+      ...module,
+      displayName: text(
+        module.displayNameKey ?? moduleMeta?.displayNameKey,
+        module.displayName ?? moduleMeta?.displayName,
+      ),
+      description: text(
+        module.descriptionKey ?? moduleMeta?.descriptionKey,
+        module.description ?? moduleMeta?.description,
+      ),
+      entries: module.entries.map((entry) => ({
+        ...entry,
+        title: text(entry.titleKey, entry.title) ?? entry.title,
+        description: text(entry.descriptionKey, entry.description),
+        modes:
+          entry.modes &&
+          Object.fromEntries(
+            Object.entries(entry.modes).map(([mode, config]) => [
+              mode,
+              config === true
+                ? true
+                : {
+                    ...config,
+                    label: text(config.labelKey, config.label),
+                    description: text(
+                      config.descriptionKey,
+                      config.description,
+                    ),
+                  },
+            ]),
+          ),
+      })),
+    };
+  });
+}
+
+/** Preserve optional pure localization factories from package namespace exports. */
+export function playgroundModulesFromExports(input: {
+  default?: SmrtPlaygroundModuleExport;
+  playground?: SmrtPlaygroundModuleExport;
+  getLocalizedPlayground?: (
+    t: (key: string) => string,
+  ) => SmrtPlaygroundModuleExport;
+}): SmrtPlaygroundModule[] {
+  const modules = coercePlaygroundModules(input.default ?? input.playground);
+  return modules.map((module, index) => ({
+    ...module,
+    ...(input.getLocalizedPlayground
+      ? {
+          localize: (t: (key: string) => string) =>
+            coercePlaygroundModules(input.getLocalizedPlayground?.(t))[index] ??
+            module,
+        }
+      : {}),
+  }));
+}

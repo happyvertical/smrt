@@ -35,6 +35,13 @@ import {
 import { actions, load } from './+page.server';
 
 const API_KEY = 'sk-test-shell-roundtrip-0123456789';
+// Native refusals resolve the current request locale, just like real Kit events.
+const nativeContext = () => ({
+  url: new URL('http://localhost/settings/inference'),
+  cookies: { get: () => undefined },
+  request: new Request('http://localhost/settings/inference'),
+});
+
 const ENV_KEY = 'sk-ant-env-0123456789';
 
 let h: ShellHarness;
@@ -60,6 +67,7 @@ async function saveKey(
   payload: unknown,
 ) {
   return (actions.saveKey as (e: unknown) => Promise<unknown>)({
+    ...nativeContext(),
     request: form(payload),
     locals: localsOf(who),
   });
@@ -67,6 +75,7 @@ async function saveKey(
 
 async function loadAs(who: { id: string; tenantId: string }) {
   return (await (load as (e: unknown) => unknown)({
+    ...nativeContext(),
     locals: localsOf(who),
     url: new URL('http://localhost/settings/inference'),
     depends: () => {},
@@ -182,6 +191,7 @@ describe('Inference settings for the shell owner', () => {
       });
       await expect(
         (actions.saveKey as (e: unknown) => Promise<unknown>)({
+          ...nativeContext(),
           request,
           locals: localsOf(who),
         }),
@@ -192,6 +202,7 @@ describe('Inference settings for the shell owner', () => {
     // Nobody signed in.
     await expect(
       (actions.saveKey as (e: unknown) => Promise<unknown>)({
+        ...nativeContext(),
         request: form({}),
         locals: { user: null, tenantId: null, permissions: [] },
       }),

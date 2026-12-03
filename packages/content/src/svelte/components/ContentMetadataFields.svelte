@@ -1,7 +1,13 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { FormGroup, Input, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { untrack } from 'svelte';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 import {
   type ContentFieldMode,
   type ContentMetadataFieldName,
@@ -93,6 +99,14 @@ function updateTags(value: string) {
       .filter(Boolean),
   );
 }
+// Keep user expansion independent of translated disclosure labels.
+const disclosureOpen = $derived(
+  typeof details === 'object' ? (details.open ?? false) : false,
+);
+let expanded = $state(untrack(() => disclosureOpen));
+$effect(() => {
+  expanded = disclosureOpen;
+});
 </script>
 
 {#snippet metadataFields()}
@@ -148,7 +162,7 @@ function updateTags(value: string) {
         />
       </FormGroup>
     {/if}
-    {#if shown.has('fileKey')}
+    {#if shown.has("fileKey")}
       <FormGroup label={fieldLabel(t(M['content.content_metadata_fields.file_key']))} id="{idPrefix}-file-key">
         <Input
           name="fileKey"
@@ -162,7 +176,7 @@ function updateTags(value: string) {
 {/snippet}
 
 {#if disclosure}
-  <details class="smrt-content-metadata-fields__details" open={disclosure.open} data-smrt-component="ContentMetadataFields">
+  <details class="smrt-content-metadata-fields__details" bind:open={expanded} data-smrt-component="ContentMetadataFields">
     <summary>{disclosure.label}</summary>
     {@render metadataFields()}
   </details>

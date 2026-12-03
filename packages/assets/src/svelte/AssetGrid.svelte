@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from './strings.js';
 /**
  * AssetGrid - Thumbnail grid view for assets
  *
@@ -10,7 +11,8 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from './i18n.js';
 import type { AssetGridProps, PersistedAsset } from './types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   assets,
@@ -112,8 +114,8 @@ function getAltText(asset: PersistedAsset): string {
             type="button"
             class="smrt-asset-grid__card-open"
             data-smrt-part="trigger"
-            aria-label={openCardLabel(asset.name || 'Untitled')}
-            title={asset.name || 'Untitled'}
+            aria-label={openCardLabel(asset.name || t(L["assets.ui.untitled"]))}
+            title={asset.name || t(L["assets.ui.untitled"])}
             onclick={() => handleClick(asset)}
             ondblclick={() => handleDblClick(asset)}
           ></button>
@@ -147,7 +149,7 @@ function getAltText(asset: PersistedAsset): string {
 
           <!-- Info bar -->
           <div class="smrt-asset-grid__info" data-smrt-part="body">
-            <span class="smrt-asset-grid__name" data-smrt-part="title" title={asset.name}>{asset.name || 'Untitled'}</span>
+            <span class="smrt-asset-grid__name" data-smrt-part="title" title={asset.name}>{asset.name || t(L["assets.ui.untitled"])}</span>
 
             <div class="smrt-asset-grid__meta" data-smrt-part="meta">
               {#if asset.mimeType}

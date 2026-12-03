@@ -39,67 +39,100 @@ export class Email extends Message {
   @field({
     description:
       'The email reference assigned by the sender for tracking replies.',
+    descriptionKey: 'messages.fields.Email.messageId.description',
   })
   messageId = ''; // RFC 822 Message-ID header
   @field({
     description: 'The sender-assigned reference of the email being replied to.',
+    descriptionKey: 'messages.fields.Email.inReplyTo.description',
   })
   inReplyTo = '';
   @field({
     description:
       "The mail server's own id for this email, used to keep mailbox sync from storing it twice.",
+    descriptionKey: 'messages.fields.Email.providerMessageId.description',
   })
   providerMessageId = '';
 
   // Additional recipients
-  @field({ description: 'Recipients receiving a visible copy of this email.' })
+  @field({
+    description: 'Recipients receiving a visible copy of this email.',
+    descriptionKey: 'messages.fields.Email.ccAddresses.description',
+  })
   ccAddresses = '';
   @field({
     description:
       'Recipients receiving a copy without appearing in the visible recipient list.',
+    descriptionKey: 'messages.fields.Email.bccAddresses.description',
   })
   bccAddresses = '';
-  @field({ description: 'The address replies should be sent to.' })
+  @field({
+    description: 'The address replies should be sent to.',
+    descriptionKey: 'messages.fields.Email.replyToAddress.description',
+  })
   replyToAddress = '';
-  @field({ description: 'The name associated with the reply address.' })
+  @field({
+    description: 'The name associated with the reply address.',
+    descriptionKey: 'messages.fields.Email.replyToName.description',
+  })
   replyToName = '';
 
   // Email-specific content
-  @field({ description: 'The plain-text version of the email.' })
+  @field({
+    description: 'The plain-text version of the email.',
+    descriptionKey: 'messages.fields.Email.textBody.description',
+  })
   textBody = '';
-  @field({ description: 'The formatted version of the email.' })
+  @field({
+    description: 'The formatted version of the email.',
+    descriptionKey: 'messages.fields.Email.htmlBody.description',
+  })
   htmlBody = '';
 
   // Location
   @field({
     description:
       'The mailbox folder reference supplied by the email connection.',
+    descriptionKey: 'messages.fields.Email.folderId.description',
   })
   folderId = '';
   @field({
     description: 'The location of this email within the mailbox folders.',
+    descriptionKey: 'messages.fields.Email.folderPath.description',
   })
   folderPath = '';
   @field({
     description: 'Labels applied to this email by the mailbox provider.',
+    descriptionKey: 'messages.fields.Email.labels.description',
   })
   labels = ''; // JSON array (Gmail)
-  @field({ description: 'Mailbox markers such as read, answered, or flagged.' })
+  @field({
+    description: 'Mailbox markers such as read, answered, or flagged.',
+    descriptionKey: 'messages.fields.Email.flags.description',
+  })
   flags = ''; // JSON array (IMAP)
 
   // Email-specific status flags
-  @field({ description: 'Whether this email has been replied to.' })
+  @field({
+    description: 'Whether this email has been replied to.',
+    descriptionKey: 'messages.fields.Email.isAnswered.description',
+  })
   isAnswered = false;
-  @field({ description: 'Whether this email is saved as an unfinished draft.' })
+  @field({
+    description: 'Whether this email is saved as an unfinished draft.',
+    descriptionKey: 'messages.fields.Email.isDraft.description',
+  })
   isDraft = false;
 
   // Raw data
   @field({
     description: 'The original email content as received from the mail server.',
+    descriptionKey: 'messages.fields.Email.rawMessage.description',
   })
   rawMessage = '';
   @field({
     description: 'Delivery and routing details included with the email.',
+    descriptionKey: 'messages.fields.Email.headers.description',
   })
   headers = ''; // JSON object
 

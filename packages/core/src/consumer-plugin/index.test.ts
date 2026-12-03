@@ -1841,6 +1841,81 @@ describe('smrtConsumer registration generation', () => {
     );
   });
 
+  it.each([
+    false,
+    true,
+  ])('preserves existing owned knowledge without reattributing dependency recipes (existing=%s)', async (hasOwnedKnowledge) => {
+    const smrtDir = join(tmpDir, '.smrt');
+    mkdirSync(smrtDir, { recursive: true });
+    const localRecipe = {
+      id: 'local.recipe',
+      label: 'Local recipe',
+      summary: 'Owned recipe',
+      models: [],
+      requires: [],
+    };
+    const externalRecipe = {
+      id: 'external.recipe',
+      label: 'External recipe',
+      summary: 'Consumed recipe',
+      models: [],
+      requires: [],
+    };
+    writeFileSync(
+      join(smrtDir, 'manifest.json'),
+      JSON.stringify({
+        version: '1.0.0',
+        timestamp: 1,
+        packageName: '@fixture/consumer-app',
+        packageVersion: '1.0.0',
+        objects: {},
+        recipes: [localRecipe],
+        browser: { buildsForBrowser: false },
+      }),
+    );
+    if (hasOwnedKnowledge)
+      writeFileSync(
+        join(smrtDir, 'smrt-knowledge.json'),
+        JSON.stringify({
+          packageName: '@fixture/consumer-app',
+          recipes: [localRecipe],
+        }),
+      );
+    const providerPath = join(
+      tmpDir,
+      'node_modules',
+      '@test',
+      'pkg',
+      'dist',
+      'manifest.json',
+    );
+    const provider = JSON.parse(readFileSync(providerPath, 'utf8'));
+    provider.recipes = [externalRecipe];
+    writeFileSync(providerPath, JSON.stringify(provider));
+    const plugin = smrtConsumer({
+      packages: ['@test/pkg'],
+      generateTypes: false,
+      projectRoot: tmpDir,
+      disableScanning: true,
+    });
+    await buildStart(plugin, {});
+    const merged = JSON.parse(
+      readFileSync(join(smrtDir, 'manifest.json'), 'utf8'),
+    );
+    expect(merged.packageName).toBe('@fixture/consumer-app');
+    expect(merged.packageVersion).toBe('1.0.0');
+    expect(merged.browser).toEqual({ buildsForBrowser: false });
+    expect(merged.recipes).toEqual([externalRecipe]);
+    expect(merged.objects.ExternalThing).toBeDefined();
+    const knowledge = JSON.parse(
+      readFileSync(join(smrtDir, 'smrt-knowledge.json'), 'utf8'),
+    );
+    expect(knowledge.sourceHashes.manifest).toBe(manifestHash(merged));
+    expect(knowledge.recipes).toEqual(
+      hasOwnedKnowledge ? [localRecipe] : undefined,
+    );
+  });
+
   it('replaces a stale test-run manifest instead of carrying its fixtures forward (#2760)', async () => {
     const smrtDir = join(tmpDir, '.smrt');
     mkdirSync(smrtDir, { recursive: true });

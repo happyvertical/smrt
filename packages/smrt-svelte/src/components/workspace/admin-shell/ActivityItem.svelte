@@ -44,7 +44,9 @@ let {
   timeZone,
   locale: localeProp,
 }: Props = $props();
-const { locale: i18nLocale, t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const i18nLocale = $derived(i18n.locale);
 const effectiveLocale = $derived(localeProp?.trim() || i18nLocale);
 
 const isDismissed = $derived(Boolean(entry?.dismissed));

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
+
+const { t } = useI18n();
+
 import { ripple } from '@happyvertical/smrt-ui';
 import { parseSpokenBoolean } from '@happyvertical/smrt-ui/utils/forms/formatters.js';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
@@ -56,7 +61,10 @@ $effect(() => {
         return label;
       },
       get description() {
-        return description || `Yes or no for ${label || name}`;
+        return (
+          description ||
+          t(L['ui.checkbox_input.description'], { field: label || name })
+        );
       },
       setValue: (v: unknown) => {
         if (typeof v === 'boolean') {

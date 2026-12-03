@@ -49,18 +49,20 @@ export async function loadSectionWidget(
 
 /** The controller of a section's overview, persisted through `store`. */
 export function createSectionOverview(
-  definition: OverviewDefinition,
+  definition: OverviewDefinition | (() => OverviewDefinition),
   registry: WidgetRegistry,
   store: CookbookOverviewStore,
   context: () => Record<string, unknown>,
 ): OverviewController {
-  const id = definition.id;
+  const current = () =>
+    typeof definition === 'function' ? definition() : definition;
+  const id = current().id;
   return createOverview({
     definition,
     registry,
     override: () => store.overview(id) as OverviewOverride | null,
     onchange: (override) => store.setOverview(id, override),
     loadWidget: (widget: OverviewWidget, signal: AbortSignal) =>
-      loadSectionWidget(definition, registry, context(), widget, signal),
+      loadSectionWidget(current(), registry, context(), widget, signal),
   });
 }

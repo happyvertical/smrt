@@ -2,5 +2,52 @@
 import type { ApplicationMessageCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
 export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-prompts',
-  messages: [],
+  messages: [
+    {
+      key: 'prompts.interface.appLabel',
+      locale: 'en',
+      template: 'App override',
+    },
+    {
+      key: 'prompts.interface.emptyMessage',
+      locale: 'en',
+      template:
+        'No prompts are registered yet. Definitions appear here once they are registered from code.',
+    },
+    {
+      key: 'prompts.interface.level_app',
+      locale: 'en',
+      template: 'App override',
+    },
+    {
+      key: 'prompts.interface.level_config',
+      locale: 'en',
+      template: 'Config override',
+    },
+    {
+      key: 'prompts.interface.level_default',
+      locale: 'en',
+      template: 'Registry default',
+    },
+    {
+      key: 'prompts.interface.level_tenant',
+      locale: 'en',
+      template: 'Tenant override',
+    },
+    {
+      key: 'prompts.interface.saveLabel',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'prompts.interface.tenantLabel',
+      locale: 'en',
+      template: 'Tenant override',
+    },
+    {
+      key: 'prompts.interface.unchecked_reverts_to',
+      locale: 'en',
+      template: 'Unchecked reverts to:',
+    },
+  ],
 };

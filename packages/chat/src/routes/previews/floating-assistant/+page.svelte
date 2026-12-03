@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../svelte/strings.js';
+
+const { t } = useI18n();
+
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { AssistantDockController } from '../../../svelte/components/assistant/create-assistant-dock-controller.svelte.js';
@@ -22,28 +27,27 @@ async function send(content: string) {
 </script>
 
 <svelte:head>
-  <title>Floating assistant preview</title>
+  <title>{t(L['chat.page.floating_assistant_preview'])}</title>
 </svelte:head>
 
 <ThemeProvider colorScheme="light">
   <main>
-    <h1>Floating assistant</h1>
+    <h1>{t(L['chat.page.floating_assistant'])}</h1>
     <p>
-      This mock transport uses the same permanently mounted dock as production;
-      collapse and reopen it while keeping the conversation state alive.
+      {t(L['chat.page.this_mock_transport_uses_the_same_permanently_mounted_dock_as_production_co'])}
     </p>
-    <Button onclick={() => void controller?.openThread('preview-thread')}>Open preview conversation</Button>
-    <Button onclick={() => { visible = false; }}>Hide assistant</Button>
-    <Button onclick={() => { visible = true; }}>Show assistant</Button>
-    <Button onclick={() => void send('tool')}>Request tool</Button>
-    <Button onclick={() => void controller?.previewAction(fixture.proposal())}>Preview action</Button>
-    <Button onclick={() => { expanded = false; }}>Host closes panel</Button>
-    <Button onclick={() => void send('choices')}>Offer choices</Button>
-    <Button onclick={() => void send('work')}>Start work</Button>
-    <Button onclick={() => controller?.setError('Preview failure remains visible')}>Show error</Button>
-    <Button onclick={refreshEvidence}>Inspect decisions</Button>
-    <output aria-label="Decision evidence">{evidence}</output>
-    <output aria-label="Controller mounts">{mounts}</output>
+    <Button onclick={() => void controller?.openThread('preview-thread')}>{t(L['chat.page.open_preview_conversation'])}</Button>
+    <Button onclick={() => { visible = false; }}>{t(L['chat.page.hide_assistant'])}</Button>
+    <Button onclick={() => { visible = true; }}>{t(L['chat.page.show_assistant'])}</Button>
+    <Button onclick={() => void send('tool')}>{t(L['chat.page.request_tool'])}</Button>
+    <Button onclick={() => void controller?.previewAction(fixture.proposal())}>{t(L['chat.page.preview_action'])}</Button>
+    <Button onclick={() => { expanded = false; }}>{t(L['chat.page.host_closes_panel'])}</Button>
+    <Button onclick={() => void send('choices')}>{t(L['chat.page.offer_choices'])}</Button>
+    <Button onclick={() => void send('work')}>{t(L['chat.page.start_work'])}</Button>
+    <Button onclick={() => controller?.setError(t(L['chat.page.preview_failure_remains_visible']))}>{t(L['chat.page.show_error'])}</Button>
+    <Button onclick={refreshEvidence}>{t(L['chat.page.inspect_decisions'])}</Button>
+    <output aria-label={t(L['chat.page.decision_evidence'])}>{evidence}</output>
+    <output aria-label={t(L['chat.page.controller_mounts'])}>{mounts}</output>
   </main>
   <FloatingAssistant
     {...fixture}

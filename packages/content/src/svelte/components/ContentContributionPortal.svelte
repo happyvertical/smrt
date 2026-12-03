@@ -1,8 +1,17 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentContributionData } from '../../mock-smrt-client';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -22,10 +31,15 @@ export interface Props {
 let {
   contributions = [],
   selectedId = null,
-  emptyMessage = 'No submissions yet.',
+  emptyMessage: emptyMessageProp,
   onSelect = undefined,
   onWithdraw = undefined,
 }: Props = $props();
+
+const emptyMessage = $derived(
+  emptyMessageProp ??
+    uiText(L['content.content_contribution_portal.dynamic_1']),
+);
 
 const selectedContribution = $derived(
   contributions.find((item) => item.id === selectedId) ||
@@ -46,7 +60,7 @@ function canWithdraw(contribution: ContentContributionData) {
       <h3>{t(M['content.contribution_portal.heading'])}</h3>
       <p>{t(M['content.contribution_portal.intro'])}</p>
     </div>
-    <span class="smrt-content-contribution-portal__pill" data-smrt-part="badge">{contributions.length}</span>
+    <span class="smrt-content-contribution-portal__pill" data-smrt-part="badge">{localeStore.number(contributions.length)}</span>
   </header>
 
   {#if contributions.length === 0}
@@ -62,8 +76,8 @@ function canWithdraw(contribution: ContentContributionData) {
             data-smrt-part="item"
             onclick={() => onSelect?.(contribution)}
           >
-            <strong>{contribution.title || contribution.contributionTypeKey || 'Untitled submission'}</strong>
-            <span>{contribution.status || 'submitted'}</span>
+            <strong>{contribution.title || contribution.contributionTypeKey || uiText(L["content.content_contribution_portal.dynamic_2"])}</strong>
+            <span>{contentTokenText(contribution.status || 'submitted', uiText)}</span>
           </button>
         {/each}
       </div>
@@ -71,8 +85,8 @@ function canWithdraw(contribution: ContentContributionData) {
       {#if selectedContribution}
         <article class="smrt-content-contribution-portal__detail" data-smrt-part="panel">
           <header>
-            <h4>{selectedContribution.title || 'Untitled submission'}</h4>
-            <span class="smrt-content-contribution-portal__pill" data-smrt-part="badge">{selectedContribution.status || 'submitted'}</span>
+            <h4>{selectedContribution.title || uiText(L["content.content_contribution_portal.dynamic_3"])}</h4>
+            <span class="smrt-content-contribution-portal__pill" data-smrt-part="badge">{contentTokenText(selectedContribution.status || 'submitted', uiText)}</span>
           </header>
           {#if selectedContribution.description}
             <p>{selectedContribution.description}</p>
@@ -85,15 +99,15 @@ function canWithdraw(contribution: ContentContributionData) {
           {/if}
           <dl>
             <div>
-              <dt>Type</dt>
+              <dt>{uiText(L["content.content_contribution_portal.copy_1"])}</dt>
               <dd>{selectedContribution.contributionTypeKey || 'n/a'}</dd>
             </div>
             <div>
-              <dt>Revisions</dt>
+              <dt>{uiText(L["content.content_contribution_portal.copy_2"])}</dt>
               <dd>{selectedContribution.revisionCount || 0}</dd>
             </div>
             <div>
-              <dt>Updated</dt>
+              <dt>{uiText(L["content.content_contribution_portal.copy_3"])}</dt>
               <dd>{selectedContribution.updatedAt || selectedContribution.createdAt || 'n/a'}</dd>
             </div>
           </dl>

@@ -25,7 +25,8 @@
  *   Scanner `_meta.__statedOptions` records written decorator options (plus
  *   enum and relationship declarations), before inferred values are normalized
  *   by the registry. Bare and partial redeclarations keep the other options.
- *   Null clears an option; the effective value is absent. A type change drops
+ *   Null clears an option; the effective value is absent, except nullable
+ *   caption hints retain null to suppress presentation defaults. A type change drops
  *   inherited sqlType, min/max, minLength/maxLength, pattern, enum, default and
  *   backfill. Registry fields also keep tenancy markers, combine validators
  *   and fill a missing runtime value. Replacing a framework abstract base's
@@ -325,7 +326,10 @@ function fillMissing<F extends InheritableField>(
         : ownValue;
     delete out[key];
     delete meta[key];
-    if (value !== undefined && value !== null) {
+    if (
+      value !== undefined &&
+      (value !== null || key === 'labelKey' || key === 'descriptionKey')
+    ) {
       if (
         (representation === 'manifest' && MANIFEST_OPTIONS.has(key)) ||
         key in ownBag ||

@@ -51,12 +51,16 @@ describe('header icon links', () => {
   it("the static app shows the chef's hat at the end of its header too", () => {
     expect(layoutSource).toContain("id: 'planner-customize'");
     expect(layoutSource).toContain("slot: 'header.end'");
-    expect(layoutSource).toContain('label="Plan the app"');
+    expect(layoutSource).toContain(
+      'label={i18n.t(M["planner.copy.plan_the_app_98e27a"])}',
+    );
     expect(layoutSource).toContain('path={CHEF_HAT_ICON}');
     expect(layoutSource).not.toContain('Customize');
     // And the export shortcut after it, to the Export tab.
     expect(layoutSource).toContain("id: 'planner-export'");
-    expect(layoutSource).toContain('label="Export the app"');
+    expect(layoutSource).toContain(
+      'label={i18n.t(M["planner.copy.export_the_app_c995b9"])}',
+    );
     expect(layoutSource).toContain("appHref('/?tab=export')");
     expect(layoutSource.indexOf("id: 'planner-export'")).toBeGreaterThan(
       layoutSource.indexOf("id: 'planner-customize'"),

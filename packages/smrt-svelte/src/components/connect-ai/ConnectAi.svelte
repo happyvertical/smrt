@@ -4,6 +4,11 @@
   `variant` prop picks the wording and which engines are shown first.
 -->
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
@@ -49,7 +54,6 @@ let {
   presentation,
   headingId,
 }: Props = $props();
-const { t } = useI18n();
 let info = $state<ConnectAiState | undefined>(untrack(() => initialState));
 let busy = $state(false);
 let failed = $state(false);
@@ -57,7 +61,10 @@ let actionFailed = $state(false);
 let cancelUnavailable = $state(false);
 let signInUrl = $state<string | undefined>();
 let recoveredPending = false;
-let message = $state('');
+let message = $state<string | (() => string)>('');
+const visibleMessage = $derived(
+  typeof message === 'function' ? message() : message,
+);
 let chatgptState = $state<{
   model: string | null;
   models?: { id: string; label: string }[];
@@ -121,7 +128,12 @@ async function refresh(): Promise<void> {
               info = await client.state(active.signal);
               onchange?.(info, engineReady(info));
             } else if (!tool.signedIn) {
-              message = `Signing in to ${tool.label ?? (tool.tool === 'codex' ? 'Codex' : 'Claude Code')} did not finish. Try again.`;
+              message = () =>
+                t(L['ui.connect_ai.tool_sign_in_failed'], {
+                  label:
+                    tool.label ??
+                    (tool.tool === 'codex' ? 'Codex' : 'Claude Code'),
+                });
               failed = true;
             }
           }
@@ -133,9 +145,15 @@ async function refresh(): Promise<void> {
               info = await client.state(active.signal);
               onchange?.(info, engineReady(info));
             } else {
+              const rawError = next.chatgpt.error?.message;
               message =
-                next.chatgpt.error?.message ??
-                'Sign-in with ChatGPT did not finish. Try again.';
+                rawError ??
+                (() =>
+                  t(
+                    L[
+                      'ui.localized.connect_ai.sign_in_with_chatgpt_did_not_finish_try_again'
+                    ],
+                  ));
               failed = true;
             }
           }
@@ -149,7 +167,9 @@ async function refresh(): Promise<void> {
       if (!stopped) {
         failed = true;
         if (presentation === 'compact')
-          message = client.errorMessage?.(error) ?? 'Could not check.';
+          message =
+            client.errorMessage?.(error) ??
+            (() => t(L['ui.localized.connect_ai.could_not_check']));
       }
     }
   })();
@@ -179,8 +199,9 @@ async function act(action: () => Promise<unknown>) {
         (error as { code?: unknown })?.code === 'chatgpt_cancel_unavailable';
       if (presentation === 'compact')
         message = cancelUnavailable
-          ? t(M['ui.connect_ai.cancel_unavailable'])
-          : (client.errorMessage?.(error) ?? 'Something went wrong.');
+          ? () => t(M['ui.connect_ai.cancel_unavailable'])
+          : (client.errorMessage?.(error) ??
+            (() => t(L['ui.localized.connect_ai.something_went_wrong'])));
     }
   } finally {
     if (!stopped) {
@@ -204,7 +225,7 @@ async function startChatGPT() {
       url.password ||
       url.hash
     )
-      throw new Error('Invalid sign-in URL.');
+      throw new Error(t(L['ui.localized.connect_ai.invalid_sign_in_url']));
     signInUrl = result.authorizationUrl;
   }
   if (presentation === 'compact') awaitingChatGPT = true;
@@ -212,54 +233,64 @@ async function startChatGPT() {
 
 async function use(tool: ConnectAiState['tools'][number]) {
   const label = tool.label ?? (tool.tool === 'codex' ? 'Codex' : 'Claude Code');
-  message = `Checking ${label}…`;
+  message = () => t(L['ui.connect_ai.checking'], { label });
   await act(async () => {
     const result = client.connectOutcome
       ? await client.connectOutcome(tool.tool, active.signal)
       : await client.connect(tool.tool, active.signal);
     if (result?.result === 'missing') {
-      message = `${label} is not installed.`;
+      message = () => t(L['ui.connect_ai.not_installed'], { label });
       failed = true;
     } else if (
       result?.result === 'ready' ||
       (tool.signedIn && tool.ready === true)
     )
-      message = `${label} is connected.`;
+      message = () => t(L['ui.connect_ai.connected'], { label });
     else {
       awaiting.add(tool.tool);
-      message = `Finish signing in to ${label} in your browser. This page updates when you are done.`;
+      message = () => t(L['ui.connect_ai.finish'], { label });
     }
   });
 }
 const useChatGPT = () =>
   act(async () => {
     await client.choose('chatgpt', active.signal);
-    message = 'Using ChatGPT.';
+    message = () => t(L['ui.localized.connect_ai.using_chatgpt']);
   });
 const signInChatGPT = () =>
   act(async () => {
-    message = 'Opening ChatGPT in your browser…';
+    message = () =>
+      t(L['ui.localized.connect_ai.opening_chatgpt_in_your_browser']);
     await startChatGPT();
-    message = signInUrl
-      ? 'Open the ChatGPT sign-in page below. This page updates when you are done.'
-      : 'Finish signing in with ChatGPT in your browser. This page updates when you are done.';
+    message = () =>
+      signInUrl
+        ? t(
+            L[
+              'ui.localized.connect_ai.open_the_chatgpt_sign_in_page_below_this_page_updates_when_you_are_done'
+            ],
+          )
+        : t(
+            L[
+              'ui.localized.connect_ai.finish_signing_in_with_chatgpt_in_your_browser_this_page_updates_when_you_are_done'
+            ],
+          );
   });
 const signOutOfChatGPT = () =>
   act(async () => {
     await client.signOutChatGPT(active.signal);
     awaitingChatGPT = false;
-    message = 'Signed out of ChatGPT.';
+    message = () => t(L['ui.localized.connect_ai.signed_out_of_chatgpt']);
   });
 const useApi = () =>
   act(async () => {
     await client.choose('api', active.signal);
-    message = 'Using your API key.';
+    message = () => t(L['ui.localized.connect_ai.using_your_api_key']);
   });
 async function pickModel(event: Event) {
   const value = (event.currentTarget as HTMLSelectElement).value;
   await act(async () => {
     await client.chooseModel?.(value || null, active.signal);
-    message = 'Model saved.';
+    message = () => t(L['ui.localized.connect_ai.model_saved']);
   });
 }
 
@@ -295,7 +326,7 @@ onMount(() => {
   {#if !compactInfo}
     <p class="smrt-app-shell__muted" role="status">{t(M['ui.connect_ai.compact_loading'])}</p>
   {:else}
-    {@const gpt = chatgptAction(compactInfo)}
+    {@const gpt = chatgptAction(compactInfo, t)}
     <ul class="smrt-app-shell__list smrt-connect-ai__tools" aria-label={t(M['ui.connect_ai.options'])}>
       {#each mainTools as tool (tool.tool)}
         {@render toolRow(tool, compactInfo)}
@@ -305,7 +336,7 @@ onMount(() => {
         <div class="smrt-connect-ai__what">
           <strong>{t(M['ui.connect_ai.chatgpt'])}</strong>
           <span class="smrt-app-shell__muted">{t(M['ui.connect_ai.chatgpt_recommended'])}</span>
-          <span class="smrt-app-shell__muted">{chatgptDescription(compactInfo)}</span>
+          <span class="smrt-app-shell__muted">{chatgptDescription(compactInfo, t)}</span>
           {#if variant === 'settings' && compactInfo.chatgpt?.signedIn && chatgptState?.models?.length}
             <label class="smrt-connect-ai__model">
               <span class="smrt-app-shell__muted">{t(M['ui.connect_ai.model'])}</span>
@@ -367,7 +398,7 @@ onMount(() => {
     </p>
   {/if}
 
-  <p class="smrt-app-shell__alert {failed ? 'smrt-app-shell__alert-error' : message ? 'smrt-app-shell__alert-ok' : ''} smrt-connect-ai__note" role={failed ? 'alert' : 'status'} hidden={!message && !failed}>{message || (failed ? t(M['ui.connect_ai.error']) : '')}</p>
+  <p class="smrt-app-shell__alert {failed ? 'smrt-app-shell__alert-error' : visibleMessage ? 'smrt-app-shell__alert-ok' : ''} smrt-connect-ai__note" role={failed ? 'alert' : 'status'} hidden={!visibleMessage && !failed}>{visibleMessage || (failed ? t(M['ui.connect_ai.error']) : '')}</p>
   <p class="smrt-app-shell__sr-only" role="status">{ready ? t(M['ui.connect_ai.ready']) : ''}</p>
 </div>
 
@@ -462,7 +493,7 @@ onMount(() => {
 {/if}
 
 {#snippet toolRow(tool: ConnectAiState['tools'][number], current: ConnectAiState)}
-  {@const action = toolAction(tool, current)}
+  {@const action = toolAction(tool, current, t)}
   <li class="smrt-connect-ai__tool">
     <div class="smrt-connect-ai__what">
       <strong>{tool.label}</strong>

@@ -362,3 +362,45 @@ index and searched core, commerce, profiles, smrt-ui, smrt-svelte and chat by
 name and purpose (displayLabel, metadata, list projections, writeThrough,
 reference sources). The new methods extend the existing display/select builders
 and snapshot setter seams; Profile's existing metadata writes remain canonical.
+
+### Opt-in display presentation provenance (#5879)
+
+Linked display declarations may carry a nonempty `fallbackKey`. This is shipped
+presentation metadata; the authoritative `fallback` and every real target name
+remain unchanged. Requested hydrated reads remember whether SQL used the fallback
+in a per-instance WeakMap. The marker uses the exact same scoped join and blank
+normalization as the label; missing target storage also marks fallback. It is
+never hydrated into a field, saved, or injected into `toJSON()`.
+
+`toPublicJSONProjection(value, options?)` (root and browser exports) returns
+`{ data, presentation?: { displayLabel: { isFallback: boolean } } }`. `data` is
+exactly `toPublicJSONValue()`; raw JSON and unprojected models have no trusted
+provenance, even if their fields imitate metadata. A real target name equal to the
+fallback has `isFallback: false`. UI translates `fallbackKey` only with explicit
+`true`; absent/malformed/unknown hints retain the literal value. The internal SQL
+alias `_smrt_display_label_is_fallback` is reserved on projected models and never
+enters domain JSON.
+
+Runtime and generated REST GET opt in with `?smrt[presentation]=displayLabel`; unknown
+or absent modes retain the legacy response. A detail read returns one projection
+envelope; a runtime list is an array of envelopes; a generated list retains its
+`{ items, count, limit, offset }` wrapper with envelope items. No domain field is
+reserved for the sidecar. `smrt[presentation]` is an explicit protocol query option; raw `presentation=x`
+retains its ordinary domain-filter meaning. The namespaced bracket form was
+previously an unsupported operator and never a valid domain filter. Explicit custom route
+serializers keep their existing output contract. Stock default loaders request
+this mode and hold presentation outside their record data.
+
+Test matrix (all reads, no new transaction/write algorithm):
+
+| Behavior / trigger | Positive | Negative / invariant | Context / executor | Runtime/dialect / level | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| Hydrated label projection | Missing/blank target reports true | Identical real name reports false; canonical JSON unchanged | Source owner / existing scoped join, one database handle | Node SQLite, DuckDB, PostgreSQL via PGlite / integration | `display-label-projection.test.ts` |
+| Projection envelope | Trusted hydrated instance includes sidecar | Raw JSON cannot forge provenance; collision-looking domain keys preserved; legacy model no metadata | Public projection / same instance | Node / integration | same |
+| REST opt in | Detail and list supply sidecar | Missing/unknown mode byte-equivalent domain body; original permissions/tenant cases pass | Anonymous global owner + existing tenant fixtures / shared SQL handle | SQLite/PGlite; focused DuckDB / integration | same |
+| Emitted REST | Explicit requested mode returns envelope | Legacy records remain identical; existing scopes/ETags pass | Generated route / authorized fixture receiver | Node / generated runtime | `sveltekit-generator.runtime.test.ts`, conditional GET suite |
+| Open declaration | Optional key retained | Empty/nonstring key and unknown options rejected | Package author / no database | Node / unit | display projection suite |
+
+No equality-based localization is permitted. Locale switching, custom title
+clearing and malformed sidecar rendering are covered by the consuming screen
+owner. Rollback/idempotency are N/A: this provenance is read-only and ephemeral.

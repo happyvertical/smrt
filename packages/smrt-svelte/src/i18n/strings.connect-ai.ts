@@ -1,6 +1,12 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.connect_ai.compact_use': 'Use {tool}',
+  'ui.connect_ai.compact_signed_in_as': 'Signed in as {account}.',
+  'ui.connect_ai.compact_finish': 'Finish signing in in your browser.',
+  'ui.connect_ai.compact_description':
+    'Use your own ChatGPT plan. A preview for open source apps.',
+  'ui.connect_ai.compact_install': 'How to install',
   'ui.connect_ai.tool_host_policy':
     'This Codex version cannot start the app tool host. Update Codex, then check again.',
   'ui.connect_ai.unusable': 'Installed, but not usable in this app.',

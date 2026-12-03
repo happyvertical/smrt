@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Input } from '@happyvertical/smrt-ui/forms';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
@@ -6,6 +11,7 @@ import type {
   WebhookDeliveryRecord,
   WebhookSubscriptionRecord,
 } from '../types.js';
+import { enumLabel, L } from './strings.js';
 
 interface Props {
   /** Safe subscription summaries for the authenticated administrator. */
@@ -45,7 +51,10 @@ async function action(callback: () => Promise<void>) {
   try {
     await callback();
   } catch {
-    error = 'The webhook operation could not be completed. Please try again.';
+    error =
+      L[
+        'webhooks.ui.the_webhook_operation_could_not_be_completed_please_try_again'
+      ];
   } finally {
     busy = false;
   }
@@ -63,49 +72,53 @@ async function submit() {
   });
 }
 </script>
+<div class="smrt-webhook-admin__root" data-smrt-component="WebhookAdmin">
 <Card>
   <section aria-labelledby={`${uid}-title`} aria-busy={busy}>
-    <h2 id={`${uid}-title`} data-smrt-part="title">Outbound webhooks</h2>
+    <h2 id={`${uid}-title`} data-smrt-part="title">{t(L["webhooks.ui.outbound_webhooks"])}</h2>
     <form onsubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <label for={`${uid}-url`}>Endpoint</label>
-      <Input id={`${uid}-url`} bind:value={url} type="url" required placeholder="https://partner.example/webhooks" disabled={busy} />
-      <label for={`${uid}-events`}>Events</label>
+      <label for={`${uid}-url`}>{t(L["webhooks.ui.endpoint"])}</label>
+      <Input id={`${uid}-url`} bind:value={url} type="url" required placeholder={t(L['webhooks.ui.endpoint_example'])} disabled={busy} />
+      <label for={`${uid}-events`}>{t(L["webhooks.ui.events"])}</label>
       <Input id={`${uid}-events`} bind:value={events} disabled={busy} />
-      <label for={`${uid}-models`}>Models</label>
+      <label for={`${uid}-models`}>{t(L["webhooks.ui.models"])}</label>
       <Input id={`${uid}-models`} bind:value={models} disabled={busy} />
-      <p>Use comma-separated names. Empty filters match all events or models.</p>
-      <label for={`${uid}-secret`}>Signing secret</label>
+      <p>{t(L["webhooks.ui.use_comma_separated_names_empty_filters_match_all_events_or_models"])}</p>
+      <label for={`${uid}-secret`}>{t(L["webhooks.ui.signing_secret"])}</label>
       <Input id={`${uid}-secret`} bind:value={secret} type="password" required minlength={32} autocomplete="new-password" interaction={false} disabled={busy} />
-      <Button type="submit" disabled={busy} loading={busy}>Add subscription</Button>
+      <Button type="submit" disabled={busy} loading={busy}>{t(L["webhooks.ui.add_subscription"])}</Button>
     </form>
-    {#if error}<Alert variant="error">{error}</Alert>{/if}
-    <h3>Subscriptions</h3>
-    <ul data-smrt-part="list" aria-label="Webhook subscriptions">
+    {#if error}<Alert variant="error">{t(error)}</Alert>{/if}
+    <h3>{t(L["webhooks.ui.subscriptions"])}</h3>
+    <ul data-smrt-part="list" aria-label={t(L["webhooks.ui.webhook_subscriptions"])}>
       {#each subscriptions as subscription (subscription.id)}
         <li><code>{subscription.url}</code>
-          <Button disabled={busy} aria-label={`${subscription.enabled ? 'Disable' : 'Enable'} ${subscription.url}`} onclick={() => action(() => onToggle(subscription.id, !subscription.enabled))}>
-            {subscription.enabled ? 'Disable' : 'Enable'}
+          <Button disabled={busy} aria-label={t(L[subscription.enabled ? "webhooks.ui.disable_endpoint" : "webhooks.ui.enable_endpoint"], { url: subscription.url })} onclick={() => action(() => onToggle(subscription.id, !subscription.enabled))}>
+            {subscription.enabled ? t(L["webhooks.ui.disable"]) : t(L["webhooks.ui.enable"])}
           </Button>
         </li>
-      {:else}<li>No subscriptions yet.</li>{/each}
+      {:else}<li>{t(L["webhooks.ui.no_subscriptions_yet"])}</li>{/each}
     </ul>
-    <h3>Delivery log</h3>
+    <h3>{t(L["webhooks.ui.delivery_log"])}</h3>
     <div class="smrt-webhook-admin__table-scroll" data-smrt-part="body">
       <table>
-        <caption>Recent webhook deliveries</caption>
-        <thead data-smrt-part="header"><tr><th scope="col">Delivery</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Response</th><th scope="col">Actions</th></tr></thead>
+        <caption>{t(L["webhooks.ui.recent_webhook_deliveries"])}</caption>
+        <thead data-smrt-part="header"><tr><th scope="col">{t(L["webhooks.ui.delivery"])}</th><th scope="col">{t(L["webhooks.ui.status"])}</th><th scope="col">{t(L["webhooks.ui.attempts"])}</th><th scope="col">{t(L["webhooks.ui.response"])}</th><th scope="col">{t(L["webhooks.ui.actions"])}</th></tr></thead>
         <tbody data-smrt-part="body">{#each deliveries as delivery (delivery.id)}
-          <tr><td>{delivery.id}</td><td>{delivery.status}</td><td>{delivery.attempts}</td><td>{delivery.responseStatus ?? '—'}</td><td>
-            {#if delivery.status === 'failed'}<Button disabled={busy} onclick={() => action(() => onReplay(delivery.id))}>Retry delivery</Button>{/if}
+          <tr><td>{delivery.id}</td><td>{enumLabel(t, delivery.status, true)}</td><td>{delivery.attempts.toLocaleString(i18n.locale)}</td><td>{delivery.responseStatus ?? '—'}</td><td>
+            {#if delivery.status === 'failed'}<Button disabled={busy} onclick={() => action(() => onReplay(delivery.id))}>{t(L["webhooks.ui.retry_delivery"])}</Button>{/if}
           </td></tr>
-        {:else}<tr><td colspan="5">No deliveries yet.</td></tr>{/each}</tbody>
+        {:else}<tr><td colspan="5">{t(L["webhooks.ui.no_deliveries_yet"])}</td></tr>{/each}</tbody>
       </table>
     </div>
   </section>
 </Card>
+</div>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-webhook-admin__root { min-inline-size: 0; }
+  section { min-inline-size: 0; }
   form {
     display: grid;
     gap: var(--smrt-spacing-2, 0.5rem);
@@ -121,6 +134,7 @@ async function submit() {
   }
   .smrt-webhook-admin__table-scroll {
     overflow-x: auto;
+    max-inline-size: 100%;
   }
   table {
     width: 100%;
@@ -132,7 +146,7 @@ async function submit() {
 
 @layer smrt.theme {
   table {
-    text-align: left;
+    text-align: start;
   }
 }
 

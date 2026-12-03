@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import type { ButtonVariant } from '@happyvertical/smrt-ui';
 import { Button } from '@happyvertical/smrt-ui';
 
@@ -26,7 +31,7 @@ interface Props {
 let {
   text,
   label,
-  copiedLabel = 'Copied',
+  copiedLabel,
   variant = 'primary',
   confirmFor = 2000,
   oncopied,
@@ -61,5 +66,5 @@ async function copy() {
 </script>
 
 <Button {variant} onclick={copy} aria-live="polite" aria-describedby={describedBy}>
-  {copied ? copiedLabel : label}
+  {copied ? (copiedLabel ?? i18n.t(M["planner.copy.copied_8d525e"])) : label}
 </Button>

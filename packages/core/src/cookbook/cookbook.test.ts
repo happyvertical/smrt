@@ -432,6 +432,56 @@ describe('cookbook v1', () => {
     expect(result.warnings).toHaveLength(5);
   });
 
+  it('retains explicit overview title provenance and null clears, rejecting malformed variables', () => {
+    const input = {
+      version: 1,
+      recipes: [],
+      policies: [],
+      overviews: {
+        'section:known': {
+          version: 1,
+          added: [
+            {
+              id: 'generated',
+              type: 'note',
+              span: 2,
+              options: { title: 'Customer records' },
+              titleKey: 'overview.records',
+              titleVariables: { name: 'Customer' },
+            },
+          ],
+          changed: {
+            generated: {
+              titleKey: null,
+              titleVariables: null,
+              options: { title: 'Customer records' },
+            },
+          },
+        },
+      },
+    };
+    const valid = validateCookbook(input);
+    expect(valid.ok).toBe(true);
+    expect(matches(input)).toBe(true);
+    if (!valid.ok) return;
+    expect(valid.cookbook.overviews).toEqual(input.overviews);
+    const bad = structuredClone(input);
+    (
+      bad.overviews['section:known'].added[0] as Record<string, unknown>
+    ).titleVariables = { name: { nested: true } };
+    expect(matches(bad)).toBe(false);
+    const result = validateCookbook(bad);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(
+        result.cookbook.overviews?.['section:known'].added,
+      ).toBeUndefined();
+      expect(
+        result.diagnostics.some((d) => d.code === 'malformed_overview_widget'),
+      ).toBe(true);
+    }
+  });
+
   it('rejects a malformed top-level overviews value', () => {
     const result = validateCookbook({
       version: 1,

@@ -9,6 +9,7 @@
 
 import { Button, StatusBadge } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import {
   type EmployeeView,
@@ -16,7 +17,8 @@ import {
   employmentStatusLabelKey,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface EmployeeListProps {
   /** Employees to show, in the host's order. */
@@ -28,6 +30,13 @@ export interface EmployeeListProps {
 }
 
 const { employees, onselect, emptyMessage }: EmployeeListProps = $props();
+function calendarDate(value: string): string {
+  return formatLocalizedDate(value, {
+    locale: i18n.locale,
+    timeZone: 'UTC',
+    options: { year: 'numeric', month: 'short', day: 'numeric' },
+  });
+}
 </script>
 
 {#if employees.length === 0}
@@ -82,13 +91,13 @@ const { employees, onselect, emptyMessage }: EmployeeListProps = $props();
               />
               {#if employee.endsOn}
                 <span class="smrt-employee-list__last-day" data-smrt-part="meta">
-                  {t(M['human_resources.employee_list.last_day'], { date: employee.endsOn })}
+                  {t(M['human_resources.employee_list.last_day'], { date: calendarDate(employee.endsOn) })}
                 </span>
               {/if}
             </td>
             <td>
               {#if employee.startedOn}
-                <time datetime={employee.startedOn}>{employee.startedOn}</time>
+                <time datetime={employee.startedOn}>{calendarDate(employee.startedOn)}</time>
               {:else}
                 <span class="smrt-employee-list__none" data-smrt-part="meta">{t(M['human_resources.employee_list.none'])}</span>
               {/if}
@@ -122,7 +131,7 @@ const { employees, onselect, emptyMessage }: EmployeeListProps = $props();
     padding: 0.5rem 0.75rem;
   }
   .smrt-employee-list__last-day {
-    margin-left: 0.5rem;
+    margin-inline-start: 0.5rem;
     white-space: nowrap;
   }
   .smrt-employee-list__empty {
@@ -136,7 +145,7 @@ const { employees, onselect, emptyMessage }: EmployeeListProps = $props();
   }
   .smrt-employee-list__table th,
   .smrt-employee-list__table td {
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-employee-list__table thead th {

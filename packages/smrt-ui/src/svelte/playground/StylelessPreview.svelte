@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Alert from '../../components/feedback/Alert.svelte';
 import Checkbox from '../../components/forms/Checkbox.svelte';
 import Input from '../../components/forms/Input.svelte';
@@ -25,11 +30,11 @@ $effect(() => {
   document.head.appendChild(style);
   return () => style.remove();
 });
-const tabs = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'activity', label: 'Activity' },
-  { id: 'settings', label: 'Settings' },
-];
+const tabs = $derived([
+  { id: 'overview', label: t(P['ui.playground.overview']) },
+  { id: 'activity', label: t(P['ui.playground.activity']) },
+  { id: 'settings', label: t(P['ui.playground.settings']) },
+]);
 </script>
 
 
@@ -37,60 +42,55 @@ const tabs = [
 <div class="smrt-styleless-preview__root" data-smrt-component="StylelessPreview">
   <header>
     <div>
-      <p class="smrt-styleless-preview__eyebrow" data-smrt-part="label">Styleless mode</p>
-      <h4>Layout kept, look removed</h4>
+      <p class="smrt-styleless-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.styleless_mode'])}</p>
+      <h4>{t(P['ui.playground.layout_kept_look_removed'])}</h4>
     </div>
     <label class="smrt-styleless-preview__toggle" data-smrt-part="label">
-      <input type="checkbox" bind:checked={styleless} />
-      Apply unstyled.css
-    </label>
+      <input type="checkbox" bind:checked={styleless} />{t(P['ui.playground.apply_unstyled_css'])}</label>
   </header>
 
-  <p class="smrt-styleless-preview__note" data-smrt-part="description">
-    With the toggle on, every component below keeps its layout and loses its
-    themed look. The page chrome is not a smrt component, so it is unaffected.
-  </p>
+  <p class="smrt-styleless-preview__note" data-smrt-part="description">{t(P['ui.playground.with_the_toggle_on_every_component_below_keeps_its_layout_and_loses_its_themed_look_the_page_chrome_'])}</p>
 
   <div class="smrt-styleless-preview__catalogue" data-smrt-part="body">
     <section>
-      <h5>Buttons and badges</h5>
+      <h5>{t(P['ui.playground.buttons_and_badges'])}</h5>
       <div class="smrt-styleless-preview__row" data-smrt-part="row">
-        <Button>Primary</Button>
-        <Button variant="secondary">Secondary</Button>
-        <Badge>Draft</Badge>
-        <Chip label="Filter" />
+        <Button>{t(P['ui.playground.primary'])}</Button>
+        <Button variant="secondary">{t(P['ui.playground.secondary'])}</Button>
+        <Badge>{t(P['ui.playground.draft'])}</Badge>
+        <Chip label={t(P['ui.playground.filter'])} />
       </div>
     </section>
 
     <section>
-      <h5>Card</h5>
+      <h5>{t(P['ui.playground.card'])}</h5>
       <Card>
-        {#snippet header()}<strong>Workspace</strong>{/snippet}
-        <p>Card body text keeps its spacing and flow.</p>
-        {#snippet footer()}<Button size="sm">Open</Button>{/snippet}
+        {#snippet header()}<strong>{t(P['ui.playground.workspace'])}</strong>{/snippet}
+        <p>{t(P['ui.playground.card_body_text_keeps_its_spacing_and_flow'])}</p>
+        {#snippet footer()}<Button size="sm">{t(P['ui.playground.open'])}</Button>{/snippet}
       </Card>
     </section>
 
     <section>
-      <h5>Alert</h5>
-      <Alert title="Information">The index refreshes in the background.</Alert>
+      <h5>{t(P['ui.playground.alert'])}</h5>
+      <Alert title={t(P['ui.playground.information'])}>{t(P['ui.playground.the_index_refreshes_in_the_background'])}</Alert>
     </section>
 
     <section>
-      <h5>Form controls</h5>
+      <h5>{t(P['ui.playground.form_controls'])}</h5>
       <div class="smrt-styleless-preview__row" data-smrt-part="row">
-        <Input name="styleless-name" placeholder="Name" />
+        <Input name="styleless-name" placeholder={t(P['ui.playground.name'])} />
         <Select name="styleless-role">
-          <option value="owner">Owner</option>
-          <option value="member">Member</option>
+          <option value="owner">{t(P['ui.playground.owner'])}</option>
+          <option value="member">{t(P['ui.playground.member'])}</option>
         </Select>
-        <Checkbox label="Send updates" />
-        <Switch label="Enable alerts" />
+        <Checkbox label={t(P['ui.playground.send_updates'])} />
+        <Switch label={t(P['ui.playground.enable_alerts'])} />
       </div>
     </section>
 
     <section>
-      <h5>Tabs</h5>
+      <h5>{t(P['ui.playground.tabs'])}</h5>
       <Tabs {tabs} {active} onchange={(id) => (active = id)} />
     </section>
   </div>

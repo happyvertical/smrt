@@ -1,4 +1,11 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+
+import { useI18n as useUIText } from '../i18n-context.js';
+import { fieldPolicyInterfaceError } from '../interface-text.js';
+
+const { t: uiText } = useUIText();
+
 import type { Snippet } from 'svelte';
 import type { FieldPolicyEditorState } from '../../types.js';
 import {
@@ -56,7 +63,7 @@ const controller: FieldPolicyGearController = {
     return editorState;
   },
   get error() {
-    return error;
+    return error ? uiText(error) : null;
   },
   get open() {
     return open;
@@ -111,8 +118,8 @@ async function reload(generation = ++loadGeneration): Promise<void> {
     error = isPermissionDenied(cause)
       ? null
       : cause instanceof Error
-        ? cause.message
-        : 'Unable to load field settings.';
+        ? fieldPolicyInterfaceError(cause.message)
+        : L['fields.field_policy_gear_provider.dynamic_1'];
     open = false;
   } finally {
     if (generation === loadGeneration) loading = false;
@@ -158,13 +165,13 @@ $effect(() => {
 
 {@render children?.()}
 {#if error && !open}
-  <p class="smrt-field-policy-gear-provider__error" role="alert" data-smrt-component="FieldPolicyGearProvider">{error}</p>
+  <p class="smrt-field-policy-gear-provider__error" role="alert" data-smrt-component="FieldPolicyGearProvider">{uiText(error)}</p>
 {/if}
 {#if open && editorState}
   <FieldPolicyEditor state={editorState} {adapter} {fields} {inputRegistry} {organizationScope} onclose={() => controller.hide()} onmutated={reload} />
 {/if}
 {#if loading}
-  <span class="smrt-field-policy-gear-provider__loading" aria-live="polite" data-smrt-component="FieldPolicyGearProvider">Loading field settings…</span>
+  <span class="smrt-field-policy-gear-provider__loading" aria-live="polite" data-smrt-component="FieldPolicyGearProvider">{uiText(L["fields.field_policy_gear_provider.copy_1"])}</span>
 {/if}
 
 <style>

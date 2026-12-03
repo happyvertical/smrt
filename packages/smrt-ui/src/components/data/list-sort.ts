@@ -1,3 +1,6 @@
+import '../../i18n/strings.foundation.js';
+import { getRegisteredDefault } from '../../i18n/registry.js';
+import { type LanguageVariables, renderTemplate } from '../../i18n/render.js';
 /**
  * List sorting — one contract for every list, client or server paginated.
  *
@@ -189,13 +192,15 @@ export function listSortActionLabel(
   columnId: string,
   label: string,
   spec?: ListSortSpec,
+  translate: (key: string, vars?: LanguageVariables) => string = (key, vars) =>
+    renderTemplate(getRegisteredDefault(key) ?? key, vars),
 ): string {
   const next = spec
     ? toggleListSort(current ?? spec.default, columnId, spec).direction
     : current?.columnId === columnId && current.direction === 'asc'
       ? 'desc'
       : 'asc';
-  return `Sort by ${label}, ${next === 'asc' ? 'ascending' : 'descending'}`;
+  return translate(`ui.sortable_header.${next}`, { label });
 }
 
 export type ListSortValue = string | number | boolean | Date | null | undefined;

@@ -27,7 +27,8 @@ let {
   removePending = false,
   density,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const removable = $derived(Boolean(onremove || removeAction));
 let target = $state<AssetAttachment | undefined>();

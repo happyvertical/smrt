@@ -41,7 +41,11 @@ import {
 } from '../guest-runtime.js';
 import { clearManifestCache } from '../manifest/manifest-loader.js';
 import { SmrtObject } from '../object.js';
-import { publicSerializerOf, toPublicJSONValue } from '../public-json.js';
+import {
+  publicSerializerOf,
+  toPublicJSONProjection,
+  toPublicJSONValue,
+} from '../public-json.js';
 import { assertQueryAccess, parseRestListWhere } from '../query-access.js';
 import { ObjectRegistry, smrt } from '../registry.js';
 import { assertCreateInput, foreignRowModel } from '../request-input.js';
@@ -49,6 +53,7 @@ import { setRuntimeExposureGate } from '../runtime-exposure.js';
 import type { SmartObjectManifest } from '../scanner/types.js';
 import { isServiceOptionInput } from '../service-options.js';
 import { snapshotObjectRegistryState } from '../test-utils.js';
+import { setDisplayLabelProjectionOrigin } from '../ui-metadata.js';
 import { applyWhereScope, WhereClauseError } from '../where-keys.js';
 import { assignUpdateInput, resolveWriteBody } from '../write-input.js';
 import { generateClientModule } from './generated-client.js';
@@ -347,6 +352,7 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export const foreignRowModel = (row, model) => Object.getPrototypeOf(row) === Object.prototype ? undefined : globalThis.__smrtGeneratedRequestHelpers.foreignRowModel(row, model);',
       'export const RequestPrincipalRefusal = globalThis.__smrtGeneratedRequestHelpers.RequestPrincipalRefusal;',
       'export const publicSerializerOf = (value) => globalThis.__smrtGeneratedRequestHelpers.publicSerializerOf(value);',
+      'export const toPublicJSONProjection = (value, options) => globalThis.__smrtGeneratedRequestHelpers.toPublicJSONProjection(value, options);',
       'export const toPublicJSONValue = (value, options) => globalThis.__smrtGeneratedRequestHelpers.toPublicJSONValue(value, options);',
       // The fixture registry declares no field policy, so a list query passes
       // the check; `request-query-fields.test.ts` executes the real rule.
@@ -437,6 +443,7 @@ describe('generated SvelteKit helper runtime', () => {
       parseRestListWhere,
       publicSerializerOf,
       resolveWriteBody,
+      toPublicJSONProjection,
       toPublicJSONValue,
     };
     (globalThis as Record<string, unknown>).__smrtGeneratedHelperCalls = [];
@@ -746,12 +753,13 @@ describe('generated SvelteKit helper runtime', () => {
   async function importGeneratedCollectionList(
     fields: SmartObjectManifest['objects'][string]['fields'] = {},
     projection = false,
+    detail = false,
   ) {
     const objectFilePath = join(projectRoot, 'src/lib/objects/Widget.ts');
     const manifest = createManifest(
       projectRoot,
       objectFilePath,
-      ['list'],
+      detail ? ['get'] : ['list'],
       false,
       fields,
     );
@@ -772,7 +780,9 @@ describe('generated SvelteKit helper runtime', () => {
     });
 
     return await bundleGeneratedRoute(
-      'src/routes/api/widgets/+server.ts',
+      detail
+        ? 'src/routes/api/widgets/[id]/+server.ts'
+        : 'src/routes/api/widgets/+server.ts',
       'generated-list-route.mjs',
     );
   }
@@ -849,6 +859,130 @@ describe('generated SvelteKit helper runtime', () => {
         }),
       ],
     ]);
+  });
+
+  it('repeatedly preserves the same authored caption registration epoch', async () => {
+    const manifest = createManifest(
+      projectRoot,
+      join(projectRoot, 'src/lib/objects/Widget.ts'),
+      ['list'],
+      false,
+      {
+        name: {
+          type: 'text',
+          labelKey: 'fixture.Widget.name.label',
+          description: 'Raw host description',
+          descriptionKey: null,
+          _meta: {
+            labelKey: 'fixture.Widget.name.label',
+            __statedOptions: ['labelKey', 'description', 'descriptionKey'],
+          },
+        },
+      },
+    );
+    const options = {
+      configFileName: 'smrt.ts',
+      configPath: 'src/lib/server',
+      enabled: true,
+      objectsDir: 'src/lib/objects',
+      routesDir: 'src/routes/api',
+    };
+    await generateSvelteKitRoutes(projectRoot, manifest, options);
+    const path = join(projectRoot, 'src/lib/server/smrt-register.ts');
+    const first = readFileSync(path, 'utf8');
+    expect(first).toContain('fixture.Widget.name.label');
+    expect(first).toContain('Raw host description');
+    expect(first).toContain('__statedOptions');
+    await generateSvelteKitRoutes(projectRoot, manifest, options);
+    expect(readFileSync(path, 'utf8')).toBe(first);
+  });
+
+  it.each([
+    false,
+    true,
+  ])('imports the projection serializer only for an opted-in model (projection=%s)', async (projection) => {
+    for (const detail of [false, true]) {
+      await importGeneratedCollectionList({}, projection, detail);
+      const source = readFileSync(
+        join(
+          projectRoot,
+          detail
+            ? 'src/routes/api/widgets/[id]/+server.ts'
+            : 'src/routes/api/widgets/+server.ts',
+        ),
+        'utf8',
+      );
+      expect(source.includes('toPublicJSONProjection, ')).toBe(projection);
+      expect(source).toContain('toPublicJSONValue');
+    }
+  });
+
+  it('emits opt-in presentation envelopes without altering legacy record data', async () => {
+    const route = await importGeneratedCollectionList({}, true);
+    const item = {
+      toPublicJSON: () => ({
+        displayLabel: 'Unknown item',
+        _smrtPresentation: 'domain value',
+      }),
+    };
+    setDisplayLabelProjectionOrigin(item, false);
+    (globalThis as Record<string, unknown>).__smrtGeneratedRouteCollection = {
+      list: async () => [item],
+      count: async () => 1,
+    };
+    const call = (mode: string) => {
+      const url = new URL(`http://fixture/api/widgets${mode}`);
+      return route.GET({
+        locals: { tenantId: 'a', user: { id: 'owner' } },
+        url,
+        request: new Request(url),
+      });
+    };
+    const plain = await (await call('')).json();
+    expect(plain.items[0]).toEqual(item.toPublicJSON());
+    const projected = await (
+      await call('?smrt[presentation]=displayLabel')
+    ).json();
+    expect(projected.items[0]).toEqual({
+      data: plain.items[0],
+      presentation: { displayLabel: { isFallback: false } },
+    });
+    setDisplayLabelProjectionOrigin(item, true);
+    expect(
+      (await (await call('?smrt[presentation]=displayLabel')).json()).items[0]
+        .presentation.displayLabel.isFallback,
+    ).toBe(true);
+  });
+
+  it('emits projected detail sidecars independently of collision-looking user fields', async () => {
+    const route = await importGeneratedCollectionList({}, true, true);
+    const item = {
+      toPublicJSON: () => ({
+        id: 'one',
+        displayLabel: 'Unknown item',
+        presentation: 'user field',
+      }),
+    };
+    setDisplayLabelProjectionOrigin(item, true);
+    (globalThis as Record<string, unknown>).__smrtGeneratedRouteCollection = {
+      get: async () => item,
+    };
+    const call = (query: string) => {
+      const url = new URL(`http://fixture/api/widgets/one${query}`);
+      return route.GET({
+        locals: { tenantId: 'a', user: { id: 'owner' } },
+        params: { id: 'one' },
+        url,
+        request: new Request(url),
+      });
+    };
+    expect(await (await call('')).json()).toEqual(item.toPublicJSON());
+    expect(
+      await (await call('?smrt[presentation]=displayLabel')).json(),
+    ).toEqual({
+      data: item.toPublicJSON(),
+      presentation: { displayLabel: { isFallback: true } },
+    });
   });
 
   it('gates emitted projected list routes before collection access and ETag evaluation', async () => {
@@ -1779,7 +1913,7 @@ describe('generated SvelteKit helper runtime', () => {
       // a mocked factory. It must construct and initialize against this DB.
       writeFileSync(
         join(projectRoot, 'node_modules/@happyvertical/smrt-core/index.js'),
-        `export const { apiPrincipalFromLocals, authorize, enforceRouteLimits, meterRequest, refusalOfStatus, stripTenantFilters, modelRoutePolicy, foreignRowModel, RequestPrincipalRefusal, ObjectRegistry, isRuntimeModelEnabled, hasRuntimeExposureGate, createGeneratedCollectionAccess, normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, canonicalReadRepresentation, computeTableVersionEtag, getTableVersion, ifNoneMatchHasConcreteMatch, ifNoneMatchSatisfied, parseRestListWhere, applyWhereScope, resolveAnonymousTenantReadScope, scopeTenantReadOptions, publicSerializerOf, toPublicJSONValue, assertQueryAccess, assertCreateTargetSurface, assertCreateInput, isTenantScopedModel, enterRequestTenantContext, getRequestTenantContext, resolveTenantEtagDiscriminator, enterRequestTenancy, tenancyReadScope, scopeActionOptions, boundTenancyCacheScoped, boundTenancyEtagDiscriminator, runInRequestTenancy, GUEST_MAX_LIST_LIMIT, guestPrincipalOf, isGuestOperationAllowed, isGuestAllowedOnRoute, guestCreateAdmission, guestReadThrottle, handleGuestCreate } = globalThis.__smrt4320Core;`,
+        `export const { apiPrincipalFromLocals, authorize, enforceRouteLimits, meterRequest, refusalOfStatus, stripTenantFilters, modelRoutePolicy, foreignRowModel, RequestPrincipalRefusal, ObjectRegistry, isRuntimeModelEnabled, hasRuntimeExposureGate, createGeneratedCollectionAccess, normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, canonicalReadRepresentation, computeTableVersionEtag, getTableVersion, ifNoneMatchHasConcreteMatch, ifNoneMatchSatisfied, parseRestListWhere, applyWhereScope, resolveAnonymousTenantReadScope, scopeTenantReadOptions, publicSerializerOf, toPublicJSONProjection, toPublicJSONValue, assertQueryAccess, assertCreateTargetSurface, assertCreateInput, isTenantScopedModel, enterRequestTenantContext, getRequestTenantContext, resolveTenantEtagDiscriminator, enterRequestTenancy, tenancyReadScope, scopeActionOptions, boundTenancyCacheScoped, boundTenancyEtagDiscriminator, runInRequestTenancy, GUEST_MAX_LIST_LIMIT, guestPrincipalOf, isGuestOperationAllowed, isGuestAllowedOnRoute, guestCreateAdmission, guestReadThrottle, handleGuestCreate } = globalThis.__smrt4320Core;`,
       );
       const objectFilePath = join(projectRoot, 'src/lib/objects/Widget.ts');
       writeFileSync(

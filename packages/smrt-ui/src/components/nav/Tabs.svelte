@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * Tabs - Tab navigation component
  * refactored for Material 3
@@ -57,9 +62,14 @@ const {
   children,
   'aria-label': ariaLabel,
   maxVisible,
-  moreLabel = 'More',
-  moreBadgeLabel = 'has updates',
+  moreLabel: providedMoreLabel,
+  moreBadgeLabel: providedMoreBadgeLabel,
 }: Props = $props();
+
+const moreLabel = $derived(providedMoreLabel ?? t('ui.tabs.more_label'));
+const moreBadgeLabel = $derived(
+  providedMoreBadgeLabel ?? t('ui.tabs.more_badge_label'),
+);
 
 /** Link tabs: every tab has an href, so the row is navigation, not a tablist. */
 const linkMode = $derived(tabs.length > 0 && tabs.every((tab) => !!tab.href));

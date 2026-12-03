@@ -1,5 +1,9 @@
 import type { CatalogModel } from '../catalog/types.ts';
 import {
+  PlannerPresentationError,
+  withPlannerErrorPresentation,
+} from '../i18n/translate.js';
+import {
   type ChildOf,
   fakeChildrenOf,
   seedMismatch,
@@ -647,9 +651,15 @@ export function createMemoryDataSource(
     // and a change to its lines is refused.
     if (isIssuedRow(parent, row)) {
       if (lineWrite) {
-        throw new MoneyValidationError(
-          'FROZEN_DOCUMENT',
-          `This ${parent.name.toLowerCase()} has been issued, so its lines can no longer change.`,
+        throw withPlannerErrorPresentation(
+          new MoneyValidationError(
+            'FROZEN_DOCUMENT',
+            `This ${parent.name.toLowerCase()} has been issued, so its lines can no longer change.`,
+          ),
+          {
+            key: 'planner.copy.this_model_has_been_issued_so_its_lines_can_no_longer_c_b0b096',
+            vars: { model: parent.name.toLowerCase() },
+          },
         );
       }
       return true;
@@ -864,7 +874,13 @@ export function createMemoryDataSource(
             if (!isRecordRef(value)) return [key, value];
             const target = written[value.ref];
             if (!target)
-              throw new Error(`Unknown record reference ${value.ref}`);
+              throw new PlannerPresentationError(
+                `Unknown record reference ${value.ref}`,
+                {
+                  key: 'planner.copy.unknown_record_reference_reference_c01374',
+                  vars: { reference: value.ref },
+                },
+              );
             return [key, value.field ? target[value.field] : target.id];
           }),
         );
@@ -878,7 +894,10 @@ export function createMemoryDataSource(
               write.id !== undefined ? r.id === write.id : matches(r, match),
             );
             if (write.id === undefined && Object.keys(match).length === 0) {
-              throw new Error('A delete needs an id or a match');
+              throw new PlannerPresentationError(
+                'A delete needs an id or a match',
+                { key: 'planner.copy.a_delete_needs_an_id_or_a_match_6913b4' },
+              );
             }
             for (const record of doomed) {
               list.splice(list.indexOf(record), 1);
@@ -890,7 +909,13 @@ export function createMemoryDataSource(
           if (write.id !== undefined) {
             index = list.findIndex((r) => r.id === write.id);
             if (index < 0) {
-              throw new Error(`No ${write.model.name} with id ${write.id}`);
+              throw new PlannerPresentationError(
+                `No ${write.model.name} with id ${write.id}`,
+                {
+                  key: 'planner.copy.no_model_with_id_id_4eaf85',
+                  vars: { model: write.model.name, id: write.id },
+                },
+              );
             }
           } else if (Object.keys(match).length > 0) {
             index = list.findIndex((r) => matches(r, match));

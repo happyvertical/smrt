@@ -1,4 +1,11 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../i18n/messages.js';
+import { localizeStoredMessage } from '../../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import { untrack } from 'svelte';
 import type { PageProps } from './$types';
 
@@ -18,22 +25,23 @@ async function save(event: SubmitEvent) {
     });
     const body = await response.json();
     message = response.ok
-      ? 'Import limit saved.'
-      : (body.error ?? 'The setting could not be saved.');
+      ? ShellM['app_shell.page.import_limit_saved']
+      : (body.error ?? ShellM['app_shell.page.the_setting_could_not_be_saved']);
   } catch {
-    message = 'The setting could not be saved. Please try again.';
+    message =
+      ShellM['app_shell.page.the_setting_could_not_be_saved_please_try_again'];
   } finally {
     busy = false;
   }
 }
 </script>
-<svelte:head><title>Import settings</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.import_settings"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellImportSettings">
-  <header class="smrt-app-shell__head" data-smrt-part="header"><h1>Import settings</h1></header>
+  <header class="smrt-app-shell__head" data-smrt-part="header"><h1>{shellT(ShellM["app_shell.page.import_settings"])}</h1></header>
   <form onsubmit={save} class="smrt-app-shell__card" data-smrt-part="panel">
-    <label>Maximum cells in a workbook <input type="number" min="1000" max="2000000" step="1" required bind:value={maxCells} /></label>
-    <p>A cell is one box in the spreadsheet. The default is 250,000. Choose a whole number from 1,000 to 2,000,000. The file size limit is 25 MB.</p>
-    <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy}>Save import limit</button>
-    {#if message}<p role="status">{message}</p>{/if}
+    <label>{shellT(ShellM["app_shell.page.maximum_cells_in_a_workbook"])} <input type="number" min="1000" max="2000000" step="1" required bind:value={maxCells} /></label>
+    <p>{shellT(ShellM["app_shell.page.a_cell_is_one_box_in_the_spreadsheet_the_default_is_250000_choose_a_whole_n"])}</p>
+    <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy}>{shellT(ShellM["app_shell.page.save_import_limit"])}</button>
+    {#if message}<p role="status">{localizeStoredMessage(message,shellT)}</p>{/if}
   </form>
 </div>

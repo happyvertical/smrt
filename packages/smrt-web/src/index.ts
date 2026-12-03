@@ -254,6 +254,12 @@ export interface SmrtWebFieldDefinition {
   default?: unknown;
   /** Developer-authored `@field({ description })` (#2046) — end-user help seed. */
   description?: string;
+  descriptionKey?: string | null;
+  label?: string;
+  labelKey?: string | null;
+  /** Presentation only; canonical enum values and control roles are unchanged. */
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
+  enumLabels?: Readonly<Record<string, string>>;
   /** Static `@field({ ui })` hints (#2046). */
   ui?: SmrtWebFieldUIHints;
 }
@@ -374,7 +380,12 @@ export interface SmrtWebCollectionDefinition<TData extends object = object> {
   /** Owning package default list fields, after the human display label. */
   listFields?: string[];
   /** One-hop display declaration; the server supplies the computed value. */
-  displayLabelProjection?: { via: string; field: string; fallback: string };
+  displayLabelProjection?: {
+    via: string;
+    field: string;
+    fallback: string;
+    fallbackKey?: string;
+  };
   /** CRUD + custom actions exposed by the api decorator config. */
   actions: string[];
   /**
@@ -409,9 +420,15 @@ export interface SmrtWebCollectionDefinition<TData extends object = object> {
  * whatever the server sent, so this package normalizes and validates payloads
  * centrally — see {@link unwrapListResult} / {@link unwrapItemResult}.
  */
+/** Explicit opt-in to request-local presentation provenance on read results. */
+export interface SmrtReadPresentationOptions {
+  presentation?: 'displayLabel';
+}
+
+/** Item IDs are caller-encoded URL path segments, as in the generated REST client. */
 export interface SmrtCrudFetchers {
   list(params?: Record<string, unknown>): Promise<unknown>;
-  get?(id: string): Promise<unknown>;
+  get?(id: string, params?: SmrtReadPresentationOptions): Promise<unknown>;
   create(data: Record<string, unknown>): Promise<unknown>;
   update?(id: string, data: Record<string, unknown>): Promise<unknown>;
   delete?(id: string): Promise<unknown>;
@@ -633,6 +650,16 @@ const SMRT_TO_REST_OPERATOR: Record<string, string> = {
  * array with commas). Called with no params (the collection runtime's argument-
  * free `list()`) it returns `''`, so the bare-URL behavior is unchanged.
  */
+function wantsDisplayLabelPresentation(params: unknown): boolean {
+  return (
+    typeof params === 'object' &&
+    params !== null &&
+    !Array.isArray(params) &&
+    Object.hasOwn(params, 'presentation') &&
+    (params as Record<string, unknown>).presentation === 'displayLabel'
+  );
+}
+
 export function buildListQuery(params?: Record<string, unknown>): string {
   if (!params) return '';
   const search = new URLSearchParams();
@@ -665,6 +692,11 @@ export function buildListQuery(params?: Record<string, unknown>): string {
       }
     }
   }
+  // This previously unsupported namespace is reserved for the explicit opt-in.
+  // An ordinary domain field named presentation remains a normal where filter.
+  search.delete('smrt[presentation]');
+  if (wantsDisplayLabelPresentation(params))
+    search.set('smrt[presentation]', 'displayLabel');
   const qs = search.toString();
   return qs ? `?${qs}` : '';
 }
@@ -697,8 +729,13 @@ export function createDefinitionFetchers(
       parse(
         await fetchFn(`${collectionUrl}${buildListQuery(params)}`, { headers }),
       ),
-    get: async (id) =>
-      parse(await fetchFn(`${collectionUrl}/${id}`, { headers })),
+    get: async (id, params) =>
+      parse(
+        await fetchFn(
+          `${collectionUrl}/${id}${wantsDisplayLabelPresentation(params) ? buildListQuery({ presentation: 'displayLabel' }) : ''}`,
+          { headers },
+        ),
+      ),
     create: async (data) =>
       parse(
         await fetchFn(collectionUrl, {

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../component-messages.js';
+
+const { t } = useI18n();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ProductData } from '../types';
 
@@ -23,7 +28,7 @@ const { product, onEdit, onDelete }: Props = $props();
   </div>
 
   {#if product.model}
-    <div class="smrt-product-card__model" data-smrt-part="meta">Model: {product.model}</div>
+    <div class="smrt-product-card__model" data-smrt-part="meta">{t(B["products.product_card.model"])} {product.model}</div>
   {/if}
 
   {#if product.description}
@@ -32,7 +37,7 @@ const { product, onEdit, onDelete }: Props = $props();
 
   <div class="smrt-product-card__meta" data-smrt-part="group">
     {#if product.category}
-      <div class="smrt-product-card__category" data-smrt-part="badge">Category: {product.category}</div>
+      <div class="smrt-product-card__category" data-smrt-part="badge">{t(B["products.product_card.category"])} {product.category}</div>
     {/if}
     
     {#if product.tags && product.tags.length > 0}
@@ -47,13 +52,13 @@ const { product, onEdit, onDelete }: Props = $props();
   <div class="smrt-product-card__actions" data-smrt-part="actions">
     {#if onEdit}
       <Button type="button" variant="secondary" size="sm" onclick={() => onEdit?.(product)}>
-        Edit
+        {t(B["products.product_card.edit"])}
       </Button>
     {/if}
 
     {#if onDelete}
       <Button type="button" variant="danger" size="sm" onclick={() => product.id && onDelete?.(product.id)}>
-        Delete
+        {t(B["products.product_card.delete"])}
       </Button>
     {/if}
   </div>

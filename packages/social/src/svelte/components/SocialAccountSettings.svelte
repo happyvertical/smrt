@@ -10,9 +10,11 @@ import {
 } from '../../publish-policy.js';
 import type { PublishMode, SocialPlatformType } from '../../social-account.js';
 import { M } from '../i18n.js';
+import { enumLabel, L } from '../strings.js';
 import type { SocialAccountSettingsItem } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   accounts = [],
@@ -51,7 +53,11 @@ let pending = $state<{
 let busyId = $state<string | null>(null);
 // Bumped to remount the controls so they re-read the account, never a local draft.
 let resetKey = $state(0);
-let policyError = $state<{ accountId: string; message: string } | null>(null);
+let policyError = $state<{
+  accountId: string;
+  message: string;
+  source: 'raw' | 'owned';
+} | null>(null);
 
 async function submitPolicy(
   account: SocialAccountSettingsItem,
@@ -66,7 +72,11 @@ async function submitPolicy(
   } catch (err) {
     policyError = {
       accountId: account.id,
-      message: err instanceof Error ? err.message : 'The change did not save.',
+      source: err instanceof Error ? 'raw' : 'owned',
+      message:
+        err instanceof Error
+          ? err.message
+          : L['social.ui.the_change_did_not_save'],
     };
   } finally {
     resetKey += 1;
@@ -97,7 +107,9 @@ async function requestPolicy(
     }
     policyError = {
       accountId: account.id,
-      message: err instanceof Error ? err.message : 'Invalid change.',
+      source: err instanceof Error ? 'raw' : 'owned',
+      message:
+        err instanceof Error ? err.message : L['social.ui.invalid_change'],
     };
     resetKey += 1;
     return;
@@ -108,21 +120,23 @@ async function requestPolicy(
 }
 
 function modeLabel(mode: PublishMode): string {
-  return mode.replaceAll('_', ' ');
+  return enumLabel(t, mode);
 }
 
-const platforms: Array<{ platform: SocialPlatformType; label: string }> = [
+const platforms = $derived<
+  Array<{ platform: SocialPlatformType; label: string }>
+>([
   { platform: 'youtube', label: 'YouTube' },
-  { platform: 'facebook', label: 'Facebook Page' },
+  { platform: 'facebook', label: t(L['social.ui.facebook_page']) },
   { platform: 'threads', label: 'Threads' },
-  { platform: 'x', label: 'X' },
+  { platform: 'x', label: t(L['social.ui.x']) },
   { platform: 'bluesky', label: 'Bluesky' },
-];
+]);
 
 function statusLabel(account: SocialAccountSettingsItem): string {
-  if (!account.isActive) return 'inactive';
-  if (account.needsAttention) return 'needs attention';
-  return account.status.replaceAll('_', ' ');
+  if (!account.isActive) return enumLabel(t, 'inactive');
+  if (account.needsAttention) return enumLabel(t, 'needs_attention');
+  return enumLabel(t, account.status);
 }
 </script>
 
@@ -130,10 +144,10 @@ function statusLabel(account: SocialAccountSettingsItem): string {
   <header class="smrt-social-account-settings__toolbar" data-smrt-part="header">
     <div>
       <h2>{t(M['social.account_settings.heading'])}</h2>
-      <p>{accounts.length === 1 ? t(M['social.account_settings.configured_one'], { count: accounts.length }) : t(M['social.account_settings.configured_other'], { count: accounts.length })}</p>
+      <p>{accounts.length === 1 ? t(M['social.account_settings.configured_one'], { count: accounts.length.toLocaleString(i18n.locale) }) : t(M['social.account_settings.configured_other'], { count: accounts.length.toLocaleString(i18n.locale) })}</p>
     </div>
     {#if onRefresh}
-      <Button variant="secondary" onclick={() => onRefresh?.()} disabled={loading}>Refresh</Button>
+      <Button variant="secondary" onclick={() => onRefresh?.()} disabled={loading}>{t(L["social.ui.refresh"])}</Button>
     {/if}
   </header>
 
@@ -167,12 +181,12 @@ function statusLabel(account: SocialAccountSettingsItem): string {
             {/if}
             {#if account.publishMode}
               <p>
-                Mode: {account.publishMode.replaceAll('_', ' ')}
-                {account.publishMode === 'public' && !account.publicPublishingAllowed ? ' (blocked)' : ''}
+                {t(L["social.ui.mode"])} {modeLabel(account.publishMode)}
+                {account.publishMode === 'public' && !account.publicPublishingAllowed ? t(L["social.ui.blocked"]) : ''}
               </p>
             {/if}
             {#if account.missingPermissions?.length}
-              <p class="smrt-social-account-settings__warning" data-smrt-part="description">Missing: {account.missingPermissions.join(', ')}</p>
+              <p class="smrt-social-account-settings__warning" data-smrt-part="description">{t(L["social.ui.missing"])} {account.missingPermissions.join(', ')}</p>
             {/if}
             {#if !readonly && onChangePublishPolicy && account.isActive}
               <div class="smrt-social-account-settings__policy" role="group" aria-label={t(M['social.account_settings.policy_aria'], { name: account.name })}>
@@ -227,7 +241,7 @@ function statusLabel(account: SocialAccountSettingsItem): string {
                   </div>
                 {/if}
                 {#if policyError?.accountId === account.id}
-                  <p class="smrt-social-account-settings__warning" role="alert">{policyError.message}</p>
+                  <p class="smrt-social-account-settings__warning" role="alert">{policyError.source === 'raw' ? policyError.message : t(policyError.message)}</p>
                 {/if}
               </div>
             {/if}
@@ -236,13 +250,13 @@ function statusLabel(account: SocialAccountSettingsItem): string {
           <div class="smrt-social-account-settings__actions" data-smrt-part="actions">
             <span class:smrt-social-account-settings__attention={account.needsAttention} class="smrt-social-account-settings__status" data-smrt-part="badge">{statusLabel(account)}</span>
             {#if account.platformUrl}
-              <Button variant="secondary" href={account.platformUrl} target="_blank" rel="noreferrer">Open</Button>
+              <Button variant="secondary" href={account.platformUrl} target="_blank" rel="noreferrer">{t(L["social.ui.open"])}</Button>
             {/if}
             {#if onTest}
-              <Button variant="secondary" onclick={() => onTest?.(account)}>Test</Button>
+              <Button variant="secondary" onclick={() => onTest?.(account)}>{t(L["social.ui.test"])}</Button>
             {/if}
             {#if !readonly && onDeactivate && account.isActive}
-              <Button variant="danger" onclick={() => onDeactivate?.(account)}>Deactivate</Button>
+              <Button variant="danger" onclick={() => onDeactivate?.(account)}>{t(L["social.ui.deactivate"])}</Button>
             {/if}
           </div>
         </article>

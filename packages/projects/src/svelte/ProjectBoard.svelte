@@ -9,6 +9,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { ProjectItem, ProjectStatus } from '../types.js';
 import { M } from './i18n.js';
 import type { ProjectBoardMoveIntent } from './project-board-types.js';
+import { enumLabel, L } from './strings.js';
 
 interface ProjectBoardColumn extends BoardColumn {
   status?: string;
@@ -53,7 +54,8 @@ export type Props = ProjectBoardBaseProps &
 let { projectId, statuses, items, onmove, onrefresh, onselect, label }: Props =
   $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const unmatchedColumnId = '__smrt_projects_unmatched__';
 const statusByName = $derived(
   new Map(statuses.map((status) => [status.name, status])),
@@ -91,7 +93,8 @@ const cards = $derived<ProjectBoardCard[]>(
 );
 
 async function refresh(): Promise<void> {
-  if (!onrefresh) throw new Error('Project board refresh is required.');
+  if (!onrefresh)
+    throw new Error(t(L['projects.ui.project_board_refresh_is_required']));
   await onrefresh();
 }
 
@@ -100,7 +103,7 @@ async function move(
 ): Promise<void> {
   const target = columns.find((column) => column.id === intent.target.columnId);
   if (!target?.status || target.disabled || !onmove || !onrefresh) {
-    throw new Error('Project board move failed.');
+    throw new Error(t(L['projects.ui.project_board_move_failed']));
   }
 
   try {
@@ -120,7 +123,7 @@ async function move(
       // browser; it may contain provider details.
     }
     // Board owns the single live-region announcement and focus restoration.
-    throw new Error('Project board move failed.');
+    throw new Error(t(L['projects.ui.project_board_move_failed']));
   }
 }
 
@@ -143,7 +146,7 @@ function cardLabel(card: ProjectBoardCard): string {
   {#snippet card({ card })}
     <!-- raw-primitive-allow: each board card is a semantic project selection control -->
     <strong>{card.item.title ?? card.item.id}</strong>
-    <small>{card.item.type}</small>
+    <small>{enumLabel(t, card.item.type, true)}</small>
     {#if card.item.assignees?.length}
       <small>{card.item.assignees.join(', ')}</small>
     {/if}

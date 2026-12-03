@@ -135,6 +135,26 @@ function assignFieldPolicy(
   }
 }
 
+const FIELD_PRESENTATION_ATTRIBUTES = [
+  'label',
+  'labelKey',
+  'descriptionKey',
+  'enumLabels',
+  'enumLabelKeys',
+] as const;
+
+/** Retain explicit presentation metadata, including null clears, on both registration paths. */
+function assignFieldPresentation(
+  target: Record<string, unknown>,
+  field: ManifestFieldInput,
+): void {
+  for (const key of FIELD_PRESENTATION_ATTRIBUTES) {
+    const top = Reflect.get(field, key);
+    const value = top !== undefined ? top : field._meta?.[key];
+    if (value !== undefined) target[key] = value;
+  }
+}
+
 /**
  * @param _generatedModel - Kept for existing callers. It once limited the
  *   policy attributes to models with a generated field; they are always
@@ -174,6 +194,7 @@ export function createFieldFromManifest(
   const generated = generatedExpression(fieldDef);
   if (generated !== undefined) metaRecord.generated = generated;
   assignFieldPolicy(metaRecord, fieldDef);
+  assignFieldPresentation(metaRecord, fieldDef);
 
   // Preserve top-level `related` for relationship-graph lookups
   // (foreignKey / crossPackageRef / oneToMany / manyToMany all rely on it).
@@ -237,13 +258,19 @@ export function mergeManifestField(
   const generated = generatedExpression(fieldDef);
   if (generated !== undefined) nextMetaRecord.generated = generated;
   assignFieldPolicy(nextMetaRecord, fieldDef);
-  return {
+  assignFieldPresentation(nextMetaRecord, fieldDef);
+  const merged = {
     ...existingField,
     ...(generated !== undefined ? { generated } : {}),
     type:
       !hasTenancyMarker && fieldDef.type ? fieldDef.type : existingField.type,
     _meta: nextMeta,
   };
+  for (const key of FIELD_PRESENTATION_ATTRIBUTES) {
+    if (Object.hasOwn(existingField, key) && Object.hasOwn(nextMetaRecord, key))
+      Reflect.set(merged, key, nextMetaRecord[key]);
+  }
+  return merged;
 }
 
 export function manifestFieldDiffers(

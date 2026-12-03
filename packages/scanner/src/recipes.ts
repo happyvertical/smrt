@@ -101,15 +101,38 @@ const RECIPE_ID_MAX_LENGTH = 128;
 const FIELD_OPTION_KEYS = new Set([
   'default',
   'label',
+  'labelKey',
   'help',
+  'helpKey',
   'order',
   'visibility',
   'locked',
   'required',
 ]);
-const NAV_EXTRA_KEYS = ['icon', 'description', 'key', 'noun'] as const;
-const GROUP_KEYS = new Set(['id', 'label', 'summary']);
-const SECTION_KEYS = new Set(['id', 'label', 'icon', 'description']);
+const NAV_EXTRA_KEYS = [
+  'icon',
+  'description',
+  'key',
+  'noun',
+  'labelKey',
+  'descriptionKey',
+  'nounKey',
+] as const;
+const GROUP_KEYS = new Set([
+  'id',
+  'label',
+  'summary',
+  'labelKey',
+  'summaryKey',
+]);
+const SECTION_KEYS = new Set([
+  'id',
+  'label',
+  'icon',
+  'description',
+  'labelKey',
+  'descriptionKey',
+]);
 /** Ids of groups, sections and nav keys: lowercase, digits, `-`, `_`. */
 const SLUG_PATTERN = /^[a-z][a-z0-9_-]*$/;
 const ICON_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
@@ -137,11 +160,16 @@ export interface RawRecipe {
   line?: number;
   id: string | null;
   label: string | null;
+  labelKey?: string;
   summary: string | null;
+  summaryKey?: string;
   synonyms: string[];
   models: RawRecipeModelRef[];
   nav: Array<{
     label: string;
+    labelKey?: string;
+    descriptionKey?: string;
+    nounKey?: string;
     model: RawRecipeModelRef;
     line?: number;
     icon?: string;
@@ -580,6 +608,15 @@ export function extractRecipes(input: {
           case 'label':
             recipe.label = stringValue(value, 'static label');
             break;
+          case 'labelKey':
+          case 'summaryKey':
+            recipe[name] = stringValue(value, `static ${name}`);
+            if (!recipe[name]?.trim())
+              throw new RecipeReadError(
+                `static ${name} must not be empty`,
+                value,
+              );
+            break;
           case 'summary':
             recipe.summary = stringValue(value, 'static summary');
             break;
@@ -953,7 +990,7 @@ function readModelOptions(
               `${at} is not a field option; use default, label, help, order, visibility, locked, or required`,
             );
           } else if (
-            (hint === 'label' || hint === 'help') &&
+            ['label', 'help', 'labelKey', 'helpKey'].includes(hint) &&
             typeof hintValue !== 'string'
           ) {
             fail(`${at} must be a string`);
@@ -1226,7 +1263,7 @@ function readSurfaces(
       widget: [...RECIPE_WIDGET_KEYS],
     };
     for (const key of Object.keys(entry)) {
-      if (!allowed[kind].includes(key)) {
+      if (!allowed[kind].includes(key) && key !== 'labelKey') {
         report(`${at} (${kind}) does not accept \`${key}\``, line);
         ok = false;
       }
@@ -1253,6 +1290,13 @@ function readSurfaces(
     }
     let identity = `${kind}:${ref}`;
     const surface: Record<string, unknown> = { kind };
+    if (entry.labelKey !== undefined)
+      surface.labelKey = readNonEmpty(
+        entry.labelKey,
+        `${at}.labelKey`,
+        fail,
+        line,
+      );
     if (kind === 'shell-widget') {
       const slot = entry.slot;
       if (
@@ -1335,7 +1379,7 @@ function readSurfaces(
       const keyOrder: readonly string[] =
         kind === 'widget'
           ? RECIPE_WIDGET_KEYS
-          : ['slot', 'path', 'export', 'label', 'icon'];
+          : ['slot', 'path', 'export', 'label', 'labelKey', 'icon'];
       for (const key of keyOrder) {
         if (surface[key] !== undefined) ordered[key] = surface[key];
       }
@@ -1657,7 +1701,13 @@ export function resolveRecipes(
           entry.line,
         );
       }
-      for (const text of ['description', 'noun'] as const) {
+      for (const text of [
+        'description',
+        'noun',
+        'labelKey',
+        'descriptionKey',
+        'nounKey',
+      ] as const) {
         if (entry[text] !== undefined && entry[text]?.trim() === '') {
           report(
             `nav entry \`${entry.label}\`: ${text} must not be empty`,
@@ -1674,6 +1724,11 @@ export function resolveRecipes(
       nav.push({
         label: entry.label,
         model: model.className,
+        ...(entry.labelKey !== undefined ? { labelKey: entry.labelKey } : {}),
+        ...(entry.descriptionKey !== undefined
+          ? { descriptionKey: entry.descriptionKey }
+          : {}),
+        ...(entry.nounKey !== undefined ? { nounKey: entry.nounKey } : {}),
         ...(entry.icon !== undefined ? { icon: entry.icon } : {}),
         ...(entry.description !== undefined
           ? { description: entry.description }
@@ -1763,6 +1818,8 @@ export function resolveRecipes(
       className: raw.className,
       label: raw.label,
       summary: raw.summary,
+      ...(raw.labelKey ? { labelKey: raw.labelKey } : {}),
+      ...(raw.summaryKey ? { summaryKey: raw.summaryKey } : {}),
       synonyms: raw.synonyms,
       models: models.map((model) => model.className),
       nav,

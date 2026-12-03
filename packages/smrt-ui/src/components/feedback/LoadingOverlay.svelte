@@ -1,4 +1,8 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
 /**
  * Loading Overlay Component
  *
@@ -28,7 +32,7 @@ export interface Props {
 
 let {
   show = false,
-  message = 'Loading...',
+  message: providedMessage,
   progress = 0,
   items = [],
   error = null,
@@ -36,6 +40,8 @@ let {
   class: className = '',
   ondismiss,
 }: Props = $props();
+
+const message = $derived(providedMessage ?? t('ui.loading_overlay.message'));
 
 let dismissed = $state(false);
 
@@ -124,7 +130,7 @@ function handleKeydown(e: KeyboardEvent) {
 
 			{#if dismissible}
 				<button type="button" class="smrt-loading-overlay__dismiss" data-smrt-part="close" onclick={handleDismiss}>
-					Continue
+					{t('ui.loading_overlay.continue')}
 				</button>
 			{/if}
 		</div>

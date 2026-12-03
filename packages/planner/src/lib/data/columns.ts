@@ -1,11 +1,14 @@
 import type { CatalogModel } from '../catalog/types.ts';
 import { isRelation } from '../fields/renderer.ts';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { ViewField } from '../recipes/policy.ts';
 import { recordName } from './display.ts';
 import { labelKey } from './format.ts';
 
 /** A list column: a field, or a value worked out from the row (Amount due). */
 export interface ListColumn extends ViewField {
+  /** Explicit authored default; user policy labels do not acquire this key. */
+  labelKey?: string | null;
   /** A datetime that shows its time of day, not only the date (a class start). */
   showTime?: boolean;
   derive?: (row: Readonly<Record<string, unknown>>) => unknown;
@@ -69,6 +72,7 @@ export function listColumns(
       ...total,
       name: 'amountDue',
       label: 'Amount due',
+      labelKey: 'planner.copy.amount_due_666814',
       required: false,
       derive: (row) => num(row.totalAmount) - num(row.amountPaid),
     };
@@ -156,6 +160,7 @@ export function missingRequired(
   fields: readonly ViewField[],
   values: Readonly<Record<string, unknown>>,
   skip: ReadonlySet<string> = new Set(),
+  t: PlannerTranslate = english,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const field of fields) {
@@ -163,7 +168,9 @@ export function missingRequired(
       continue;
     }
     if (isEmpty(values[field.name]))
-      errors[field.name] = `${field.label} is required.`;
+      errors[field.name] = t('planner.copy.label_is_required_760bcf', {
+        label: field.label,
+      });
   }
   return errors;
 }
@@ -175,12 +182,21 @@ export function missingRequired(
 export function errorSummary(
   fields: readonly { name: string; label: string }[],
   errors: Readonly<Record<string, string>>,
+  t: PlannerTranslate = english,
+  locale?: string,
 ): string {
   const labels = fields.filter((f) => errors[f.name]).map((f) => f.label);
   if (labels.length === 0) return '';
-  return `Cannot save yet: ${labels.join(', ')} ${
-    labels.length === 1 ? 'is' : 'are'
-  } required.`;
+  return t(
+    labels.length === 1
+      ? 'planner.copy.cannot_save_yet_fields_is_required_5ae9d6'
+      : 'planner.copy.cannot_save_yet_fields_are_required_411522',
+    {
+      fields: locale
+        ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(labels)
+        : labels.join(', '),
+    },
+  );
 }
 
 /**
@@ -193,6 +209,7 @@ export function recordTitle(
   fields: readonly ViewField[],
   row: Readonly<Record<string, unknown>>,
   labels: ReadonlyMap<string, string>,
+  locale?: string,
 ): string {
   return (
     recordName(
@@ -201,6 +218,7 @@ export function recordTitle(
       (field, id) =>
         field.related ? labels.get(labelKey(field.related, id)) : undefined,
       fields,
+      locale,
     ) ?? ''
   );
 }
@@ -212,4 +230,14 @@ export interface ChildTable {
   /** The child's field holding the parent record's id. */
   fk: string;
   title: string;
+  noun?: string;
+}
+
+export function columnLabel(
+  column: ListColumn,
+  t: PlannerTranslate = english,
+): string {
+  if (!column.labelKey) return column.label;
+  const translated = t(column.labelKey);
+  return translated === column.labelKey ? column.label : translated;
 }

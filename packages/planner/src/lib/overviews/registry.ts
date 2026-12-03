@@ -50,6 +50,11 @@ import { EPOCH, isMoneyField } from '../data/fakes.ts';
 import { humanize, labelKey } from '../data/format.ts';
 import { recordLabel, relationLabels } from '../data/labels.ts';
 import type { DataSource, ModelRecord } from '../data/source.ts';
+import {
+  type PlannerFieldTranslator,
+  presentFieldLabel,
+  presentViewField,
+} from '../i18n/fields.js';
 import { filteredListPath, modelPath, recordPath } from '../planner/routes.ts';
 import { recipes } from '../recipes/index.ts';
 import { isPlumbing } from '../recipes/plumbing.ts';
@@ -66,6 +71,8 @@ import type { SectionEntry } from '../sections/entries.ts';
 
 /** The capabilities a section page hands its widgets' loaders. */
 export interface PlannerWidgetContext {
+  locale?: string;
+  presentation?: PlannerFieldTranslator;
   /** The in-browser sample data. */
   source: DataSource;
   /** The shell's resolved sections (renames and hides applied). */
@@ -270,8 +277,9 @@ function recordColumns(
   roles: ScreenFieldRoles,
   option: unknown,
   parentField: string | undefined,
+  presentation?: PlannerFieldTranslator,
 ): RecordListColumn[] {
-  const definition = screenDefinition(model);
+  const definition = screenDefinition(model, presentation);
   const exclude = parentField ? [parentField] : [];
   const explicit = parseColumnsOption(option);
   const defaults = explicit.length
@@ -283,6 +291,11 @@ function recordColumns(
             (field) =>
               !exclude.includes(field.name) &&
               !isDiscriminatorField(model, field),
+          )
+          .map((field) =>
+            presentation
+              ? presentViewField(field, model.id, presentation)
+              : field,
           ),
       )
         // The widget cells carry catalog fields, not model-list calculations.
@@ -307,9 +320,11 @@ function recordColumns(
       key,
       label:
         label ??
-        (REF_TYPES.has(field.type)
-          ? humanize(key.replace(/Id$/, ''))
-          : humanize(key)),
+        (presentation
+          ? presentFieldLabel(field, model.id, presentation)
+          : REF_TYPES.has(field.type)
+            ? humanize(key.replace(/Id$/, ''))
+            : humanize(key)),
       ...(role ? { role } : {}),
     };
   });
@@ -387,13 +402,19 @@ async function loadRecords(
     }
   }
   const roles = deriveFieldRoles(screenDefinition(model));
-  const columns = recordColumns(model, roles, options.columns, parent?.field);
+  const columns = recordColumns(
+    model,
+    roles,
+    options.columns,
+    parent?.field,
+    (ctx as WidgetLoadContext & Partial<PlannerWidgetContext>).presentation,
+  );
   const limit = numeric(options.limit) ? options.limit : 5;
   const shown = rows.slice(0, limit);
   const refFields = model.fields.filter(
     (f) => REF_TYPES.has(f.type) && columns.some((c) => c.key === f.name),
   );
-  const labels = await relationLabels(source, refFields, shown);
+  const labels = await relationLabels(source, refFields, shown, ctx.locale);
   const cellsOf = (row: ModelRecord): Record<string, unknown> =>
     Object.fromEntries(
       columns.map((column) => {
@@ -414,7 +435,14 @@ async function loadRecords(
       shown.map(async (row) => ({
         id: String(row.id),
         // On a record's page the parent is the page: leave its name out.
-        title: await recordLabel(source, model, row, 0, parent?.field),
+        title: await recordLabel(
+          source,
+          model,
+          row,
+          0,
+          parent?.field,
+          ctx.locale,
+        ),
         ...(linked
           ? {
               href: href(

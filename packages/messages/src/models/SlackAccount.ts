@@ -16,12 +16,19 @@ import { Account } from './Account';
   cli: { include: ['list', 'get'] },
 })
 export class SlackAccount extends Account {
-  @field({ description: 'The identifier of the connected workspace.' })
+  @field({
+    description: 'The identifier of the connected workspace.',
+    descriptionKey: 'messages.fields.SlackAccount.workspaceId.description',
+  })
   workspaceId = '';
-  @field({ description: 'The name of the connected workspace.' })
+  @field({
+    description: 'The name of the connected workspace.',
+    descriptionKey: 'messages.fields.SlackAccount.workspaceName.description',
+  })
   workspaceName = '';
   @field({
     description: 'The bot user your application posts as in this workspace.',
+    descriptionKey: 'messages.fields.SlackAccount.botUserId.description',
   })
   botUserId = '';
 

@@ -41,6 +41,10 @@ import {
   findInferenceConfigIssues,
 } from '../config.js';
 import { getFusion, listFusions } from '../fusion.js';
+import {
+  inferenceMessage,
+  withInferencePresentation,
+} from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
 import {
   InferenceOverrideCollection,
@@ -72,10 +76,10 @@ import {
   type InferenceTenantTargetPolicy,
 } from './override-service.js';
 import {
+  bindingValueError,
   DEFAULT_TIER_BINDING,
   describeInferenceTarget,
   INFERENCE_BINDING_NAME_PATTERN,
-  InferenceBindingValueError,
   type InferenceTranscriptSettingsValue,
   normalizeFusionDefinition,
   stripKeyMembers,
@@ -294,12 +298,34 @@ export class InferenceBindingInUseError extends Error {
     /** How many tenant rows name it (never which tenants). */
     readonly tenantReferences: number,
   ) {
-    const parts = [...referrers];
+    const rawReferrers = [...referrers];
+    const parts = [...rawReferrers];
     if (tenantReferences > 0) {
       parts.push(`${tenantReferences} tenant binding(s)`);
     }
     super(`${binding} is still referenced by ${parts.join(', ')}`);
     this.name = 'InferenceBindingInUseError';
+    withInferencePresentation(this, 'message', (t) =>
+      inferenceMessage(
+        'inference.presentation.in_use',
+        {
+          binding,
+          references: [
+            ...rawReferrers,
+            ...(tenantReferences > 0
+              ? [
+                  inferenceMessage(
+                    'inference.presentation.tenant_references',
+                    { count: tenantReferences },
+                    t,
+                  ),
+                ]
+              : []),
+          ].join(', '),
+        },
+        t,
+      ),
+    );
   }
 }
 
@@ -707,10 +733,7 @@ export class InferenceSettingsService {
     target: InferenceTarget | null;
   }): Promise<void> {
     if (!INFERENCE_TIERS.includes(request.tier)) {
-      throw new InferenceBindingValueError(
-        `tier:${String(request.tier)}`,
-        'unknown tier',
-      );
+      throw bindingValueError(`tier:${String(request.tier)}`, 33);
     }
     const binding = tierBinding(request.tier);
     if (request.target !== null) {
@@ -755,7 +778,7 @@ export class InferenceSettingsService {
   }): Promise<void> {
     const binding = `alias:${request.name}`;
     if (!INFERENCE_BINDING_NAME_PATTERN.test(String(request.name))) {
-      throw new InferenceBindingValueError(binding, 'invalid alias name');
+      throw bindingValueError(binding, 7);
     }
     if (request.alias !== null) {
       await this.assertConfigStaysValid('app', APP_INFERENCE_SCOPE_ID, {
@@ -784,7 +807,7 @@ export class InferenceSettingsService {
   }): Promise<void> {
     const binding = `fusion:${request.name}`;
     if (!INFERENCE_BINDING_NAME_PATTERN.test(String(request.name))) {
-      throw new InferenceBindingValueError(binding, 'invalid fusion name');
+      throw bindingValueError(binding, 5);
     }
     if (request.definition !== null) {
       // Credential members are refused first (never echoed as config
@@ -922,12 +945,15 @@ export class InferenceSettingsService {
       } catch {
         // keep the generic wording
       }
-      return {
-        reachable: false,
-        durationMs: 0,
-        keySent: false,
-        detail: `the stored key is bound to ${options.key.origin} and is never sent to ${where}; save a key for this endpoint`,
-      };
+      return withInferencePresentation(
+        {
+          reachable: false,
+          durationMs: 0,
+          keySent: false,
+          detail: `the stored key is bound to ${options.key.origin} and is never sent to ${where}; save a key for this endpoint`,
+        },
+        'detail',
+      );
     }
     // The probe refuses a key without its own baseUrl (#4752's pair rule), so
     // a key bound to a provider's default origin travels with that endpoint
@@ -946,11 +972,14 @@ export class InferenceSettingsService {
       fetch: options.fetch,
       timeoutMs: options.timeoutMs,
     });
-    return {
-      ...result,
-      detail: redactInferenceSecret(result.detail, apiKey),
-      keySent: !!apiKey,
-    };
+    return withInferencePresentation(
+      {
+        ...result,
+        detail: redactInferenceSecret(result.detail, apiKey),
+        keySent: !!apiKey,
+      },
+      'detail',
+    );
   }
 
   /**
@@ -969,10 +998,7 @@ export class InferenceSettingsService {
     } = {},
   ): Promise<InferenceConnectionResult> {
     if (findKeyLike(candidate)) {
-      throw new InferenceBindingValueError(
-        'candidate',
-        'a tested candidate never carries a literal key',
-      );
+      throw bindingValueError('candidate', 34);
     }
     // A key variable is read only for a candidate an authorized writer
     // already configured (config or an app row). An arbitrary candidate
@@ -983,7 +1009,7 @@ export class InferenceSettingsService {
       ...options,
       env: configured ? (options.env ?? process.env) : {},
     });
-    return { ...result, keySent: false };
+    return withInferencePresentation({ ...result, keySent: false }, 'detail');
   }
 
   private async isConfiguredCandidate(

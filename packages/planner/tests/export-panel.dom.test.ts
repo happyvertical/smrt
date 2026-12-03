@@ -1,3 +1,4 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 /**
  * The Export tab mounted in a DOM: the summary, prompt and download cards all
  * visible by default, Import and Reset collapsed apart from them, and the Copy
@@ -12,8 +13,10 @@ import {
   cookbookStore,
 } from '../src/lib/cookbook/store.svelte.ts';
 import { DATA_SOURCE_KEY } from '../src/lib/data/context.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import { kitchenState } from '../src/lib/kitchen/state.svelte.ts';
 import { getLibraryCookbook } from '../src/lib/library/index.ts';
+import Fixture from './localization-export.fixture.svelte';
 
 const bakery = getLibraryCookbook('bakery');
 if (!bakery) throw new Error('the bakery cookbook is missing');
@@ -312,5 +315,160 @@ describe('the export panel', () => {
       target.querySelector('[data-export-section="prompt"] [role="status"]')
         ?.textContent,
     ).toContain('Ctrl+C');
+  });
+  it('resolves both owned clipboard notices while switching locale and keeps exact raw exports', async () => {
+    vi.useFakeTimers();
+    cookbookStore.apply({ ...bakery.document, name: 'Mi café {name}' });
+    const canonical = JSON.stringify(cookbookStore.snapshot());
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    const write = vi.fn(async (_text: string) => {});
+    app = mount(Fixture, { target, context, props: { store, write } });
+    flushSync();
+    for (const section of ['prompt', 'file']) {
+      const root = target.querySelector(`[data-export-section="${section}"]`)!;
+      const button = [...root.querySelectorAll('button')].find(
+        (b) =>
+          b.textContent?.trim() ===
+          (section === 'prompt' ? 'Copy prompt' : 'Copy command'),
+      )!;
+      const payload =
+        section === 'prompt'
+          ? buildAgentPrompt(cookbookStore.snapshot()).text
+          : root.querySelector('[data-export-command]')!.textContent;
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+      flushSync();
+      expect(write.mock.calls.at(-1)?.[0]).toBe(payload);
+      for (const locale of ['en', 'es', 'en']) {
+        store.snapshot = resolvePlannerSnapshot(locale);
+        flushSync();
+        expect(button.textContent?.trim()).toBe(
+          store.t('planner.copy.copied_8d525e'),
+        );
+        expect(root.querySelector('[role="status"]')?.textContent).toBe(
+          store.t(
+            section === 'prompt'
+              ? 'planner.copy.prompt_copied_76091b'
+              : 'planner.copy.command_copied_35e1ed',
+          ),
+        );
+        expect(JSON.stringify(cookbookStore.snapshot())).toBe(canonical);
+      }
+      await vi.advanceTimersByTimeAsync(2100);
+      flushSync();
+      expect(button.textContent?.trim()).toBe(
+        section === 'prompt' ? 'Copy prompt' : 'Copy command',
+      );
+    }
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an opaque host error literal even when it equals an owned message key', async () => {
+    const literal = 'planner.copy.prompt_copied_76091b';
+    const store = createI18nContext(resolvePlannerSnapshot('es'));
+    app = mount(Fixture, {
+      target,
+      context,
+      props: {
+        store,
+        exportAction: {
+          label: 'Host {name}',
+          run: () => {
+            throw new Error(literal);
+          },
+        },
+      },
+    });
+    await settle();
+    const button = [...target.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Host {name}',
+    )!;
+    button.click();
+    await settle();
+    expect(target.textContent).toContain(literal);
+    expect(button.textContent?.trim()).toBe('Host {name}');
+  });
+
+  it('localizes only locally owned Kitchen failures while retaining canonical public errors', async () => {
+    kitchenState.configure({ endpoint: '/api/kitchen/cookbook' }, 'tok');
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    app = mount(Fixture, { target, context, props: { store } });
+    await settle();
+    await kitchenState.send(
+      cookbookStore.snapshot(),
+      async () => new Response('broken', { status: 500 }),
+    );
+    await settle();
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      expect(target.textContent).toContain(
+        store.t('planner.copy.the_kitchen_answered_status_1db74a', {
+          status: 500,
+        }),
+      );
+      expect(kitchenState.outcome).toEqual({
+        ok: false,
+        errors: ['The kitchen answered 500.'],
+      });
+      expect(kitchenState.status).toBe('failed');
+    }
+    store.snapshot = resolvePlannerSnapshot('es');
+    await kitchenState.send(
+      cookbookStore.snapshot(),
+      async () =>
+        new Response(
+          JSON.stringify({ errors: ['The kitchen answered 500.'] }),
+          { status: 500 },
+        ),
+    );
+    await settle();
+    expect(kitchenState.errorPresentation).toBeUndefined();
+    expect(target.textContent).toContain('The kitchen answered 500.');
+    kitchenState.configure(undefined);
+    await settle();
+    expect(kitchenState.errorPresentation).toBeUndefined();
+    expect(kitchenState.outcome).toBeUndefined();
+  });
+  it.each([
+    'prompt',
+    'file',
+  ])('keeps denied %s clipboard selection and manual-copy guidance across locale changes', async (section) => {
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    const write = vi.fn(async (_text: string) => {
+      throw new DOMException('denied', 'NotAllowedError');
+    });
+    app = mount(Fixture, { target, context, props: { store, write } });
+    await settle();
+    const root = target.querySelector(`[data-export-section="${section}"]`)!;
+    const button = [...root.querySelectorAll('button')].find(
+      (b) =>
+        b.textContent?.trim() ===
+        (section === 'prompt' ? 'Copy prompt' : 'Copy command'),
+    )!;
+    const raw =
+      section === 'prompt'
+        ? root.querySelector('textarea')!.value
+        : root.querySelector('[data-export-command]')!.textContent;
+    button.click();
+    await settle();
+    expect(write).toHaveBeenCalledExactlyOnceWith(raw);
+    if (section === 'prompt')
+      expect(document.activeElement).toBe(root.querySelector('textarea'));
+    else expect(window.getSelection()?.toString()).toBe(raw);
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      expect(button.textContent?.trim()).toBe(
+        store.t(
+          section === 'prompt'
+            ? 'planner.copy.copy_prompt_ffc64b'
+            : 'planner.copy.copy_command_9a01fe',
+        ),
+      );
+      expect(root.querySelector('[role="status"]')?.textContent).toContain(
+        'Ctrl+C',
+      );
+    }
   });
 });

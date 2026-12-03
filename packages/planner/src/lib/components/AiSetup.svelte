@@ -1,4 +1,18 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
+import { presentBuiltInPreset } from '../inference/presets.js';
+
+// Executable examples and syntax remain unchanged in every language.
+const syntax = { endpoint: 'https://example.com/v1' };
+
+import { translatePlannerStock } from '../i18n/stock.js';
+
+const stock = (text: string) => translatePlannerStock(text, i18n.t);
+
 import { Button, Icon } from '@happyvertical/smrt-ui';
 import {
   FieldLabel,
@@ -33,7 +47,7 @@ let { show = ['think', 'hear', 'speak'] }: AiSetupProps = $props();
 
 const session = $derived(aiState.session);
 const voice = $derived(aiState.voice);
-const summaries = $derived(aiState.capabilities);
+const summaries = $derived(aiState.capabilitiesFor(i18n.t));
 const capabilityState = (id: CapabilityId) =>
   summaries.find((s) => s.id === id)?.state ?? 'available';
 
@@ -42,12 +56,12 @@ const byo = $derived(aiState.byo);
 const thinkWhere = $derived(
   summaries.find((s) => s.id === 'think')?.where ?? '',
 );
-const modeLabel = {
-  manual: 'Manual planning',
-  byo: 'Your model',
-  browser: 'In-browser model (WebLLM)',
-  host: "This site's server",
-} as const;
+const modeLabel = $derived({
+  manual: i18n.t(M['planner.copy.manual_planning_93d366']),
+  byo: i18n.t(M['planner.copy.your_model_941e13']),
+  browser: i18n.t(M['planner.copy.in_browser_model_webllm_2e33bc']),
+  host: i18n.t(M['planner.copy.this_site_s_server_d92c0e']),
+} as const);
 
 const model = $derived(getModel(session.prefs.modelId));
 // A roomy graphics card can run the smarter model; it is only suggested, the
@@ -75,7 +89,7 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
 </script>
 
 {#if aiState.notice}
-  <p class="smrt-ai-setup__notice"  role="status" data-smrt-component="AiSetup">{aiState.notice}</p>
+  <p class="smrt-ai-setup__notice"  role="status" data-smrt-component="AiSetup">{aiState.noticeFor(i18n.t)}</p>
 {/if}
 
 <div class="smrt-ai-setup__root" data-smrt-component="AiSetup">
@@ -84,15 +98,15 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
       <header>
         <span class="smrt-ai-setup__badge" data-smrt-part="icon"><Icon path={THINK_ICON} size={22} /></span>
         <div>
-          <h2 id="ai-think">Think</h2>
+          <h2 id="ai-think">{i18n.t(M["planner.copy.think_7ed41c"])}</h2>
           <p class="smrt-ai-setup__sub" data-smrt-part="description">
-            The assistant's language model{thinkWhere ? `: ${thinkWhere}` : ''}
+            {i18n.t(M["planner.copy.the_assistant_s_language_model_97c7d1"])}{thinkWhere ? `: ${thinkWhere}` : ''}
           </p>
         </div>
       </header>
       {#if aiState.availableModes.length > 1}
         <label>
-          Assistant mode
+          {i18n.t(M["planner.copy.assistant_mode_adbb9d"])}
           <Select
             value={mode}
             onchange={(event) =>
@@ -103,48 +117,46 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
             {/each}
           </Select>
         </label>
-        <p class="smrt-ai-setup__meta" data-smrt-part="meta">Changing modes happens only when you choose it here.</p>
+        <p class="smrt-ai-setup__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.changing_modes_happens_only_when_you_choose_it_here_47a713"])}</p>
       {/if}
       {#if mode === 'manual'}
-        <p class="smrt-ai-setup__status" data-smrt-part="status">Inference off</p>
+        <p class="smrt-ai-setup__status" data-smrt-part="status">{i18n.t(M["planner.copy.inference_off_c8fec3"])}</p>
         <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-          Build, edit, validate and export your cookbook without a model. No
-          provider is contacted and no browser model is downloaded.
+          {i18n.t(M["planner.copy.build_edit_validate_and_export_your_cookbook_without_a__ed28d7"])}
         </p>
       {:else if mode === 'host'}
-        <p class="smrt-ai-setup__status" data-smrt-part="status">Server</p>
+        <p class="smrt-ai-setup__status" data-smrt-part="status">{i18n.t(M["planner.copy.server_aef7de"])}</p>
         <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-          This site's server answers the assistant. What you type, and a short
-          summary of your plan, is sent to it. Nothing is downloaded.
+          {i18n.t(M["planner.copy.this_site_s_server_answers_the_assistant_what_you_type__167fad"])}
         </p>
       {:else if mode === 'byo' && byo}
         {@const preset = byo.preset}
         <label>
-          Model provider
+          {i18n.t(M["planner.copy.model_provider_ea7038"])}
           <Select
             value={byo.presetId}
             onchange={(event) => byo.select(event.currentTarget.value)}
           >
             {#each byo.presets as option (option.id)}
-              <option value={option.id}>{option.label}</option>
+              <option value={option.id}>{presentBuiltInPreset(option, i18n.t).label}</option>
             {/each}
           </Select>
         </label>
         <div class="smrt-ai-setup__field" data-smrt-part="field">
-          <FieldLabel for="byo-url" label="Address" />
+          <FieldLabel for="byo-url" label={i18n.t(M["planner.copy.address_56ef8f"])} />
           <Input
             id="byo-url"
             type="url"
             autocomplete="off"
             spellcheck={false}
-            placeholder="https://example.com/v1"
+            placeholder={syntax.endpoint}
             value={byo.baseUrl}
             readonly={!preset?.customUrl}
             oninput={(event) => byo.setBaseUrl(event.currentTarget.value)}
           />
         </div>
         <div class="smrt-ai-setup__field" data-smrt-part="field">
-          <FieldLabel for="byo-model" label="Model" />
+          <FieldLabel for="byo-model" label={i18n.t(M["planner.copy.model_5e2c61"])} />
           <Input
             id="byo-model"
             type="text"
@@ -156,48 +168,47 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
         </div>
         {#if !preset?.keyless}
           <div class="smrt-ai-setup__field" data-smrt-part="field">
-            <FieldLabel for="byo-key" label="Key" />
+            <FieldLabel for="byo-key" label={i18n.t(M["planner.copy.key_99a52d"])} />
             <Input
               id="byo-key"
               type="password"
               autocomplete="off"
               spellcheck={false}
-              placeholder="Paste your key"
+              placeholder={i18n.t(M["planner.copy.paste_your_key_e3c28a"])}
               value={byo.key}
               oninput={(event) => byo.setKey(event.currentTarget.value)}
             />
           </div>
           {#if byo.keyForOtherAddress}
             <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-              A key is saved for another address, so it is not used here. Paste it again for this address.
+              {i18n.t(M["planner.copy.a_key_is_saved_for_another_address_so_it_is_not_used_he_3e46dd"])}
             </p>
           {/if}
           <p class="smrt-ai-setup__meta" data-smrt-part="meta">
             {aiState.inference.credentialPersistence === 'memory'
-              ? 'Kept only in this tab until reload'
-              : 'Stored only in this browser'}, and sent only to {byo.baseUrl || 'the address above'} (https, or this computer).
+              ? i18n.t(M["planner.copy.kept_only_in_this_tab_until_reload_c19795"])
+              : i18n.t(M["planner.copy.stored_only_in_this_browser_ab2b5f"])}{i18n.t(M["planner.copy.and_sent_only_to_e40917"])} {byo.baseUrl || i18n.t(M["planner.copy.the_address_above_1e3bed"])} {i18n.t(M["planner.copy.https_or_this_computer_36ffa6"])}
             <button class="smrt-ai-setup__link" data-smrt-part="action" type="button" onclick={() => byo.forgetKey()}>
-              Forget the key
+              {i18n.t(M["planner.copy.forget_the_key_6a0aa1"])}
             </button>
           </p>
         {/if}
         {#if preset?.cors}
-          <p class="smrt-ai-setup__meta" data-smrt-part="meta"><strong>Browser access.</strong> {preset.cors}</p>
+          <p class="smrt-ai-setup__meta" data-smrt-part="meta"><strong>{i18n.t(M["planner.copy.browser_access_ab4b5a"])}</strong> {presentBuiltInPreset(preset, i18n.t).cors}</p>
         {/if}
         <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-          What you type, and a short summary of your plan, is sent to this
-          endpoint.
+          {i18n.t(M["planner.copy.what_you_type_and_a_short_summary_of_your_plan_is_sent__04233b"])}
         </p>
         {#if byo.testStatus === 'ok' || byo.testStatus === 'failed' || byo.testStatus === 'testing'}
           <p
             class={byo.testStatus === 'failed' ? 'smrt-ai-setup__error' : 'smrt-ai-setup__status'} data-smrt-part="status"
             role={byo.testStatus === 'failed' ? 'alert' : 'status'}
           >
-            {byo.testStatus === 'testing' ? 'Testing…' : byo.testMessage}
+            {byo.testStatus === 'testing' ? i18n.t(M["planner.copy.testing_407b7a"]) : byo.testMessageFor(i18n.t)}
           </p>
         {/if}
         {#if byo.active}
-          <p class="smrt-ai-setup__status" data-smrt-part="status" role="status">Using {byo.model}.</p>
+          <p class="smrt-ai-setup__status" data-smrt-part="status" role="status">{i18n.t(M["planner.copy.using_afe773"])} {byo.model}.</p>
         {/if}
         <div class="smrt-ai-setup__actions" data-smrt-part="actions">
           <Button
@@ -205,77 +216,74 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
             disabled={byo.testStatus === 'testing'}
             onclick={() => void byo.test()}
           >
-            Test connection
+            {i18n.t(M["planner.copy.test_connection_5bcf31"])}
           </Button>
           {#if byo.active}
-            <Button variant="secondary" onclick={() => byo.stop()}>Stop using</Button>
+            <Button variant="secondary" onclick={() => byo.stop()}>{i18n.t(M["planner.copy.stop_using_ef22ba"])}</Button>
           {:else}
-            <Button disabled={!byo.complete} onclick={() => byo.use()}>Use this model</Button>
+            <Button disabled={!byo.complete} onclick={() => byo.use()}>{i18n.t(M["planner.copy.use_this_model_1f2ba2"])}</Button>
           {/if}
         </div>
       {:else if session.status === 'unsupported'}
         <p role="status">
-          This browser has no WebGPU, which the model needs. Try a recent
-          Chrome, Edge or Safari on a computer. The Planner works without it.
+          {i18n.t(M["planner.copy.this_browser_has_no_webgpu_which_the_model_needs_try_a__eca18b"])}
         </p>
       {:else}
         <label>
-          Model
+          {i18n.t(M["planner.copy.model_5e2c61"])}
           <Select
             value={session.prefs.modelId}
             disabled={session.status === 'loading'}
             onchange={(event) => session.select(event.currentTarget.value)}
           >
             {#each ASSISTANT_MODELS as option (option.id)}
-              <option value={option.id}>{option.label}</option>
+              <option value={option.id}>{i18n.stock(option.label)}</option>
             {/each}
           </Select>
         </label>
         {#if model}
           <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-            {formatSize(model.downloadMB)} to download once; needs
-            {formatSize(model.vramMB)} of graphics memory. Use Wi-Fi on a
-            metered connection.
+            {formatSize(model.downloadMB, i18n.locale, i18n.t)} {i18n.t(M["planner.copy.to_download_once_needs_5c981a"])}
+            {formatSize(model.vramMB, i18n.locale, i18n.t)} {i18n.t(M["planner.copy.of_graphics_memory_use_wi_fi_on_a_metered_connection_653556"])}
           </p>
         {/if}
         {#if suggestRoomy && roomy}
           <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-            Your graphics card has room for {shortLabel(roomy)}, which
-            understands more.
+            {i18n.t(M["planner.copy.your_graphics_card_has_room_for_370164"])} {shortLabel(roomy)}{i18n.t(M["planner.copy.which_understands_more_478e24"])}
             <Button variant="secondary" onclick={() => session.select(ROOMY_MODEL_ID)}>
-              Use {shortLabel(roomy)}
+              {i18n.t(M["planner.copy.use_c36d81"])} {shortLabel(roomy)}
             </Button>
           </p>
         {/if}
         {#if session.status === 'ready'}
           <p class="smrt-ai-setup__status" data-smrt-part="status" role="status">
-            {model ? shortLabel(model) : 'The model'} is ready.
+            {model ? shortLabel(model) : i18n.t(M["planner.copy.the_model_1ba70b"])} {i18n.t(M["planner.copy.is_ready_17f558"])}
           </p>
           <div class="smrt-ai-setup__actions" data-smrt-part="actions">
-            <Button variant="secondary" onclick={() => session.unload()}>Unload</Button>
+            <Button variant="secondary" onclick={() => session.unload()}>{i18n.t(M["planner.copy.unload_6b88fe"])}</Button>
           </div>
         {:else if session.status === 'loading'}
           <div role="status" aria-live="polite">
-            <progress max="100" value={thinkPercent} aria-label="Model download progress"
+            <progress max="100" value={thinkPercent} aria-label={i18n.t(M["planner.copy.model_download_progress_273d2f"])}
               >{thinkPercent}%</progress
             >
-            <p class="smrt-ai-setup__meta" data-smrt-part="meta">{thinkPercent}%. {session.progress.text}</p>
+            <p class="smrt-ai-setup__meta" data-smrt-part="meta">{thinkPercent}%. {session.progress.messageKey ? i18n.t(session.progress.messageKey) : session.progress.text}</p>
           </div>
           <div class="smrt-ai-setup__actions" data-smrt-part="actions">
-            <Button variant="secondary" onclick={() => session.cancel()}>Cancel</Button>
+            <Button variant="secondary" onclick={() => session.cancel()}>{i18n.t(M["planner.copy.cancel_19766e"])}</Button>
           </div>
         {:else}
           <p class="smrt-ai-setup__status" data-smrt-part="status">
-            {session.consented ? 'Downloaded. Load it to start.' : 'Not downloaded.'}
+            {session.consented ? i18n.t(M["planner.copy.downloaded_load_it_to_start_e1a495"]) : i18n.t(M["planner.copy.not_downloaded_efb2b9"])}
           </p>
           {#if session.status === 'error'}
             <p class="smrt-ai-setup__error" data-smrt-part="error" role="alert">
-              The model could not start: {session.error}
+              {i18n.t(M["planner.copy.the_model_could_not_start_27b63d"])} {i18n.message(session.error)}
             </p>
           {/if}
           <div class="smrt-ai-setup__actions" data-smrt-part="actions">
             <Button onclick={() => void session.start()}>
-              {session.consented ? 'Load' : 'Download'}
+              {session.consented ? i18n.t(M["planner.copy.load_8a6bdb"]) : i18n.t(M["planner.copy.download_d6eafe"])}
             </Button>
           </div>
         {/if}
@@ -288,56 +296,56 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
       <header>
         <span class="smrt-ai-setup__badge" data-smrt-part="icon"><Icon path={HEAR_ICON} size={22} /></span>
         <div>
-          <h2 id="ai-hear">Hear</h2>
-          <p class="smrt-ai-setup__sub" data-smrt-part="description">Voice typing, speech to text</p>
+          <h2 id="ai-hear">{i18n.t(M["planner.copy.hear_35e856"])}</h2>
+          <p class="smrt-ai-setup__sub" data-smrt-part="description">{i18n.t(M["planner.copy.voice_typing_speech_to_text_f1469f"])}</p>
         </div>
       </header>
       {#if voice.status === 'checking'}
-        <p class="smrt-ai-setup__meta" data-smrt-part="meta" role="status">Checking this browser.</p>
+        <p class="smrt-ai-setup__meta" data-smrt-part="meta" role="status">{i18n.t(M["planner.copy.checking_this_browser_7a9d60"])}</p>
       {:else if voice.status === 'browser'}
-        <p class="smrt-ai-setup__status" data-smrt-part="status">Built into your browser.</p>
+        <p class="smrt-ai-setup__status" data-smrt-part="status">{i18n.t(M["planner.copy.built_into_your_browser_6a81c0"])}</p>
       {:else if voice.status === 'downloading'}
         <div role="status" aria-live="polite">
           {#if voice.preparing}
-            <p class="smrt-ai-setup__meta" data-smrt-part="meta">Getting ready…</p>
+            <p class="smrt-ai-setup__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.getting_ready_03e04a"])}</p>
           {:else}
-            <progress max="100" value={hearPercent} aria-label="Speech model download"
+            <progress max="100" value={hearPercent} aria-label={i18n.t(M["planner.copy.speech_model_download_65e575"])}
               >{hearPercent}%</progress
             >
             <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-              {voice.cached ? 'Turning on' : 'Downloading'} {hearPercent}%
+              {voice.cached ? i18n.t(M["planner.copy.turning_on_fbd70a"]) : i18n.t(M["planner.copy.downloading_37b345"])} {hearPercent}%
             </p>
           {/if}
         </div>
         <div class="smrt-ai-setup__actions" data-smrt-part="actions">
-          <Button variant="secondary" onclick={() => voice.cancel()}>Cancel</Button>
+          <Button variant="secondary" onclick={() => voice.cancel()}>{i18n.t(M["planner.copy.cancel_19766e"])}</Button>
         </div>
       {:else if voice.status === 'ready'}
         <p class="smrt-ai-setup__status" data-smrt-part="status">
-          {speechChoice.label}, running on this device.
+          {speechChoice.label}{i18n.t(M["planner.copy.running_on_this_device_159ec1"])}
         </p>
       {:else}
         <p class="smrt-ai-setup__meta" data-smrt-part="meta">
           {voice.browserWorks
-            ? 'You chose the downloadable model.'
-            : "Your browser can't do voice typing on its own."}
-          {formatSize(hearMegabytes)}, downloaded once.
-          {voice.cached ? 'It is already on this device.' : ''}
+            ? i18n.t(M["planner.copy.you_chose_the_downloadable_model_6842fc"])
+            : i18n.t(M["planner.copy.your_browser_can_t_do_voice_typing_on_its_own_30c2e3"])}
+          {formatSize(hearMegabytes, i18n.locale, i18n.t)}{i18n.t(M["planner.copy.downloaded_once_442f76"])}
+          {voice.cached ? i18n.t(M["planner.copy.it_is_already_on_this_device_0908e5"]) : ''}
         </p>
         {#if voice.status === 'error'}
           <p class="smrt-ai-setup__error" data-smrt-part="error" role="alert">
-            Voice typing could not start: {voice.error}
+            {i18n.t(M["planner.copy.voice_typing_could_not_start_69c183"])} {i18n.message(voice.error)}
           </p>
         {/if}
         <div class="smrt-ai-setup__actions" data-smrt-part="actions">
           <Button onclick={() => void voice.enable()}>
-            {voice.cached ? 'Turn on' : 'Download'}
+            {voice.cached ? i18n.t(M["planner.copy.turn_on_5a1f09"]) : i18n.t(M["planner.copy.download_d6eafe"])}
           </Button>
         </div>
       {/if}
       {#if voice.status !== 'browser' && voice.status !== 'checking'}
         <label>
-          Speech model
+          {i18n.t(M["planner.copy.speech_model_b2f052"])}
           <Select
             value={voice.model}
             disabled={voice.status === 'downloading'}
@@ -346,17 +354,17 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
           >
             {#each SPEECH_MODELS as option (option.id)}
               <option value={option.id}>
-                {option.label}, {formatSize(Math.round(option.bytes / 1_000_000))}
+                {option.label}, {formatSize(Math.round(option.bytes / 1_000_000), i18n.locale, i18n.t)}
               </option>
             {/each}
           </Select>
         </label>
-        <p class="smrt-ai-setup__meta" data-smrt-part="meta">{speechChoice.note}.</p>
+        <p class="smrt-ai-setup__meta" data-smrt-part="meta">{i18n.stock(speechChoice.note)}.</p>
       {/if}
       {#if voice.browserWorks && voice.status !== 'downloading'}
         <Switch
           checked={voice.preferLocal}
-          label="Use the downloadable model instead"
+          label={i18n.t(M["planner.copy.use_the_downloadable_model_instead_d84c3c"])}
           onchange={(event) => void voice.setPreferLocal(event.currentTarget.checked)}
         />
       {/if}
@@ -364,21 +372,21 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
         <Switch
           checked={aiState.prefs.handsFree}
           disabled={!handsFreeAvailable && !aiState.prefs.handsFree}
-          label="Hands-free"
+          label={i18n.t(M["planner.copy.hands_free_120969"])}
           onchange={(event) => aiState.setHandsFree(event.currentTarget.checked)}
         />
         <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-          Start when I talk, stop when I pause.
-          {handsFreeAvailable ? '' : 'Needs the downloaded speech model.'}
+          {i18n.t(M["planner.copy.start_when_i_talk_stop_when_i_pause_230bb3"])}
+          {handsFreeAvailable ? '' : i18n.t(M["planner.copy.needs_the_downloaded_speech_model_cafcd3"])}
         </p>
         <Switch
           checked={aiState.prefs.sendOnPause}
           disabled={!aiState.handsFreeActive}
-          label="Send when I stop talking"
+          label={i18n.t(M["planner.copy.send_when_i_stop_talking_9009ce"])}
           onchange={(event) => aiState.setSendOnPause(event.currentTarget.checked)}
         />
         <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-          Sends your message after a short pause. Needs Hands-free.
+          {i18n.t(M["planner.copy.sends_your_message_after_a_short_pause_needs_hands_free_81f1a3"])}
         </p>
       {/if}
     </section>
@@ -389,20 +397,20 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
       <header>
         <span class="smrt-ai-setup__badge" data-smrt-part="icon"><Icon path={SPEAK_ICON} size={22} /></span>
         <div>
-          <h2 id="ai-speak">Speak</h2>
-          <p class="smrt-ai-setup__sub" data-smrt-part="description">Read replies aloud, text to speech</p>
+          <h2 id="ai-speak">{i18n.t(M["planner.copy.speak_cb09d4"])}</h2>
+          <p class="smrt-ai-setup__sub" data-smrt-part="description">{i18n.t(M["planner.copy.read_replies_aloud_text_to_speech_e38325"])}</p>
         </div>
       </header>
       {#if aiState.speakSupported}
-        <p class="smrt-ai-setup__status" data-smrt-part="status">Browser voices</p>
+        <p class="smrt-ai-setup__status" data-smrt-part="status">{i18n.t(M["planner.copy.browser_voices_bf665a"])}</p>
         <Switch
           checked={aiState.prefs.readAloud}
-          label="Read replies aloud"
+          label={i18n.t(M["planner.copy.read_replies_aloud_462e51"])}
           onchange={(event) => aiState.setReadAloud(event.currentTarget.checked)}
         />
-        <p class="smrt-ai-setup__meta" data-smrt-part="meta">A better voice you can download is coming.</p>
+        <p class="smrt-ai-setup__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.a_better_voice_you_can_download_is_coming_3eb295"])}</p>
       {:else}
-        <p role="status">This browser has no speech synthesis.</p>
+        <p role="status">{i18n.t(M["planner.copy.this_browser_has_no_speech_synthesis_9a3422"])}</p>
       {/if}
     </section>
   {/if}

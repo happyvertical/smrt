@@ -33,7 +33,8 @@ let {
   onmove,
 }: BoardProps<Card, Column> = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const liveId = `${instanceId}-live`;
 let root: HTMLElement;
@@ -222,7 +223,7 @@ function toggleColumn(columnId: string): void {
       <section
         class:smrt-board__lane--disabled={column.disabled}
         class="smrt-board__lane"
-        aria-label={t(M['ui.board.column'], { label: column.label, count: items.length })}
+        aria-label={t(M[new Intl.PluralRules(i18n.locale).select(items.length) === 'one' ? 'ui.board.column_one' : 'ui.board.column_other'], { label: column.label, count: new Intl.NumberFormat(i18n.locale).format(items.length) })}
         data-smrt-part="panel"
       >
         <header class="smrt-board__header" data-smrt-part="header">

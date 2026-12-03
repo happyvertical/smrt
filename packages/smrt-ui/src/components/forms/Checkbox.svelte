@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import type { HTMLInputAttributes } from 'svelte/elements';
 import {
   emitControlChange,
@@ -141,7 +146,7 @@ useControlRegistration(() => {
     {disabled}
     {required}
     checked={checked}
-    aria-label={ariaLabel ?? (!label && !formGroup ? 'Checkbox' : undefined)}
+    aria-label={ariaLabel ?? (!label && !formGroup ? t('ui.checkbox.fallback_label') : undefined)}
     aria-describedby={resolvedDescription}
     aria-invalid={formGroup?.().invalid ? 'true' : undefined}
     onchange={handleChange}

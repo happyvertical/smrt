@@ -332,3 +332,5 @@ Ordinary saves preserve it; trusted hosts use loaded-model
 current-authorized change. See [durable required admission](../jobs/agents/scheduling.md#durable-required-admission-3346).
 The owning write guard binds canonical stored JSON and composes with tenancy;
 never set authorization from constructor options, request JSON or persisted args.
+
+Interface localization: [module guide](agents/localization.md).

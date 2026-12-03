@@ -1429,6 +1429,7 @@ async function runTurn<M>(
         kind: 'assistant',
         content: text,
         metadata: {
+          ...(budgetStop ? { _smrtInterfaceMessage: 'turn-budget' } : {}),
           ...(budgetStop
             ? replyMetadataFor({ stoppedReason }, { content: text })
             : replyMetadataFor(
@@ -1529,6 +1530,9 @@ async function runTurn<M>(
   const content = formatted?.content ?? reply.content;
   const replyMetadata = {
     ...replyMetadataFor(loop, reply),
+    ...(reply.fallback && !options.emptyAnswerFallback?.trim()
+      ? { _smrtInterfaceMessage: 'empty-answer' }
+      : {}),
     ...formatted?.metadata,
   };
   reportExecution(

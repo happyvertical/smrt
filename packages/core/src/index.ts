@@ -695,7 +695,9 @@ export {
 // The public serialiser an object's class provides, for request-facing
 // output; never an own property of the instance.
 export {
+  type PublicJSONProjection,
   publicSerializerOf,
+  toPublicJSONProjection,
   toPublicJSONValue,
   toPublicResultValue,
 } from './public-json';

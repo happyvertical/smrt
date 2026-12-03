@@ -548,8 +548,10 @@ export function productionRunStatusLabelKey(status: ProductionRunStatus) {
       return M['manufacturing.production_run_status.in_progress'];
     case 'done':
       return M['manufacturing.production_run_status.done'];
-    default:
+    case 'cancelled':
       return M['manufacturing.production_run_status.cancelled'];
+    default:
+      return M['manufacturing.production_run_status.unknown'];
   }
 }
 

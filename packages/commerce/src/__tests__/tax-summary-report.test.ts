@@ -137,7 +137,11 @@ describe('TaxSummaryReport invoice source (#3940)', () => {
       host.drilldown(principal, { id, columnId: 'tax_minor' }),
     ).resolves.toMatchObject({
       version: 1,
-      selectedMeasure: { id: 'tax', label: 'Tax' },
+      selectedMeasure: {
+        id: 'tax',
+        label: 'Tax',
+        labelKey: 'commerce.tax_summary.measure.tax',
+      },
       currency: 'CAD',
       contributors: expect.arrayContaining([
         expect.objectContaining({
@@ -179,9 +183,18 @@ describe('TaxSummaryReport invoice source (#3940)', () => {
       pending: ['source-state-diverged', 'expense-source'],
     } as never);
 
+    expect(presentation.warnings[1]).toMatchObject({
+      messageKey: 'commerce.tax_summary.warning.incomplete',
+      messageVariables: { code: 'expense-source' },
+      message: 'This drilldown is incomplete: expense source.',
+    });
     expect(presentation).toEqual({
       version: 1,
-      selectedMeasure: { id: 'tax', label: 'Tax' },
+      selectedMeasure: {
+        id: 'tax',
+        label: 'Tax',
+        labelKey: 'commerce.tax_summary.measure.tax',
+      },
       currency: 'CAD',
       contributors: [
         {
@@ -199,7 +212,12 @@ describe('TaxSummaryReport invoice source (#3940)', () => {
           code: 'source-state-diverged',
           kind: 'drift',
         }),
-        expect.objectContaining({ code: 'expense-source', kind: 'incomplete' }),
+        expect.objectContaining({
+          code: 'expense-source',
+          kind: 'incomplete',
+          messageKey: 'commerce.tax_summary.warning.incomplete',
+          messageVariables: { code: 'expense-source' },
+        }),
       ],
     });
   });

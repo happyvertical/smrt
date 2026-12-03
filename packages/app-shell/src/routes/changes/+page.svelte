@@ -1,10 +1,11 @@
 <script lang="ts">
-import { Button, toaster } from '@happyvertical/smrt-ui';
-import { tick } from 'svelte';
-import ChangeCard from '#lib/components/ChangeCard.svelte';
-import ChangeCardExtras from '#lib/components/ChangeCardExtras.svelte';
-import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
-import {
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const {
   activeCards,
   applyBlock,
   changesApi,
@@ -12,9 +13,15 @@ import {
   isChecking,
   overwriteLines,
   plural,
-  type QuickEdit,
   removedCards,
-} from '#lib/ui/changes.js';
+} = $derived(createLocalizedChanges(shellT, shellI18n.locale));
+
+import { Button, toaster } from '@happyvertical/smrt-ui';
+import { tick } from 'svelte';
+import ChangeCard from '#lib/components/ChangeCard.svelte';
+import ChangeCardExtras from '#lib/components/ChangeCardExtras.svelte';
+import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
+import { createLocalizedChanges, type QuickEdit } from '#lib/ui/changes.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import type {
   ChangeCardView as ChangeCardViewType,
@@ -63,9 +70,11 @@ function fail(e: unknown, id?: string) {
   const text =
     e instanceof ApiError
       ? e.status === 409
-        ? `${e.message}. The list has been refreshed.`
+        ? shellT(ShellM['app_shell.page.the_list_has_been_refreshed_eb6c9d'], {
+            value1: e.message,
+          })
         : e.message
-      : 'Something went wrong. Try again.';
+      : shellT(ShellM['app_shell.page.something_went_wrong_try_again']);
   if (id) messages = { ...messages, [id]: text };
   else error = text;
 }
@@ -88,7 +97,11 @@ async function act(
   notice = '';
   // Taking one table out of an import replays the rest: say so while it runs.
   working = changes?.cards.some((c) => c.source === 'import')
-    ? 'Rebuilding your changes. A large import can take a minute.'
+    ? shellT(
+        ShellM[
+          'app_shell.page.rebuilding_your_changes_a_large_import_can_take_a_minute'
+        ],
+      )
     : '';
   if (id) messages = { ...messages, [id]: '' };
   try {
@@ -108,7 +121,11 @@ async function act(
 
 async function remove(id: string, summary: string) {
   if (
-    await act(() => changesApi.removeCard(id, gen()), id, `Removed: ${summary}`)
+    await act(
+      () => changesApi.removeCard(id, gen()),
+      id,
+      shellT(ShellM['app_shell.page.removed_47641d'], { summary: summary }),
+    )
   ) {
     await tick();
     heading?.focus();
@@ -123,7 +140,7 @@ async function edit(id: string, edits: QuickEdit[]) {
     for (const one of edits) {
       override = (await changesApi.editCard(id, one, gen())).data;
     }
-    notice = 'Saved.';
+    notice = ShellM['app_shell.page.saved'];
     await invalidate(DEPENDS.changes);
     return true;
   } catch (e) {
@@ -173,16 +190,21 @@ async function apply() {
       error =
         isLimitRefusal(e) || e.message.startsWith("Can't apply yet")
           ? e.message
-          : 'These changes were different when you last looked. Review them again, then Apply.';
+          : ShellM[
+              'app_shell.page.these_changes_were_different_when_you_last_looked_review_them_again_then_ap'
+            ];
       await refresh();
     } else fail(e);
     busy = false;
     return;
   }
   busy = false;
-  toaster.success('Applied. Your app is live', {
+  toaster.success(shellT(ShellM['app_shell.page.applied_your_app_is_live']), {
     duration: 8000,
-    action: { label: 'See History', run: () => goto('/history') },
+    action: {
+      label: shellT(ShellM['app_shell.page.see_history']),
+      run: () => goto('/history'),
+    },
   });
   // Back to the records, with the new structure in place.
   await goto('/', { invalidateAll: true });
@@ -190,28 +212,28 @@ async function apply() {
 }
 </script>
 
-<svelte:head><title>Changes waiting</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.changes_waiting"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellChanges">
   <header class="smrt-app-shell__head" data-smrt-part="header">
     <div>
-      <h1 tabindex="-1" bind:this={heading}>Changes waiting{#if changes && changes.count > 0} <span class="smrt-changes__count" aria-hidden="true">{changes.count}</span>{/if}</h1>
+      <h1 tabindex="-1" bind:this={heading}>{shellT(ShellM["app_shell.page.changes_waiting"])}{#if changes && changes.count > 0} <span class="smrt-changes__count" aria-hidden="true">{changes.count}</span>{/if}</h1>
       <p class="smrt-app-shell__sub" data-smrt-part="description">
-        Things set up for you. They are not in your app until you click Apply.
+        {shellT(ShellM["app_shell.page.things_set_up_for_you_they_are_not_in_your_app_until_you_click_apply"])}
       </p>
     </div>
   </header>
 
-  <p class="smrt-app-shell-changes__sr-only" role="status" aria-live="polite" data-smrt-part="label">{notice}</p>
-  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{error}</p>{/if}
+  <p class="smrt-app-shell-changes__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(notice,shellT)}</p>
+  {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
 
 {#snippet removedList()}
   {#if removed.length}
-    <ul class="smrt-changes__removed" aria-label="Removed changes">
+    <ul class="smrt-changes__removed" aria-label={shellT(ShellM["app_shell.page.removed_changes"])}>
       {#each removed as card (card.id)}
         <li>
-          <span class="smrt-app-shell__muted">Removed: {card.summary}</span>
-          <Button variant="ghost" size="sm" aria-label="Put back: {card.summary}" disabled={busy} onclick={() => act(() => changesApi.restoreCard(card.id, gen()), card.id, `Put back: ${card.summary}`)}>Put back</Button>
+          <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.removed"])} {card.summary}</span>
+          <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.page.put_back_857f4d"], { value1: card.summary })} disabled={busy} onclick={() => act(() => changesApi.restoreCard(card.id, gen()), card.id, shellT(ShellM["app_shell.page.put_back_857f4d"], { value1: card.summary }))}>{shellT(ShellM["app_shell.page.put_back"])}</Button>
           {#if messages[card.id]}<span role="alert">{messages[card.id]}</span>{/if}
         </li>
       {/each}
@@ -221,30 +243,30 @@ async function apply() {
 
   {#if !changes || changes.count === 0}
     <div class="smrt-app-shell__empty" data-smrt-part="empty">
-      <p><strong>Nothing waiting</strong></p>
-      <p class="smrt-app-shell__muted" data-smrt-part="description">Your app is as you left it.</p>
+      <p><strong>{shellT(ShellM["app_shell.page.nothing_waiting"])}</strong></p>
+      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.your_app_is_as_you_left_it"])}</p>
       {#if changes?.discarded}
-        <Button variant="secondary" size="sm" disabled={busy} onclick={() => act(() => changesApi.restoreDiscarded({ generation: changes?.discarded?.generation }), undefined, 'Your changes are back.')}>Put them back ({plural(changes.discarded.count, 'change')})</Button>
+        <Button variant="secondary" size="sm" disabled={busy} onclick={() => act(() => changesApi.restoreDiscarded({ generation: changes?.discarded?.generation }), undefined, shellT(ShellM["app_shell.page.your_changes_are_back"]))}>{shellT(ShellM["app_shell.page.put_them_back"])}{plural(changes.discarded.count, 'change')})</Button>
       {/if}
     </div>
     {#if removed.length}
       <div class="smrt-changes__box">
         {@render removedList()}
-        <Button variant="ghost" size="sm" disabled={busy} onclick={() => act(() => changesApi.discard(gen()), undefined, 'Changes discarded.')}>Discard all</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onclick={() => act(() => changesApi.discard(gen()), undefined, shellT(ShellM["app_shell.page.changes_discarded"]))}>{shellT(ShellM["app_shell.page.discard_all"])}</Button>
       </div>
     {/if}
   {:else}
     <div class="smrt-changes__box">
     <div class="smrt-changes__root">
       {#if working}<p class="smrt-changes__check" role="status">{working}</p>{/if}
-      <ol class="smrt-changes__cards" aria-label="Changes waiting, in the order they were made">
+      <ol class="smrt-changes__cards" aria-label={shellT(ShellM["app_shell.page.changes_waiting_in_the_order_they_were_made"])}>
         {#each rows as row (row.kind === 'group' ? row.id : row.card.id)}
           {#if row.kind === 'group'}
             <li class="smrt-changes__group" data-testid="change-group" data-group={row.id}>
               <button type="button" class="smrt-changes__group-head" aria-expanded={isOpen(row)} aria-controls="group-{row.id}" onclick={() => (opened[row.id] = !isOpen(row))}>
                 <span class="smrt-changes__group-title">{row.title}</span>
                 <span class="smrt-changes__count" aria-hidden="true">{row.cards.length}</span>
-                <span class="smrt-app-shell__muted">{plural(row.cards.length, 'change')}{#if needsLook(row)} · needs a look{/if}</span>
+                <span class="smrt-app-shell__muted">{plural(row.cards.length, 'change')}{#if needsLook(row)} {shellT(ShellM["app_shell.page.needs_a_look"])}{/if}</span>
                 <span class="smrt-changes__chev" aria-hidden="true">{isOpen(row) ? '▾' : '▸'}</span>
               </button>
               {#if isOpen(row)}
@@ -268,8 +290,8 @@ async function apply() {
               {busy}
               message={messages[card.id] ?? ''}
               onremove={() => remove(card.id, card.summary)}
-              onputback={(removedId) => act(() => changesApi.restoreCard(removedId, gen()), card.id, 'Put it back.')}
-              onremovedependents={() => act(() => changesApi.removeDependents(card.id, gen()), card.id, 'Removed those too.')}
+              onputback={(removedId) => act(() => changesApi.restoreCard(removedId, gen()), card.id, shellT(ShellM["app_shell.page.put_it_back"]))}
+              onremovedependents={() => act(() => changesApi.removeDependents(card.id, gen()), card.id, shellT(ShellM["app_shell.page.removed_those_too"]))}
               onedit={(edits) => edit(card.id, edits)}
               oncomment={card.editable && card.source !== 'import' ? (c) => (commenting = commenting === c.id ? null : c.id) : undefined}
             >
@@ -287,28 +309,28 @@ async function apply() {
       {/snippet}
       {@render removedList()}
 
-      <aside class="smrt-changes__side" aria-label="What will change">
-        <h2>What will change</h2>
+      <aside class="smrt-changes__side" aria-label={shellT(ShellM["app_shell.page.what_will_change"])}>
+        <h2>{shellT(ShellM["app_shell.page.what_will_change"])}</h2>
         <ul class="smrt-changes__sum">
           <li><strong>{plural(changes.count, 'change')}</strong></li>
           {#each overwriteLines(changes) as line (line)}<li>{line}</li>{/each}
         </ul>
         {#if checking}
-          <p class="smrt-changes__check" role="status"><span class="smrt-changes__spin" aria-hidden="true"></span>Checking…</p>
+          <p class="smrt-changes__check" role="status"><span class="smrt-changes__spin" aria-hidden="true"></span>{shellT(ShellM["app_shell.page.checking"])}</p>
         {:else if changes.held}
           <p class="smrt-changes__check smrt-changes__check-warn" role="status">{changes.held}</p>
         {:else if changes.blockers.length}
           <div class="smrt-changes__check smrt-changes__check-bad" role="alert">
-            <strong>Can't apply yet</strong>
+            <strong>{shellT(ShellM["app_shell.page.cant_apply_yet"])}</strong>
             {#each general as b (b.message)}<span>{b.message}</span>{/each}
-            {#if general.length === 0}<span>Fix the changes marked above first.</span>{/if}
+            {#if general.length === 0}<span>{shellT(ShellM["app_shell.page.fix_the_changes_marked_above_first"])}</span>{/if}
           </div>
         {:else if changes.canApply}
-          <p class="smrt-changes__check smrt-changes__check-ok" role="status">Ready</p>
+          <p class="smrt-changes__check smrt-changes__check-ok" role="status">{shellT(ShellM["app_shell.page.ready"])}</p>
         {/if}
         <div class="smrt-changes__actions">
-          <Button fullWidth disabled={busy || block !== null} onclick={apply}>Apply {plural(changes.count, 'change')}</Button>
-          <Button variant="ghost" size="sm" disabled={busy} onclick={() => act(() => changesApi.discard(gen()), undefined, 'Changes discarded.')}>Discard all</Button>
+          <Button fullWidth disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {plural(changes.count, 'change')}</Button>
+          <Button variant="ghost" size="sm" disabled={busy} onclick={() => act(() => changesApi.discard(gen()), undefined, shellT(ShellM["app_shell.page.changes_discarded"]))}>{shellT(ShellM["app_shell.page.discard_all"])}</Button>
         </div>
       </aside>
     </div>

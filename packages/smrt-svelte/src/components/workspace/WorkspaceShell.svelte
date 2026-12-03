@@ -1,10 +1,13 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import { M } from '../../i18n/strings.workspace.js';
-
-const { t } = useI18n();
 
 /**
  * WorkspaceShell — SvelteKit-agnostic, SSR-safe admin shell primitive.
@@ -128,7 +131,7 @@ let {
   modeStatus = '',
   modeDetail = '',
   showInspector = false,
-  inspectorTitle = 'Inspector',
+  inspectorTitle,
   onCloseInspector,
   collapsed = false,
   onToggleCollapsed,
@@ -252,6 +255,10 @@ const hasInspectorRail = $derived(Boolean(inspectorRail));
  * users can't tab into invisible nav links / footer controls.
  */
 const sidebarInert = $derived(isMobileViewport && !mobileNavOpen);
+
+const localizedInspectorTitle = $derived(
+  inspectorTitle ?? t(L['ui.localized.workspace_shell.inspector']),
+);
 </script>
 
 <div
@@ -319,7 +326,7 @@ const sidebarInert = $derived(isMobileViewport && !mobileNavOpen);
           size="sm"
           class="smrt-workspace-shell__shell-toggle"
           onclick={handleCollapseToggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? t(L["ui.localized.workspace_shell.expand_sidebar"]) : t(L["ui.localized.workspace_shell.collapse_sidebar"])}
           aria-expanded={!collapsed}
         >
           <span class="smrt-workspace-shell__shell-toggle-glyph" aria-hidden="true" data-smrt-part="icon">
@@ -350,7 +357,7 @@ const sidebarInert = $derived(isMobileViewport && !mobileNavOpen);
           size="sm"
           class="smrt-workspace-shell__mobile-menu"
           onclick={toggleMobileNav}
-          aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+          aria-label={mobileNavOpen ? t(L["ui.localized.workspace_shell.close_navigation"]) : t(L["ui.localized.workspace_shell.open_navigation"])}
           aria-expanded={mobileNavOpen}
         >
           <span aria-hidden="true">≡</span>
@@ -396,10 +403,10 @@ const sidebarInert = $derived(isMobileViewport && !mobileNavOpen);
       {#if hasInspector}
         <aside
           class="smrt-workspace-inspector"
-          aria-label={inspectorTitle} data-smrt-part="right-sidebar"
+          aria-label={localizedInspectorTitle} data-smrt-part="right-sidebar"
         >
           <div class="smrt-workspace-shell__inspector-header" data-smrt-part="header">
-            <span class="smrt-workspace-shell__inspector-title" data-smrt-part="title">{inspectorTitle}</span>
+            <span class="smrt-workspace-shell__inspector-title" data-smrt-part="title">{localizedInspectorTitle}</span>
             {#if onCloseInspector}
               <Button
                 variant="ghost"

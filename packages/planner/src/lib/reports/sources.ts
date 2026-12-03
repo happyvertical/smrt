@@ -1,3 +1,4 @@
+import { fieldLabelMessageKey } from '@happyvertical/smrt-core/ui-metadata';
 /**
  * Runtime report sources in the planner (#4100): the browser counterpart of a
  * generated app's `packages.reports.runtime.sources`.
@@ -74,7 +75,20 @@ export function reportSourceFor(
   label: string,
   id = sourceId(model.name),
 ): PlannerReportSource {
-  const schema: RuntimeReportMemoryField[] = [{ name: 'id', type: 'string' }];
+  const idField = model.fields.find((field) => field.name === 'id');
+  const idLabelKey =
+    idField?.labelKey !== undefined
+      ? idField.labelKey
+      : idField && model.labelKey
+        ? fieldLabelMessageKey(model.id, 'id')
+        : undefined;
+  const schema: RuntimeReportMemoryField[] = [
+    {
+      name: 'id',
+      type: 'string',
+      ...(idLabelKey !== undefined ? { labelKey: idLabelKey } : {}),
+    },
+  ];
   for (const field of model.fields) {
     const type = columnType(field);
     // System fields (tenant, snapshots, sync state) are framework plumbing;
@@ -93,6 +107,12 @@ export function reportSourceFor(
       name: field.name,
       type,
       label: fieldLabel(field),
+      // Only a source-created qualified model/field can supply this presentation hint.
+      ...(field.labelKey !== undefined
+        ? { labelKey: field.labelKey }
+        : model.labelKey
+          ? { labelKey: fieldLabelMessageKey(model.id, field.name) }
+          : {}),
       ...(format ? { format } : {}),
       ...(type === 'string' && field.enum?.length ? { enum: field.enum } : {}),
     });

@@ -6,16 +6,20 @@ import type {
   DevelopmentRequestView,
 } from './delivery-types.js';
 import { M } from './i18n.js';
+import { enumLabel } from './strings.js';
 
 export interface Props {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Development request to display. */
   request: DevelopmentRequestView;
   /** Timeline of delivery status events. */
   events?: DeliveryEventView[];
 }
 
-let { request, events = [] }: Props = $props();
-const { t } = useI18n();
+let { timeZone = 'UTC', request, events = [] }: Props = $props();
+const i18n = useI18n();
+const { t } = i18n;
 </script>
 
 <article
@@ -24,10 +28,10 @@ const { t } = useI18n();
 >
   <header>
     <div>
-      <span>{request.type}</span>
+      <span>{enumLabel(t, request.type, true)}</span>
       <h2>{request.title ?? request.description}</h2>
     </div>
-    <strong>{request.deliveryStatus ?? request.status}</strong>
+    <strong>{enumLabel(t, request.deliveryStatus ?? request.status, true)}</strong>
   </header>
 
   {#if request.title}<p>{request.description}</p>{/if}
@@ -35,12 +39,12 @@ const { t } = useI18n();
   <dl>
     <div>
       <dt>{t(M['projects.development_request.status'])}</dt>
-      <dd>{request.deliveryStatus ?? request.status}</dd>
+      <dd>{enumLabel(t, request.deliveryStatus ?? request.status, true)}</dd>
     </div>
     {#if request.visibility}
       <div>
         <dt>{t(M['projects.development_request.visibility'])}</dt>
-        <dd>{request.visibility}</dd>
+        <dd>{enumLabel(t, request.visibility)}</dd>
       </div>
     {/if}
     {#if request.requesterLabel}
@@ -51,7 +55,7 @@ const { t } = useI18n();
     {/if}
   </dl>
 
-  {#if events.length > 0}<DeliveryStatus {events} />{/if}
+  {#if events.length > 0}<DeliveryStatus {events} {timeZone} />{/if}
 </article>
 
 <style>

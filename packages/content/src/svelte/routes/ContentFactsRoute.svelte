@@ -1,14 +1,26 @@
 <script lang="ts">
+const { t } = useI18n();
+
+import { useI18n as useUIText } from '../i18n-context.js';
+import { contentTokenText } from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
 import { createClient, type FactData } from '../../mock-smrt-client.js';
 import { M } from '../i18n.routes.js';
+import { useI18n } from '../i18n-context.js';
 import {
-  CONTENT_DEFAULT_ROUTE_NAVIGATION,
   CONTENT_ROUTE_IDS,
   type ContentRouteNavigationItem,
+  createContentRouteNavigation,
+  localizeContentRouteNavigation,
 } from './shared.js';
 
 interface ContentFactsRouteProps {
@@ -25,15 +37,20 @@ interface ContentFactsRouteProps {
 }
 
 let {
-  navigation = CONTENT_DEFAULT_ROUTE_NAVIGATION,
+  navigation: navigationProp,
   apiBaseUrl = '/api/v1',
   createHref = null,
   embedded = false,
   client = undefined,
 }: ContentFactsRouteProps = $props();
+const navigation = $derived(
+  localizeContentRouteNavigation(
+    navigationProp ?? createContentRouteNavigation(),
+    t,
+  ),
+);
 
 const apiClient = $derived(client ?? createClient(apiBaseUrl));
-const { t } = useI18n();
 
 let query = $state('');
 let latestOnly = $state(true);
@@ -45,12 +62,16 @@ let error = $state<string | null>(null);
 
 function formatConfidence(value: number | null | undefined) {
   if (typeof value !== 'number' || Number.isNaN(value)) return '—';
-  return `${Math.round(value * 100)}%`;
+  return localeStore.number(value, {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  });
 }
 
 function formatDate(value: string | undefined) {
   if (!value) return '—';
-  return new Date(value).toLocaleString('en-US', {
+  return localeStore.date(value, {
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -76,7 +97,8 @@ async function loadFacts() {
     facts = response.data;
   } catch (err) {
     error =
-      (err instanceof Error ? err.message : '') || 'Failed to load facts.';
+      (err instanceof Error ? err.message : '') ||
+      L['content.content_facts_route.dynamic_1'];
   } finally {
     loading = false;
     refreshing = false;
@@ -129,7 +151,7 @@ onMount(() => {
     <section class="smrt-content-facts-route__filters" data-smrt-part="filters">
       <Form class="filters" onsubmit={handleSubmit}>
         <label class="smrt-content-facts-route__search-field" data-smrt-part="search">
-          <span>Search</span>
+          <span>{uiText(L["content.content_facts_route.copy_1"])}</span>
           <Input
             type="search"
             bind:value={query}
@@ -158,15 +180,15 @@ onMount(() => {
         </label>
 
         <Button variant="primary" class="refresh-button" type="submit" disabled={refreshing}>
-          {refreshing ? 'Refreshing…' : 'Refresh'}
+          {refreshing ? uiText(L["content.content_facts_route.dynamic_2"]) : uiText(L["content.content_facts_route.dynamic_3"])}
         </Button>
       </Form>
     </section>
 
     {#if error}
       <section class="smrt-content-facts-route__panel smrt-content-facts-route__panel--error" data-smrt-part="panel">
-        <strong>Error</strong>
-        <p>{error}</p>
+        <strong>{uiText(L["content.content_facts_route.copy_2"])}</strong>
+        <p>{uiText(error)}</p>
       </section>
     {:else if loading}
       <section class="smrt-content-facts-route__panel smrt-content-facts-route__empty-state" data-smrt-part="empty">
@@ -183,12 +205,12 @@ onMount(() => {
       <section class="smrt-content-facts-route__panel smrt-content-facts-route__results-panel" data-smrt-part="list">
         <div class="smrt-content-facts-route__results-meta" data-smrt-part="meta">
           <div>
-            <strong>{facts.length}</strong>
-            <span>{facts.length === 1 ? 'fact loaded' : 'facts loaded'}</span>
+            <strong>{localeStore.number(facts.length)}</strong>
+            <span>{facts.length === 1 ? uiText(L["content.content_facts_route.dynamic_4"]) : uiText(L["content.content_facts_route.dynamic_5"])}</span>
           </div>
           <div class="smrt-content-facts-route__results-hints" data-smrt-part="description">
-            <span>{latestOnly ? 'Latest versions' : 'All versions'}</span>
-            <span>{includeSuperseded ? 'Superseded included' : 'Superseded hidden'}</span>
+            <span>{latestOnly ? uiText(L["content.content_facts_route.dynamic_6"]) : uiText(L["content.content_facts_route.dynamic_7"])}</span>
+            <span>{includeSuperseded ? uiText(L["content.content_facts_route.dynamic_8"]) : uiText(L["content.content_facts_route.dynamic_9"])}</span>
           </div>
         </div>
 
@@ -198,7 +220,7 @@ onMount(() => {
               <div class="smrt-content-facts-route__fact-row-header" data-smrt-part="header">
                 <div class="smrt-content-facts-route__fact-row-badges" data-smrt-part="meta">
                   {#if fact.status}
-                    <span class="smrt-content-facts-route__badge" data-smrt-part="badge">{fact.status}</span>
+                    <span class="smrt-content-facts-route__badge" data-smrt-part="badge">{contentTokenText(fact.status, uiText)}</span>
                   {/if}
                   {#if fact.domain}
                     <span class="smrt-content-facts-route__badge smrt-content-facts-route__badge--neutral" data-smrt-part="badge">{fact.domain}</span>
@@ -206,13 +228,13 @@ onMount(() => {
                 </div>
 
                 <div class="smrt-content-facts-route__fact-row-stats" data-smrt-part="group">
-                  <span>Confidence {formatConfidence(fact.confidence)}</span>
-                  <span>Sources {fact.sourceCount ?? 0}</span>
+                  <span>{uiText(L["content.content_facts_route.copy_3"])} {formatConfidence(fact.confidence)}</span>
+                  <span>{uiText(L["content.content_facts_route.copy_4"])} {fact.sourceCount ?? 0}</span>
                   <span>{formatDate(fact.updatedAt || fact.createdAt)}</span>
                 </div>
               </div>
 
-              <h2>{fact.textRefined || fact.textRaw || 'Untitled fact'}</h2>
+              <h2>{fact.textRefined || fact.textRaw || uiText(L["content.content_facts_route.dynamic_10"])}</h2>
 
               {#if fact.textRaw && fact.textRefined && fact.textRaw !== fact.textRefined}
                 <details>

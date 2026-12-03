@@ -80,6 +80,7 @@ export {
   type RegisterInferenceOptions,
   registerInference,
 } from './register.js';
+export { AUTO_TIER } from './tier-request.js';
 export {
   INFERENCE_FAILURE_CLASSES,
   type InferenceConfigIssue,

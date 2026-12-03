@@ -248,3 +248,9 @@ Still open (not decided by the kit): how a build obtains the error DSN and
 where the sink delivers; the relay `HostedApp` and its `support` binding
 (operator); the update source; and each product's privacy terms must say that
 reports are sent only after opt-in.
+
+The Svelte support forms consume the active `smrt-ui` i18n context. Compose
+`@happyvertical/smrt-product-kit/i18n/catalog` into the request inventory to ship
+English and Spanish for loading, empty, validation and support status states.
+User report text and case numbers remain unchanged. `MyRequests.timeZone`
+explicitly controls timeline formatting (UTC by default).

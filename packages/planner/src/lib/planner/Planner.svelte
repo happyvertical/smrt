@@ -1,4 +1,23 @@
 <script lang="ts">
+import { presentModelLabel } from '../i18n/models.js';
+import { presentPackageLabel } from '../i18n/packages.js';
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+const recipesById = $derived(
+  new Map(
+    [...authoredRecipesById].map(([id, recipe]) => [
+      id,
+      localizePlannerRecipe(recipe, i18n.t),
+    ]),
+  ),
+);
+
 import type { ShellSlotItem } from '@happyvertical/smrt-svelte/app';
 import {
   applyCookbookTheme,
@@ -27,17 +46,17 @@ import ThemeBridge from '../components/ThemeBridge.svelte';
 import { cookbookStore, SHELL_STORAGE_KEY } from '../cookbook/store.svelte.ts';
 import type { Cookbook } from '../cookbook/types.ts';
 import { provideDataSource, tryUseDataSource } from '../data/context.ts';
-import { humanize, navNoun, pluralize } from '../data/format.ts';
+import { humanize } from '../data/format.ts';
 import { createPlannerDataSource } from '../data/planner-source.ts';
 import { activeForms } from '../forms/active.ts';
 import { cookbookView } from '../library/view.svelte.ts';
 import { runViewTransition } from '../motion/view-transition.ts';
 import { plannerLoaders, resolveRecipeExport } from '../overviews/registry.ts';
 import {
+  recipes as authoredRecipes,
+  recipesById as authoredRecipesById,
   hasNavKey,
   recipeNav,
-  recipes,
-  recipesById,
 } from '../recipes/index.ts';
 import { menuEntryWords, pageScope, scopePreset } from '../recipes/scope.ts';
 import { navItemId } from '../recipes/sections.ts';
@@ -71,7 +90,7 @@ import { parseModelRoute, recordFilter, splitRoute } from './routes.ts';
 import { plannerAssistantToggle, plannerShellProps } from './shell.ts';
 import { plannerTab } from './tab.svelte.ts';
 import { currentPlannerTitle } from './title.svelte.ts';
-import { DEFAULT_PLANNER_TITLE } from './title.ts';
+
 import type { PlannerProps } from './types.ts';
 
 let {
@@ -81,7 +100,7 @@ let {
   persistence,
   projectPersistence,
   themeControls = true,
-  defaultTitle = DEFAULT_PLANNER_TITLE,
+  defaultTitle,
   tabs,
   backLink,
   onready,
@@ -101,10 +120,14 @@ let {
 // on Auto it tracks the host's scheme rather than the device's (#5030).
 provideHostedTheme(tryGetThemeContext() !== null);
 
-const nativeExportLabel = $derived(exportLabel?.trim() || 'Export the app');
+const nativeExportLabel = $derived(
+  exportLabel?.trim() || i18n.t(M['planner.copy.export_the_app_c995b9']),
+);
 const showExportLabel = $derived(Boolean(exportLabel?.trim()));
 const labelledNav = $derived(headerNav === 'labelled');
-const buildLabel = $derived(exportLabel?.trim() || 'Build');
+const buildLabel = $derived(
+  exportLabel?.trim() || i18n.t(M['planner.copy.build_bdd254']),
+);
 
 /** The mount's links: its pages are fragment routes, so no host router. */
 const hashHref = (path: string) => `#${path}`;
@@ -120,7 +143,7 @@ function resetProject() {
   onreset?.();
 }
 
-const shellCatalog: ComponentProps<typeof CookbookApp>['catalog'] = {
+const shellCatalog: ComponentProps<typeof CookbookApp>['catalog'] = $derived({
   recipes: recipes.map(({ id, label, nav, models, group, section }) => ({
     id,
     label,
@@ -133,12 +156,14 @@ const shellCatalog: ComponentProps<typeof CookbookApp>['catalog'] = {
     pkg.models.map((model) => ({
       id: model.id,
       name: model.name,
+      labelKey: model.labelKey,
+      ...(model.description ? { descriptionKey: model.descriptionKey } : {}),
       packageId: pkg.id,
       description: model.description,
       exposed: model.exposed,
     })),
   ),
-};
+});
 // The shell falls back to its own default preset; give it the Planner's so the
 // shell provider and ThemeBridge agree when a cookbook names no theme.
 const cookbook = $derived.by(() => {
@@ -147,7 +172,10 @@ const cookbook = $derived.by(() => {
     ? value
     : { ...value, theme: { ...value.theme, preset: DEFAULT_PRESET } };
 });
-const title = $derived(currentPlannerTitle(defaultTitle));
+const fallbackTitle = $derived(
+  defaultTitle ?? i18n.t(M['planner.copy.planner_38581d']),
+);
+const title = $derived(currentPlannerTitle(fallbackTitle));
 const shell = $derived(
   buildCookbookShell({
     cookbook: cookbook as ComponentProps<typeof CookbookApp>['cookbook'],
@@ -183,6 +211,8 @@ const widgetContext = () => ({
   source,
   href: hashHref,
   entryIndex: sectionEntries,
+  locale: i18n.locale,
+  presentation: i18n,
 });
 // A reset (a cookbook applied, the app reset) swaps the rows underneath the
 // section page; remounting it reloads its widgets.
@@ -252,7 +282,7 @@ const scope = $derived.by(() => {
       modelRoute.view,
       recipeState.ids.flatMap((id) => {
         const recipe = recipes.find((r) => r.id === id);
-        return recipe ? recipeNav(recipe) : [];
+        return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
       }),
     )
   );
@@ -267,7 +297,7 @@ const entryWords = $derived.by(() => {
     modelRoute.view,
     recipeState.ids.flatMap((id) => {
       const recipe = recipes.find((r) => r.id === id);
-      return recipe ? recipeNav(recipe) : [];
+      return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
     }),
     cookbookStore.layout,
     humanize,
@@ -277,14 +307,17 @@ const entryWords = $derived.by(() => {
 // (`CookbookSectionPage` sets its own): set as the route changes, so the
 // previous page's title never lingers.
 const pageTitle = $derived.by(() => {
-  if (model) return entryWords.label ?? pluralize(humanize(model.name));
-  if (packageId) return humanize(packageId);
-  if (pathParts[0] === 'advanced-styles') return 'Advanced styles';
-  if (pathParts[0] === 'ai') return 'AI models';
+  if (model)
+    return entryWords.label ?? presentModelLabel(model, i18n, undefined, true);
+  if (packageId) return presentPackageLabel(packageId, i18n);
+  if (pathParts[0] === 'advanced-styles')
+    return i18n.t(M['planner.copy.advanced_styles_692f0c']);
+  if (pathParts[0] === 'ai') return i18n.t(M['planner.copy.ai_models_35b8cb']);
   return title;
 });
 const listNoun = $derived(
-  entryWords.label ? navNoun(entryWords.label, entryWords.noun) : undefined,
+  entryWords.noun ??
+    (model ? presentModelLabel(model, i18n).toLowerCase() : undefined),
 );
 // The planner's own pages (`#/configure/`, and any route no page above
 // claims) show the customization controls; the header marks them current.
@@ -371,7 +404,7 @@ function updateCookbook(next: ComponentProps<typeof CookbookApp>['cookbook']) {
 const slotItems = $derived<ShellSlotItem[]>([
   {
     id: 'planner-project',
-    label: 'Project settings',
+    label: i18n.t(M['planner.copy.project_settings_fccd73']),
     slot: 'leftSidebar.footer',
     render: projectSettings,
   },
@@ -399,19 +432,19 @@ const slotItems = $derived<ShellSlotItem[]>([
     ? [
         {
           id: 'planner-specs',
-          label: 'Specs',
+          label: i18n.t(M['planner.copy.specs_e1f443']),
           slot: 'header.end' as const,
           render: specsNav,
         },
         {
           id: 'planner-customize',
-          label: 'Features',
+          label: i18n.t(M['planner.copy.features_5697d0']),
           slot: 'header.end' as const,
           render: featuresNav,
         },
         {
           id: 'planner-styles',
-          label: 'Styles',
+          label: i18n.t(M['planner.copy.styles_3626e7']),
           slot: 'header.end' as const,
           render: stylesNav,
         },
@@ -425,7 +458,7 @@ const slotItems = $derived<ShellSlotItem[]>([
     : [
         {
           id: 'planner-customize',
-          label: 'Plan the app',
+          label: i18n.t(M['planner.copy.plan_the_app_98e27a']),
           slot: 'header.end' as const,
           render: customize,
         },
@@ -442,13 +475,13 @@ const slotItems = $derived<ShellSlotItem[]>([
 // mount's AI setup page.
 const dockToggles = $derived(
   assistant
-    ? [plannerAssistantToggle(appHref('/ai/'), aiState.assistantReady)]
+    ? [plannerAssistantToggle(appHref('/ai/'), aiState.assistantReady, i18n.t)]
     : [],
 );
 </script>
 
 {#snippet projectSettings()}
-  <HeaderIconLink href="#/configure/settings/" label="Project settings" icon="settings" transitionName="planner-project" current={configuring && plannerTab.active === 'settings'} />
+  <HeaderIconLink href="#/configure/settings/" label={i18n.t(M["planner.copy.project_settings_fccd73"])} icon="settings" transitionName="planner-project" current={configuring && plannerTab.active === 'settings'} />
 {/snippet}
 {#snippet hostAction()}
   {#if headerAction}
@@ -464,7 +497,7 @@ const dockToggles = $derived(
 {/snippet}
 
 {#snippet assistantDock(registry: DataSurfaceRegistry)}
-  <ShellDockTool id="assistant" label="Assistant">
+  <ShellDockTool id="assistant" label={i18n.t(M["planner.copy.assistant_391e40"])}>
     {#snippet render()}
       <BrowserAssistant {registry} settingsHref={appHref('/ai/')} />
     {/snippet}
@@ -474,8 +507,8 @@ const dockToggles = $derived(
 {#snippet sectionHeading({ section }: { section: CookbookSectionHeadingInfo })}
   <SectionHeading
     icon={section.icon}
-    title={sectionTitle(section.title, defaultTitle)}
-    description={sectionInfo(section.id).description ?? section.description}
+    title={sectionTitle(section.title, fallbackTitle)}
+    description={sectionInfo(section.id, recipes, i18n.t).description ?? section.description}
   />
 {/snippet}
 
@@ -496,9 +529,9 @@ const dockToggles = $derived(
     }}
   />
 {/snippet}
-{#snippet specsNav()}{@render nav('specs', 'Specs', 'planner-specs', { path: SPECS_ICON })}{/snippet}
-{#snippet featuresNav()}{@render nav('features', 'Features', 'planner-customize', { path: FEATURES_ICON })}{/snippet}
-{#snippet stylesNav()}{@render nav('styles', 'Styles', 'planner-styles', { path: STYLES_ICON })}{/snippet}
+{#snippet specsNav()}{@render nav('specs', i18n.t(M["planner.copy.specs_e1f443"]), 'planner-specs', { path: SPECS_ICON })}{/snippet}
+{#snippet featuresNav()}{@render nav('features', i18n.t(M["planner.copy.features_5697d0"]), 'planner-customize', { path: FEATURES_ICON })}{/snippet}
+{#snippet stylesNav()}{@render nav('styles', i18n.t(M["planner.copy.styles_3626e7"]), 'planner-styles', { path: STYLES_ICON })}{/snippet}
 {#snippet buildNav()}{@render nav('build', buildLabel, 'planner-export', { name: EXPORT_ICON })}{/snippet}
 
 <!-- The chef's hat: the planner's own pages (Cookbooks, Recipes, Theme,
@@ -506,7 +539,7 @@ const dockToggles = $derived(
 {#snippet customize()}
   <HeaderIconLink
     href="#/configure/"
-    label="Plan the app"
+    label={i18n.t(M["planner.copy.plan_the_app_98e27a"])}
     path={CHEF_HAT_ICON}
     current={configuring && !exporting}
     transitionName="planner-customize"
@@ -561,7 +594,7 @@ const dockToggles = $derived(
   resolveExport={resolveRecipeExport}
   layoutEditing={{ slot: 'header.start' }}
   oncookbookchange={updateCookbook}
-  {...plannerShellProps()}
+  {...plannerShellProps(i18n.t)}
 >
   <ThemeBridge deferInitial={persistence === 'host'} presetOverride={applyCookbookTheme(shell.theme)} />
   <PlannerLifecycle {controller} {basePath} {inference} {persistence} {onready} {initialConversation} {cookbookOffers} {conversationalAction} nativeAssistant links="hash" onreset={resetProject} />
@@ -591,6 +624,7 @@ const dockToggles = $derived(
           modelName={modelRoute.modelName}
           recordId={modelRoute.recordId}
           mode={modelRoute.mode}
+          backLabel={entryWords.label}
           href={hashHref}
           {navigate}
         />
@@ -598,7 +632,7 @@ const dockToggles = $derived(
     {:else if applied && model}
       <ModelWorkspace model={applied.model} fields={applied.fields} {forms} {scope} {preset} title={entryWords.heading} noun={listNoun} href={hashHref} />
     {:else if entryMode === 'planning' && recipeState.ids.length === 0 && recipeState.features.length === 0 && (!route || /^\/configure\/?$/.test(route))}
-      <section aria-label="App planning" role="status"><h1>Your app starts here</h1><p>The planner will show your app here as we plan it.</p><a href="#/configure/cookbooks/">Browse cookbooks</a></section>
+      <section aria-label={i18n.t(M["planner.copy.app_planning_8a2e56"])} role="status"><h1>{i18n.t(M["planner.copy.your_app_starts_here_0b322d"])}</h1><p>{i18n.t(M["planner.copy.the_planner_will_show_your_app_here_as_we_plan_it_16fdfa"])}</p><a href="#/configure/cookbooks/">{i18n.t(M["planner.copy.browse_cookbooks_365466"])}</a></section>
     {:else}
       <PlannerControls onreset={resetProject} {resetDisabledReason} {exportAction} {projectPersistence} nativeAssistant={assistant ? aiState.session.transport : undefined} {controller} {basePath} {inference} {persistence} {themeControls} {tabs} {headerNav} managedByParent layout="shell" advancedStylesHref="#/advanced-styles/" />
     {/if}

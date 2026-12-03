@@ -25,6 +25,7 @@ import ShellIconButton from './ShellIconButton.svelte';
 import ShellSectionIcon from './ShellSectionIcon.svelte';
 import {
   SHELL_DEFAULT_SECTION_ICON,
+  SHELL_SECTION_ICON_LABEL_KEYS,
   SHELL_SECTION_ICONS,
 } from './shell-icons.js';
 import type { ShellSectionActionsContext } from './types.js';
@@ -54,7 +55,8 @@ let {
   navMode = 'items',
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const layout = untrack(() => provided ?? useShellLayout());
 
 interface NavContainer extends SortableContainer {
@@ -208,8 +210,13 @@ $effect(() => {
   if (iconPicker !== null && open?.id !== iconPicker) iconPicker = null;
 });
 
-function humanizeIcon(name: string): string {
-  return name.replace(/([A-Z])/g, ' $1').toLowerCase();
+function iconCaption(name: string): string {
+  const key = Object.hasOwn(SHELL_SECTION_ICON_LABEL_KEYS, name)
+    ? SHELL_SECTION_ICON_LABEL_KEYS[
+        name as keyof typeof SHELL_SECTION_ICON_LABEL_KEYS
+      ]
+    : undefined;
+  return key && i18n.hasMessage(key) ? t(key) : name;
 }
 
 // The item whose name is being edited in place (one at a time).
@@ -406,7 +413,7 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
                     <ShellIconButton
                       data-icon-option={name}
                       pressed={entry.icon === name}
-                      label={t(M['ui.shell_layout_editor.icon_option'], { icon: humanizeIcon(name) })}
+                      label={t(M['ui.shell_layout_editor.icon_option'], { icon: iconCaption(name) })}
                       onclick={() => chooseIcon(entry.id, name)}
                     >
                       <ShellSectionIcon {name} />

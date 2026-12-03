@@ -426,7 +426,7 @@ describe('quiet steps per turn (#5395)', () => {
     const view = groupTurns(s);
     expect(view.map((i) => i.kind)).toEqual(['user', 'steps', 'assistant']);
     expect(view[1]).toMatchObject({
-      line: 'Checked the app structure · looked up 40 orders and 1 more',
+      line: 'Checked the app structure · Looked up 40 orders and 1 more',
       failed: false,
       live: false,
       retry: 'hi',

@@ -102,7 +102,10 @@ export class CommissionPayout extends SmrtObject {
   tenantId: string | null = null;
 
   /** The {@link Earner} being paid. Required. */
-  @field({ description: 'The affiliate being paid.' })
+  @field({
+    description: 'The affiliate being paid.',
+    descriptionKey: 'sales.fields.commissionpayout.earnerid.description',
+  })
   @foreignKey('Earner', { required: true, requiredFor: 'identity' })
   earnerId: string = '';
 
@@ -127,11 +130,16 @@ export class CommissionPayout extends SmrtObject {
    */
   @field({
     description: 'The total being paid, in the smallest unit of the currency.',
+    descriptionKey:
+      'sales.fields.commissionpayout.totalamountcents.description',
   })
   totalAmountCents: number = 0;
 
   /** ISO 4217 currency of the batch. */
-  @field({ description: 'The currency of the payment.' })
+  @field({
+    description: 'The currency of the payment.',
+    descriptionKey: 'sales.fields.commissionpayout.currency.description',
+  })
   currency: string = 'USD';
 
   /** Delivery method for this batch (defaulted from the Earner). */
@@ -153,6 +161,7 @@ export class CommissionPayout extends SmrtObject {
   @field({
     description:
       'Whether the payment is waiting, being sent, completed or failed.',
+    descriptionKey: 'sales.fields.commissionpayout.status.description',
   })
   status: CommissionPayoutStatus = 'pending';
 
@@ -169,7 +178,10 @@ export class CommissionPayout extends SmrtObject {
   providerRef: string = '';
 
   /** When the payout completed. */
-  @field({ description: 'When the payment went out.' })
+  @field({
+    description: 'When the payment went out.',
+    descriptionKey: 'sales.fields.commissionpayout.paidat.description',
+  })
   paidAt: Date | null = null;
 
   /**
@@ -191,6 +203,7 @@ export class CommissionPayout extends SmrtObject {
     required: true,
     requiredFor: 'idempotency',
     description: 'A reference that stops the same payout being made twice.',
+    descriptionKey: 'sales.fields.commissionpayout.idempotencykey.description',
   })
   idempotencyKey: string = '';
 

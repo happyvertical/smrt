@@ -2,10 +2,14 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from './i18n.js';
 import PropertyStatusBadge from './PropertyStatusBadge.svelte';
+import { L } from './strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface Props {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Identifier for the analytics property; empty state is shown if null. */
   propertyId: string | null;
   /** Tracking ID or measurement identifier for the analytics platform. */
@@ -21,6 +25,7 @@ interface Props {
 }
 
 const {
+  timeZone = 'UTC',
   propertyId,
   measurementId,
   provider,
@@ -36,14 +41,16 @@ const PROVIDER_LABELS = new Map<string, string>([
 ]);
 
 const providerLabel = $derived(
-  provider ? (PROVIDER_LABELS.get(provider) ?? provider) : 'Unknown',
+  provider
+    ? (PROVIDER_LABELS.get(provider) ?? provider)
+    : t(L['analytics.ui.unknown']),
 );
 
 const lastSyncFormatted = $derived.by(() => {
-  if (!lastSyncAt) return 'Never';
+  if (!lastSyncAt) return t(L['analytics.ui.never']);
   const parsed = new Date(lastSyncAt);
-  if (Number.isNaN(parsed.getTime())) return 'Never';
-  return parsed.toLocaleString();
+  if (Number.isNaN(parsed.getTime())) return t(L['analytics.ui.never']);
+  return parsed.toLocaleString(i18n.locale, { timeZone });
 });
 </script>
 
@@ -56,7 +63,7 @@ const lastSyncFormatted = $derived.by(() => {
 	{#if propertyId}
 		<dl class="smrt-property-info__details" data-smrt-part="body">
 			<div class="smrt-property-info__row" data-smrt-part="row">
-				<dt>Provider</dt>
+				<dt>{t(L["analytics.ui.provider"])}</dt>
 				<dd>{providerLabel}</dd>
 			</div>
 			{#if measurementId}
@@ -67,7 +74,7 @@ const lastSyncFormatted = $derived.by(() => {
 			{/if}
 			{#if siteDomain}
 				<div class="smrt-property-info__row" data-smrt-part="row">
-					<dt>Domain</dt>
+					<dt>{t(L["analytics.ui.domain"])}</dt>
 					<dd>{siteDomain}</dd>
 				</div>
 			{/if}

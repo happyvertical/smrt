@@ -1,4 +1,10 @@
 <script lang="ts">
+import { M as ShellM } from '@happyvertical/smrt-template-sveltekit/host/i18n';
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type { InferenceSettingsPageData } from '@happyvertical/smrt-inference/server';
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
@@ -32,15 +38,32 @@ async function save(action: string, payload: unknown): Promise<void> {
   message = error = null;
   const outcome = await postSetting(action, payload);
   busy = false;
-  if (outcome.ok) message = 'Saved.';
-  else error = outcome.error ?? 'The change was refused.';
+  if (outcome.ok)
+    message = shellT(
+      ShellM['template_sveltekit.inference_settings_page.saved'],
+    );
+  else
+    error =
+      outcome.error ??
+      shellT(
+        ShellM[
+          'template_sveltekit.inference_settings_page.the_change_was_refused'
+        ],
+      );
 }
 
 // A probe returns a result instead of saving anything.
 async function probe(action: string, payload: unknown) {
   const outcome = await postSetting(action, payload, { reload: false });
   if (!outcome.ok || !outcome.data?.result) {
-    return { reachable: false, detail: outcome.error ?? 'The probe failed.' };
+    return {
+      reachable: false,
+      detail:
+        outcome.error ??
+        shellT(
+          ShellM['template_sveltekit.inference_settings_page.the_probe_failed'],
+        ),
+    };
   }
   return outcome.data.result as {
     reachable: boolean;
@@ -55,10 +78,10 @@ async function discover(): Promise<void> {
 </script>
 
 <svelte:head>
-  <title>Assistant · Settings</title>
+  <title>{shellT(ShellM["template_sveltekit.inference_settings_page.assistant_settings"])}</title>
 </svelte:head>
 
-<ShellSettingsPage basePath="/settings" title="Assistant">
+<ShellSettingsPage basePath="/settings" title={shellT(ShellM["template_sveltekit.inference_settings_page.assistant"])}>
   <!-- The owner edits the whole app (app scope); a member without the
        permission reads it, and the server refuses their writes. -->
   <InferenceSettingsPanel

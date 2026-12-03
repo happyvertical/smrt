@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { cookbookStore } from '../cookbook/store.svelte.ts';
 
 /**
@@ -19,10 +24,9 @@ const count = $derived(Array.from(value).length);
 </script>
 
 <section class="smrt-specs-panel__root" aria-labelledby="planner-specs-heading" data-smrt-component="SpecsPanel">
-  <h2 id="planner-specs-heading">Specs</h2>
+  <h2 id="planner-specs-heading">{i18n.t(M["planner.copy.specs_e1f443"])}</h2>
   <p id="planner-specs-help" class="smrt-specs-panel__help" data-smrt-part="description">
-    What your app must also do beyond its features: unique rules, workflows,
-    integrations. They go into your build prompt and exported cookbook.
+    {i18n.t(M["planner.copy.what_your_app_must_also_do_beyond_its_features_unique_r_71eb64"])}
   </p>
   <textarea
     id="planner-specs-input"
@@ -31,19 +35,20 @@ const count = $derived(Array.from(value).length);
     maxlength={LIMIT}
     rows="14"
     aria-describedby="planner-specs-help planner-specs-count"
-    placeholder={'Examples:\n- Customers can only book a class if their waiver is signed.\n- Send a Slack message when an order over $500 is paid.\n- Staff see their own schedule; managers see everyone\'s.'}
+    placeholder={i18n.t(M["planner.copy.examples_customers_can_only_book_a_class_if_their_waive_9b0bcd"])}
     oninput={(event) => {
       value = event.currentTarget.value;
       cookbookStore.setSpecs(value);
     }}
   ></textarea>
-  <p id="planner-specs-count" class="smrt-specs-panel__count" data-smrt-part="count">{count.toLocaleString('en-US')} / {LIMIT.toLocaleString('en-US')}</p>
+  <p id="planner-specs-count" class="smrt-specs-panel__count" data-smrt-part="count">{count.toLocaleString(i18n.locale)} / {LIMIT.toLocaleString(i18n.locale)}</p>
 </section>
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-specs-panel__root {
+    min-inline-size: 0;
     display: grid;
     gap: var(--smrt-spacing-3);
     max-inline-size: 48rem;

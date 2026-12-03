@@ -94,8 +94,30 @@ this additive export; those behavioral test dimensions are not applicable.
 
 Pass `definition` instead of pre-derived `fields` to `ImportExport` under
 `CookbookApp`. It derives columns with the same resolved cookbook policy as the
-record screens, including collection/field labels. Hidden or policy-omitted
+record screens. The original supplied definition and resolved policy supply
+canonical CSV labels and auto-matching names; label-style headers therefore stay
+stable across locale changes and cookbook vocabulary renames. The component
+separately projects field and collection captions for display, including localized
+owning hints and deliberate cookbook vocabulary. Explicit host policy labels remain
+literal, even when their text matches a stock English caption. Existing cookbook
+vocabulary rewriting of definition labels (for example, Customer notes to Guest
+notes) remains a display operation and does not rename file columns. Hidden or policy-omitted
 fields are not offered and cannot reach CSV/TSV, even when rows contain their
 values. `policy` is an optional explicit override. The legacy `fields` input is
 still supported for standalone hosts. Read-only fields remain exportable but
 are not importable; `locked` retains its existing import-default semantics.
+
+
+## Request failure presentation
+
+The supported `createDefinitionFetchers` → `createCollectionImportExport` →
+`ImportExport` composition recognizes `SmrtWebRequestError` by its runtime type.
+Export alerts and downloaded import error reports show the exact upstream
+`publicMessage` when present; otherwise they use an owning translated generic
+request failure, with the validated request reference when supplied by Web.
+Internal diagnostic messages and server exception bodies are not presentation.
+Ordinary host callback errors remain literal, including text that resembles a
+Web diagnostic. Import's live result shows its translated row-failure summary;
+per-row details are available in the error report. Existing `detailKey` and
+`detailVariables` carry the code-owned report caption without translating CSV
+headers, field names, row values, or arbitrary user/domain error text.

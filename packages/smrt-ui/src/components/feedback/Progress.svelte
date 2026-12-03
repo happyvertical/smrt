@@ -1,4 +1,8 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
 export interface Props {
   /** Current progress value, or undefined to show indeterminate state. */
   value?: number;
@@ -21,12 +25,15 @@ let {
   value,
   min = 0,
   max = 100,
-  label = 'Progress',
+  label: providedLabel,
   variant = 'linear',
   size = 'md',
   showValue = false,
   class: className = '',
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.progress.label'));
+
 const indeterminate = $derived(value === undefined);
 const normalized = $derived(
   indeterminate || max <= min

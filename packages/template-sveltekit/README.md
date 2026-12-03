@@ -244,4 +244,19 @@ The language MCP route opts into the public `awaitResponseCompletion` mount
 option: its finite operation finishes before SvelteKit finalizes cookie headers
 or releases the request context. Other MCP routes retain default streaming.
 
+The `/i18n/catalog` export inventories English and Spanish defaults for the
+starter, cookbook overlay, host pages and Notes example without importing UI.
+Copied apps compose that pure inventory before lazy routes load. Both starter
+and cookbook layouts preserve request locale policy, SSR document attributes,
+and mounted snapshot updates. Shipped presentation keys localize metadata;
+user cookbook names, record text, rich document Markdown and code stay literal.
+Materialized drilldown hosts may additionally supply `selectedMeasure.labelKey`
+and warning `messageKey`/`messageVariables`. The renderer resolves these with the
+active snapshot on every locale change, preserving raw host text as fallback.
+
+Cookbook workflow progress adds `step.nameKey` and `noteKey` for its fixed public
+step names and notes. The assistant resolves these hints against its active
+snapshot; canonical names/notes remain fallbacks, while private model, checkpoint
+and provider-error text stays outside the public progress payload.
+
 Existing applications: follow the [SvelteKit 3 migration guide](../../docs/content/sveltekit-3-migration.md) before upgrading.

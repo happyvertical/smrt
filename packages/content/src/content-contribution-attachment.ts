@@ -1,6 +1,7 @@
 import type { SmrtObjectOptions } from '@happyvertical/smrt-core';
 import {
   crossPackageRef,
+  field,
   foreignKey,
   SmrtObject,
   smrt,
@@ -57,25 +58,57 @@ function parseMetadata(raw: unknown): Record<string, unknown> {
   cli: { skipApiCheck: true },
 })
 export class ContentContributionAttachment extends SmrtObject {
+  @field({
+    labelKey:
+      'content.schema.ContentContributionAttachment.contributionId.label',
+  })
   @foreignKey('ContentContribution', {
     required: true,
     requiredFor: 'identity',
   })
   contributionId = '';
 
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.revisionId.label',
+  })
   @foreignKey('ContentContributionRevision')
   revisionId = '';
 
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.filename.label',
+  })
   filename = '';
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.mimeType.label',
+  })
   mimeType = '';
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.size.label',
+  })
   size = 0;
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.fileKey.label',
+  })
   fileKey = '';
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.sourceUri.label',
+  })
   sourceUri = '';
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.channel.label',
+  })
   channel: ContentContributionChannel = 'web';
 
+  @field({
+    labelKey:
+      'content.schema.ContentContributionAttachment.promotedAssetId.label',
+  })
   @crossPackageRef('@happyvertical/smrt-assets:Asset')
   promotedAssetId = '';
 
+  @field({
+    labelKey: 'content.schema.ContentContributionAttachment.metadata.label',
+  })
   metadata = '';
 
   @tenantId({ nullable: true })

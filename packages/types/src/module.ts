@@ -53,10 +53,14 @@
 export interface ModuleUISlot {
   /** Unique identifier (e.g., 'invoice-card', 'customer-form') */
   id: string;
-  /** Human-readable label */
+  /** Human-readable fallback label when no localized message is available. */
   label: string;
+  /** Stable interface catalog key for the label; never a persisted slot identifier. */
+  labelKey?: string;
   /** Description of the component's purpose */
   description?: string;
+  /** Stable interface catalog key for the description. */
+  descriptionKey?: string;
   /** Icon identifier (lucide icon names) */
   icon?: string;
   /** Display order (lower first) */
@@ -113,6 +117,10 @@ export interface SmrtModuleMeta {
   name: string;
   /** Human-readable display name */
   displayName: string;
+  /** Stable interface catalog key for the module display name. */
+  displayNameKey?: string;
+  /** Stable interface catalog key for the module description. */
+  descriptionKey?: string;
   /** Module description */
   description?: string;
   /** Module version */

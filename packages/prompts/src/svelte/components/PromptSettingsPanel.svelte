@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n.js';
+
+const { t } = useI18n();
+
 /**
  * PromptSettingsPanel — the shared prompt-management surface.
  *
@@ -21,7 +26,6 @@ import type { PromptSettingsChange, PromptSettingsView } from '../types.js';
 import {
   appRevertPreview,
   isTemplateEditable,
-  supplyingLevelLabel,
   tenantRevertPreview,
 } from '../types.js';
 
@@ -75,19 +79,26 @@ export interface Props {
 
 const {
   prompts = [],
-  tenantLabel = 'Tenant override',
+  tenantLabel,
   showApp = false,
   appEditable = false,
-  appLabel = 'App override',
+  appLabel,
   busy = false,
   contextKey,
   message = null,
   error = null,
-  emptyMessage = 'No prompts are registered yet. Definitions appear here once they are registered from code.',
-  saveLabel = 'Save',
+  emptyMessage,
+  saveLabel,
   formAction,
   onSave,
 }: Props = $props();
+
+const LEVELS: Record<string, string> = {
+  tenant: M['prompts.interface.level_tenant'],
+  app: M['prompts.interface.level_app'],
+  config: M['prompts.interface.level_config'],
+  default: M['prompts.interface.level_default'],
+};
 
 const appIsEditable = $derived(showApp && appEditable);
 const canSubmit = $derived(!busy && (onSave != null || formAction != null));
@@ -141,7 +152,7 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
             <div class="smrt-prompt-settings-panel__title-row" data-smrt-part="header">
               <h3 class="smrt-prompt-settings-panel__title" data-smrt-part="title">{prompt.description || prompt.key}</h3>
               <Badge variant="default" size="sm">
-                {supplyingLevelLabel(prompt.supplyingLevel)}
+                {t(LEVELS[prompt.supplyingLevel ?? "default"] ?? LEVELS.default)}
               </Badge>
             </div>
             <code class="smrt-prompt-settings-panel__key" data-smrt-part="key">{prompt.key}</code>
@@ -166,23 +177,23 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
                       checked={prompt.appTemplate != null}
                       disabled={busy || !isTemplateEditable(prompt)}
                     />
-                    {appLabel}
+                    {appLabel ?? t(M["prompts.interface.appLabel"])}
                   </label>
                   <textarea
                     class="smrt-prompt-settings-panel__textarea"
                     name="appTemplate"
-                    aria-label={appLabel}
+                    aria-label={appLabel ?? t(M["prompts.interface.appLabel"])}
                     rows="3"
                     disabled={busy || !isTemplateEditable(prompt)}
                     value={prompt.appTemplate ?? appRevertPreview(prompt)} data-smrt-part="input"
                   ></textarea>
                   <p class="smrt-prompt-settings-panel__hint" data-smrt-part="description">
-                    Unchecked reverts to: {appRevertPreview(prompt)}
+                    {t(M["prompts.interface.unchecked_reverts_to"])} {appRevertPreview(prompt)}
                   </p>
                 </div>
               {:else}
                 <div class="smrt-prompt-settings-panel__field" data-smrt-part="field">
-                  <span class="smrt-prompt-settings-panel__field-label" data-smrt-part="label">{appLabel}</span>
+                  <span class="smrt-prompt-settings-panel__field-label" data-smrt-part="label">{appLabel ?? t(M["prompts.interface.appLabel"])}</span>
                   <p class="smrt-prompt-settings-panel__readonly" data-smrt-part="value">
                     {prompt.appTemplate ?? appRevertPreview(prompt)}
                   </p>
@@ -198,18 +209,18 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
                   checked={prompt.tenantTemplate != null}
                   disabled={busy || !isTemplateEditable(prompt)}
                 />
-                {tenantLabel}
+                {tenantLabel ?? t(M["prompts.interface.tenantLabel"])}
               </label>
               <textarea
                 class="smrt-prompt-settings-panel__textarea"
                 name="tenantTemplate"
-                aria-label={tenantLabel}
+                aria-label={tenantLabel ?? t(M["prompts.interface.tenantLabel"])}
                 rows="4"
                 disabled={busy || !isTemplateEditable(prompt)}
                 value={prompt.tenantTemplate ?? tenantRevertPreview(prompt)} data-smrt-part="input"
               ></textarea>
               <p class="smrt-prompt-settings-panel__hint" data-smrt-part="description">
-                Unchecked reverts to: {tenantRevertPreview(prompt)}
+                {t(M["prompts.interface.unchecked_reverts_to"])} {tenantRevertPreview(prompt)}
               </p>
             </div>
 
@@ -219,13 +230,13 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
               size="sm"
               disabled={!canSubmit || !isTemplateEditable(prompt)}
             >
-              {saveLabel}
+              {saveLabel ?? t(M["prompts.interface.saveLabel"])}
             </Button>
           </form>
         </div>
       </Card>
     {:else}
-      <p class="smrt-prompt-settings-panel__empty" data-smrt-part="empty">{emptyMessage}</p>
+      <p class="smrt-prompt-settings-panel__empty" data-smrt-part="empty">{emptyMessage ?? t(M["prompts.interface.emptyMessage"])}</p>
     {/each}
   {/key}
 </section>
@@ -233,6 +244,10 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-prompt-settings-panel__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-prompt-settings-panel__root :global(input), .smrt-prompt-settings-panel__root :global(select), .smrt-prompt-settings-panel__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-prompt-settings-panel__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-prompt-settings-panel__root {
     display: flex;
     flex-direction: column;
@@ -257,7 +272,9 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
     flex-direction: column;
     gap: 0.25rem;
   }
+  .smrt-prompt-settings-panel__title-row :global(.smrt-badge__root) { white-space: normal; min-inline-size: 0; }
   .smrt-prompt-settings-panel__title-row {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     justify-content: space-between;

@@ -6,7 +6,7 @@ import PlanPicker, { type PlanPickerPlan } from './PlanPicker.svelte';
 import planPickerSource from './PlanPicker.svelte?raw';
 
 // Keep exact amounts and wording while allowing the host's USD symbol (e.g. US$).
-const usdFormat = new Intl.NumberFormat(undefined, {
+const usdFormat = new Intl.NumberFormat('en', {
   style: 'currency',
   currency: 'USD',
 });
@@ -39,10 +39,74 @@ describe('PlanPicker', () => {
     });
     expect(body).toContain('Gratuit');
     expect(body).toContain('Prix libre');
-    expect(body).toContain(`Au moins ${usdFormat.format(5)} par mois`);
-    expect(body).toContain(`Suggestion ${usdFormat.format(15)} par mois`);
+    expect(body).toContain(
+      `Au moins ${new Intl.NumberFormat('fr', { style: 'currency', currency: 'USD' }).format(5)} par mois`,
+    );
+    expect(body).toContain(
+      `Suggestion ${new Intl.NumberFormat('fr', { style: 'currency', currency: 'USD' }).format(15)} par mois`,
+    );
     expect(body).not.toContain('Pay what you can');
     expect(body).not.toContain('Suggested');
+  });
+
+  it.each([
+    'Host free',
+    'Free',
+    '',
+  ])('preserves explicit host label %j including empty and English-looking overrides', (label) => {
+    const { body } = render(PlanPickerI18n, {
+      props: {
+        locale: 'fr',
+        messages: { 'subscriptions.picker.free': label },
+        plans: [
+          {
+            planKey: 'free',
+            name: 'Literal host name',
+            description: 'Literal description',
+            pricingMode: 'free',
+            priceAmount: 0,
+            currency: 'USD',
+            billingInterval: 'custom interval',
+          },
+        ],
+      },
+    });
+    expect(body).toContain(`>${label}<!--`);
+    expect(body).toContain('Literal host name');
+    expect(body).toContain('Literal description');
+    expect(body).not.toContain('Gratuit');
+    expect(body).not.toContain('0,00');
+  });
+
+  it.each([
+    { locale: 'fr', expected: '0 feature' },
+    { locale: 'en', expected: '0 features' },
+  ])('uses $locale plural rules and formats a zero minimum without a zero suggestion', ({
+    locale,
+    expected,
+  }) => {
+    const { body } = render(PlanPickerI18n, {
+      props: {
+        locale,
+        plans: [
+          {
+            planKey: 'pwyc',
+            name: 'Raw plan',
+            pricingMode: 'pay_what_you_can',
+            priceAmount: 0,
+            minimumAmount: 0,
+            suggestedAmount: 0,
+            currency: 'JPY',
+            billingInterval: 'raw interval',
+          },
+        ],
+      },
+    });
+    expect(body).toContain(expected);
+    expect(body).toContain(
+      `Au moins ${new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY' }).format(0)} par raw interval`,
+    );
+    expect(body).not.toContain('Suggestion');
   });
 
   it('labels free and pay-what-you-can terms without presenting a zero fixed price', () => {

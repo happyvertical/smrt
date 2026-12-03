@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { page } from '$app/state';
 import type { CatalogModel } from '../catalog/types.ts';
 import { useDataSource } from '../data/context.ts';
@@ -120,7 +125,10 @@ const kindOf = (row: ModelRecord): ActiveForm | undefined =>
   withAxes.has(row.id) ? gridForm : mapForm;
 
 const kindLabel = (row: ModelRecord): string =>
-  kindOf(row)?.form.kindLabel ?? (withAxes.has(row.id) ? 'Clothing' : 'Simple');
+  kindOf(row)?.form.kindLabel ??
+  (withAxes.has(row.id)
+    ? i18n.t(M['planner.copy.clothing_5bea3a'])
+    : i18n.t(M['planner.copy.simple_3fee95']));
 
 const sortedRows = $derived(
   sortListRows(rows, sort, (row, key) => {
@@ -163,7 +171,10 @@ async function addImage(row: ModelRecord, file: File) {
   const sourceUri = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () =>
-      reject(reader.error ?? new Error('Could not read image.'));
+      reject(
+        reader.error ??
+          new Error(i18n.t(M['planner.copy.could_not_read_image_529969'])),
+      );
     reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file);
   });
@@ -181,11 +192,11 @@ async function addImage(row: ModelRecord, file: File) {
 
 <section data-smrt-component="FormWorkspace">
   <header>
-    <h2>{title ?? (model.name === 'Product' ? 'Products' : model.name)} {#if loaded}<small>{recordCount(rows.length)}</small>{/if}</h2>
+    <h2>{title ?? (model.name === 'Product' ? i18n.t(M["planner.copy.products_4edc8b"]) : model.name)} {#if loaded}<small>{recordCount(rows.length, i18n.locale, i18n.t)}</small>{/if}</h2>
     <div class="smrt-form-workspace__new" data-smrt-part="actions">
       {#each offered as active (active.form.id)}
         <button type="button" onclick={() => open(active)}>
-          New {createNoun(active.form.label, noun, scope?.equals !== undefined || offered.length === 1)}
+          {i18n.t(M["planner.copy.new_18fdd5"])} {createNoun(active.form.label, noun, scope?.equals !== undefined || offered.length === 1)}
         </button>
       {/each}
     </div>
@@ -215,23 +226,23 @@ async function addImage(row: ModelRecord, file: File) {
   {/if}
 
   {#if !loaded}
-    <p>Loading sample data...</p>
+    <p>{i18n.t(M["planner.copy.loading_sample_data_cc78ac"])}</p>
   {:else if rows.length === 0}
-    <p>No records yet. Create one above.</p>
+    <p>{i18n.t(M["planner.copy.no_records_yet_create_one_above_3b97f2"])}</p>
   {:else}
     <ProductMedia rows={rows} {images} onselect={addImage} />
     <div class="smrt-form-workspace__scroll" data-smrt-part="panel">
       <table class="smrt-planner-list__root">
         <thead>
           <tr>
-            {#each [{ key: 'name', label: 'Name' }, { key: 'kind', label: 'Kind' }, { key: 'price', label: 'Price' }, ...(showStock ? [{ key: 'stock', label: 'Stock' }] : [])] as column (column.key)}
+            {#each [{ key: 'name', label: i18n.t(M["planner.copy.name_dcd1d5"]) }, { key: 'kind', label: i18n.t(M["planner.copy.kind_f5387f"]) }, { key: 'price', label: i18n.t(M["planner.copy.price_93c91c"]) }, ...(showStock ? [{ key: 'stock', label: i18n.t(M["planner.copy.stock_d5cade"]) }] : [])] as column (column.key)}
               <th scope="col" aria-sort={sort?.key === column.key ? sort.direction : 'none'}>
                 <button type="button" class="smrt-planner-list__sort" onclick={() => (sort = nextListSort(sort, column.key))}>
                   {column.label}<span class="smrt-planner-list__icon" aria-hidden="true">{sort?.key === column.key ? (sort.direction === 'ascending' ? '↑' : '↓') : '↕'}</span>
                 </button>
               </th>
             {/each}
-            <th scope="col"><span class="smrt-form-workspace__visually-hidden" data-smrt-part="label">Actions</span></th>
+            <th scope="col"><span class="smrt-form-workspace__visually-hidden" data-smrt-part="label">{i18n.t(M["planner.copy.actions_ff8059"])}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -240,7 +251,7 @@ async function addImage(row: ModelRecord, file: File) {
             <tr>
               <td>{row.name}</td>
               <td>{kindLabel(row)}</td>
-              <td>{typeof row.price === 'number' ? formatMoney(row.price) : ''}</td>
+              <td>{typeof row.price === 'number' ? formatMoney(row.price, i18n.locale) : ''}</td>
               {#if showStock}<td>{stock.get(row.id) ?? '–'}</td>{/if}
               <td class="smrt-form-workspace__row-actions" data-smrt-part="actions">
                 {#if kind}
@@ -248,20 +259,20 @@ async function addImage(row: ModelRecord, file: File) {
                     type="button"
                     class="smrt-form-workspace__secondary"
                     data-smrt-part="action"
-                    aria-label={`Edit ${row.name}`}
+                    aria-label={i18n.t(M["planner.copy.edit_value1_b3cfc6"], { value1: row.name })}
                     onclick={() => open(kind, row.id)}
                   >
-                    Edit
+                    {i18n.t(M["planner.copy.edit_464c4f"])}
                   </button>
                 {/if}
                 <button
                   type="button"
                   class="smrt-form-workspace__secondary"
                   data-smrt-part="action"
-                  aria-label={`Delete ${row.name}`}
+                  aria-label={i18n.t(M["planner.copy.delete_value1_ff5250"], { value1: row.name })}
                   onclick={() => remove(row)}
                 >
-                  Delete
+                  {i18n.t(M["planner.copy.delete_e2d0a5"])}
                 </button>
               </td>
             </tr>

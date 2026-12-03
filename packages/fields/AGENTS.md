@@ -277,3 +277,14 @@ per-field `{defaultValue, visibility, help, label, order, locked}` for any
   same architecture family (override rows + layered resolver + TTL cache)
 - Core `FieldUIHints` (#2046) — the `@field({ ui })` code seed this package
   resolves over
+
+## Localized field presentation
+
+The `/i18n/catalog` export is request-safe static English/Spanish data. Resolved
+policy `labelKey` and `helpKey` describe code-origin presentation only; they are
+not stored policy columns. Code seeds retain explicit field `labelKey` and
+`descriptionKey` hints, or known package/field identity candidates. An explicit
+null suppresses inherited and inferred hints. App, tenant, and user literal
+label/help overrides clear the corresponding key, including values equal to
+the English fallback. Render only keys present in the active request catalog;
+unknown host schemas and custom labels/help keep their supplied text.

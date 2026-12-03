@@ -29,6 +29,7 @@ export const DEFAULT_PANEL_CONFIG: Record<PanelEdge, ShellPanelConfig> = {
     edge: 'top',
     scope: 'app',
     label: 'Header',
+    labelKey: 'ui.shell_region.header',
     initial: 'collapsed',
     presentation: 'overlay',
     hotkey: DEFAULT_SHELL_KEYMAP.top,
@@ -39,6 +40,7 @@ export const DEFAULT_PANEL_CONFIG: Record<PanelEdge, ShellPanelConfig> = {
     edge: 'left',
     scope: 'tenant',
     label: 'Left sidebar',
+    labelKey: 'ui.shell_region.left_sidebar',
     initial: 'collapsed',
     presentation: 'push',
     hotkey: DEFAULT_SHELL_KEYMAP.left,
@@ -49,6 +51,7 @@ export const DEFAULT_PANEL_CONFIG: Record<PanelEdge, ShellPanelConfig> = {
     edge: 'right',
     scope: 'focus',
     label: 'Right sidebar',
+    labelKey: 'ui.shell_region.right_sidebar',
     initial: 'collapsed',
     presentation: 'push',
     // The dock sits beside the page from the xl breakpoint (80rem, 1280px)
@@ -63,6 +66,7 @@ export const DEFAULT_PANEL_CONFIG: Record<PanelEdge, ShellPanelConfig> = {
     edge: 'bottom',
     scope: 'system',
     label: 'Footer',
+    labelKey: 'ui.shell_region.footer',
     initial: 'collapsed',
     presentation: 'overlay',
     hotkey: DEFAULT_SHELL_KEYMAP.bottom,
@@ -92,6 +96,11 @@ export function resolveShellConfig(
         {
           ...DEFAULT_PANEL_CONFIG[edge],
           ...override,
+          ...(override &&
+          Object.hasOwn(override, 'label') &&
+          !Object.hasOwn(override, 'labelKey')
+            ? { labelKey: undefined }
+            : {}),
           edge,
           scope: override?.scope ?? EDGE_SCOPES[edge],
         },
@@ -319,4 +328,14 @@ export class LocalStorageShellSettingsAdapter implements ShellSettingsAdapter {
       JSON.stringify(pruneShellSettingsDelta(delta)),
     );
   }
+}
+
+/** Translate explicitly keyed defaults, preserving every host-authored label. */
+export function resolveShellPanelLabel(
+  panel: Pick<ShellPanelConfig, 'label' | 'labelKey'>,
+  translate: (key: string) => string,
+): string {
+  if (!panel.labelKey) return panel.label;
+  const value = translate(panel.labelKey);
+  return value === panel.labelKey ? panel.label : value;
 }

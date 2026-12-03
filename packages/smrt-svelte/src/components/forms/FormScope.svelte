@@ -21,6 +21,12 @@
   submitted by an agent.
 -->
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import {
   type ControlInteractionRegistry,
   controlProposalInputSchema,
@@ -157,7 +163,9 @@ useWebMcpTool(
       name: options.name ?? controlProposalToolName(currentFormId),
       description:
         options.description ??
-        `Propose values for the "${purpose ?? currentFormId}" form. The person reviews and applies them; nothing is saved or submitted.`,
+        t(L['ui.form_scope.propose_values'], {
+          form: purpose ?? currentFormId,
+        }),
       inputSchema,
       // Stages proposals only: write-class, never destructive.
       annotations: {
@@ -177,8 +185,12 @@ useWebMcpTool(
           ...result,
           message:
             result.staged > 0
-              ? 'Proposed changes are waiting for the person to review and apply them. Nothing was saved or submitted.'
-              : 'No reviewable changes provided',
+              ? t(
+                  L[
+                    'ui.localized.form_scope.proposed_changes_are_waiting_for_the_person_to_review_and_apply_them_nothing_was_saved_or_submitted'
+                  ],
+                )
+              : t(L['ui.localized.form_scope.no_reviewable_changes_provided']),
         });
       },
     };

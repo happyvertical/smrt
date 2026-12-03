@@ -15,8 +15,10 @@ import userEvent from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
+const modeChange = vi.hoisted(() => vi.fn());
+
 vi.mock('../../../hooks/useAppState.svelte.js', () => ({
-  useAppState: () => ({ state: { mode: 'default' }, setMode: vi.fn() }),
+  useAppState: () => ({ state: { mode: 'default' }, setMode: modeChange }),
 }));
 vi.mock('../../../hooks/useSTT.svelte.js', () => ({
   useSTT: () => ({
@@ -99,4 +101,42 @@ describe('Form', () => {
     );
     expect(value).toBe('Grace');
   });
+});
+
+import { messageCatalog } from '../../../i18n/catalog.js';
+import BrandHarness from './form-branding-harness.svelte';
+
+it('renders the locale-neutral product wordmark through active translation without changing form data or mode actions', async () => {
+  for (const locale of ['en', 'es'])
+    expect(
+      messageCatalog.messages.find(
+        (message) =>
+          message.key === 'ui.form.smrt_wordmark' && message.locale === locale,
+      )?.template,
+    ).toBe('s-m-r-t');
+  const snapshot = (locale: string, wordmark: string) => ({
+    locale,
+    messages: { 'ui.form.smrt_wordmark': wordmark },
+  });
+  const view = render(BrandHarness, { snapshot: snapshot('en', 's-m-r-t') });
+  await userEvent.click(
+    screen.getByRole('button', { name: 's-m-r-t', exact: true }),
+  );
+  expect(modeChange).toHaveBeenCalledWith('smrt');
+  const input = screen.getByRole('textbox', { name: 'Retained caller value' });
+  await userEvent.clear(input);
+  await userEvent.type(input, 'Edited caller value');
+  // A host override proves this is an active message lookup, not a neutral literal.
+  await view.rerender({ snapshot: snapshot('es', 'Marca del anfitrión') });
+  expect(
+    screen.getByRole('button', { name: 'Marca del anfitrión', exact: true }),
+  ).toBeTruthy();
+  expect(
+    new FormData(view.container.querySelector('form')!).get('retained'),
+  ).toBe('Edited caller value');
+  await view.rerender({ snapshot: snapshot('es', 's-m-r-t') });
+  expect(
+    screen.getByRole('button', { name: 's-m-r-t', exact: true }),
+  ).toBeTruthy();
+  expect(input).toHaveValue('Edited caller value');
 });

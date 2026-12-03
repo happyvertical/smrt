@@ -1121,6 +1121,57 @@ describe('selectWebCollectionEntries', () => {
 });
 
 describe('buildWebFieldDefinitions', () => {
+  it('retains code-owned localization keys consistently from AOT and runtime metadata', () => {
+    const fields = buildWebFieldDefinitions(
+      obj({
+        className: 'Localized',
+        collection: 'localized',
+        fields: {
+          title: {
+            type: 'text',
+            description: 'Title help',
+            descriptionKey: 'app.title.help',
+            labelKey: 'app.title.label',
+          },
+          runtime: {
+            type: 'text',
+            _meta: {
+              description: 'Runtime help',
+              descriptionKey: 'app.runtime.help',
+              labelKey: 'app.runtime.label',
+            },
+          },
+          cleared: {
+            type: 'text',
+            labelKey: null,
+            descriptionKey: null,
+            _meta: { labelKey: 'parent.label', descriptionKey: 'parent.help' },
+          },
+          secret: {
+            type: 'text',
+            sensitive: true,
+            descriptionKey: 'app.secret.help',
+          },
+        },
+      }),
+    );
+    expect(fields.title).toMatchObject({
+      description: 'Title help',
+      descriptionKey: 'app.title.help',
+      labelKey: 'app.title.label',
+    });
+    expect(fields.runtime).toMatchObject({
+      description: 'Runtime help',
+      descriptionKey: 'app.runtime.help',
+      labelKey: 'app.runtime.label',
+    });
+    expect(fields.cleared).toMatchObject({
+      labelKey: null,
+      descriptionKey: null,
+    });
+    expect(fields).not.toHaveProperty('secret');
+  });
+
   const field = (f: Partial<FieldDefinition>): FieldDefinition =>
     ({ type: 'text', ...f }) as FieldDefinition;
 
@@ -1142,14 +1193,34 @@ describe('buildWebFieldDefinitions', () => {
       }),
     );
     expect(fields).toEqual({
-      name: { type: 'text', required: true },
-      price: { type: 'decimal', default: 0 },
-      inStock: { type: 'boolean' },
-      count: { type: 'integer' },
-      releasedAt: { type: 'datetime' },
-      meta: { type: 'json' },
-      ownerId: { type: 'foreignKey' },
-      tenantRef: { type: 'crossPackageRef' },
+      name: {
+        type: 'text',
+        required: true,
+        labelKey: 'core.fields.Product.name.label',
+      },
+      price: {
+        type: 'decimal',
+        default: 0,
+        labelKey: 'core.fields.Product.price.label',
+      },
+      inStock: {
+        type: 'boolean',
+        labelKey: 'core.fields.Product.inStock.label',
+      },
+      count: { type: 'integer', labelKey: 'core.fields.Product.count.label' },
+      releasedAt: {
+        type: 'datetime',
+        labelKey: 'core.fields.Product.releasedAt.label',
+      },
+      meta: { type: 'json', labelKey: 'core.fields.Product.meta.label' },
+      ownerId: {
+        type: 'foreignKey',
+        labelKey: 'core.fields.Product.ownerId.label',
+      },
+      tenantRef: {
+        type: 'crossPackageRef',
+        labelKey: 'core.fields.Product.tenantRef.label',
+      },
     });
   });
 
@@ -1169,6 +1240,7 @@ describe('buildWebFieldDefinitions', () => {
     expect(fields.discontinuedAt).toEqual({
       type: 'datetime',
       nullable: true,
+      labelKey: 'core.fields.Product.discontinuedAt.label',
     });
   });
 
@@ -1187,7 +1259,9 @@ describe('buildWebFieldDefinitions', () => {
         },
       }),
     );
-    expect(fields).toEqual({ name: { type: 'text' } });
+    expect(fields).toEqual({
+      name: { type: 'text', labelKey: 'core.fields.Product.name.label' },
+    });
   });
 
   it('carries @field description and _meta.ui hints through (#2046)', () => {
@@ -1216,9 +1290,15 @@ describe('buildWebFieldDefinitions', () => {
         required: true,
         description: 'Display name shown on invoices',
         ui: { basic: true, group: 'identity', order: 1 },
+        labelKey: 'core.fields.Product.name.label',
+        descriptionKey: 'core.fields.Product.name.description',
       },
-      taxClass: { type: 'text', ui: { locked: true } },
-      plain: { type: 'text' },
+      taxClass: {
+        type: 'text',
+        ui: { locked: true },
+        labelKey: 'core.fields.Product.taxClass.label',
+      },
+      plain: { type: 'text', labelKey: 'core.fields.Product.plain.label' },
     });
   });
 
@@ -1237,8 +1317,12 @@ describe('buildWebFieldDefinitions', () => {
       }),
     );
     expect(fields).toEqual({
-      notes: { type: 'text', ui: { widget: 'textarea' } },
-      junk: { type: 'text' },
+      notes: {
+        type: 'text',
+        ui: { widget: 'textarea' },
+        labelKey: 'core.fields.Order.notes.label',
+      },
+      junk: { type: 'text', labelKey: 'core.fields.Order.junk.label' },
     });
   });
 
@@ -1260,8 +1344,12 @@ describe('buildWebFieldDefinitions', () => {
       }),
     );
     expect(fields).toEqual({
-      totalAmount: { type: 'integer', ui: { format: 'money' } },
-      junk: { type: 'integer' },
+      totalAmount: {
+        type: 'integer',
+        ui: { format: 'money' },
+        labelKey: 'core.fields.Order.totalAmount.label',
+      },
+      junk: { type: 'integer', labelKey: 'core.fields.Order.junk.label' },
     });
   });
 
@@ -1289,9 +1377,19 @@ describe('buildWebFieldDefinitions', () => {
       }),
     );
     expect(fields).toEqual({
-      nested: { type: 'text', description: 'From runtime registration' },
-      topWins: { type: 'text', description: 'Top-level wins' },
-      junk: { type: 'text' },
+      nested: {
+        type: 'text',
+        description: 'From runtime registration',
+        labelKey: 'core.fields.Product.nested.label',
+        descriptionKey: 'core.fields.Product.nested.description',
+      },
+      topWins: {
+        type: 'text',
+        description: 'Top-level wins',
+        labelKey: 'core.fields.Product.topWins.label',
+        descriptionKey: 'core.fields.Product.topWins.description',
+      },
+      junk: { type: 'text', labelKey: 'core.fields.Product.junk.label' },
     });
   });
 
@@ -1322,10 +1420,14 @@ describe('buildWebFieldDefinitions', () => {
       }),
     );
     expect(fields).toEqual({
-      a: { type: 'text', ui: { locked: false } },
-      b: { type: 'text' },
-      c: { type: 'text' },
-      d: { type: 'text' },
+      a: {
+        type: 'text',
+        ui: { locked: false },
+        labelKey: 'core.fields.Product.a.label',
+      },
+      b: { type: 'text', labelKey: 'core.fields.Product.b.label' },
+      c: { type: 'text', labelKey: 'core.fields.Product.c.label' },
+      d: { type: 'text', labelKey: 'core.fields.Product.d.label' },
     });
   });
 
@@ -1350,7 +1452,9 @@ describe('buildWebFieldDefinitions', () => {
         },
       }),
     );
-    expect(fields).toEqual({ name: { type: 'text' } });
+    expect(fields).toEqual({
+      name: { type: 'text', labelKey: 'core.fields.Product.name.label' },
+    });
   });
 });
 

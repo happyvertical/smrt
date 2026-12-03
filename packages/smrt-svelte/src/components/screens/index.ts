@@ -23,6 +23,12 @@ export {
   recordTotals,
   totalsFields,
 } from './record-header.js';
+export {
+  getScreenRecordPresentation,
+  getScreenRecordView,
+  type ScreenRecordPresentation,
+  type ScreenRecordView,
+} from './record-presentation.js';
 export { screenRecordLabel, screenReferenceTarget } from './references.js';
 export {
   deriveScreenRelations,

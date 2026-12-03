@@ -1,4 +1,8 @@
 <script lang="ts">
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import {
   ReportConfirmation,
   type ReportConfirmationOutcome,
@@ -14,6 +18,7 @@ import { reportPath } from '../reports/store.ts';
 interface ReportProposalCardProps {
   /** The assistant's `reports.runtime.define` preview. */
   proposal: RuntimeReportProposal;
+  displayDescription?: string;
   /** How the card was answered, from the transcript (a reload shows it). */
   answered?: ReportConfirmationOutcome | null;
   /**
@@ -26,6 +31,7 @@ interface ReportProposalCardProps {
 
 let {
   proposal,
+  displayDescription,
   answered = null,
   onoutcome,
 }: ReportProposalCardProps = $props();
@@ -37,6 +43,7 @@ let {
 const reports = plannerReportsFor(useDataSource());
 const currency = $derived(cookbookStore.settings().currency);
 const fields = $derived(reports.fieldsFor(proposal.spec.source));
+
 let outcome = $state<ReportConfirmationOutcome | null>((() => answered)());
 let element = $state<HTMLDivElement | null>(null);
 function record(next: ReportConfirmationOutcome) {
@@ -52,6 +59,7 @@ function onsaved(report: SavedRuntimeReport) {
 <div bind:this={element}>
   <ReportConfirmation
     {proposal}
+    {displayDescription}
     confirm={reports.save}
     reportHref={(id) => appHref(reportPath(id))}
     {onsaved}

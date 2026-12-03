@@ -7,8 +7,11 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
+import { pluralKey } from '../../localization.js';
+import { L } from '../../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Callback when files are selected */
@@ -30,11 +33,11 @@ const {
 
 let isDragOver = $state(false);
 let pendingFiles = $state<File[]>([]);
-let sizeError = $state('');
+let sizeError = $state<string[]>([]);
 
 function validateAndStage(fileList: FileList | null) {
   if (!fileList || fileList.length === 0) return;
-  sizeError = '';
+  sizeError = [];
 
   const valid: File[] = [];
   const oversized: string[] = [];
@@ -48,7 +51,7 @@ function validateAndStage(fileList: FileList | null) {
   }
 
   if (oversized.length > 0) {
-    sizeError = `${oversized.join(', ')} exceed${oversized.length === 1 ? 's' : ''} the ${formatSize(maxSize)} limit`;
+    sizeError = oversized;
   }
 
   pendingFiles = [...pendingFiles, ...valid];
@@ -78,7 +81,7 @@ function handleInputChange(event: Event) {
 
 function removePending(index: number) {
   pendingFiles = pendingFiles.filter((_, i) => i !== index);
-  if (pendingFiles.length === 0) sizeError = '';
+  if (pendingFiles.length === 0) sizeError = [];
 }
 
 function confirmUpload() {
@@ -89,13 +92,14 @@ function confirmUpload() {
   }
   onupload(dt.files);
   pendingFiles = [];
-  sizeError = '';
+  sizeError = [];
 }
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024)
+    return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }
 
 function getFileIcon(type: string): string {
@@ -140,23 +144,23 @@ function getFileIcon(type: string): string {
           type="button"
           onclick={confirmUpload}
         >
-          {t(M['chat.file_upload.upload_files'], { count: pendingFiles.length, plural: pendingFiles.length !== 1 ? 's' : '' })}
+          {t(pluralKey('chat.file_upload.upload', pendingFiles.length, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(pendingFiles.length) })}
         </Button>
         <Button
           variant="secondary"
           size="sm"
           type="button"
-          onclick={() => { pendingFiles = []; sizeError = ''; }}
+          onclick={() => { pendingFiles = []; sizeError = []; }}
         >
-          Clear
+          {t(L['chat.fileupload.clear'])}
         </Button>
       </div>
     </div>
   {/if}
 
-  {#if sizeError}
+  {#if sizeError.length}
     <div class="smrt-file-upload__error" data-smrt-part="error" role="alert">
-      {sizeError}
+      {t(L['chat.file_upload.the_selected_files_exceed_the_limit'], { names: sizeError.join(', '), limit: formatSize(maxSize) })}
     </div>
   {/if}
 

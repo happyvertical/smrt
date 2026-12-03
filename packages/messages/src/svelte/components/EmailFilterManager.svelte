@@ -8,10 +8,13 @@
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { messagingFeedback } from '../feedback.js';
 import { M } from '../i18n.js';
+import { L } from '../strings.js';
 import type { BlacklistEntry, WhitelistEntry } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Array of allowed email addresses, domains, or patterns. */
@@ -173,7 +176,7 @@ function getPatternPlaceholder(type: string): string {
       class="section-btn"
       onclick={() => activeSection = 'whitelist'}
     >
-      Whitelist
+      {t(L['messages.emailfiltermanager.whitelist'])}
       <span class="smrt-email-filter-manager__count" data-smrt-part="count">{whitelist.length}</span>
     </Button>
     <Button
@@ -182,21 +185,21 @@ function getPatternPlaceholder(type: string): string {
       class="section-btn"
       onclick={() => activeSection = 'blacklist'}
     >
-      Blacklist
+      {t(L['messages.emailfiltermanager.blacklist'])}
       <span class="smrt-email-filter-manager__count" data-smrt-part="count">{blacklist.length}</span>
     </Button>
   </div>
 
   {#if filterError}
     <div class="smrt-email-filter-manager__error" data-smrt-part="error" role="alert" aria-live="assertive">
-      {filterError}
+      {t(L['messages.emailfiltermanager.could_not_update_mail_filter'], { message: messagingFeedback(filterError, t) })}
       <Button
         variant="ghost"
         size="sm"
         class="dismiss-btn"
         aria-label={t(M['messages.email_filter_manager.dismiss_error'])}
         onclick={() => filterError = null}
-      >&times;</Button>
+      >×</Button>
     </div>
   {/if}
 
@@ -213,7 +216,7 @@ function getPatternPlaceholder(type: string): string {
             size="sm"
             class="add-btn"
             onclick={() => { resetWhitelistForm(); showWhitelistForm = true; }}
-          >+ Add</Button>
+          >{t(L['messages.emailfiltermanager.add'])}</Button>
         {/if}
       </div>
 
@@ -222,15 +225,15 @@ function getPatternPlaceholder(type: string): string {
           <div class="smrt-email-filter-manager__form-title" data-smrt-part="title">{t(M['messages.email_filter_manager.add_whitelist_entry'])}</div>
           <div class="smrt-email-filter-manager__row" data-smrt-part="row">
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 0 0 120px;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-type">Type</label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-type">{t(L['messages.emailfiltermanager.type'])}</label>
               <Select id="wl-type" class="form-select" bind:value={wlType}>
-                <option value="email">Email</option>
-                <option value="domain">Domain</option>
-                <option value="regex">Regex</option>
+                <option value="email">{t(L['messages.emailfiltermanager.email'])}</option>
+                <option value="domain">{t(L['messages.emailfiltermanager.domain'])}</option>
+                <option value="regex">{t(L['messages.emailfiltermanager.regex'])}</option>
               </Select>
             </div>
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 1;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-pattern">Pattern</label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-pattern">{t(L['messages.emailfiltermanager.pattern'])}</label>
               <Input
                 id="wl-pattern"
                 class="form-input"
@@ -242,7 +245,7 @@ function getPatternPlaceholder(type: string): string {
           </div>
           <div class="smrt-email-filter-manager__row" data-smrt-part="row">
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 1;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-category">Category <span class="smrt-email-filter-manager__optional" data-smrt-part="meta">(optional)</span></label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-category">{t(L['messages.emailfiltermanager.category'])} <span class="smrt-email-filter-manager__optional" data-smrt-part="meta">{t(L['messages.emailfiltermanager.optional'])}</span></label>
               <Input
                 id="wl-category"
                 class="form-input"
@@ -252,7 +255,7 @@ function getPatternPlaceholder(type: string): string {
               />
             </div>
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 2;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-desc">Description</label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-desc">{t(L['messages.emailfiltermanager.description'])}</label>
               <Input
                 id="wl-desc"
                 class="form-input"
@@ -263,9 +266,9 @@ function getPatternPlaceholder(type: string): string {
             </div>
           </div>
           <div class="smrt-email-filter-manager__actions" data-smrt-part="actions">
-            <Button variant="secondary" size="sm" class="cancel-btn" onclick={resetWhitelistForm} disabled={savingWhitelist}>Cancel</Button>
+            <Button variant="secondary" size="sm" class="cancel-btn" onclick={resetWhitelistForm} disabled={savingWhitelist}>{t(L['messages.emailfiltermanager.cancel'])}</Button>
             <Button variant="primary" size="sm" class="save-btn" onclick={saveWhitelistEntry} disabled={savingWhitelist || !wlPattern.trim()}>
-              {savingWhitelist ? 'Saving...' : 'Add'}
+              {savingWhitelist ? t(L['messages.emailfiltermanager.saving']) : t(L['messages.emailfiltermanager.add_2'])}
             </Button>
           </div>
         </div>
@@ -296,7 +299,7 @@ function getPatternPlaceholder(type: string): string {
                   class="delete-btn"
                   onclick={() => removeWhitelistEntry(entry)}
                   title={t(M['messages.email_filter_manager.whitelist_remove'])}
-                >&times;</Button>
+                >×</Button>
               {/if}
             </div>
           {/each}
@@ -317,7 +320,7 @@ function getPatternPlaceholder(type: string): string {
             size="sm"
             class="add-btn"
             onclick={() => { resetBlacklistForm(); showBlacklistForm = true; }}
-          >+ Add</Button>
+          >{t(L['messages.emailfiltermanager.add'])}</Button>
         {/if}
       </div>
 
@@ -326,15 +329,15 @@ function getPatternPlaceholder(type: string): string {
           <div class="smrt-email-filter-manager__form-title" data-smrt-part="title">{t(M['messages.email_filter_manager.add_blacklist_entry'])}</div>
           <div class="smrt-email-filter-manager__row" data-smrt-part="row">
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 0 0 120px;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-type">Type</label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-type">{t(L['messages.emailfiltermanager.type'])}</label>
               <Select id="bl-type" class="form-select" bind:value={blType}>
-                <option value="email">Email</option>
-                <option value="domain">Domain</option>
-                <option value="regex">Regex</option>
+                <option value="email">{t(L['messages.emailfiltermanager.email'])}</option>
+                <option value="domain">{t(L['messages.emailfiltermanager.domain'])}</option>
+                <option value="regex">{t(L['messages.emailfiltermanager.regex'])}</option>
               </Select>
             </div>
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 1;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-pattern">Pattern</label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-pattern">{t(L['messages.emailfiltermanager.pattern'])}</label>
               <Input
                 id="bl-pattern"
                 class="form-input"
@@ -346,7 +349,7 @@ function getPatternPlaceholder(type: string): string {
           </div>
           <div class="smrt-email-filter-manager__row" data-smrt-part="row">
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 1;">
-              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-reason">Reason</label>
+              <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-reason">{t(L['messages.emailfiltermanager.reason'])}</label>
               <Input
                 id="bl-reason"
                 class="form-input"
@@ -359,14 +362,14 @@ function getPatternPlaceholder(type: string): string {
               <label class="smrt-email-filter-manager__label smrt-email-filter-manager__checkbox-label" data-smrt-part="label">
                 <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
                 <input type="checkbox" bind:checked={blAutoArchive} />
-                Auto-archive
+                {t(L['messages.emailfiltermanager.auto_archive'])}
               </label>
             </div>
           </div>
           <div class="smrt-email-filter-manager__actions" data-smrt-part="actions">
-            <Button variant="secondary" size="sm" class="cancel-btn" onclick={resetBlacklistForm} disabled={savingBlacklist}>Cancel</Button>
+            <Button variant="secondary" size="sm" class="cancel-btn" onclick={resetBlacklistForm} disabled={savingBlacklist}>{t(L['messages.emailfiltermanager.cancel'])}</Button>
             <Button variant="primary" size="sm" class="save-btn" onclick={saveBlacklistEntry} disabled={savingBlacklist || !blPattern.trim()}>
-              {savingBlacklist ? 'Saving...' : 'Add'}
+              {savingBlacklist ? t(L['messages.emailfiltermanager.saving']) : t(L['messages.emailfiltermanager.add_2'])}
             </Button>
           </div>
         </div>
@@ -387,7 +390,7 @@ function getPatternPlaceholder(type: string): string {
                   {/if}
                 </div>
                 {#if entry.autoArchive}
-                  <span class="smrt-email-filter-manager__auto-archive-tag" data-smrt-part="meta">auto-archive</span>
+                  <span class="smrt-email-filter-manager__auto-archive-tag" data-smrt-part="meta">{t(L['messages.emailfiltermanager.auto_archive_2'])}</span>
                 {/if}
               </div>
               {#if !isReadonly && onremoveblacklist}
@@ -397,7 +400,7 @@ function getPatternPlaceholder(type: string): string {
                   class="delete-btn"
                   onclick={() => removeBlacklistEntry(entry)}
                   title={t(M['messages.email_filter_manager.blacklist_remove'])}
-                >&times;</Button>
+                >×</Button>
               {/if}
             </div>
           {/each}

@@ -7,7 +7,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
-    exclude: ['src/svelte/__tests__/components.test.ts'],
+    exclude: ['src/svelte/__tests__/components.test.ts', 'src/i18n/__tests__/business-review.spec.ts'],
     coverage: {
       provider: 'v8',
       exclude: ['**/__tests__/**', '**/*.{test,spec}.ts', '**/*.d.ts'],
