@@ -6,7 +6,7 @@ export default defineConfig({
  plugins:[svelte({configFile:false})],
  resolve:{conditions:['browser'],alias:{'@happyvertical/smrt-svelte/workspace':here('../smrt-svelte/src/components/workspace/index.ts'),'@happyvertical/smrt-playground/svelte':here('../smrt-playground/src/svelte/index.ts'),'@happyvertical/smrt-svelte/app':here('../smrt-svelte/src/components/app/index.ts'),'$app/forms':here('./__tests__/i18n/title-kit-stubs.ts'),'$app/navigation':here('./__tests__/i18n/title-kit-stubs.ts'),'$app/state':here('./__tests__/i18n/title-kit-stubs.ts'),'@happyvertical/smrt-virt-web':here('./__tests__/i18n/title-kit-stubs.ts'),'#lib/i18n/locale-tool.js':here('./__tests__/i18n/title-kit-stubs.ts'),'#lib/sign-out.js':here('./__tests__/i18n/title-kit-stubs.ts'),'#lib':here('./template/src/lib')}},
  test:{environment:'jsdom',fileParallelism:false,include:['__tests__/i18n/*.dom.test.ts'],
-  globalSetup:['../vitest/src/test-home.global-setup.ts','./__tests__/setup/svelte-kit-stub.ts'],
+  globalSetup:['../vitest/src/test-home.global-setup.ts','./__tests__/setup/svelte-kit-stub.ts','./__tests__/setup/app-shell-kit-sync.ts'],
   setupFiles:['@happyvertical/smrt-ui/test-support/setup'],testTimeout:30000,
  },
 });
