@@ -46,6 +46,29 @@ the shell tables' row-level security; opt-out `SMRT_UNSAFE_ALLOW_RLS_BYPASS=1`,
 tests and local development only; cloud-profile.md). Liveness:
 `GET /api/_runtime/health`.
 
+## Error reporting (#5912)
+
+No app code. When the app has an errors binding (`GLITCHTIP_DSN`, a
+Sentry-compatible DSN), `hooks.server.ts` `init` calls
+`installErrorReporting` (`src/lib/server/error-reporting.ts`), which initialises
+`@happyvertical/smrt-product-kit/errors` (redacted exception only; privacy rules
+in that package's AGENTS.md). Unset or blank: nothing runs and the SDK is never
+imported.
+
+- **SDK**: `@sentry/node` is an OPTIONAL peer (`peerDependenciesMeta`). Install it
+  in the app to turn reporting on. It is loaded by a bundler-invisible dynamic
+  import, so it is never in the server bundle (the bundle-boundary pattern,
+  #1977); `registerOptionalDependency('@sentry/node', Sentry)` serves bundled
+  deployments. Missing SDK with a DSN set: one stderr warning, the server still
+  starts.
+- **No double init**: the kit initialises once per process, so an app that calls
+  `initServerErrorReporting` itself (before or after) shares the first reporter.
+- **Crash**: `./start` (which owns the exit) installs `installFatalErrorFlush`:
+  uncaught exception, report, flush at most 2 s, exit 1. `./embed` installs
+  nothing; the host owns its exit and may use the kit's `flush`.
+- **Opt out**: leave `GLITCHTIP_DSN` unset (or blank), or do not install
+  `@sentry/node`.
+
 ## Stopping: SIGTERM and SIGINT
 
 Installed by `./start` (`build/index.js`) once the server has initialised; not under `vite dev`, and not by `./embed`.

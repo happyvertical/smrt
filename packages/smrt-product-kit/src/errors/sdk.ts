@@ -12,6 +12,11 @@ export interface ErrorReportingSdk {
   ): unknown;
   /** Present on server SDKs; used to stop request bodies being serialised. */
   httpIntegration?(options: { maxIncomingRequestBodySize: 'none' }): unknown;
+  /**
+   * Wait for queued events to be sent, up to `timeoutMs`. Every
+   * Sentry-compatible SDK has it; without it the reporter's `flush` is a no-op.
+   */
+  flush?(timeoutMs?: number): PromiseLike<unknown> | unknown;
 }
 
 /** Options common to server and browser setup. */

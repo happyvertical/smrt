@@ -86,6 +86,15 @@ is no separate consent flag. **The product's privacy terms must match this.**
 You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
 `@sentry/browser`), so the kit adds no dependency.
 
+`initServerErrorReporting` initialises at most once per process: a second call
+(for example after `@happyvertical/smrt-app-shell` already did it from
+`GLITCHTIP_DSN`) returns the first reporter and does not touch the SDK again.
+`reporter.flush(timeoutMs = 2000)` sends queued reports, bounded, never rejects.
+`installFatalErrorFlush(reporter)` answers an uncaught exception by reporting
+it, flushing for at most 2 s, then exiting 1 like Node; call it only where you
+own the process exit. With another `uncaughtException` listener present it
+reports and flushes but leaves the exit to that listener.
+
 For Kit 3, declare the optional variables once in `src/env.ts`. The public
 flag is explicit; the private DSN and server analytics variables stay server-only.
 Returning `undefined` keeps the existing disabled-when-unset behavior:

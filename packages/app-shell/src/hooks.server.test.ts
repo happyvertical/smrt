@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   settleProvisioning: vi.fn(),
   methodCode: vi.fn(),
   requestCap: vi.fn(),
+  errorReporting: vi.fn(),
   env: { dev: false, building: false },
 }));
 vi.mock('$app/env', () => mocks.env);
@@ -59,6 +60,9 @@ vi.mock('#lib/server/import-runtime.js', () => ({
 }));
 vi.mock('#lib/server/events.js', () => ({
   closeAllStreams: mocks.closeStreams,
+}));
+vi.mock('#lib/server/error-reporting.js', () => ({
+  installErrorReporting: mocks.errorReporting,
 }));
 vi.mock('#lib/server/apps-rest.js', () => ({ appsRestHandle: vi.fn() }));
 
@@ -197,4 +201,18 @@ it('migrate-schema mode skips the startup gate and every start-up step, and only
   expect(mocks.install).toHaveBeenCalledWith(undefined, {
     run: expect.any(Function),
   });
+});
+it('starts error reporting before the runtime gate, and not during the build analysis', async () => {
+  const order: string[] = [];
+  mocks.errorReporting.mockImplementation(
+    async () => void order.push('errors'),
+  );
+  mocks.ready.mockImplementation(async () => void order.push('ready'));
+  mocks.imports.mockResolvedValue({});
+  await init();
+  expect(order).toEqual(['errors', 'ready']);
+  mocks.errorReporting.mockClear();
+  mocks.env.building = true;
+  await init();
+  expect(mocks.errorReporting).not.toHaveBeenCalled();
 });

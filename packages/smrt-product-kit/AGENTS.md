@@ -57,6 +57,11 @@ Planned subpaths (desktop) are added as new entries in
   request data, user identity or breadcrumbs, no traces, exception messages and
   frame variables stripped, only `route`, `method`, `status` tags. Do not widen
   `sanitizeErrorEvent`; the golden-payload tests must stay green.
+- Server init is once per process (a `globalThis` slot, `getServerErrorReporter`;
+  `resetServerErrorReporting` is for tests): `smrt-app-shell` initialises it from
+  `GLITCHTIP_DSN` and a product that also calls it gets the first reporter.
+  `reporter.flush` is bounded (default 2 s, never rejects); `installFatalErrorFlush`
+  is the crash path (capture, flush, exit 1) and belongs only to a process owner.
 - The SDK is injected (`sdk` option), never imported, so the kit has no SDK
   dependency. Tests use `@sentry/node` with a fake `transport`; no network.
 - Desktop reporting is the separate `./desktop` subpath with its own consent rules (below).
