@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as Sentry from '@sentry/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -5,7 +7,13 @@ import {
   initBrowserErrorReporting,
 } from './browser.js';
 import { sanitizeErrorEvent } from './redaction.js';
-import { createHandleServerError, initServerErrorReporting } from './server.js';
+import {
+  createHandleServerError,
+  getServerErrorReporter,
+  initServerErrorReporting,
+  installFatalErrorFlush,
+  resetServerErrorReporting,
+} from './server.js';
 
 const FAKE_DSN = 'https://fakekey@glitchtip.invalid/1';
 
@@ -32,6 +40,7 @@ function events(envelopes: unknown[]) {
 }
 
 afterEach(async () => {
+  resetServerErrorReporting();
   await Sentry.close(100);
 });
 
@@ -327,5 +336,205 @@ describe('sanitizeErrorEvent', () => {
       stacktrace: { frames: [{ filename: 'a.js', lineno: 3 }] },
     });
     expect(out.tags).toEqual({ route: '/a' });
+  });
+});
+
+describe('process-wide initialisation guard', () => {
+  it('a second init returns the first reporter and leaves the SDK alone', () => {
+    const first = { init: vi.fn(), captureException: vi.fn() };
+    const second = { init: vi.fn(), captureException: vi.fn() };
+    const env = { GLITCHTIP_DSN: FAKE_DSN };
+    const a = initServerErrorReporting({ sdk: first, env });
+    const b = initServerErrorReporting({ sdk: second, env });
+    expect(b).toBe(a);
+    expect(getServerErrorReporter()).toBe(a);
+    expect(first.init).toHaveBeenCalledTimes(1);
+    expect(second.init).not.toHaveBeenCalled();
+  });
+
+  it('a disabled init records nothing, so a later enabled one still starts', () => {
+    const sdk = { init: vi.fn(), captureException: vi.fn() };
+    initServerErrorReporting({ sdk, env: {} });
+    expect(getServerErrorReporter()).toBeUndefined();
+    initServerErrorReporting({ sdk, env: { GLITCHTIP_DSN: FAKE_DSN } });
+    expect(sdk.init).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('excludeIntegrations', () => {
+  it('drops the named SDK default integrations', () => {
+    const sdk = { init: vi.fn(), captureException: vi.fn() };
+    initServerErrorReporting({
+      sdk,
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+      excludeIntegrations: ['OnUncaughtException', 'OnUnhandledRejection'],
+    });
+    const defaults = [
+      { name: 'OnUncaughtException' },
+      { name: 'OnUnhandledRejection' },
+      { name: 'Other' },
+    ];
+    expect(sdk.init.mock.calls[0][0].integrations(defaults)).toEqual([
+      { name: 'Other' },
+    ]);
+  });
+});
+
+describe('flush', () => {
+  it('is a resolved no-op when disabled', async () => {
+    const reporter = initServerErrorReporting({
+      sdk: { init: vi.fn(), captureException: vi.fn() },
+      env: {},
+    });
+    await expect(reporter.flush?.()).resolves.toBe(true);
+  });
+
+  it('asks the SDK to flush with the default 2 s bound', async () => {
+    const flush = vi.fn(async () => true);
+    const reporter = initServerErrorReporting({
+      sdk: { init: vi.fn(), captureException: vi.fn(), flush },
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+    });
+    await expect(reporter.flush?.()).resolves.toBe(true);
+    expect(flush).toHaveBeenCalledWith(2000);
+  });
+
+  it('gives up on a stuck SDK at the bound and never rejects', async () => {
+    const stuck = initServerErrorReporting({
+      sdk: {
+        init: vi.fn(),
+        captureException: vi.fn(),
+        flush: () => new Promise(() => {}),
+      },
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+    });
+    const started = Date.now();
+    await expect(stuck.flush?.(50)).resolves.toBe(false);
+    expect(Date.now() - started).toBeLessThan(1000);
+
+    resetServerErrorReporting();
+    const failing = initServerErrorReporting({
+      sdk: {
+        init: vi.fn(),
+        captureException: vi.fn(),
+        flush: () => Promise.reject(new Error('down')),
+      },
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+    });
+    await expect(failing.flush?.()).resolves.toBe(false);
+  });
+});
+
+describe('installFatalErrorFlush', () => {
+  function fakeProcess() {
+    const listeners: Array<(error: unknown) => void> = [];
+    return {
+      listeners,
+      on: (_: string, fn: (error: unknown) => void) => {
+        listeners.push(fn);
+      },
+      off: (_: string, fn: (error: unknown) => void) => {
+        listeners.splice(listeners.indexOf(fn), 1);
+      },
+    };
+  }
+
+  it('does nothing for a disabled reporter', () => {
+    const proc = fakeProcess();
+    const reporter = initServerErrorReporting({
+      sdk: { init: vi.fn(), captureException: vi.fn() },
+      env: {},
+    });
+    installFatalErrorFlush(reporter, { process: proc as never });
+    expect(proc.listeners).toHaveLength(0);
+  });
+
+  it('captures, waits for the flush, then exits 1', async () => {
+    const order: string[] = [];
+    let release: (value: boolean) => void = () => {};
+    const sdk = {
+      init: vi.fn(),
+      captureException: vi.fn(() => void order.push('capture')),
+      flush: vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            order.push('flush');
+            release = resolve;
+          }),
+      ),
+    };
+    const reporter = initServerErrorReporting({
+      sdk,
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+    });
+    const proc = fakeProcess();
+    const exit = vi.fn((code: number) => void order.push(`exit ${code}`));
+    const log = vi.fn();
+    installFatalErrorFlush(reporter, { process: proc as never, exit, log });
+
+    const crash = new Error('boom');
+    proc.listeners[0](crash);
+    proc.listeners[0](crash); // a second fault while flushing is ignored
+    expect(exit).not.toHaveBeenCalled();
+    release(true);
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+    expect(order).toEqual(['capture', 'flush', 'exit 1']);
+    expect(sdk.captureException).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0][0]).toContain('boom');
+  });
+
+  it('still exits 1 when the flush times out', async () => {
+    const reporter = initServerErrorReporting({
+      sdk: {
+        init: vi.fn(),
+        captureException: vi.fn(),
+        flush: () => new Promise(() => {}),
+      },
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+    });
+    const proc = fakeProcess();
+    const exit = vi.fn();
+    installFatalErrorFlush(reporter, {
+      process: proc as never,
+      exit,
+      log: vi.fn(),
+      flushTimeoutMs: 30,
+    });
+    proc.listeners[0](new Error('x'));
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+  });
+
+  it('uninstall removes the listener', () => {
+    const reporter = initServerErrorReporting({
+      sdk: { init: vi.fn(), captureException: vi.fn() },
+      env: { GLITCHTIP_DSN: FAKE_DSN },
+    });
+    const proc = fakeProcess();
+    const off = installFatalErrorFlush(reporter, { process: proc as never });
+    off();
+    expect(proc.listeners).toHaveLength(0);
+  });
+});
+
+describe('crash exit code with a stuck flush (real process)', () => {
+  it('exits 1 at the deadline even when nothing else holds the event loop', () => {
+    const server = fileURLToPath(new URL('./server.ts', import.meta.url));
+    const script = `
+      import { initServerErrorReporting, installFatalErrorFlush } from ${JSON.stringify(server)};
+      const reporter = initServerErrorReporting({
+        env: { GLITCHTIP_DSN: 'https://fakekey@glitchtip.invalid/1' },
+        sdk: { init() {}, captureException() {}, flush: () => new Promise(() => {}) },
+      });
+      installFatalErrorFlush(reporter, { flushTimeoutMs: 300, log: () => {} });
+      throw new Error('crash');
+    `;
+    const started = Date.now();
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', '--input-type=module', '-e', script],
+      { encoding: 'utf8', timeout: 20_000 },
+    );
+    expect(result.status, result.stderr).toBe(1);
+    expect(Date.now() - started).toBeLessThan(15_000);
   });
 });
