@@ -68674,6 +68674,12 @@
             "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
             "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
           ]
+        },
+        {
+          "method": "NormalPlannercatalog regeneration changed41releaseversions0.74.7to0.75.0 only; trackedselectionsourceSHA refreshed.54owners/32932records/canonical48a9 retained. All8actualcommands0 acceptedwithconservative80MiBsoftcompletion qualification; no guardhistory erased.",
+          "checks": [
+            "/tmp/smrt-5813-train/planner-version-provenance-phase/final-receipt.json"
+          ]
         }
       ],
       "sourceTags": [
@@ -68681,7 +68687,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "aee2409334e70d47829530cfa0537857b5990ba331293906b05d5752dbd25596"
+      "currentSourceSha256": "13d6f6adcc0ca04a98ed6133c9fb14a8444fb4ed9ff85a1448fab114e33784b3"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",

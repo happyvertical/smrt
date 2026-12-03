@@ -48,6 +48,18 @@
         "rowCountsUnchanged": 3543,
         "cleanCensus": "OPEN remoteimmutablecensuspending"
       }
+    },
+    "plannerReleaseVersionProvenance": {
+      "baseHead": "ffc81890e38e9d1e0b63a17d7d710b9864d533f4",
+      "sourceCatalog": "packages/planner/src/lib/catalog/catalog.json",
+      "priorSourceSha256": "d38b4203e9d61f251420e2bc912a98c487038c12ff7820ac3e116ff43aafcb59",
+      "sourceSha256": "8b22e0b11c0baf77c22df827d279ab14fb014b68958e1204697726dcafdb6a51",
+      "semanticDelta": "41packageversion0.74.7to0.75.0 only;messagevalues/runtimealgorithm/APIunchanged",
+      "existingRowRebound": "packages/planner/src/lib/i18n/catalog.stock.generated.ts",
+      "candidateClosureCountUnchanged": 3543,
+      "baselineUnchanged": 8547,
+      "proof": "/tmp/smrt-5813-train/planner-version-provenance-phase/final-receipt.json",
+      "sourceFloor": "OPEN independentreview; clean-censusremoteproofpending"
     }
   },
   "baselineSources": [

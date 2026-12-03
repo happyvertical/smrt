@@ -57,7 +57,7 @@ import { messageCatalog as stock52 } from './catalog.stock/webhooks.generated.js
 export const stockCatalogSelection = {
   sourcePath: 'packages/planner/src/lib/catalog/catalog.json',
   sourceSha256:
-    'd38b4203e9d61f251420e2bc912a98c487038c12ff7820ac3e116ff43aafcb59',
+    '8b22e0b11c0baf77c22df827d279ab14fb014b68958e1204697726dcafdb6a51',
   selectedOwners: [
     '@happyvertical/smrt-ads',
     '@happyvertical/smrt-analytics',
