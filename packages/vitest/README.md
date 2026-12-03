@@ -227,6 +227,10 @@ it('should insert and query', async () => {
 - `@happyvertical/sql` -- database connections and transactions
 - `vitest` (peer) -- Vite test framework
 
+Workspace source fallbacks keep their TypeScript loader active until manifest
+generation completes, including lazy implementation imports. The loader is
+unregistered after the operation; published core entries remain the first choice.
+
 ## License
 
 MIT

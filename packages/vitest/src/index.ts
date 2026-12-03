@@ -444,7 +444,10 @@ function getWorkspaceSourceTsconfigPath(
   return existsSync(tsconfigPath) ? tsconfigPath : null;
 }
 
-async function importWorkspaceSourceModule<T>(href: string): Promise<T> {
+async function withWorkspaceSourceModule<T, R>(
+  href: string,
+  use: (module: T) => Promise<R>,
+): Promise<R> {
   const { register } = await import('tsx/esm/api');
   const tsconfigPath = getWorkspaceSourceTsconfigPath();
   const unregister = register(
@@ -452,10 +455,16 @@ async function importWorkspaceSourceModule<T>(href: string): Promise<T> {
   );
 
   try {
-    return (await import(href)) as T;
+    // The operation owns the loader lifetime: source modules may load more
+    // TypeScript lazily after their initial import has completed.
+    return await use((await import(href)) as T);
   } finally {
     await unregister();
   }
+}
+
+async function importWorkspaceSourceModule<T>(href: string): Promise<T> {
+  return withWorkspaceSourceModule<T, T>(href, async (module) => module);
 }
 
 function readWorkspacePackageRoots(root: string): Map<string, string> {
@@ -1142,20 +1151,29 @@ async function importSmrtCoreModule(): Promise<
   }
 }
 
-async function importSmrtCoreManifestModule(): Promise<
-  typeof import('@happyvertical/smrt-core/manifest')
-> {
+async function withSmrtCoreManifestModule<T>(
+  use: (
+    module: typeof import('@happyvertical/smrt-core/manifest'),
+  ) => Promise<T>,
+): Promise<T> {
   const specifier = '@happyvertical/smrt-core/manifest';
-
+  let module: typeof import('@happyvertical/smrt-core/manifest');
   try {
-    return await import(specifier);
+    module = await import(specifier);
   } catch {
     const fallbackHref = new URL(
       '../../core/src/manifest/index.ts',
       import.meta.url,
     ).href;
-    return await importWorkspaceSourceModule(fallbackHref);
+    return withWorkspaceSourceModule(fallbackHref, use);
   }
+  return use(module);
+}
+
+async function importSmrtCoreManifestModule(): Promise<
+  typeof import('@happyvertical/smrt-core/manifest')
+> {
+  return withSmrtCoreManifestModule(async (module) => module);
 }
 
 async function importDiscoverBaseClassesModule(): Promise<
@@ -1380,7 +1398,6 @@ async function generateLocalManifest(
   try {
     console.log('[smrt-vitest] Generating test manifest...');
 
-    const { ManifestBuilder } = await importSmrtCoreManifestModule();
     const { discoverBaseClasses } = await importDiscoverBaseClassesModule();
 
     // Discover base classes from external SMRT packages
@@ -1402,36 +1419,37 @@ async function generateLocalManifest(
     };
     writeFileSync(join(runDir, 'owner.json'), JSON.stringify(owner));
 
-    const builder = new ManifestBuilder(root);
-    const manifest = await builder.generate({
-      // File discovery
-      include: options.include || ['src/**/*.ts'],
-      exclude: options.exclude || [
-        '**/*.d.ts',
-        '**/node_modules/**',
-        '**/dist/**',
-      ],
+    const manifest = await withSmrtCoreManifestModule(({ ManifestBuilder }) =>
+      new ManifestBuilder(root).generate({
+        // File discovery
+        include: options.include || ['src/**/*.ts'],
+        exclude: options.exclude || [
+          '**/*.d.ts',
+          '**/node_modules/**',
+          '**/dist/**',
+        ],
 
-      // Scanner configuration
-      baseClasses,
-      followImports: true,
-      loadViteConfig: true,
-      discoverExternalPackages: true,
-      includeExternalBaseClasses: true,
-      includePrivateMethods: false,
-      includeStaticMethods: true,
+        // Scanner configuration
+        baseClasses,
+        followImports: true,
+        loadViteConfig: true,
+        discoverExternalPackages: true,
+        includeExternalBaseClasses: true,
+        includePrivateMethods: false,
+        includeStaticMethods: true,
 
-      // Output configuration - only this run's snapshot (#4128)
-      outputMode: 'explicit',
-      artifactPurpose: 'test',
-      outputDir: runDir,
-      outputName: 'manifest.json',
-      generateTypeStub: false,
+        // Output configuration - only this run's snapshot (#4128)
+        outputMode: 'explicit',
+        artifactPurpose: 'test',
+        outputDir: runDir,
+        outputName: 'manifest.json',
+        generateTypeStub: false,
 
-      // Metadata
-      injectPackageInfo: true,
-      moduleType: 'smrt',
-    });
+        // Metadata
+        injectPackageInfo: true,
+        moduleType: 'smrt',
+      }),
+    );
 
     const objectCount = Object.keys(manifest.objects).length;
     console.log(
