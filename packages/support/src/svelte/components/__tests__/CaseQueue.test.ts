@@ -40,8 +40,8 @@ describe('CaseQueue', () => {
     });
     expect(screen.getByText('SUP-1')).toBeInTheDocument();
     expect(screen.getByText('Login is broken')).toBeInTheDocument();
-    expect(screen.getByText('high')).toBeInTheDocument();
-    expect(screen.getByText('in progress')).toBeInTheDocument();
+    expect(screen.getByText('High')).toBeInTheDocument();
+    expect(screen.getByText('In progress')).toBeInTheDocument();
     expect(screen.getByText('Ada')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });

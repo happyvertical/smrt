@@ -148,10 +148,36 @@ describe('headless planner parity with the browser controller and the smrt engin
         const stripped = b.ok ? { ...b, snapshot: viewless(b.snapshot) } : b;
         if (name === 'import_cookbook' && b.ok && c.ok) {
           // The planner's check adds the requirements before the engine counts.
+          for (const [result, count] of [
+            [b, headless.cookbook().recipes.length],
+            [c, IMPORTED.recipes.length],
+          ] as const) {
+            expect(result.receipt.summary).toBe(`Imported ${count} recipes.`);
+            expect(result.receipt.summaryPresentation).toEqual({
+              parts: [
+                {
+                  key: 'cookbook.receipts.import_cookbook',
+                  fallback: result.receipt.summary,
+                  variables: { count },
+                },
+              ],
+            });
+          }
           expect({
             ...stripped,
-            receipt: { ...b.receipt, summary: '' },
-          }).toEqual({ ...c, receipt: { ...c.receipt, summary: '' } });
+            receipt: {
+              ...b.receipt,
+              summary: '',
+              summaryPresentation: undefined,
+            },
+          }).toEqual({
+            ...c,
+            receipt: {
+              ...c.receipt,
+              summary: '',
+              summaryPresentation: undefined,
+            },
+          });
         } else if (name === 'import_cookbook' && !b.ok && !c.ok) {
           // The planner's own strict import check speaks first and in its own
           // words (and migrates old ids); the code and where it points agree.

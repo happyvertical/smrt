@@ -290,21 +290,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Whether this record is public to ordinary asset APIs or private.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.accessMode.label',
       locale: 'en',
       template: 'Access mode',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.accessMode.values.private.label',
       locale: 'en',
       template: 'Private',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.accessMode.values.public.label',
       locale: 'en',
       template: 'Public',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.alt.label',
@@ -316,53 +320,63 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.fields.Image.createdAt.label',
       locale: 'en',
       template: 'Created at',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.created_at.label',
       locale: 'en',
       template: 'Created at',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.description.description',
       locale: 'en',
       template: 'Explain what the file contains and when it should be used.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.description.label',
       locale: 'en',
       template: 'Description',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalId.description',
       locale: 'en',
       template:
         'The reference used to identify this file at its original source.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalId.label',
       locale: 'en',
       template: 'External id',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalRefs.description',
       locale: 'en',
       template:
         'References that connect this file to copies held by other services.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalRefs.label',
       locale: 'en',
       template: 'External refs',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.folderId.description',
       locale: 'en',
       template: 'The folder that organizes this file in the asset library.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.folderId.label',
       locale: 'en',
       template: 'Folder',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.height.label',
@@ -374,122 +388,146 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.fields.Image.metadata.description',
       locale: 'en',
       template: 'Additional details recorded while processing this file.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.metadata.label',
       locale: 'en',
       template: 'Metadata',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.mimeType.description',
       locale: 'en',
       template: 'The file format, such as image/jpeg or application/pdf.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.mimeType.label',
       locale: 'en',
       template: 'Mime type',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.name.description',
       locale: 'en',
       template: 'A recognizable name for this file or media item.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.name.label',
       locale: 'en',
       template: 'Name',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.ownerProfileId.description',
       locale: 'en',
       template: 'The person or organization responsible for this asset.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.ownerProfileId.label',
       locale: 'en',
       template: 'Owner profile',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.primaryVersionId.description',
       locale: 'en',
       template: 'The first version of this file, linking its revision history.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.primaryVersionId.label',
       locale: 'en',
       template: 'Primary version',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceAssetId.description',
       locale: 'en',
       template: 'The original asset used to produce this file or variation.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceAssetId.label',
       locale: 'en',
       template: 'Source asset',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceType.description',
       locale: 'en',
       template: 'The service or source from which this file was obtained.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceType.label',
       locale: 'en',
       template: 'Source type',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceUri.description',
       locale: 'en',
       template: 'Where the original file is stored or can be retrieved.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceUri.label',
       locale: 'en',
       template: 'Source uri',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.statusSlug.description',
       locale: 'en',
       template:
         'The stage of this asset, such as draft, published, or archived.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.statusSlug.label',
       locale: 'en',
       template: 'Status slug',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.typeSlug.description',
       locale: 'en',
       template: 'The category of asset, such as an image, video, or document.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.typeSlug.label',
       locale: 'en',
       template: 'Type slug',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.updatedAt.label',
       locale: 'en',
       template: 'Updated at',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.updated_at.label',
       locale: 'en',
       template: 'Updated at',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.version.description',
       locale: 'en',
       template: 'The revision number of this file in its version history.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.version.label',
       locale: 'en',
       template: 'Version',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.width.label',
@@ -850,22 +888,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.models.Image.label',
       locale: 'en',
       template: 'Image',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.models.Image.plural_label',
       locale: 'en',
       template: 'Images',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.package.description',
       locale: 'en',
       template:
         'Image asset management with AI-powered categorization, search, editing, and metadata extraction for SMRT framework',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.package.label',
       locale: 'en',
       template: 'Images',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.photo_cutout_setup.choose_photo',
@@ -1897,21 +1939,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Indica si este registro es público para las API habituales de recursos o si es privado.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.accessMode.label',
       locale: 'es',
       template: 'Modo de acceso',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.accessMode.values.private.label',
       locale: 'es',
       template: 'Privado',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.accessMode.values.public.label',
       locale: 'es',
       template: 'Público',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.alt.label',
@@ -1923,54 +1969,64 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.fields.Image.createdAt.label',
       locale: 'es',
       template: 'Fecha de creación',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.created_at.label',
       locale: 'es',
       template: 'Fecha de creación',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.description.description',
       locale: 'es',
       template: 'Explica qué contiene el archivo y cuándo debe utilizarse.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.description.label',
       locale: 'es',
       template: 'Descripción',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalId.description',
       locale: 'es',
       template:
         'La referencia utilizada para identificar este archivo en su origen.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalId.label',
       locale: 'es',
       template: 'ID externo',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalRefs.description',
       locale: 'es',
       template:
         'Referencias que vinculan este archivo con copias guardadas en otros servicios.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.externalRefs.label',
       locale: 'es',
       template: 'Referencias externas',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.folderId.description',
       locale: 'es',
       template:
         'La carpeta que organiza este archivo en la biblioteca de recursos.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.folderId.label',
       locale: 'es',
       template: 'ID de la carpeta',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.height.label',
@@ -1983,127 +2039,151 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Detalles adicionales registrados durante el procesamiento de este archivo.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.metadata.label',
       locale: 'es',
       template: 'Metadatos',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.mimeType.description',
       locale: 'es',
       template: 'El formato del archivo, como image/jpeg o application/pdf.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.mimeType.label',
       locale: 'es',
       template: 'Tipo MIME',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.name.description',
       locale: 'es',
       template:
         'Un nombre reconocible para este archivo o elemento multimedia.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.name.label',
       locale: 'es',
       template: 'Nombre',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.ownerProfileId.description',
       locale: 'es',
       template: 'La persona u organización responsable de este recurso.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.ownerProfileId.label',
       locale: 'es',
       template: 'ID del perfil responsable',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.primaryVersionId.description',
       locale: 'es',
       template:
         'La primera versión de este archivo, que vincula su historial de revisiones.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.primaryVersionId.label',
       locale: 'es',
       template: 'ID de la versión principal',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceAssetId.description',
       locale: 'es',
       template:
         'El recurso original utilizado para crear este archivo o variación.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceAssetId.label',
       locale: 'es',
       template: 'ID del recurso de origen',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceType.description',
       locale: 'es',
       template: 'El servicio u origen del que se obtuvo este archivo.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceType.label',
       locale: 'es',
       template: 'Tipo de origen',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceUri.description',
       locale: 'es',
       template:
         'Dónde se guarda el archivo original o desde dónde se puede recuperar.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.sourceUri.label',
       locale: 'es',
       template: 'URI de origen',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.statusSlug.description',
       locale: 'es',
       template:
         'La etapa de este recurso, como draft (borrador), published (publicado) o archived (archivado).',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.statusSlug.label',
       locale: 'es',
       template: 'Identificador legible del estado',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.typeSlug.description',
       locale: 'es',
       template: 'La categoría del recurso, como imagen, vídeo o documento.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.typeSlug.label',
       locale: 'es',
       template: 'Identificador legible del tipo',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.updatedAt.label',
       locale: 'es',
       template: 'Fecha de actualización',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.updated_at.label',
       locale: 'es',
       template: 'Fecha de actualización',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.version.description',
       locale: 'es',
       template:
         'El número de revisión de este archivo en su historial de versiones.',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.version.label',
       locale: 'es',
       template: 'Versión',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.fields.Image.width.label',
@@ -2466,22 +2546,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.models.Image.label',
       locale: 'es',
       template: 'Imagen',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.models.Image.plural_label',
       locale: 'es',
       template: 'Imágenes',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.package.description',
       locale: 'es',
       template:
         'Gestión de recursos de imagen con categorización, búsqueda, edición y extracción de metadatos mediante IA para el framework SMRT',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.package.label',
       locale: 'es',
       template: 'Imágenes',
+      packageName: '@happyvertical/smrt-images',
     },
     {
       key: 'images.photo_cutout_setup.choose_photo',

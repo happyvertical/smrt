@@ -38,6 +38,8 @@ export interface FeatureEntry {
   /** Link tables, child records and tiny lookups; hidden unless "Show all". */
   plumbing: boolean;
   fieldNames: string[];
+  /** Owning factory count excludes system fields; absent on custom entries. */
+  fieldCount?: number;
   /** Humanized names of the child models that come along (line items). */
   includes: string[];
 }
@@ -73,6 +75,7 @@ export function featureEntries(
         described: model.description != null,
         plumbing: isPlumbing(model),
         fieldNames: model.fields.map((f) => f.name),
+        fieldCount: model.fields.filter((f) => !f.system).length,
         includes: childModels(catalog, model.id).map((c) =>
           presentModelLabel(c, i18n),
         ),
@@ -94,18 +97,21 @@ export function featureSummary(
         hasMessage ? { t, hasMessage } : undefined,
       ) +
         ' · ' +
-        t(
-          new Intl.PluralRules(locale ?? 'en').select(
-            entry.fieldNames.length,
-          ) === 'one'
-            ? 'planner.copy.count_field_86a1e5'
-            : 'planner.copy.count_fields_38edde',
-          {
-            count: locale
-              ? new Intl.NumberFormat(locale).format(entry.fieldNames.length)
-              : entry.fieldNames.length,
-          },
-        );
+        (entry.fieldCount === undefined ||
+        !Number.isSafeInteger(entry.fieldCount) ||
+        entry.fieldCount < 0
+          ? entry.description
+          : t(
+              new Intl.PluralRules(locale ?? 'en').select(entry.fieldCount) ===
+                'one'
+                ? 'planner.copy.count_field_86a1e5'
+                : 'planner.copy.count_fields_38edde',
+              {
+                count: locale
+                  ? new Intl.NumberFormat(locale).format(entry.fieldCount)
+                  : entry.fieldCount,
+              },
+            ));
 }
 
 /** Entries to list: features only, or everything when `showAll`. */

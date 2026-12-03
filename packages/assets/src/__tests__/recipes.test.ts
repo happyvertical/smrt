@@ -35,30 +35,43 @@ describe('assets feature recipes (#3725)', () => {
     ]);
     expect(AssetLibraryRecipe.nav).toEqual([
       {
+        // Not "Assets": that is the section the recipe suggests.
         label: 'Files & media',
+        labelKey: 'assets.recipe.files_media',
         model: Asset,
         icon: 'archive',
         description: 'Files and media you can organize, reuse and share.',
+        descriptionKey:
+          'assets.recipe.files_and_media_you_can_organize_reuse_and_share',
         noun: 'asset',
+        nounKey: 'assets.recipe.asset',
       },
       {
         label: 'Folders',
+        labelKey: 'assets.recipe.folders',
         model: Folder,
         icon: 'folder',
         description: 'Organize assets into clear, reusable groups.',
+        descriptionKey:
+          'assets.recipe.organize_assets_into_clear_reusable_groups',
         noun: 'folder',
+        nounKey: 'assets.recipe.folder',
       },
     ]);
     expect(AssetAttachmentsRecipe.models).toEqual([Asset, AssetAssociation]);
     expect(AssetAttachmentsRecipe.nav).toEqual([
       {
         label: 'Attachments',
+        labelKey: 'assets.recipe.attachments',
         key: 'attachments',
         model: Asset,
         icon: 'fileText',
         description:
           'Supporting files connected to the record you are viewing.',
+        descriptionKey:
+          'assets.recipe.supporting_files_connected_to_the_record_you_are_viewing',
         noun: 'attachment',
+        nounKey: 'assets.recipe.attachment',
       },
     ]);
     expect(AssetAttachmentsRecipe.requires).toEqual(['assets.library']);
@@ -68,15 +81,20 @@ describe('assets feature recipes (#3725)', () => {
     expect(AssetLibraryRecipe.group).toEqual({
       id: 'assets',
       label: 'Files and media',
+      labelKey: 'assets.recipe.files_and_media',
       summary:
         'Organize files and media, then attach them to the records that need them.',
+      summaryKey:
+        'assets.recipe.organize_files_and_media_then_attach_them_to_the_records_that_need_them',
     });
     expect(AssetAttachmentsRecipe.group).toEqual(AssetLibraryRecipe.group);
     expect(AssetLibraryRecipe.section).toEqual({
       id: 'assets',
       label: 'Assets',
+      labelKey: 'assets.recipe.assets',
       icon: 'folder',
       description: 'Files, media and attachments for your work.',
+      descriptionKey: 'assets.recipe.files_media_and_attachments_for_your_work',
     });
     expect(AssetAttachmentsRecipe.section).toEqual(AssetLibraryRecipe.section);
   });

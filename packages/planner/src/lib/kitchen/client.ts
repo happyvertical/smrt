@@ -51,11 +51,13 @@ export interface KitchenResult {
 
 export type KitchenOutcome =
   | { ok: true; result: KitchenResult }
-  | {
-      ok: false;
-      errors: string[];
-      messages?: { key: string; vars?: Record<string, string | number> }[];
-    };
+  | { ok: false; errors: string[] };
+
+/** Internal UI projection; never part of the Kitchen public result or wire payload. */
+export interface KitchenUiResult {
+  outcome: KitchenOutcome;
+  presentation?: { key: string; vars?: Record<string, string | number> }[];
+}
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
@@ -107,6 +109,15 @@ export async function sendToKitchen(
   cookbook: Cookbook,
   fetcher: typeof fetch = fetch,
 ): Promise<KitchenOutcome> {
+  return (await sendToKitchenForUi(config, cookbook, fetcher)).outcome;
+}
+
+/** Internal opt-in UI boundary for locally produced failures only. */
+export async function sendToKitchenForUi(
+  config: KitchenConfig,
+  cookbook: Cookbook,
+  fetcher: typeof fetch = fetch,
+): Promise<KitchenUiResult> {
   let response: Response;
   try {
     response = await fetcher(config.endpoint, {
@@ -120,11 +131,13 @@ export async function sendToKitchen(
     });
   } catch {
     return {
-      ok: false,
-      errors: [
-        'The kitchen could not be reached. Is `smrt kitchen` still running?',
-      ],
-      messages: [
+      outcome: {
+        ok: false,
+        errors: [
+          'The kitchen could not be reached. Is `smrt kitchen` still running?',
+        ],
+      },
+      presentation: [
         {
           key: 'planner.copy.the_kitchen_could_not_be_reached_is_smrt_kitchen_still__3681c7',
         },
@@ -139,28 +152,30 @@ export async function sendToKitchen(
   }
   if (response.ok && isObject(body) && body.ok === true) {
     return {
-      ok: true,
-      result: {
-        dir: typeof body.dir === 'string' ? body.dir : '',
-        mode: body.mode === 'update' ? 'update' : 'new',
-        installed: body.installed === true,
-        added: strings(body.added),
-        nextSteps: strings(body.nextSteps),
+      outcome: {
+        ok: true,
+        result: {
+          dir: typeof body.dir === 'string' ? body.dir : '',
+          mode: body.mode === 'update' ? 'update' : 'new',
+          installed: body.installed === true,
+          added: strings(body.added),
+          nextSteps: strings(body.nextSteps),
+        },
       },
     };
   }
   const errors = isObject(body) ? strings(body.errors) : [];
-  if (isObject(body) && typeof body.error === 'string') {
-    errors.push(body.error);
-  }
+  if (isObject(body) && typeof body.error === 'string') errors.push(body.error);
   return {
-    ok: false,
-    errors: errors.length
-      ? errors
-      : [`The kitchen answered ${response.status}.`],
+    outcome: {
+      ok: false,
+      errors: errors.length
+        ? errors
+        : [`The kitchen answered ${response.status}.`],
+    },
     ...(!errors.length
       ? {
-          messages: [
+          presentation: [
             {
               key: 'planner.copy.the_kitchen_answered_status_1db74a',
               vars: { status: response.status },

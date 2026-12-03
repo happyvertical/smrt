@@ -9,7 +9,14 @@
     "modelSourceFiles": 346,
     "finalReviewedFiles": 3406,
     "finalReviewedNewSources": 693,
-    "actualBaseReviewedFiles": 3529
+    "actualBaseReviewedFiles": 3529,
+    "fullValidationRepairPass2": {
+      "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+      "existingRowsRebound": 51,
+      "newRows": 0,
+      "proof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/closure-pass2-rebind-proof.json",
+      "sourceFloor": "OPEN final joint review"
+    }
   },
   "baselineSources": [
     "packages/ads/AGENTS.md",

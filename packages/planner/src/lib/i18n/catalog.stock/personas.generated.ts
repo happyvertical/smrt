@@ -163,21 +163,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.fields.DirectiveProposal.status.values.approved.label',
       locale: 'en',
       template: 'Approved',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.DirectiveProposal.status.values.pending.label',
       locale: 'en',
       template: 'Pending',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.DirectiveProposal.status.values.rejected.label',
       locale: 'en',
       template: 'Rejected',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.DirectiveProposal.status.values.superseded.label',
       locale: 'en',
       template: 'Superseded',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.actorId.label',
@@ -273,31 +277,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.fields.Feedback.signalType.values.accept.label',
       locale: 'en',
       template: 'Accept',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.correction.label',
       locale: 'en',
       template: 'Correction',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.metric.label',
       locale: 'en',
       template: 'Metric',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.outcome.label',
       locale: 'en',
       template: 'Outcome',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.rating.label',
       locale: 'en',
       template: 'Rating',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.reject.label',
       locale: 'en',
       template: 'Reject',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.source.label',
@@ -309,11 +319,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.fields.Feedback.source.values.autonomous.label',
       locale: 'en',
       template: 'Autonomous',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.source.values.human.label',
       locale: 'en',
       template: 'Human',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.success.label',
@@ -398,48 +410,57 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'AgentPersona SmrtObject — a tenant/context-scoped behavioral profile for an agent class.',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.AgentPersona.label',
       locale: 'en',
       template: 'Agent Persona',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.AgentPersona.plural_label',
       locale: 'en',
       template: 'Agent personas',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.DirectiveProposal.description',
       locale: 'en',
       template:
         "A pending, human-reviewable proposed edit to a persona's instructions.",
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.DirectiveProposal.label',
       locale: 'en',
       template: 'Directive Proposal',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.DirectiveProposal.plural_label',
       locale: 'en',
       template: 'Directive proposals',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.Feedback.description',
       locale: 'en',
       template:
         'A single reinforcement signal against a persona and a learning episode.',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.Feedback.label',
       locale: 'en',
       template: 'Feedback',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.Feedback.plural_label',
       locale: 'en',
       template: 'Feedbacks',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.AgentPersona.actsAsProfileId.label',
@@ -601,21 +622,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.fields.DirectiveProposal.status.values.approved.label',
       locale: 'es',
       template: 'Aprobado',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.DirectiveProposal.status.values.pending.label',
       locale: 'es',
       template: 'Pendiente',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.DirectiveProposal.status.values.rejected.label',
       locale: 'es',
       template: 'Rechazado',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.DirectiveProposal.status.values.superseded.label',
       locale: 'es',
       template: 'Sustituido',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.actorId.label',
@@ -711,31 +736,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.fields.Feedback.signalType.values.accept.label',
       locale: 'es',
       template: 'Aceptar',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.correction.label',
       locale: 'es',
       template: 'Corrección',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.metric.label',
       locale: 'es',
       template: 'Métrica',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.outcome.label',
       locale: 'es',
       template: 'Resultado',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.rating.label',
       locale: 'es',
       template: 'Valoración',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.signalType.values.reject.label',
       locale: 'es',
       template: 'Rechazar',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.source.label',
@@ -747,11 +778,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.fields.Feedback.source.values.autonomous.label',
       locale: 'es',
       template: 'Autónomo',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.source.values.human.label',
       locale: 'es',
       template: 'Persona',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.fields.Feedback.success.label',
@@ -836,48 +869,57 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'AgentPersona SmrtObject: un perfil de comportamiento de una clase de agente limitado a una organización y un contexto.',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.AgentPersona.label',
       locale: 'es',
       template: 'Personalidad de agente',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.AgentPersona.plural_label',
       locale: 'es',
       template: 'Personalidades de agentes',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.DirectiveProposal.description',
       locale: 'es',
       template:
         'Una propuesta pendiente de cambio de las instrucciones de una personalidad, revisable por una persona.',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.DirectiveProposal.label',
       locale: 'es',
       template: 'Propuesta de directriz',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.DirectiveProposal.plural_label',
       locale: 'es',
       template: 'Propuestas de directrices',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.Feedback.description',
       locale: 'es',
       template:
         'Una señal individual de refuerzo sobre una personalidad y un episodio de aprendizaje.',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.Feedback.label',
       locale: 'es',
       template: 'Retroalimentación',
+      packageName: '@happyvertical/smrt-personas',
     },
     {
       key: 'personas.models.Feedback.plural_label',
       locale: 'es',
       template: 'Señales de retroalimentación',
+      packageName: '@happyvertical/smrt-personas',
     },
   ],
 };

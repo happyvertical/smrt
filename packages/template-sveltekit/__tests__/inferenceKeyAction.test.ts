@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { InferenceSettingsPageData } from '@happyvertical/smrt-inference/server';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { createInferenceSettingsPage } from '../host/settings.js';
+import { messageCatalog } from '../src/i18n/catalog.js';
 
 // The runtime is built from app config at import; the action refuses before
 // it would ever be touched.
@@ -72,8 +73,17 @@ describe('Inference settings saveKey action', () => {
     expect(server).not.toContain('keySet: false');
     expect(readFileSync(join(route, '+page.svelte'), 'utf8')).toContain('InferenceSettingsPage {data}');
     const page = readFileSync(join(here, '..', 'host', 'InferenceSettingsPage.svelte'), 'utf8');
-    expect(page).toContain('<title>Assistant · Settings</title>');
-    expect(page).toContain('basePath="/settings" title="Assistant"');
+    expect(page).toMatch(/<title>\{shellT\(ShellM\[['"]template_sveltekit\.inference_settings_page\.assistant_settings['"]\]\)\}<\/title>/);
+    expect(page).toContain('<ShellSettingsPage basePath="/settings"');
+    expect(page).toMatch(/title=\{shellT\(ShellM\[['"]template_sveltekit\.inference_settings_page\.assistant['"]\]\)\}/);
+    for (const [key, english, spanish] of [
+      ['template_sveltekit.inference_settings_page.assistant_settings', 'Assistant · Settings', 'Asistente · Configuración'],
+      ['template_sveltekit.inference_settings_page.assistant', 'Assistant', 'Asistente'],
+    ]) {
+      for (const [locale, template] of [['en', english], ['es', spanish]]) {
+        expect(messageCatalog.messages).toContainEqual(expect.objectContaining({key, locale, template}));
+      }
+    }
     expect(page).toContain("save('saveKey', change)");
     expect(page).toContain('data.canEdit');
   });

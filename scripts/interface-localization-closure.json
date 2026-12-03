@@ -1546,6 +1546,27 @@
       "changedTemplates": 0,
       "actualCopyCases": 2,
       "publishedConsumer": "pending new normal archives/actual generated compiler/native/browser replay"
+    },
+    "fullValidationRepairPass2": {
+      "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+      "normalTestBaseline": "/tmp/smrt-5813-train/root-validation/pass2/final-summary.json",
+      "diagnostic": "Interrupted143 on second byte-identical Content generated epoch; partial59failures/21packages, never a green substitute",
+      "sourceChanges": "/tmp/smrt-5813-train/actual-base-integration/pass2-post-diagnostic-ownership-plan.json",
+      "exactRebindProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/closure-pass2-rebind-proof.json",
+      "exactRebindProofSha256": "5ba089a9e5d24a257ea7a15e9804df43db19df2350f287366caebc2cd4c665e5",
+      "publicCatalogs": 62,
+      "publicRawRecords": 37814,
+      "catalogOwnerNormalization": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+      "plannerScope": {
+        "catalogs": 54,
+        "rawRecords": 32818,
+        "canonicalSha256": "637ead978f451b4288963ae7d780eac6ffa6273821663b41cfddfaf89ead825e"
+      },
+      "sourceFloor": "OPEN final joint review; package floors inherited only by exact immutable coverage matching",
+      "pendingValidation": [
+        "Current committed full documented root validation",
+        "Final actual-base joint source/metadata review"
+      ]
     }
   },
   "files": [
@@ -2342,7 +2363,7 @@
       "path": "packages/agents/src/i18n/catalog.ts",
       "owner": "inference",
       "classification": "no-copy",
-      "rationale": "Pure server-safe assembler imports English+Spanish data, assembles deterministic package inventory and imports no component; it contains no rendered words. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure server-safe assembler imports English+Spanish data, assembles deterministic package inventory and imports no component; it contains no rendered words. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -2387,12 +2408,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "5e7f366702bd18a0210c682f232a7cebfe41cc6ee5d4d070db02855ce555353a"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "1e47466418a2191c6bd80fe905fcc4a3eb6a5aa248962d585fe7350565183562",
+          "currentSourceSha256": "a8c875f4e6c266f5953f4956839542807f842952b7b414d8b8be7b784cae9074",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-interface-path"
+        "current-interface-path",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "1e47466418a2191c6bd80fe905fcc4a3eb6a5aa248962d585fe7350565183562"
+      "currentSourceSha256": "a8c875f4e6c266f5953f4956839542807f842952b7b414d8b8be7b784cae9074"
     },
     {
       "path": "packages/agents/src/i18n/catalogs.ts",
@@ -3761,7 +3794,7 @@
       "path": "packages/analytics/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -3792,12 +3825,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "f6fcbae7c189432a9b3edb2d4a6d9cb51ae0acebb9439ca43dee4ed7140150fb",
+          "currentSourceSha256": "a561e3954f0fc76c95f981c1630d14feca2b95d98db1a6d5fe456137f8a82d62",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "f6fcbae7c189432a9b3edb2d4a6d9cb51ae0acebb9439ca43dee4ed7140150fb"
+      "currentSourceSha256": "a561e3954f0fc76c95f981c1630d14feca2b95d98db1a6d5fe456137f8a82d62"
     },
     {
       "path": "packages/analytics/src/i18n/catalogs.ts",
@@ -13750,13 +13795,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "8468c80de86484003664200a775297662af107068a333079aa27dd2f0db4fb0b",
+          "currentSourceSha256": "ab0642393e82a763a606f91448239fa762b66a8c742653685fd41e2dcdde84e9",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/approvals/[id]/decide/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "8468c80de86484003664200a775297662af107068a333079aa27dd2f0db4fb0b"
+      "currentSourceSha256": "ab0642393e82a763a606f91448239fa762b66a8c742653685fd41e2dcdde84e9"
     },
     {
       "path": "packages/app-shell/src/routes/api/approvals/pending/+server.ts",
@@ -13778,13 +13834,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "fc9eac4f74dec472ba7b62eb6ae2f252fcd1ad6c9cfb383a95ffe45a8d8077e8",
+          "currentSourceSha256": "d25aa3690b679172abbad9667d822e6fd1eecfaff6bc6caf718cb359a0063e6f",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/approvals/pending/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "fc9eac4f74dec472ba7b62eb6ae2f252fcd1ad6c9cfb383a95ffe45a8d8077e8"
+      "currentSourceSha256": "d25aa3690b679172abbad9667d822e6fd1eecfaff6bc6caf718cb359a0063e6f"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/addField/+server.ts",
@@ -13806,13 +13873,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "5664fdecebfc0e7f5b7a0d8e03cbe7488528e8c2eef65b999ac19d95ba822c67",
+          "currentSourceSha256": "29486d8e92dc5b27e2077e0695669dea812aa9af7a7aa8c0184d8e21e6ff19bf",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/addField/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5664fdecebfc0e7f5b7a0d8e03cbe7488528e8c2eef65b999ac19d95ba822c67"
+      "currentSourceSha256": "29486d8e92dc5b27e2077e0695669dea812aa9af7a7aa8c0184d8e21e6ff19bf"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/addMethod/+server.ts",
@@ -13834,13 +13912,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "139aa1448655e6911762cd78bc0d1f07925b488794fd8896172e9d7709eeb12a",
+          "currentSourceSha256": "8a697388794f71358197ab9b2586d9fdea8293da6941dc159667eb45857fe5ba",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/addMethod/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "139aa1448655e6911762cd78bc0d1f07925b488794fd8896172e9d7709eeb12a"
+      "currentSourceSha256": "8a697388794f71358197ab9b2586d9fdea8293da6941dc159667eb45857fe5ba"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/changeFieldType/+server.ts",
@@ -13862,13 +13951,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "4158a5358576f00d5315b76a9fc3036011596b6b251e0b340286f1ce7f152e9c",
+          "currentSourceSha256": "df2c68f9c0a0b3e8a8976b3452ea764abb9e958b47551b69c1902d3fe0a6ce7f",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/changeFieldType/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "4158a5358576f00d5315b76a9fc3036011596b6b251e0b340286f1ce7f152e9c"
+      "currentSourceSha256": "df2c68f9c0a0b3e8a8976b3452ea764abb9e958b47551b69c1902d3fe0a6ce7f"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/cleanUp/+server.ts",
@@ -13890,13 +13990,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "35f6a6df08179da73c56efcb6567c6c943839067636be91b935de3170e57b82e",
+          "currentSourceSha256": "4121b9eb8fb7cfe90ed70a010c3a253f77ee95be50e323467b1a4c95075b97a9",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/cleanUp/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "35f6a6df08179da73c56efcb6567c6c943839067636be91b935de3170e57b82e"
+      "currentSourceSha256": "4121b9eb8fb7cfe90ed70a010c3a253f77ee95be50e323467b1a4c95075b97a9"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/defineModel/+server.ts",
@@ -13918,13 +14029,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "6ea1f08f45ae4dd88f0d0023c277749c46cacd06f4a52adc85146317b8e6e503",
+          "currentSourceSha256": "235028573a054dceae0f424cb45a580c7488bc67845662d407d7dc481663e780",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/defineModel/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "6ea1f08f45ae4dd88f0d0023c277749c46cacd06f4a52adc85146317b8e6e503"
+      "currentSourceSha256": "235028573a054dceae0f424cb45a580c7488bc67845662d407d7dc481663e780"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/describe/+server.ts",
@@ -13946,13 +14068,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "9c154963d256d15ef18cb48020e4b68d2caa3c9c05b64a9432e10892caf709b8",
+          "currentSourceSha256": "45ebcc7c511cf0b290fb96b743ce59bbb02384e4658ee1a92285343fa5f0be70",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/describe/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "9c154963d256d15ef18cb48020e4b68d2caa3c9c05b64a9432e10892caf709b8"
+      "currentSourceSha256": "45ebcc7c511cf0b290fb96b743ce59bbb02384e4658ee1a92285343fa5f0be70"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/enableRecipe/+server.ts",
@@ -13974,13 +14107,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "7bf6dcf16188f729f24e5e96eb0c97437cb259832538db7c437fd952d3027e7f",
+          "currentSourceSha256": "98e07d5054b8ae83a3b957af28379bcd17afc4041be628baa0445383abfa06d4",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/enableRecipe/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "7bf6dcf16188f729f24e5e96eb0c97437cb259832538db7c437fd952d3027e7f"
+      "currentSourceSha256": "98e07d5054b8ae83a3b957af28379bcd17afc4041be628baa0445383abfa06d4"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/exportTemplate/+server.ts",
@@ -14002,13 +14146,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "48e2a85be66684633cf23b8e71f07b0804a47366845abd200f17f253ae4ce393",
+          "currentSourceSha256": "4ac70b8356a47ac81edd93fccac88002ecbc1a234040fe714310c5cb1be60fdf",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/exportTemplate/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "48e2a85be66684633cf23b8e71f07b0804a47366845abd200f17f253ae4ce393"
+      "currentSourceSha256": "4ac70b8356a47ac81edd93fccac88002ecbc1a234040fe714310c5cb1be60fdf"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/hideField/+server.ts",
@@ -14030,13 +14185,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "9cbd792d36c55832f66989b774b4731708078c006d4b8b5704ae12faaab0d3ab",
+          "currentSourceSha256": "52347a9e346ddeddb015360885dd5765d580b0f432681b3576882fcb51bdc742",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/hideField/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "9cbd792d36c55832f66989b774b4731708078c006d4b8b5704ae12faaab0d3ab"
+      "currentSourceSha256": "52347a9e346ddeddb015360885dd5765d580b0f432681b3576882fcb51bdc742"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/history/+server.ts",
@@ -14058,13 +14224,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "5ac25f78663cd5887adb7924cfe3db2c7fe4e806167042dac276b5e71e44468f",
+          "currentSourceSha256": "14230753246844e5092e27c0bb1b78d78ea780eab65f1dd909e41c8efce9fc9a",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/history/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5ac25f78663cd5887adb7924cfe3db2c7fe4e806167042dac276b5e71e44468f"
+      "currentSourceSha256": "14230753246844e5092e27c0bb1b78d78ea780eab65f1dd909e41c8efce9fc9a"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/importTemplate/+server.ts",
@@ -14086,13 +14263,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "160236c3cd552ff3bdabeddc5c608990dac6c153cb2e1ad4a1c1616a59cb4fcd",
+          "currentSourceSha256": "267a01a55c7f2ca81b842559e4146122921be4858bba36fcfcdfbccfb00c8671",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/importTemplate/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "160236c3cd552ff3bdabeddc5c608990dac6c153cb2e1ad4a1c1616a59cb4fcd"
+      "currentSourceSha256": "267a01a55c7f2ca81b842559e4146122921be4858bba36fcfcdfbccfb00c8671"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/removeField/+server.ts",
@@ -14114,13 +14302,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "231f115ebe88805b2033a9946be9ce0d1187542fb367c9574ecf1855745227ea",
+          "currentSourceSha256": "2b5c9ffaf5d86d61d322c65cc3e7ff5e447c718ecd2736d51b8bd5a6c008c70e",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/removeField/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "231f115ebe88805b2033a9946be9ce0d1187542fb367c9574ecf1855745227ea"
+      "currentSourceSha256": "2b5c9ffaf5d86d61d322c65cc3e7ff5e447c718ecd2736d51b8bd5a6c008c70e"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/removeModel/+server.ts",
@@ -14142,13 +14341,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "e2bb820dc926ff4908bf020083c33da47a870f2a5701ec1fc132982337ff17cf",
+          "currentSourceSha256": "23811cf891358929e18dc54f4386ee9f104bc62aaaac4d9df63af2d590ff2b68",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/removeModel/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "e2bb820dc926ff4908bf020083c33da47a870f2a5701ec1fc132982337ff17cf"
+      "currentSourceSha256": "23811cf891358929e18dc54f4386ee9f104bc62aaaac4d9df63af2d590ff2b68"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/renameField/+server.ts",
@@ -14170,13 +14380,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "0012c569cf52dde822da379fc4956eda78cd33e666c93375ae1c9e275499aa25",
+          "currentSourceSha256": "a7da82fc0d7d977dd06eb07a808e756aabb5e6199533243dbe400d438879fe92",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/renameField/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "0012c569cf52dde822da379fc4956eda78cd33e666c93375ae1c9e275499aa25"
+      "currentSourceSha256": "a7da82fc0d7d977dd06eb07a808e756aabb5e6199533243dbe400d438879fe92"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/undo/+server.ts",
@@ -14198,13 +14419,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "4712b441787a3cb369f8f66e6b8303e335d3becb48440cfe59525389fa5d6cb5",
+          "currentSourceSha256": "b409e496c87258b6eccdeabc083ead6c48d17bee30d478346367b250c94da3c9",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/undo/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "4712b441787a3cb369f8f66e6b8303e335d3becb48440cfe59525389fa5d6cb5"
+      "currentSourceSha256": "b409e496c87258b6eccdeabc083ead6c48d17bee30d478346367b250c94da3c9"
     },
     {
       "path": "packages/app-shell/src/routes/api/apps/undoTo/+server.ts",
@@ -14226,13 +14458,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Normal ignored generated output, exact import-only preimage reconstruction",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "28e38c28cc44cb134669ade5a572bb5b049b5773d780df8d3b886a8352b10dea",
+          "currentSourceSha256": "281e362baec49717a0b333d0b2797654c8092b18a8c5b98b04e92661dffee710",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-import-delta.json",
+          "artifactSha256": "d6dadbb79c8a1d6db316c22d252504a19e54df8f72284dfb11cc278306832702",
+          "completeSourceContext": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/ignored-generated-api-context/packages/app-shell/src/routes/api/apps/undoTo/+server.ts",
+          "classificationRetained": true
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "28e38c28cc44cb134669ade5a572bb5b049b5773d780df8d3b886a8352b10dea"
+      "currentSourceSha256": "281e362baec49717a0b333d0b2797654c8092b18a8c5b98b04e92661dffee710"
     },
     {
       "path": "packages/app-shell/src/routes/api/assistant/status/+server.ts",
@@ -20355,7 +20598,7 @@
       "path": "packages/assets/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -20386,12 +20629,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "3693a24824d474cd47b8e0e7e2cee2e7157bc6d826881f46f657f548614c065c",
+          "currentSourceSha256": "2eeb8b2ddca1602d3eee32367b94bc5da67584afa77cdbd239947620895ef511",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "3693a24824d474cd47b8e0e7e2cee2e7157bc6d826881f46f657f548614c065c"
+      "currentSourceSha256": "2eeb8b2ddca1602d3eee32367b94bc5da67584afa77cdbd239947620895ef511"
     },
     {
       "path": "packages/assets/src/i18n/catalogs.ts",
@@ -20932,12 +21187,22 @@
             },
             "anchors": []
           }
+        },
+        {
+          "method": "Normal generated registration epoch, repeated typecheck/build fixedpoint",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "2a37f0e7ad061fe6e34597d14bf454d7ceb1f8243af74b36a5476cac5d530fb3",
+          "currentSourceSha256": "536cffd988e3d3be1bcd6e5563e415c8551dcf67bea33a82e03e7b7f0d628bf0",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/registration-fixedpoint/final.json",
+          "artifactSha256": "f5024b9455ce7513dfca342efa69b22e4d315f0f26d08a9d939a64e527eb8479",
+          "priorSemanticDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/register-typecheck-drift/caption-hint-only-proof.json"
         }
       ],
       "sourceTags": [
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "2a37f0e7ad061fe6e34597d14bf454d7ceb1f8243af74b36a5476cac5d530fb3"
+      "currentSourceSha256": "536cffd988e3d3be1bcd6e5563e415c8551dcf67bea33a82e03e7b7f0d628bf0"
     },
     {
       "path": "packages/assets/src/playground.ts",
@@ -21568,7 +21833,7 @@
       "path": "packages/assets/src/svelte/__tests__/localization.test.ts",
       "owner": "media",
       "classification": "demo",
-      "rationale": "Executable test-only localization/context harness, excluded from published Svelte artifacts by prune-svelte-package-artifacts.js. Fixture strings exercise preserved host content, failures and exact locale output. This exact source is byte-equivalent to reviewed terminal endpoint 81cd445e71f052494ed0283396d139e85911dfd5; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Executable test-only localization/context harness, excluded from published Svelte artifacts by prune-svelte-package-artifacts.js. Fixture strings exercise preserved host content, failures and exact locale output. This exact source is byte-equivalent to reviewed terminal endpoint 81cd445e71f052494ed0283396d139e85911dfd5; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -21641,12 +21906,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "e063975ccbff4dccbb13c0f03e21f3126c0588e6f6def53a5aa83db589678539"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "94fdad058d90973a700efbca195770126468680d778f322abdf805aca79b4b8a",
+          "currentSourceSha256": "f059e045eab5626f14c358b1818a011849dbc35bbc665131baad1f89e624d57c",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "94fdad058d90973a700efbca195770126468680d778f322abdf805aca79b4b8a"
+      "currentSourceSha256": "f059e045eab5626f14c358b1818a011849dbc35bbc665131baad1f89e624d57c"
     },
     {
       "path": "packages/assets/src/svelte/__tests__/media-localization-harness.svelte",
@@ -34316,12 +34593,22 @@
             },
             "anchors": []
           }
+        },
+        {
+          "method": "Normal generated registration epoch, repeated typecheck/build fixedpoint",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "e14b4c0c918ef3294aed0f250b11fd255c3d706caf1814abc3dfa126746ea05a",
+          "currentSourceSha256": "d50677fbd0d28a6c817131e5a7f4864cf5d506b0d7db516bf3a4a82f81a1393e",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/registration-fixedpoint/final.json",
+          "artifactSha256": "f5024b9455ce7513dfca342efa69b22e4d315f0f26d08a9d939a64e527eb8479",
+          "priorSemanticDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/register-typecheck-drift/caption-hint-only-proof.json"
         }
       ],
       "sourceTags": [
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "e14b4c0c918ef3294aed0f250b11fd255c3d706caf1814abc3dfa126746ea05a"
+      "currentSourceSha256": "d50677fbd0d28a6c817131e5a7f4864cf5d506b0d7db516bf3a4a82f81a1393e"
     },
     {
       "path": "packages/content/src/mock-smrt-client.ts",
@@ -40038,7 +40325,7 @@
       "path": "packages/core/src/vite-plugin/sveltekit-generator.ts",
       "owner": "integration",
       "classification": "protocol",
-      "rationale": "Named code generation/import/SQL/auth/tool or host SDK contract; exclude only under the audited consumer trace, not a backend-wide rule. Named generated-module/worker import-map, SQL migration tracking, registry type or public collection access path. Changed strings are code/module specifiers, SQL identifiers, dependency paths or developer errors; not stock rendered captions. Generator output remains subject to final runtime/public gates.",
+      "rationale": "Named code generation/import/SQL/auth/tool or host SDK contract; exclude only under the audited consumer trace, not a backend-wide rule. Named generated-module/worker import-map, SQL migration tracking, registry type or public collection access path. Changed strings are code/module specifiers, SQL identifiers, dependency paths or developer errors; not stock rendered captions. Generator output remains subject to final runtime/public gates. The generated projection-helper import follows the same explicit displayLabelProjection opt-in as its call sites. Original plain/STI generated bytes are restored without rebaselining; current opted-in serializer behavior and raw data remain unchanged.",
       "evidence": [
         {
           "method": "Integration semantic reachability review",
@@ -40858,13 +41145,25 @@
               }
             ]
           }
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "5de2ae15d4a0651dc11f072ca2c6dde626bf0cb14c31578af5db83e1bdf20fb9",
+          "currentSourceSha256": "57eb33f792fa5724da8e74a05cd38585ca4aa729b76a3df700941d6339d8b968",
+          "owner": "inventory_root",
+          "authorReceipt": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/core-generator-focused-receipt.json",
+          "authorReceiptSha256": "07814e425416df8a08e731e5a2a2b4be6b1398b324d074cdcd1f8437d99dbcf1",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
         "metadata-candidate",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5de2ae15d4a0651dc11f072ca2c6dde626bf0cb14c31578af5db83e1bdf20fb9"
+      "currentSourceSha256": "57eb33f792fa5724da8e74a05cd38585ca4aa729b76a3df700941d6339d8b968"
     },
     {
       "path": "packages/core/src/vite-plugin/sync-apply-route.ts",
@@ -43368,7 +43667,7 @@
       "path": "packages/events/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -43399,12 +43698,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12",
+          "currentSourceSha256": "bbddeb157c505e3dacebae024c42befe79a5c5ce88e49d644f9c267915d2f98c",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12"
+      "currentSourceSha256": "bbddeb157c505e3dacebae024c42befe79a5c5ce88e49d644f9c267915d2f98c"
     },
     {
       "path": "packages/events/src/i18n/catalogs.ts",
@@ -49725,7 +50036,7 @@
       "path": "packages/images/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -49756,12 +50067,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "09803da20ffdeb877a6f38095f358a64c593a5d57d3b4ef68a51503182128a3e",
+          "currentSourceSha256": "8f5100b420dce468e35ca79c21a1fdf452a509129d3bd21edda68e0594244ce2",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "09803da20ffdeb877a6f38095f358a64c593a5d57d3b4ef68a51503182128a3e"
+      "currentSourceSha256": "8f5100b420dce468e35ca79c21a1fdf452a509129d3bd21edda68e0594244ce2"
     },
     {
       "path": "packages/images/src/i18n/catalogs.ts",
@@ -63252,7 +63575,7 @@
       "path": "packages/personas/src/i18n/catalog.ts",
       "owner": "inference",
       "classification": "no-copy",
-      "rationale": "Pure server-safe assembler imports English+Spanish data, assembles deterministic package inventory and imports no component; it contains no rendered words. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure server-safe assembler imports English+Spanish data, assembles deterministic package inventory and imports no component; it contains no rendered words. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -63297,12 +63620,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "5e7f366702bd18a0210c682f232a7cebfe41cc6ee5d4d070db02855ce555353a"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "38490ebfed043c38f1297139ecea4200905bb0b6a5398215f85db3b246992570",
+          "currentSourceSha256": "4675f763e63c9e1d51845c16b65ed619d7a1d41919977e82a82518c44faac5a7",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-interface-path"
+        "current-interface-path",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "38490ebfed043c38f1297139ecea4200905bb0b6a5398215f85db3b246992570"
+      "currentSourceSha256": "4675f763e63c9e1d51845c16b65ed619d7a1d41919977e82a82518c44faac5a7"
     },
     {
       "path": "packages/personas/src/i18n/catalogs.ts",
@@ -65264,7 +65599,7 @@
       "path": "packages/planner/src/lib/components/ExportPanel.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "ExportPanel rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "ExportPanel rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt. Owned copy confirmations resolve at presentation; validated-input receipt counts and non-system field counts retain canonical producer semantics. The public Kitchen result retains its legacy fields/status/errors while localized presentation remains an internal UI seam; raw export/user values remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -65286,12 +65621,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "b5b274b2193391c0b1cc82c308e6954f925f9e83d4e5235a89259c77cc7ddcb8"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "ed7e3f541ffbef4575bd4355d930864846af962562e6755c6773008f38047d70",
+          "currentSourceSha256": "175faf956e3ee887df3807b3c9ab6487bcb5528be1346331a69acb70f7a337ba",
+          "owner": "planner_captions",
+          "authorReceipt": "/tmp/smrt-5813-train/planner-validation-repair/freeze.json",
+          "authorReceiptSha256": "4d2fb75eb6470ff89112f3e1e6c71cb06161b61caf62dd72357fb76b4ad1f971",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "svelte-script"
+        "svelte-script",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "ed7e3f541ffbef4575bd4355d930864846af962562e6755c6773008f38047d70"
+      "currentSourceSha256": "175faf956e3ee887df3807b3c9ab6487bcb5528be1346331a69acb70f7a337ba"
     },
     {
       "path": "packages/planner/src/lib/components/FeatureCard.svelte",
@@ -67637,13 +67984,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "5ec107409a7c3877643e56c2e962e2df26693d2b9e27fabaf78156c32dc06528",
+          "currentSourceSha256": "5b7bb8b81cd4ba51b63b31a9306413fbd62d0b2c79fbac51dc5af5805535f453",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5ec107409a7c3877643e56c2e962e2df26693d2b9e27fabaf78156c32dc06528"
+      "currentSourceSha256": "5b7bb8b81cd4ba51b63b31a9306413fbd62d0b2c79fbac51dc5af5805535f453"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -67705,13 +68063,24 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "63a5d969700e5697b0c6f7e94416aefc45ef0becfb48edc43e20626878296389",
+          "currentSourceSha256": "9706eb311692cf59afd14aff5d47bf922ced442eab9c2b2388f79b9920cb9f2e",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
         "integration-source-review",
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "63a5d969700e5697b0c6f7e94416aefc45ef0becfb48edc43e20626878296389"
+      "currentSourceSha256": "9706eb311692cf59afd14aff5d47bf922ced442eab9c2b2388f79b9920cb9f2e"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -67746,12 +68115,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "5406331dedfae022d7f4b87124e25f7496869fd84d13ad6da5884f0e24b19c23",
+          "currentSourceSha256": "7bdb5b051f7db6222e3429eb46b2640973c26e19b9f207c84142fd1f51dfcd99",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5406331dedfae022d7f4b87124e25f7496869fd84d13ad6da5884f0e24b19c23"
+      "currentSourceSha256": "7bdb5b051f7db6222e3429eb46b2640973c26e19b9f207c84142fd1f51dfcd99"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/analytics.generated.ts",
@@ -67766,12 +68146,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "eda6ebcf3a6bc8e14f46a2bf2fb0dcde6328b12f7026004cf5c42e861d225ee7",
+          "currentSourceSha256": "5363f599dde464a81cb02bd5898e1c5abecb1803e23ec22b323e45dca7e09948",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "eda6ebcf3a6bc8e14f46a2bf2fb0dcde6328b12f7026004cf5c42e861d225ee7"
+      "currentSourceSha256": "5363f599dde464a81cb02bd5898e1c5abecb1803e23ec22b323e45dca7e09948"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/app-mcp.generated.ts",
@@ -67826,12 +68217,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "954e1f4412a6173742d9405a1750a2160498a9b96bb5cdd0cf59cfbb7a2f68b4",
+          "currentSourceSha256": "9bc68d8c45f047d61ce6e211522802a7d13f0efc34dcd0c87ebc27babb2f64b8",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "954e1f4412a6173742d9405a1750a2160498a9b96bb5cdd0cf59cfbb7a2f68b4"
+      "currentSourceSha256": "9bc68d8c45f047d61ce6e211522802a7d13f0efc34dcd0c87ebc27babb2f64b8"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/chat.generated.ts",
@@ -67962,12 +68364,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "63ed43ee801ea1b206beae83517f18603642c75ff990608ef7c92e87e18321f1",
+          "currentSourceSha256": "ab2b4c6eabd613401873783b54f9b4c51621cf59b777fef5de7eb2a92482b344",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "63ed43ee801ea1b206beae83517f18603642c75ff990608ef7c92e87e18321f1"
+      "currentSourceSha256": "ab2b4c6eabd613401873783b54f9b4c51621cf59b777fef5de7eb2a92482b344"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/expenses.generated.ts",
@@ -68082,12 +68495,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "a4601a60bea2d5b2f2ff7bee93bfa3ec40319dd3a8e12f1a1742cbe2d1cfa6cb",
+          "currentSourceSha256": "86c1f2a00e7b513c3e54aaf9b1094d6d41f30fa4992c93103f3ad41057b7b417",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "a4601a60bea2d5b2f2ff7bee93bfa3ec40319dd3a8e12f1a1742cbe2d1cfa6cb"
+      "currentSourceSha256": "86c1f2a00e7b513c3e54aaf9b1094d6d41f30fa4992c93103f3ad41057b7b417"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/inference.generated.ts",
@@ -68306,12 +68730,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "9d9341f5e2a256e447f3523f2bd1790c8213b23e65648461dd503bbd92698ac6",
+          "currentSourceSha256": "f5a0408af83ed5c8e6acdfa3d8a6f0c00e5b8d65ab8877c077f352756bab18fc",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "9d9341f5e2a256e447f3523f2bd1790c8213b23e65648461dd503bbd92698ac6"
+      "currentSourceSha256": "f5a0408af83ed5c8e6acdfa3d8a6f0c00e5b8d65ab8877c077f352756bab18fc"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/places.generated.ts",
@@ -68426,12 +68861,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "0450ea03f990227ba56e2acc2af2962872e84d3f2a4ef58031f7c4a7af0114e6",
+          "currentSourceSha256": "2b578d3143b09a72bfc85dbfdf7e3a72977346abde2ec0f1a2dcfa60c89163e1",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "0450ea03f990227ba56e2acc2af2962872e84d3f2a4ef58031f7c4a7af0114e6"
+      "currentSourceSha256": "2b578d3143b09a72bfc85dbfdf7e3a72977346abde2ec0f1a2dcfa60c89163e1"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/prompts.generated.ts",
@@ -68594,12 +69040,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "bbfeaed3bae7b991ddcb0e24d7b04d7473587368d9a761e93a1813c852d0f9d8",
+          "currentSourceSha256": "911f85a13e4799b431d36ca3639500a3d49f16c1ba191a9b0b20b39eae0c582a",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "bbfeaed3bae7b991ddcb0e24d7b04d7473587368d9a761e93a1813c852d0f9d8"
+      "currentSourceSha256": "911f85a13e4799b431d36ca3639500a3d49f16c1ba191a9b0b20b39eae0c582a"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/subscriptions.generated.ts",
@@ -68634,12 +69091,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "a03c3e2e814cc81c244b3fe51cd34b9ce96171fa93b12a5201241945a87cc88b",
+          "currentSourceSha256": "ecff7467f6809860ed85083c6c0766204fa8c01860629b474f1ed42f7f04558d",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "a03c3e2e814cc81c244b3fe51cd34b9ce96171fa93b12a5201241945a87cc88b"
+      "currentSourceSha256": "ecff7467f6809860ed85083c6c0766204fa8c01860629b474f1ed42f7f04558d"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/svelte.generated.ts",
@@ -68774,12 +69242,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "f4c6be7c5e3f843da9527036647cd49e945bd0ef76d440da47a170c56259eab9",
+          "currentSourceSha256": "85c944538d07c888ad70006b2ccb0906a0fc1eb26905dd3d24cfb224352dec8c",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "f4c6be7c5e3f843da9527036647cd49e945bd0ef76d440da47a170c56259eab9"
+      "currentSourceSha256": "85c944538d07c888ad70006b2ccb0906a0fc1eb26905dd3d24cfb224352dec8c"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/voice.generated.ts",
@@ -68814,12 +69293,23 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Complete normal public-leaf snapshot/codec regeneration; no record/value omission",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "586bfafe7967edb9cc02049267311a7b4a4925af302d98d8ff4fb9c0a99668e0",
+          "currentSourceSha256": "40c7dd4abefb8fa8e4132f9580b2e8a9b912da1177e7de01ee6611348fc7e295",
+          "commands": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/catalog-refresh/commands.json",
+          "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
+          "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
+          "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
         }
       ],
       "sourceTags": [
-        "integration-source-review"
+        "integration-source-review",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "586bfafe7967edb9cc02049267311a7b4a4925af302d98d8ff4fb9c0a99668e0"
+      "currentSourceSha256": "40c7dd4abefb8fa8e4132f9580b2e8a9b912da1177e7de01ee6611348fc7e295"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.ts",
@@ -69519,7 +70009,7 @@
       "path": "packages/planner/src/lib/kitchen/client.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "kitchen/client.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary.",
+      "rationale": "kitchen/client.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary. Owned copy confirmations resolve at presentation; validated-input receipt counts and non-system field counts retain canonical producer semantics. The public Kitchen result retains its legacy fields/status/errors while localized presentation remains an internal UI seam; raw export/user values remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69533,12 +70023,24 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "4a6e1880f57151a28401400e2d3c3422110dfba7da5196a401bfc7c182f77259",
+          "currentSourceSha256": "fb00aa6451724ab12a2f4485db9fb0891af439c9f161d83b0d1eb36457c236a0",
+          "owner": "planner_captions",
+          "authorReceipt": "/tmp/smrt-5813-train/planner-validation-repair/freeze.json",
+          "authorReceiptSha256": "4d2fb75eb6470ff89112f3e1e6c71cb06161b61caf62dd72357fb76b4ad1f971",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "ts-helper"
+        "ts-helper",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "4a6e1880f57151a28401400e2d3c3422110dfba7da5196a401bfc7c182f77259"
+      "currentSourceSha256": "fb00aa6451724ab12a2f4485db9fb0891af439c9f161d83b0d1eb36457c236a0"
     },
     {
       "path": "packages/planner/src/lib/kitchen/fragment.ts",
@@ -69594,7 +70096,7 @@
       "path": "packages/planner/src/lib/kitchen/state.svelte.ts",
       "owner": "planner",
       "classification": "protocol",
-      "rationale": "Kitchen endpoint/listening lifecycle state; ConnectTools owns translated visible states.",
+      "rationale": "Kitchen endpoint/listening lifecycle state; ConnectTools owns translated visible states. Owned copy confirmations resolve at presentation; validated-input receipt counts and non-system field counts retain canonical producer semantics. The public Kitchen result retains its legacy fields/status/errors while localized presentation remains an internal UI seam; raw export/user values remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69608,12 +70110,24 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "91e1a0437b49eeddacacee45746e2f936bc346e920958af993c840ec2230a473",
+          "currentSourceSha256": "7a25298b309e8c2b10528f8251ffceb6712a6665c428997433ecf12f281111b9",
+          "owner": "planner_captions",
+          "authorReceipt": "/tmp/smrt-5813-train/planner-validation-repair/freeze.json",
+          "authorReceiptSha256": "4d2fb75eb6470ff89112f3e1e6c71cb06161b61caf62dd72357fb76b4ad1f971",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "ts-helper"
+        "ts-helper",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "91e1a0437b49eeddacacee45746e2f936bc346e920958af993c840ec2230a473"
+      "currentSourceSha256": "7a25298b309e8c2b10528f8251ffceb6712a6665c428997433ecf12f281111b9"
     },
     {
       "path": "packages/planner/src/lib/library/apply.ts",
@@ -70930,7 +71444,7 @@
       "path": "packages/planner/src/lib/recipes/features.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "recipes/features.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "recipes/features.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt. Owned copy confirmations resolve at presentation; validated-input receipt counts and non-system field counts retain canonical producer semantics. The public Kitchen result retains its legacy fields/status/errors while localized presentation remains an internal UI seam; raw export/user values remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -70952,12 +71466,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "1f79898d6ee3f3c791acd5fd11dc621f010c320402f8177cee09d12e242ed3c3"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "65ec4a1b665a1b25d1181e06b01fd2297f6bd5283ff5b8fd61af998c513672c7",
+          "currentSourceSha256": "99619a4a3619709d78b4bb73903dea6212d663f1b9e53f1f9809d92adcadd22c",
+          "owner": "planner_captions",
+          "authorReceipt": "/tmp/smrt-5813-train/planner-validation-repair/freeze.json",
+          "authorReceiptSha256": "4d2fb75eb6470ff89112f3e1e6c71cb06161b61caf62dd72357fb76b4ad1f971",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "ts-helper"
+        "ts-helper",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "65ec4a1b665a1b25d1181e06b01fd2297f6bd5283ff5b8fd61af998c513672c7"
+      "currentSourceSha256": "99619a4a3619709d78b4bb73903dea6212d663f1b9e53f1f9809d92adcadd22c"
     },
     {
       "path": "packages/planner/src/lib/recipes/help.ts",
@@ -76606,7 +77132,7 @@
       "path": "packages/projects/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -76637,12 +77163,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "3021326943fc1001773fbc59c1851da08f03ce027b4bcc6ae0f01d06f024af4a",
+          "currentSourceSha256": "343ff30ba5dd7532cd927e2286e63318130c853779d0fe1d05ca6ae08f16ac50",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "3021326943fc1001773fbc59c1851da08f03ce027b4bcc6ae0f01d06f024af4a"
+      "currentSourceSha256": "343ff30ba5dd7532cd927e2286e63318130c853779d0fe1d05ca6ae08f16ac50"
     },
     {
       "path": "packages/projects/src/i18n/catalogs.ts",
@@ -78872,7 +79410,7 @@
       "path": "packages/projects/src/svelte/ServiceEvidenceList.svelte",
       "owner": "media",
       "classification": "translated",
-      "rationale": "Charge/compensation/margin headings, status and localized hours/currency translate; context/participant record labels and integer minor-unit amounts are not rewritten.",
+      "rationale": "Charge/compensation/margin headings, status and localized hours/currency translate; context/participant record labels and integer minor-unit amounts are not rewritten. Exact source decimal duration precision, including long decimal strings and zero/missing controls, is preserved with localized units; other test repairs retain real callbacks, host overrides, minor-unit values and accessible names. No new stock message defaults are introduced.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -78913,12 +79451,24 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "229f420ccc7b4865254ea27960418a6b9422a9454092a7368080fb1a9663a01f",
+          "currentSourceSha256": "06206e33b1521a03d31513961c91b68365d7419bb2942be16c0522a947859f94",
+          "owner": "standards_ui",
+          "authorReceipt": "/tmp/smrt-5813-train/ui-pass2-fix/source-freeze.json",
+          "authorReceiptSha256": "31d056e6dfedd5b56a3f029f269abcab24921d4db32389c9dbbfe719ed1456f7",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "svelte-script"
+        "svelte-script",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "229f420ccc7b4865254ea27960418a6b9422a9454092a7368080fb1a9663a01f"
+      "currentSourceSha256": "06206e33b1521a03d31513961c91b68365d7419bb2942be16c0522a947859f94"
     },
     {
       "path": "packages/projects/src/svelte/components/ApprovalActions.svelte",
@@ -133968,7 +134518,7 @@
       "path": "packages/social/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -133999,12 +134549,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12",
+          "currentSourceSha256": "bbddeb157c505e3dacebae024c42befe79a5c5ce88e49d644f9c267915d2f98c",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "c39e2ebf101730735eeb8292ae6eece978f0ff1d954024a279e969ab448c0b12"
+      "currentSourceSha256": "bbddeb157c505e3dacebae024c42befe79a5c5ce88e49d644f9c267915d2f98c"
     },
     {
       "path": "packages/social/src/i18n/catalogs.ts",
@@ -136176,7 +136738,7 @@
       "path": "packages/support/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -136207,12 +136769,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "6b8f062cb499fc45d09631ef8c3343a2c863fa7470ab2c500794ba883706e9a4",
+          "currentSourceSha256": "0369736473a096114df978d53693bc38a73fb384aa216eecf2cef6710eed962b",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "6b8f062cb499fc45d09631ef8c3343a2c863fa7470ab2c500794ba883706e9a4"
+      "currentSourceSha256": "0369736473a096114df978d53693bc38a73fb384aa216eecf2cef6710eed962b"
     },
     {
       "path": "packages/support/src/i18n/catalogs.ts",
@@ -147855,7 +148429,7 @@
       "path": "packages/video/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -147886,12 +148460,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "9ce1fdd90bc1f4770979e68d50606e3037dbc409f40fdff5f3ee5e2022fc6bb7"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "cdd319361c30ece0ae5a0dd9688e933823ce1230e77985de6b5d84118876a3bf",
+          "currentSourceSha256": "1fc77b296bc82fc039fed758ed3c50d0617c3f3496f164c54912a5b3471787d3",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "cdd319361c30ece0ae5a0dd9688e933823ce1230e77985de6b5d84118876a3bf"
+      "currentSourceSha256": "1fc77b296bc82fc039fed758ed3c50d0617c3f3496f164c54912a5b3471787d3"
     },
     {
       "path": "packages/video/src/i18n/catalogs.ts",
@@ -149463,7 +150049,7 @@
       "path": "packages/webhooks/src/i18n/catalog.ts",
       "owner": "media",
       "classification": "no-copy",
-      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta.",
+      "rationale": "Pure en/es catalog assembly and exported ApplicationMessageCatalog; no UI/browser/database/AI imports or per-request global mutation. Actual Node import smoke verifies published JS and declarations. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. The complete existing owning catalog is assembled after every supplement, preserving all keys/defaults/duplicate multiplicity while normalizing optional owner metadata and record ordering. Exact full-inventory tests retain independent source/default/placeholder assertions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -149494,12 +150080,24 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "b2b20976582656472688f524e0d2702ba37a0f08515825684956a21d4f95605b"
+        },
+        {
+          "method": "Bounded actual full-validation repair lineage; source-review authority remains OPEN for final joint review",
+          "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
+          "previousSourceSha256": "c37ac28718339e8463b773c39fb66f2cf72c042a8fb6ac69b01457b8300c5850",
+          "currentSourceSha256": "7af5a374788f419cab5606b255cddca3fd52c084e27a61d56a62ac22faabd47c",
+          "owner": "standards_surfaces",
+          "authorReceipt": "/tmp/smrt-5813-train/catalog-contract-fix/final-seal.json",
+          "authorReceiptSha256": "fab6d4daaffaa45ce560c15d456286160401b2499665d84e4e516ac60912f240",
+          "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
+          "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
         }
       ],
       "sourceTags": [
-        "current-added-interface-or-metadata"
+        "current-added-interface-or-metadata",
+        "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "c37ac28718339e8463b773c39fb66f2cf72c042a8fb6ac69b01457b8300c5850"
+      "currentSourceSha256": "7af5a374788f419cab5606b255cddca3fd52c084e27a61d56a62ac22faabd47c"
     },
     {
       "path": "packages/webhooks/src/i18n/catalogs.ts",

@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /** Validate semantic review receipts against the exact source revision. */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
 import { sourceFiles, workspaceRoot } from './message-catalogs.mjs';
 
 const classifications = new Set(['translated', 'host-data', 'protocol', 'docs', 'demo', 'no-copy', 'generated']);
@@ -73,13 +76,159 @@ export function generatedInventorySources(root) {
   return result.sort();
 }
 
+// The interface inventory owns repository source, not private compiler/test
+// output. Generated UI remains explicit; ignored output is not a general bypass.
+export function selectInterfaceSources(sources, { tracked, ignored, generatedUI = [], referenced = new Set(), producerOutput }) {
+  const explicitUI = new Set(generatedUI);
+  const included = [], excluded = [];
+  for (const file of [...new Set([...sources, ...generatedUI])].sort()) {
+    const authority = !tracked.has(file) && ignored.has(file) && !explicitUI.has(file) && !referenced.has(file) && !/\.(?:svelte|tsx|jsx|html)$/.test(file) ? producerOutput(file) : null;
+    if (authority) excluded.push({ path: file, ...authority });
+    else included.push(file);
+  }
+  return { included, excluded };
+}
+
+function property(object, name) {
+  return object?.properties?.find((entry) => ts.isPropertyAssignment(entry) && entry.name.getText().replace(/^['"]|['"]$/g, '') === name)?.initializer;
+}
+
+/** Read the owning, tracked Vite configuration; never assume a route directory. */
+function declaredRestRoots(root, tracked) {
+  const result = [];
+  for (const file of tracked) {
+    if (!/^packages\/[^/]+\/vite\.config\.(?:ts|js|mjs)$/.test(file)) continue;
+    const text = readFileSync(path.join(root, file), 'utf8');
+    if (!text.includes('@happyvertical/smrt-core/vite-plugin')) continue;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'smrtPlugin') {
+        const options = node.arguments[0], kit = property(options, 'svelteKit'), directory = property(kit, 'routesDir');
+        if (directory && ts.isStringLiteral(directory) && property(kit, 'enabled')?.kind === ts.SyntaxKind.TrueKeyword) {
+          const relative = path.posix.normalize(path.posix.join(path.posix.dirname(file), directory.text));
+          if (relative.startsWith(`${path.posix.dirname(file)}/src/`)) result.push({ directory: relative, config: file });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return result;
+}
+
+function privateTestData(file, root, fingerprint) {
+  if (!/\/src\/manifest\/test-manifest-stub\.ts$/.test(file)) return null;
+  try {
+    const absolute = path.join(root, file), directory = path.dirname(absolute), ownerRoot = path.resolve(directory, '../..');
+    const paired = path.join(directory, 'test-manifest.json');
+    if (!lstatSync(absolute).isFile() || !lstatSync(paired).isFile()) return null;
+    const manifest = JSON.parse(readFileSync(paired, 'utf8')), owner = JSON.parse(readFileSync(path.join(ownerRoot, 'package.json'), 'utf8'));
+    const targets = (value) => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(targets) : [];
+    for (const target of [owner.exports, owner.main, owner.module, owner.browser].flatMap(targets)) {
+      const sourceTargets = [target.replace(/^\.\//, ''), target.replace(/^\.\/dist\/(?:lib\/)?/, 'src/')].map((value) => value.replace(/(?:\.d)?\.js$/, '.ts').replace(/\.d\.ts$/, '.ts'));
+      if (sourceTargets.some((value) => {
+        const pattern = new RegExp(`^${value.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+        return ['src/manifest/test-manifest-stub.ts', 'src/manifest/test-manifest.json'].some((source) => pattern.test(source));
+      })) return null;
+    }
+    const keys = new Set(['version', 'timestamp', 'packageName', 'packageVersion', 'objects', 'moduleType', 'recipes', 'smrtDependencies', 'browser', 'schemaFingerprint', 'artifactPurpose']);
+    if (Object.keys(manifest).some((key) => !keys.has(key)) || manifest.version !== '1.0.0' || manifest.timestamp !== 0 || manifest.artifactPurpose !== 'test' || manifest.moduleType !== 'smrt' || manifest.packageName !== owner.name || manifest.packageVersion !== owner.version || !/^[a-f0-9]{64}$/.test(manifest.schemaFingerprint) || !manifest.objects || Array.isArray(manifest.objects) || typeof manifest.objects !== 'object' || Object.values(manifest.objects).some((object) => !object || typeof object.className !== 'string' || !object.fields || !object.methods)) return null;
+    if (fingerprint(manifest) !== manifest.schemaFingerprint) return null;
+    const scripts = Object.values(owner.scripts ?? {}).join('\n');
+    if (!/(?:cli\/dist\/index\.js\s+test|\bsmrt\s+test|generate-test-manifest\.js)/.test(scripts)) return null;
+    const headers = [
+      '/**\n * Test manifest stub\n * This file is generated by `smrt test`\n *\n * DO NOT EDIT MANUALLY - This file is automatically generated\n */\n\nimport type { SmartObjectManifest } from \'@happyvertical/smrt-core/scanner\';',
+      '/**\n * Test manifest stub\n * This file is replaced by generate-test-manifest.js during pretest\n * If tests run without pretest, this empty manifest is used\n *\n * DO NOT EDIT MANUALLY - This file is automatically generated\n */\n\nimport type { SmartObjectManifest } from \'../scanner/types.js\';',
+    ];
+    const body = `\n\nexport const testManifest: SmartObjectManifest = ${JSON.stringify(manifest, null, 2)} as const;\n\nexport default testManifest;\n`;
+    if (!headers.some((header) => header + body === readFileSync(absolute, 'utf8'))) return null;
+    return { reason: 'ignored private test-derived data; no production source import', authority: ['packages/cli/src/commands/utilities.ts', 'packages/core/scripts/generate-test-manifest.js'], paired: path.relative(root, paired).split(path.sep).join('/') };
+  } catch { return null; }
+}
+
+function nonUiRestSource(text) {
+  const source = ts.createSourceFile('route.ts', text, ts.ScriptTarget.Latest, true);
+  if (source.parseDiagnostics.length) return false;
+  const allowed = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
+  let exports = 0, ui = false;
+  for (const statement of source.statements) {
+    if (!statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    const names = ts.isVariableStatement(statement) ? statement.declarationList.declarations.map((declaration) => declaration.name.getText(source)) : [statement.name?.getText(source)];
+    if (names.some((name) => !allowed.has(name))) return false;
+    exports += names.length;
+  }
+  const visit = (node) => {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isIdentifier(node) && ['document', 'window'].includes(node.text)) ui = true;
+    if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) && (/\.(?:svelte|css|html)(?:$|[?#])/.test(node.text) || /^\s*<(?:!doctype|html|[a-z][\w-]*(?:\s|>))/i.test(node.text))) ui = true;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return exports > 0 && !ui;
+}
+
+/** Retain direct/transitive production imports, including imports of paired data. */
+function productionReferences(sources, root, excludedRoots) {
+  const edges = new Map(), starts = [];
+  const resolve = (from, specifier) => {
+    const owner = from.match(/^(packages\/[^/]+)\//)?.[1];
+    let base;
+    if (specifier.startsWith('.')) base = path.posix.normalize(path.posix.join(path.posix.dirname(from), specifier));
+    else if (/^[#$]lib\//.test(specifier) && owner) {
+      const pkg = JSON.parse(readFileSync(path.join(root, owner, 'package.json'), 'utf8'));
+      const mapping = pkg.imports?.['#lib/*'];
+      base = path.posix.join(owner, typeof mapping === 'string' ? mapping.replace('*', specifier.slice(5)) : `src/lib/${specifier.slice(5)}`);
+    } else return null;
+    return [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, `${base}.svelte`, `${base}/index.ts`].find((candidate) => existsSync(path.join(root, candidate))) ?? null;
+  };
+  for (const file of sources) {
+    if (excludedRoots(file)) { edges.set(file, []); continue; }
+    starts.push(file);
+    const text = readFileSync(path.join(root, file), 'utf8');
+    const body = file.endsWith('.svelte') ? [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]).join('\n') : text;
+    const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
+    const targets = [];
+    const visit = (node) => {
+      const specifier = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) ? node.moduleSpecifier : ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || ts.isIdentifier(node.expression) && node.expression.text === 'require') ? node.arguments[0] : null;
+      if (specifier && ts.isStringLiteralLike(specifier)) { const target = resolve(file, specifier.text); if (target) targets.push(target); }
+      ts.forEachChild(node, visit);
+    };
+    visit(source); edges.set(file, targets);
+  }
+  const reached = new Set(), visited = new Set(), pending = [...starts];
+  while (pending.length) { const file = pending.pop(); if (visited.has(file)) continue; visited.add(file); const targets = edges.get(file) ?? []; for (const target of targets) reached.add(target); pending.push(...targets); }
+  for (const file of [...reached]) if (file.endsWith('/test-manifest.json')) reached.add(file.replace(/\.json$/, '-stub.ts'));
+  return reached;
+}
+
+export async function discoverInterfaceSources(root = workspaceRoot) {
+  const all = readdirSync(path.join(root, 'packages')).flatMap((directory) => ['src', 'template/src'].flatMap((sub) => sourceFiles(path.join(root, 'packages', directory, sub)).map((file) => path.relative(root, file).split(path.sep).join('/'))));
+  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean));
+  const result = spawnSync('git', ['check-ignore', '--no-index', '-z', '--stdin'], { cwd: root, input: all.join('\0') + '\0', encoding: 'utf8' });
+  if (![0, 1].includes(result.status)) throw new Error(`Cannot establish ignored source ownership: ${result.stderr}`);
+  const ignored = new Set(result.stdout.split('\0').filter(Boolean)), directories = declaredRestRoots(root, tracked);
+  const { isGeneratedRouteFile } = await import(pathToFileURL(path.join(workspaceRoot, 'packages/core/dist/vite-plugin/generated-route-files.js')).href);
+  const core = JSON.parse(readFileSync(path.join(workspaceRoot, 'packages/core/package.json'), 'utf8'));
+  const entry = core.exports['./migrations'];
+  const { computeManifestSchemaFingerprint } = await import(pathToFileURL(path.resolve(workspaceRoot, 'packages/core', typeof entry === 'string' ? entry : entry.import ?? entry.default)).href);
+  const testData = new Map(all.map((file) => [file, !tracked.has(file) && ignored.has(file) ? privateTestData(file, root, computeManifestSchemaFingerprint) : null]));
+  const producer = (file) => {
+    if (tracked.has(file) || !ignored.has(file)) return null;
+    const data = testData.get(file); if (data) return data;
+    const owner = directories.find((entry) => file.startsWith(entry.directory + '/'));
+    if (!owner || !isGeneratedRouteFile(path.join(root, file)) || !nonUiRestSource(readFileSync(path.join(root, file), 'utf8'))) return null;
+    return { reason: 'ignored non-UI REST producer output; tracked generator/config remain interface authority', authority: ['packages/core/src/vite-plugin/generated-route-files.ts', 'packages/core/src/vite-plugin/sveltekit-generator.ts', owner.config] };
+  };
+  const referenced = productionReferences(all, root, (file) => Boolean(testData.get(file)));
+  return selectInterfaceSources(all, { tracked, ignored, generatedUI: generatedInventorySources(root), referenced, producerOutput: producer });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const ledger = JSON.parse(readFileSync(path.join(workspaceRoot, 'scripts/interface-localization-closure.json'), 'utf8'));
   const candidates = JSON.parse(readFileSync(path.join(workspaceRoot, 'scripts/interface-localization-candidates.json'), 'utf8'));
-  const currentSources = readdirSync(path.join(workspaceRoot, 'packages')).flatMap((directory) => ['src', 'template/src'].flatMap((sourceRoot) => {
-    const root = path.join(workspaceRoot, 'packages', directory, sourceRoot);
-    return existsSync(root) ? sourceFiles(root).filter((file) => !isEmptyGeneratedTestManifestSource(file)).map((file) => path.relative(workspaceRoot, file).split(path.sep).join('/')) : [];
-  }));
-  requireNewCandidateReview(candidates.baselineSources, candidates.files.map((row) => row.path), [...currentSources, ...generatedInventorySources(workspaceRoot)]);
+  const discovery = await discoverInterfaceSources(workspaceRoot);
+  requireNewCandidateReview(candidates.baselineSources, candidates.files.map((row) => row.path), discovery.included);
+  const evidence = process.argv.indexOf('--discovery-evidence');
+  if (evidence !== -1) writeFileSync(process.argv[evidence + 1], `${JSON.stringify(discovery, null, 2)}\n`);
+  console.log(`Interface source discovery: ${discovery.included.length} owned/UI inputs; ${discovery.excluded.length} ignored producer-owned non-UI outputs (no required ledger rows)`);
   console.log(JSON.stringify(validateClosure(ledger, candidates.files.map((row) => row.path), (file) => readFileSync(path.join(workspaceRoot, file))), null, 2));
 }

@@ -8,11 +8,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Outbound webhook subscriptions, signed delivery, and durable retries',
+      packageName: '@happyvertical/smrt-webhooks',
     },
     {
       key: 'webhooks.package.label',
       locale: 'en',
       template: 'Webhooks',
+      packageName: '@happyvertical/smrt-webhooks',
     },
     {
       key: 'webhooks.recipe.connect_your_application_to_external_services',
@@ -238,11 +240,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Suscripciones a webhooks salientes, entregas firmadas y reintentos duraderos',
+      packageName: '@happyvertical/smrt-webhooks',
     },
     {
       key: 'webhooks.package.label',
       locale: 'es',
       template: 'Webhooks',
+      packageName: '@happyvertical/smrt-webhooks',
     },
     {
       key: 'webhooks.recipe.connect_your_application_to_external_services',

@@ -208,7 +208,12 @@ async function proveBakeryHydration(root: string, temp: string) {
       if (child.exitCode !== null) throw new Error(`Bakery adapter exited ${child.exitCode}`);
       try { return (await fetch(origin + '/api/_runtime/health')).status; } catch { return 0; }
     }, { timeout: 30_000 }).toBe(200);
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+        ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+        : {}),
+    });
     const context = await browser.newContext({ baseURL: origin });
     await context.addInitScript(installModelContext);
     const page = await context.newPage();

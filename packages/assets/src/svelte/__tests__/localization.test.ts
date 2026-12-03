@@ -4,9 +4,20 @@ import { validateMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { messageCatalog as analytics } from '../../../../analytics/src/i18n/catalog.js';
+import { enumEnglishMessages as analyticsEnum } from '../../../../analytics/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as analyticsField } from '../../../../analytics/src/i18n/field-messages.js';
+import { plannerFieldEnglishMessages as analyticsPlannerField } from '../../../../analytics/src/i18n/planner-field-messages.js';
+import { screenFieldEnglishMessages as analyticsScreenField } from '../../../../analytics/src/i18n/screen-field-messages.js';
 import AnalyticsSummary from '../../../../analytics/src/svelte/AnalyticsSummary.svelte';
 import StatCard from '../../../../analytics/src/svelte/StatCard.svelte';
+import { enumEnglishMessages as assetsEnum } from '../../../../assets/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as assetsField } from '../../../../assets/src/i18n/field-messages.js';
+import { inheritedFieldEnglishMessages as assetsInheritedField } from '../../../../assets/src/i18n/inherited-field-messages.js';
+import { screenFieldEnglishMessages as assetsScreenField } from '../../../../assets/src/i18n/screen-field-messages.js';
 import { messageCatalog as events } from '../../../../events/src/i18n/catalog.js';
+import { enumEnglishMessages as eventsEnum } from '../../../../events/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as eventsField } from '../../../../events/src/i18n/field-messages.js';
+import { screenFieldEnglishMessages as eventsScreenField } from '../../../../events/src/i18n/screen-field-messages.js';
 import MeetingView from '../../../../events/src/svelte/components/MeetingView.svelte';
 import { messageCatalog as features } from '../../../../features/src/i18n/catalog.js';
 import { STANDARD_FEATURES } from '../../../../features/src/standard-features.js';
@@ -22,22 +33,40 @@ import {
   imageAdjustVariants,
 } from '../../../../images/src/adjust.js';
 import { messageCatalog as images } from '../../../../images/src/i18n/catalog.js';
+import { enumEnglishMessages as imagesEnum } from '../../../../images/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as imagesField } from '../../../../images/src/i18n/field-messages.js';
+import { inheritedFieldEnglishMessages as imagesInheritedField } from '../../../../images/src/i18n/inherited-field-messages.js';
+import { screenFieldEnglishMessages as imagesScreenField } from '../../../../images/src/i18n/screen-field-messages.js';
 import { parseFaceOutline } from '../../../../images/src/photo-cutout-setup.js';
 import ImageEditor from '../../../../images/src/svelte/components/ImageEditor.svelte';
 import PhotoCutoutSetup from '../../../../images/src/svelte/components/PhotoCutoutSetup.svelte';
 import { photoErrorText } from '../../../../images/src/svelte/strings.js';
 import { messageCatalog as projects } from '../../../../projects/src/i18n/catalog.js';
+import { enumEnglishMessages as projectsEnum } from '../../../../projects/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as projectsField } from '../../../../projects/src/i18n/field-messages.js';
+import { inheritedFieldEnglishMessages as projectsInheritedField } from '../../../../projects/src/i18n/inherited-field-messages.js';
+import { plannerFieldEnglishMessages as projectsPlannerField } from '../../../../projects/src/i18n/planner-field-messages.js';
+import { screenFieldEnglishMessages as projectsScreenField } from '../../../../projects/src/i18n/screen-field-messages.js';
 import DevelopmentRequestList from '../../../../projects/src/svelte/components/DevelopmentRequestList.svelte';
 import DeliveryStatus from '../../../../projects/src/svelte/DeliveryStatus.svelte';
 import DevelopmentRequestDetail from '../../../../projects/src/svelte/DevelopmentRequestDetail.svelte';
 import { messageCatalog as social } from '../../../../social/src/i18n/catalog.js';
+import { enumEnglishMessages as socialEnum } from '../../../../social/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as socialField } from '../../../../social/src/i18n/field-messages.js';
+import { screenFieldEnglishMessages as socialScreenField } from '../../../../social/src/i18n/screen-field-messages.js';
 import SocialAccountSettings from '../../../../social/src/svelte/components/SocialAccountSettings.svelte';
 import { messageCatalog as support } from '../../../../support/src/i18n/catalog.js';
+import { enumEnglishMessages as supportEnum } from '../../../../support/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as supportField } from '../../../../support/src/i18n/field-messages.js';
 import CaseDetail from '../../../../support/src/svelte/components/CaseDetail.svelte';
 import CaseQueue from '../../../../support/src/svelte/components/CaseQueue.svelte';
 import RoutingRationale from '../../../../support/src/svelte/components/RoutingRationale.svelte';
 import { enumLabel as supportEnumLabel } from '../../../../support/src/svelte/strings.js';
 import { messageCatalog as video } from '../../../../video/src/i18n/catalog.js';
+import { enumEnglishMessages as videoEnum } from '../../../../video/src/i18n/enum-messages.js';
+import { fieldEnglishMessages as videoField } from '../../../../video/src/i18n/field-messages.js';
+import { inheritedFieldEnglishMessages as videoInheritedField } from '../../../../video/src/i18n/inherited-field-messages.js';
+import { screenFieldEnglishMessages as videoScreenField } from '../../../../video/src/i18n/screen-field-messages.js';
 import { messageCatalog as webhooks } from '../../../../webhooks/src/i18n/catalog.js';
 import WebhookAdmin from '../../../../webhooks/src/svelte/WebhookAdmin.svelte';
 import { messageCatalog as assets } from '../../i18n/catalog.js';
@@ -482,14 +511,35 @@ it.each([
 
 it('exports every reachable code-owned generated field label and declared help with exact concrete case', () => {
   const expected: Record<string, { labels: number; descriptions: number }> = {
-    analytics: { labels: 57, descriptions: 22 },
-    assets: { labels: 28, descriptions: 26 },
-    events: { labels: 41, descriptions: 21 },
-    images: { labels: 3, descriptions: 0 },
-    projects: { labels: 194, descriptions: 26 },
-    social: { labels: 52, descriptions: 22 },
-    support: { labels: 228, descriptions: 15 },
-    video: { labels: 100, descriptions: 29 },
+    analytics: { labels: 90, descriptions: 24 },
+    assets: { labels: 47, descriptions: 26 },
+    events: { labels: 60, descriptions: 21 },
+    images: { labels: 25, descriptions: 16 },
+    projects: { labels: 318, descriptions: 26 },
+    social: { labels: 103, descriptions: 22 },
+    support: { labels: 330, descriptions: 15 },
+    video: { labels: 323, descriptions: 125 },
+  };
+  const sources = {
+    analytics: [
+      analyticsEnum,
+      analyticsField,
+      analyticsPlannerField,
+      analyticsScreenField,
+    ],
+    assets: [assetsEnum, assetsField, assetsInheritedField, assetsScreenField],
+    events: [eventsEnum, eventsField, eventsScreenField],
+    images: [imagesEnum, imagesField, imagesInheritedField, imagesScreenField],
+    projects: [
+      projectsEnum,
+      projectsField,
+      projectsInheritedField,
+      projectsPlannerField,
+      projectsScreenField,
+    ],
+    social: [socialEnum, socialField, socialScreenField],
+    support: [supportEnum, supportField],
+    video: [videoEnum, videoField, videoInheritedField, videoScreenField],
   };
   for (const catalog of catalogs) {
     const pkg = catalog.packageName.replace('@happyvertical/smrt-', '');
@@ -504,9 +554,32 @@ it('exports every reachable code-owned generated field label and declared help w
       expect(fields.filter((m) => m.key.endsWith('.description'))).toHaveLength(
         expected[pkg].descriptions,
       );
+      if (locale === 'en') {
+        const sourceMessages = sources[pkg as keyof typeof sources]
+          .flatMap((source) =>
+            Array.isArray(source)
+              ? source
+              : Object.entries(source).map(([key, template]) => ({
+                  key,
+                  template,
+                })),
+          )
+          .filter((message) => message.key.startsWith(`${pkg}.fields.`));
+        const expectedDefaults = Object.fromEntries(
+          sourceMessages.map((message) => [message.key, message.template]),
+        );
+        expect(fields.map((message) => message.key).sort()).toEqual(
+          Object.keys(expectedDefaults).sort(),
+        );
+        expect(
+          Object.fromEntries(
+            fields.map((message) => [message.key, message.template]),
+          ),
+        ).toEqual(expectedDefaults);
+      }
       for (const field of fields)
         expect(field.key).toMatch(
-          /^[a-z_]+\.fields\.[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9_]*\.(label|description)$/,
+          /^[a-z_]+\.fields\.[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9_]*(?:\.values\.[A-Za-z0-9_-]+)?\.(label|description)$/,
         );
     }
   }

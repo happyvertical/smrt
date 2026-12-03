@@ -617,7 +617,7 @@ function generateAuthGuardHelper(
   return `
 // Fail-closed authorization (#1540): generated routes require an authenticated
 // principal on \`locals\` unless explicitly marked \`@smrt({ api: { public } })\`.
-import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, toPublicJSONProjection, toPublicJSONValue } from '@happyvertical/smrt-core';
+import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, ${objectDef.displayLabelProjection ? 'toPublicJSONProjection, ' : ''}toPublicJSONValue } from '@happyvertical/smrt-core';
 // The registry key guest operation checks resolve the model's config by (#5196).
 const GUEST_MODEL = ${JSON.stringify(readScopeModelName(permissionObjectDef, permissionObjectDef.className))};
 // The qualified name the guest ceiling admits a slug for (#5196).

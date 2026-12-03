@@ -269,7 +269,7 @@ function confirmImport() {
           label={i18n.t(M["planner.copy.copy_prompt_ffc64b"])}
           variant={exportAction ? 'secondary' : 'primary'}
           {write}
-          oncopied={() => (promptNotice = M["planner.copy.prompt_copied_76091b"])}
+          oncopied={() => (promptNotice = { key: M["planner.copy.prompt_copied_76091b"] })}
           onfail={promptCopyFailed}
         />
       </div>
@@ -302,7 +302,7 @@ function confirmImport() {
           label={i18n.t(M["planner.copy.copy_command_9a01fe"])}
           variant="secondary"
           {write}
-          oncopied={() => (commandNotice = M["planner.copy.command_copied_35e1ed"])}
+          oncopied={() => (commandNotice = { key: M["planner.copy.command_copied_35e1ed"] })}
           onfail={commandCopyFailed}
         />
       </div>
@@ -354,7 +354,7 @@ function confirmImport() {
         <Alert variant="error" title={i18n.t(M["planner.copy.the_kitchen_could_not_use_this_cookbook_c96aa4"])}>
           <ul>
             {#each kitchenState.outcome.errors as message, index (message)}
-              <li>{kitchenState.outcome.messages?.[index] ? i18n.t(kitchenState.outcome.messages[index].key, kitchenState.outcome.messages[index].vars) : message}</li>
+              <li>{kitchenState.errorPresentation?.[index] ? i18n.t(kitchenState.errorPresentation[index].key, kitchenState.errorPresentation[index].vars) : message}</li>
             {/each}
           </ul>
         </Alert>

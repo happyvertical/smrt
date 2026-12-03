@@ -40,7 +40,7 @@ const baseMessageCatalog = assembleApplicationCatalog(
 );
 
 /** Pure qualified presentation defaults join the owning inventory once. */
-export const messageCatalog = {
+const completeMessageCatalog = {
   packageName: baseMessageCatalog.packageName,
   messages: [
     ...baseMessageCatalog.messages,
@@ -86,3 +86,9 @@ export const messageCatalog = {
     })),
   ],
 };
+
+/** Normalize after every owned inventory has joined the catalog. */
+export const messageCatalog = assembleApplicationCatalog(
+  [completeMessageCatalog],
+  completeMessageCatalog.packageName,
+);

@@ -147,6 +147,64 @@ describe('sendToKitchen', () => {
   });
 });
 
+describe('Kitchen public failure shape and literal service errors', () => {
+  it.each([
+    200, 500,
+  ])('keeps malformed status %s failure JSON free of UI metadata', async (status) => {
+    const result = await sendToKitchen(
+      kitchen,
+      cookbookStore.snapshot(),
+      async () => new Response('broken', { status }),
+    );
+    expect(result).toEqual({
+      ok: false,
+      errors: [`The kitchen answered ${status}.`],
+    });
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+    expect(Object.keys(result)).toEqual(['ok', 'errors']);
+  });
+  it.each([
+    'The kitchen answered 500.',
+    '',
+    'Host {name}',
+  ])('never infers owned copy from service error %j', async (message) => {
+    const state = new KitchenState();
+    state.configure(endpoint, 'token');
+    await state.send(
+      cookbookStore.snapshot(),
+      async () =>
+        new Response(JSON.stringify({ error: message }), { status: 500 }),
+    );
+    expect(state.outcome).toEqual({ ok: false, errors: [message] });
+    expect(state.errorPresentation).toBeUndefined();
+  });
+  it('keeps unreachable errors canonical with presentation only on the state boundary', async () => {
+    const offline = async (): Promise<Response> => {
+      throw new Error('offline');
+    };
+    const result = await sendToKitchen(
+      kitchen,
+      cookbookStore.snapshot(),
+      offline,
+    );
+    expect(result).toEqual({
+      ok: false,
+      errors: [
+        'The kitchen could not be reached. Is `smrt kitchen` still running?',
+      ],
+    });
+    const state = new KitchenState();
+    state.configure(endpoint, 'token');
+    await state.send(cookbookStore.snapshot(), offline);
+    expect(state.outcome).toEqual(result);
+    expect(state.errorPresentation?.[0].key).toBe(
+      'planner.copy.the_kitchen_could_not_be_reached_is_smrt_kitchen_still__3681c7',
+    );
+    state.configure(undefined);
+    expect(state.errorPresentation).toBeUndefined();
+  });
+});
+
 describe('KitchenState', () => {
   it('tracks a send from idle to sent, and ignores a send with no kitchen', async () => {
     const state = new KitchenState();

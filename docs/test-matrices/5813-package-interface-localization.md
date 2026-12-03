@@ -13,6 +13,7 @@ implementation test receipts are not independent code-review coverage.
 | Exact catalog source closure | Imported/aliased `defineMessages`, Svelte scripts, lazy paths, pure interface/field/model maps, mixed `src`/`src/lib`, native JS | Nonliteral defaults, collisions, orphan Spanish, stale English, empty templates, missing exact Spanish, placeholder mismatch fail | `scripts/message-catalogs.test.mjs`, `scripts/interface-localization-owned.test.mjs` |
 | Server-safe public exports | Actual built JS/declarations for every catalog and production aggregate | Resolve hooks reject Svelte/components, SQL/AI executors and runtime roots; no component imports to discover defaults | `scripts/check-message-catalog-node.mjs`; published summary ledger |
 | Dependency-isolated inventory | Required production edges only, direct dependency aggregate imports and diamond dedupe | Cycles/conflicting identities rejected; optional, peer and dev edges not automatically traversed | `scripts/message-catalogs.test.mjs`, `scripts/catalog-graph.mjs`; normal app-shell/template production graph |
+| Source discovery ownership | Tracked/authored source and explicit generated UI inventories remain candidates | Ignored private data and non-UI REST producer output require their owning contracts; unknown UI, imported helpers and public data exports remain covered | `scripts/check-localization-closure.test.mjs`; excluded-output census |
 | Complete source review | Original 1,625 interface + 341 metadata files, reachable model files and newly shipped sources have current hashes and explicit disposition | Missing, duplicate, unknown, stale source or unreviewed new file fails; empty evidence rejected | `scripts/check-localization-closure.test.mjs`, closure/candidate ledgers |
 | Equal-language wording | Each equal en/es tuple has contextual neutral/same-word/domain-data rationale | Changed tuples, duplicates, omissions or blanket short rationales rejected | `scripts/check-equal-message-templates.test.mjs` and equal-template ledger |
 | Generated field ownership | Actual source scanner and built public registry → policy → known exact Spanish label/help | Sensitive/system/hidden/nonaddressable filters explicit; tenant overrides including English-looking text clear origin hints; unknown host data preserved | `scripts/check-field-localization.mjs`; 4,642 isolated source / 4,622 shipped / 20 private fixture cases; reverse registry, Planner and generated-web ledgers must also pass the final canonical union |
@@ -63,13 +64,17 @@ incidental fixes are silently folded into this slice.
 
 Run narrow producers and owning package checks first. After all source and the
 actual #5855 base are synchronized, the coordinator runs the documented full
-repository validation and one integrated review cycle. The upstream PostgreSQL
-`40P01` table-retirement failure is being handled outside this localization lane;
-no migration, schema, container or validation workaround belongs here. The separately tracked #5899 strict packed SDK dependency declaration failures
-remain outside localization closure; the owning workflow declaration boundary and
-missing-direct-Chat negative are independently proved. The separate
-unclaimed #5886 static prerender missing-routes finding is not a translation
-backlog and is not closed by these changes.
+repository validation and one integrated review cycle. The actual #5855 merge `7ae1a7bdfc2780e19850f1c55c80bb102441af7d` is an
+ancestor of the integration candidate. Current validation must bind that ancestry
+and the final source tree; earlier pre-merge receipts are supplemental only. No
+migration, schema, container or validation workaround belongs here. Current supported workspace-pack consumers prove the owning workflow declaration
+boundary and missing-direct-Chat negative. Historical #5899 packed-dependency
+receipts do not replace those current proofs or assert a matching registry release. The historical #5886 static missing-routes failure does not reproduce on the
+actual-base packed starter: normal check/build and configured Home/About/Contact
+routes pass. This supported workspace-pack proof does not assert a matching
+registry publication. The preexisting no-JavaScript narrow-screen sidebar overlay
+is separately tracked by #5911, with desktop native and hydrated mobile recovery
+verified.
 
 ## Final caption closure prerequisites
 
@@ -103,3 +108,22 @@ registry gate rejects a new reachable stock code group until its presentation
 provenance and owning translations are reviewed. Host-supplied grouping text
 remains literal. This is a finite source/producer observation, not a blanket
 exclusion of grouping UI.
+
+
+## Full-validation repair contracts
+
+| Boundary | Required preservation and regression |
+| --- | --- |
+| Complete owning catalog assembly | Normalize the complete inventory after every supplement. Compare all exact keys, defaults, placeholders, duplicate multiplicity and optional owner metadata; generated-only expectations cannot omit authored model, enum or package maps. |
+| Nullable field caption provenance | Explicit `labelKey: null` and `descriptionKey: null` survive the public inherited field projection. Omitted hints, literal labels, empty and same-English overrides, inheritance and STI keep their existing behavior; other nullable options are unchanged. |
+| Generated route and registration compatibility | Projection serializer imports follow the same explicit opt-in as calls. Plain/STI source digests retain their original baselines. Current Assets/Content registrations must be stable under repeated typecheck, build → typecheck and typecheck → build; a stale committed epoch is regenerated normally. |
+| Exact evidence quantities | Decimal-string duration evidence retains every source digit with localized units and digits. Zero remains zero; null, undefined, empty and invalid inputs retain their missing-value behavior. No binary-float conversion or arbitrary display precision cap may replace exact evidence. |
+| Planner command and presentation seams | Import receipts count validated inputs consistently with canonical summaries, and feature summaries count non-system fields. Copy confirmations resolve owned messages at presentation while clipboard bytes remain raw. Kitchen public results preserve their legacy fields/status/errors; localized notices use the internal presentation boundary. |
+| Native copied starter | Complete request URL/cookie/header/parent locale fixtures exercise localized anonymous errors without reading request bodies or Note data. The actual bakery consumer still installs, builds, typechecks and hydrates; its browser helper honors the existing optional executable setting. |
+
+The finite published SDK scope is 62 pure catalogs and 66 production aggregates,
+with 18,907 keys per locale. The copied application's 55 keys per locale are
+separate ownership. The 54-owner Planner payload preserves 32,818 raw records;
+normalization and compression must retain all record semantics and multiplicity.
+Every actual widget build enforces the unchanged 5,500,000-byte ceiling; an older
+size measurement never approves later source or payload changes.

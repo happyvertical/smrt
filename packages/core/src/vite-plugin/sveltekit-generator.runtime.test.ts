@@ -861,6 +861,62 @@ describe('generated SvelteKit helper runtime', () => {
     ]);
   });
 
+  it('repeatedly preserves the same authored caption registration epoch', async () => {
+    const manifest = createManifest(
+      projectRoot,
+      join(projectRoot, 'src/lib/objects/Widget.ts'),
+      ['list'],
+      false,
+      {
+        name: {
+          type: 'text',
+          labelKey: 'fixture.Widget.name.label',
+          description: 'Raw host description',
+          descriptionKey: null,
+          _meta: {
+            labelKey: 'fixture.Widget.name.label',
+            __statedOptions: ['labelKey', 'description', 'descriptionKey'],
+          },
+        },
+      },
+    );
+    const options = {
+      configFileName: 'smrt.ts',
+      configPath: 'src/lib/server',
+      enabled: true,
+      objectsDir: 'src/lib/objects',
+      routesDir: 'src/routes/api',
+    };
+    await generateSvelteKitRoutes(projectRoot, manifest, options);
+    const path = join(projectRoot, 'src/lib/server/smrt-register.ts');
+    const first = readFileSync(path, 'utf8');
+    expect(first).toContain('fixture.Widget.name.label');
+    expect(first).toContain('Raw host description');
+    expect(first).toContain('__statedOptions');
+    await generateSvelteKitRoutes(projectRoot, manifest, options);
+    expect(readFileSync(path, 'utf8')).toBe(first);
+  });
+
+  it.each([
+    false,
+    true,
+  ])('imports the projection serializer only for an opted-in model (projection=%s)', async (projection) => {
+    for (const detail of [false, true]) {
+      await importGeneratedCollectionList({}, projection, detail);
+      const source = readFileSync(
+        join(
+          projectRoot,
+          detail
+            ? 'src/routes/api/widgets/[id]/+server.ts'
+            : 'src/routes/api/widgets/+server.ts',
+        ),
+        'utf8',
+      );
+      expect(source.includes('toPublicJSONProjection, ')).toBe(projection);
+      expect(source).toContain('toPublicJSONValue');
+    }
+  });
+
   it('emits opt-in presentation envelopes without altering legacy record data', async () => {
     const route = await importGeneratedCollectionList({}, true);
     const item = {

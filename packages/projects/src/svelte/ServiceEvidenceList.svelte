@@ -30,18 +30,74 @@ const money = (amount = 0, currency = 'USD') => {
   const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
   return format.format(amount / 10 ** digits);
 };
+/** Validate exact decimal text before passing it to Intl's decimal-string API. */
+function isDecimal(value: string): value is Intl.StringNumericLiteral {
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value);
+}
+
 function duration(entry: ServiceEvidenceView): string {
   const hours =
-    entry.durationSeconds === null
+    entry.durationSeconds == null
       ? entry.durationHours
       : entry.durationSeconds / 3600;
-  return hours == null || !Number.isFinite(Number(hours))
-    ? '—'
-    : new Intl.NumberFormat(i18n.locale, {
-        style: 'unit',
-        unit: 'hour',
-        maximumFractionDigits: 2,
-      }).format(Number(hours));
+  if (
+    hours == null ||
+    hours === '' ||
+    (typeof hours === 'number' && !Number.isFinite(hours))
+  )
+    return '—';
+  let exact = String(hours);
+  // Numeric seconds can stringify in exponent notation; expand its existing
+  // decimal digits without adding precision or parsing decimal source text.
+  const exponent = /^([+-]?)(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(exact);
+  if (exponent && typeof hours === 'number') {
+    const [, sign, whole, fraction = '', power] = exponent;
+    const digits = whole + fraction;
+    const point = whole.length + Number(power);
+    exact =
+      sign +
+      (point <= 0
+        ? `0.${'0'.repeat(-point)}${digits}`
+        : point >= digits.length
+          ? digits + '0'.repeat(point - digits.length)
+          : `${digits.slice(0, point)}.${digits.slice(point)}`);
+  }
+  if (!isDecimal(exact)) return '—';
+  const [whole, fraction = ''] = exact.split('.');
+  const integer = BigInt(
+    whole === '' || whole === '+' || whole === '-' ? `${whole}0` : whole,
+  );
+  const digits = new Intl.NumberFormat(i18n.locale, { useGrouping: false });
+  const localizedFraction = [...fraction]
+    .map((digit) => digits.format(Number(digit)))
+    .join('');
+  const decimal =
+    new Intl.NumberFormat(i18n.locale)
+      .formatToParts(1.1)
+      .find((part) => part.type === 'decimal')?.value ?? '.';
+  const number =
+    new Intl.NumberFormat(i18n.locale).format(
+      integer < 0n ? -integer : integer,
+    ) + (fraction ? decimal + localizedFraction : '');
+  // Intl supports at most 100 fraction digits for grammatical unit selection.
+  // Numeric parts are replaced with the complete source text, so this never
+  // caps displayed precision or converts the decimal string to a float.
+  const parts = new Intl.NumberFormat(i18n.locale, {
+    style: 'unit',
+    unit: 'hour',
+    maximumFractionDigits: Math.min(fraction.length, 100),
+  }).formatToParts(exact);
+  let inserted = false;
+  return parts
+    .map((part) => {
+      if (['integer', 'group', 'decimal', 'fraction'].includes(part.type)) {
+        if (inserted) return '';
+        inserted = true;
+        return number;
+      }
+      return part.value;
+    })
+    .join('');
 }
 </script>
 

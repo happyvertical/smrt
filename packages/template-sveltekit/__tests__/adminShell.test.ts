@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import { messageCatalog } from '../src/i18n/catalog.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const routesDir = join(__dirname, '..', 'template', 'src', 'routes');
@@ -64,9 +65,16 @@ describe('application shell', () => {
   });
 
   it('mounts the shipped owner setup form over the runtime action', () => {
-    expect(read('setup/+page.svelte')).toContain(
-      '<OwnerSetupForm {data} {form} {enhance} title="s-m-r-t app" />',
+    const setup = read('setup/+page.svelte');
+    expect(setup).toContain('<OwnerSetupForm {data} {form} {enhance}');
+    expect(setup).toMatch(
+      /title=\{shellT\(ShellM\[['"]template_sveltekit\.brand\.application_title['"]\]\)\}/,
     );
+    for (const [locale, template] of [['en', 's-m-r-t app'], ['es', 'Aplicación s-m-r-t']]) {
+      expect(messageCatalog.messages).toContainEqual(expect.objectContaining({
+        key: 'template_sveltekit.brand.application_title', locale, template,
+      }));
+    }
     expect(read('setup/+page.server.ts')).toContain(
       'createOwnerSetupPage(runtime',
     );

@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createCookbookEngine, formatCommandReceipt } from '../index.js';
+import { validateCookbook } from '../../validate.js';
+import {
+  createCookbookEngine,
+  type EngineCatalog,
+  formatCommandReceipt,
+} from '../index.js';
 
 const engine = () =>
   createCookbookEngine({ catalog: { recipes: [], models: [] } });
@@ -315,5 +321,99 @@ describe('receipt presentation provenance', () => {
         variables,
       );
     }
+  });
+});
+
+describe('validated import receipt counts', () => {
+  it.each(
+    [
+      [],
+      ['commerce.sales'],
+      ['commerce.sales', 'nope.unknown'],
+      ['commerce.sales', 'commerce.sales', 'nope.unknown'],
+    ].map((recipes) => ({ recipes })),
+  )('keeps the validated input count for $recipes before requirements are adopted', ({
+    recipes,
+  }) => {
+    const fixture = JSON.parse(
+      readFileSync(
+        new URL('../__fixtures__/catalog.json', import.meta.url),
+        'utf8',
+      ),
+    ) as EngineCatalog;
+    const sale = fixture.recipes.find(
+      (recipe) => recipe.id === 'commerce.sales',
+    );
+    if (!sale) throw new Error('Sales fixture missing');
+    sale.requires = ['commerce.customers', 'commerce.vendors'];
+    const document = {
+      version: 1,
+      name: 'Raw {name}',
+      recipes,
+      policies: [],
+      features: [],
+    };
+    const checked = validateCookbook(document);
+    if (!checked.ok) throw new Error('Valid fixture expected');
+    const count = checked.cookbook.recipes.length;
+    const e = createCookbookEngine({ catalog: fixture });
+    e.run({ name: 'set_name', input: { name: 'Before' } });
+    const command = {
+      id: 'count-import',
+      name: 'import_cookbook',
+      input: { document, replace: true },
+    };
+    const result = e.run(command);
+    if (!result.ok) throw new Error(result.error.message);
+    const summary = `Imported ${count} ${count === 1 ? 'recipe' : 'recipes'}.`;
+    expect(result.receipt.summary).toBe(summary);
+    expect(result.receipt.summaryPresentation?.parts).toEqual([
+      {
+        key:
+          count === 1
+            ? 'cookbook.receipts.import_recipe'
+            : 'cookbook.receipts.import_cookbook',
+        fallback: summary,
+        variables: { count },
+      },
+    ]);
+    expect(e.cookbook().recipes).toEqual(
+      recipes.length
+        ? [
+            'commerce.customers',
+            'commerce.sales',
+            'commerce.vendors',
+            ...(recipes.includes('nope.unknown') ? ['nope.unknown'] : []),
+          ]
+        : [],
+    );
+    expect(e.cookbook().name).toBe('Raw {name}');
+    const canonical = JSON.stringify({
+      result,
+      cookbook: e.cookbook(),
+      snapshot: e.snapshot(),
+    });
+    for (const locale of ['en', 'es', 'en']) {
+      expect(
+        formatCommandReceipt(result.receipt, (_key, variables) =>
+          locale === 'en'
+            ? `Imported ${variables?.count} ${count === 1 ? 'recipe' : 'recipes'}.`
+            : `Importadas: ${variables?.count}`,
+        ),
+      ).toBe(locale === 'en' ? summary : `Importadas: ${count}`);
+    }
+    expect(
+      JSON.stringify({
+        result,
+        cookbook: e.cookbook(),
+        snapshot: e.snapshot(),
+      }),
+    ).toBe(canonical);
+    expect(e.run(command)).toMatchObject({ ok: true, receipt: result.receipt });
+    const noop = e.run({
+      name: 'import_cookbook',
+      input: { document, replace: true },
+    });
+    expect(noop.ok && noop.receipt.summaryPresentation).toBeUndefined();
   });
 });

@@ -54,7 +54,7 @@ describe('development request components', () => {
       },
     });
     expect(screen.getByText('Dark mode')).toBeInTheDocument();
-    expect(screen.getByText('planned')).toBeInTheDocument();
+    expect(screen.getByText('Planned')).toBeInTheDocument();
     expect(screen.queryByText('Private bug')).not.toBeInTheDocument();
   });
 

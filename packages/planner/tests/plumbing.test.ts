@@ -1,8 +1,10 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { describe, expect, it } from 'vitest';
 import { assembleCatalog } from '../src/lib/catalog/generate/build.ts';
 import type { RawPackage } from '../src/lib/catalog/generate/extract.ts';
 import { catalog } from '../src/lib/catalog/index.ts';
 import type { CatalogField } from '../src/lib/catalog/types.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import {
   type FeatureEntry,
   featureEntries,
@@ -248,5 +250,47 @@ describe('childModels', () => {
 
   it('is empty for unknown models', () => {
     expect(childModels(catalog, 'nope:Nope')).toEqual([]);
+  });
+});
+
+describe('owning feature count projection', () => {
+  it.each([
+    0, 1, 3,
+  ])('counts %s non-system fields without changing searchable field identities', (count) => {
+    const cat = structuredClone(catalog);
+    const pkg = cat.packages.find((p) => p.id === 'commerce')!;
+    const model = pkg.models.find((m) => m.exposed)!;
+    model.description = undefined;
+    model.descriptionKey = null;
+    model.fields = [
+      ...Array.from({ length: count }, (_, i) => text(`field${i}`)),
+      { ...text('systemAudit'), system: true },
+    ];
+    const before = JSON.stringify(cat);
+    const entry = featureEntries(cat, []).find((e) => e.id === model.id)!;
+    expect(entry.fieldCount).toBe(count);
+    expect(entry.fieldNames).toContain('systemAudit');
+    expect(filterFeatures([entry], 'systemAudit')).toEqual([entry]);
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      const result = featureSummary(entry, store.t, locale, store.hasMessage);
+      expect(result).toBe(
+        `${locale === 'es' ? 'Comercio' : 'Commerce'} · ${count} ${locale === 'es' ? (count === 1 ? 'campo' : 'campos') : count === 1 ? 'field' : 'fields'}`,
+      );
+      expect(JSON.stringify(cat)).toBe(before);
+    }
+    const custom = {
+      ...entry,
+      packageId: 'host_console',
+      fieldCount: undefined,
+      description: '3 fields {name}',
+    };
+    expect(featureSummary(custom, store.t, 'es', store.hasMessage)).toBe(
+      'Host console · 3 fields {name}',
+    );
+    expect(
+      featureSummary({ ...custom, described: true, description: '' }),
+    ).toBe('');
   });
 });

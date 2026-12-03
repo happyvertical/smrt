@@ -303,10 +303,18 @@ const handlers: { [N in CommandName]?: Handler<N> } = {
       return fail('confirmation_required', REPLACE_NEEDED);
     }
     const n = checked.cookbook.recipes.length;
+    const summary = `Imported ${n} ${n === 1 ? 'recipe' : 'recipes'}.`;
     return done(
       { doc: adopt(catalog, checked.cookbook), applied: null },
-      `Imported ${n} ${n === 1 ? 'recipe' : 'recipes'}.`,
-      checked.warnings.length ? { warnings: checked.warnings } : {},
+      summary,
+      {
+        ...(checked.warnings.length ? { warnings: checked.warnings } : {}),
+        ...presentation(
+          n === 1 ? 'import_recipe' : 'import_cookbook',
+          summary,
+          { count: n },
+        ),
+      },
     );
   },
   set_settings(catalog, state, input) {
@@ -623,9 +631,7 @@ export function execute<N extends CommandName>(
       });
       break;
     case 'import_cookbook':
-      one(outcome.state.doc.recipes.length === 1 ? 'import_recipe' : name, {
-        count: outcome.state.doc.recipes.length,
-      });
+      // The handler owns the validated-input count, before requirements are adopted.
       break;
     case 'set_name':
       one(

@@ -37,6 +37,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsDataStream.created_at.label',
       locale: 'en',
       template: 'Created at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.defaultUri.label',
@@ -96,11 +97,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsDataStream.status.values.active.label',
       locale: 'en',
       template: 'Active',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.status.values.inactive.label',
       locale: 'en',
       template: 'Inactive',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.streamType.label',
@@ -112,21 +115,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsDataStream.streamType.values.ANDROID_APP_DATA_STREAM.label',
       locale: 'en',
       template: 'Android app data stream',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.streamType.values.IOS_APP_DATA_STREAM.label',
       locale: 'en',
       template: 'Ios app data stream',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.streamType.values.WEB_DATA_STREAM.label',
       locale: 'en',
       template: 'Web data stream',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.updated_at.label',
       locale: 'en',
       template: 'Updated at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.clientId.label',
@@ -138,6 +145,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsEvent.created_at.label',
       locale: 'en',
       template: 'Created at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.errorMessage.label',
@@ -221,21 +229,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsEvent.status.values.failed.label',
       locale: 'en',
       template: 'Failed',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.status.values.pending.label',
       locale: 'en',
       template: 'Pending',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.status.values.sent.label',
       locale: 'en',
       template: 'Sent',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.updated_at.label',
       locale: 'en',
       template: 'Updated at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.userAgent.label',
@@ -254,16 +266,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The secret key your analytics service issues for this property. It is kept out of responses and tool results, but it is not encrypted in the database.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.apiSecret.label',
       locale: 'en',
       template: 'Api secret',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.created_at.label',
       locale: 'en',
       template: 'Created at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.currencyCode.description',
@@ -355,27 +370,32 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsProperty.provider.values.ga4.label',
       locale: 'en',
       template: 'Ga4',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.provider.values.matomo.label',
       locale: 'en',
       template: 'Matomo',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.provider.values.plausible.label',
       locale: 'en',
       template: 'Plausible',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.providerMetadata.description',
       locale: 'en',
       template:
         'Extra connection details from your analytics service. They are kept out of responses and tool results, but they are not encrypted in the database.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.providerMetadata.label',
       locale: 'en',
       template: 'Provider metadata',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.serviceLevel.label',
@@ -411,16 +431,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsProperty.status.values.active.label',
       locale: 'en',
       template: 'Active',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.status.values.inactive.label',
       locale: 'en',
       template: 'Inactive',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.status.values.pending.label',
       locale: 'en',
       template: 'Pending',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.timeZone.description',
@@ -438,11 +461,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsProperty.updated_at.label',
       locale: 'en',
       template: 'Updated at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.created_at.label',
       locale: 'en',
       template: 'Created at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.dateRangeEnd.description',
@@ -517,21 +542,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsReport.frequency.values.daily.label',
       locale: 'en',
       template: 'Daily',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.frequency.values.monthly.label',
       locale: 'en',
       template: 'Monthly',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.frequency.values.once.label',
       locale: 'en',
       template: 'Once',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.frequency.values.weekly.label',
       locale: 'en',
       template: 'Weekly',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.lastError.description',
@@ -658,31 +687,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsReport.status.values.completed.label',
       locale: 'en',
       template: 'Completed',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.draft.label',
       locale: 'en',
       template: 'Draft',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.failed.label',
       locale: 'en',
       template: 'Failed',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.running.label',
       locale: 'en',
       template: 'Running',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.scheduled.label',
       locale: 'en',
       template: 'Scheduled',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.updated_at.label',
       locale: 'en',
       template: 'Updated at',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.metadata.analytics',
@@ -810,74 +845,88 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'AnalyticsDataStream represents a data stream (web, iOS, Android) for an analytics property.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsDataStream.label',
       locale: 'en',
       template: 'Analytics Data Stream',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsDataStream.plural_label',
       locale: 'en',
       template: 'Analytics data streams',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsEvent.description',
       locale: 'en',
       template:
         'AnalyticsEvent represents a tracked analytics event (server-side tracking log).',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsEvent.label',
       locale: 'en',
       template: 'Analytics Event',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsEvent.plural_label',
       locale: 'en',
       template: 'Analytics events',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsProperty.description',
       locale: 'en',
       template:
         'AnalyticsProperty represents an analytics property (GA4 property, Plausible site, or Matomo site).',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsProperty.label',
       locale: 'en',
       template: 'Analytics Property',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsProperty.plural_label',
       locale: 'en',
       template: 'Analytics properties',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsReport.description',
       locale: 'en',
       template:
         'AnalyticsReport represents a saved report configuration with optional scheduling.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsReport.label',
       locale: 'en',
       template: 'Analytics Report',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsReport.plural_label',
       locale: 'en',
       template: 'Analytics reports',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.package.description',
       locale: 'en',
       template: 'Analytics integration models for SMRT framework',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.package.label',
       locale: 'en',
       template: 'Analytics',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.property_info.last_synced',
@@ -1130,6 +1179,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsDataStream.created_at.label',
       locale: 'es',
       template: 'Fecha de creación',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.defaultUri.label',
@@ -1189,11 +1239,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsDataStream.status.values.active.label',
       locale: 'es',
       template: 'Activo',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.status.values.inactive.label',
       locale: 'es',
       template: 'Inactivo',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.streamType.label',
@@ -1205,21 +1257,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsDataStream.streamType.values.ANDROID_APP_DATA_STREAM.label',
       locale: 'es',
       template: 'Flujo de datos de aplicación Android',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.streamType.values.IOS_APP_DATA_STREAM.label',
       locale: 'es',
       template: 'Flujo de datos de aplicación iOS',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.streamType.values.WEB_DATA_STREAM.label',
       locale: 'es',
       template: 'Flujo de datos web',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsDataStream.updated_at.label',
       locale: 'es',
       template: 'Fecha de actualización',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.clientId.label',
@@ -1231,6 +1287,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsEvent.created_at.label',
       locale: 'es',
       template: 'Fecha de creación',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.errorMessage.label',
@@ -1314,21 +1371,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsEvent.status.values.failed.label',
       locale: 'es',
       template: 'Fallido',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.status.values.pending.label',
       locale: 'es',
       template: 'Pendiente',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.status.values.sent.label',
       locale: 'es',
       template: 'Enviado',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.updated_at.label',
       locale: 'es',
       template: 'Fecha de actualización',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsEvent.userAgent.label',
@@ -1347,16 +1408,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La clave secreta que su servicio de analítica emite para esta propiedad. Se excluye de las respuestas y de los resultados de herramientas, pero no se cifra en la base de datos.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.apiSecret.label',
       locale: 'es',
       template: 'Secreto de API',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.created_at.label',
       locale: 'es',
       template: 'Fecha de creación',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.currencyCode.description',
@@ -1450,27 +1514,32 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsProperty.provider.values.ga4.label',
       locale: 'es',
       template: 'GA4',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.provider.values.matomo.label',
       locale: 'es',
       template: 'Matomo',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.provider.values.plausible.label',
       locale: 'es',
       template: 'Plausible',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.providerMetadata.description',
       locale: 'es',
       template:
         'Detalles adicionales de conexión de su servicio de analítica. Se excluyen de las respuestas y de los resultados de herramientas, pero no se cifran en la base de datos.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.providerMetadata.label',
       locale: 'es',
       template: 'Metadatos del proveedor',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.serviceLevel.label',
@@ -1507,16 +1576,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsProperty.status.values.active.label',
       locale: 'es',
       template: 'Activo',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.status.values.inactive.label',
       locale: 'es',
       template: 'Inactivo',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.status.values.pending.label',
       locale: 'es',
       template: 'Pendiente',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsProperty.timeZone.description',
@@ -1534,11 +1606,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsProperty.updated_at.label',
       locale: 'es',
       template: 'Fecha de actualización',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.created_at.label',
       locale: 'es',
       template: 'Fecha de creación',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.dateRangeEnd.description',
@@ -1614,21 +1688,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsReport.frequency.values.daily.label',
       locale: 'es',
       template: 'Diario',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.frequency.values.monthly.label',
       locale: 'es',
       template: 'Mensual',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.frequency.values.once.label',
       locale: 'es',
       template: 'Una vez',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.frequency.values.weekly.label',
       locale: 'es',
       template: 'Semanal',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.lastError.description',
@@ -1758,31 +1836,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.fields.AnalyticsReport.status.values.completed.label',
       locale: 'es',
       template: 'Completado',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.draft.label',
       locale: 'es',
       template: 'Borrador',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.failed.label',
       locale: 'es',
       template: 'Fallido',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.running.label',
       locale: 'es',
       template: 'En ejecución',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.status.values.scheduled.label',
       locale: 'es',
       template: 'Programado',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.fields.AnalyticsReport.updated_at.label',
       locale: 'es',
       template: 'Fecha de actualización',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.metadata.analytics',
@@ -1912,74 +1996,88 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'AnalyticsDataStream representa un flujo de datos (web, iOS, Android) de una propiedad analítica.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsDataStream.label',
       locale: 'es',
       template: 'Flujo de datos analíticos',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsDataStream.plural_label',
       locale: 'es',
       template: 'Flujos de datos analíticos',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsEvent.description',
       locale: 'es',
       template:
         'AnalyticsEvent representa un evento analítico registrado (registro de seguimiento del servidor).',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsEvent.label',
       locale: 'es',
       template: 'Evento analítico',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsEvent.plural_label',
       locale: 'es',
       template: 'Eventos analíticos',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsProperty.description',
       locale: 'es',
       template:
         'AnalyticsProperty representa una propiedad analítica (propiedad GA4, sitio Plausible o sitio Matomo).',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsProperty.label',
       locale: 'es',
       template: 'Propiedad analítica',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsProperty.plural_label',
       locale: 'es',
       template: 'Propiedades analíticas',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsReport.description',
       locale: 'es',
       template:
         'AnalyticsReport representa una configuración de informe guardada con programación opcional.',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsReport.label',
       locale: 'es',
       template: 'Informe analítico',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.models.AnalyticsReport.plural_label',
       locale: 'es',
       template: 'Informes analíticos',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.package.description',
       locale: 'es',
       template: 'Modelos de integración analítica para el framework SMRT',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.package.label',
       locale: 'es',
       template: 'Analítica',
+      packageName: '@happyvertical/smrt-analytics',
     },
     {
       key: 'analytics.property_info.last_synced',
