@@ -177,6 +177,94 @@ export function processesUnder(listing, dir, format) {
 export const STAGE_RUN_DIR = ['target', 'debug'];
 export const CARGO_LOCK = '.cargo-lock';
 
+/** Inspect rendered markup, not SvelteKit's serialized locale/page data. */
+export function desktopPageEvidence(html) {
+  const text = [];
+  const desktopText = [];
+  const stack = [];
+  let ownerControls = false;
+  let desktopBranch = false;
+  const voidTags = new Set([
+    'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link',
+    'meta', 'param', 'source', 'track', 'wbr',
+  ]);
+  const blockTags = new Set(['main', 'div', 'p', 'section', 'article', 'header', 'footer', 'nav', 'aside', 'h1', 'h2', 'h3', 'li', 'dt', 'dd', 'tr', 'td', 'br', 'hr']);
+  const decode = (value) => value.replace(
+    /&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|Tab|NewLine);/gi,
+    (entity, name) => {
+      if (name[0] !== '#') {
+        return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', tab: '\t', newline: '\n' }[name.toLowerCase()];
+      }
+      const code = name[1].toLowerCase() === 'x'
+        ? Number.parseInt(name.slice(2), 16)
+        : Number.parseInt(name.slice(1), 10);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd';
+    },
+  );
+  // Tags keep quoted `>` intact. Raw script/style contents end only at their
+  // HTML closing tag; apparent tags/comments inside them never become controls.
+  const tokens = /<!--[\s\S]*?(?:-->|$)|<(?:[^>"']|"[^"]*"|'[^']*')*>|[^<]+|</g;
+  let match;
+  while ((match = tokens.exec(html))) {
+    const token = match[0];
+    const tag = /^<(\/)?([a-z][\w:-]*)\b([\s\S]*?)>$/i.exec(token);
+    if (token.startsWith('<!--')) continue;
+    if (!tag) {
+      const value = decode(token);
+      text.push(value);
+      if (stack.at(-1)?.desktop) desktopText.push(value);
+      continue;
+    }
+    const name = tag[2].toLowerCase();
+    if (blockTags.has(name)) {
+      text.push(' ');
+      if (stack.at(-1)?.desktop) desktopText.push(' ');
+    }
+    if (tag[1]) {
+      const index = stack.findLastIndex((entry) => entry.name === name);
+      if (index !== -1) stack.length = index;
+      continue;
+    }
+    if (name === 'script' || name === 'style') {
+      const closing = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, 'gi');
+      closing.lastIndex = tokens.lastIndex;
+      const end = closing.exec(html);
+      tokens.lastIndex = end ? closing.lastIndex : html.length;
+      continue;
+    }
+    const attributes = new Map();
+    for (const match of tag[3].matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+      const key = match[1].toLowerCase();
+      // HTML keeps the first occurrence of a duplicate attribute.
+      if (!attributes.has(key)) attributes.set(key, decode(match[2] ?? match[3] ?? match[4] ?? ''));
+    }
+    const markedDesktop = attributes.get('data-owner-setup') === 'desktop';
+    desktopBranch ||= markedDesktop;
+    const desktop = markedDesktop && ['main', 'p'].includes(name);
+    ownerControls ||= name === 'form' || (
+      ['input', 'textarea', 'select'].includes(name) &&
+      /^(?:email|token)$/i.test(attributes.get('name') ?? '')
+    );
+    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop });
+  }
+  // Inline elements do not introduce whitespace: pn<span>pm</span> is pnpm.
+  const rendered = text.join('');
+  return {
+    ownerControls,
+    terminalCommand: /\b(?:pnpm|npm|npx)\s|\bsmrt\s+app\s/i.test(rendered),
+    desktopGuidance: desktopBranch && /reopen\s+(?:the\s+)?(?:desktop\s+)?app\b/i.test(desktopText.join('')),
+    desktopBranch,
+  };
+}
+
+export function assertDesktopPage(html, { setup = false } = {}) {
+  const evidence = desktopPageEvidence(html);
+  if (evidence.ownerControls || evidence.terminalCommand || (setup && !evidence.desktopGuidance)) {
+    throw new Error('desktop page must offer reopen guidance without rendered terminal commands or owner setup controls');
+  }
+  return evidence;
+}
+
 /** Where each bundle part goes next to the copied wrapper. */
 export function stagePlan({ productId, triple, windows }) {
   const suffix = windows ? '.exe' : '';
@@ -355,7 +443,8 @@ export async function smokeSidecar(options) {
       };
       const signedOut = await request('/setup');
       const signedOutHtml = await signedOut.text();
-      if (signedOut.status !== 200 || !/reopen (?:the )?(?:desktop )?app/i.test(signedOutHtml) || /pnpm\s|name="(?:email|token)"/.test(signedOutHtml)) throw new Error('desktop signed-out page must offer reopen guidance without terminal commands or a setup form');
+      if (signedOut.status !== 200) throw new Error('desktop signed-out page must answer 200');
+      assertDesktopPage(signedOutHtml, { setup: true });
       if ((await request(manifest.ownerClaimRoute)).status !== 403) throw new Error('owner link accepted a missing secret');
       const owner = await request(`${manifest.ownerClaimRoute}?launch=${secret}`);
       if (owner.status !== 302) throw new Error('owner link did not sign in');
@@ -369,7 +458,7 @@ export async function smokeSidecar(options) {
         if (!location || new URL(location, origin).origin !== origin || new URL(location, origin).pathname === '/setup') throw new Error('owner launch redirected back to setup or outside the app');
         landing = await request(new URL(location, origin).pathname + new URL(location, origin).search, { headers });
       }
-      if (landing.status !== 200 || /data-owner-setup="desktop"/.test(await landing.text())) throw new Error('owner did not reach the app after launch');
+      if (landing.status !== 200 || desktopPageEvidence(await landing.text()).desktopBranch) throw new Error('owner did not reach the app after launch');
       const interactionChecks = await options.verify?.({
         run: run + 1,
         dataDirectory: data,
@@ -398,7 +487,8 @@ export async function smokeSidecar(options) {
         const signedOut = await request(options.signOutRoute, { method: 'POST', headers: { ...headers, origin } });
         if (![204, 303].includes(signedOut.status)) throw new Error('owner sign-out failed');
         const setup = await request('/setup', { headers });
-        if (setup.status !== 200 || !/reopen (?:the )?(?:desktop )?app/i.test(await setup.text())) throw new Error('signed-out owner did not receive reopen guidance');
+        if (setup.status !== 200) throw new Error('signed-out owner did not receive reopen guidance');
+        assertDesktopPage(await setup.text(), { setup: true });
         if (![401, 403, 404].includes((await request(options.listRoute, { headers })).status)) throw new Error('signed-out session retained REST access');
       }
       results.push({ run: run + 1, firstHttpMs: Math.round(firstHttpMs), idleRssKiB: Number(rss.stdout.trim()), tableCount, health: 200, ownerSession: true, restList: 200, signedOutReopen: true, launchReachedApp: true, ...(run === 0 && options.signOutRoute ? { signedOutSessionRevoked: true } : {}), ...(interactionChecks ? { interactionChecks } : {}) });
@@ -541,15 +631,14 @@ async function main() {
     // observe those two pages, not the signed-in shell.
     const setup = await get(origin, '/setup');
     if (setup.status !== 200) throw new Error(`/setup answered ${setup.status}`);
-    if (/pnpm /.test(setup.body) || /name="email"/.test(setup.body)) {
-      throw new Error('/setup shows an owner form or a terminal command under the desktop wrapper');
-    }
+    assertDesktopPage(setup.body, { setup: true });
     console.log('setup page: 200, no owner form and no terminal command');
 
     const home = await get(origin, '/');
-    if (home.status !== 200 || /pnpm /.test(home.body)) {
+    if (home.status !== 200) {
       throw new Error(`/ answered ${home.status} or shows a terminal command under the desktop wrapper`);
     }
+    assertDesktopPage(home.body);
     console.log('home page: 200, no terminal command');
 
     const log = readIfExists(logPath);
