@@ -99,7 +99,8 @@ function metric(side: InferenceCompareSideView, key: string): string {
   if (value === null || value === undefined) return '–';
   if (typeof value !== 'number') return String(value);
   if (key.endsWith('Rate')) return `${(value * 100).toFixed(1)}%`;
-  if (key.toLowerCase().includes('cost')) return `$${value.toFixed(4)}`;
+  if (key === 'estimatedCost' || key === 'meanCost')
+    return `$${value.toFixed(4)}`;
   return String(value);
 }
 const metrics = [

@@ -110,6 +110,20 @@ it('discovers history in Usage, selects two hashes and links exact calls with me
     a: { templateHash: 'one' },
     b: { templateHash: 'two' },
   });
+  const metricCells = (label: string) => {
+    const row = [...target.querySelectorAll('tr')].find(
+      (item) => item.querySelector('th')?.textContent?.trim() === label,
+    );
+    return [...row!.querySelectorAll('td')].map((cell) =>
+      cell.textContent?.trim(),
+    );
+  };
+  expect(metricCells('Uncosted calls')).toEqual(['1', '1']);
+  expect(metricCells('Estimated cost (USD)')).toEqual(['$0.2000', '$0.2000']);
+  expect(metricCells('Mean cost (costed calls)')).toEqual([
+    '$0.2000',
+    '$0.2000',
+  ]);
   expect(target.textContent).toContain('50.0%');
   expect(target.textContent).toContain('rejected');
   expect(target.textContent).toContain('4');
