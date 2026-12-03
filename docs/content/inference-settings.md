@@ -312,8 +312,10 @@ schemas reject caller-supplied authority. The shell remains owner-only, and
 cloud owners see only their own tenant's usage.
 
 Each comparison transcript reference calls the same `transcriptHref` callback
-as Usage, with `promptKey`, exact `callId` and the report window. Exact call ids
-keep model and tier sides correctly linked. Built-in hosts mount the audited,
+as Usage, with the exact `callId` and report window. It omits the comparison
+prompt filter: fusion seats share the entry call id but can use a different
+prompt key from the captured entry transcript. Exact call ids keep hash, model
+and tier sides correctly linked. Built-in hosts mount the audited,
 permission-checked `GET /api/inference/transcripts` destination (MCP:
 `inference_prompt_transcripts`), which fixes the
 tenant from the session and never accepts a tenant query parameter. Transcript

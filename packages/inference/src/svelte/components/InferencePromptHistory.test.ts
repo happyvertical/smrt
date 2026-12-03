@@ -130,7 +130,6 @@ it('discovers history in Usage, selects two hashes and links exact calls with me
   expect(target.textContent).toContain('4');
   expect(transcriptHref).toHaveBeenCalledWith({
     callId: 'call-one',
-    promptKey: 'test.prompt',
   });
   expect(target.querySelector('a')?.getAttribute('href')).toContain(
     'callId=call-one',

@@ -227,6 +227,7 @@ describe('recorded prompt readers (#5055)', () => {
     for (const tenantId of ['tenant-one', 'tenant-two'])
       await recordAiTranscript(db, {
         callId: 'shared-call',
+        promptKey: 'fusion.entry',
         tenantId,
         operation: 'chat',
         request: JSON.stringify({ tenantId }),
@@ -235,6 +236,17 @@ describe('recorded prompt readers (#5055)', () => {
         truncated: false,
         bytes: 2,
       });
+    // Fusion seat usage has its own prompt while capture belongs to the entry.
+    // Exact-call links must not narrow the transcript by the seat's prompt.
+    const seatFiltered = await inferenceTranscriptResponse(
+      db,
+      own,
+      'actor',
+      new Request(
+        'https://host/api/inference/transcripts?callId=shared-call&promptKey=fusion.seat',
+      ),
+    );
+    expect(await seatFiltered.text()).not.toContain('fusion.entry');
     const response = await inferenceTranscriptResponse(
       db,
       own,
@@ -244,6 +256,7 @@ describe('recorded prompt readers (#5055)', () => {
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).toContain('tenant-one');
+    expect(text).toContain('fusion.entry');
     expect(text).not.toContain('tenant-two');
     expect(
       (

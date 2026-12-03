@@ -130,7 +130,6 @@ function link(callId: string): string | null {
   return (
     transcriptHref({
       callId,
-      promptKey: comparison.promptKey,
       ...(comparison.since
         ? { since: new Date(comparison.since).toISOString() }
         : {}),
