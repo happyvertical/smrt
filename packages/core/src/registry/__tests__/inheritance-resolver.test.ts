@@ -481,6 +481,9 @@ describe('ObjectRegistry delegates to inheritance-resolver (#1378)', () => {
         baseName,
         {
           className: baseName,
+          name: baseName.toLowerCase(),
+          collection: `${baseName.toLowerCase()}s`,
+          filePath: import.meta.filename,
           fields,
           methods: {},
           decoratorConfig: {
@@ -497,6 +500,9 @@ describe('ObjectRegistry delegates to inheritance-resolver (#1378)', () => {
           childName,
           {
             className: childName,
+            name: childName.toLowerCase(),
+            collection: `${childName.toLowerCase()}s`,
+            filePath: import.meta.filename,
             extends: baseName,
             extendsQualified: requested,
             fields: { region: { type: 'text' }, description: { type: 'text' } },

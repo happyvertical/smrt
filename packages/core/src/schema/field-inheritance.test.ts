@@ -10,7 +10,7 @@ import {
   resolveInheritedFields,
 } from './field-inheritance.js';
 
-type F = InheritableField & { unique?: boolean };
+type F = InheritableField & { unique?: boolean; label?: string };
 
 const link = (
   name: string,
