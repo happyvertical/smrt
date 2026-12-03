@@ -68103,6 +68103,23 @@
           "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
           "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
           "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
+        },
+        {
+          "method": "Normal accepted-F6 stock and codec regeneration from current public payloads plus fresh normal Planner build",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "5fa282d8b38c7828a23f7544ec46f79e81a24acbb80ba580c0cf418d3803b7fb",
+          "producerReceipts": [
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-stock-generation.json",
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-codec-generation.json",
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-build.json"
+          ],
+          "canonicalSha256": "74b11894f85359d1851ad383323933f10d229f9c42411d30fb5ac0882b6447d6",
+          "owners": 54,
+          "rawRecords": 32822,
+          "newValues": "Two Svelte-owned generic/reference keys with exact EN/ES pairs; all prior values and optional owner metadata retained.",
+          "widgetBytes": 5499959,
+          "widgetBudget": 5500000,
+          "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
         }
       ],
       "sourceTags": [
@@ -68110,7 +68127,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "5b7bb8b81cd4ba51b63b31a9306413fbd62d0b2c79fbac51dc5af5805535f453"
+      "currentSourceSha256": "5fa282d8b38c7828a23f7544ec46f79e81a24acbb80ba580c0cf418d3803b7fb"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -68182,6 +68199,23 @@
           "commandsSha256": "29e323863d3fa6c152792303726edeb845863867ffdaa2666c1fc8090bdc9f1f",
           "exactRecordDeltaProof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/public-catalog-normalization-delta.json",
           "exactRecordDeltaProofSha256": "688c7b8252f4e97b9b54840e73408031dba0e98bba52f2c30a1d808983b2356c"
+        },
+        {
+          "method": "Normal accepted-F6 stock and codec regeneration from current public payloads plus fresh normal Planner build",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "3361fb5a80d701b3e25c193efdc543bc19a9dbc44583e6aaad4cd02c1ef33441",
+          "producerReceipts": [
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-stock-generation.json",
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-codec-generation.json",
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-build.json"
+          ],
+          "canonicalSha256": "74b11894f85359d1851ad383323933f10d229f9c42411d30fb5ac0882b6447d6",
+          "owners": 54,
+          "rawRecords": 32822,
+          "newValues": "Two Svelte-owned generic/reference keys with exact EN/ES pairs; all prior values and optional owner metadata retained.",
+          "widgetBytes": 5499959,
+          "widgetBudget": 5500000,
+          "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
         }
       ],
       "sourceTags": [
@@ -68189,7 +68223,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "9706eb311692cf59afd14aff5d47bf922ced442eab9c2b2388f79b9920cb9f2e"
+      "currentSourceSha256": "3361fb5a80d701b3e25c193efdc543bc19a9dbc44583e6aaad4cd02c1ef33441"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -69231,12 +69265,29 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Normal accepted-F6 stock and codec regeneration from current public payloads plus fresh normal Planner build",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "33d5eda9ff1d799c16b54b3ea26f9f050e7de2cb1487dad2b2a4960e589be095",
+          "producerReceipts": [
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-stock-generation.json",
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-codec-generation.json",
+            "/tmp/smrt-5813-train/a1-integration-execution/planner-build.json"
+          ],
+          "canonicalSha256": "74b11894f85359d1851ad383323933f10d229f9c42411d30fb5ac0882b6447d6",
+          "owners": 54,
+          "rawRecords": 32822,
+          "newValues": "Two Svelte-owned generic/reference keys with exact EN/ES pairs; all prior values and optional owner metadata retained.",
+          "widgetBytes": 5499959,
+          "widgetBudget": 5500000,
+          "sourceFloor": "OPEN final independent generated-source review/recall; deterministic producer does not waive source obligations"
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "92525c9d7aec9dccc5ef4153f397aa1a7cbce1c978bf2ce70744769688df6c70"
+      "currentSourceSha256": "33d5eda9ff1d799c16b54b3ea26f9f050e7de2cb1487dad2b2a4960e589be095"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -97042,7 +97093,7 @@
       "path": "packages/smrt-svelte/src/components/cookbook/build.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "F1 production callback restores configured schema vocabulary by qualified model/relationship identity and literal phrase boundaries (not English regex on translated text). Existing-record selectors and FK targets use configured nouns; unrelated literals and raw records remain unchanged. Changed vocabulary explicitly null-clears code hints. Source catalog labels drive canonical overview defaults; renderer receives stable source keys rather than persisted translated nouns.",
+      "rationale": "F1 production callback restores configured schema vocabulary by qualified model/relationship identity and literal phrase boundaries (not English regex on translated text). Existing-record selectors and FK targets use configured nouns; unrelated literals and raw records remain unchanged. Changed vocabulary explicitly null-clears code hints. Source catalog labels drive canonical overview defaults; renderer receives stable source keys rather than persisted translated nouns. Current accepted repair preserves known owning parent/role FK captions; only an unsourced generic target-named FK may use the configured target noun. Canonical original field/policy definitions stay separate from localized presentation, and authoritative host labels remain literal.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -97132,12 +97183,24 @@
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim.",
             "acceptedRound2FixWitness": "/tmp/smrt-5813-shared/round2-fix-final-witness.json"
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "f58b4812355ce2597954f00521c987d87d17c4bfc1e53eac5d71abf4ac520f71",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "8a976b2d0989fce22482dfb3f89530e08135f4ecbae70e00684917257fccb890"
+      "currentSourceSha256": "f58b4812355ce2597954f00521c987d87d17c4bfc1e53eac5d71abf4ac520f71"
     },
     {
       "path": "packages/smrt-svelte/src/components/cookbook/catalog.ts",
@@ -99871,7 +99934,7 @@
       "path": "packages/smrt-svelte/src/components/import-export/ImportExport.svelte",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "ImportExport.svelte routes owned interface/metadata copy through 72 explicit catalog references, including strings.localization.js, xport.delimiter.semicolon, xport.delimiter.tab, xport.delimiter.pipe. Inspected remaining literals below are DOM/CSS/keyboard/transport tokens, developer diagnostics or caller values; they are not translated by text equality. Final finite generic-caption audit: Current UI label/help and collection headings use known hints; fields used by CSV/export/automatic matching stay canonical. Raw user/domain values are escaped text.",
+      "rationale": "ImportExport.svelte routes owned interface/metadata copy through 72 explicit catalog references, including strings.localization.js, xport.delimiter.semicolon, xport.delimiter.tab, xport.delimiter.pipe. Inspected remaining literals below are DOM/CSS/keyboard/transport tokens, developer diagnostics or caller values; they are not translated by text equality. Final finite generic-caption audit: Current UI label/help and collection headings use known hints; fields used by CSV/export/automatic matching stay canonical. Raw user/domain values are escaped text. Current accepted repair separately projects display fields without mutating canonical CSV/automapping inputs. Typed Web generic/reference errors resolve exact owning EN/ES keys for export alerts and downloaded import reports, while explicit publicMessage (including empty) and opaque host/custom Error text remain literal.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -99962,12 +100025,24 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "901273e559cfe7623303b4609fcb25912603bfc44dbff812c751f95de1d03c6d",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ec7ebe563e5b9cea5e7092fe1b87e3e8c1fd73cf0370caec5a7e587aace79120"
+      "currentSourceSha256": "901273e559cfe7623303b4609fcb25912603bfc44dbff812c751f95de1d03c6d"
     },
     {
       "path": "packages/smrt-svelte/src/components/import-export/collection-adapter.ts",
@@ -100306,7 +100381,7 @@
       "path": "packages/smrt-svelte/src/components/import-export/fields.ts",
       "owner": "shared",
       "classification": "protocol",
-      "rationale": "This module supplies canonical configuration, state/validation/operation protocol, exported types, pure inventory or developer diagnostics; it performs no catalog resolution itself. Source fallback strings remain unlocalized defaults unless a rendering caller supplies presentation; they are not claimed translated in this receipt. Exported API: ImportExportFieldPolicy, FieldsFromDefinitionOptions, humanizeFieldName, fieldsFromCollectionDefinition.",
+      "rationale": "This pure adapter derives canonical import/export field identities, headers and automapping from the original supplied definition and canonical resolved host policy. Locale/vocabulary display projection occurs separately in ImportExport, so protocol headers and row values remain stable across EN/ES. Explicit host labels, including same-English text, remain authoritative; no English-value inference marks them translated.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -100391,12 +100466,24 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "6b002536a16dd3091911d58206eb53f294e5ad5e554770b89a4e6bc7ade1ae4c",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2e6b46f688ea7188ed79af81b100967d704cfde213eab1a68b8f7bfec3c37ddb"
+      "currentSourceSha256": "6b002536a16dd3091911d58206eb53f294e5ad5e554770b89a4e6bc7ade1ae4c"
     },
     {
       "path": "packages/smrt-svelte/src/components/import-export/index.ts",
@@ -100698,7 +100785,7 @@
       "path": "packages/smrt-svelte/src/components/import-export/runner.ts",
       "owner": "shared",
       "classification": "no-copy",
-      "rationale": "runner.ts implements components import-export logic. Its inspected literal inventory below consists of public identifiers, format/DOM tokens, typed validation/developer diagnostics or forwarded input; no library-owned interface sentence is rendered here.",
+      "rationale": "The import runner preserves canonical row order/counts and import-failed issue codes while collecting private failure presentation metadata. Code-owned typed Web diagnostics use the existing detailKey/detailVariables sidecars for the owning renderer/report to translate; opaque host errors and explicit publicMessage remain literal, including empty text. It authors no new interface sentence; the private helper owns the keyed fallback defaults.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -100733,12 +100820,24 @@
             "catalogReferenceMethod": "Actual AST string literals intersected with shipped owning catalog keys; imports/property/event tokens are not messages. This is reference provenance, not a translation-completeness or independent-review claim.",
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "3e30828118466ab78be6e0874b352d5b5230bc4353ee93fc8594f15486cac9ce",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "05c79a43e3596e5d042bcc0a4de4ab97611d9b3ef7afb0d21bc83fdc125ec868"
+      "currentSourceSha256": "3e30828118466ab78be6e0874b352d5b5230bc4353ee93fc8594f15486cac9ce"
     },
     {
       "path": "packages/smrt-svelte/src/components/import-export/types.ts",
@@ -106481,12 +106580,24 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "ab0c8bd1457ba94895bb19d0c930592c2461d1dd71debd33b97d25a1254dd6e0",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "4d6080e69131a466ccd76b40f44f07d2897635947a8330637e1a4679fe6cb799"
+      "currentSourceSha256": "ab0c8bd1457ba94895bb19d0c930592c2461d1dd71debd33b97d25a1254dd6e0"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/types.ts",
@@ -112833,7 +112944,7 @@
       "path": "packages/smrt-svelte/src/i18n/catalog.es.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "Authored Spanish source inventory. Fixed neutral feminine/masculine create/delete/existing-record sentences and preserved exact supported English measurement parser example; added Resources caption. Full key/placeholder parity is checked; explicit host/domain data is not translated by equality.",
+      "rationale": "Authored Spanish source inventory. Fixed neutral feminine/masculine create/delete/existing-record sentences and preserved exact supported English measurement parser example; added Resources caption. Full key/placeholder parity is checked; explicit host/domain data is not translated by equality. Two accepted request-failure generic/reference Spanish templates pair exact new English keys and preserve the requestId placeholder; opaque host/public error text is not relabeled translated.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -112925,18 +113036,30 @@
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim.",
             "acceptedRound2FixWitness": "/tmp/smrt-5813-shared/round2-fix-final-witness.json"
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "403d416e5cedf386a34899a7cf9c55fe6f5b9b4d9ef05b7aa2153ea8a3573748",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "6baa5637566b628d9fd3270eb56a2f52d87320218cf6cc83ee78466817109e7d"
+      "currentSourceSha256": "403d416e5cedf386a34899a7cf9c55fe6f5b9b4d9ef05b7aa2153ea8a3573748"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.generated.ts",
       "owner": "shared",
       "classification": "generated",
-      "rationale": "Normal scoped generator output for owning English source inventory; new semantic Resources key and unchanged preexisting English defaults. Spanish counterpart parity verified by current public leaf composition.",
+      "rationale": "Normal scoped generator output for owning English source inventory; new semantic Resources key and unchanged preexisting English defaults. Spanish counterpart parity verified by current public leaf composition. Current inventory is produced by the normal owning generate-message-catalogs.mjs smrt-svelte command after the accepted two-key source freeze, not hand patched; full current source/public EN/ES value proof remains required.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -113028,13 +113151,25 @@
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim.",
             "acceptedRound2FixWitness": "/tmp/smrt-5813-shared/round2-fix-final-witness.json"
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "98739bb3ae45c4af6d5bc358440e73c257558fe910314c7b1b3f95b51c59f383",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "bd38a3abeb536812d7cfa3e3577dbc932a8b48f620ba42957a2ea79d6c649ce5"
+      "currentSourceSha256": "98739bb3ae45c4af6d5bc358440e73c257558fe910314c7b1b3f95b51c59f383"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.ts",
@@ -113651,7 +113786,7 @@
       "path": "packages/smrt-svelte/src/i18n/strings.import-export.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "strings.import-export.ts authors 74 explicit default message keys; every key has authored Spanish in catalog.es.ts. Catalog composition/parity tests preserve placeholders and reject conflicts.",
+      "rationale": "Owning defineMessages inventory pairs every exact English seed with authored Spanish in catalog.es.ts, including the two accepted generic/reference request-failure messages. Exact source/public value, key and placeholder checks cover complete current catalogs; typed public detail and arbitrary host error text are preserved as data, never guessed translations.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -113741,13 +113876,25 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Accepted A1 fix author freeze and normal integration binding; final independent review OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7383067812",
+          "sourceSha256": "675f16b244a7a5800486ee366ed7324ea64a2a823d5374a015b9e830c06793d7",
+          "authorReceipts": [
+            "/tmp/smrt-5813-train/standards-ts/F2/receipt.json",
+            "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+            "/tmp/smrt-5813-train/a1-f1-record-id/freeze.json"
+          ],
+          "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
+          "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
         }
       ],
       "sourceTags": [
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "ae00039c7f676bc068b74c614b90ebaf3277c618a5469786c01b157d5fd58178"
+      "currentSourceSha256": "675f16b244a7a5800486ee366ed7324ea64a2a823d5374a015b9e830c06793d7"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/strings.localization.ts",
@@ -150649,6 +150796,27 @@
         "owning-lexical-regression"
       ],
       "currentSourceSha256": "8ce61be641447b2f722e29227d03064893f7f02d055fcbebc92bf2d1830e8056"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/import-export/failure.ts",
+      "owner": "shared",
+      "classification": "translated",
+      "rationale": "Private import/export presentation helper recognizes only the existing SmrtWebRequestError runtime prototype. Code-owned generic/reference English detail defaults carry exact owning message keys and requestId variables for EN/ES rendering; export UI and error CSV use those keys. Explicit upstream publicMessage, including empty text, and ordinary host/custom Error messages remain literal data. No prefix/name/status matching, HTTP/API/DTO/schema change or global translation of domain text occurs.",
+      "evidence": [
+        {
+          "method": "Actual supported public mounted composition causal regression and current author freeze",
+          "receipt": "/tmp/smrt-5813-train/standards-ts/F6/receipt.json",
+          "baseline": "desired EN/ES alert/error-report behavior 12failed/4custompassed",
+          "fixed": "147combined and19focused passed; typed prototype characterization16passed",
+          "sourceSha256": "7c75f24b97f75948e4b363ad893350fce5300d98cb5309803bcfbc6c3f301dda",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7382802424",
+          "sourceFloor": "OPEN original-cycle targeted recall; author evidence not independent approval"
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "7c75f24b97f75948e4b363ad893350fce5300d98cb5309803bcfbc6c3f301dda"
     }
   ]
 }

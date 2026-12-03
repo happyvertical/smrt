@@ -1477,6 +1477,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Export is not available here.',
     },
     {
+      key: 'ui.importExport.failure.generic',
+      locale: 'en',
+      template: 'The request failed. Please try again.',
+    },
+    {
+      key: 'ui.importExport.failure.reference',
+      locale: 'en',
+      template: 'The request failed. Reference: {requestId}.',
+    },
+    {
       key: 'ui.importExport.import.empty',
       locale: 'en',
       template: 'The file is empty.',
@@ -6468,6 +6478,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.importExport.export.unavailable',
       locale: 'es',
       template: 'La exportación no está disponible aquí.',
+    },
+    {
+      key: 'ui.importExport.failure.generic',
+      locale: 'es',
+      template: 'La solicitud falló. Inténtalo de nuevo.',
+    },
+    {
+      key: 'ui.importExport.failure.reference',
+      locale: 'es',
+      template: 'La solicitud falló. Referencia: {requestId}.',
     },
     {
       key: 'ui.importExport.import.empty',

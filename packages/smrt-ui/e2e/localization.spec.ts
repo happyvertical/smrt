@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 for (const dir of ['ltr', 'rtl']) {
-  test(`Spanish expansion and ${dir} retain reachable localized controls at 320px`, async ({page}) => {
+  test(`Spanish expansion and ${dir} retain reachable localized controls at 320px`, async ({page}, testInfo) => {
     await page.setViewportSize({width:320,height:900});
     await page.goto('/e2e/localization.html');
     await page.locator('html').evaluate((el, direction) => el.dir = direction, dir);
@@ -16,7 +16,7 @@ for (const dir of ['ltr', 'rtl']) {
     await page.keyboard.press('Tab');
     await expect(page.locator('summary').first()).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({path:`/tmp/smrt-5813-shared/ui/spanish-${dir}.png`,fullPage:true});
+    await page.screenshot({path:testInfo.outputPath(`spanish-${dir}.png`),fullPage:true});
     await page.getByRole('button', {name:'Switch locale'}).click();
     await expect(page.getByRole('group', {name:'Add reaction'})).toBeVisible();
     await page.getByRole('button',{name:'Switch',exact:true}).click();

@@ -59,7 +59,7 @@ describe('explicit display-label presentation transport', () => {
       '/api/v1/items/row',
     ]);
   });
-  it('treats a query-like id as literal identity rather than a presentation option', async () => {
+  it('keeps a caller-encoded query-like id literal rather than a presentation option', async () => {
     const requests: string[] = [];
     const fetchFn: typeof fetch = async (input) => {
       requests.push(String(input));
@@ -70,9 +70,43 @@ describe('explicit display-label presentation transport', () => {
       '/api/v1',
       fetchFn,
     );
-    await fetchers.get?.('row?smrt[presentation]=displayLabel');
+    await fetchers.get?.(
+      encodeURIComponent('row?smrt[presentation]=displayLabel'),
+    );
     expect(requests).toEqual([
       '/api/v1/items/row%3Fsmrt%5Bpresentation%5D%3DdisplayLabel',
     ]);
   });
+});
+
+it.each([
+  'a:b',
+  'a/b',
+  'a b',
+  'a%3Ab',
+  'café 雪',
+])('preserves caller-encoded path segment %j consistently across CRUD', async (id) => {
+  const encoded = encodeURIComponent(id);
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  const fetchFn: typeof fetch = async (input, init) => {
+    calls.push({
+      url: String(input),
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    return new Response(JSON.stringify({ data: { id } }));
+  };
+  const fetchers = createDefinitionFetchers(
+    { name: 'items', endpoint: '/items' },
+    '/api/v1',
+    fetchFn,
+  );
+  await fetchers.get?.(encoded);
+  await fetchers.update?.(encoded, { machine_key: id });
+  await fetchers.delete?.(encoded);
+  expect(calls.map((c) => c.url)).toEqual(
+    Array(3).fill(`/api/v1/items/${encoded}`),
+  );
+  expect(calls.map((c) => c.method)).toEqual(['GET', 'PUT', 'DELETE']);
+  expect(calls[1].body).toEqual({ machine_key: id });
 });

@@ -1477,6 +1477,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Export is not available here.',
     },
     {
+      key: 'ui.importExport.failure.generic',
+      locale: 'en',
+      template: 'The request failed. Please try again.',
+    },
+    {
+      key: 'ui.importExport.failure.reference',
+      locale: 'en',
+      template: 'The request failed. Reference: {requestId}.',
+    },
+    {
       key: 'ui.importExport.import.empty',
       locale: 'en',
       template: 'The file is empty.',

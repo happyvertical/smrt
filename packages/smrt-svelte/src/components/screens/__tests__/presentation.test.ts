@@ -241,3 +241,105 @@ it('preserves authorized sidecars through real JSON-prefetched SSR and hydration
     screen.getByRole('heading', { level: 1, name: 'Unnamed contact' }),
   ).toBeTruthy();
 });
+
+const recordIds = [
+  'a:b',
+  'a/b',
+  'a b',
+  'a%3Ab',
+  'café 雪',
+  'row?smrt[presentation]=displayLabel',
+];
+it.each([
+  false,
+  true,
+])('composes stock CRUD with one encoded ID segment (presentation=%s)', async (presentation) => {
+  const requests: { url: URL; method: string; body: unknown }[] = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(String(input), 'https://app.test');
+    const id = decodeURIComponent(url.pathname.split('/').at(-1)!);
+    const method = init?.method ?? 'GET';
+    requests.push({
+      url,
+      method,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    if (!recordIds.includes(id)) return new Response('{}', { status: 404 });
+    const row = { id, displayLabel: 'Raw {name}' };
+    return new Response(
+      JSON.stringify(
+        presentation && method === 'GET'
+          ? { data: row, presentation: { displayLabel: { isFallback: false } } }
+          : { data: row },
+      ),
+    );
+  };
+  const entry = createRecipeScreenEntry(
+    {
+      customers: {
+        ...definition,
+        name: 'customers',
+        endpoint: '/customers',
+        actions: ['list', 'get', 'update', 'delete'],
+        displayLabelProjection: presentation
+          ? definition.displayLabelProjection
+          : undefined,
+      },
+    },
+    { model: definition.objectRef },
+    { fetch: fetcher },
+  );
+  if (!entry?.source.get || !entry.source.update || !entry.source.delete)
+    throw new Error('Missing stock CRUD source');
+  for (const id of recordIds) {
+    const row = await entry.source.get(id);
+    expect(row).toEqual({ id, displayLabel: 'Raw {name}' });
+    expect(getScreenRecordPresentation(row!)).toEqual(
+      presentation ? { displayLabel: { isFallback: false } } : undefined,
+    );
+    await entry.source.update(id, { machine_key: id });
+    await entry.source.delete(id);
+    const [get, update, remove] = requests.slice(-3);
+    for (const request of [get, update, remove])
+      expect(request.url.pathname).toBe(
+        `/api/customers/${encodeURIComponent(id)}`,
+      );
+    expect(get.url.search).toBe(
+      presentation ? '?smrt%5Bpresentation%5D=displayLabel' : '',
+    );
+    expect(update.url.search).toBe('');
+    expect(remove.url.search).toBe('');
+    expect([get.method, update.method, remove.method]).toEqual([
+      'GET',
+      'PUT',
+      'DELETE',
+    ]);
+    expect(update.body).toEqual({ machine_key: id });
+  }
+  expect(await entry.source.get('missing:record')).toBeUndefined();
+});
+it('keeps the caller-encoded custom CRUD convention and raw user values', async () => {
+  const get = vi.fn(async (_id: string, _params?: unknown) => ({
+    data: { id: 'raw', displayLabel: 'Raw {name}' },
+  }));
+  const update = vi.fn(
+    async (_id: string, values: Record<string, unknown>) => ({ data: values }),
+  );
+  const remove = vi.fn(async (_id: string) => true);
+  const source = createRecipeScreensSource(
+    { ...definition, actions: ['get', 'update', 'delete'] },
+    { list: async () => [], get, update, delete: remove },
+  );
+  for (const id of recordIds) {
+    await source.get?.(id);
+    await source.update?.(id, { machine_key: id });
+    await source.delete?.(id);
+    expect(get).toHaveBeenLastCalledWith(encodeURIComponent(id), {
+      presentation: 'displayLabel',
+    });
+    expect(update).toHaveBeenLastCalledWith(encodeURIComponent(id), {
+      machine_key: id,
+    });
+    expect(remove).toHaveBeenLastCalledWith(encodeURIComponent(id));
+  }
+});

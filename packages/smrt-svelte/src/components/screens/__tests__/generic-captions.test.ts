@@ -15,6 +15,8 @@ import { createServer } from 'vite';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { enumSpanishMessages } from '../../../../../events/src/i18n/enum-catalog.es.js';
 import { enumEnglishMessages } from '../../../../../events/src/i18n/enum-messages.js';
+import { fieldSpanishMessages } from '../../../../../events/src/i18n/field-catalog.es.js';
+import { fieldEnglishMessages } from '../../../../../events/src/i18n/field-messages.js';
 import { modelSpanishMessages } from '../../../../../events/src/i18n/model-catalog.es.js';
 import { modelEnglishMessages } from '../../../../../events/src/i18n/model-messages.js';
 import { modelPluralSpanishMessages } from '../../../../../events/src/i18n/model-plural-catalog.es.js';
@@ -59,6 +61,13 @@ const snapshot = (locale: string) => ({
       messageCatalog.messages
         .filter((m) => m.locale === locale)
         .map((m) => [m.key, m.template]),
+    ),
+    ...Object.fromEntries(
+      (locale === 'es' ? fieldSpanishMessages : fieldEnglishMessages)
+        .filter(
+          (message) => message.key === 'events.fields.Event.parentId.label',
+        )
+        .map((message) => [message.key, message.template]),
     ),
     ...(locale === 'es' ? modelSpanishMessages : modelEnglishMessages),
     ...(locale === 'es'
@@ -456,7 +465,7 @@ it('uses known cookbook nouns without rewriting field literals or English-inflec
     ...options(store),
     dataWidgets: true,
   });
-  const raw = freeze({
+  const raw = freeze<ScreenCollectionDefinition>({
     ...event,
     fields: {
       ...event.fields,
@@ -479,7 +488,11 @@ it('uses known cookbook nouns without rewriting field literals or English-inflec
   expect(def.label).toBe('Eventos');
   expect(def.singularLabel).toBe('Evento');
   expect(def.fields.caller).toBe(raw.fields.caller);
-  expect(def.fields.parentId.label).toBe('Evento');
+  expect(def.fields.parentId.label).toBe(raw.fields.parentId.label);
+  expect(def.fields.parentId.labelKey).toBe(raw.fields.parentId.labelKey);
+  expect(store.t(def.fields.parentId.labelKey!)).toBe(
+    'ID del elemento superior',
+  );
   expect(def.fields.parentId.type).toBe(raw.fields.parentId.type);
   expect(JSON.stringify(raw)).toBe(bytes);
   const model = catalog.models.find((x) => x.id === event.objectRef)!;

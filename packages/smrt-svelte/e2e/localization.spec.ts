@@ -5,7 +5,7 @@ test.use({ viewport: { width: 320, height: 800 } });
 
 test('Spanish expansion, live switching and RTL preserve usable controls at phone width', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto('/localization.html');
   await expect(
     page.getByRole('button', { name: 'Cargar modelo', exact: true }),
@@ -27,7 +27,7 @@ test('Spanish expansion, live switching and RTL preserve usable controls at phon
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   await page.screenshot({
-    path: '/tmp/smrt-5813-shared/svelte/spanish-rtl-phone.png',
+    path: testInfo.outputPath('spanish-rtl-phone.png'),
     fullPage: true,
   });
   await page.getByRole('button', { name: 'Switch locale' }).click();

@@ -577,7 +577,16 @@ export function cookbookScreenDefinition(
               candidate.model.id === relation.relatedCollection ||
               candidate.model.collection === relation.relatedCollection,
           );
-        if (target && typeof field.label !== 'string') {
+        // A target noun is only a fallback for an unsourced, generic FK.
+        // Contextual owning captions (parent, billing, shipping, ...) retain
+        // their role while reword() applies deliberate model vocabulary.
+        if (
+          target &&
+          typeof field.label !== 'string' &&
+          !(typeof labelKey === 'string' && hasMessage(labelKey)) &&
+          humanizeLabel(name, field).toLowerCase() ===
+            humanize(target.model.name).toLowerCase()
+        ) {
           const label = nounOf(target);
           if (label !== rewritten) next = { ...next, label, labelKey: null };
         }
@@ -658,7 +667,9 @@ export function cookbookScreenDefinition(
               labelKey: undefined,
             }
           : {}),
-        ...((field.type === 'foreignKey' || field.type === 'crossPackageRef') &&
+        ...(typeof field.label !== 'string' &&
+        typeof field.labelKey !== 'string' &&
+        (field.type === 'foreignKey' || field.type === 'crossPackageRef') &&
         /Id$/.test(name)
           ? (() => {
               const target = [...shell.entries.values()].find(

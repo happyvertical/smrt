@@ -141,7 +141,7 @@ export function fieldsFromCollectionDefinition(
             : typeof def.label === 'string'
               ? def.label
               : humanizeFieldName(name),
-        ...((p !== undefined || typeof def.label !== 'string') &&
+        ...((typeof p?.label === 'string' || typeof def.label !== 'string') &&
         typeof labelKey === 'string'
           ? { labelKey }
           : {}),

@@ -16,6 +16,7 @@ import { screenTitles } from '../screens/fields.js';
 import { CsvParseError, parseTable } from './csv.js';
 import { downloadFile } from './download.js';
 import { buildExportFile, type ExportFormat } from './export.js';
+import { importExportFailure } from './failure.js';
 import { fieldsFromCollectionDefinition } from './fields.js';
 import { autoMapColumns, setColumnTarget } from './mapping.js';
 import type { ImportExportProps } from './props.js';
@@ -74,12 +75,28 @@ const definition = $derived(
       suppliedDefinition),
 );
 const policy = $derived(
-  suppliedPolicy ?? (definition && cookbookContext?.fieldPolicy?.(definition)),
+  suppliedPolicy ??
+    (suppliedDefinition && cookbookContext?.fieldPolicy?.(suppliedDefinition)),
 );
 const fields = $derived(
-  definition
-    ? fieldsFromCollectionDefinition(definition, { policy: policy?.fields })
+  suppliedDefinition
+    ? fieldsFromCollectionDefinition(suppliedDefinition, {
+        policy: policy?.fields,
+      })
     : (suppliedFields ?? []),
+);
+// Cookbook vocabulary and locale belong to the UI projection. Canonical
+// fields above continue to drive file headers, matching and validation.
+const displayFields = $derived(
+  definition
+    ? fieldsFromCollectionDefinition(definition, {
+        policy: (suppliedPolicy ?? cookbookContext?.fieldPolicy?.(definition))
+          ?.fields,
+      })
+    : (suppliedFields ?? []),
+);
+const displayFieldByName = $derived(
+  new Map(displayFields.map((field) => [field.name, field])),
 );
 const i18n = useI18n();
 const { t } = i18n;
@@ -92,15 +109,17 @@ const collectionLabel = $derived(
 );
 
 function displayFieldLabel(field: ImportExportField): string {
-  return field.labelKey && i18n.hasMessage(field.labelKey)
-    ? t(field.labelKey)
-    : field.label;
+  const display = displayFieldByName.get(field.name) ?? field;
+  return display.labelKey && i18n.hasMessage(display.labelKey)
+    ? t(display.labelKey)
+    : display.label;
 }
 
 function displayFieldHelp(field: ImportExportField): string | undefined {
-  return field.helpKey && i18n.hasMessage(field.helpKey)
-    ? t(field.helpKey)
-    : field.help;
+  const display = displayFieldByName.get(field.name) ?? field;
+  return display.helpKey && i18n.hasMessage(display.helpKey)
+    ? t(display.helpKey)
+    : display.help;
 }
 
 const canImport = $derived(mode !== 'export' && createRecord !== undefined);
@@ -374,13 +393,16 @@ async function startExport() {
     };
   } catch (error) {
     const limit = (error as { maxRows?: number } | null)?.maxRows;
+    const failure = importExportFailure(error);
     exportMessage = {
       kind: 'error',
       text:
         typeof limit === 'number'
           ? t(M['ui.importExport.export.limit'], { limit })
           : t(M['ui.importExport.export.failed'], {
-              reason: error instanceof Error ? error.message : String(error),
+              reason:
+                issueDetail({ code: 'import-failed', line: 0, ...failure }) ??
+                failure.detail,
             }),
     };
   } finally {

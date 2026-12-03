@@ -425,6 +425,7 @@ export interface SmrtReadPresentationOptions {
   presentation?: 'displayLabel';
 }
 
+/** Item IDs are caller-encoded URL path segments, as in the generated REST client. */
 export interface SmrtCrudFetchers {
   list(params?: Record<string, unknown>): Promise<unknown>;
   get?(id: string, params?: SmrtReadPresentationOptions): Promise<unknown>;
@@ -731,7 +732,7 @@ export function createDefinitionFetchers(
     get: async (id, params) =>
       parse(
         await fetchFn(
-          `${collectionUrl}/${encodeURIComponent(id)}${wantsDisplayLabelPresentation(params) ? buildListQuery({ presentation: 'displayLabel' }) : ''}`,
+          `${collectionUrl}/${id}${wantsDisplayLabelPresentation(params) ? buildListQuery({ presentation: 'displayLabel' }) : ''}`,
           { headers },
         ),
       ),

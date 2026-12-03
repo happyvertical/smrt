@@ -9,7 +9,7 @@
     "modelSourceFiles": 346,
     "finalReviewedFiles": 3406,
     "finalReviewedNewSources": 693,
-    "actualBaseReviewedFiles": 3531,
+    "actualBaseReviewedFiles": 3532,
     "fullValidationRepairPass2": {
       "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
       "existingRowsRebound": 51,
@@ -23,6 +23,13 @@
       "newRows": 2,
       "proof": "/tmp/smrt-5813-train/actual-base-integration/pass5-finalization/closure-pass5-rebind-proof.json",
       "sourceFloor": "OPEN final joint review; author evidence is not independent review"
+    },
+    "acceptedA1FixBinding": {
+      "baseHead": "a63bb28f69ebae7c39d89fbb300c95d5e183774d",
+      "existingRowsRebound": 8,
+      "newRows": 1,
+      "proof": "/tmp/smrt-5813-train/a1-integration-execution/discovery-metadata-scope.json",
+      "sourceFloor": "OPEN final independent review; legacy reviewed-file counter is semantic-ledger row count, not a paid source floor"
     }
   },
   "baselineSources": [
@@ -37959,6 +37966,14 @@
       "sourceTags": [
         "private-test-fixture",
         "owning-lexical-regression"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/import-export/failure.ts",
+      "package": "smrt-svelte",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
       ]
     }
   ]

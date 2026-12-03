@@ -100,6 +100,7 @@ export function createRecipeScreensSource(
       return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
     };
   }
+  // Screens accept raw record IDs; generated and custom fetchers receive one encoded segment.
   if (fetchers.get && allowed('get')) {
     source.get = async (id) => {
       try {

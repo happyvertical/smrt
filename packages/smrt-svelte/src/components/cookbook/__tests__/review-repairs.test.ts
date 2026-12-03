@@ -383,3 +383,98 @@ it('uses whole gender-neutral Spanish create/delete/existing-record sentences an
     'pies',
   );
 });
+
+it('retains contextual owner captions for parent and two FK roles while applying deliberate target vocabulary', async () => {
+  const cookbook: Cookbook = {
+    ...book(),
+    layout: {
+      version: 1,
+      items: {
+        'item:commerce:Customer': { label: 'People', singularLabel: 'Guest' },
+        'item:profiles:Profile': {
+          label: 'Contacts',
+          singularLabel: 'Contact',
+        },
+      },
+    },
+  };
+  const definition: ScreenCollectionDefinition = {
+    objectRef: id,
+    className: 'Customer',
+    name: 'customers',
+    fields: {
+      parentId: { type: 'foreignKey', labelKey: 'fixture.parent' },
+      billingProfileId: {
+        type: 'crossPackageRef',
+        labelKey: 'fixture.billing',
+      },
+      shippingProfileId: {
+        type: 'crossPackageRef',
+        labelKey: 'fixture.shipping',
+      },
+      profileId: { type: 'crossPackageRef' },
+      literal: { type: 'crossPackageRef', label: 'Unknown item' },
+      sameEnglish: {
+        type: 'crossPackageRef',
+        label: 'Customer',
+        labelKey: 'fixture.parent',
+      },
+    },
+    relationships: [
+      { field: 'parentId', kind: 'foreignKey', relatedCollection: id },
+      ...[
+        'billingProfileId',
+        'shippingProfileId',
+        'profileId',
+        'literal',
+        'sameEnglish',
+      ].map((field) => ({
+        field,
+        kind: 'crossPackageRef' as const,
+        relatedCollection: '@happyvertical/smrt-profiles:Profile',
+      })),
+    ],
+  };
+  const raw = JSON.stringify(definition);
+  const localized = (locale: string) => ({
+    ...snapshot(locale),
+    messages: {
+      ...snapshot(locale).messages,
+      'profiles.models.Profile.label': locale === 'es' ? 'Perfil' : 'Profile',
+      'fixture.parent':
+        locale === 'es' ? 'Cliente principal' : 'Parent customer',
+      'fixture.billing':
+        locale === 'es' ? 'Perfil de facturación' : 'Billing profile',
+      'fixture.shipping':
+        locale === 'es' ? 'Perfil de envío' : 'Shipping profile',
+    },
+  });
+  const view = render(Harness, {
+    catalog,
+    cookbook,
+    definition,
+    entryId: 'item:commerce:Customer',
+    snapshot: localized('en'),
+  });
+  for (const [locale, labels] of [
+    ['en', ['Parent guest', 'Billing contact', 'Shipping contact']],
+    ['es', ['Guest principal', 'Contact de facturación', 'Contact de envío']],
+    ['en', ['Parent guest', 'Billing contact', 'Shipping contact']],
+  ] as const) {
+    await view.rerender({ snapshot: localized(locale) });
+    const projected = JSON.parse(
+      screen.getByTestId('projected-fields').textContent!,
+    );
+    expect([
+      projected.fields.parentId.label,
+      projected.fields.billingProfileId.label,
+      projected.fields.shippingProfileId.label,
+    ]).toEqual(labels);
+    for (const label of labels)
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    expect(projected.fields.profileId.label).toBe('Contact');
+    expect(projected.fields.literal.label).toBe('Unknown item');
+    expect(projected.fields.sameEnglish.label).toBe('Guest');
+    expect(JSON.stringify(definition)).toBe(raw);
+  }
+});

@@ -1,5 +1,8 @@
 /** Complete Spanish templates; pure data, safe on the server. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'ui.importExport.failure.generic': 'La solicitud falló. Inténtalo de nuevo.',
+  'ui.importExport.failure.reference':
+    'La solicitud falló. Referencia: {requestId}.',
   // Product wordmark, intentionally locale-neutral.
   'ui.form.smrt_wordmark': 's-m-r-t',
   'ui.cookbook.brand_colour': 'Color de marca',
