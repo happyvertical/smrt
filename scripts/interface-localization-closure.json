@@ -6329,7 +6329,7 @@
       "path": "packages/app-shell/src/i18n/catalog.generated.ts",
       "owner": "shell",
       "classification": "generated",
-      "rationale": "Pure English inventory generated from owning static defineMessages defaults; paired Spanish catalog validates exact key and placeholder coverage. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical.",
+      "rationale": "Pure English inventory generated from owning static defineMessages defaults; paired Spanish catalog validates exact key and placeholder coverage. Root-owned integration composes pure field/model/enum catalogs, registers declared aggregate exports/build entries or regenerates inline English inventories. Exact source/built parity and required-production Node graph validate this separate unreviewed-root source delta. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical. Current attributed CI repair removes punctuation only from the inline English yet and Spanish todav\u00eda defaults, preserving the separate punctuated sentence defaults and all key/placeholder identities.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -6358,13 +6358,29 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Attributed CI repair author handoff and exact current source binding; independent final joint review remains OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7379749004",
+          "sourceSha256": "e449c24c018e27ac0b1d6b34fc1dd0e93acfd1313e2723f6e1286ee1883974c5",
+          "sourceFloor": "OPEN final joint review; author checks and source binding are not independent review",
+          "commit": "b7840b8d53b9075f93384b1e3e9795754055e1c5",
+          "issues": [
+            "5867",
+            "5876",
+            "5813"
+          ],
+          "authorReceipt": "/Users/will/.codex/reports/5813/related-records-copy-receipt.md",
+          "publicProducerSeal": "/tmp/smrt-5813-train/actual-base-integration/native-rebind-ef501406/manifest-final.json",
+          "publicProducerSealSha256": "5990aa8c66586514308197d5a362091b446a4031a5870ae87450f54e977d5d8b",
+          "contract": "Only inline related-records yet/todav\u00eda punctuation removed; sentence yet./todav\u00eda. unchanged. Same keys/placeholders; paired authored Spanish preserved. Owning source freshness/parity and actual installed public four-value proof pass."
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "2f3775b596fac011d57b1032a3d6fc5937974a2c0bccbe95d8a0acd7cc44fd2e"
+      "currentSourceSha256": "e449c24c018e27ac0b1d6b34fc1dd0e93acfd1313e2723f6e1286ee1883974c5"
     },
     {
       "path": "packages/app-shell/src/i18n/catalog.test.ts",
@@ -6575,7 +6591,7 @@
       "path": "packages/app-shell/src/i18n/messages.ts",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "The owning localized inventory composes the complete existing English/Spanish maps through the public canonical assembler, preserving keys/templates while normalizing ordering, validation and message owner metadata. Native fixed copy is paired in exact Spanish; functional demo command literals remain canonical protocol inside Spanish guidance.",
+      "rationale": "The owning localized inventory composes the complete existing English/Spanish maps through the public canonical assembler, preserving keys/templates while normalizing ordering, validation and message owner metadata. Native fixed copy is paired in exact Spanish; functional demo command literals remain canonical protocol inside Spanish guidance. Current attributed CI repair removes punctuation only from the inline English yet and Spanish todav\u00eda defaults, preserving the separate punctuated sentence defaults and all key/placeholder identities.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -6607,13 +6623,29 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Attributed CI repair author handoff and exact current source binding; independent final joint review remains OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7379749004",
+          "sourceSha256": "d573e395a541679ce2bdb66c7d5f47368e72333ba0d05a0ac464cb2c7fb1b448",
+          "sourceFloor": "OPEN final joint review; author checks and source binding are not independent review",
+          "commit": "b7840b8d53b9075f93384b1e3e9795754055e1c5",
+          "issues": [
+            "5867",
+            "5876",
+            "5813"
+          ],
+          "authorReceipt": "/Users/will/.codex/reports/5813/related-records-copy-receipt.md",
+          "publicProducerSeal": "/tmp/smrt-5813-train/actual-base-integration/native-rebind-ef501406/manifest-final.json",
+          "publicProducerSealSha256": "5990aa8c66586514308197d5a362091b446a4031a5870ae87450f54e977d5d8b",
+          "contract": "Only inline related-records yet/todav\u00eda punctuation removed; sentence yet./todav\u00eda. unchanged. Same keys/placeholders; paired authored Spanish preserved. Owning source freshness/parity and actual installed public four-value proof pass."
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "cb8c99a002cf4b62290f263729e899c70eb697547f34da795044d57e1563b59f"
+      "currentSourceSha256": "d573e395a541679ce2bdb66c7d5f47368e72333ba0d05a0ac464cb2c7fb1b448"
     },
     {
       "path": "packages/app-shell/src/i18n/packages.generated.ts",
@@ -6652,7 +6684,7 @@
       "path": "packages/app-shell/src/i18n/spanish.ts",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "The owning localized inventory composes the complete existing English/Spanish maps through the public canonical assembler, preserving keys/templates while normalizing ordering, validation and message owner metadata. Native fixed copy is paired in exact Spanish; functional demo command literals remain canonical protocol inside Spanish guidance.",
+      "rationale": "The owning localized inventory composes the complete existing English/Spanish maps through the public canonical assembler, preserving keys/templates while normalizing ordering, validation and message owner metadata. Native fixed copy is paired in exact Spanish; functional demo command literals remain canonical protocol inside Spanish guidance. Current attributed CI repair removes punctuation only from the inline English yet and Spanish todav\u00eda defaults, preserving the separate punctuated sentence defaults and all key/placeholder identities.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -6684,13 +6716,29 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Attributed CI repair author handoff and exact current source binding; independent final joint review remains OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7379749004",
+          "sourceSha256": "3f3e1f95cc19802bdba6e78bb994968556cab2c2ef3622c0df519105e2dc35a0",
+          "sourceFloor": "OPEN final joint review; author checks and source binding are not independent review",
+          "commit": "b7840b8d53b9075f93384b1e3e9795754055e1c5",
+          "issues": [
+            "5867",
+            "5876",
+            "5813"
+          ],
+          "authorReceipt": "/Users/will/.codex/reports/5813/related-records-copy-receipt.md",
+          "publicProducerSeal": "/tmp/smrt-5813-train/actual-base-integration/native-rebind-ef501406/manifest-final.json",
+          "publicProducerSealSha256": "5990aa8c66586514308197d5a362091b446a4031a5870ae87450f54e977d5d8b",
+          "contract": "Only inline related-records yet/todav\u00eda punctuation removed; sentence yet./todav\u00eda. unchanged. Same keys/placeholders; paired authored Spanish preserved. Owning source freshness/parity and actual installed public four-value proof pass."
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "af57c72452a6d821458ef8e85bf9c5bf485a19dfe057d1a8092ae2fd9f5221c6"
+      "currentSourceSha256": "3f3e1f95cc19802bdba6e78bb994968556cab2c2ef3622c0df519105e2dc35a0"
     },
     {
       "path": "packages/app-shell/src/i18n/stored.ts",
@@ -134218,7 +134266,7 @@
       "path": "packages/smrt-workbench/src/svelte/WorkbenchHost.svelte",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Visible, accessible, placeholder/default and failure copy uses the package catalog and active context; dynamic user/schema values remain data. Static markup audit leaves only literal URLs, TypeDoc/REST/MCP/CLI identifiers and pnpm command text. Remaining neutral example/brand/TypeDoc captions use owning message keys; REST/MCP/CLI headings reuse authoritative apiTabs descriptors. Neutral defaults retain canonical URL/brand/path values; mounted active caption overrides and draft data preservation are verified.",
+      "rationale": "Visible and accessible stock Workbench, Packages and System panel chrome uses owning message keys with literal English defaults. REST/MCP/CLI headings retain authoritative apiTabs descriptors and canonical protocol identifiers. Already-resolved example.title remains literal data, including empty and same-English values, rather than being interpreted as a second message key; owning resolver retains keyed default handling. User/schema text, URLs, commands and draft payloads remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -134232,12 +134280,25 @@
             ],
             "contractExcerpt": "Project to display in the workbench."
           }
+        },
+        {
+          "method": "Attributed CI repair author handoff and exact current source binding; independent final joint review remains OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7379749004",
+          "sourceSha256": "991f0355642d46fce6aac6190668a15037cc9021ce4855d448fccf8996f3231f",
+          "sourceFloor": "OPEN final joint review; author checks and source binding are not independent review",
+          "commit": "59d8ba45f8f477c8cded434bb311294b143d35e7",
+          "issues": [
+            "5868",
+            "5813"
+          ],
+          "authorReceipt": "/tmp/smrt-5813-train/workbench-label-fix/receipt.md",
+          "contract": "Stock Workbench, Packages and System panel labels retain owning labelKey/default pairs; example.title is already-resolved literal data and is not translated a second time. Actual default built-preview root aggregate and EN/ES/empty/literal controls pass."
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "31bed6b5668d7e97cb6e0110b17bdf48828555599223ba1a0761260cf8dafc08"
+      "currentSourceSha256": "991f0355642d46fce6aac6190668a15037cc9021ce4855d448fccf8996f3231f"
     },
     {
       "path": "packages/smrt-workbench/src/svelte/command.ts",
@@ -143319,7 +143380,7 @@
       "path": "packages/template-sveltekit/vitest.dom.config.ts",
       "owner": "shell",
       "classification": "protocol",
-      "rationale": "Owning source-test configuration resolves the actual declared public catalog or native Kit 3 alias to its real source. Production exports and installed packed consumers remain separate positive/negative gates; no runtime alias or undeclared dependency is introduced.",
+      "rationale": "Owning DOM source-test configuration resolves declared public catalog and native Kit aliases to real source and invokes the normal owning AppShell svelte-kit sync prerequisite before DOM workers. This is test-runner protocol, with no new visible copy or production export/alias change. Actual four-suite DOM execution remains pending after invalid isolated fixture and interrupted workspace reconciliation; this disposition records source purpose, not a green execution receipt.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -143341,13 +143402,28 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Attributed CI repair author handoff and exact current source binding; independent final joint review remains OPEN",
+          "instruction": "https://github.com/happyvertical/smrt/issues/5876#issuecomment-7379749004",
+          "sourceSha256": "c49c386e3fe80d9cc6b5717959728dc23ecc2b13a2083b28e04cc928441e3926",
+          "sourceFloor": "OPEN final joint review; author checks and source binding are not independent review",
+          "commit": "ef501406f12c389be72cbf8b055734ca84050af8",
+          "issues": [
+            "5876",
+            "5813"
+          ],
+          "authorReport": "/tmp/smrt-5813-train/test-2c80-three-job-triage/template-kit-prerequisite/report.json",
+          "authorSealSha256": "53a789f8e3535b59b75bf2bb47a2a31b9aa57c6873cc25f0c1f1d31abdb00da0",
+          "executionStatus": "PENDING actual four-suite/all-five-assertion DOM proof. Isolated fixture invalid; ordinary fallback interrupted143 during pnpm workspace reconciliation, before a valid DOM result. No local green claim.",
+          "contract": "DOM globalSetup invokes normal owning AppShell svelte-kit sync before workers; public production imports, ordinary tsconfigs, assertions and timeouts unchanged."
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "ba594cbb49094d3d007e2597baec017e477e92d79e00f24df9bdbdc34ec42f3e"
+      "currentSourceSha256": "c49c386e3fe80d9cc6b5717959728dc23ecc2b13a2083b28e04cc928441e3926"
     },
     {
       "path": "packages/tenancy/src/i18n/catalog.generated.ts",
