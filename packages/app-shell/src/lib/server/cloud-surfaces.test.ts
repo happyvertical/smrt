@@ -46,6 +46,58 @@ function linkEvent() {
   } as never;
 }
 
+function setupEvent(locale: string, method: 'GET' | 'POST') {
+  const url = new URL(`http://127.0.0.1/setup?lang=${locale}`);
+  const request = new Request(url, {
+    method,
+    headers: { origin: url.origin, 'accept-language': locale },
+    ...(method === 'POST'
+      ? { body: new URLSearchParams({ token: 'unread' }) }
+      : {}),
+  });
+  const unused = (): never => {
+    throw new Error('Cloud setup touched a forbidden capability');
+  };
+  return {
+    url,
+    request,
+    locals: {
+      user: null,
+      tenantId: null,
+      permissions: [],
+      sessionId: null,
+      selectedTenantId: null,
+      selectedTenantSlug: null,
+    },
+    cookies: {
+      get: () => undefined,
+      getAll: () => [],
+      set: unused,
+      delete: unused,
+      serialize: unused,
+      parse: unused,
+    },
+    getClientAddress: () => '127.0.0.1',
+    fetch: unused,
+    params: {},
+    platform: undefined,
+    route: { id: null },
+    setHeaders: unused,
+    isDataRequest: false,
+    isSubRequest: false,
+    isRemoteRequest: false,
+    tracing: {
+      enabled: false,
+      get root() {
+        return unused();
+      },
+      get current() {
+        return unused();
+      },
+    },
+  };
+}
+
 describe('cloud profile', () => {
   let h: CloudHarness;
   beforeEach(async () => {
@@ -64,15 +116,27 @@ describe('cloud profile', () => {
     expect(touched).toEqual([]);
   });
 
-  it('has no local owner setup page', async () => {
+  it.each([
+    'en',
+    'es',
+    'en',
+  ])('has no local owner setup page for a valid %s native request', async (locale) => {
     const setup = await import('../../routes/setup/+page.server.ts');
     touched.length = 0;
-    await expect(
-      setup.load({ url: new URL('http://127.0.0.1/setup') } as never),
-    ).rejects.toMatchObject({ status: 404 });
-    await expect(setup.actions.default({} as never)).rejects.toMatchObject({
+    const message = locale === 'es' ? 'No se ha encontrado' : 'Not found';
+    const loadEvent = setupEvent(locale, 'GET');
+    await expect(setup.load(loadEvent)).rejects.toMatchObject({
       status: 404,
+      body: { message },
     });
+    const actionEvent = setupEvent(locale, 'POST');
+    const readBody = vi.spyOn(actionEvent.request, 'formData');
+    await expect(setup.actions.default(actionEvent)).rejects.toMatchObject({
+      status: 404,
+      body: { message },
+    });
+    expect(readBody).not.toHaveBeenCalled();
+    expect(actionEvent.request.bodyUsed).toBe(false);
     expect(touched).toEqual([]);
   });
 
