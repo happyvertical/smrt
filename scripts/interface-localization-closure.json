@@ -1567,6 +1567,14 @@
         "Current committed full documented root validation",
         "Final actual-base joint source/metadata review"
       ]
+    },
+    "canonicalHookRepair": {
+      "sourceCommit": "ec1275c0f04314f6e40792d45eba36c04e4c7485",
+      "changedFiles": 4,
+      "changedClosureRows": 1,
+      "currentAffectedTests": 59,
+      "receipt": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/posthook-focused-receipt.json",
+      "receiptSha256": "5f3976800be894559e8a1d292e46069902bb755ebe44ce3accbf1bad2e15e479"
     }
   },
   "files": [
@@ -79462,13 +79470,23 @@
           "authorReceiptSha256": "31d056e6dfedd5b56a3f029f269abcab24921d4db32389c9dbbfe719ed1456f7",
           "sourceFreezeArtifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/authored-batch-source-snapshot.json",
           "sourceFreezeSha256": "95462d3b2e506079a0fead6ba664c8ca3983b70890a3e82708d4b50460a66b66"
+        },
+        {
+          "method": "Normal commit-hook canonical formatting with exact complete before/after bytes and current affected execution",
+          "sourceCommit": "ec1275c0f04314f6e40792d45eba36c04e4c7485",
+          "prehookTree": "2423c6863ff0a29e28d4c0b7d2bb8f97349748b3",
+          "beforeSourceSha256": "06206e33b1521a03d31513961c91b68365d7419bb2942be16c0522a947859f94",
+          "currentSourceSha256": "d7cddd42d194937c69aac55ed10caf5e8f7bcb3693420ed94bba382f8b735795",
+          "artifact": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/posthook-focused-receipt.json",
+          "artifactSha256": "5f3976800be894559e8a1d292e46069902bb755ebe44ce3accbf1bad2e15e479",
+          "sourceReview": "OPEN final joint review; formatting/narrow tests do not confer source floor"
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "06206e33b1521a03d31513961c91b68365d7419bb2942be16c0522a947859f94"
+      "currentSourceSha256": "d7cddd42d194937c69aac55ed10caf5e8f7bcb3693420ed94bba382f8b735795"
     },
     {
       "path": "packages/projects/src/svelte/components/ApprovalActions.svelte",
