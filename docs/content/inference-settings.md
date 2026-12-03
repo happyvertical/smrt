@@ -303,7 +303,9 @@ The app shell and cookbook host expose authenticated `POST
 /api/inference/history` and `POST /api/inference/compare` JSON reads and the MCP
 tools `inference_prompt_history` / `inference_prompt_compare` under the same
 permission. The scaffold mounts the HTTP reads through
-`createInferenceHistoryRoutes()` from the template host settings entry. Custom
+`createInferenceHistoryRoutes()` from the template host settings entry and the
+three read tools at `/api/inference/mcp`, using only `inference.customize`
+(the endpoint exposes no app models). Custom
 MCP hosts can use `createInferenceHistoryMcpTools(controller)` from inference's
 server entry with their authenticated principal binding. The shared closed
 schemas reject caller-supplied authority. The shell remains owner-only, and

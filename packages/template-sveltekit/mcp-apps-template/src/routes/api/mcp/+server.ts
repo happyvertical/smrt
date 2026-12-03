@@ -1,5 +1,3 @@
-import { createInferenceHistoryMcpTools, createInferenceTranscriptMcpTool } from '@happyvertical/smrt-inference/server';
-import { inferenceSettingsController } from '#lib/server/settings.js';
 import type { McpWorkflowToolDefinition } from '@happyvertical/smrt-app-mcp';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
 import { openAiDisplayMetadata, withOpenAiEntrypoints } from '@happyvertical/smrt-mcp-openai';
@@ -57,7 +55,7 @@ export const POST = mountMcpAppRoute({
   models: [Note],
   requiredScopes: ['notes.read'],
   effects: ['read'],
-  workflowTools: [notesOverview, ...createInferenceHistoryMcpTools(inferenceSettingsController()), createInferenceTranscriptMcpTool(() => runtime.database())],
+  workflowTools: [notesOverview],
   resources: [
     {
       uri: NOTE_RESOURCE_URI,
