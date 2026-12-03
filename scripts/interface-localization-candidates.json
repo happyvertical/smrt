@@ -9,13 +9,20 @@
     "modelSourceFiles": 346,
     "finalReviewedFiles": 3406,
     "finalReviewedNewSources": 693,
-    "actualBaseReviewedFiles": 3529,
+    "actualBaseReviewedFiles": 3531,
     "fullValidationRepairPass2": {
       "baselineHead": "38881b529d63428e36ebbd0bc9bfc4b5901d3986",
       "existingRowsRebound": 51,
       "newRows": 0,
       "proof": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/closure-pass2-rebind-proof.json",
       "sourceFloor": "OPEN final joint review"
+    },
+    "fullValidationRepairPass5": {
+      "baselineHead": "bd1287768ca390dc1fed333a5b9dc63a81d4b7ff",
+      "existingRowsRebound": 1,
+      "newRows": 2,
+      "proof": "/tmp/smrt-5813-train/actual-base-integration/pass5-finalization/closure-pass5-rebind-proof.json",
+      "sourceFloor": "OPEN final joint review; author evidence is not independent review"
     }
   },
   "baselineSources": [
@@ -16834,6 +16841,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/core/src/manifest/recipe-producer-context.ts",
+      "owner": "integration-5931",
+      "sourceTags": [
+        "5931-recipe-producer-repair"
+      ]
+    },
+    {
       "path": "packages/core/src/manifest/static-manifest.ts",
       "owner": "integration-new-source-review",
       "sourceTags": [
@@ -17017,6 +17031,13 @@
       ],
       "baseSourceSha256": "3db12452d5770644e7bbab48ef824e5352f236a27df051553f6c840bb7fe52e1",
       "owner": "integration"
+    },
+    {
+      "path": "packages/core/src/vite-plugin/index.ts",
+      "owner": "integration-5931",
+      "sourceTags": [
+        "5931-recipe-producer-repair"
+      ]
     },
     {
       "path": "packages/core/src/vite-plugin/resources-route.ts",

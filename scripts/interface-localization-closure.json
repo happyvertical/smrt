@@ -1575,6 +1575,13 @@
       "currentAffectedTests": 59,
       "receipt": "/tmp/smrt-5813-train/actual-base-integration/pass2-root-fix/posthook-focused-receipt.json",
       "receiptSha256": "5f3976800be894559e8a1d292e46069902bb755ebe44ce3accbf1bad2e15e479"
+    },
+    "fullValidationRepairPass5": {
+      "baselineHead": "bd1287768ca390dc1fed333a5b9dc63a81d4b7ff",
+      "existingRowsRebound": 1,
+      "newRows": 2,
+      "proof": "/tmp/smrt-5813-train/actual-base-integration/pass5-finalization/closure-pass5-rebind-proof.json",
+      "sourceFloor": "OPEN final joint review; author evidence is not independent review"
     }
   },
   "files": [
@@ -38506,12 +38513,20 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning #5931 causal producer repair; final independent source review remains pending",
+          "artifact": "/tmp/smrt-5813-train/root-validation/pass5/knowledge-causal-triage/final-freeze.json",
+          "artifactSha256": "7d652350dc660acb663554abcdc10881c4b5d528ef34eeec1c6fec443561c025",
+          "currentSourceSha256": "1db741307f05f8bfa96e021357f095d5dca98dee981dc78213b7500691d8213c",
+          "consumer": "Core Vite/consumer manifest and knowledge publication; runtime recipe records feed existing engines, package-local recipe records feed Planner. Exact actual-source provenance and public archive hook tests bound in author freeze."
         }
       ],
       "sourceTags": [
-        "actual-base-semantic-reconciliation"
+        "actual-base-semantic-reconciliation",
+        "5931-recipe-producer-repair"
       ],
-      "currentSourceSha256": "7be88dd1bc98bd6f3c6115074869a6a8fdc3d12206beacf6c4eae25ae037a512"
+      "currentSourceSha256": "1db741307f05f8bfa96e021357f095d5dca98dee981dc78213b7500691d8213c"
     },
     {
       "path": "packages/core/src/cookbook/app-tool-edits.ts",
@@ -39071,6 +39086,25 @@
         "metadata-candidate"
       ],
       "currentSourceSha256": "be82479a1fc690db6dc333d46d1fbb4da6b650975d4b0bc848edb358a737d0ce"
+    },
+    {
+      "path": "packages/core/src/manifest/recipe-producer-context.ts",
+      "owner": "integration-5931",
+      "classification": "protocol",
+      "rationale": "Private build-time manifest/knowledge producer coordination and metadata assembly. This source authors no stock UI captions: the only diagnostic is a conflicting recipe declaration error for developers. Existing authored recipe IDs, labels, model references and browser metadata remain data inputs; exact ownership/provenance and current source behavior require final joint source review.",
+      "evidence": [
+        {
+          "method": "Owning #5931 causal producer repair; final independent source review remains pending",
+          "artifact": "/tmp/smrt-5813-train/root-validation/pass5/knowledge-causal-triage/final-freeze.json",
+          "artifactSha256": "7d652350dc660acb663554abcdc10881c4b5d528ef34eeec1c6fec443561c025",
+          "currentSourceSha256": "1c2fe1d799d80ef1504296b938d71c3b5a63e6c6703f70ad20666266d096a9d6",
+          "consumer": "Core Vite/consumer manifest and knowledge publication; runtime recipe records feed existing engines, package-local recipe records feed Planner. Exact actual-source provenance and public archive hook tests bound in author freeze."
+        }
+      ],
+      "sourceTags": [
+        "5931-recipe-producer-repair"
+      ],
+      "currentSourceSha256": "1c2fe1d799d80ef1504296b938d71c3b5a63e6c6703f70ad20666266d096a9d6"
     },
     {
       "path": "packages/core/src/manifest/static-manifest.ts",
@@ -40238,6 +40272,25 @@
         "metadata-candidate"
       ],
       "currentSourceSha256": "3db12452d5770644e7bbab48ef824e5352f236a27df051553f6c840bb7fe52e1"
+    },
+    {
+      "path": "packages/core/src/vite-plugin/index.ts",
+      "owner": "integration-5931",
+      "classification": "protocol",
+      "rationale": "Private build-time manifest/knowledge producer coordination and metadata assembly. This source authors no stock UI captions: the only diagnostic is a conflicting recipe declaration error for developers. Existing authored recipe IDs, labels, model references and browser metadata remain data inputs; exact ownership/provenance and current source behavior require final joint source review.",
+      "evidence": [
+        {
+          "method": "Owning #5931 causal producer repair; final independent source review remains pending",
+          "artifact": "/tmp/smrt-5813-train/root-validation/pass5/knowledge-causal-triage/final-freeze.json",
+          "artifactSha256": "7d652350dc660acb663554abcdc10881c4b5d528ef34eeec1c6fec443561c025",
+          "currentSourceSha256": "61f5347c5688ab224c75d96c0ee9ecb1c6bc8a67c376fb381292846c5c336d6c",
+          "consumer": "Core Vite/consumer manifest and knowledge publication; runtime recipe records feed existing engines, package-local recipe records feed Planner. Exact actual-source provenance and public archive hook tests bound in author freeze."
+        }
+      ],
+      "sourceTags": [
+        "5931-recipe-producer-repair"
+      ],
+      "currentSourceSha256": "61f5347c5688ab224c75d96c0ee9ecb1c6bc8a67c376fb381292846c5c336d6c"
     },
     {
       "path": "packages/core/src/vite-plugin/resources-route.ts",
