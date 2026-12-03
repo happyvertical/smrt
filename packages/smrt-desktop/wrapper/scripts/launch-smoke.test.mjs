@@ -28,6 +28,79 @@ import {
 const desktop933 = '<main class="smrt-app-shell__page" data-owner-setup="desktop"><div class="smrt-app-shell__card"><h1>Quit and reopen the app</h1> <p class="smrt-app-shell__muted">The desktop app signs you in on its own. If you see this page, quit the app and open it again.</p></div></main>';
 const serializedCatalog933 = '<script type="application/json">{"ui.date_input.parsing_dependency":"Natural-language date parsing requires the optional dependency \\"chrono-node\\". Install it with: pnpm add chrono-node"}</script>';
 
+// Derived from the retained normal-built SDK /setup capture: these form
+// controls and desktop p match six byte-equal 2055 native source inputs.
+// This is not HTML retained from CI or a fresh 2055 bundle/targraph epoch.
+const localeForm2055 = '<form action="/language" method="POST"><select name="locale"><option value="en">English</option><option value="es">español</option></select><button type="submit">Change language</button></form>';
+const genericDesktop2055 = '<p data-owner-setup="desktop">Reopen the desktop app to sign in with a fresh link.</p>';
+
+test('the actual-generic-derived language form is benign without weakening the desktop contract', () => {
+  const html = localeForm2055 + genericDesktop2055 + serializedCatalog933;
+  assert.equal(/<form\b/i.test(html), true); // 2055's blanket form oracle rejected it.
+  assert.deepEqual(assertDesktopPage(html, { setup: true }), {
+    ownerControls: false,
+    terminalCommand: false,
+    desktopGuidance: true,
+    desktopBranch: true,
+  });
+  assert.doesNotThrow(() => assertDesktopPage(html));
+  assert.doesNotThrow(() => assertDesktopPage(localeForm2055.replace('method="POST"', "method='post'") + desktop933, { setup: true }));
+});
+
+test('only the exact locale route and POST form are benign', () => {
+  for (const form of [
+    localeForm2055.replace('/language', '/setup'),
+    localeForm2055.replace('/language', 'https://evil.example/language'),
+    localeForm2055.replace('/language', '//evil.example/language'),
+    localeForm2055.replace('/language', '/language?owner=1'),
+    localeForm2055.replace('action="/language"', ''),
+    localeForm2055.replace('method="POST"', 'method="GET"'),
+    localeForm2055.replace('method="POST"', ''),
+    localeForm2055 + localeForm2055,
+    localeForm2055.replace('</form>', ''),
+    localeForm2055.replace('</form>', '<form></form></form>'),
+  ]) assert.throws(() => assertDesktopPage(form + genericDesktop2055, { setup: true }), /desktop page/, form);
+});
+
+test('locale form missing, duplicate, extra or unknown controls remain forbidden', () => {
+  for (const form of [
+    localeForm2055.replace(/<select[\s\S]*?<\/select>/, ''),
+    localeForm2055.replace(/<button[\s\S]*?<\/button>/, ''),
+    localeForm2055.replace('</form>', '<select name="locale"></select></form>'),
+    localeForm2055.replace('</form>', '<button type="submit">Again</button></form>'),
+    localeForm2055.replace('</form>', '<input name="extra" type="hidden"></form>'),
+    localeForm2055.replace('</form>', '<textarea name="extra"></textarea></form>'),
+    localeForm2055.replace('</form>', '<fieldset></fieldset></form>'),
+    localeForm2055.replace('</form>', '<object></object></form>'),
+    localeForm2055.replace('name="locale"', 'name="unknown"'),
+    localeForm2055.replace('name="locale"', 'name="locale" multiple'),
+    localeForm2055.replace('type="submit"', 'type="button"'),
+    localeForm2055.replace('type="submit"', 'type="submit" name="unknown"'),
+  ]) assert.throws(() => assertDesktopPage(form + genericDesktop2055, { setup: true }), /desktop page/, form);
+});
+
+test('language-shaped forms never excuse sensitive owner controls or submission overrides', () => {
+  for (const field of ['email', 'token', 'password', 'tenantName']) {
+    const control = `<input name="${field}">`;
+    assert.throws(() => assertDesktopPage(localeForm2055.replace('</form>', `${control}</form>`) + genericDesktop2055, { setup: true }), /desktop page/);
+    assert.throws(() => assertDesktopPage(localeForm2055 + control + genericDesktop2055, { setup: true }), /desktop page/);
+  }
+  for (const override of ['form="other"', 'formaction="/setup"', 'formmethod="GET"', 'formenctype="multipart/form-data"', 'formtarget="_blank"', 'formnovalidate']) {
+    assert.throws(() => assertDesktopPage(localeForm2055.replace('type="submit"', `type="submit" ${override}`) + genericDesktop2055, { setup: true }), /desktop page/, override);
+  }
+  for (const override of ['target="_blank"', 'enctype="multipart/form-data"', 'novalidate', 'onsubmit="return false"']) {
+    assert.throws(() => assertDesktopPage(localeForm2055.replace('method="POST"', `method="POST" ${override}`) + genericDesktop2055, { setup: true }), /desktop page/, override);
+  }
+  assert.throws(() => assertDesktopPage(localeForm2055 + '<input type=email name=unrelated>' + genericDesktop2055, { setup: true }), /desktop page/);
+  assert.throws(() => assertDesktopPage(localeForm2055 + '<input name=unrelated form=locale-form>' + genericDesktop2055, { setup: true }), /desktop page/);
+});
+
+test('a legitimate language form never substitutes for guidance or hides rendered commands', () => {
+  assert.throws(() => assertDesktopPage(localeForm2055, { setup: true }), /desktop page/);
+  assert.throws(() => assertDesktopPage(localeForm2055 + '<script>"Reopen the desktop app"</script>', { setup: true }), /desktop page/);
+  assert.throws(() => assertDesktopPage(localeForm2055 + genericDesktop2055 + '<code>pnpm app:setup</code>', { setup: true }), /desktop page/);
+});
+
 test('the actual933-derived desktop page passes despite inert serialized catalog commands', () => {
   const html = desktop933 + serializedCatalog933;
   // The old full-response predicate really rejects this otherwise-correct page.

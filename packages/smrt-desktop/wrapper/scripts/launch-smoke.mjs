@@ -182,6 +182,7 @@ export function desktopPageEvidence(html) {
   const text = [];
   const desktopText = [];
   const stack = [];
+  const forms = [];
   let ownerControls = false;
   let desktopBranch = false;
   const voidTags = new Set([
@@ -222,7 +223,10 @@ export function desktopPageEvidence(html) {
     }
     if (tag[1]) {
       const index = stack.findLastIndex((entry) => entry.name === name);
-      if (index !== -1) stack.length = index;
+      if (index !== -1) {
+        if (stack[index].form) stack[index].form.closed = true;
+        stack.length = index;
+      }
       continue;
     }
     if (name === 'script' || name === 'style') {
@@ -241,12 +245,39 @@ export function desktopPageEvidence(html) {
     const markedDesktop = attributes.get('data-owner-setup') === 'desktop';
     desktopBranch ||= markedDesktop;
     const desktop = markedDesktop && ['main', 'p'].includes(name);
-    ownerControls ||= name === 'form' || (
-      ['input', 'textarea', 'select'].includes(name) &&
-      /^(?:email|token)$/i.test(attributes.get('name') ?? '')
+    const parentForm = stack.findLast((entry) => entry.form)?.form;
+    let form;
+    if (name === 'form') {
+      form = { attributes, controls: [], nested: Boolean(parentForm), closed: false };
+      if (parentForm) parentForm.nested = true;
+      forms.push(form);
+    }
+    // Sensitive owner controls are forbidden everywhere, including a form
+    // claiming to be the language switcher or a control associated by id.
+    ownerControls ||= (
+      ['input', 'textarea', 'select', 'button', 'fieldset', 'object', 'output'].includes(name) &&
+      (/^(?:email|token|password|tenantName)$/i.test(attributes.get('name') ?? '') ||
+        /^(?:email|password)$/i.test(attributes.get('type') ?? ''))
     );
-    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop });
+    if (['input', 'textarea', 'select', 'button', 'fieldset', 'object', 'output'].includes(name)) {
+      const overridden = ['form', 'formaction', 'formmethod', 'formenctype', 'formtarget', 'formnovalidate'].some((key) => attributes.has(key));
+      ownerControls ||= overridden;
+      parentForm?.controls.push({ name, attributes, overridden });
+    }
+    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop, form });
   }
+  // The stock generic scaffold renders one native language form on setup.
+  // This exact shape is benign; arbitrary forms or extra controls are not.
+  ownerControls ||= forms.length > 1 || forms.some((form) => {
+    const { attributes, controls } = form;
+    const locale = controls.filter((control) => control.name === 'select' && control.attributes.get('name') === 'locale' && !control.attributes.has('multiple'));
+    const submit = controls.filter((control) => control.name === 'button' && control.attributes.get('type')?.toLowerCase() === 'submit' && !control.attributes.has('name'));
+    return !form.closed || form.nested ||
+      attributes.get('action') !== '/language' || attributes.get('method')?.toUpperCase() !== 'POST' ||
+      ['target', 'enctype', 'novalidate', 'onsubmit'].some((key) => attributes.has(key)) ||
+      controls.length !== 2 || locale.length !== 1 || submit.length !== 1 ||
+      controls.some((control) => control.overridden);
+  });
   // Inline elements do not introduce whitespace: pn<span>pm</span> is pnpm.
   const rendered = text.join('');
   return {
