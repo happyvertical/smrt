@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { smrtVitestPlugin } from '../vitest/src/index.ts';
@@ -21,6 +22,6 @@ export default defineConfig({
     // The shared Svelte component-test harness (S11 #1416). Only activates
     // under a DOM, so node-environment tests are unaffected; component tests
     // opt in with `// @vitest-environment jsdom`.
-    setupFiles: ['@happyvertical/smrt-vitest/svelte-setup'],
+    setupFiles: [fileURLToPath(import.meta.resolve('@happyvertical/smrt-vitest/svelte-setup'))],
   },
 });
