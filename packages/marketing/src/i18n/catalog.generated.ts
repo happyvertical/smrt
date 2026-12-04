@@ -483,6 +483,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Campaign',
     },
     {
+      key: 'marketing.recipes.campaign_noun',
+      locale: 'en',
+      template: 'campaign',
+    },
+    {
       key: 'marketing.recipes.campaigns',
       locale: 'en',
       template: 'Campaigns',
@@ -491,6 +496,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.recipes.channel',
       locale: 'en',
       template: 'Channel',
+    },
+    {
+      key: 'marketing.recipes.channel_noun',
+      locale: 'en',
+      template: 'channel',
     },
     {
       key: 'marketing.recipes.channels',

@@ -79,6 +79,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Touch kind',
     },
     {
+      key: 'sales.attribution_reason.competing_touches',
+      locale: 'en',
+      template: 'Competing referral touches',
+    },
+    {
+      key: 'sales.attribution_reason.nomination_unresolved',
+      locale: 'en',
+      template: 'Unresolved nomination',
+    },
+    {
+      key: 'sales.attribution_reason.policy_review',
+      locale: 'en',
+      template: 'Policy review',
+    },
+    {
+      key: 'sales.attribution_reason.tie',
+      locale: 'en',
+      template: 'Attribution tie',
+    },
+    {
       key: 'sales.awards.fraction',
       locale: 'en',
       template: 'Each credit fraction must be greater than 0 and at most 1.',
@@ -1335,6 +1355,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Provider reference',
     },
     {
+      key: 'sales.payout_method.bank_transfer',
+      locale: 'en',
+      template: 'Bank transfer',
+    },
+    {
+      key: 'sales.payout_method.check',
+      locale: 'en',
+      template: 'Check',
+    },
+    {
+      key: 'sales.payout_method.other',
+      locale: 'en',
+      template: 'Other',
+    },
+    {
+      key: 'sales.payout_method.paypal',
+      locale: 'en',
+      template: 'PayPal',
+    },
+    {
       key: 'sales.recipes.affiliate',
       locale: 'en',
       template: 'Affiliate',
@@ -1815,6 +1855,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.status.earned',
       locale: 'en',
       template: 'Earned',
+    },
+    {
+      key: 'sales.status.executed',
+      locale: 'en',
+      template: 'Executed',
     },
     {
       key: 'sales.status.expired',

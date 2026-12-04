@@ -6,8 +6,8 @@ import {
 } from '@happyvertical/smrt-svelte/board';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { DevelopmentRequestView } from './delivery-types.js';
+import { fieldEnumLabel } from './field-labels.js';
 import { M } from './i18n.js';
-import { enumLabel } from './strings.js';
 
 interface DevelopmentBoardCard extends BoardCard {
   request: DevelopmentRequestView;
@@ -33,7 +33,7 @@ const { t } = i18n;
 const boardColumns = $derived<BoardColumn[]>(
   columns.map((column) => ({
     id: column.toLowerCase(),
-    label: enumLabel(t, column, true),
+    label: fieldEnumLabel(t, 'requestStatus', column, true),
   })),
 );
 const cards = $derived<DevelopmentBoardCard[]>(
@@ -67,7 +67,7 @@ const cardLabel = (card: DevelopmentBoardCard) =>
     {#snippet card({ card })}
       <strong>{card.request.title ?? card.request.description}</strong>
       <small>
-        {enumLabel(t, card.request.type, true)}
+        {fieldEnumLabel(t, 'requestType', card.request.type, true)}
         {card.request.requesterLabel
           ? ` · ${card.request.requesterLabel}`
           : ''}

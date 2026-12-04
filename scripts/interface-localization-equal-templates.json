@@ -5587,6 +5587,32 @@
       }
     },
     {
+      "package": "sales",
+      "key": "sales.payout_method.paypal",
+      "en": "PayPal",
+      "es": "PayPal",
+      "classification": "locale-neutral",
+      "rationale": "PayPal is the proper brand shown for the canonical paypal payout method in both locales. Native values keep the same stable method code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+        "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+        "sourceAnchors": [
+          {
+            "path": "packages/sales/src/i18n/component-messages.ts",
+            "line": 346,
+            "source": "  'sales.payout_method.paypal': 'PayPal',",
+            "sourceSha256": "542af5e23a019e9ddcc2bdb52fb487360f9026e64101cf61b03e4d268cf38a08"
+          },
+          {
+            "path": "packages/sales/src/i18n/spanish.ts",
+            "line": 393,
+            "source": "  'sales.payout_method.paypal': 'PayPal',",
+            "sourceSha256": "c51aa7c181069f78c187dfb29b1f8c0dc1054d9b8b07695a34c11fc58785fc95"
+          }
+        ]
+      }
+    },
+    {
       "package": "smrt-app-mcp",
       "key": "app_mcp.fields.McpCallAudit.outcome.values.error.label",
       "en": "Error",
@@ -8180,10 +8206,10 @@
       "en": "Plan",
       "es": "Plan",
       "classification": "valid-same-word",
-      "rationale": "Spanish «plan» names the commission/subscription plan with the same spelling. Reviewed in the authored subscriptions.recipes.plan interface context.",
+      "rationale": "Plan is the field caption for a subscription plan reference in SubscriptionPlanVersion.planId and TenantSubscription.planId. Spanish uses the same word and standalone caption casing.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-business/equal-template-review.json",
-        "receiptSha256": "62721b650a15754bdf320ee55e2796275b5b53fc19efad2d02ded48a20989423",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round52-subscriptions/neutral-proof.json",
+        "receiptSha256": "4b7377c560b9981e2a22c4251afcd936b940f0c56169edf81a95203dd2c62e88",
         "originalRow": {
           "package": "subscriptions",
           "key": "subscriptions.recipes.plan",
@@ -8194,7 +8220,65 @@
             "packet": "/tmp/smrt-5813-train/closure-input/business-equal-templates.json",
             "catalog": "packages/subscriptions/src/i18n/spanish.ts"
           }
-        }
+        },
+        "sourceAnchors": [
+          {
+            "path": "packages/subscriptions/src/i18n/recipe-messages.ts",
+            "line": 12,
+            "source": "  'subscriptions.recipes.plan': 'Plan',",
+            "sourceSha256": "8600ca23aad66ac789bbc08a3b2c538bef71dbf71d0c9be2a929965347e1e616"
+          },
+          {
+            "path": "packages/subscriptions/src/i18n/spanish.ts",
+            "line": 50,
+            "source": "  'subscriptions.recipes.plan': 'Plan',",
+            "sourceSha256": "dda90d6962c555866c74eb7d60874a82f7536ffe33ba77b1c4999baa861e08fd"
+          },
+          {
+            "path": "packages/subscriptions/src/recipes.ts",
+            "line": 160,
+            "source": "          labelKey: 'subscriptions.recipes.plan',",
+            "sourceSha256": "dae9e49b74531a9588af671f5649ef4d6b00d02a2c6ae35872dd4a240246b985"
+          },
+          {
+            "path": "packages/subscriptions/src/recipes.ts",
+            "line": 215,
+            "source": "          labelKey: 'subscriptions.recipes.plan',",
+            "sourceSha256": "dae9e49b74531a9588af671f5649ef4d6b00d02a2c6ae35872dd4a240246b985"
+          }
+        ]
+      }
+    },
+    {
+      "package": "subscriptions",
+      "key": "subscriptions.recipes.plan_noun",
+      "en": "plan",
+      "es": "plan",
+      "classification": "valid-same-word",
+      "rationale": "The SubscriptionPlan navigation noun names a subscription plan in running text. Spanish uses the same lowercase noun.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round52-subscriptions/neutral-proof.json",
+        "receiptSha256": "4b7377c560b9981e2a22c4251afcd936b940f0c56169edf81a95203dd2c62e88",
+        "sourceAnchors": [
+          {
+            "path": "packages/subscriptions/src/i18n/recipe-messages.ts",
+            "line": 13,
+            "source": "  'subscriptions.recipes.plan_noun': 'plan',",
+            "sourceSha256": "8600ca23aad66ac789bbc08a3b2c538bef71dbf71d0c9be2a929965347e1e616"
+          },
+          {
+            "path": "packages/subscriptions/src/i18n/spanish.ts",
+            "line": 51,
+            "source": "  'subscriptions.recipes.plan_noun': 'plan',",
+            "sourceSha256": "dda90d6962c555866c74eb7d60874a82f7536ffe33ba77b1c4999baa861e08fd"
+          },
+          {
+            "path": "packages/subscriptions/src/recipes.ts",
+            "line": 65,
+            "source": "      nounKey: 'subscriptions.recipes.plan_noun',",
+            "sourceSha256": "dae9e49b74531a9588af671f5649ef4d6b00d02a2c6ae35872dd4a240246b985"
+          }
+        ]
       }
     },
     {

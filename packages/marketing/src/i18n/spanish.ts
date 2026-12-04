@@ -79,10 +79,12 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'marketing.recipes.every_campaign_with_its_budget_dates_and_where_it_stands':
     'Todas las campañas con su presupuesto, fechas y estado.',
   'marketing.recipes.campaign': 'Campaña',
+  'marketing.recipes.campaign_noun': 'campaña',
   'marketing.recipes.channels': 'Canales',
   'marketing.recipes.where_each_campaign_runs_such_as_an_ad_group_or_a_social_post_and_its_share_of_the_budget':
     'Dónde se ejecuta cada campaña, como un grupo de anuncios o una publicación social, y su parte del presupuesto.',
   'marketing.recipes.channel': 'Canal',
+  'marketing.recipes.channel_noun': 'canal',
   'marketing.recipes.starts': 'Comienza',
   'marketing.recipes.ends': 'Finaliza',
   'marketing.recipes.budget_cents': 'Presupuesto (centavos)',

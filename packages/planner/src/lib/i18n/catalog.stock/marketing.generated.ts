@@ -812,6 +812,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-marketing',
     },
     {
+      key: 'marketing.recipes.campaign_noun',
+      locale: 'en',
+      template: 'campaign',
+      packageName: '@happyvertical/smrt-marketing',
+    },
+    {
       key: 'marketing.recipes.campaigns',
       locale: 'en',
       template: 'Campaigns',
@@ -821,6 +827,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.recipes.channel',
       locale: 'en',
       template: 'Channel',
+      packageName: '@happyvertical/smrt-marketing',
+    },
+    {
+      key: 'marketing.recipes.channel_noun',
+      locale: 'en',
+      template: 'channel',
       packageName: '@happyvertical/smrt-marketing',
     },
     {
@@ -1858,6 +1870,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-marketing',
     },
     {
+      key: 'marketing.recipes.campaign_noun',
+      locale: 'es',
+      template: 'campaña',
+      packageName: '@happyvertical/smrt-marketing',
+    },
+    {
       key: 'marketing.recipes.campaigns',
       locale: 'es',
       template: 'Campañas',
@@ -1867,6 +1885,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.recipes.channel',
       locale: 'es',
       template: 'Canal',
+      packageName: '@happyvertical/smrt-marketing',
+    },
+    {
+      key: 'marketing.recipes.channel_noun',
+      locale: 'es',
+      template: 'canal',
       packageName: '@happyvertical/smrt-marketing',
     },
     {

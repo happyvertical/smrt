@@ -243,6 +243,35 @@ describe('marketing localization contracts', () => {
     expect(container.textContent).not.toMatch(/NaN|∞/);
   });
 
+  it('keeps empty schedules in the interface locale and respects context overrides', async () => {
+    const unscheduled = { ...campaign, startAt: null, endAt: null };
+    const view = render(LocalizationHarness, {
+      props: {
+        initial: snapshot('en'),
+        next: snapshot('es'),
+        campaign: unscheduled,
+        locale: 'fr-CA',
+      },
+    });
+    expect(screen.getAllByText('No fixed schedule')).toHaveLength(2);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Change locale' }),
+    );
+    expect(screen.getAllByText('Sin calendario fijo')).toHaveLength(2);
+    view.unmount();
+
+    render(LocalizationHarness, {
+      props: {
+        initial: snapshot('es', {
+          'marketing.schedule.no_fixed_schedule': 'Sin fechas definidas',
+        }),
+        campaign: unscheduled,
+        locale: 'en-US',
+      },
+    });
+    expect(screen.getAllByText('Sin fechas definidas')).toHaveLength(2);
+  });
+
   it('renders a UTC schedule for the same offsetless input served to any client', () => {
     render(LocalizationHarness, {
       props: {

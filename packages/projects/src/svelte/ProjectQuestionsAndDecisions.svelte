@@ -6,6 +6,7 @@ import {
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import type { ProjectContextReference } from '../project-governance-types.js';
 import { M } from './i18n.js';
 import type {
   ProjectDecisionResolveInput,
@@ -51,6 +52,17 @@ $effect(() =>
 );
 
 let selections = $state<Record<string, string>>({});
+
+function keyedReferences(references: readonly ProjectContextReference[]) {
+  const occurrences = new Map<string, number>();
+  return references.map((reference) => {
+    const { kind, ref } = reference;
+    const pair = JSON.stringify([kind, ref]);
+    const occurrence = occurrences.get(pair) ?? 0;
+    occurrences.set(pair, occurrence + 1);
+    return { reference, key: JSON.stringify([kind, ref, occurrence]) };
+  });
+}
 
 function submitAnswer(event: SubmitEvent, question: ProjectQuestionView) {
   event.preventDefault();
@@ -113,7 +125,7 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
           {#if question.answer}<p class="smrt-project-questions-and-decisions__response" data-smrt-part="body">{question.answer}</p>{/if}
           {#if question.contextReferences?.length}
             <ul class="smrt-project-questions-and-decisions__references" data-smrt-part="list" aria-label={t(M['projects.governance.question_context'])}>
-              {#each question.contextReferences as reference (`${enumLabel(t, reference.kind)}:${reference.ref}`)}
+              {#each keyedReferences(question.contextReferences) as { reference, key } (key)}
                 <li>{reference.label ?? reference.ref} <small>{enumLabel(t, reference.kind)}</small></li>
               {/each}
             </ul>
@@ -179,7 +191,7 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
           {/if}
           {#if decision.contextReferences?.length}
             <ul class="smrt-project-questions-and-decisions__references" data-smrt-part="list" aria-label={t(M['projects.governance.decision_context'])}>
-              {#each decision.contextReferences as reference (`${enumLabel(t, reference.kind)}:${reference.ref}`)}
+              {#each keyedReferences(decision.contextReferences) as { reference, key } (key)}
                 <li>{reference.label ?? reference.ref} <small>{enumLabel(t, reference.kind)}</small></li>
               {/each}
             </ul>

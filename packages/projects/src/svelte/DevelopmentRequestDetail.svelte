@@ -5,8 +5,9 @@ import type {
   DeliveryEventView,
   DevelopmentRequestView,
 } from './delivery-types.js';
+import { fieldEnumLabel } from './field-labels.js';
 import { M } from './i18n.js';
-import { enumLabel } from './strings.js';
+import { L } from './strings.js';
 
 export interface Props {
   /** Time zone used for display; defaults to UTC for stable SSR. */
@@ -20,6 +21,11 @@ export interface Props {
 let { timeZone = 'UTC', request, events = [] }: Props = $props();
 const i18n = useI18n();
 const { t } = i18n;
+const statusCaption = $derived(
+  request.deliveryStatus != null
+    ? request.deliveryStatus || t(L['projects.ui.value_other'])
+    : fieldEnumLabel(t, 'requestStatus', request.status, true),
+);
 </script>
 
 <article
@@ -28,10 +34,10 @@ const { t } = i18n;
 >
   <header>
     <div>
-      <span>{enumLabel(t, request.type, true)}</span>
+      <span>{fieldEnumLabel(t, 'requestType', request.type, true)}</span>
       <h2>{request.title ?? request.description}</h2>
     </div>
-    <strong>{enumLabel(t, request.deliveryStatus ?? request.status, true)}</strong>
+    <strong>{statusCaption}</strong>
   </header>
 
   {#if request.title}<p>{request.description}</p>{/if}
@@ -39,12 +45,12 @@ const { t } = i18n;
   <dl>
     <div>
       <dt>{t(M['projects.development_request.status'])}</dt>
-      <dd>{enumLabel(t, request.deliveryStatus ?? request.status, true)}</dd>
+      <dd>{statusCaption}</dd>
     </div>
     {#if request.visibility}
       <div>
         <dt>{t(M['projects.development_request.visibility'])}</dt>
-        <dd>{enumLabel(t, request.visibility)}</dd>
+        <dd>{fieldEnumLabel(t, 'requestVisibility', request.visibility)}</dd>
       </div>
     {/if}
     {#if request.requesterLabel}

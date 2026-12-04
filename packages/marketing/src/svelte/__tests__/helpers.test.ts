@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCents, formatDate } from '../format.js';
+import { formatCents, formatDate, formatDateRange } from '../format.js';
 import {
   calculateChannelMix,
   campaignStatusBadgeVariant,
@@ -32,6 +32,15 @@ describe('marketing Svelte helpers', () => {
     [null, '—'],
   ])('formats %s deterministically in UTC', (value, expected) => {
     expect(formatDate(value, 'en-US')).toBe(expected);
+  });
+
+  it('uses the owning locale for an empty range outside Svelte context', () => {
+    expect(formatDateRange(null, null)).toBe('No fixed schedule');
+    expect(formatDateRange(null, null, 'es-419')).toBe('Sin calendario fijo');
+    expect(formatDateRange(undefined, null, 'ES')).toBe('Sin calendario fijo');
+    expect(formatDateRange(null, null, 'es_MX')).toBe('No fixed schedule');
+    expect(formatDateRange(null, null, 'fr')).toBe('No fixed schedule');
+    expect(formatDateRange('malformed', null, 'es')).toBe('— – —');
   });
 
   it('summarizes campaign metrics without mixing currencies', () => {

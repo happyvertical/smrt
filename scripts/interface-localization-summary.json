@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 19166,
-  "spanish": 19166,
+  "english": 19183,
+  "spanish": 19183,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -188,8 +188,8 @@
     },
     "marketing": {
       "kind": "interface",
-      "english": 172,
-      "spanish": 172
+      "english": 174,
+      "spanish": 174
     },
     "mcp-apps": {
       "kind": "framework",
@@ -248,8 +248,8 @@
     },
     "projects": {
       "kind": "interface",
-      "english": 577,
-      "spanish": 577
+      "english": 581,
+      "spanish": 581
     },
     "prompts": {
       "kind": "interface",
@@ -273,8 +273,8 @@
     },
     "sales": {
       "kind": "interface",
-      "english": 847,
-      "spanish": 847
+      "english": 856,
+      "spanish": 856
     },
     "scanner": {
       "kind": "framework",
@@ -378,8 +378,8 @@
     },
     "subscriptions": {
       "kind": "interface",
-      "english": 356,
-      "spanish": 356
+      "english": 355,
+      "spanish": 355
     },
     "support": {
       "kind": "interface",
@@ -398,8 +398,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 68,
-      "spanish": 68
+      "english": 71,
+      "spanish": 71
     },
     "tenancy": {
       "kind": "interface",

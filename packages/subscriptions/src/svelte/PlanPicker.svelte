@@ -54,8 +54,18 @@ function formatPrice(plan: PlanPickerPlan, amount = plan.priceAmount): string {
 }
 
 function intervalLabel(value: string): string {
-  const key = 'subscriptions.interval.' + value;
-  return Object.hasOwn(B, key) ? t(key) : value;
+  switch (value) {
+    case 'day':
+      return t(B['subscriptions.interval.day']);
+    case 'week':
+      return t(B['subscriptions.interval.week']);
+    case 'month':
+      return t(B['subscriptions.interval.month']);
+    case 'year':
+      return t(B['subscriptions.interval.year']);
+    default:
+      return value;
+  }
 }
 function featureCount(plan: PlanPickerPlan): number {
   if (plan.featureKeys) return plan.featureKeys.length;

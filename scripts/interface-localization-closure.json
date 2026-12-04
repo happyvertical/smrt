@@ -61071,7 +61071,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "dba68143ddfa57609288f3db554c2ec0044cdd52ebb8b53e0454ba97b4c7c84c"
+      "currentSourceSha256": "85abfbda28b5022480fbdda597e3cf6ba8d2d99136b44030a83290ad800a7fb3"
     },
     {
       "path": "packages/marketing/src/i18n/catalog.test.ts",
@@ -61490,7 +61490,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "0bf4f51474b8c1d321d7b32f97430c60254221f5c38137ea7b4107c744931947"
+      "currentSourceSha256": "4e010d9afa4b713af0f328bd9ed1045a69b0da9a1cc75777eb75d62e3a5bbd0f"
     },
     {
       "path": "packages/marketing/src/i18n/spanish.ts",
@@ -61523,7 +61523,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "aacafc53a84a63827e65de06a9b91c5f87a20fee280af464b6f4c1e7a50a80a1"
+      "currentSourceSha256": "b4e4c2c160a85e847019698d7ea54e2f3929df475853aaf22d452dd7dc93047b"
     },
     {
       "path": "packages/marketing/src/models/Campaign.ts",
@@ -61653,12 +61653,21 @@
               "artifact": "/tmp/smrt-5813-business/owned-build.log"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "fa1f43e2eab9653f684c7db9665d6759dbb27ea2ad98d62c7cf6c2e79b86cb3a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round57-marketing/receipt.md",
+            "receiptSha256": "9a3c9c0d54173bed77f0ae16abccd9f017d2fd67099e94df4d1235defbf4e830",
+            "verified": "Campaign and channel navigation nouns have their own authored lowercase catalog roles. Public recipe inventory confirms the locale-specific value independent of field labels."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "2318669f2ad3fefefa1175b11a8ef53a4d3c28cdf896d97ab1617b75ea3bc24b"
+      "currentSourceSha256": "fa1f43e2eab9653f684c7db9665d6759dbb27ea2ad98d62c7cf6c2e79b86cb3a"
     },
     {
       "path": "packages/marketing/src/svelte/components/BudgetPacing.svelte",
@@ -61863,12 +61872,21 @@
               "artifact": "/tmp/smrt-5813-business/sales-ui.log"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "d6870ae023bbcfbe6f9f1f005b9eb8d0b9948dce7c2fbb6466c1f694772aa831",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round57-marketing/receipt.md",
+            "receiptSha256": "9a3c9c0d54173bed77f0ae16abccd9f017d2fd67099e94df4d1235defbf4e830",
+            "verified": "Date-only stock values keep their calendar day under actual published SSR in both eastern and western time zones. Timestamp display continues to honor the supplied time zone."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "a32818a0d4cf2e71cf32d172cc82c2656f3f25f9c6f22fed75cb6a24e9379b22"
+      "currentSourceSha256": "d6870ae023bbcfbe6f9f1f005b9eb8d0b9948dce7c2fbb6466c1f694772aa831"
     },
     {
       "path": "packages/marketing/src/svelte/index.ts",
@@ -69455,7 +69473,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "07981320e4a7dca29c8c357f8f01c892c9421a0c1b770469b87c289a84543bcb"
+      "currentSourceSha256": "71444c023377abc4a9c3fd314a5a85d345523e049553adc6bb532bfc6404ef5f"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -69565,7 +69583,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "7f0ebe651c13236e180107329e7a8016a411a785cc4cc1787603b88fb52248e6"
+      "currentSourceSha256": "753cd298c6922a6b15ead221680f53acd6e74b0691a10798d4e9d2736ab9a285"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -70180,7 +70198,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "875780d6beb05ea64c7e113f5d13011fb8c2ec6fdb47bc695df496d8b11884f3"
+      "currentSourceSha256": "4cfbe8c0a33ee61717cf028b40686818ed8d0ce2d485f3f6cad9d0b14934ab6a"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/messages.generated.ts",
@@ -70370,7 +70388,7 @@
         "integration-source-review",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "fe96a520f1f9b895390107da875fefd97dbca30a51218b511ee9a925acde3add"
+      "currentSourceSha256": "ea85e1e334ec76c45f5b4ebf250ab7cf685774d79f50a7c387f0082b8e66f7f5"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/prompts.generated.ts",
@@ -70478,7 +70496,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "b6ace28b67652b11b763d67124d02244972f5d6a664df2aba248b5a808512be7"
+      "currentSourceSha256": "7061943570b18f2a5b706ebebf4a38d0e77ce5987db5c95df2750cdcdee1bb5e"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/secrets.generated.ts",
@@ -70569,7 +70587,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "9ef01fbbc6b05a35bb1499f37ddf21cded2b8887de47bf56097ef2c7bb6d3d3b"
+      "currentSourceSha256": "b31b858d7e155126006c050640f732c449e948806ccf4fe625102e44d970dc82"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/support.generated.ts",
@@ -78746,7 +78764,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "e77b7973e16a80033a65013d7fd1a21447fdb07b61c7a9d80b933c75ac655726"
+      "currentSourceSha256": "67a367aebf6eb235df5e4661cf8bec5c227b788fa9e79dc2cd4a9548a4f4664f"
     },
     {
       "path": "packages/projects/src/i18n/catalog.generated.ts",
@@ -78789,7 +78807,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "856ec9b570fb19006418733b90093cfbd72d52b2bbd8909dbf1abb962eb6292c"
+      "currentSourceSha256": "d2f89c963e95bc1d38646685b7c88bc48b3c52f1c8fe37750974ea8425f86944"
     },
     {
       "path": "packages/projects/src/i18n/catalog.ts",
@@ -80742,12 +80760,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "75bc2bb6575642ee0f448ad4aec36871cb94f85fb2da3c47ed232b5851a2cbdd"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "2674af8dc145555c2264e670bb5e82d8da3f7476c4abc6aa06a3a4f3446d99b4",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "The owning canonical request status mapping supplies the fallback badge. A separately supplied provider delivery override stays literal, including values equal to a canonical label.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "28e637a975f56fa43fdfb3e4a7f8248f07ab1e12ebdeef2a6a4d9dca271a08ef"
+      "currentSourceSha256": "2674af8dc145555c2264e670bb5e82d8da3f7476c4abc6aa06a3a4f3446d99b4"
     },
     {
       "path": "packages/projects/src/svelte/DevelopmentBoard.svelte",
@@ -80796,12 +80829,27 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "e4ed4727511909837e6a5da5650681c5bee5996fff0e1a334231a4245cb2b616",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "Stock type, status and managed-application origin use their distinct owning vocabularies. Cross-field extension values stay literal and selection preserves the original request.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1056bfac464b6dd722f26dcf4832258b6660c9d7400ea01c055e7a89fb84a260"
+      "currentSourceSha256": "e4ed4727511909837e6a5da5650681c5bee5996fff0e1a334231a4245cb2b616"
     },
     {
       "path": "packages/projects/src/svelte/DevelopmentRequestDetail.svelte",
@@ -80856,12 +80904,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "0b13e1e798e5b653c184017c9ef8a5b981f49116fac9ccf1702c42a925527704"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "ecc9d1bc2ecef98533ad3a287a5c17fbc659a40650c04438b166607b4e49bb5e",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "An explicit delivery-status override and supplied event caption remain provider text. Known canonical request state and genuine CI events use their own owning captions.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "5f36fa2015d387f62a55b2b3fd021ece4edefafc46510daf896b818d10836ec5"
+      "currentSourceSha256": "ecc9d1bc2ecef98533ad3a287a5c17fbc659a40650c04438b166607b4e49bb5e"
     },
     {
       "path": "packages/projects/src/svelte/PreviewApprovalPanel.svelte",
@@ -80904,12 +80967,48 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "ac752192bda097f7f9f49b9c7fa12473da36386cc53432dbb3c8337326a62ae1",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "A pending preview that becomes stale displays the owned stale caption and hides decision controls without changing the preview URL.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "a5a29d08071643c0d34b53df3e8b1cbe9ca8612dd54fa22845b74d70855db428"
+      "currentSourceSha256": "ac752192bda097f7f9f49b9c7fa12473da36386cc53432dbb3c8337326a62ae1"
+    },
+    {
+      "path": "packages/projects/src/svelte/field-labels.ts",
+      "owner": "media",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "The finite owning Projects field-caption adapters translate known request values. Independent provider overrides and unknown caller values retain their literal display.",
+      "evidence": [
+        {
+          "method": "Owning mounted field and provider boundary evidence",
+          "sourceSha256": "a1ac847606f81d2a928efa871ede8d9c2fd0d6574a94c50ee7e103b79396fdf3",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "Actual board, list and detail tests bind each field to its own supported vocabulary and preserve caller-supplied extensions and selection values."
+          }
+        }
+      ],
+      "currentSourceSha256": "a1ac847606f81d2a928efa871ede8d9c2fd0d6574a94c50ee7e103b79396fdf3"
     },
     {
       "path": "packages/projects/src/svelte/ProjectBoard.svelte",
@@ -80972,12 +81071,27 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "73f4d1d8c08a3757ff5a5ac602dce3eb9abde46cb2d08ac6371d248b6e29e81c",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "Three exact provider item types use owning captions. Provider lane names and extensions remain supplied values. Selection keeps the original provider item.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b6de71d1b920323092e8720e3f2b7055a79922c48fc4dc403d5a54132c995354"
+      "currentSourceSha256": "73f4d1d8c08a3757ff5a5ac602dce3eb9abde46cb2d08ac6371d248b6e29e81c"
     },
     {
       "path": "packages/projects/src/svelte/ProjectInterview.svelte",
@@ -81057,6 +81171,21 @@
             "receiptSha256": "123b7f94521230f504b16969f0160fc3ebc5a030f2d0e688f06c95423f7e2c97",
             "scope": "Mounted governance stock choice and authored option control"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "e55841e89e8ba6e8ddd38170f52e5063ff7410218e39d2de8232ef6bcc334a7e",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "Whole translated Skip and Review captions cover singular and plural decision-only, question-only and mixed paths. Review focus, authored rationale, IDs and revision keep their existing behavior.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -81126,12 +81255,27 @@
             "receiptSha256": "123b7f94521230f504b16969f0160fc3ebc5a030f2d0e688f06c95423f7e2c97",
             "scope": "Mounted governance stock choice and authored option control"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "7fee17dd73f96dc38f47cdf54e96e2c923bc4434a19fd2cbe2b0c2355d0a6183",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "Both reference lists key repeated rows by raw kind, reference and occurrence. They retain their DOM identity across translated caption collisions and preserve duplicate source order.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "680476ee36f47c56007b25f90f18434133d5f1d62f5a43bac35d1230192fa3f1"
+      "currentSourceSha256": "7fee17dd73f96dc38f47cdf54e96e2c923bc4434a19fd2cbe2b0c2355d0a6183"
     },
     {
       "path": "packages/projects/src/svelte/ServiceEvidenceList.svelte",
@@ -81424,12 +81568,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "935bd3fa2539be5b47c69900ee46049cfc03caff7e082396e46f7a50801591b5"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "37004e0f7350cc1653aefe9f09438474d6203d1c9f74340220c376b38bfef236",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/report.md",
+            "receiptSha256": "8119c3e5895f4389ac68fafd96f84d6f3ee70165168b374b70d4f3c066d68bea",
+            "verified": "Stock type, status and managed-application origin captions use distinct owning vocabularies. Cross-field supplied extensions retain their values.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round55-projects/source-sha256.txt",
+                "receiptSha256": "ec71dce5c7d302ad1e7e2f847ec345fd1ce3729af0788211d6e26f99eb9f244d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "345a363b91f283d9e35a8667f274dec085c0999786b525b4c6f0feaf03e97574"
+      "currentSourceSha256": "37004e0f7350cc1653aefe9f09438474d6203d1c9f74340220c376b38bfef236"
     },
     {
       "path": "packages/projects/src/svelte/components/RejectDialog.svelte",
@@ -81572,7 +81731,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "6e56259ee2202d51e5db2cb8669e1fa4bfb893ccd34e74a3a01ac347e9e412c0"
+      "currentSourceSha256": "e289b547f61f4d072b0ea8da4de7b43341e1e1f4f9f0a92f5b43ca1e42e9c511"
     },
     {
       "path": "packages/projects/src/svelte/index.ts",
@@ -81793,7 +81952,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "54aafaf73a0c8ea926d9b1c35306422425741689665d7e6fa55a913119e32592"
+      "currentSourceSha256": "12f1e563a4090c0311726adc65d76a80a762f4468248151f102adf1d8181c1ea"
     },
     {
       "path": "packages/projects/src/svelte/utils.ts",
@@ -85430,7 +85589,7 @@
       "path": "packages/sales/src/crm/models/PipelineDefinition.ts",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Explicit field/foreign-key description defaults now carry descriptionKey with exact Spanish catalog entries. screens/fields.ts:272 falls back to definition.description and EditForm.svelte:275 renders that help; original schema descriptions remain unchanged. Stored property values, schema identifiers and API validation text are unchanged.",
+      "rationale": "The scanned pipeline model and its published English and Spanish description provide the complete example and relation to Leads and Opportunities. Explicit host copy and an explicitly empty description retain precedence.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -85456,6 +85615,25 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "8a44cbb103682a2664819c5f6018400c52f7cc4da5940ad656d40e9fcd557c76",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "The scanned pipeline model and its published English and Spanish description provide the complete example and relation to Leads and Opportunities. Explicit host copy and an explicitly empty description retain precedence.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -85658,7 +85836,7 @@
       "path": "packages/sales/src/crm/recipes.ts",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Authored recipe label/summary, section label/description, nav label/description/noun and explicit field label/help have stable keys and exact Spanish templates. Recipe IDs, model references, filters, defaults, synonyms and Markdown help paths remain protocol/docs.",
+      "rationale": "The stock CRM recipe owns its label, summary, section label and description, and Leads, Opportunities and Pipelines nav labels and descriptions. Its 17 field options control visibility and it declares no nav nouns. Model field help is independently owned by the scanned PipelineDefinition key description and consumed by generated forms.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -85684,6 +85862,25 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "30812a55bd255718191aa58c3e712ceb4359ebf5e26be5d9304f3be4dde340a7",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "The stock CRM recipe owns its label, summary, section label and description, and Leads, Opportunities and Pipelines nav labels and descriptions. Its 17 field options control visibility and it declares no nav nouns. Model field help is independently owned by the scanned PipelineDefinition key description and consumed by generated forms.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -85800,7 +85997,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "51813398fcec4ed317b47391194bf81e063b86aeea2a0080c9d67a68a2a6e688"
+      "currentSourceSha256": "09d19ea5d235195c9cc66cb641a13ebd39e8032e1fe474bd4db55f06364bf733"
     },
     {
       "path": "packages/sales/src/i18n/__tests__/helpers.test.ts",
@@ -85911,7 +86108,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "defa42f8a62aa5362c981d1e7281f257bd973a4ca63979e9be579dcb9f3cef43"
+      "currentSourceSha256": "f4e41d7429d9e60a2e7f1eaa6672566f6804bdf626370c1cc297a2784b4355a0"
     },
     {
       "path": "packages/sales/src/i18n/catalog.test.ts",
@@ -85948,7 +86145,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "0275c24ec7a789f2d1b81f78fab90a53422b6aa9300d8906356805151fbd1ddc"
+      "currentSourceSha256": "672aea684d08fa98eb0ff95229927cabd937b602519828037fa6aa7244b41731"
     },
     {
       "path": "packages/sales/src/i18n/catalog.ts",
@@ -86050,7 +86247,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "21d098ee81cf59e5142235f07fac2c16c47397c69f5524fa2f024b57c503e066"
+      "currentSourceSha256": "542af5e23a019e9ddcc2bdb52fb487360f9026e64101cf61b03e4d268cf38a08"
     },
     {
       "path": "packages/sales/src/i18n/enum-catalog.es.ts",
@@ -86221,7 +86418,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "037caae924ec142613fe9a9a4d579839bcf74c48bf242b90b8a3862d6d598c14"
+      "currentSourceSha256": "2944ff6c07049ed94db76b81bfbe82ab922206c5863377f47a7a40f9b387c796"
     },
     {
       "path": "packages/sales/src/i18n/model-context-catalog.es.ts",
@@ -86281,7 +86478,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "d173ac7130e350fefe90fa659c13c14c270db43b6932073a5442c63a70dd6494"
+      "currentSourceSha256": "789f51d55797aab5e6bbad20ec522320ee4dcd29ee45bac74da1d811be5cea29"
     },
     {
       "path": "packages/sales/src/i18n/model-plural-catalog.es.ts",
@@ -86435,7 +86632,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "9bf84cc13393140ed8f60345d0195cf54999dca0620af1d3587f1cbc46847697"
+      "currentSourceSha256": "c51aa7c181069f78c187dfb29b1f8c0dc1054d9b8b07695a34c11fc58785fc95"
     },
     {
       "path": "packages/sales/src/referrals/collections/ReferralLinkCollection.ts",
@@ -86622,7 +86819,7 @@
       "path": "packages/sales/src/referrals/models/ReferralClickOperation.ts",
       "owner": "business",
       "classification": "translated",
-      "rationale": "This model source supplies stable property identifiers to the stock visible-field catalog. 6 visible occurrences in this path now bind to pure fieldEnglishMessages/fieldSpanishMessages by derived objectRef/class identity; declaration/inherited origins are explicit in field-label-provenance.json. No label-only decorator or field/value/default mutation was introduced; persisted record text remains authoritative.",
+      "rationale": "The six bilingual private inventory pairs belong to keyHash, linkId, touchId, intentHash, callerEvidenceHash and requestedOccurredAt. Root and referrals exports resolve to the actual registered constructors. Generated API, MCP and CLI exposure remain disabled.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -86648,6 +86845,25 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "ba18d8268a9841ad8decde4011f9ca71f6a3604bab265912a4e5f22e9859a417",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "The six bilingual private inventory pairs belong to keyHash, linkId, touchId, intentHash, callerEvidenceHash and requestedOccurredAt. Root and referrals exports resolve to the actual registered constructors. Generated API, MCP and CLI exposure remain disabled.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -86926,7 +87142,7 @@
       "path": "packages/sales/src/svelte/components/AttributionConflictQueue.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current AttributionConflictQueue.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: sales.attribution_conflict_queue.no_attribution_exceptions_to_review, sales.attribution_conflict_queue.competing_candidate_touches, sales.attribution_conflict_queue.referrer, sales.attribution_conflict_queue.touch_kind.",
+      "rationale": "Four exact domain-written conflict reason values resolve through Sales keys on the conflict reason field. Custom codes and the independent authored resolution reason remain literal. An externally supplied exact matching value in the open conflict field receives the documented caption.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -86964,12 +87180,31 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "051a2e50111b1c220cab6357840e167c5f5ae6f3044e9e180d86992ceef52b89",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "Four exact domain-written conflict reason values resolve through Sales keys on the conflict reason field. Custom codes and the independent authored resolution reason remain literal. An externally supplied exact matching value in the open conflict field receives the documented caption.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "a46a01d3037da3a4a4c85fb134aac8d8df32c5f8ee4273d7fa81f4a8c8f86219"
+      "currentSourceSha256": "051a2e50111b1c220cab6357840e167c5f5ae6f3044e9e180d86992ceef52b89"
     },
     {
       "path": "packages/sales/src/svelte/components/CommissionBreakdown.svelte",
@@ -87073,7 +87308,7 @@
       "path": "packages/sales/src/svelte/components/ExecutedAgreementsList.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current ExecutedAgreementsList.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: sales.executed_agreements_list.no_agreements_yet, sales.executed_agreements_list.version, sales.executed_agreements_list.status, sales.executed_agreements_list.effective.",
+      "rationale": "The mounted public fixture exercises the existing executed presentation value in English and Spanish. Agreement lifecycle, wire data, approval mode, shown version and signed artifact identity remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -87111,6 +87346,25 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "b30e530b682e2dd40be4ba5d60b1429d5da02476634d81f45a1ad40c9542c53a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "The mounted public fixture exercises the existing executed presentation value in English and Spanish. Agreement lifecycle, wire data, approval mode, shown version and signed artifact identity remain unchanged.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -87171,7 +87425,7 @@
       "path": "packages/sales/src/svelte/components/LeadDetail.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current LeadDetail.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: sales.lead_detail.contact, sales.lead_detail.email, sales.lead_detail.phone, sales.lead_detail.owner.",
+      "rationale": "The chronology heading uses the owning catalog. Historical lead activity summaries stay opaque because the mixed history exposes neither trusted producer provenance nor a separate authored completion summary. Identical caller prose and persisted historical summaries retain their bytes.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -87209,6 +87463,25 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "dbc6a09aa871ff2bd5434c2a28563e0afac80042878e2469bbccc747e5dd877b",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "The chronology heading uses the owning catalog. Historical lead activity summaries stay opaque because the mixed history exposes neither trusted producer provenance nor a separate authored completion summary. Identical caller prose and persisted historical summaries retain their bytes.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -87367,7 +87640,7 @@
       "path": "packages/sales/src/svelte/components/PayoutBatchReview.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current PayoutBatchReview.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: sales.payout_batch_review.no_payout_batches_to_review, sales.payout_batch_review.earner, sales.payout_batch_review.period, sales.payout_batch_review.method.",
+      "rationale": "All seven canonical payout methods resolve to owning captions in the actual review. The PayPal brand stays literal, unknown methods remain supplied text, and original batch ID and USD minor units reach their existing consumers.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -87405,18 +87678,37 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "b4e157e1bd5985c702a21248fe723c026e84b22e59710e216bfcad088fd16bc3",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "All seven canonical payout methods resolve to owning captions in the actual review. The PayPal brand stays literal, unknown methods remain supplied text, and original batch ID and USD minor units reach their existing consumers.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "705d47653297d9a5315c1e1e9ccf3260ac2f702265ea432870a1cd6bd43dd498"
+      "currentSourceSha256": "b4e157e1bd5985c702a21248fe723c026e84b22e59710e216bfcad088fd16bc3"
     },
     {
       "path": "packages/sales/src/svelte/components/PayoutHistoryList.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current PayoutHistoryList.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: sales.payout_history_list.no_payouts_yet, sales.payout_history_list.commissions, sales.payout_history_list.adjustments, sales.payout_history_list.net.",
+      "rationale": "All seven canonical payout methods resolve to owning captions in the actual history list. The PayPal brand remains literal, unknown methods and provider descriptors stay supplied, and USD minor units use the existing localized money formatter.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -87454,12 +87746,31 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "39ac482b7b1845a6e691cb9415d53f4c0f534c93d0bb02e9e277eab9890e7a1f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "All seven canonical payout methods resolve to owning captions in the actual history list. The PayPal brand remains literal, unknown methods and provider descriptors stay supplied, and USD minor units use the existing localized money formatter.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1ae98c286d3c839fb89eb6a9311dd0417904d903419418753257e23f8fcb32f0"
+      "currentSourceSha256": "39ac482b7b1845a6e691cb9415d53f4c0f534c93d0bb02e9e277eab9890e7a1f"
     },
     {
       "path": "packages/sales/src/svelte/components/ReferralLinkManager.svelte",
@@ -87514,7 +87825,7 @@
       "path": "packages/sales/src/svelte/components/ReferralStatusList.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current ReferralStatusList.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: sales.referral_status_list.no_referrals_yet, sales.referral_status_list.status, sales.referral_status_list.target, sales.referral_status_list.credit.",
+      "rationale": "Only the canonical referral lifecycle vocabulary supplies localized badge captions. Provider terms and unrelated Sales states stay literal. The packed component uses the existing emitted caption helper, which bundles the single canonical status vocabulary.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -87552,12 +87863,31 @@
               "artifact": "/tmp/smrt-5813-business/version-validation.json"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "90b8b720a01d21eed14aff79779552d46afdfa3dbc3127aa2a4c1119fe0491d4",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/source-freeze.json",
+            "receiptSha256": "f2977afd4893dbe2951fd636483a1102d673641c23243cc7a962dfbb7ab1cfe2",
+            "verified": "Only the canonical referral lifecycle vocabulary supplies localized badge captions. Provider terms and unrelated Sales states stay literal. The packed component uses the existing emitted caption helper, which bundles the single canonical status vocabulary.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round53-54-sales/row-provenance.md",
+                "receiptSha256": "7014ab2b89fd20ea7c4830755a1e38a16762c7fd0ae07deadeb0e4eab5da5421"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-seven-integration/sales-owning-build-receipt.json",
+                "receiptSha256": "1649b9ba522b821970de4d3c4598380f54f497c2248c779e157f3843139e5140"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8be9d29b5ecfa75cfd09a848cce42aef3f46d21b92b444372deff663a212180c"
+      "currentSourceSha256": "90b8b720a01d21eed14aff79779552d46afdfa3dbc3127aa2a4c1119fe0491d4"
     },
     {
       "path": "packages/sales/src/svelte/components/ReferrerEarningsSummary.svelte",
@@ -130949,12 +131279,27 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "c336974290a642d5c5c97fd9d9f14dd096dc2d521e3b6c3b671b9f6b7f0c5a93",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round67-permission-retry/FINAL.md",
+            "receiptSha256": "2e599d34c6cbe40417c5becc436fc645e64303158c0d40181710c360fed1ef68",
+            "verified": "On authoritative selection-array replacement, the same native controls preserve focus and disclosure while checkedness, count and exact FormData update. Search changes still control matching-group disclosure.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round67-permission-retry/source-bindings.json",
+                "receiptSha256": "6da8c44234c44317621bc1185943dac737c4ea3621a331c4dac76fff202ff7d5"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "354c29a945ceee5791d42ed26ce7bdbd32918cc57da757a582a7da9b8a06ab5c"
+      "currentSourceSha256": "c336974290a642d5c5c97fd9d9f14dd096dc2d521e3b6c3b671b9f6b7f0c5a93"
     },
     {
       "path": "packages/smrt-ui/src/components/roles/RoleBadge.svelte",
@@ -138614,7 +138959,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "07a527920971c70f9c04ece5a4c31e96a509f5cb632bf11cafef6da90348675b"
+      "currentSourceSha256": "ad66a9129dba3a788ac05fa925faa8b330400fcc9219693bd34808c9715198b3"
     },
     {
       "path": "packages/subscriptions/src/i18n/catalog.test.ts",
@@ -138647,7 +138992,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "1aba6bc9c4fe90906aae50e95bf3e706412db57e55e96ff5972f10fde3cc86a1"
+      "currentSourceSha256": "4ef701f09197ec1a90b766375f93aee208aeb5452f8c56c6a0a57d1d3808c6e1"
     },
     {
       "path": "packages/subscriptions/src/i18n/catalog.ts",
@@ -138741,7 +139086,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "80fb8663c4a59aa3c7810f384585094361e9803dc4cb296b2b9ee94b74b9fd1b"
+      "currentSourceSha256": "806c10df9cf15f42c870f298340cfb96647305104b619bbaff4bf70d4b7bb3ad"
     },
     {
       "path": "packages/subscriptions/src/i18n/enum-catalog.es.ts",
@@ -139007,7 +139352,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "95409aad4e34ad6537a98227d9acd7185fc23b5d6a30abd1cd79717846ee44a1"
+      "currentSourceSha256": "8600ca23aad66ac789bbc08a3b2c538bef71dbf71d0c9be2a929965347e1e616"
     },
     {
       "path": "packages/subscriptions/src/i18n/spanish.ts",
@@ -139040,7 +139385,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "10cdc4a094a76309711918615fc359b66c21a2b35eb7fd52ddd256f013ca4e81"
+      "currentSourceSha256": "dda90d6962c555866c74eb7d60874a82f7536ffe33ba77b1c4999baa861e08fd"
     },
     {
       "path": "packages/subscriptions/src/models/BillingCheckoutSession.ts",
@@ -139233,12 +139578,21 @@
               "artifact": "/tmp/smrt-5813-business/owned-build.log"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "dae9e49b74531a9588af671f5649ef4d6b00d02a2c6ae35872dd4a240246b985",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round52-subscriptions/verification.json",
+            "receiptSha256": "51ffb8f7baf917c9efd1ba08ab31d874cb0ec5e7d228fbe743463c1290d25d24",
+            "verified": "Plan and plan-version nav nouns use dedicated stock role keys. Public recipe tests distinguish field labels and preserve noun and record identity."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "88540417ab355f81fb25b603644ce5ecb846c1e8f005378a57b88a195a6d578d"
+      "currentSourceSha256": "dae9e49b74531a9588af671f5649ef4d6b00d02a2c6ae35872dd4a240246b985"
     },
     {
       "path": "packages/subscriptions/src/svelte/CommercialOverview.svelte",
@@ -139307,12 +139661,21 @@
               "artifact": "/tmp/smrt-5813-business/catalog-tests.log"
             }
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "08255f4f73817c4503715b96e9744e314f8be13d020c06f5a659aff53ba468b4",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round52-subscriptions/verification.json",
+            "receiptSha256": "51ffb8f7baf917c9efd1ba08ab31d874cb0ec5e7d228fbe743463c1290d25d24",
+            "verified": "The stock plan card qualifies a nonempty version feature count with cohesive localized copy, suppresses the empty count qualifier, and keeps selection identity and existing interval values."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "172a4757793f0411c51b915aa5b074249c1bb6dd29e780ab2048d0bba3beecf2"
+      "currentSourceSha256": "08255f4f73817c4503715b96e9744e314f8be13d020c06f5a659aff53ba468b4"
     },
     {
       "path": "packages/subscriptions/src/svelte/SubscriptionSummary.svelte",
@@ -143036,7 +143399,7 @@
       "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/+page.svelte",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Visible, accessible, placeholder/default and failure copy uses the package catalog and active context; dynamic user/schema values remain data. Static markup audit leaves only literal URLs, TypeDoc/REST/MCP/CLI identifiers and pnpm command text. Complete supported private-message overlay isolation preserves the base copied application module while retaining the exact existing Notes/Cookbook message keys and values; caller imports resolve their unique owning module.",
+      "rationale": "The fallback alert resolves its existing whole stock caption after a failed save. Request revision and status keep their existing meaning, and opaque transport bytes do not supply display captions.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -143060,18 +143423,33 @@
           "changedTemplates": 0,
           "publishedArchiveReplay": "pending current normal SDK/CLI packs",
           "sourceReview": "OPEN joint actual-base source review"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "6636971099139d20f02567a1ee794f6b2d48b047f9b0fadafa84c40a79d0fd59",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "The fallback alert resolves its existing whole stock caption after a failed save. Request revision and status keep their existing meaning, and opaque transport bytes do not supply display captions.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "60705e25ac1acae6740290315e04b27a75937677c3989c3d77f343fa72eeb7f0"
+      "currentSourceSha256": "6636971099139d20f02567a1ee794f6b2d48b047f9b0fadafa84c40a79d0fd59"
     },
     {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/inference/+page.server.ts",
       "owner": "integration-actual-base",
       "classification": "host-data",
-      "rationale": "Server loader/controller transports session/config/report/domain state to existing UI. Known fixed native-copy gap rows are separately marked pending; generic Error text is not presumed displayed. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
+      "rationale": "Native Cookbook actions derive the authorized request locale before handling existing stock denial. A denied Spanish request receives the localized 403 without reading the request body or performing writes.",
       "evidence": [
         {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
@@ -143091,12 +143469,27 @@
             },
             "anchors": []
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "12e9dcf8e4f8811b5ffcecd3254982a5b00c43f14fd8d323ef7c03c595070baa",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "Native Cookbook actions derive the authorized request locale before handling existing stock denial. A denied Spanish request receives the localized 403 without reading the request body or performing writes.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "84118083980d3f5f7271c3254f6f67d2fce82a80e9188e57da5467b282e1eddc"
+      "currentSourceSha256": "12e9dcf8e4f8811b5ffcecd3254982a5b00c43f14fd8d323ef7c03c595070baa"
     },
     {
       "path": "packages/template-sveltekit/cookbook-template/src/routes/settings/inference/+page.svelte",
@@ -143137,7 +143530,7 @@
       "path": "packages/template-sveltekit/examples/notes/src/lib/i18n/notes.ts",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Owning locale data, SSR composition or pure translation helper. English/Spanish defaults are explicitly inventoried without component imports; request snapshots and active context own locale state. The private Notes helper is renamed byte-for-byte so the supported example overlay cannot overwrite the copied starter base message module; existing keys, English/Spanish values and raw configured names remain unchanged. Complete supported private-message overlay isolation preserves the base copied application module while retaining the exact existing Notes/Cookbook message keys and values; caller imports resolve their unique owning module.",
+      "rationale": "The helper move and later whole migration guidance are distinct changes. The actual rendered route inserts the trusted pnpm db:migrate code element at the translated command placeholder and preserves its bytes.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -143172,6 +143565,21 @@
           "changedTemplates": 0,
           "publishedArchiveReplay": "pending current normal SDK/CLI packs",
           "sourceReview": "OPEN joint actual-base source review"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "7152db0980094d022ae80fe134504c76d94d4504badf90d608245ea157fb5291",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "The helper move and later whole migration guidance are distinct changes. The actual rendered route inserts the trusted pnpm db:migrate code element at the translated command placeholder and preserves its bytes.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
@@ -143530,7 +143938,7 @@
       "path": "packages/template-sveltekit/host/CookbookModelPage.svelte",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Visible, accessible, placeholder/default and failure copy uses the package catalog and active context; dynamic user/schema values remain data. Static markup audit leaves only literal URLs, TypeDoc/REST/MCP/CLI identifiers and pnpm command text.",
+      "rationale": "The whole no-screen sentence is owned by Template and interpolates the original model class name. A template override may reorder the dynamic value without translating it.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -143542,12 +143950,27 @@
             "symbols": [],
             "contractExcerpt": ""
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "c12542d7711983c6727beb77fcb1900cdf20fcebc52a4c27b2e243b589d8b435",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "The whole no-screen sentence is owned by Template and interpolates the original model class name. A template override may reorder the dynamic value without translating it.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "48f9cfb70f472d14c2b3a48672194293605f306f06a029a8b870b7a59f4a8f0e"
+      "currentSourceSha256": "c12542d7711983c6727beb77fcb1900cdf20fcebc52a4c27b2e243b589d8b435"
     },
     {
       "path": "packages/template-sveltekit/host/InferenceSettingsPage.svelte",
@@ -143611,13 +144034,13 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "6293563321bfe207cae8f44c84d93e3466499412016e742d70576354f449c7b5"
+      "currentSourceSha256": "e593654e0e27f7c116b09247ef76e2502a58be4c822245ac2f28f954bcdde1fd"
     },
     {
       "path": "packages/template-sveltekit/host/server.ts",
       "owner": "shell",
       "classification": "protocol",
-      "rationale": "Published createCookbookApplication host changes a type-only Handle import and includes canonical smrt-languages model ids in default alwaysOn registration. These are native API/bootstrap identifiers, not captions or translated model definitions. This enables existing native language runtime behavior; it neither adds UI prose nor proves language error fixes or authorization behavior. Retained request-local snapshot/presentation consumers remain under historical provenance.",
+      "rationale": "The Cookbook model loader resolves the three known route failures through the existing request or parent snapshot. Anonymous requests preserve the 303-before-parent contract, and enabled model controls preserve identity.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -143649,13 +144072,28 @@
             "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
             "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "c04cc7da3f91a4e6c2bf10e4f76681784eadcb43a4faf68bb55dd3cecbff1f45",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "The Cookbook model loader resolves the three known route failures through the existing request or parent snapshot. Anonymous requests preserve the 303-before-parent contract, and enabled model controls preserve identity.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c588619b75f1034f443d8adf1843e01ef1e3b42c085ede090d39dddd95afb541"
+      "currentSourceSha256": "c04cc7da3f91a4e6c2bf10e4f76681784eadcb43a4faf68bb55dd3cecbff1f45"
     },
     {
       "path": "packages/template-sveltekit/host/workflow-runs.ts",
@@ -143730,7 +144168,7 @@
       "path": "packages/template-sveltekit/mcp-apps-template/src/routes/api/mcp/+server.ts",
       "owner": "integration-actual-base",
       "classification": "protocol",
-      "rationale": "Concrete runtime/HTTP/API/streaming/worker or package resolution boundary; canonical request/response ids and statuses retain identity. Resolved delta adds no stock caption under audited consumer trace. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
+      "rationale": "This registered resource presents static English Notes title, heading and instruction with lang=en. Authorized resources/read returns the same prepared HTML bytes, with no locale on the principal or trusted request-locale seam in this transport. The Svelte page transform does not cover this resource.",
       "evidence": [
         {
           "method": "Independent bounded actual-base semantic classification, not a formal source floor",
@@ -143753,6 +144191,21 @@
                 "line": 53,
                 "source": "export const POST = mountMcpAppRoute({",
                 "kind": "entry-or-type"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "555efbde7978691320665e1258d03dc37c241bf65aa0ad1c37782e32a9b5b139",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "This registered resource presents static English Notes title, heading and instruction with lang=en. Authorized resources/read returns the same prepared HTML bytes, with no locale on the principal or trusted request-locale seam in this transport. The Svelte page transform does not cover this resource.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
               }
             ]
           }
@@ -143834,7 +144287,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "18f0e407b93a3594520e9d17f962b570095c0b1fd997158a0406f84030abf359"
+      "currentSourceSha256": "ac1aa5cfcb4e1297bc3eea5e0f7c1c18a7cee40e9f8e62ff3227457469f714f0"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/catalog.ts",
@@ -143904,7 +144357,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "dcf16175818fee3bccc15b12f517d7987eb54fa8ca6dd697e0c9727e534a56da"
+      "currentSourceSha256": "02a2dbfa407cd6c4145b57bcac09101d5c4f2f3c150e6eeffd9940f7f6f0fe24"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/spanish.ts",
@@ -143929,7 +144382,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "3850e23930dc008664b4f55f0f92bc3e59913dc255680a77d793199c16800e8e"
+      "currentSourceSha256": "490643b17671ba322b59dbd479b4217f30cca817f360949dbd0164e31f6f71c0"
     },
     {
       "path": "packages/template-sveltekit/template/src/app.d.ts",
@@ -145668,7 +146121,7 @@
       "path": "packages/template-sveltekit/template/src/routes/settings/+page.svelte",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Existing stock component/route captions and accessibility use retained owning translator/caption helpers. Stock component/route remains reachable; resolved delta migrates import/state/navigation APIs, retaining existing translator keys and owned caption helpers. Runtime field/model/user values remain under original provenance.",
+      "rationale": "The stock document title uses the owning catalog brand before complete title interpolation. Explicit host branding still uses the existing override or prop boundary.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -145730,13 +146183,28 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "65d83e84d8e0b181e8d2d617875c85955e8f242709fe6a516afec7fe41b5b23a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "The stock document title uses the owning catalog brand before complete title interpolation. Explicit host branding still uses the existing override or prop boundary.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "324335395f9f715f1a430c6904fd1f646f65ad52c69d5e7ad211188f1cd14851"
+      "currentSourceSha256": "65d83e84d8e0b181e8d2d617875c85955e8f242709fe6a516afec7fe41b5b23a"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/settings/[section=settingsSection]/+page.svelte",
@@ -145914,8 +146382,8 @@
     {
       "path": "packages/template-sveltekit/template/src/routes/settings/languages/+page.svelte",
       "owner": "shell",
-      "classification": "protocol",
-      "rationale": "Translation operations/jobs/authorization use canonical states and safe failures mapped by localized stock panels. Language authorization/revisions/settings/fill jobs preserve scope/permission/key/locale/status canonical values. Stock settings/fill panels localize fixed UI; enqueue drops error text into failure kind and job error selects generic localized failure. Templates/content are owner-edited editorial values, not translated by matching English.",
+      "classification": "translated",
+      "rationale": "The title and nav accessible name use app.settings.languages. The two rendered links use app.settings.allWorkspaces and app.settings.thisWorkspace while preserving exact URL and query bytes.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -145933,7 +146401,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "8eb8aa1978f6d922fe15a1d4f944d7f6ebb2d007be018c0fead79e1c99c7fae0",
-          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/266",
@@ -145994,6 +146462,21 @@
                 "line": 50,
                 "source": "scopeLabel={t(M[data.appScope ? 'app.settings.allWorkspaces' : 'app.settings.thisWorkspace'])}",
                 "kind": "caption-or-render"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "8eb8aa1978f6d922fe15a1d4f944d7f6ebb2d007be018c0fead79e1c99c7fae0",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "The title and nav accessible name use app.settings.languages. The two rendered links use app.settings.allWorkspaces and app.settings.thisWorkspace while preserving exact URL and query bytes.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
               }
             ]
           }
@@ -146328,7 +146811,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "37fbee17c2d94006a292c2aa899854a24d1640b0e9c8d40a419b4f131c44fba6"
+      "currentSourceSha256": "f37a7473b56d7e84657efee6bb20db0648fbdcd7a92a169f5b1a73d3ee73f34f"
     },
     {
       "path": "packages/template-sveltekit/vitest.dom.config.ts",
@@ -146377,7 +146860,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "da770be18c0ddc058dc8a210f483d7ec0eadb8e21ee912ea2deb08106ebf4a9e"
+      "currentSourceSha256": "ce3c6451a8761c9cce8433410d58eed72290da91cf26dfaa855922885bd508db"
     },
     {
       "path": "packages/tenancy/src/i18n/catalog.generated.ts",
@@ -153907,18 +154390,33 @@
       "path": "packages/template-sveltekit/host/settings.ts",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "The shared inference settings host forwards the verified request translator and resolves the canonical inference.presentation.not_allowed refusal before parsing denied writes. Existing authentication and malformed-payload diagnostics retain their protocol meaning; raw downstream errors remain supplied content. This binding records the complete host boundary, not independent review approval.",
+      "rationale": "Typed host save and reset conflicts preserve the legacy 409 wire text and carry an owning presentation sidecar. The existing action view resolves it when locale changes. An identical caller literal without the sidecar stays literal.",
       "evidence": [
         {
           "kind": "current-source-author-audit",
           "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
           "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "f4907215447c191ce84b05c4ae38af73a98ab60feaf6be22e849728f9deb87b0",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/evidence-only.md",
+            "receiptSha256": "8aeaca9c6e629671c5746e32a25adbb0bf8ec2fefeee68d2cb9f322ea22b1a18",
+            "verified": "Typed host save and reset conflicts preserve the legacy 409 wire text and carry an owning presentation sidecar. The existing action view resolves it when locale changes. An identical caller literal without the sidecar stays literal.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/path-audit.json",
+                "receiptSha256": "335c5e50bdd629e25a21b9c0b940264aadb032d4b89f3181d37deab3a006d470"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "accepted-fix-recovery-current-source"
       ],
-      "currentSourceSha256": "68138fa0581a67ef94133f0f388986dca043cdaed2046f05003cd87e2175458b"
+      "currentSourceSha256": "f4907215447c191ce84b05c4ae38af73a98ab60feaf6be22e849728f9deb87b0"
     },
     {
       "path": "packages/template-sveltekit/template/src/lib/server/document-locale.ts",

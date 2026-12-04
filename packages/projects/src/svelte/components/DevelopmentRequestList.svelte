@@ -11,7 +11,8 @@ import type {
   DevelopmentRequestType,
   DevelopmentRequestVisibility,
 } from '../../types.js';
-import { enumLabel, L } from '../strings.js';
+import { fieldEnumLabel } from '../field-labels.js';
+import { L } from '../strings.js';
 
 export interface DevelopmentRequestListItem {
   id: string;
@@ -77,21 +78,21 @@ const emptyMessageText = $derived(
       <article class="smrt-development-request-list__card" data-smrt-part="item">
         <header>
           <div>
-            <p class="smrt-development-request-list__eyebrow" data-smrt-part="label">{enumLabel(t, request.type, true)}</p>
+            <p class="smrt-development-request-list__eyebrow" data-smrt-part="label">{fieldEnumLabel(t, 'requestType', request.type, true)}</p>
             <h3>{request.description}</h3>
           </div>
-          <span class="smrt-development-request-list__status smrt-development-request-list__status-{request.status}" data-smrt-part="status">{enumLabel(t, request.status)}</span>
+          <span class="smrt-development-request-list__status smrt-development-request-list__status-{request.status}" data-smrt-part="status">{fieldEnumLabel(t, 'requestStatus', request.status)}</span>
         </header>
 
         <dl class="smrt-development-request-list__meta" data-smrt-part="meta">
           <div>
             <dt>{t(L["projects.ui.visibility"])}</dt>
-            <dd>{enumLabel(t, request.visibility ?? 'requester')}</dd>
+            <dd>{fieldEnumLabel(t, 'requestVisibility', request.visibility ?? 'requester')}</dd>
           </div>
           {#if request.origin}
             <div>
               <dt>{t(L["projects.ui.origin"])}</dt>
-              <dd>{enumLabel(t, request.origin, true)}</dd>
+              <dd>{fieldEnumLabel(t, 'requestOrigin', request.origin, true)}</dd>
             </div>
           {/if}
           {#if formatWhen(request.createdAt)}

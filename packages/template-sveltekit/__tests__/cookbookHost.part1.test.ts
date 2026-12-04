@@ -52,6 +52,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost } from '../host/server.js';
+import { createInferenceSettingsPage } from '../host/settings.js';
 import { createCookbookHostState } from '../host/state.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
@@ -682,12 +683,29 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ).toBe(true);
       const saved = await host.assistantSettings.read(e);
       expect(saved.settings).toEqual(settings);
-      expect(
-        await host.assistantSettings.write(e, {
-          settings: {},
-          revision: null,
-        }),
-      ).toEqual({ ok: false, reason: 'conflict' });
+      const { actions } = createInferenceSettingsPage(
+        host.inferenceSettings,
+        host.assistantSettings,
+      );
+      for (const [name, payload] of [
+        ['saveAssistant', { settings: {}, revision: before.revision }],
+        ['resetAssistant', { revision: before.revision }],
+      ] as const) {
+        const form = new FormData();
+        form.set('payload', JSON.stringify(payload));
+        const request = new Request(e.url, { method: 'POST', body: form });
+        expect(await actions[name]({ ...e, request })).toMatchObject({
+          status: 409,
+          data: {
+            error: 'The change was refused.',
+            errorPresentation: {
+              key: 'template_sveltekit.inference_settings_page.the_change_was_refused',
+              variables: {},
+            },
+          },
+        });
+        expect(await host.assistantSettings.read(e)).toEqual(saved);
+      }
       expect((await host.assistantSettings.reset(e, saved.revision)).ok).toBe(
         true,
       );

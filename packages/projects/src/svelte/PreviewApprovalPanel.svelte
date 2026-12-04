@@ -6,8 +6,8 @@ import {
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { PreviewApprovalView } from './delivery-types.js';
+import { fieldEnumLabel } from './field-labels.js';
 import { M } from './i18n.js';
-import { enumLabel } from './strings.js';
 
 export interface Props {
   /** Preview item awaiting approval decision. */
@@ -34,7 +34,7 @@ $effect(() =>
 <section class="smrt-preview-approval-panel__root" data-smrt-component="PreviewApprovalPanel">
   <div>
     <span>{t(M['projects.preview.label'], { id: preview.previewId })}</span>
-    <strong>{enumLabel(t, preview.status)}</strong>
+    <strong>{fieldEnumLabel(t, 'previewStatus', preview.status)}</strong>
   </div>
   {#if preview.previewUrl}
     <a onclick={() => analytics("project_preview_opened")} href={preview.previewUrl} target="_blank" rel="noopener noreferrer">

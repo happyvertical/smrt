@@ -71,7 +71,10 @@ describe('PlanPicker', () => {
         ],
       },
     });
-    expect(body).toContain(`>${label}<!--`);
+    const value = body.match(
+      /<span[^>]*data-smrt-part="value"[^>]*>([\s\S]*?)<\/span>/,
+    )?.[1];
+    expect(value?.replace(/<!--[\s\S]*?-->/g, '').trim()).toBe(label);
     expect(body).toContain('Literal host name');
     expect(body).toContain('Literal description');
     expect(body).not.toContain('Gratuit');

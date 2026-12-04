@@ -7,9 +7,10 @@ import {
 } from '@happyvertical/smrt-svelte/board';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { ProjectItem, ProjectStatus } from '../types.js';
+import { fieldEnumLabel } from './field-labels.js';
 import { M } from './i18n.js';
 import type { ProjectBoardMoveIntent } from './project-board-types.js';
-import { enumLabel, L } from './strings.js';
+import { L } from './strings.js';
 
 interface ProjectBoardColumn extends BoardColumn {
   status?: string;
@@ -146,7 +147,7 @@ function cardLabel(card: ProjectBoardCard): string {
   {#snippet card({ card })}
     <!-- raw-primitive-allow: each board card is a semantic project selection control -->
     <strong>{card.item.title ?? card.item.id}</strong>
-    <small>{enumLabel(t, card.item.type, true)}</small>
+    <small>{fieldEnumLabel(t, 'boardItemKind', card.item.type, true)}</small>
     {#if card.item.assignees?.length}
       <small>{card.item.assignees.join(', ')}</small>
     {/if}

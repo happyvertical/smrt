@@ -2,8 +2,8 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   M as B,
+  localizePayoutMethod,
   localizeStatus,
-  localizeTerm,
 } from '../../i18n/component-messages.js';
 
 const i18n = useI18n();
@@ -90,10 +90,6 @@ function reject(payoutId: string) {
   const reason = (rejectReasonDrafts[payoutId] ?? '').trim();
   if (reason !== '') onReject?.(payoutId, reason);
 }
-
-function methodLabel(method: string): string {
-  return localizeTerm(method, t);
-}
 </script>
 
 <section class="smrt-payout-batch-review__root" data-smrt-component="PayoutBatchReview">
@@ -119,7 +115,7 @@ function methodLabel(method: string): string {
           </div>
           <div class="smrt-payout-batch-review__fact" data-smrt-part="item">
             <dt>{t(B["sales.payout_batch_review.method"])}</dt>
-            <dd>{methodLabel(payout.payoutMethod)}</dd>
+            <dd>{localizePayoutMethod(payout.payoutMethod, t)}</dd>
           </div>
           <div class="smrt-payout-batch-review__fact" data-smrt-part="item">
             <dt>{t(B["sales.payout_batch_review.commissions"])}</dt>

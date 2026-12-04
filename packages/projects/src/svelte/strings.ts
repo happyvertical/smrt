@@ -17,9 +17,8 @@ export const L = defineMessages({
   'projects.ui.value_asset': 'Asset',
   'projects.ui.value_url': 'Web address',
   'projects.ui.reference_other': 'Other',
-  'projects.ui.skipped_other':
-    '{count} skipped questions still need an answer.',
-  'projects.ui.skipped_one': '{count} skipped question still needs an answer.',
+  'projects.ui.skipped_other': '{count} skipped items still need your input.',
+  'projects.ui.skipped_one': '{count} skipped item still needs your input.',
   'projects.ui.open_decision_other': '{count} open decisions',
   'projects.ui.open_decision_one': '{count} open decision',
   'projects.ui.open_question_other': '{count} open questions',

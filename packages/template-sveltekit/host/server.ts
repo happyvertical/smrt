@@ -3288,10 +3288,19 @@ export async function loadCookbookModelPage({
   locals,
   url,
 }: Parameters<ServerLoad>[0]) {
-  const session = locals as SmrtRuntimeLocals;
+  type MessageSnapshot = { messages: Record<string, string> };
+  const session = locals as SmrtRuntimeLocals & { i18n?: MessageSnapshot };
   if (!session.user) redirect(303, '/setup');
-  const { cookbookApp } = (await parent()) as { cookbookApp?: CookbookAppData };
-  if (!cookbookApp) error(404, 'This app has no cookbook.');
+  const { cookbookApp, i18n } = (await parent()) as {
+    cookbookApp?: CookbookAppData;
+    i18n?: MessageSnapshot;
+  };
+  const messages = (i18n ?? session.i18n)?.messages;
+  if (!cookbookApp)
+    error(
+      404,
+      messages?.['app.cookbook.missing'] ?? 'This app has no cookbook.',
+    );
   const shell = buildCookbookShell({
     cookbook: cookbookApp.cookbook,
     catalog: {
@@ -3299,19 +3308,19 @@ export async function loadCookbookModelPage({
       recipes: cookbookApp.catalog.recipes.map((recipe) =>
         localizeRecipeDefinition(
           recipe,
-          (key) =>
-            (
-              locals as SmrtRuntimeLocals & {
-                i18n?: { messages: Record<string, string> };
-              }
-            ).i18n?.messages[key] ?? key,
+          (key) => session.i18n?.messages[key] ?? key,
         ),
       ),
     },
   });
   const id = `item:${params.pkg}:${params.model}${params.key ? `:${params.key}` : ''}`;
   const entry = shell.entries.get(id);
-  if (!entry) error(404, 'This page is not in your app.');
+  if (!entry)
+    error(
+      404,
+      messages?.['template_sveltekit.cookbook_model_page.not_in_app'] ??
+        'This page is not in your app.',
+    );
   const authoredNav = cookbookApp.catalog.recipes
     .find((recipe) => recipe.id === entry.recipeId)
     ?.nav.find(
@@ -3327,7 +3336,11 @@ export async function loadCookbookModelPage({
       tenantId: session.tenantId,
     })
   )
-    error(404, 'This page is not enabled.');
+    error(
+      404,
+      messages?.['template_sveltekit.cookbook_model_page.not_enabled'] ??
+        'This page is not enabled.',
+    );
   return {
     recordId: url?.searchParams.get('record') ?? null,
     referenceHrefs: Object.fromEntries(

@@ -1,6 +1,9 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { M as B } from '../../i18n/component-messages.js';
+import {
+  M as B,
+  localizeReferralStatus,
+} from '../../i18n/component-messages.js';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -48,7 +51,7 @@ let { referrals = [], locale }: Props = $props();
           <tr data-smrt-part="row">
             <td>
               <Badge variant={referralStatusBadgeVariant(referral.status)} size="sm">
-                {referral.status.replace('_', ' ')}
+                {localizeReferralStatus(referral.status, t)}
               </Badge>
             </td>
             <td>

@@ -51,7 +51,7 @@ export class MarketingCampaignsRecipe extends SmrtRecipe {
       descriptionKey:
         'marketing.recipes.every_campaign_with_its_budget_dates_and_where_it_stands',
       noun: 'campaign',
-      nounKey: 'marketing.recipes.campaign',
+      nounKey: 'marketing.recipes.campaign_noun',
     },
     {
       label: 'Channels',
@@ -63,7 +63,7 @@ export class MarketingCampaignsRecipe extends SmrtRecipe {
       descriptionKey:
         'marketing.recipes.where_each_campaign_runs_such_as_an_ad_group_or_a_social_post_and_its_share_of_the_budget',
       noun: 'channel',
-      nounKey: 'marketing.recipes.channel',
+      nounKey: 'marketing.recipes.channel_noun',
     },
   ];
   static options = {

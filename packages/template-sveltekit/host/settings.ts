@@ -116,6 +116,11 @@ export function createInferenceSettingsPage(
     });
   }
 
+  const assistantConflictPresentation = {
+    key: 'template_sveltekit.inference_settings_page.the_change_was_refused',
+    variables: {},
+  } satisfies SettingErrorPresentation;
+
   const actions: Actions = {
     saveAssistant: async (event) => {
       if (!assistantSettings) error(404, 'Unavailable');
@@ -127,6 +132,9 @@ export function createInferenceSettingsPage(
         ? outcome
         : fail(outcome.reason === 'conflict' ? 409 : 400, {
             error: 'The change was refused.',
+            ...(outcome.reason === 'conflict'
+              ? { errorPresentation: assistantConflictPresentation }
+              : {}),
           });
     },
     resetAssistant: async (event) => {
@@ -139,6 +147,9 @@ export function createInferenceSettingsPage(
         ? outcome
         : fail(outcome.reason === 'conflict' ? 409 : 400, {
             error: 'The change was refused.',
+            ...(outcome.reason === 'conflict'
+              ? { errorPresentation: assistantConflictPresentation }
+              : {}),
           });
     },
     saveDefaults: async ({ request, locals }) => {

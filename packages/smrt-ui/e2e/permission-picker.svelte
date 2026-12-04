@@ -25,6 +25,14 @@ const nativePermissions = [
   { slug: 'authored.es', name: 'Spanish authored', category: 'Otros' },
 ];
 let selected = $state(['.write']);
+function retryGrants() {
+  selected = ['.write'];
+}
+$effect(() => {
+  if (!nativeContract) return;
+  window.addEventListener('permission-picker:host-retry', retryGrants);
+  return () => window.removeEventListener('permission-picker:host-retry', retryGrants);
+});
 const longSlug = `construction.${'extraordinarily_long_unbroken_permission_segment_'.repeat(4)}manage`;
 const permissions = [
   { slug: 'projects.read', name: 'Read projects', category: 'Projects' },
@@ -42,7 +50,7 @@ const permissions = [
       <button type="submit">Check credentials</button>
     </form>
     <button type="button" onclick={() => i18n.snapshot = i18n.locale === 'es' ? english : spanish}>Switch locale</button>
-    <button type="button" onclick={() => selected = ['.write']}>Retry grants</button>
+    <button type="button" onclick={retryGrants}>Retry grants</button>
   {:else}
     <form aria-label="Role grants">
       <PermissionPicker {permissions} selected={[longSlug]} />

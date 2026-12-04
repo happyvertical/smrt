@@ -1,8 +1,8 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { DeliveryEventView } from './delivery-types.js';
+import { fieldEnumLabel } from './field-labels.js';
 import { M } from './i18n.js';
-import { enumLabel } from './strings.js';
 
 export interface Props {
   /** Time zone used for display; defaults to UTC for stable SSR. */
@@ -27,7 +27,7 @@ const format = (value: Date | string) =>
     <li>
       <span class="smrt-delivery-status__marker" data-smrt-part="marker" aria-hidden="true"></span>
       <div>
-        <strong>{event.label ?? enumLabel(t, event.type, true)}</strong>
+        <strong>{event.label ?? fieldEnumLabel(t, 'deliveryEventType', event.type, true)}</strong>
         {#if event.detail}<p>{event.detail}</p>{/if}
         <time datetime={new Date(event.occurredAt).toISOString()}>
           {format(event.occurredAt)}

@@ -70,7 +70,7 @@ const references = $derived(
   {:else}
     <h1>{entryLabel}</h1>
     <p>
-      {data.entry.className} {shellT(ShellM["template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it"])}
+      {shellT(ShellM["template_sveltekit.cookbook_model_page.model_not_exposed"], { className: data.entry.className })}
     </p>
   {/if}
 </main>

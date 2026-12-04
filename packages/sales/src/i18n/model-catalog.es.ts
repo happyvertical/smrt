@@ -23,7 +23,7 @@ export const modelSpanishMessages = {
     'OpportunityConversion registra que una oportunidad WON se materializó en un registro posterior: un cliente, proyecto, contrato, suscripción o cualquier tipo definido por quien realiza la llamada.',
   'sales.models.PipelineDefinition.label': 'Definición de proceso comercial',
   'sales.models.PipelineDefinition.description':
-    'PipelineDefinition da nombre a un conjunto ordenado de etapas por las que avanzan las oportunidades. Los procesos son filas de configuración, no código: las organizaciones pueden utilizar varios (p. ej.',
+    'PipelineDefinition da nombre a un conjunto ordenado de etapas por las que avanzan las oportunidades. Cada organización puede configurar varios procesos (por ejemplo, default, enterprise y renewals) y reorganizar las etapas conservando los modelos Lead y Opportunity.',
   'sales.models.PipelineStage.label': 'Etapa de proceso comercial',
   'sales.models.PipelineStage.description':
     'PipelineStage es un paso configurable de un proceso comercial.',

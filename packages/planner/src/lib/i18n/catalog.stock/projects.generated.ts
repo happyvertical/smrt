@@ -2425,7 +2425,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.interview.review_skipped',
       locale: 'en',
-      template: 'Answer skipped questions',
+      template: 'Review skipped items',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -2853,9 +2853,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.preview.status_stale',
+      locale: 'en',
+      template: 'Stale',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.project_board.aria',
       locale: 'en',
       template: 'Project board',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.project_board.item_draft_issue',
+      locale: 'en',
+      template: 'Draft issue',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.project_board.item_issue',
+      locale: 'en',
+      template: 'Issue',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.project_board.item_pull_request',
+      locale: 'en',
+      template: 'Pull request',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -3108,13 +3132,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.ui.skipped_one',
       locale: 'en',
-      template: '{count} skipped question still needs an answer.',
+      template: '{count} skipped item still needs your input.',
       packageName: '@happyvertical/smrt-projects',
     },
     {
       key: 'projects.ui.skipped_other',
       locale: 'en',
-      template: '{count} skipped questions still need an answer.',
+      template: '{count} skipped items still need your input.',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -5896,7 +5920,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.interview.review_skipped',
       locale: 'es',
-      template: 'Responder a las preguntas omitidas',
+      template: 'Revisar elementos omitidos',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -6332,9 +6356,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-projects',
     },
     {
+      key: 'projects.preview.status_stale',
+      locale: 'es',
+      template: 'Desactualizada',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
       key: 'projects.project_board.aria',
       locale: 'es',
       template: 'Tablero del proyecto',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.project_board.item_draft_issue',
+      locale: 'es',
+      template: 'Borrador de incidencia',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.project_board.item_issue',
+      locale: 'es',
+      template: 'Incidencia',
+      packageName: '@happyvertical/smrt-projects',
+    },
+    {
+      key: 'projects.project_board.item_pull_request',
+      locale: 'es',
+      template: 'Solicitud de incorporación de cambios',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -6588,13 +6636,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.ui.skipped_one',
       locale: 'es',
-      template: '{count} pregunta omitida todavía necesita respuesta.',
+      template: 'Queda {count} elemento omitido por completar.',
       packageName: '@happyvertical/smrt-projects',
     },
     {
       key: 'projects.ui.skipped_other',
       locale: 'es',
-      template: '{count} preguntas omitidas todavía necesitan respuesta.',
+      template: 'Quedan {count} elementos omitidos por completar.',
       packageName: '@happyvertical/smrt-projects',
     },
     {

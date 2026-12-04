@@ -2,8 +2,8 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   M as B,
+  localizePayoutMethod,
   localizeStatus,
-  localizeTerm,
 } from '../../i18n/component-messages.js';
 
 const i18n = useI18n();
@@ -30,10 +30,6 @@ export interface Props {
 }
 
 let { payouts = [], locale }: Props = $props();
-
-function methodLabel(method: string): string {
-  return localizeTerm(method, t);
-}
 </script>
 
 <div class="smrt-payout-history-list__root" data-smrt-component="PayoutHistoryList">
@@ -48,7 +44,7 @@ function methodLabel(method: string): string {
               {formatDate(payout.periodStart, locale ?? i18n.locale)} – {formatDate(payout.periodEnd, locale ?? i18n.locale)}
             </span>
             <span class="smrt-payout-history-list__meta" data-smrt-part="meta">
-              <span class="smrt-payout-history-list__method" data-smrt-part="meta">{methodLabel(payout.payoutMethod)}</span>
+              <span class="smrt-payout-history-list__method" data-smrt-part="meta">{localizePayoutMethod(payout.payoutMethod, t)}</span>
               <Badge variant={payoutStatusBadgeVariant(payout.status)} size="sm">
                 {localizeStatus(payout.status, t)}
               </Badge>

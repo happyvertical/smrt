@@ -22,7 +22,7 @@ export const modelEnglishMessages = {
     'OpportunityConversion records that a WON opportunity materialized into a downstream record — a client, project, contract, subscription, or any caller-defined kind.',
   'sales.models.PipelineDefinition.label': 'Pipeline Definition',
   'sales.models.PipelineDefinition.description':
-    'PipelineDefinition names an ordered set of stages that opportunities move through. Pipelines are configuration rows, not code: tenants can run several (e.g.',
+    'PipelineDefinition names an ordered set of stages that opportunities move through. Tenants can configure several pipelines (for example, default, enterprise, and renewals) and reshape stages while retaining the Lead and Opportunity models.',
   'sales.models.PipelineStage.label': 'Pipeline Stage',
   'sales.models.PipelineStage.description':
     'PipelineStage is a configurable step within a pipeline.',

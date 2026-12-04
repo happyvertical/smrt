@@ -26,7 +26,7 @@ let { data }: PageProps = $props();
 const { t } = useI18n();
 const client = createConnectAiClient({ endpoint: '/api/connect-ai' });
 let busy = $state(false);
-let message = $state('');
+let saveFailed = $state(false);
 const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 </script>
 
@@ -41,13 +41,16 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
   <ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" />
   <Toggle label={shellT(ShellM["template_sveltekit.page.prebuilt_components"])} checked={data.prebuilt.enabled} disabled={busy} onchange={async enabled => {
     busy = true;
-    message = '';
+    saveFailed = false;
     try {
       const response = await fetch('/api/cookbook/prebuilt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled, revision: data.prebuilt.revision }) });
-      if (!response.ok) throw new Error(shellT(ShellM["template_sveltekit.page.the_setting_could_not_be_saved"]));
+      if (!response.ok) {
+        saveFailed = true;
+        return;
+      }
       await invalidateAll();
-    } catch { message = shellT(ShellM["template_sveltekit.page.the_setting_could_not_be_saved_refresh_and_try_again"]); }
+    } catch { saveFailed = true; }
     finally { busy = false; }
   }} />
-  {#if message}<p role="alert">{message}</p>{/if}
+  {#if saveFailed}<p role="alert">{shellT(ShellM["template_sveltekit.page.the_setting_could_not_be_saved_refresh_and_try_again"])}</p>{/if}
 </ShellSettingsPage>

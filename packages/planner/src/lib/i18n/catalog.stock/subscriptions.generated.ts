@@ -24,11 +24,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Forecast',
     },
     {
-      key: 'subscriptions.commercial_overview.ok',
-      locale: 'en',
-      template: 'ok',
-    },
-    {
       key: 'subscriptions.commercial_overview.usage',
       locale: 'en',
       template: 'Usage',
@@ -1482,11 +1477,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Suggested {amount} / {interval}',
     },
     {
-      key: 'subscriptions.plan_picker.features',
-      locale: 'en',
-      template: 'features',
-    },
-    {
       key: 'subscriptions.recipes.agreed_amount_in_cents',
       locale: 'en',
       template: 'Agreed amount (in cents)',
@@ -1583,9 +1573,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Plan code',
     },
     {
+      key: 'subscriptions.recipes.plan_noun',
+      locale: 'en',
+      template: 'plan',
+    },
+    {
       key: 'subscriptions.recipes.plan_version',
       locale: 'en',
       template: 'Plan version',
+    },
+    {
+      key: 'subscriptions.recipes.plan_version_noun',
+      locale: 'en',
+      template: 'plan version',
     },
     {
       key: 'subscriptions.recipes.plan_versions',
@@ -1759,11 +1759,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Features',
     },
     {
-      key: 'subscriptions.subscription_summary.none',
-      locale: 'en',
-      template: 'none',
-    },
-    {
       key: 'subscriptions.subscription_summary.status',
       locale: 'en',
       template: 'Status',
@@ -1827,11 +1822,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'subscriptions.commercial_overview.forecast',
       locale: 'es',
       template: 'Previsión',
-    },
-    {
-      key: 'subscriptions.commercial_overview.ok',
-      locale: 'es',
-      template: 'correcto',
     },
     {
       key: 'subscriptions.commercial_overview.usage',
@@ -3288,11 +3278,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Sugerido {amount} / {interval}',
     },
     {
-      key: 'subscriptions.plan_picker.features',
-      locale: 'es',
-      template: 'funciones',
-    },
-    {
       key: 'subscriptions.recipes.agreed_amount_in_cents',
       locale: 'es',
       template: 'Importe acordado (en centavos)',
@@ -3389,9 +3374,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Código del plan',
     },
     {
+      key: 'subscriptions.recipes.plan_noun',
+      locale: 'es',
+      template: 'plan',
+    },
+    {
       key: 'subscriptions.recipes.plan_version',
       locale: 'es',
       template: 'Versión del plan',
+    },
+    {
+      key: 'subscriptions.recipes.plan_version_noun',
+      locale: 'es',
+      template: 'versión del plan',
     },
     {
       key: 'subscriptions.recipes.plan_versions',
@@ -3564,11 +3559,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'subscriptions.subscription_summary.features',
       locale: 'es',
       template: 'Funciones',
-    },
-    {
-      key: 'subscriptions.subscription_summary.none',
-      locale: 'es',
-      template: 'ninguno',
     },
     {
       key: 'subscriptions.subscription_summary.status',

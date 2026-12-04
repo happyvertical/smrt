@@ -44,6 +44,12 @@ export const spanishMessages = {
   'template_sveltekit.page.notes': 'Notas',
   'template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it':
     'no está disponible en la API de esta aplicación, por lo que no tiene pantallas de registros.',
+  'template_sveltekit.cookbook_model_page.model_not_exposed':
+    'Las pantallas de registros no están disponibles para {className} porque este modelo no se expone en la API de la aplicación.',
+  'template_sveltekit.cookbook_model_page.not_in_app':
+    'Esta página no pertenece a tu aplicación.',
+  'template_sveltekit.cookbook_model_page.not_enabled':
+    'Esta página no está habilitada.',
   'template_sveltekit.inference_settings_page.assistant': 'Asistente',
   'template_sveltekit.inference_settings_page.assistant_settings':
     'Asistente · Configuración',

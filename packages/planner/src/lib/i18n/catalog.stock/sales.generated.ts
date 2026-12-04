@@ -79,6 +79,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Touch kind',
     },
     {
+      key: 'sales.attribution_reason.competing_touches',
+      locale: 'en',
+      template: 'Competing referral touches',
+    },
+    {
+      key: 'sales.attribution_reason.nomination_unresolved',
+      locale: 'en',
+      template: 'Unresolved nomination',
+    },
+    {
+      key: 'sales.attribution_reason.policy_review',
+      locale: 'en',
+      template: 'Policy review',
+    },
+    {
+      key: 'sales.attribution_reason.tie',
+      locale: 'en',
+      template: 'Attribution tie',
+    },
+    {
       key: 'sales.awards.fraction',
       locale: 'en',
       template: 'Each credit fraction must be greater than 0 and at most 1.',
@@ -3010,7 +3030,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.models.PipelineDefinition.description',
       locale: 'en',
       template:
-        'PipelineDefinition names an ordered set of stages that opportunities move through. Pipelines are configuration rows, not code: tenants can run several (e.g.',
+        'PipelineDefinition names an ordered set of stages that opportunities move through. Tenants can configure several pipelines (for example, default, enterprise, and renewals) and reshape stages while retaining the Lead and Opportunity models.',
     },
     {
       key: 'sales.models.PipelineDefinition.label',
@@ -3464,6 +3484,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.payout_history_list.provider_reference',
       locale: 'en',
       template: 'Provider reference',
+    },
+    {
+      key: 'sales.payout_method.bank_transfer',
+      locale: 'en',
+      template: 'Bank transfer',
+    },
+    {
+      key: 'sales.payout_method.check',
+      locale: 'en',
+      template: 'Check',
+    },
+    {
+      key: 'sales.payout_method.other',
+      locale: 'en',
+      template: 'Other',
+    },
+    {
+      key: 'sales.payout_method.paypal',
+      locale: 'en',
+      template: 'PayPal',
     },
     {
       key: 'sales.recipes.affiliate',
@@ -3948,6 +3988,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Earned',
     },
     {
+      key: 'sales.status.executed',
+      locale: 'en',
+      template: 'Executed',
+    },
+    {
       key: 'sales.status.expired',
       locale: 'en',
       template: 'Expired',
@@ -4332,6 +4377,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.attribution_conflict_queue.touch_kind',
       locale: 'es',
       template: 'Tipo de interacción',
+    },
+    {
+      key: 'sales.attribution_reason.competing_touches',
+      locale: 'es',
+      template: 'Interacciones de referidos en conflicto',
+    },
+    {
+      key: 'sales.attribution_reason.nomination_unresolved',
+      locale: 'es',
+      template: 'Nominación sin resolver',
+    },
+    {
+      key: 'sales.attribution_reason.policy_review',
+      locale: 'es',
+      template: 'Revisión por política',
+    },
+    {
+      key: 'sales.attribution_reason.tie',
+      locale: 'es',
+      template: 'Empate de atribución',
     },
     {
       key: 'sales.awards.fraction',
@@ -7270,7 +7335,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.models.PipelineDefinition.description',
       locale: 'es',
       template:
-        'PipelineDefinition da nombre a un conjunto ordenado de etapas por las que avanzan las oportunidades. Los procesos son filas de configuración, no código: las organizaciones pueden utilizar varios (p. ej.',
+        'PipelineDefinition da nombre a un conjunto ordenado de etapas por las que avanzan las oportunidades. Cada organización puede configurar varios procesos (por ejemplo, default, enterprise y renewals) y reorganizar las etapas conservando los modelos Lead y Opportunity.',
     },
     {
       key: 'sales.models.PipelineDefinition.label',
@@ -7726,6 +7791,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.payout_history_list.provider_reference',
       locale: 'es',
       template: 'Referencia del proveedor',
+    },
+    {
+      key: 'sales.payout_method.bank_transfer',
+      locale: 'es',
+      template: 'Transferencia bancaria',
+    },
+    {
+      key: 'sales.payout_method.check',
+      locale: 'es',
+      template: 'Cheque',
+    },
+    {
+      key: 'sales.payout_method.other',
+      locale: 'es',
+      template: 'Otro',
+    },
+    {
+      key: 'sales.payout_method.paypal',
+      locale: 'es',
+      template: 'PayPal',
     },
     {
       key: 'sales.recipes.affiliate',
@@ -8210,6 +8295,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.status.earned',
       locale: 'es',
       template: 'Devengado',
+    },
+    {
+      key: 'sales.status.executed',
+      locale: 'es',
+      template: 'Ejecutado',
     },
     {
       key: 'sales.status.expired',

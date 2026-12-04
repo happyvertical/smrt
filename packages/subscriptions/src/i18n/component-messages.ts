@@ -1,13 +1,10 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
-  'subscriptions.commercial_overview.ok': 'ok',
   'subscriptions.commercial_overview.usage': 'Usage',
   'subscriptions.commercial_overview.allowance': 'Allowance',
   'subscriptions.commercial_overview.forecast': 'Forecast',
   'subscriptions.commercial_overview.charge': 'Charge',
-  'subscriptions.plan_picker.features': 'features',
   'subscriptions.subscription_summary.status': 'Status',
-  'subscriptions.subscription_summary.none': 'none',
   'subscriptions.subscription_summary.features': 'Features',
   'subscriptions.subscription_summary.thresholds': 'Thresholds',
   'subscriptions.status.draft': 'Draft',

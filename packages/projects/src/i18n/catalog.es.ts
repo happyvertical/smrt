@@ -302,7 +302,7 @@ export const spanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'projects.interview.review_skipped',
     locale: 'es',
-    template: 'Responder a las preguntas omitidas',
+    template: 'Revisar elementos omitidos',
   },
   {
     key: 'projects.interview.skip',
@@ -566,9 +566,29 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Rechazar',
   },
   {
+    key: 'projects.preview.status_stale',
+    locale: 'es',
+    template: 'Desactualizada',
+  },
+  {
     key: 'projects.project_board.aria',
     locale: 'es',
     template: 'Tablero del proyecto',
+  },
+  {
+    key: 'projects.project_board.item_draft_issue',
+    locale: 'es',
+    template: 'Borrador de incidencia',
+  },
+  {
+    key: 'projects.project_board.item_issue',
+    locale: 'es',
+    template: 'Incidencia',
+  },
+  {
+    key: 'projects.project_board.item_pull_request',
+    locale: 'es',
+    template: 'Solicitud de incorporación de cambios',
   },
   {
     key: 'projects.project_board.unassigned',
@@ -780,12 +800,12 @@ export const spanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'projects.ui.skipped_one',
     locale: 'es',
-    template: '{count} pregunta omitida todavía necesita respuesta.',
+    template: 'Queda {count} elemento omitido por completar.',
   },
   {
     key: 'projects.ui.skipped_other',
     locale: 'es',
-    template: '{count} preguntas omitidas todavía necesitan respuesta.',
+    template: 'Quedan {count} elementos omitidos por completar.',
   },
   {
     key: 'projects.ui.submit_for_approval',

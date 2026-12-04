@@ -1,13 +1,10 @@
 /** Exact Spanish defaults; named placeholders match the English catalog. */
 export const spanishMessages: Readonly<Record<string, string>> = {
-  'subscriptions.commercial_overview.ok': 'correcto',
   'subscriptions.commercial_overview.usage': 'Uso',
   'subscriptions.commercial_overview.allowance': 'Cupo',
   'subscriptions.commercial_overview.forecast': 'Previsión',
   'subscriptions.commercial_overview.charge': 'Cargo',
-  'subscriptions.plan_picker.features': 'funciones',
   'subscriptions.subscription_summary.status': 'Estado',
-  'subscriptions.subscription_summary.none': 'ninguno',
   'subscriptions.subscription_summary.features': 'Funciones',
   'subscriptions.subscription_summary.thresholds': 'Umbrales',
   'subscriptions.status.draft': 'Borrador',
@@ -51,6 +48,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'subscriptions.recipes.the_plans_you_sell_with_their_price_and_how_often_they_bill':
     'Los planes que vende, su precio y su frecuencia de facturación.',
   'subscriptions.recipes.plan': 'Plan',
+  'subscriptions.recipes.plan_noun': 'plan',
   'subscriptions.recipes.who_is_subscribed_to_which_plan_and_where_each_one_stands':
     'Quién está suscrito a cada plan y en qué estado está.',
   'subscriptions.recipes.subscription': 'suscripción',
@@ -58,6 +56,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'subscriptions.recipes.every_set_of_terms_a_plan_has_had_and_from_when_each_applied':
     'Cada conjunto de condiciones de un plan y desde cuándo se aplicó.',
   'subscriptions.recipes.plan_version': 'Versión del plan',
+  'subscriptions.recipes.plan_version_noun': 'versión del plan',
   'subscriptions.recipes.charges': 'Cargos',
   'subscriptions.recipes.what_each_subscriber_used_and_what_it_cost_them':
     'Lo que usó cada suscriptor y cuánto le costó.',

@@ -46,6 +46,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
         "is not exposed over this app's API, so there are no record screens for it.",
     },
     {
+      key: 'template_sveltekit.cookbook_model_page.model_not_exposed',
+      locale: 'en',
+      template:
+        "{className} is not exposed over this app's API, so there are no record screens for it.",
+    },
+    {
+      key: 'template_sveltekit.cookbook_model_page.not_enabled',
+      locale: 'en',
+      template: 'This page is not enabled.',
+    },
+    {
+      key: 'template_sveltekit.cookbook_model_page.not_in_app',
+      locale: 'en',
+      template: 'This page is not in your app.',
+    },
+    {
       key: 'template_sveltekit.drilldown.caption',
       locale: 'en',
       template: 'Report contributors',

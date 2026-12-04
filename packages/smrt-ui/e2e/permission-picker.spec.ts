@@ -62,6 +62,55 @@ test('preserves native permission payload and focus across locale changes and a 
   expect(await payload()).toEqual(['.write']);
 });
 
+test('reconciles host selection on the same focused native control and open group', async ({ page }) => {
+  await page.goto('/e2e/density-responsive.html?surface=permissions&native-contract=true');
+  const form = page.getByRole('form', { name: 'Role grants' });
+  const search = form.getByRole('searchbox');
+  await search.fill('grant');
+  const group = form.locator('details').filter({
+    has: page.getByText('Pending grant', { exact: true }),
+  });
+  await expect(group).toHaveAttribute('open', '');
+  const original = group.getByRole('checkbox', { name: 'Original grant' });
+  const pending = group.getByRole('checkbox', { name: 'Pending grant' });
+  await original.focus();
+  await page.keyboard.press('Space');
+  await expect(original).not.toBeChecked();
+  await pending.focus();
+  await page.keyboard.press('Space');
+  await expect(pending).toBeChecked();
+  await search.clear();
+  await expect(search).toHaveValue('');
+  await expect(group).not.toHaveAttribute('open', '');
+  await group.locator('summary').press('Enter');
+  await expect(group).toHaveAttribute('open', '');
+  await pending.focus();
+  await expect(pending).toBeFocused();
+
+  const payload = () => form.evaluate((element: HTMLFormElement) => new FormData(element).getAll('grant'));
+  expect(await payload()).toEqual(['.read']);
+  const pendingNode = await pending.elementHandle();
+  const originalNode = await original.elementHandle();
+  const groupNode = await group.elementHandle();
+  await page.evaluate(() => window.dispatchEvent(new Event('permission-picker:host-retry')));
+
+  await expect.poll(payload).toEqual(['.write']);
+  await expect(group.locator('[data-smrt-part="count"]')).toHaveText('1 selected');
+  expect.soft(await group.evaluate((element, before) => element === before, groupNode)).toBe(true);
+  expect.soft(await pendingNode.evaluate((element) => element === document.activeElement)).toBe(true);
+  expect.soft(await pendingNode.evaluate((element) => element.isConnected)).toBe(true);
+  expect.soft(await originalNode.evaluate((element) => element.isConnected)).toBe(true);
+  expect.soft(await group.evaluate((element: HTMLDetailsElement) => element.open)).toBe(true);
+  await expect(search).toHaveValue('');
+  expect(await payload()).toEqual(['.write']);
+  expect(await pendingNode.evaluate((element: HTMLInputElement) => element.checked)).toBe(false);
+  expect(await originalNode.evaluate((element: HTMLInputElement) => element.checked)).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(group).toHaveAttribute('open', '');
+  await expect(pending).toBeFocused();
+  expect(await payload()).toEqual(['.read', '.write']);
+});
+
 test('blocks native password submission through an empty localized mismatch override', async ({ page }) => {
   await page.goto('/e2e/density-responsive.html?surface=permissions&native-contract=true');
   const form = page.getByRole('form', { name: 'Credential form' });

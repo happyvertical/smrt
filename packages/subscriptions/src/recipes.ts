@@ -62,7 +62,7 @@ export class SubscriptionPlansRecipe extends SmrtRecipe {
       descriptionKey:
         'subscriptions.recipes.the_plans_you_sell_with_their_price_and_how_often_they_bill',
       noun: 'plan',
-      nounKey: 'subscriptions.recipes.plan',
+      nounKey: 'subscriptions.recipes.plan_noun',
     },
     {
       label: 'Subscriptions',
@@ -86,7 +86,7 @@ export class SubscriptionPlansRecipe extends SmrtRecipe {
       descriptionKey:
         'subscriptions.recipes.every_set_of_terms_a_plan_has_had_and_from_when_each_applied',
       noun: 'plan version',
-      nounKey: 'subscriptions.recipes.plan_version',
+      nounKey: 'subscriptions.recipes.plan_version_noun',
     },
     {
       label: 'Charges',

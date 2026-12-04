@@ -9,10 +9,12 @@ export const recipeMessages = defineMessages({
   'marketing.recipes.every_campaign_with_its_budget_dates_and_where_it_stands':
     'Every campaign, with its budget, dates and where it stands.',
   'marketing.recipes.campaign': 'Campaign',
+  'marketing.recipes.campaign_noun': 'campaign',
   'marketing.recipes.channels': 'Channels',
   'marketing.recipes.where_each_campaign_runs_such_as_an_ad_group_or_a_social_post_and_its_share_of_the_budget':
     'Where each campaign runs, such as an ad group or a social post, and its share of the budget.',
   'marketing.recipes.channel': 'Channel',
+  'marketing.recipes.channel_noun': 'channel',
   'marketing.recipes.starts': 'Starts',
   'marketing.recipes.ends': 'Ends',
   'marketing.recipes.budget_cents': 'Budget (cents)',

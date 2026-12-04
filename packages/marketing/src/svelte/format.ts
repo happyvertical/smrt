@@ -2,6 +2,7 @@ import {
   formatLocalizedDate,
   formatLocalizedNumber,
 } from '@happyvertical/smrt-ui/i18n/format';
+import { messageCatalog } from '../i18n/catalog.js';
 import type { DateLike } from './types.js';
 
 export function formatCents(
@@ -68,12 +69,28 @@ export function formatDate(value: DateLike, locale = 'en'): string {
   });
 }
 
+const emptyScheduleMessages = new Map(
+  messageCatalog.messages
+    .filter(({ key }) => key === 'marketing.schedule.no_fixed_schedule')
+    .map(({ locale, template }) => [locale, template]),
+);
+
+function formatEmptySchedule(locale = 'en'): string {
+  const english = emptyScheduleMessages.get('en') ?? '—';
+  try {
+    const { language } = new Intl.Locale(locale);
+    return emptyScheduleMessages.get(language) ?? english;
+  } catch {
+    return english;
+  }
+}
+
 export function formatDateRange(
   startAt: DateLike,
   endAt: DateLike,
   locale?: string,
 ): string {
-  if (startAt == null && endAt == null) return 'No fixed schedule';
+  if (startAt == null && endAt == null) return formatEmptySchedule(locale);
   return `${formatDate(startAt, locale)} – ${formatDate(endAt, locale)}`;
 }
 

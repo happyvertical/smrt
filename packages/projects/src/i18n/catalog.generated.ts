@@ -302,7 +302,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.interview.review_skipped',
       locale: 'en',
-      template: 'Answer skipped questions',
+      template: 'Review skipped items',
     },
     {
       key: 'projects.interview.skip',
@@ -558,9 +558,29 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Reject',
     },
     {
+      key: 'projects.preview.status_stale',
+      locale: 'en',
+      template: 'Stale',
+    },
+    {
       key: 'projects.project_board.aria',
       locale: 'en',
       template: 'Project board',
+    },
+    {
+      key: 'projects.project_board.item_draft_issue',
+      locale: 'en',
+      template: 'Draft issue',
+    },
+    {
+      key: 'projects.project_board.item_issue',
+      locale: 'en',
+      template: 'Issue',
+    },
+    {
+      key: 'projects.project_board.item_pull_request',
+      locale: 'en',
+      template: 'Pull request',
     },
     {
       key: 'projects.project_board.unassigned',
@@ -771,12 +791,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.ui.skipped_one',
       locale: 'en',
-      template: '{count} skipped question still needs an answer.',
+      template: '{count} skipped item still needs your input.',
     },
     {
       key: 'projects.ui.skipped_other',
       locale: 'en',
-      template: '{count} skipped questions still need an answer.',
+      template: '{count} skipped items still need your input.',
     },
     {
       key: 'projects.ui.submit_for_approval',

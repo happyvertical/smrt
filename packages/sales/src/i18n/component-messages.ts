@@ -1,4 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import type { PayoutMethod } from '../commissions/types.js';
+import { REFERRAL_STATUSES } from '../referrals/types.js';
 export const M = defineMessages({
   'sales.executed_agreements_list.version_value': 'v{version}',
   'sales.attribution_conflict_queue.no_attribution_exceptions_to_review':
@@ -338,6 +340,15 @@ export const M = defineMessages({
   'sales.status.retired': 'Retired',
   'sales.status.attributed': 'Attributed',
   'sales.status.under_review': 'Under review',
+  'sales.status.executed': 'Executed',
+  'sales.payout_method.bank_transfer': 'Bank transfer',
+  'sales.payout_method.check': 'Check',
+  'sales.payout_method.paypal': 'PayPal',
+  'sales.payout_method.other': 'Other',
+  'sales.attribution_reason.policy_review': 'Policy review',
+  'sales.attribution_reason.tie': 'Attribution tie',
+  'sales.attribution_reason.competing_touches': 'Competing referral touches',
+  'sales.attribution_reason.nomination_unresolved': 'Unresolved nomination',
   'sales.status.issued': 'Issued',
   'sales.status.signed': 'Signed',
   'sales.status.revoked': 'Revoked',
@@ -370,11 +381,50 @@ export function localizeStatus(
   return Object.hasOwn(M, key) ? t(key) : value;
 }
 
+/** Present referral lifecycle states using the owning domain vocabulary. */
+export function localizeReferralStatus(
+  value: string,
+  t: (key: string) => string,
+): string {
+  return REFERRAL_STATUSES.some((status) => status === value)
+    ? localizeStatus(value, t)
+    : value;
+}
+
 /** Framework vocabulary only; custom terms remain verbatim. */
 export function localizeTerm(
   value: string,
   t: (key: string) => string,
 ): string {
   const key = 'sales.terms.' + value;
+  return Object.hasOwn(M, key) ? t(key) : value;
+}
+
+const payoutMethodKeys = {
+  bank_transfer: M['sales.payout_method.bank_transfer'],
+  check: M['sales.payout_method.check'],
+  paypal: M['sales.payout_method.paypal'],
+  credit: M['sales.terms.credit'],
+  other: M['sales.payout_method.other'],
+  stripe_connect: M['sales.terms.stripe_connect'],
+  crypto: M['sales.terms.crypto'],
+} satisfies Record<PayoutMethod, string>;
+
+/** Present declared payout methods while retaining legacy host descriptors. */
+export function localizePayoutMethod(
+  value: string,
+  t: (key: string) => string,
+): string {
+  return Object.hasOwn(payoutMethodKeys, value)
+    ? t(payoutMethodKeys[value as PayoutMethod])
+    : value;
+}
+
+/** Present the documented stock conflict codes, preserving other reason text. */
+export function localizeAttributionReason(
+  value: string,
+  t: (key: string) => string,
+): string {
+  const key = `sales.attribution_reason.${value}`;
   return Object.hasOwn(M, key) ? t(key) : value;
 }

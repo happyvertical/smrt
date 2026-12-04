@@ -91,6 +91,30 @@ describe('package localization catalog', () => {
       );
     }
   });
+  it('retires unused train captions and retains the owning status, plural and interval keys', () => {
+    for (const locale of ['en', 'es']) {
+      const keys = messageCatalog.messages
+        .filter((message) => message.locale === locale)
+        .map(({ key }) => key);
+      for (const active of [
+        'subscriptions.status.ok',
+        'subscriptions.status.none',
+        'subscriptions.picker.features_one',
+        'subscriptions.picker.features_other',
+        'subscriptions.interval.hour',
+      ]) {
+        expect(keys, locale).toContain(active);
+      }
+      for (const retired of [
+        'subscriptions.commercial_overview.ok',
+        'subscriptions.subscription_summary.none',
+        'subscriptions.plan_picker.features',
+      ]) {
+        expect(keys, locale).not.toContain(retired);
+      }
+    }
+  });
+
   it('supplies real Spanish interface copy independently of UI imports', () => {
     const spanish = messageCatalog.messages.filter(
       (message) => message.locale === 'es',

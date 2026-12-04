@@ -2,6 +2,7 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   M as B,
+  localizeAttributionReason,
   localizeStatus,
   localizeTerm,
 } from '../../i18n/component-messages.js';
@@ -134,7 +135,7 @@ function resolve(exception: AttributionExceptionView) {
           </span>
         </div>
 
-        <p class="smrt-attribution-conflict-queue__message" data-smrt-part="message">{exception.conflictReason}</p>
+        <p class="smrt-attribution-conflict-queue__message" data-smrt-part="message">{localizeAttributionReason(exception.conflictReason, t)}</p>
 
         <table class="smrt-attribution-conflict-queue__candidates" data-smrt-part="list">
           <caption class="smrt-attribution-conflict-queue__visually-hidden" data-smrt-part="caption">{t(B["sales.attribution_conflict_queue.competing_candidate_touches"])}</caption>

@@ -84,6 +84,19 @@ function updateSelection(slug: string, checked: boolean): void {
   localSelection = { source: selected, slugs: next };
 }
 
+// Only a search transition should change a group's native disclosure state.
+function syncSearchDisclosure(
+  element: HTMLDetailsElement,
+  matchingQuery: string,
+) {
+  if (matchingQuery) element.open = true;
+  return {
+    update(matchingQuery: string) {
+      element.open = matchingQuery !== '';
+    },
+  };
+}
+
 function normalize(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
@@ -168,14 +181,13 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
     </label>
   </div>
 
-  {#key selected}
   <fieldset {disabled}>
     <legend class="smrt-permission-picker__visually-hidden" data-smrt-part="description">{label}</legend>
     <div class="smrt-permission-picker__groups" data-smrt-part="list">
       {#each groups as group (group.category)}
         {@const groupVisible = group.items.some((permission) => matches(permission, group.label))}
         {@const selectedCount = group.items.filter((permission) => currentSelectedSlugs.has(permission.slug)).length}
-        <details class="smrt-permission-picker__group" data-smrt-part="group" open={normalizedQuery ? groupVisible : undefined} hidden={!groupVisible}>
+        <details class="smrt-permission-picker__group" data-smrt-part="group" use:syncSearchDisclosure={groupVisible ? normalizedQuery : ''} hidden={!groupVisible}>
           <summary id={group.id}>
             <span>{group.label}</span>
             <span class="smrt-permission-picker__count" data-smrt-part="count">{t('ui.permission_picker.selected', {count: selectedCount})}</span>
@@ -200,7 +212,6 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
       {/each}
     </div>
   </fieldset>
-  {/key}
 
   {#if normalizedQuery && visibleCount === 0}
     <p class="smrt-permission-picker__no-results" data-smrt-part="empty" role="status">{t('ui.permission_picker.no_match', {query: query.trim()})}</p>

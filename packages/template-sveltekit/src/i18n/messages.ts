@@ -43,6 +43,12 @@ export const M = defineMessages({
   'template_sveltekit.page.notes': 'Notes',
   'template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it':
     "is not exposed over this app's API, so there are no record screens for it.",
+  'template_sveltekit.cookbook_model_page.model_not_exposed':
+    "{className} is not exposed over this app's API, so there are no record screens for it.",
+  'template_sveltekit.cookbook_model_page.not_in_app':
+    'This page is not in your app.',
+  'template_sveltekit.cookbook_model_page.not_enabled':
+    'This page is not enabled.',
   'template_sveltekit.inference_settings_page.assistant': 'Assistant',
   'template_sveltekit.inference_settings_page.assistant_settings':
     'Assistant · Settings',
