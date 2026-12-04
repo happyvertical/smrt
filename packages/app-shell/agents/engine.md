@@ -238,7 +238,9 @@ scans for it.
 - **PostgreSQL layout.** One schema per app, UNQUALIFIED table names, addressed
   by a transaction-local `search_path`: `scopeDatabase` (`db/postgres.ts`)
   wraps the handle the engine and core receive, so every statement runs after
-  `set_config('search_path', "<schema>", true)` in its transaction, with or
+  `set_config('search_path', '"<schema>", pg_temp', true)` in its transaction
+  (`pg_temp` last, so a session's temporary relation never shadows the app's
+  tables), with or
   without one of its own. Fail closed: `table()` throws, sessions and schema
   sync are absent. A config with no schema, `public`, a system schema or a
   schema the host did not create refuses to open (`EngineError` `refused`); the
@@ -343,7 +345,10 @@ for the one operation on the host thread; a PGlite uses the host's client).
   `StaleFenceError` (`EngineError` code `stale_fence`, HTTP 409, details
   `{ schema, expected, actual }` when raised by the host or a swap or drop; the
   copy that crosses the worker boundary carries the message only) unless it
-  matches. The share lock lasts to
+  matches. That share lock gives every fenced transaction a transaction id,
+  so on a fenced handle every change-feed append is staged and its drains
+  allocate nothing: `_changes` and `_events` frame nothing written through a
+  fenced handle until #5570. The share lock lasts to
   commit and `swapSchemas` locks every table exclusively first, so a
   transaction either finishes before a swap or fails after it: no commit
   straddles one. The new number is written only into the new live schema, so a
