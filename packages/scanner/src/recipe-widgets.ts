@@ -188,6 +188,9 @@ function readOption(
         } else if (choiceValues?.includes(choice.value)) {
           bad(`${where} repeats the value \`${choice.value}\``);
         } else {
+          if (choice.labelKey !== undefined && !nonEmpty(choice.labelKey)) {
+            bad(`${where}.labelKey must be a non-empty string`);
+          }
           choiceValues?.push(choice.value);
         }
       });

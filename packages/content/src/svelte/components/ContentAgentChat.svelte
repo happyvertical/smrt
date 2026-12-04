@@ -1,6 +1,11 @@
 <script lang="ts">
 import { L } from '../i18n.remaining.js';
 import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceMessage,
+  renderContentInterfaceError,
+} from '../interface-text.js';
 
 const { t: uiText } = useUIText();
 
@@ -86,8 +91,7 @@ let messages = $state<ChatMessageData[]>([]);
 let loadingSession = $state(true);
 let loadingMessages = $state(false);
 let sendingMessage = $state(false);
-let error = $state<string | null>(null);
-let threadFailureStatus = $state<number | null>(null);
+let error = $state<string | ContentInterfaceMessage | null>(null);
 
 // New Topic State
 let isCreatingTopic = $state(false);
@@ -144,7 +148,7 @@ $effect(() => {
     messages = [];
     loadingSession = false;
     allowedModelIds = [];
-    error = L['content.content_agent_chat.dynamic_1'];
+    error = contentInterfaceMessage(L['content.content_agent_chat.dynamic_1']);
     return;
   }
 
@@ -275,12 +279,20 @@ async function loadSession() {
     const res = await fetch(
       joinApiUrl(apiBaseUrl, `/contents/${resolvedContentId}/chat`),
     );
-    if (!res.ok) throw new Error(L['content.content_agent_chat.dynamic_4']);
+    if (!res.ok) {
+      error = contentInterfaceMessage(
+        L['content.content_agent_chat.dynamic_4'],
+      );
+      return;
+    }
     const data = await res.json();
 
     if (!data.session) {
       // Chat tables not yet provisioned — show a friendly message
-      error = data.notice || L['content.content_agent_chat.dynamic_5'];
+      error =
+        typeof data.notice === 'string' && data.notice
+          ? data.notice
+          : contentInterfaceMessage(L['content.content_agent_chat.dynamic_5']);
       return;
     }
 
@@ -332,8 +344,10 @@ async function loadThread(threadId: string) {
     );
 
     if (!res.ok) {
-      threadFailureStatus = res.status;
-      throw new Error(L['content.interface.thread_failure']);
+      error = contentInterfaceMessage(L['content.interface.thread_failure'], {
+        status: res.status,
+      });
+      return;
     }
 
     const data = await res.json();
@@ -354,6 +368,7 @@ async function createNewTopic() {
   const title = newTopicTitle.trim() || `Topic ${threads.length + 1}`;
 
   isCreatingTopic = true;
+  error = null;
   try {
     const res = await fetch(
       joinApiUrl(apiBaseUrl, `/contents/${resolvedContentId}/chat`),
@@ -369,7 +384,12 @@ async function createNewTopic() {
       },
     );
 
-    if (!res.ok) throw new Error(L['content.content_agent_chat.dynamic_8']);
+    if (!res.ok) {
+      error = contentInterfaceMessage(
+        L['content.content_agent_chat.dynamic_8'],
+      );
+      return;
+    }
     const data = await res.json();
 
     threads = [data.thread, ...threads];
@@ -385,6 +405,7 @@ async function createNewTopic() {
 async function handleSendMessage(content: string) {
   if (!session || !activeThreadId) return;
 
+  error = null;
   const tempId = `temp-${Date.now()}`;
   const tempMessage = {
     id: tempId,
@@ -446,9 +467,9 @@ async function handleSendMessage(content: string) {
         match = jsonBlockRegex.exec(data.agentMessage.content);
       }
     }
-  } catch (err) {
+  } catch {
     messages = messages.filter((m) => m.id !== tempId);
-    error = L['content.content_agent_chat.dynamic_10'];
+    error = contentInterfaceMessage(L['content.content_agent_chat.dynamic_10']);
   } finally {
     sendingMessage = false;
   }
@@ -460,12 +481,17 @@ async function handleSendMessage(content: string) {
     <div class="smrt-content-agent-chat__loading-state" data-smrt-part="status">{t(M['content.content_agent_chat.loading_ai_assistant'])}</div>
   {:else if error && !session}
     <div class="smrt-content-agent-chat__error-state" data-smrt-part="error">
-      <p>{uiText(error, {status: threadFailureStatus})}</p>
+      <p>{renderContentInterfaceError(error, uiText)}</p>
       {#if canRetrySessionLoad}
         <Button variant="primary" type="button" onclick={loadSession}>{uiText(L["content.content_agent_chat.copy_1"])}</Button>
       {/if}
     </div>
   {:else if session}
+    {#if error}
+      <div class="smrt-content-agent-chat__error-alert" data-smrt-part="error" role="alert">
+        <p>{renderContentInterfaceError(error, uiText)}</p>
+      </div>
+    {/if}
     <div class="smrt-content-agent-chat__model-bar" data-smrt-part="actions">
       <Select class="smrt-select model-select" bind:value={selectedModelId}>
         {#each availableAIModels as model}
@@ -552,6 +578,9 @@ async function handleSendMessage(content: string) {
     height: 100%;
     padding: 2rem;
   }
+  .smrt-content-agent-chat__error-alert {
+    padding: var(--smrt-spacing-2) var(--smrt-spacing-3);
+  }
   .smrt-content-agent-chat__spinner {
     display: inline-block;
     width: 16px;
@@ -622,6 +651,10 @@ async function handleSendMessage(content: string) {
   .smrt-content-agent-chat__loading-state, .smrt-content-agent-chat__error-state {
     text-align: center;
     color: var(--smrt-color-outline);
+  }
+  .smrt-content-agent-chat__error-alert {
+    background: var(--smrt-color-error-container);
+    color: var(--smrt-color-on-error-container);
   }
   .smrt-content-agent-chat__spinner {
     border: 2px solid var(--smrt-color-outline-variant);

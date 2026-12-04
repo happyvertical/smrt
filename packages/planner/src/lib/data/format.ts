@@ -1,3 +1,4 @@
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import type { CatalogField } from '../catalog/types.ts';
 import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { isMoneyField } from './fakes.ts';
@@ -61,6 +62,15 @@ export function formatValue(
       );
     case 'json':
       return JSON.stringify(value);
+    case 'integer':
+    case 'decimal':
+      return locale && !field.enum && typeof value === 'number'
+        ? formatLocalizedNumber(value, {
+            locale,
+            fallback: String(value),
+            options: { maximumSignificantDigits: 21 },
+          })
+        : String(value);
     default:
       return String(value);
   }

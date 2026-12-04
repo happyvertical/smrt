@@ -318,6 +318,7 @@ export function filterFeatureCards(
   cards: readonly FeatureCard[],
   query: string,
   groupId?: string | null,
+  presentStock?: (text: string) => string,
 ): FeatureCard[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   return cards.filter((card) => {
@@ -330,9 +331,20 @@ export function filterFeatureCards(
       card.group.label,
       card.packageId,
       ...card.recipe.synonyms,
-      ...card.gets.flatMap((g) => [g.kindLabel, g.label, g.where ?? '']),
-      ...card.providers.flatMap((p) => [p.kindLabel, ...p.options]),
-      card.demo?.label ?? '',
+      ...card.gets.flatMap((g) => [
+        g.kindLabel,
+        presentStock?.(g.kindLabel),
+        g.label,
+        g.where,
+        g.kind === 'shell-widget' && g.where ? presentStock?.(g.where) : '',
+      ]),
+      ...card.providers.flatMap((p) => [
+        p.kindLabel,
+        presentStock?.(p.kindLabel),
+        ...p.options,
+      ]),
+      card.demo?.label,
+      card.demo ? presentStock?.(card.demo.label) : '',
     ]
       .join(' ')
       .toLowerCase();

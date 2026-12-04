@@ -14,10 +14,10 @@ import RecipeHelp from '../src/lib/components/RecipeHelp.svelte';
 import ChildRecords from '../src/lib/components/ChildRecords.svelte';
 import PackagePage from '../src/lib/components/PackagePage.svelte';
 let {
-  store, source, model, child, video = false, videoPolicy = [],
+  store, source, model, child, video = false, videoPolicy = [], numericParent,
 }: {
   store: I18nStore; source: DataSource; model?: CatalogModel; child?: CatalogModel;
-  video?: boolean; videoPolicy?: FieldPolicyRow[];
+  video?: boolean; videoPolicy?: FieldPolicyRow[]; numericParent?: string;
 } = $props();
 setI18nContext(untrack(()=>store));
 provideDataSource(untrack(()=>source));
@@ -27,6 +27,13 @@ const captions = $derived(
 const videoRecipe = $derived(video ? getRecipe('video.library', store.t) : undefined);
 const videoEntries = $derived(
   videoRecipe ? recipeNav(videoRecipe, store.t, store.hasMessage) : [],
+);
+const listFields = $derived(
+  child
+    ? viewFields(resolveFields(child, undefined)).filter(
+        ({ name }) => name === 'description' || name === 'quantity',
+      )
+    : [],
 );
 </script>
 <Provider>
@@ -41,6 +48,9 @@ const videoEntries = $derived(
         />
       </div>
     {/each}
+  {:else if child && numericParent}
+    <ModelWorkspace model={child} fields={listFields} />
+    <ChildRecords model={child} fields={listFields} fk="invoiceId" parentId={numericParent} title="Lines" noun="line" />
   {:else if model && child && captions}
     <ModelWorkspace {model} fields={[]} />
     <ChildRecords model={child} fields={[]} fk="invoiceId" parentId="caption-parent" title={captions.title} noun={captions.noun} />

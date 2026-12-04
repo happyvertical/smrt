@@ -485,6 +485,72 @@ describe('buildWebToolDescriptors', () => {
     expect(def.objectRef).toBe('@happyvertical/smrt-core:Product');
   });
 
+  it('keeps owned field help for stock models identified by a legacy manifest key', () => {
+    const objectRef = '@happyvertical/smrt-assets:Asset';
+    const description = 'A recognizable name for this file or media item.';
+    const asset = obj({
+      className: 'Asset',
+      collection: 'assets',
+      qualifiedName: objectRef,
+      fields: {
+        name: field({ type: 'text', description }),
+        code: field({
+          type: 'text',
+          description: 'Host-authored help',
+          descriptionKey: null,
+          _meta: { descriptionKey: 'inherited.help' },
+        }),
+        alias: field({
+          type: 'text',
+          description: 'Unknown key fallback',
+          descriptionKey: 'host.unknown.help',
+        }),
+        notes: field({ type: 'text', description: '' }),
+      },
+      writeThroughFields: {
+        alternateName: field({
+          type: 'text',
+          _meta: { description: 'Write-through field help' },
+        }),
+      },
+    });
+    const legacyAsset = {
+      ...asset,
+      qualifiedName: undefined,
+      packageName: undefined,
+    };
+    const cases = [
+      manifest(asset),
+      { ...manifest(legacyAsset), objects: { [objectRef]: legacyAsset } },
+    ];
+    for (const input of cases) {
+      const entry = selectWebCollectionEntries(input)[0];
+      const definition = buildWebCollectionDefinition(entry, input);
+
+      expect(definition.objectRef).toBe(objectRef);
+      expect(definition.fields.name).toMatchObject({
+        description,
+        descriptionKey: 'assets.fields.Asset.name.description',
+      });
+      expect(definition.fields.alternateName).toMatchObject({
+        description: 'Write-through field help',
+        descriptionKey: 'assets.fields.Asset.alternateName.description',
+      });
+      expect(definition.fields.code).toMatchObject({
+        description: 'Host-authored help',
+        descriptionKey: null,
+      });
+      expect(definition.fields.alias).toMatchObject({
+        description: 'Unknown key fallback',
+        descriptionKey: 'host.unknown.help',
+      });
+      expect(definition.fields.notes?.descriptionKey).toBeUndefined();
+    }
+    expect(
+      buildWebFieldDefinitions(legacyAsset).name?.descriptionKey,
+    ).toBeUndefined();
+  });
+
   it('uses the qualified manifest key when legacy objects omit package identity', () => {
     const legacyProduct = obj({
       className: 'Product',

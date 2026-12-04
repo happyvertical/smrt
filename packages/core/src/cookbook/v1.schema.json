@@ -468,7 +468,7 @@
       "type": "object",
       "required": ["id", "type", "span", "options"],
       "properties": {
-        "titleKey": { "type": "string", "minLength": 1 },
+        "titleKey": { "type": "string", "minLength": 1, "pattern": "\\S" },
         "titleVariables": { "type": "object", "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "number" }] } },
         "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
         "type": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
@@ -491,7 +491,7 @@
     "overviewPatch": {
       "type": "object",
       "properties": {
-        "titleKey": { "type": ["string", "null"], "minLength": 1 },
+        "titleKey": { "type": ["string", "null"], "minLength": 1, "pattern": "\\S" },
         "titleVariables": { "anyOf": [{ "type": "object", "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "number" }] } }, { "type": "null" }] },
         "span": { "type": "integer", "minimum": 1, "maximum": 4 },
         "options": {

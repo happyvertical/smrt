@@ -448,9 +448,15 @@ const handlers: { [N in CommandName]?: Handler<N> } = {
     if (JSON.stringify(row) === before || (empty && !existing))
       return done(state);
     const rest = rows.filter((r) => r !== existing);
+    const modelName = humanize(model.name);
+    const summary = `Updated ${modelName} ${input.field}.`;
     return done(
       withDoc(state, { ...state.doc, policies: empty ? rest : [...rest, row] }),
-      `Updated ${humanize(model.name)} ${input.field}.`,
+      summary,
+      presentation('set_policy', summary, {
+        model: modelName,
+        field: input.field,
+      }),
     );
   },
   set_theme(_catalog, state, input) {
@@ -691,15 +697,6 @@ export function execute<N extends CommandName>(
       if (parts.length) outcome.summaryPresentation = { parts };
       break;
     }
-    case 'set_policy':
-      one(name, {
-        model: humanize(
-          findModel(catalog, String(values.model))?.name ??
-            String(values.model),
-        ),
-        field: String(values.field),
-      });
-      break;
     case 'rename_section':
     case 'rename_item':
       one(name === 'rename_item' && !values.label ? 'entry_restored' : name, {

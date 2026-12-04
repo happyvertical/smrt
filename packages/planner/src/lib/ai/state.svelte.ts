@@ -84,9 +84,14 @@ export interface Synth {
   cancel(): void;
 }
 
+interface SpeechPresentation {
+  readonly locale: string;
+  t: PlannerTranslate;
+}
+
 export interface AiStateOptions {
   storage: Storage | null;
-  session: Omit<SessionOptions, 'storage' | 'onReply'>;
+  session: Omit<SessionOptions, 'storage' | 'onReplyPresentation'>;
   voice: Omit<VoiceOptions, 'storage'>;
   /** Defaults to the browser's `speechSynthesis`. */
   synth?: Synth | null;
@@ -138,6 +143,7 @@ export class AiState {
   /** The config is still being fetched: leave the first-run decision to `configure`. */
   private pendingConfig = false;
   private builtAtHydrate = false;
+  private readonly speechPresentations = new Set<SpeechPresentation>();
   private readonly synth: Synth | null;
   private readonly mic: boolean;
 
@@ -146,7 +152,13 @@ export class AiState {
     this.session = new AssistantSession({
       ...options.session,
       storage: options.storage,
-      onReply: (text) => this.speak(text),
+      onReplyPresentation: (text, present) => {
+        if (!this.prefs.readAloud || !this.synth) return;
+        const presentation = [...this.speechPresentations].at(-1);
+        this.speak(
+          presentation ? present(presentation.t, presentation.locale) : text,
+        );
+      },
     });
     this.voice = new VoiceSession({
       ...options.voice,
@@ -412,6 +424,14 @@ export class AiState {
    */
   get handsFreeActive(): boolean {
     return this.prefs.handsFree && this.voice.status === 'ready';
+  }
+
+  /** Use the current presentation context while its native assistant is mounted. */
+  bindSpeechPresentation(presentation: SpeechPresentation): () => void {
+    this.speechPresentations.add(presentation);
+    return () => {
+      this.speechPresentations.delete(presentation);
+    };
   }
 
   /**

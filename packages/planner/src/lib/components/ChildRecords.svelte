@@ -95,14 +95,26 @@ let rows = $state<ModelRecord[]>([]);
 let labels = $state(new Map<string, string>());
 let sort = $state<ListSort | null>(null);
 const sortedRows = $derived(
-  sortListRows(rows, sort, (row, key) => {
-    const column = columns.find((item) => item.name === key);
-    if (!column) return undefined;
-    const value = cellValue(column, row);
-    return column.type === 'foreignKey' || column.type === 'crossPackageRef'
-      ? formatValue(column, value, labels, i18n.locale, i18n.t, i18n.hasMessage)
-      : value;
-  }),
+  sortListRows(
+    rows,
+    sort,
+    (row, key) => {
+      const column = columns.find((item) => item.name === key);
+      if (!column) return undefined;
+      const value = cellValue(column, row);
+      return column.type === 'foreignKey' || column.type === 'crossPackageRef'
+        ? formatValue(
+            column,
+            value,
+            labels,
+            i18n.locale,
+            i18n.t,
+            i18n.hasMessage,
+          )
+        : value;
+    },
+    i18n.locale,
+  ),
 );
 let loaded = $state(false);
 /** `null` closed, `'new'` adding, otherwise the id being edited. */
@@ -214,7 +226,7 @@ async function remove(row: ModelRecord) {
 
 <section class="smrt-child-records__root" data-child-model={model.name} data-smrt-component="ChildRecords">
   <header>
-    <h3>{title} <small>{rows.length}</small></h3>
+    <h3>{title} <small>{new Intl.NumberFormat(i18n.locale).format(rows.length)}</small></h3>
     {#if removeError}
       <p class="smrt-child-records__error" data-smrt-part="error" role="alert" data-remove-error>{i18n.message(removeError)}</p>
     {/if}

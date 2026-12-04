@@ -1,5 +1,15 @@
 /** Exact Spanish stock wording. User and domain data is never translated. */
 export const spanishMessages: Record<string, string> = {
+  'planner.cookbook.hydration.backed_up':
+    'No se pudo leer el recetario guardado ({reason}) y se conservó una copia. Se empieza con un recetario vacío.',
+  'planner.cookbook.hydration.backup_refused':
+    'No se pudo leer el recetario guardado ({reason}). Se empieza con un recetario vacío sin sobrescribirlo. Importa o restablece un recetario para volver a guardar.',
+  'planner.cookbook.hydration.dropped':
+    'Se eliminaron algunas personalizaciones de página guardadas porque no se pudieron usar: {details}',
+  'planner.cookbook.hydration.unavailable_one':
+    '{count} receta de este recetario no está disponible en esta versión: {ids}. Se conserva al guardar o exportar.',
+  'planner.cookbook.hydration.unavailable_many':
+    '{count} recetas de este recetario no están disponibles en esta versión: {ids}. Se conservan al guardar o exportar.',
   'planner.route.blueprint_moved':
     'El plano se trasladó a {tab} del planificador.',
   'planner.route.cookbook_moved':
@@ -18,6 +28,8 @@ export const spanishMessages: Record<string, string> = {
     'No puedo usar esa operación en {source}. ¿Qué debería mostrar el informe en su lugar?',
   'planner.report.build_failed':
     'No pude crear ese informe. ¿Qué debería mostrar?',
+  'planner.settings.tax.default_code': 'Predeterminado {rate}',
+  'planner.settings.tax.component': 'Impuesto {rate}',
   'planner.copy.s_models_declare_saving_writes_field_policies_held_in_m_bd6f74':
     'de sus modelos. Al guardar se escriben las políticas de campos, por ahora en memoria.',
   'planner.copy.https_or_this_computer_36ffa6': '(https o este equipo).',

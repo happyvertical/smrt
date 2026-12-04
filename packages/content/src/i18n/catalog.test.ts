@@ -51,7 +51,7 @@ describe('content package interface inventory', () => {
     const spanish = messageCatalog.messages.filter(
       (entry) => entry.locale === 'es',
     );
-    expect(Object.keys(expectedEnglish)).toHaveLength(1671);
+    expect(Object.keys(expectedEnglish)).toHaveLength(1692);
     expect(Object.keys(expectedSpanish).sort()).toEqual(
       Object.keys(expectedEnglish).sort(),
     );

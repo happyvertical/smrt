@@ -126,6 +126,8 @@ export interface BrowserTransportOptions {
   now?: () => number;
   /** Called with each reply the model produced (not errors), e.g. to read it aloud. */
   onReply?: (text: string) => void;
+  /** Native read-aloud can present the same authored reply as the dock. */
+  onReplyPresentation?: (text: string, present: PlannerPresenter) => void;
   /**
    * The menu sections the assistant may open (`focus` with a `section`):
    * only where the running app navigates to them. Omitted or empty, the
@@ -750,23 +752,27 @@ export function createBrowserAssistantTransport(
     ]
       .filter(Boolean)
       .join(' ');
-    if (content) options.onReply?.(content);
+    const present: PlannerPresenter = (t, locale) =>
+      [
+        describeChange(
+          { added: built.added, removed: [], kept: [] },
+          options.recipes,
+          t,
+          locale,
+        ),
+        built.present?.(t, locale) ?? built.text,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    if (content) {
+      options.onReply?.(content);
+      options.onReplyPresentation?.(content, present);
+    }
     return {
       content,
       refs: built.ref,
       reportDescription: built.reportDescription,
-      present: (t, locale) =>
-        [
-          describeChange(
-            { added: built.added, removed: [], kept: [] },
-            options.recipes,
-            t,
-            locale,
-          ),
-          built.present?.(t, locale) ?? built.text,
-        ]
-          .filter(Boolean)
-          .join(' '),
+      present,
     };
   }
 
@@ -1184,6 +1190,7 @@ export function createBrowserAssistantTransport(
               option: presentReportOption(pick, t),
               reply: built.present?.(t, locale) ?? built.text,
             });
+          reportDescription = built.reportDescription;
           reportRef = built.ref;
         }
       } else if (asked) {
@@ -1258,53 +1265,56 @@ export function createBrowserAssistantTransport(
       const reply = [honestReply(line, summary, !!offer), coaching]
         .filter(Boolean)
         .join(' ');
-      if (reply) options.onReply?.(reply);
+      const present: PlannerPresenter = (t, locale) => {
+        const displayedRan = [
+          describeChange(applied, options.recipes, t, locale),
+          settingsRun?.receipt
+            ? formatPlannerReceipt(settingsRun.receipt, t, locale)
+            : settingsText,
+          themed?.receipt
+            ? formatPlannerReceipt(themed.receipt, t, locale)
+            : (themed?.summary ?? ''),
+          commandRun.present?.(t, locale) ?? commandText,
+          openPresent?.(t, locale) ?? openText,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const displayedSummary = [
+          displayedRan,
+          reportPresent?.(t, locale) ?? reportText,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const displayedLine =
+          (change.replyKey ? t(change.replyKey) : change.reply) ||
+          (offered
+            ? t('planner.copy.set_up_name_aba2e0', { name: offered.name })
+            : '');
+        return [
+          honestReply(displayedLine, displayedSummary, !!offer, t),
+          appliedCoaching(
+            beforeCommands,
+            coachingAfter,
+            commandRun.results,
+            options.recipes,
+            t,
+          ),
+        ]
+          .filter(Boolean)
+          .join(' ');
+      };
+      if (reply) {
+        options.onReply?.(reply);
+        options.onReplyPresentation?.(reply, present);
+      }
       // One ref renders as is; several in one turn (a cookbook offer, a theme
       // Undo, a report preview) ride together.
       const all = [offer, undo, reportRef].filter(Boolean);
-      const refs = all.length > 1 ? all : all[0];
       return {
         content: reply,
-        refs,
+        refs: all.length > 1 ? all : all[0],
         reportDescription,
-        present: (t, locale) => {
-          const displayedRan = [
-            describeChange(applied, options.recipes, t, locale),
-            settingsRun?.receipt
-              ? formatPlannerReceipt(settingsRun.receipt, t, locale)
-              : settingsText,
-            themed?.receipt
-              ? formatPlannerReceipt(themed.receipt, t, locale)
-              : (themed?.summary ?? ''),
-            commandRun.present?.(t, locale) ?? commandText,
-            openPresent?.(t, locale) ?? openText,
-          ]
-            .filter(Boolean)
-            .join(' ');
-          const displayedSummary = [
-            displayedRan,
-            reportPresent?.(t, locale) ?? reportText,
-          ]
-            .filter(Boolean)
-            .join(' ');
-          const displayedLine =
-            (change.replyKey ? t(change.replyKey) : change.reply) ||
-            (offered
-              ? t('planner.copy.set_up_name_aba2e0', { name: offered.name })
-              : '');
-          return [
-            honestReply(displayedLine, displayedSummary, !!offer, t),
-            appliedCoaching(
-              beforeCommands,
-              coachingAfter,
-              commandRun.results,
-              options.recipes,
-              t,
-            ),
-          ]
-            .filter(Boolean)
-            .join(' ');
-        },
+        present,
       };
     } catch (error) {
       if (!active(operation))

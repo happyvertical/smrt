@@ -4,7 +4,6 @@ import {
   setI18nContext,
   useI18n,
 } from '@happyvertical/smrt-ui/i18n';
-import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { captionMessages } from '../i18n/strings.captions.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -16,9 +15,6 @@ const questionI18n = createI18nContext(undefined, parentI18n);
 questionI18n.t = (key, variables) =>
   presentReportTemplate(parentI18n.t, key, variables);
 setI18nContext(questionI18n);
-const recipes = $derived(
-  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
-);
 
 import { AssistantDock } from '@happyvertical/smrt-chat/svelte';
 import {
@@ -78,8 +74,9 @@ const model = $derived(getModel(session.prefs.modelId));
 const dataSource = useDataSource();
 const suggestions = $derived(
   plannerConversationStarters(
-    plannerReportSources(recipeState.ids, recipes),
+    plannerReportSources(recipeState.ids, authoredRecipes),
     i18n.t,
+    i18n.hasMessage,
   ),
 );
 const thinkName = $derived(
@@ -90,7 +87,11 @@ const thinkName = $derived(
         ? shortLabel(model)
         : ''
       : session.mode === 'host'
-        ? i18n.t(M['planner.copy.server_aef7de'])
+        ? i18n.t(
+            aiState.inference.host
+              ? M['planner.copy.server_aef7de']
+              : M['planner.copy.host_model_f664ed'],
+          )
         : session.remoteLabel,
 );
 
@@ -176,7 +177,7 @@ $effect(() => {
     {@const cookbook = offer ? getLibraryCookbook(offer.cookbookId) : undefined}
     {#if offer && cookbook}
       {#if offer.status === 'pending'}
-        {@const menu = previewMenu(cookbook.document)}
+        {@const menu = previewMenu(cookbook.document, i18n)}
         <div class="smrt-browser-assistant__offer" data-smrt-part="status" role="group" aria-label={i18n.t(M["planner.copy.add_the_name_cookbook_17b671"], { name: cookbook.name })}>
           <div class="smrt-browser-assistant__offer-text" data-smrt-part="description">
             <strong>{i18n.t(captionMessages["planner.captions.cookbook_title"], { name: cookbook.name })}</strong>

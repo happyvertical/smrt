@@ -2191,6 +2191,76 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Contents could not be loaded',
     },
     {
+      key: 'content.content_list.filter_operator_at_least',
+      locale: 'en',
+      template: 'Is at least {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_at_most',
+      locale: 'en',
+      template: 'Is at most {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_contains',
+      locale: 'en',
+      template: 'Contains {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_ends_with',
+      locale: 'en',
+      template: 'Ends with {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_equals',
+      locale: 'en',
+      template: 'Equals {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_greater_than',
+      locale: 'en',
+      template: 'Is greater than {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_in',
+      locale: 'en',
+      template: 'Is one of {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_is_not_null',
+      locale: 'en',
+      template: 'Is not null',
+    },
+    {
+      key: 'content.content_list.filter_operator_is_null',
+      locale: 'en',
+      template: 'Is null',
+    },
+    {
+      key: 'content.content_list.filter_operator_less_than',
+      locale: 'en',
+      template: 'Is less than {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_contains',
+      locale: 'en',
+      template: 'Does not contain {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_equals',
+      locale: 'en',
+      template: 'Does not equal {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_in',
+      locale: 'en',
+      template: 'Is none of {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_starts_with',
+      locale: 'en',
+      template: 'Starts with {value}',
+    },
+    {
       key: 'content.content_list.filter_status',
       locale: 'en',
       template: 'Filter by status',
@@ -2562,6 +2632,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.content_list.type_documents',
       locale: 'en',
       template: 'Documents',
+    },
+    {
+      key: 'content.content_list.type_generic',
+      locale: 'en',
+      template: 'Content',
     },
     {
       key: 'content.content_list.type_mirrors',
@@ -3865,6 +3940,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Save this content to issue corrections.',
     },
     {
+      key: 'content.corrections_tool.type_copy',
+      locale: 'en',
+      template: 'Copy',
+    },
+    {
+      key: 'content.corrections_tool.type_fact',
+      locale: 'en',
+      template: 'Fact',
+    },
+    {
       key: 'content.corrections_tool.what_was_wrong',
       locale: 'en',
       template: 'What was wrong?',
@@ -5159,6 +5244,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.governance_panel.review_profile',
       locale: 'en',
       template: 'Review profile',
+    },
+    {
+      key: 'content.governance_panel.review_run',
+      locale: 'en',
+      template: 'Run {action}',
+    },
+    {
+      key: 'content.governance_panel.review_running',
+      locale: 'en',
+      template: 'Running {action}…',
     },
     {
       key: 'content.governance_panel.save_to_audit_claims',
@@ -7446,9 +7541,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Other Extracted Facts',
     },
     {
+      key: 'content.transparency_report.preview_snapshot',
+      locale: 'en',
+      template: 'Preview',
+    },
+    {
       key: 'content.transparency_report.references',
       locale: 'en',
       template: 'references',
+    },
+    {
+      key: 'content.transparency_report.snapshot_heading',
+      locale: 'en',
+      template: 'Snapshot ({kind})',
     },
     {
       key: 'content.transparency_report.source_material',

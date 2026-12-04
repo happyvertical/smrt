@@ -1,5 +1,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import type { InvoiceRecordScreenData } from '../../invoice-record-screen.js';
+import type { InvoiceRecordScreenProps } from '../../svelte/index.js';
 import type { MoneyEditorProps } from '../../svelte/invoices/money-editor.js';
 import { messageCatalog } from '../catalog.js';
 import Harness from './BusinessReviewHarness.svelte';
@@ -207,5 +209,137 @@ it.each([
   } finally {
     await unmount(app);
     document.body.innerHTML = '';
+  }
+});
+
+it.each([
+  false,
+  true,
+])('localizes related credit rows in place with action authorization %s', async (canCreateCreditNote) => {
+  const known = [
+    ['draft', 'Draft', 'Borrador'],
+    ['sent', 'Sent', 'Enviado'],
+    ['viewed', 'Viewed', 'Visto'],
+    ['partial', 'Partial', 'Parcial'],
+    ['paid', 'Paid', 'Pagado'],
+    ['overdue', 'Overdue', 'Vencido'],
+    ['cancelled', 'Cancelled', 'Cancelado'],
+    ['written_off', 'Written off', 'Dado de baja'],
+  ] as const;
+  const opaque = [
+    'Sent',
+    ' sent',
+    'commerce.fields.Invoice.status.values.sent.label',
+    'provider-approved',
+    'constructor',
+  ];
+  const statuses = [...known.map(([status]) => status), ...opaque];
+  const issueDate = '2026-12-04T00:15:00.000Z';
+  const invalidDate = '2026-02-30T00:15:00.000Z';
+  const data: InvoiceRecordScreenData = {
+    invoiceId: 'invoice-credit-proof',
+    kind: 'invoice',
+    status: 'sent' as InvoiceRecordScreenData['status'],
+    currency: 'CAD',
+    storedTotals: {
+      subtotal: 10_000,
+      discount: 0,
+      tax: 500,
+      total: 10_500,
+      lineAmountType: 'exclusive',
+      roundingScope: 'document',
+      showNetSubtotal: true,
+      taxes: [],
+    },
+    creditNotes: statuses.map((status, index) => ({
+      id: `credit-id-${index}`,
+      invoiceNumber: `CN-ORIGINAL-${index}`,
+      status,
+      issueDate: index === statuses.length - 1 ? invalidDate : issueDate,
+      totalMinor: 12_345 + index,
+    })),
+  };
+  const original = structuredClone(data);
+  const onCreateCreditNote = vi.fn();
+  const invoiceRecord: InvoiceRecordScreenProps = {
+    data,
+    screen: {
+      definition: {
+        className: 'Invoice',
+        objectRef: '@happyvertical/smrt-commerce:Invoice',
+        fields: { invoiceNumber: { type: 'text' } },
+      },
+      record: { id: data.invoiceId, invoiceNumber: 'INV-ORIGINAL' },
+      mode: 'view',
+      canCustomize: false,
+    },
+    canCreateCreditNote,
+    onCreateCreditNote,
+  };
+  const target = document.createElement('div');
+  document.body.append(target);
+  const app = mount(Harness, { target, props: { invoiceRecord } });
+  try {
+    flushSync();
+    const rows = () => [
+      ...target.querySelectorAll('.smrt-invoice-record-screen__credits li'),
+    ];
+    const originalRows = rows();
+    expect(originalRows).toHaveLength(statuses.length);
+    const localized = (locale: 'en' | 'es', captionIndex: 1 | 2) => {
+      const expectedDay = new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }).format(new Date(issueDate));
+      const currentRows = rows();
+      expect(
+        currentRows.map((row) => row.querySelector('span')?.textContent),
+      ).toEqual([...known.map((row) => row[captionIndex]), ...opaque]);
+      for (const [index, row] of currentRows.entries()) {
+        expect(row).toBe(originalRows[index]);
+        expect(row.querySelector('strong')?.textContent).toBe(
+          original.creditNotes[index]?.invoiceNumber,
+        );
+        const time = row.querySelector('time');
+        expect(time?.getAttribute('datetime')).toBe(
+          original.creditNotes[index]?.issueDate,
+        );
+        expect(time?.textContent).toBe(
+          index === statuses.length - 1 ? '2026-02-30' : expectedDay,
+        );
+      }
+      expect(data).toEqual(original);
+    };
+    const actionButton = (caption: string) =>
+      [...target.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === caption,
+      );
+
+    localized('en', 1);
+    const actionMenu = target.querySelector<HTMLButtonElement>(
+      '[data-smrt-component="RecordHeader"] button[aria-haspopup="dialog"]',
+    );
+    expect(Boolean(actionMenu)).toBe(canCreateCreditNote);
+    actionMenu?.click();
+    await tick();
+    expect(Boolean(actionButton('Create credit note'))).toBe(
+      canCreateCreditNote,
+    );
+    target.querySelector<HTMLButtonElement>('[data-switch]')?.click();
+    await tick();
+    localized('es', 2);
+    expect(Boolean(actionButton('Crear nota de crédito'))).toBe(
+      canCreateCreditNote,
+    );
+    actionButton('Crear nota de crédito')?.click();
+    expect(onCreateCreditNote).toHaveBeenCalledTimes(
+      canCreateCreditNote ? 1 : 0,
+    );
+    target.querySelector<HTMLButtonElement>('[data-switch]')?.click();
+    await tick();
+    localized('en', 1);
+  } finally {
+    await unmount(app);
+    target.remove();
   }
 });

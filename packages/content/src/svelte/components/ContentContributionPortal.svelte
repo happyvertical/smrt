@@ -47,6 +47,13 @@ const selectedContribution = $derived(
     null,
 );
 
+function contributionTimestamp(value: string | undefined): string {
+  if (!value) return uiText(L['content.interface.not_available']);
+  return Number.isNaN(new Date(value).getTime())
+    ? value
+    : localeStore.date(value);
+}
+
 function canWithdraw(contribution: ContentContributionData) {
   return !['promoted', 'rejected', 'withdrawn'].includes(
     contribution.status || '',
@@ -100,15 +107,15 @@ function canWithdraw(contribution: ContentContributionData) {
           <dl>
             <div>
               <dt>{uiText(L["content.content_contribution_portal.copy_1"])}</dt>
-              <dd>{selectedContribution.contributionTypeKey || 'n/a'}</dd>
+              <dd>{selectedContribution.contributionTypeKey || uiText(L['content.interface.not_available'])}</dd>
             </div>
             <div>
               <dt>{uiText(L["content.content_contribution_portal.copy_2"])}</dt>
-              <dd>{selectedContribution.revisionCount || 0}</dd>
+              <dd>{localeStore.number(selectedContribution.revisionCount || 0)}</dd>
             </div>
             <div>
               <dt>{uiText(L["content.content_contribution_portal.copy_3"])}</dt>
-              <dd>{selectedContribution.updatedAt || selectedContribution.createdAt || 'n/a'}</dd>
+              <dd>{contributionTimestamp(selectedContribution.updatedAt || selectedContribution.createdAt)}</dd>
             </div>
           </dl>
 

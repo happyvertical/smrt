@@ -9,6 +9,7 @@ import {
   getModelByQualifiedName,
 } from '../src/lib/catalog/index.ts';
 import { cookbookStore } from '../src/lib/cookbook/store.svelte.ts';
+import { defaultTaxCode } from '../src/lib/data/money.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
 import { buildFeatureCards } from '../src/lib/features/catalogue.ts';
 import { messageCatalog } from '../src/lib/i18n/catalog.ts';
@@ -117,12 +118,12 @@ it('uses whole cookbook offer phrases while preserving the actual name and pendi
   const name = getLibraryCookbook('bakery')?.name;
   if (!name) throw new Error('Actual cookbook missing');
   const before = JSON.stringify(cookbookStore.snapshot()),
-    store = createI18nContext(snapshot('en')),
+    store = createI18nContext(resolvePlannerSnapshot('en')),
     target = container();
   const app = mount(Fixture, { target, props: { store, mode: 'assistant' } });
   try {
     for (const locale of ['en', 'es', 'en']) {
-      store.snapshot = snapshot(locale);
+      store.snapshot = resolvePlannerSnapshot(locale);
       await settle();
       const offer = target.querySelector('.smrt-browser-assistant__offer');
       expect(offer).not.toBeNull();
@@ -139,6 +140,11 @@ it('uses whole cookbook offer phrases while preserving the actual name and pendi
           ? `Añadir el recetario ${name}`
           : `Add the ${name} cookbook`,
       );
+      const menu = offer?.querySelector('.smrt-browser-assistant__offer-menu');
+      expect(menu?.textContent).toContain(
+        locale === 'es' ? 'Contabilidad' : 'Accounting',
+      );
+      expect(menu?.textContent).toContain('Cafe orders');
       expect(target.textContent).toContain('Mi café {name}');
     }
     expect(JSON.stringify(cookbookStore.snapshot())).toBe(before);
@@ -506,4 +512,279 @@ it('uses the existing singular and plural field templates for zero, one and many
   expect(
     [0, 1, 2].map((count) => plannerCount(count, 'fields', 'es', spanish.t)),
   ).toEqual(['0 campos', '1 campo', '2 campos']);
+});
+
+it('uses distinct current ready-dock captions for injected and configured host chat', async () => {
+  const before = JSON.parse(JSON.stringify(aiState.inference));
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  const target = container();
+  const model = {
+    message: async () => {
+      throw new Error('Unexpected inference call');
+    },
+  };
+  const app = mount(Fixture, { target, props: { store, mode: 'assistant' } });
+  const caption = () =>
+    target.querySelector('.smrt-browser-assistant__model-name')?.textContent;
+  try {
+    for (const [prepare, en, es] of [
+      [
+        () => aiState.useChat(model, 'Host model'),
+        'Host model',
+        'Modelo del anfitrión',
+      ],
+      [
+        () =>
+          aiState.configure({
+            config: { mode: 'host', host: { endpoint: '/never-called' } },
+          }),
+        'Server',
+        'Servidor',
+      ],
+      [
+        () => {
+          aiState.configure({ config: { mode: 'byo' } });
+          aiState.session.useRemote(model, 'Server {literal}');
+        },
+        'Server {literal}',
+        'Server {literal}',
+      ],
+    ] as const) {
+      prepare();
+      for (const [locale, expected] of [
+        ['en', en],
+        ['es', es],
+        ['en', en],
+      ]) {
+        store.snapshot = resolvePlannerSnapshot(locale);
+        await settle();
+        expect(aiState.session.status).toBe('ready');
+        expect(caption()).toBe(expected);
+      }
+    }
+  } finally {
+    await unmount(app);
+    target.remove();
+    aiState.configure({ config: before });
+  }
+});
+
+it.each([
+  [0, 'Out-of-scope', 'Fuera de ámbito'],
+  [0.0825, 'Default 8.25%', 'Predeterminado 8,25 %'],
+  [0.08123456, 'Default 8.123456%', 'Predeterminado 8,123456 %'],
+] as const)('projects the generated tax caption at rate %s without altering canonical amounts', async (taxRate, en, es) => {
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  const canonical = JSON.stringify(defaultTaxCode(taxRate));
+  const target = container();
+  const app = mount(Fixture, {
+    target,
+    props: { store, mode: 'tax', taxRate },
+  });
+  try {
+    for (const [locale, expected] of [
+      ['en', en],
+      ['es', es],
+      ['en', en],
+    ]) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      const defaults = target.querySelector(
+        '.smrt-app-settings__tax-codes > p',
+      );
+      expect(defaults?.querySelector('strong')?.textContent).toBe(expected);
+      if (taxRate) {
+        const percent = new Intl.NumberFormat(locale, {
+          style: 'percent',
+          maximumFractionDigits: 6,
+        }).format(taxRate);
+        expect(defaults?.textContent).toContain(
+          (locale === 'es' ? 'Impuesto ' : 'Tax ') + percent,
+        );
+      } else {
+        expect(defaults?.textContent).toContain(expected);
+      }
+      expect(
+        target.querySelector('[data-tax-code="ca-gst"]')?.textContent,
+      ).toContain('Canada GST 5%');
+      expect(JSON.stringify(defaultTaxCode(taxRate))).toBe(canonical);
+    }
+  } finally {
+    await unmount(app);
+    target.remove();
+  }
+});
+
+it('formats both real AI setup progress values only at their display boundary', async () => {
+  const store = createI18nContext(resolvePlannerSnapshot('fr-FR'));
+  const target = container();
+  const session = aiState.session,
+    voice = aiState.voice;
+  const inference = JSON.parse(JSON.stringify(aiState.inference));
+  const before = {
+    status: session.status,
+    progress: session.progress,
+    voiceStatus: voice.status,
+    voiceProgress: voice.progress,
+    preparing: voice.preparing,
+  };
+  aiState.configure({ config: { mode: 'browser' } });
+  session.status = 'loading';
+  session.progress = { progress: 0.505, text: 'Raw download hint {literal}' };
+  voice.status = 'downloading';
+  voice.progress = 0.806;
+  voice.preparing = false;
+  const app = mount(Fixture, { target, props: { store, mode: 'downloads' } });
+  try {
+    for (const locale of ['fr-FR', 'ar-EG']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      const progress = [...target.querySelectorAll('progress')];
+      expect(progress.map((node) => [node.value, node.max])).toEqual([
+        [51, 100],
+        [81, 100],
+      ]);
+      expect(progress.map((node) => node.textContent?.trim())).toEqual(
+        [0.51, 0.81].map((value) =>
+          new Intl.NumberFormat(locale, { style: 'percent' }).format(value),
+        ),
+      );
+      expect(target.textContent).toContain('Raw download hint {literal}');
+    }
+  } finally {
+    await unmount(app);
+    target.remove();
+    aiState.configure({ config: inference });
+    session.status = before.status;
+    session.progress = before.progress;
+    voice.status = before.voiceStatus;
+    voice.progress = before.voiceProgress;
+    voice.preparing = before.preparing;
+  }
+});
+
+it('formats actual child rows and all four generated tool counts with locale digits', async () => {
+  const model = getModel('commerce', 'Invoice');
+  const child = getModel('commerce', 'InvoiceLineItem');
+  if (!model || !child) throw new Error('Stock invoice models missing');
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  const source = createMemoryDataSource({ empty: [model.id, child.id] });
+  const row = await source.create(child, {
+    invoiceId: 'r101-parent',
+    quantity: 1,
+    unitPrice: 100,
+  });
+  const canonical = JSON.stringify(await source.list(child));
+  const authored = [
+    model.rest.length,
+    model.mcp.length,
+    model.cli.length,
+    model.methods.filter((method) => method.aiCallable).length,
+  ];
+  const target = container();
+  const app = mount(Fixture, {
+    target,
+    props: { store, mode: 'counted-tools', source, model, child },
+  });
+  try {
+    await settle();
+    const tools = target.querySelector('[data-smrt-component="ConnectTools"]');
+    const disclosure = tools?.querySelector<HTMLButtonElement>(
+      'button[aria-expanded="false"]',
+    );
+    disclosure?.click();
+    for (const locale of ['en', 'ar-EG', 'en']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      const fmt = new Intl.NumberFormat(locale);
+      expect(
+        target.querySelector('[data-smrt-component="ChildRecords"] h3 small')
+          ?.textContent,
+      ).toBe(fmt.format(1));
+      expect(
+        [...(tools?.querySelectorAll('article h4 span') ?? [])].map(
+          (node) => node.textContent,
+        ),
+      ).toEqual(authored.map((count) => fmt.format(count)));
+      expect((await source.list(child))[0]?.id).toBe(row.id);
+      expect(JSON.stringify(await source.list(child))).toBe(canonical);
+    }
+  } finally {
+    await unmount(app);
+    target.remove();
+  }
+});
+
+it('projects already keyed speech advice while keeping the selected Moonshine ID', async () => {
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  const voice = aiState.voice;
+  const prior = { model: voice.model, status: voice.status };
+  const target = container();
+  voice.model = 'moonshine-tiny';
+  voice.status = 'offer';
+  const app = mount(Fixture, {
+    target,
+    props: { store, mode: 'speech-advice' },
+  });
+  try {
+    for (const [locale, note] of [
+      ['en', 'Fastest, less accurate'],
+      ['es', 'El más rápido, menos preciso'],
+    ]) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      expect(target.textContent).toContain(note);
+      expect(target.querySelector('select')?.value).toBe('moonshine-tiny');
+      expect(voice.model).toBe('moonshine-tiny');
+    }
+  } finally {
+    await unmount(app);
+    target.remove();
+    voice.model = prior.model;
+    voice.status = prior.status;
+  }
+});
+
+it('finds a stock feature by its displayed Spanish badge and retains canonical search terms', async () => {
+  const id = 'commerce.invoicing';
+  const store = createI18nContext(resolvePlannerSnapshot('es'));
+  const target = container();
+  const app = mount(Fixture, { target, props: { store, mode: 'features' } });
+  const selected = JSON.stringify(cookbookStore.snapshot());
+  const card = () =>
+    target.querySelector(`[id="feature-${id}-summary"]`)?.closest('li');
+
+  try {
+    await settle();
+    const shownBadge = [
+      ...(card()?.querySelectorAll('[data-smrt-part="badge"]') ?? []),
+    ].find((badge) => badge.textContent?.trim() === 'Lista y formulario');
+    expect(shownBadge?.textContent?.trim()).toBe('Lista y formulario');
+    const input = target.querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    );
+    if (!input) throw new Error('Missing stock feature search');
+    const query = async (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
+    await query(shownBadge!.textContent!.trim());
+    expect(card()).toBeTruthy();
+    await query('missing-search-r107-control');
+    expect(card()).toBeUndefined();
+    await query(id);
+    expect(card()).toBeTruthy();
+    await query('List and form');
+    expect(card()).toBeTruthy();
+    store.snapshot = resolvePlannerSnapshot('en');
+    await settle();
+    expect(card()).toBeTruthy();
+    await query('Lista y formulario');
+    expect(card()).toBeUndefined();
+    expect(JSON.stringify(cookbookStore.snapshot())).toBe(selected);
+  } finally {
+    await unmount(app);
+    target.remove();
+  }
 });

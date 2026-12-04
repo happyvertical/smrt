@@ -12,6 +12,7 @@ onMount(() => {
   if (preferred) standaloneSnapshot = resolvePlannerSnapshot(preferred);
   standaloneI18n.snapshot = standaloneSnapshot;
   document.documentElement.lang = standaloneSnapshot.locale;
+  return aiState.bindSpeechPresentation(i18n);
 });
 
 import { presentModelLabel } from '#lib/i18n/models.js';
@@ -21,6 +22,9 @@ import { M } from '#lib/i18n/strings.js';
 import { usePlannerI18n } from '#lib/i18n/use-planner-i18n.js';
 
 const i18n = usePlannerI18n();
+const unavailableCookbookNotice = $derived(
+  cookbookStore.presentUnavailableNotice(i18n.t, i18n.locale),
+);
 const recipes = $derived(
   authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
 );
@@ -364,7 +368,7 @@ afterNavigate((navigation) => {
     if (liveBinding) {
       cookbookStore.hostManaged = true;
       cookbookStore.loaded = true;
-    } else cookbookStore.hydrate(location.search);
+    } else cookbookStore.hydrate(location.search, undefined, i18n.t);
     // The AI state reads its saved choices and decides whether this is a first
     // visit (nothing set up, nothing built, "no AI" not chosen).
     // Where the model runs comes from `planner.config.json` next to the app;
@@ -565,9 +569,9 @@ function flushOnHide() {
   {#if cookbookStore.loadNotice}
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">{cookbookStore.loadNotice}</p>
   {/if}
-  {#if cookbookStore.unavailableNotice}
+  {#if unavailableCookbookNotice}
     <p class="smrt-planner-layout__notice" role="status" data-smrt-part="status">
-      {cookbookStore.unavailableNotice}
+      {unavailableCookbookNotice}
       <button type="button" onclick={() => cookbookStore.removeUnavailable()}>
         {i18n.t(M["planner.copy.remove_them_c4152f"])}
       </button>

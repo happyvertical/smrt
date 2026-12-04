@@ -131,20 +131,25 @@ const kindLabel = (row: ModelRecord): string =>
     : i18n.t(M['planner.copy.simple_3fee95']));
 
 const sortedRows = $derived(
-  sortListRows(rows, sort, (row, key) => {
-    switch (key) {
-      case 'name':
-        return row.name;
-      case 'kind':
-        return kindLabel(row);
-      case 'price':
-        return row.price;
-      case 'stock':
-        return stock.get(row.id);
-      default:
-        return undefined;
-    }
-  }),
+  sortListRows(
+    rows,
+    sort,
+    (row, key) => {
+      switch (key) {
+        case 'name':
+          return row.name;
+        case 'kind':
+          return kindLabel(row);
+        case 'price':
+          return row.price;
+        case 'stock':
+          return stock.get(row.id);
+        default:
+          return undefined;
+      }
+    },
+    i18n.locale,
+  ),
 );
 
 function open(form: ActiveForm, id?: string) {

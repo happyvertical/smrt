@@ -11,6 +11,69 @@ const engine = () =>
   createCookbookEngine({ catalog: { recipes: [], models: [] } });
 
 describe('receipt presentation provenance', () => {
+  it('presents the resolved model of a cookbook-owned list policy', () => {
+    const model = '@acme/app:ServiceOrder';
+    const customLabel = 'Rush {hours}';
+    const e = createCookbookEngine({
+      catalog: { recipes: [], models: [] },
+      cookbook: {
+        version: 1,
+        recipes: [],
+        features: [model],
+        policies: [],
+        models: {
+          version: 1,
+          packageName: '@acme/app',
+          fields: {},
+          lists: {
+            ServiceOrder: {
+              label: 'Orders in Progress',
+              icon: 'layers',
+              displayField: 'name',
+              fields: { name: { type: 'text' } },
+            },
+          },
+        },
+      },
+    });
+    const command = {
+      name: 'set_policy',
+      input: { model, field: 'name', label: customLabel },
+    };
+    const result = e.run(command);
+    if (!result.ok) throw new Error(result.error.message);
+
+    expect(result.receipt.summary).toBe('Updated Service Order name.');
+    expect(result.receipt.summaryPresentation?.parts).toEqual([
+      {
+        key: 'cookbook.receipts.set_policy',
+        fallback: result.receipt.summary,
+        variables: { model: 'Service Order', field: 'name' },
+      },
+    ]);
+    expect(
+      formatCommandReceipt(
+        result.receipt,
+        (_key, vars) => `Champ ${vars?.field} de ${vars?.model}.`,
+      ),
+    ).toBe('Champ name de Service Order.');
+    expect(e.cookbook().models?.lists.ServiceOrder.label).toBe(
+      'Orders in Progress',
+    );
+    expect(e.cookbook().policies).toEqual([
+      {
+        objectRef: model,
+        fieldName: 'name',
+        scopeType: 'app',
+        label: customLabel,
+      },
+    ]);
+    const noChange = e.run(command);
+    if (!noChange.ok) throw new Error(noChange.error.message);
+    expect(noChange.receipt.changed).toBe(false);
+    expect(noChange.receipt.summaryPresentation).toBeUndefined();
+  });
+
   it('preserves canonical user values, retry and storage while rerendering locales', () => {
     const e = engine();
     const result = e.run({

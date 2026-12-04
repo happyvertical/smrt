@@ -4,6 +4,7 @@ import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
 const i18n = usePlannerI18n();
+const numberFormat = $derived(new Intl.NumberFormat(i18n.locale));
 // Executable examples and syntax remain unchanged in every language.
 const syntax = { apiPath: '/api' };
 
@@ -31,7 +32,7 @@ const exposed = $derived(models.filter((m) => m.exposed));
       <h3>{presentModelLabel(model, i18n)}</h3>
       <div class="smrt-connect-tools__grid" data-smrt-part="grid">
         <div>
-          <h4>{i18n.t(M["planner.copy.rest_routes_66054d"])} <span>{model.rest.length}</span></h4>
+          <h4>{i18n.t(M["planner.copy.rest_routes_66054d"])} <span>{numberFormat.format(model.rest.length)}</span></h4>
           <ul>
             {#each model.rest as route (route.method + route.path)}
               <li><code><b>{route.method}</b> {syntax.apiPath}{route.path}</code></li>
@@ -41,7 +42,7 @@ const exposed = $derived(models.filter((m) => m.exposed));
           </ul>
         </div>
         <div>
-          <h4>{i18n.t(M["planner.copy.mcp_tools_1a32c9"])} <span>{model.mcp.length}</span></h4>
+          <h4>{i18n.t(M["planner.copy.mcp_tools_1a32c9"])} <span>{numberFormat.format(model.mcp.length)}</span></h4>
           <ul>
             {#each model.mcp as tool (tool.name)}
               <li><code>{tool.name}</code></li>
@@ -51,7 +52,7 @@ const exposed = $derived(models.filter((m) => m.exposed));
           </ul>
         </div>
         <div>
-          <h4>{i18n.t(M["planner.copy.cli_commands_a13cc6"])} <span>{model.cli.length}</span></h4>
+          <h4>{i18n.t(M["planner.copy.cli_commands_a13cc6"])} <span>{numberFormat.format(model.cli.length)}</span></h4>
           <ul>
             {#each model.cli as command (command.name)}
               <li><code>{command.name}</code></li>
@@ -62,7 +63,7 @@ const exposed = $derived(models.filter((m) => m.exposed));
         </div>
         <div>
           <h4>
-            {i18n.t(M["planner.copy.methods_869662"])} <span>{model.methods.filter((m) => m.aiCallable).length}</span>
+            {i18n.t(M["planner.copy.methods_869662"])} <span>{numberFormat.format(model.methods.filter((m) => m.aiCallable).length)}</span>
             {i18n.t(M["planner.copy.ai_callable_eae039"])}
           </h4>
           <ul>

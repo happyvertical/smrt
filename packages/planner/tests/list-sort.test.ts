@@ -63,3 +63,23 @@ describe('generated list sorting', () => {
     expect(sortListRows(rows, null, (row) => row.amount)).toEqual(rows);
   });
 });
+
+it('sorts ñ as a distinct Spanish letter while preserving ties and empty-last', () => {
+  const rows = [
+    { id: 'a', label: 'ñandú' },
+    { id: 'b', label: 'nube' },
+    { id: 'c', label: 'NUBE' },
+    { id: 'empty', label: '' },
+  ];
+  const ids = (locale: string, direction: 'ascending' | 'descending') =>
+    sortListRows(
+      rows,
+      { key: 'label', direction },
+      (row) => row.label,
+      locale,
+    ).map((row) => row.id);
+  expect(ids('en', 'ascending')).toEqual(['a', 'b', 'c', 'empty']);
+  expect(ids('es', 'ascending')).toEqual(['b', 'c', 'a', 'empty']);
+  expect(ids('es', 'descending')).toEqual(['a', 'b', 'c', 'empty']);
+  expect(rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'empty']);
+});

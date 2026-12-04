@@ -44,7 +44,7 @@ let query = $state('');
 let groupId = $state<string | null>(null);
 let notice = $state<PlannerDisplayMessage>('');
 
-const results = $derived(filterFeatureCards(all, query, groupId));
+const results = $derived(filterFeatureCards(all, query, groupId, i18n.stock));
 const sections = $derived(cardsByGroup(results));
 
 const label = (id: string) => recipesById.get(id)?.label ?? id;

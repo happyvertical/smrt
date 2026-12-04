@@ -366,3 +366,96 @@ it('binds the stock Invoice record route to its keyed and absent-key child headi
     target.remove();
   }
 });
+
+it('localizes ordinary cells and text sorting in both stock line item lists', async () => {
+  const invoice = getModelByQualifiedName(
+    '@happyvertical/smrt-commerce:Invoice',
+  )!.model;
+  const line = getModelByQualifiedName(
+    '@happyvertical/smrt-commerce:InvoiceLineItem',
+  )!.model;
+  const source = createMemoryDataSource({ empty: [invoice.id, line.id] });
+  const parent = await source.create(invoice, { invoiceNumber: 'INV-R107' });
+  for (const [description, quantity] of [
+    ['ñandú', 1.5],
+    ['nube', 10],
+    ['nube', 2],
+    ['', 3.123456789012345],
+  ] as const) {
+    await source.create(line, { invoiceId: parent.id, description, quantity });
+  }
+  const canonical = JSON.stringify(await source.list(line));
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  const target = document.createElement('div');
+  document.body.append(target);
+  const app = mount(Fixture, {
+    target,
+    props: { store, source, child: line, numericParent: parent.id },
+  });
+  const lists = () => [...target.querySelectorAll<HTMLTableElement>('table')];
+  const rows = (table: HTMLTableElement) =>
+    [...table.querySelectorAll('tbody tr')].map((row) =>
+      [...row.querySelectorAll('td')]
+        .slice(0, 2)
+        .map((cell) => cell.textContent?.trim()),
+    );
+  const sort = (table: HTMLTableElement, column: number) =>
+    table.querySelectorAll<HTMLButtonElement>('thead th button')[column];
+
+  try {
+    await vi.waitFor(() => {
+      expect(lists()).toHaveLength(2);
+      for (const table of lists()) expect(rows(table)).toHaveLength(4);
+    });
+    for (const table of lists()) sort(table, 0)?.click();
+    await tick();
+    for (const table of lists()) {
+      expect(rows(table)).toEqual([
+        ['ñandú', '1.5'],
+        ['nube', '10'],
+        ['nube', '2'],
+        ['', '3.123456789012345'],
+      ]);
+    }
+    store.snapshot = resolvePlannerSnapshot('es');
+    await tick();
+    for (const table of lists()) {
+      expect(rows(table)).toEqual([
+        ['nube', '10'],
+        ['nube', '2'],
+        ['ñandú', '1,5'],
+        ['', '3,123456789012345'],
+      ]);
+      expect(sort(table, 0)?.closest('th')?.getAttribute('aria-sort')).toBe(
+        'ascending',
+      );
+      sort(table, 0)?.click();
+    }
+    await tick();
+    for (const table of lists()) {
+      expect(rows(table).map(([description]) => description)).toEqual([
+        'ñandú',
+        'nube',
+        'nube',
+        '',
+      ]);
+      sort(table, 1)?.click();
+    }
+    await tick();
+    for (const table of lists()) {
+      expect(rows(table).map((entry) => entry[1])).toEqual([
+        '1,5',
+        '2',
+        '3,123456789012345',
+        '10',
+      ]);
+    }
+    store.snapshot = resolvePlannerSnapshot('en');
+    await tick();
+    for (const table of lists()) expect(rows(table)[0][1]).toBe('1.5');
+    expect(JSON.stringify(await source.list(line))).toBe(canonical);
+  } finally {
+    await unmount(app);
+    target.remove();
+  }
+});

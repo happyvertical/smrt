@@ -82,7 +82,7 @@ function cycle(delta: number) {
       onclick={() => onSelect?.(normalizedIndex)}
     >
       <img src={activeImage.src} alt={activeImage.alt || uiText(L["content.interface.body_image"])} />
-      <span>{normalizedIndex + 1} / {localeStore.number(images.length)}</span>
+      <span>{localeStore.number(normalizedIndex + 1)} / {localeStore.number(images.length)}</span>
     </Button>
 
     {#if hasMultiple}

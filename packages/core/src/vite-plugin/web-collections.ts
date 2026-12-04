@@ -1254,7 +1254,7 @@ export function buildWebCollectionDefinition(
       ? { listFields: entry.obj.decoratorConfig.display.list }
       : {}),
     actions: entry.actions,
-    fields: buildWebFieldDefinitions(entry.obj),
+    fields: buildWebFieldDefinitionsWithHelpOwner(entry.obj, objectRef),
     relationships: buildWebRelationships(entry.obj, manifest),
   };
 }
@@ -1267,6 +1267,13 @@ export function buildWebCollectionDefinition(
  */
 export function buildWebFieldDefinitions(
   obj: SmartObjectDefinition,
+): Record<string, WebFieldDefinition> {
+  return buildWebFieldDefinitionsWithHelpOwner(obj, obj.qualifiedName);
+}
+
+function buildWebFieldDefinitionsWithHelpOwner(
+  obj: SmartObjectDefinition,
+  helpOwner: string | undefined,
 ): Record<string, WebFieldDefinition> {
   const fields: Record<string, WebFieldDefinition> = {};
   for (const [name, field] of Object.entries(obj.writeThroughFields ?? {})) {
@@ -1281,7 +1288,7 @@ export function buildWebFieldDefinitions(
       )?.[0],
       required: false,
       description: readFieldDescription(field),
-      ...readFieldPresentationKeys(field, obj.qualifiedName, name),
+      ...readFieldPresentationKeys(field, obj.qualifiedName, name, helpOwner),
       ui: sanitizeFieldUIHints(field._meta?.ui),
     };
   }
@@ -1308,7 +1315,12 @@ export function buildWebFieldDefinitions(
       ...(field._meta?.nullable === true ? { nullable: true } : {}),
       ...(field.default !== undefined ? { default: field.default } : {}),
       ...(description !== undefined ? { description } : {}),
-      ...readFieldPresentationKeys(field, obj.qualifiedName, fieldName),
+      ...readFieldPresentationKeys(
+        field,
+        obj.qualifiedName,
+        fieldName,
+        helpOwner,
+      ),
       ...(ui ? { ui } : {}),
     };
   }
@@ -1321,8 +1333,9 @@ export function buildWebFieldDefinitions(
 /** Preserve explicit metadata; create only guarded qualified schema-default hints. */
 function readFieldPresentationKeys(
   field: FieldDefinition,
-  objectRef?: string,
-  name?: string,
+  objectRef: string | undefined,
+  name: string,
+  helpOwner: string | undefined,
 ): Pick<
   WebFieldDefinition,
   'descriptionKey' | 'labelKey' | 'label' | 'enumLabelKeys' | 'enumLabels'
@@ -1361,10 +1374,10 @@ function readFieldPresentationKeys(
   if (
     helpHint === undefined &&
     readFieldDescription(field) &&
-    objectRef &&
+    helpOwner &&
     name
   ) {
-    const key = fieldDescriptionMessageKey(objectRef, name);
+    const key = fieldDescriptionMessageKey(helpOwner, name);
     if (key) result.descriptionKey = key;
   }
   const values = readFieldEnum(field);

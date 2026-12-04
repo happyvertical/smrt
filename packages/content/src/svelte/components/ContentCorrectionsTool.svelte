@@ -1,4 +1,5 @@
 <script lang="ts">
+import { correctionTypeCaption } from '../governance-presentation.js';
 import { useI18n as useUIText } from '../i18n-context.js';
 import { contentTokenText } from '../interface-text.js';
 
@@ -253,7 +254,7 @@ async function issueCorrection() {
         {#each corrections as correction (correction.id ?? `${correction.correctionType}-${correction.createdAt}`)}
           <div class="smrt-content-corrections-tool__card" data-smrt-part="item">
             <div class="smrt-content-corrections-tool__card-header" data-smrt-part="header">
-              <strong>{correction.correctionType}</strong>
+              <strong>{correctionTypeCaption(correction.correctionType, uiText)}</strong>
               <span class={`smrt-content-corrections-tool__pill smrt-content-corrections-tool__pill--${correction.status}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
             </div>
             <p>{correction.summary}</p>

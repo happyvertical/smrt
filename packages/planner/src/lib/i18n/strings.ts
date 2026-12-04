@@ -1,5 +1,15 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 export const M = defineMessages({
+  'planner.cookbook.hydration.backed_up':
+    'The saved cookbook could not be read ({reason}) and was kept aside; starting empty.',
+  'planner.cookbook.hydration.backup_refused':
+    'The saved cookbook could not be read ({reason}). Starting empty without overwriting it; import or reset to save again.',
+  'planner.cookbook.hydration.dropped':
+    'Some saved page customisations could not be used and were removed: {details}',
+  'planner.cookbook.hydration.unavailable_one':
+    "{count} recipe in this cookbook isn't available in this version: {ids}. They are kept when you save or export.",
+  'planner.cookbook.hydration.unavailable_many':
+    "{count} recipes in this cookbook aren't available in this version: {ids}. They are kept when you save or export.",
   'planner.route.blueprint_moved':
     'The Blueprint moved to {tab} in the Planner.',
   'planner.route.cookbook_moved': 'Find the Cookbook on {tab} in the Planner.',
@@ -16,6 +26,8 @@ export const M = defineMessages({
     'I cannot use that operation on {source}. What should the report show instead?',
   'planner.report.build_failed':
     'I could not build that report. What should it show?',
+  'planner.settings.tax.default_code': 'Default {rate}',
+  'planner.settings.tax.component': 'Tax {rate}',
   'planner.copy.s_models_declare_saving_writes_field_policies_held_in_m_bd6f74':
     "'s models declare. Saving\n        writes field policies, held in memory for now.",
   'planner.copy.https_or_this_computer_36ffa6': '(https, or this computer).',

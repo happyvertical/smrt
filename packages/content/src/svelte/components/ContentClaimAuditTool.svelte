@@ -272,6 +272,7 @@ async function recheckFactClaims(claimIds: string[]) {
                     <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
                     <input
                       type="checkbox"
+                      aria-label={claim.fact.textRefined || claim.claimQuote || claim.id}
                       checked={isClaimSelected(claim)}
                       disabled={!getClaimId(claim)}
                       onchange={() => toggleClaimSelection(claim)}

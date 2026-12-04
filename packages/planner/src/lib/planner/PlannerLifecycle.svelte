@@ -68,6 +68,9 @@ $effect.pre(() => {
 
 onMount(() => {
   let mounted = true;
+  const stopSpeechPresentation = nativeAssistant
+    ? aiState.bindSpeechPresentation(i18n)
+    : undefined;
   queueMicrotask(() => {
     if (mounted) analytics('planner_opened');
   });
@@ -153,6 +156,7 @@ onMount(() => {
   return () => {
     mounted = false;
     stopAnalytics();
+    stopSpeechPresentation?.();
     guide?.dismiss();
     stopGuideReset?.();
     plannerRuntime.onReplaced = previous;

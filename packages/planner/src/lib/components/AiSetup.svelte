@@ -37,6 +37,7 @@ import {
   type SpeechModelId,
   speechModelChoice,
 } from '../assistant/voice.svelte.ts';
+import { formatPercent } from '../data/format.ts';
 
 interface AiSetupProps {
   /** Which cards to show; all three by default. */
@@ -82,6 +83,10 @@ const suggestRoomy = $derived(
 );
 const thinkPercent = $derived(Math.round(session.progress.progress * 100));
 const hearPercent = $derived(Math.round(voice.progress * 100));
+const thinkPercentText = $derived(
+  formatPercent(thinkPercent / 100, i18n.locale),
+);
+const hearPercentText = $derived(formatPercent(hearPercent / 100, i18n.locale));
 const hearMegabytes = $derived(Math.round(voice.size / 1_000_000));
 const speechChoice = $derived(speechModelChoice(voice.model));
 // Hands-free needs the downloaded model; say so instead of a dead switch.
@@ -265,9 +270,9 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
         {:else if session.status === 'loading'}
           <div role="status" aria-live="polite">
             <progress max="100" value={thinkPercent} aria-label={i18n.t(M["planner.copy.model_download_progress_273d2f"])}
-              >{thinkPercent}%</progress
+              >{thinkPercentText}</progress
             >
-            <p class="smrt-ai-setup__meta" data-smrt-part="meta">{thinkPercent}%. {session.progress.messageKey ? i18n.t(session.progress.messageKey) : session.progress.text}</p>
+            <p class="smrt-ai-setup__meta" data-smrt-part="meta">{thinkPercentText}. {session.progress.messageKey ? i18n.t(session.progress.messageKey) : session.progress.text}</p>
           </div>
           <div class="smrt-ai-setup__actions" data-smrt-part="actions">
             <Button variant="secondary" onclick={() => session.cancel()}>{i18n.t(M["planner.copy.cancel_19766e"])}</Button>
@@ -310,10 +315,10 @@ const handsFreeAvailable = $derived(voice.status === 'ready');
             <p class="smrt-ai-setup__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.getting_ready_03e04a"])}</p>
           {:else}
             <progress max="100" value={hearPercent} aria-label={i18n.t(M["planner.copy.speech_model_download_65e575"])}
-              >{hearPercent}%</progress
+              >{hearPercentText}</progress
             >
             <p class="smrt-ai-setup__meta" data-smrt-part="meta">
-              {voice.cached ? i18n.t(M["planner.copy.turning_on_fbd70a"]) : i18n.t(M["planner.copy.downloading_37b345"])} {hearPercent}%
+              {voice.cached ? i18n.t(M["planner.copy.turning_on_fbd70a"]) : i18n.t(M["planner.copy.downloading_37b345"])} {hearPercentText}
             </p>
           {/if}
         </div>

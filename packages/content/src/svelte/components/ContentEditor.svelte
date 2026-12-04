@@ -2,8 +2,10 @@
 import { useI18n as useUIText } from '../i18n-context.js';
 import {
   type ContentInterfaceMessage,
+  contentInterfaceError,
   contentInterfaceMessage,
   contentTokenText,
+  renderContentInterfaceError,
   renderContentInterfaceMessage,
 } from '../interface-text.js';
 
@@ -278,6 +280,22 @@ $effect(() => {
   untrack(() => publishAssistantRegistration(registration));
 });
 
+const assistantFieldLabels: Record<string, string> = {
+  title: M['content.content_fields.title'],
+  description: M['content.content_fields.description'],
+  body: M['content.content_fields.body'],
+  type: M['content.content_fields.type'],
+  status: M['content.content_fields.status'],
+  state: M['content.content_fields.state'],
+  publish_date: M['content.content_editor.publish_date'],
+};
+
+function assistantFieldLabel(field: string): string {
+  return Object.hasOwn(assistantFieldLabels, field)
+    ? t(assistantFieldLabels[field])
+    : field;
+}
+
 /** Called by ContentAgentChat when AI wants to update form fields */
 function applyFieldUpdates(fields: Record<string, string>) {
   const safeFields = sanitizeContentEditorAssistantFieldUpdates(
@@ -428,7 +446,7 @@ function toggleReferenceClaims(
 let newReferenceId = $state('');
 let selectedEvidenceIds = $state<string[]>([]);
 let evidenceBusy = $state<string | null>(null);
-let evidenceError = $state<string | null>(null);
+let evidenceError = $state<string | ContentInterfaceMessage | null>(null);
 let evidenceNotice = $state<string | ContentInterfaceMessage | null>(null);
 // Surfaces reference-drop / image-attach failures that were previously
 // swallowed by empty catch blocks (#1387 #6), reusing the smrt-content-editor__evidence-message
@@ -565,13 +583,21 @@ function getEvidenceStatusIcon(status: FactEvidenceStatus | null | undefined) {
   }
 }
 
+class UnsavedFactAuditError extends Error {}
+
+function factAuditError(error: unknown, fallbackKey: string) {
+  return error instanceof UnsavedFactAuditError
+    ? contentInterfaceMessage(L['content.content_editor.dynamic_2'])
+    : contentInterfaceError(error, fallbackKey);
+}
+
 async function runFactAuditAction(
   path: string,
   method: 'POST' | 'PUT',
   body: Record<string, unknown>,
 ): Promise<FactAuditStateData> {
   if (!contentId || contentId === 'new') {
-    throw new Error(L['content.content_editor.dynamic_2']);
+    throw new UnsavedFactAuditError();
   }
 
   const response = await fetch(
@@ -616,9 +642,10 @@ async function updateEvidenceStatus(
     );
     onFactAuditChange?.(nextAudit);
   } catch (error) {
-    evidenceError =
-      (error instanceof Error ? error.message : '') ||
-      L['content.content_editor.dynamic_3'];
+    evidenceError = factAuditError(
+      error,
+      L['content.content_editor.dynamic_3'],
+    );
   } finally {
     evidenceBusy = null;
   }
@@ -646,9 +673,10 @@ async function repairReferenceEvidence(reference: ContentEditorReference) {
     evidenceNotice = L['content.content_editor.dynamic_4'];
     onFactAuditChange?.(nextAudit);
   } catch (error) {
-    evidenceError =
-      (error instanceof Error ? error.message : '') ||
-      L['content.content_editor.dynamic_5'];
+    evidenceError = factAuditError(
+      error,
+      L['content.content_editor.dynamic_5'],
+    );
   } finally {
     evidenceBusy = null;
   }
@@ -675,9 +703,10 @@ async function repairSelectedReferenceEvidence() {
     );
     onFactAuditChange?.(nextAudit);
   } catch (error) {
-    evidenceError =
-      (error instanceof Error ? error.message : '') ||
-      L['content.content_editor.dynamic_6'];
+    evidenceError = factAuditError(
+      error,
+      L['content.content_editor.dynamic_6'],
+    );
   } finally {
     evidenceBusy = null;
   }
@@ -1129,7 +1158,7 @@ function removeAsset(id: string) {
                   ? M['content.content_editor.field_plural']
                   : M['content.content_editor.field_singular'],
               ),
-              fields: lastAppliedFields.join(', '),
+              fields: lastAppliedFields.map(assistantFieldLabel).join(', '),
             })}
           </span>
           <Button variant="ghost" size="sm" type="button" class="undo-banner__btn" onclick={undoLastApply}>
@@ -1327,7 +1356,7 @@ function removeAsset(id: string) {
                {#if auditReferences.length > 0}
                  <div class="smrt-content-editor__reference-detail-list" data-smrt-part="list">
                    {#if evidenceError}
-                     <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--error" data-smrt-part="message">{uiText(evidenceError)}</p>
+                     <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--error" data-smrt-part="message">{renderContentInterfaceError(evidenceError, uiText)}</p>
                    {/if}
                    {#if evidenceNotice}
                      <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--notice" data-smrt-part="message">{renderContentInterfaceMessage(evidenceNotice, uiText)}</p>
@@ -1343,7 +1372,7 @@ function removeAsset(id: string) {
                      })}</span>
                      <Select bind:value={bulkEvidenceStatus} disabled={selectedEvidenceCount === 0 || Boolean(evidenceBusy)}>
                        {#each evidenceStatuses as status}
-                         <option value={status}>{status}</option>
+                         <option value={status}>{contentTokenText(status, uiText)}</option>
                        {/each}
                      </Select>
                      <Button
@@ -1446,7 +1475,7 @@ function removeAsset(id: string) {
                                    {#if claim.confidence !== null && claim.confidence !== undefined}
                                      <div>
                                        <dt>{uiText(L["content.content_editor.copy_23"])}</dt>
-                                       <dd>{Math.round(claim.confidence * 100)}%</dd>
+                                       <dd>{localeStore.number(claim.confidence, { style: 'percent', maximumFractionDigits: 0 })}</dd>
                                      </div>
                                    {/if}
                                  </dl>
@@ -1468,7 +1497,7 @@ function removeAsset(id: string) {
                                        disabled={evidenceIds.length === 0 || Boolean(evidenceBusy)}
                                        onclick={() => void updateEvidenceStatus(evidenceIds, status)}
                                      >
-                                       {status}
+                                       {contentTokenText(status, uiText)}
                                      </Button>
                                    {/each}
                                  </div>

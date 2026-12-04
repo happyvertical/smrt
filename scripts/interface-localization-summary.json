@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 19228,
-  "spanish": 19228,
+  "english": 19256,
+  "spanish": 19256,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -98,8 +98,8 @@
     },
     "content": {
       "kind": "interface",
-      "english": 1671,
-      "spanish": 1671
+      "english": 1692,
+      "spanish": 1692
     },
     "core": {
       "kind": "interface",
@@ -223,8 +223,8 @@
     },
     "planner": {
       "kind": "interface",
-      "english": 897,
-      "spanish": 897
+      "english": 904,
+      "spanish": 904
     },
     "playbooks": {
       "kind": "interface",

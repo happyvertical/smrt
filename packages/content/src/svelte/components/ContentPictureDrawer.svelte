@@ -33,7 +33,7 @@ import {
 } from '../content-editor-media.js';
 import { M } from '../i18n.editor.js';
 
-const { t } = useI18n();
+const { t, number } = useI18n();
 
 export interface Props {
   /** The library's pictures (loaded by the host). */
@@ -347,7 +347,7 @@ function handleFiles(event: Event & { currentTarget: HTMLInputElement }) {
             {/if}
             {#if isSelected}
               <span class="smrt-content-picture-drawer__picture-check" data-smrt-part="badge" aria-hidden="true">
-                {selectedIds.indexOf(picture.id) + 1}
+                {number(selectedIds.indexOf(picture.id) + 1)}
               </span>
             {/if}
           </button>

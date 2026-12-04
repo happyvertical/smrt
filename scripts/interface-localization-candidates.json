@@ -16176,6 +16176,13 @@
       "owner": "content"
     },
     {
+      "path": "packages/content/src/svelte/governance-presentation.ts",
+      "owner": "content",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/content/src/svelte/components/ContentGovernancePanel.svelte",
       "package": "content",
       "sourceTags": [

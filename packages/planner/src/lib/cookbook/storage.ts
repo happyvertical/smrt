@@ -1,3 +1,4 @@
+import type { PlannerTranslate } from '../i18n/translate.js';
 import type { Cookbook } from './types.ts';
 import { parseCookbookText } from './validate.ts';
 
@@ -48,7 +49,10 @@ export function browserStorage(): Storage | null {
 }
 
 /** Read the saved cookbook. Never throws. */
-export function loadCookbook(storage: Storage | null): LoadOutcome {
+export function loadCookbook(
+  storage: Storage | null,
+  translate?: PlannerTranslate,
+): LoadOutcome {
   if (!storage) return { status: 'unavailable' };
   let raw: string | null;
   try {
@@ -69,7 +73,10 @@ export function loadCookbook(storage: Storage | null): LoadOutcome {
   // A saved cookbook from an older build may name recipes this one no longer
   // has: they are kept in the document (and noticed by the store), and a
   // theme preset this build lacks is dropped rather than discarding the rest.
-  const parsed = parseCookbookText(source, { dropUnknownRecipes: true });
+  const parsed = parseCookbookText(source, {
+    dropUnknownRecipes: true,
+    translate,
+  });
   if (parsed.ok) {
     // Write the migrated document under the new key now; the old key stays as
     // a backup until the next successful save. If this write fails the old

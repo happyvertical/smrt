@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  transparencyRelationshipCaption,
+  transparencySnapshotCaption,
+} from '../governance-presentation.js';
 import { useI18n as useUIText } from '../i18n-context.js';
 
 const localeStore = useUIText();
@@ -159,7 +163,7 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
     <div class="smrt-content-transparency-tool__card" data-smrt-part="item">
       <div class="smrt-content-transparency-tool__header" data-smrt-part="header">
         <strong>{t(M['content.transparency_tool.current_preview'])}</strong>
-        <span class="smrt-content-transparency-tool__pill smrt-content-transparency-tool__pill--neutral" data-smrt-part="badge">{transparencyPreview.snapshotKind}</span>
+        <span class="smrt-content-transparency-tool__pill smrt-content-transparency-tool__pill--neutral" data-smrt-part="badge">{transparencySnapshotCaption(transparencyPreview.snapshotKind, uiText)}</span>
       </div>
       <span>
         {#if transparencyPreview.generation.publicPrompt}
@@ -184,7 +188,7 @@ async function loadTransparency(contentIdToLoad = savedContentId) {
               <div class="smrt-content-transparency-tool__item" data-smrt-part="item">
                 <strong>{fact.textRefined || fact.textRaw || fact.id}</strong>
                 <span>
-                  {fact.relationship || 'linked'}
+                  {transparencyRelationshipCaption(fact.relationship, uiText)}
                   {#if fact.sources && fact.sources.length > 0}
                     · {localeStore.number(fact.sources.length)} {uiText(L["content.content_transparency_tool.copy_2"])}
                   {/if}

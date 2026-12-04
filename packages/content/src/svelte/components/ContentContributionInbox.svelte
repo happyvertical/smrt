@@ -188,11 +188,11 @@ $effect(() => {
           <dl>
             <div>
               <dt>{uiText(L["content.content_contribution_inbox.copy_1"])}</dt>
-              <dd>{selectedContribution.contributionTypeKey || 'n/a'}</dd>
+              <dd>{selectedContribution.contributionTypeKey || uiText(L['content.interface.not_available'])}</dd>
             </div>
             <div>
               <dt>{uiText(L["content.content_contribution_inbox.copy_2"])}</dt>
-              <dd>{selectedContribution.revisionCount || 0}</dd>
+              <dd>{localeStore.number(selectedContribution.revisionCount || 0)}</dd>
             </div>
             <div>
               <dt>{t(M['content.contribution_inbox.promoted_content'])}</dt>

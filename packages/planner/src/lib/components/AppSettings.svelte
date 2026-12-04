@@ -12,6 +12,8 @@ import {
   Select,
   Switch,
 } from '@happyvertical/smrt-ui/forms';
+import { getModel } from '../catalog/index.ts';
+import { enumLabel } from '../data/format.ts';
 import {
   defaultTaxCode,
   EXAMPLE_TAX_CODES,
@@ -49,11 +51,38 @@ const others = $derived(
     (code) => code.id !== fallback.id,
   ),
 );
+const taxKindField = getModel('commerce', 'TaxCode')?.fields.find(
+  (field) => field.name === 'kind',
+);
+const kindLabel = (code: SampleTaxCode) =>
+  enumLabel(code.kind, taxKindField, i18n.t, i18n.hasMessage);
+const generatedTaxPercent = $derived(
+  fallback.components[0]
+    ? new Intl.NumberFormat(i18n.locale, {
+        style: 'percent',
+        maximumFractionDigits: 6,
+      }).format(Number(fallback.components[0].percent) / 100)
+    : undefined,
+);
+const fallbackName = $derived(
+  generatedTaxPercent === undefined
+    ? kindLabel(fallback)
+    : i18n.t(M['planner.settings.tax.default_code'], {
+        rate: generatedTaxPercent,
+      }),
+);
 const rates = (code: SampleTaxCode) =>
   code.components.map((part) => part.name).join(' + ') ||
   i18n.t(M['planner.copy.no_tax_reported_as_value1_376b6c'], {
-    value1: code.kind.replace(/-/g, ' '),
+    value1: kindLabel(code),
   });
+const fallbackRates = $derived(
+  generatedTaxPercent === undefined
+    ? rates(fallback)
+    : i18n.t(M['planner.settings.tax.component'], {
+        rate: generatedTaxPercent,
+      }),
+);
 </script>
 
 <div class="smrt-app-settings__root" data-smrt-component="AppSettings">
@@ -127,12 +156,12 @@ const rates = (code: SampleTaxCode) =>
 <section class="smrt-app-settings__tax-codes" aria-labelledby="{idPrefix}-tax-codes" data-smrt-component="AppSettings">
   <h3 id="{idPrefix}-tax-codes">{i18n.t(M["planner.copy.tax_codes_4794ed"])}</h3>
   <p class="smrt-app-settings__meta" data-smrt-part="meta">
-    {i18n.t(M["planner.copy.new_documents_use_48ade2"])} <strong>{fallback.name}</strong> ({rates(fallback)}{i18n.t(M["planner.copy.from_the_default_tax_rate_a_line_can_choose_another_cod_ac2c73"])}
+    {i18n.t(M["planner.copy.new_documents_use_48ade2"])} <strong>{fallbackName}</strong> ({fallbackRates}{i18n.t(M["planner.copy.from_the_default_tax_rate_a_line_can_choose_another_cod_ac2c73"])}
   </p>
   <ul>
     {#each others as code (code.id)}
       <li data-tax-code={code.code}>
-        <span class="smrt-app-settings__name" data-smrt-part="title">{code.name}</span>
+        <span class="smrt-app-settings__name" data-smrt-part="title">{code.components.length ? code.name : kindLabel(code)}</span>
         <span class="smrt-app-settings__rates" data-smrt-part="description">{rates(code)}</span>
       </li>
     {/each}

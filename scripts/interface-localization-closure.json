@@ -32590,7 +32590,7 @@
       "path": "packages/commerce/src/svelte/components/InvoiceRecordScreen.svelte",
       "owner": "business",
       "classification": "translated",
-      "rationale": "Current InvoiceRecordScreen.svelte renders authored UI copy through reactive i18n keys (or delegates to already-keyed children), including default props, accessibility, empty/loading/actions and known states. Caller labels, names, amounts and unknown domain values are retained. Static owning-key references reviewed: commerce.invoice_record.credit_notes, commerce.invoice_actions.create_credit_note.",
+      "rationale": "The invoice screen projects the current stock credit-note status caption. Existing raw keys, record data, unknown provider states and totals retain their contracts.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -32612,12 +32612,23 @@
               "artifact": "/tmp/smrt-5813-business/catalog-tests.log"
             }
           ]
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "1c4c1195567f6b8b55b9df0c74df8e6e636ff7ec83d6efc81e3be453cda30a14",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round100-commerce-credit-note/receipt.md",
+              "sha256": "11213e4a37bb1baf38de144224462ab0a3bf2f3a95cc67a2ce3f3045c6720d64"
+            },
+            "verified": "The invoice screen projects the current stock credit-note status caption. Existing raw keys, record data, unknown provider states and totals retain their contracts."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "e2cbd9385be8bf3ffe9631770e38293b00e3dfcdd5e706365d53188593a0fb50"
+      "currentSourceSha256": "1c4c1195567f6b8b55b9df0c74df8e6e636ff7ec83d6efc81e3be453cda30a14"
     },
     {
       "path": "packages/commerce/src/svelte/components/InvoiceReview.svelte",
@@ -34884,7 +34895,7 @@
       "path": "packages/content/src/content-governance.ts",
       "owner": "content",
       "classification": "host-data",
-      "rationale": "Resolves/seeds tenant governance policies, requirements and AI instruction text, and normalizes persisted review findings. Default policy labels, prompts, finding titles and summaries are stored governance/review data and intentionally remain canonical; presentation requirements/status/readiness are translated at the component/evaluator boundary.",
+      "rationale": "Owns canonical governance defaults and accepts authored profile labels. The saved evaluation may produce unmarked English stock Safety Review and Facts Review labels. Startup and tenant overrides may supply identical labels. Stored identities and the existing policy fallback remain canonical.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -34910,6 +34921,17 @@
               "excerpt": "export interface ContentReviewProfileEvaluationItem {"
             }
           ]
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "116c5001c846ccc361a9185edb22ec383efbb0bdac9c05b803cb2ac52eb3363a",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round94-content-provenance/FINAL.md",
+              "sha256": "4f940d3db75c387fb6cc1aa0a9c94e9ac444f7590a494526d3267f4a81aab599"
+            },
+            "verified": "Owns canonical governance defaults and accepts authored profile labels. The saved evaluation may produce unmarked English stock Safety Review and Facts Review labels. Startup and tenant overrides may supply identical labels. Stored identities and the existing policy fallback remain canonical."
+          }
         }
       ],
       "sourceTags": [
@@ -35246,7 +35268,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "426648fdd644901408688f6702b3ebd5c21df797a845158a88b3f5a8aa73fef6"
+      "currentSourceSha256": "d812514f003adfa863a7c5818329d3c4b8ed0b0b4488c26c8c4b101811019059"
     },
     {
       "path": "packages/content/src/i18n/catalog.ts",
@@ -35540,7 +35562,7 @@
       "path": "packages/content/src/i18n/spanish.ts",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Authored exact Spanish templates for every shipped owning English key, including legacy keys, metadata, field identity, dynamic messages and plurals. Named placeholders are checked for exact parity; technical identifiers remain literal where appropriate. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Authored exact Spanish templates for every shipped owning English key, including legacy keys, metadata, field identity, dynamic messages and plurals. Named placeholders are checked for exact parity; technical identifiers remain literal where appropriate.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -35562,7 +35584,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "334526de06d679d1fb8b993aa2de5d7a59ac8615c47aefa67dc1567e11b968fd"
+      "currentSourceSha256": "0fc2f941b5085d8774ba14bbc519c608d0e66ead916cff0925e1667d32fac4d5"
     },
     {
       "path": "packages/content/src/lib/server/smrt-register.ts",
@@ -35683,7 +35705,7 @@
       "path": "packages/content/src/publish-readiness.ts",
       "owner": "content",
       "classification": "translated",
-      "rationale": "All generated readiness titles, messages and requirement-detail variants accept a request-local translator. Custom requirement labels/status data remain variables; no enforcement, level or disableSave decision depends on translation. Unit/DOM tests cover blocking/advisory/missing-profile branches and mounted switching. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Translates the owned advisory title, detail frame and known readiness statuses. Saved evaluation interpolates the effective label literally, including unmarked English stock review names and matching authored overrides. An empty label retains the existing policy fallback.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -35717,6 +35739,17 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "fd50b5011454d1aff83b4704ef6939682593af13f506f05fdbc5506d510a8994"
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "eccb92de0248798967707046cabb962bf041ff7b4d541cfd3de2700c0c12bbb2",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round94-content-provenance/FINAL.md",
+              "sha256": "4f940d3db75c387fb6cc1aa0a9c94e9ac444f7590a494526d3267f4a81aab599"
+            },
+            "verified": "Translates the owned advisory title, detail frame and known readiness statuses. Saved evaluation interpolates the effective label literally, including unmarked English stock review names and matching authored overrides. An empty label retains the existing policy fallback."
+          }
         }
       ],
       "sourceTags": [
@@ -36213,8 +36246,8 @@
     {
       "path": "packages/content/src/routes/governance/+page.svelte",
       "owner": "content",
-      "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
+      "classification": "no-copy",
+      "rationale": "The route delegates to the owning governance component. The mounted route supplies and resolves its own heading and help; this wrapper renders no authored copy.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -36228,6 +36261,17 @@
               "excerpt": "<script lang=\"ts\">"
             }
           ]
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "991933fe4eff240f10f391c1f701d8c2795862e6610697d07f1820aa4a6e887b",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round96-97-content-causality/PHASE11-VERIFY.md",
+              "sha256": "d6355ea54a2d6617d6abd3540397fd13becaf7ab62179eddbe935ab8e21784c6"
+            },
+            "verified": "The route delegates to the owning governance component. The mounted route supplies and resolves its own heading and help; this wrapper renders no authored copy."
+          }
         }
       ],
       "sourceTags": [
@@ -36448,7 +36492,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "5248c68f0feb06ffc00855cbff4fe9dad88ce08c1953bd7dd58f4f9dcb8531d9"
+      "currentSourceSha256": "f6532e0393b3cbb3fa83a36db9b36bdd5581b162c8c0856d7bf88a80428bf9e0"
     },
     {
       "path": "packages/content/src/svelte/components/ContentBodyEditor.svelte",
@@ -36558,7 +36602,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "9a163836f806dd870126600de9d5eedbfd499ed363432ff8b0e451065eb01f76"
+      "currentSourceSha256": "56c16ba322d4e41c15a9dee354118512f7c9b1cb51b5484f9cf7400b5f23b5f7"
     },
     {
       "path": "packages/content/src/svelte/components/ContentContributionForm.svelte",
@@ -36620,13 +36664,13 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "678dc6014748bde5a7c80747623e0abe9ed2b52672625dd231e71e7846dcf773"
+      "currentSourceSha256": "524d2aa8f4727edce0dd20fa10d56adf286cf94602c5c39f1dac45a3289b544f"
     },
     {
       "path": "packages/content/src/svelte/components/ContentContributionPortal.svelte",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -36657,7 +36701,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "e9813660528380fec8a6863917e99995c174c7a449a015cd3e6dd45324cbba02"
+      "currentSourceSha256": "0e811c398b7fa5e0d94b9fec6a1b8584404c432006677655ff6b8839bdb64deb"
     },
     {
       "path": "packages/content/src/svelte/components/ContentContributionTypeManager.svelte",
@@ -36729,7 +36773,7 @@
       "path": "packages/content/src/svelte/components/ContentCorrectionsTool.svelte",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -36760,13 +36804,13 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ecdb555ec7d23a2a601ce31b95ffc2c1a271f44694b73da2c0495057374898e1"
+      "currentSourceSha256": "389592d4545b3226cfd53b36ce8e7c4cdecbccf99f0ee84152eaeaa7ec2ec7dd"
     },
     {
       "path": "packages/content/src/svelte/components/ContentEditor.svelte",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -36805,7 +36849,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "32a03891fefbb7def722a0350c090d23f4f28d48020d5c4e53ad3963b1281fe9"
+      "currentSourceSha256": "818bab1cc56f7293588c073294b6b6351624d8d668eaf10f939ee8eba7b861ae"
     },
     {
       "path": "packages/content/src/svelte/components/ContentGovernanceAssignmentEditor.svelte",
@@ -36866,10 +36910,33 @@
       "currentSourceSha256": "f47629addd8cc55c2ec81f07f68c27d6a09f1b4b81b57f54089ba79c51837760"
     },
     {
+      "path": "packages/content/src/svelte/governance-presentation.ts",
+      "owner": "content",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "The owning helper resolves finite known governance labels with the active translator. Caller content, records and unknown values retain their original data.",
+      "currentSourceSha256": "12d8fe1d245376469b64f71af7cac544b84fa08b1d54090acecf85a9092e9320",
+      "evidence": [
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "12d8fe1d245376469b64f71af7cac544b84fa08b1d54090acecf85a9092e9320",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round96-97-content-causality/PHASE11-VERIFY.md",
+              "sha256": "d6355ea54a2d6617d6abd3540397fd13becaf7ab62179eddbe935ab8e21784c6"
+            },
+            "verified": "Actual governed Content controls delegate finite stock caption projection to this helper."
+          }
+        }
+      ]
+    },
+    {
       "path": "packages/content/src/svelte/components/ContentGovernancePanel.svelte",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -36900,7 +36967,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "0cf9bfcbd620a38e9fecddd804935bb4d971ab7698cf54598454f1fe9766688a"
+      "currentSourceSha256": "2691ae8a57ab25d65ba466253cf927361106a85efffd7287c9cdbee09bdb0ae1"
     },
     {
       "path": "packages/content/src/svelte/components/ContentGovernancePolicyEditor.svelte",
@@ -37045,7 +37112,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "9092c3fdd9007d136c6c084397b2acb869b7cdf533cf291a6b4b65f8adf9e94b"
+      "currentSourceSha256": "5cbd0b9b99795c5d8bf2232af77a9cab7b61f15a2869da85d5195e93b6179696"
     },
     {
       "path": "packages/content/src/svelte/components/ContentList.svelte",
@@ -37082,7 +37149,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "29e86bd5e24a0b5414e614067b2a1705a38f8c540678d8180de898dab6f2f1ea"
+      "currentSourceSha256": "b5f5275690420b762c8dc337b57265bb97a80676d6b6b2bd50a9c75d2c711fcb"
     },
     {
       "path": "packages/content/src/svelte/components/ContentListLifecyclePanel.svelte",
@@ -37193,7 +37260,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8ca799089c3b72f34fc1658b35ae3cb3034085dedc592dc7b6c12fcd55d81afe"
+      "currentSourceSha256": "8b88a7b6595f20541198b4fdd2ef1444880cf4ead505fbebdeb7775c286b14a8"
     },
     {
       "path": "packages/content/src/svelte/components/ContentReferencesPanel.svelte",
@@ -37323,7 +37390,7 @@
       "path": "packages/content/src/svelte/components/ContentTransparencyReport.svelte",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -37354,7 +37421,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "f45b138ffbe417e9bf70696ae354a1e3a6960d67ce2014f1e444d4d1c49d5db4"
+      "currentSourceSha256": "2009e17b22338e377be00b0c4ac507fb18f5a32479759b32e96ff5000a6fee08"
     },
     {
       "path": "packages/content/src/svelte/components/ContentTransparencyTool.svelte",
@@ -37383,7 +37450,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "d2e8a5dc217396b38979c543a50657e6476ffbd00af384c388ed34add9b9f28b"
+      "currentSourceSha256": "b42fd6d8752279126aaf515acaefcdd42f1ad507d339dfac8f61af0626c3e801"
     },
     {
       "path": "packages/content/src/svelte/components/ContentVersionsTool.svelte",
@@ -38048,7 +38115,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "4bff60ac983943291ef81c962daf21f10a635d8ff06394d4f3c97c03c3b862d6"
+      "currentSourceSha256": "4968ff8b1a1d1184b3e49428520cd46e32aa64f7624767284ca029fed765cf54"
     },
     {
       "path": "packages/content/src/svelte/i18n.descriptor.ts",
@@ -38195,7 +38262,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "b5cafb84a703cb482475cfa1822d167779d95ece64e406339c7cce63034291e2"
+      "currentSourceSha256": "c5a0a2eb79e25ca32bc343d027ba9a3d25e682321e5399c66890fba146731105"
     },
     {
       "path": "packages/content/src/svelte/i18n.labels.ts",
@@ -38442,7 +38509,7 @@
       "path": "packages/content/src/svelte/i18n.tools.ts",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Static owning English message definitions and stable explicit keys; all are paired by exact authored Spanish in the pure package catalog. These templates are presentation defaults, not persisted application content. This exact source is byte-equivalent to reviewed terminal endpoint 275dd305583c9bf1a0efb75057f2beaedd24460b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Static owning English message definitions and stable explicit keys; all are paired by exact authored Spanish in the pure package catalog. These templates are presentation defaults, not persisted application content.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -38474,7 +38541,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "edeac8d81dcdf88ccfa6bed28639dfbe627c35557e8face1c6627ddf2b7828b2"
+      "currentSourceSha256": "5b0b3e960a0504bfbf0afbc1761bc18e5ee51bdf46b11288c3ff72f601d32bb8"
     },
     {
       "path": "packages/content/src/svelte/i18n.validation.ts",
@@ -38795,7 +38862,7 @@
       "path": "packages/content/src/svelte/routes/ContentGovernanceRoute.svelte",
       "owner": "content",
       "classification": "translated",
-      "rationale": "Owned visible/accessibility/default/loading/empty/error/action messages are projected through the active catalog and request-local formatter. Explicit caller labels, story/record data, model IDs and form values are preserved. Field metadata is translated only from surviving code-origin keys; mounted-switch, DOM and browser evidence covers these shared paths.",
+      "rationale": "The mounted governance route owns the heading and help and reads the current locale. Registration and route inputs remain canonical.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -38817,6 +38884,17 @@
               "excerpt": "navigationProp ?? createContentRouteNavigation(),"
             }
           ]
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "c733c90f224f47beaa02d812d4bebe39c39509f1f9e24c1f209b30d8ba3207fc",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round96-97-content-causality/PHASE11-VERIFY.md",
+              "sha256": "d6355ea54a2d6617d6abd3540397fd13becaf7ab62179eddbe935ab8e21784c6"
+            },
+            "verified": "The mounted governance route owns the heading and help and reads the current locale. Registration and route inputs remain canonical."
+          }
         }
       ],
       "sourceTags": [
@@ -66773,7 +66851,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c24e90457d754d7eea53cdd003b9db0262e8e9d1d96d9e993f10c56b43e250e9"
+      "currentSourceSha256": "028b1f695b412bb1100385f15476b855447bb7df77f142a0141146c187f59184"
     },
     {
       "path": "packages/planner/src/lib/ai/status.ts",
@@ -67073,7 +67151,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "3180e909a0ab7c7a0b7228cdd16a6a8bf30b16d98eed38312ae9ab6ec1845249"
+      "currentSourceSha256": "c08787dcb92f4f1f9ad2c34f0c71af20c9ac7f8a1955d787d374402d28d64637"
     },
     {
       "path": "packages/planner/src/lib/assistant/starters.ts",
@@ -67098,7 +67176,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "33d756cbe72d386c137a2cd5821a4367f3f1440b1e0170f197825ec6ea518896"
+      "currentSourceSha256": "1fd9e9b33bff63b38785cf84ae49bca10a0c9098584983dfd6e7187dbeb4ebc7"
     },
     {
       "path": "packages/planner/src/lib/assistant/theme-undo.svelte.ts",
@@ -67148,7 +67226,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2971e07408ed66dac93937cf0d07936f284865683ede7b2560f5963518231416"
+      "currentSourceSha256": "11e0c37387ec9b18d01cdac720b8539eb9bcef2e6c5c9611d5a090f20ae76377"
     },
     {
       "path": "packages/planner/src/lib/assistant/voice-host.ts",
@@ -67178,8 +67256,8 @@
     {
       "path": "packages/planner/src/lib/assistant/voice.svelte.ts",
       "owner": "planner",
-      "classification": "protocol",
-      "rationale": "Voice lifecycle status enums, model IDs and opaque provider diagnostics. VoiceTyping/AiSetup translate state labels; generated speech/user content remains domain text.",
+      "classification": "translated",
+      "rationale": "Authored stock speech-model advice reaches the AiSetup model selector and resolves through its bounded translator. The selected model ID, provider diagnostics, and dictated content retain their original form.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67192,6 +67270,17 @@
             "staticInventory": "/tmp/smrt-5813-planner/static-inventory.log",
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
+          }
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "dd85701ff503ffab1e34aa7e4124142280ff8bdfec444cc7cfd0194676a024a9",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-eleven-planner-owner/OWNER-EVIDENCE.md",
+              "sha256": "150a4b94e7c23f14d822de7476c01eb8187f9b529a3c3b345f67e435040b4100"
+            },
+            "verified": "Authored stock speech-model advice reaches the AiSetup model selector and resolves through its bounded translator. The selected model ID, provider diagnostics, and dictated content retain their original form."
           }
         }
       ],
@@ -67497,7 +67586,7 @@
       "path": "packages/planner/src/lib/components/AiSetup.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "AiSetup rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "Owns localized setup controls, settings, and known model advice. A mounted locale switch updates the bounded stock advice without changing model identity or opening a capture session.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67511,12 +67600,23 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "868c9e551ccbca60d28ea1be5b1f6dde2357c99ebf21827e09ea01730714caed",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-eleven-planner-owner/OWNER-EVIDENCE.md",
+              "sha256": "150a4b94e7c23f14d822de7476c01eb8187f9b529a3c3b345f67e435040b4100"
+            },
+            "verified": "Owns localized setup controls, settings, and known model advice. A mounted locale switch updates the bounded stock advice without changing model identity or opening a capture session."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "0222c794768ea2fe6a5289c6c4753d6e71c4ee077fee3aa47f17602eb1e2181c"
+      "currentSourceSha256": "868c9e551ccbca60d28ea1be5b1f6dde2357c99ebf21827e09ea01730714caed"
     },
     {
       "path": "packages/planner/src/lib/components/AiStatusIcons.svelte",
@@ -67566,13 +67666,13 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ac7ae2c2f8edc2cfcbf4d1c9ec74c6c09c2ff877c37c3bc81ac4500a4944ad20"
+      "currentSourceSha256": "51877b4e8d07f74edac28fb9f741353da76bd45afee921748d7ff90c47808621"
     },
     {
       "path": "packages/planner/src/lib/components/BrowserAssistant.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "BrowserAssistant rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "BrowserAssistant rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67599,13 +67699,13 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "cd73d4ea0f9132a371cb15e2a8d993c699b0da8b2f65f16ac8a0cebf8fda0c17"
+      "currentSourceSha256": "8b42d9bd10003f5fecd70366d70451bfe482e01bb3a638c5b2af0cda1435eb2e"
     },
     {
       "path": "packages/planner/src/lib/components/ChildRecords.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "ChildRecords rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "ChildRecords rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67633,13 +67733,13 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "fcabc1ceef0557d6383b782be67fec99fbc27e6260a8fa6865c17f9f1d75b100"
+      "currentSourceSha256": "a2dfa3bbb668c909c344c7b22a3c6d98acd75ca4b0124678348670e6849b5807"
     },
     {
       "path": "packages/planner/src/lib/components/ConnectTools.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "ConnectTools rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "ConnectTools rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67666,7 +67766,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "a1708bde0eb02cb64e1dc58eae68f2b5f4067a4f6ffa99eb2f51ad485a45b17d"
+      "currentSourceSha256": "b8828dc956e75532f809872955a0cbc96bb617831bc98eede05c1e189078873f"
     },
     {
       "path": "packages/planner/src/lib/components/CookbooksPanel.svelte",
@@ -67849,7 +67949,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "f05739feb9ddee5aeb129656c3e5edb6efcd69ba8655088c0c88bb4e4d6860b8"
+      "currentSourceSha256": "f2c78f6c03a01992f377c020553eba6a2c57984adab510134f12bc9456930b0e"
     },
     {
       "path": "packages/planner/src/lib/components/FieldInput.svelte",
@@ -67925,7 +68025,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "5ed1936f82ff75c9bd046ada4d07f9031bddd61050efa154f9b807515f227213"
+      "currentSourceSha256": "5a11acffeea345ca492628dafa980174ce2dfde0a9ffad8f2918103672fa02b0"
     },
     {
       "path": "packages/planner/src/lib/components/HeaderIconLink.svelte",
@@ -68129,7 +68229,7 @@
       "path": "packages/planner/src/lib/components/ModelWorkspace.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "ModelWorkspace rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "ModelWorkspace rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -68157,7 +68257,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "96397ddb1e13550ad27dc5c4021eb9cd560fa5a3ec4b0d6a74672a99d4cc070e"
+      "currentSourceSha256": "b43c3d2cfc08bdd41019f2aa0e96a38538b0d52d3b7a24fc06d212141377aff2"
     },
     {
       "path": "packages/planner/src/lib/components/PackagePage.svelte",
@@ -69248,7 +69348,7 @@
       "path": "packages/planner/src/lib/cookbook/storage.ts",
       "owner": "planner",
       "classification": "protocol",
-      "rationale": "Storage keys, legacy data reads and recovery operations, not UI text.",
+      "rationale": "Storage owns the persistence keys, legacy reads, canonical diagnostics, and backup operations. It can pass the chosen translator to registered load notices while preserving raw storage names, diagnostic details and payloads.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69262,18 +69362,29 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Exact owning source and tests",
+          "sourceSha256": "3ced94a670d7c5ba17deab2d8c2307f39a8eb09abf37ad2b79925ef998a28ee5",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round107-planner/recovery-owner/authored-sha256.txt",
+              "sha256": "a8a3104923bb042d336a33625b129e6741b3c2befe430cde0b6c1a2243ed0635"
+            },
+            "verified": "Approved seven-path R107 recovery scope, five new owning caption pairs, and unchanged raw diagnostics and storage identities."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "5b3c9c4696a635fab83006c0ce9a88437dfdc2c7c852ecf13d69f16b667aa05f"
+      "currentSourceSha256": "3ced94a670d7c5ba17deab2d8c2307f39a8eb09abf37ad2b79925ef998a28ee5"
     },
     {
       "path": "packages/planner/src/lib/cookbook/store.svelte.ts",
       "owner": "planner",
       "classification": "protocol",
-      "rationale": "Persisted cookbook values/revisions and state mutation; no rendered defaults.",
+      "rationale": "Owns canonical cookbook values and revisions. On standalone startup it forwards the translator already chosen from the active navigator locale to the finite hydration and recovery notice frames. Raw diagnostic details, unknown recipe IDs, saved values, and the existing backup, export and write-refusal behavior remain canonical.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69287,12 +69398,34 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "2e49054129b0522ee971d6bdea9333922be51fa5c8dbdef3a89ef82b55b68ce4",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round107-planner/PLAN.md",
+              "sha256": "fb6154d7527cbd35b7ed913e11dbc0206c3af087b4fb69a878ce1ba6f849a103"
+            },
+            "verified": "Owns persisted cookbook values and revisions and supplies the standalone hydration and recovery notices rendered by the layout. Startup chooses the navigator locale, while the current recovery text remains literal English. Unknown recipe IDs and the existing save, export and backup behavior remain canonical."
+          }
+        },
+        {
+          "method": "Exact owning source and tests",
+          "sourceSha256": "6f46f98774821ad9200a1b550a25dda417835480a26cd2b3c77357c038a2db23",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round107-planner/recovery-owner/authored-sha256.txt",
+              "sha256": "a8a3104923bb042d336a33625b129e6741b3c2befe430cde0b6c1a2243ed0635"
+            },
+            "verified": "Approved seven-path R107 recovery scope, five new owning caption pairs, and unchanged raw diagnostics and storage identities."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2e49054129b0522ee971d6bdea9333922be51fa5c8dbdef3a89ef82b55b68ce4"
+      "currentSourceSha256": "6f46f98774821ad9200a1b550a25dda417835480a26cd2b3c77357c038a2db23"
     },
     {
       "path": "packages/planner/src/lib/cookbook/types.ts",
@@ -69681,7 +69814,7 @@
       "path": "packages/planner/src/lib/data/format.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "data/format.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary. Enum member captions require explicit field metadata and current hasMessage/t; direct/custom/unknown values retain original formatter behavior and explicit literals win. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "data/format.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary. Enum member captions require explicit field metadata and current hasMessage/t; direct/custom/unknown values retain original formatter behavior and explicit literals win.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69709,7 +69842,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "66588a600bb1d605f2190421c73595940d761ba7e84f00f3feaf179c56a47499"
+      "currentSourceSha256": "e3a0a9ed8fd6085e8109b29bb3e0f580f5295d85fe19630ab565f1a5fcdd2c2f"
     },
     {
       "path": "packages/planner/src/lib/data/labels.ts",
@@ -69759,13 +69892,13 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "47fc0bce432960131154181d3a6812a7e7127e56eae82cc4a1c5e1839d9ddba0"
+      "currentSourceSha256": "1cee5dcf69d049e905496a325e2fbeba783b71cde2a8e2a1decf1f62aeae63a7"
     },
     {
       "path": "packages/planner/src/lib/data/money.ts",
       "owner": "planner",
       "classification": "host-data",
-      "rationale": "Sample tax code names/jurisdictions and currency calculation adapters; tax names are canonical sample records, external MoneyValidationError diagnostics retain their owner provenance.",
+      "rationale": "Owns canonical tax arithmetic and authored sample default codes. AppSettings presents the selected stock captions through the owning keys, and retains literal caller currency/caption data, IDs and numeric fractional rates.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69778,6 +69911,17 @@
             "staticInventory": "/tmp/smrt-5813-planner/static-inventory.log",
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
+          }
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "bb9bceeb2f6b8179587e8cb5cf6c4703a428d831ea25f5b4efd54ca89376a20d",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-eleven-planner-owner/OWNER-EVIDENCE.md",
+              "sha256": "150a4b94e7c23f14d822de7476c01eb8187f9b529a3c3b345f67e435040b4100"
+            },
+            "verified": "Owns canonical tax arithmetic and authored sample default codes. AppSettings presents the selected stock captions through the owning keys, and retains literal caller currency/caption data, IDs and numeric fractional rates."
           }
         }
       ],
@@ -69915,7 +70059,7 @@
       "path": "packages/planner/src/lib/features/catalogue.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "features/catalogue.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "features/catalogue.ts supplies explicit localized presentation/defaults or guarded metadata to owning consumers; canonical IDs, values and user text preserved. Current literal review and focused package tests cover this boundary.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69942,7 +70086,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "1211b35c53c0423a6ee3a70b6ede0112ff70863bbb5a90e16f2db534dff88e74"
+      "currentSourceSha256": "e54fdf1cde26347492224779ccd9d8d5b52182c173d68ca93899b289292002d1"
     },
     {
       "path": "packages/planner/src/lib/features/demo.ts",
@@ -70372,7 +70516,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "1f5152236f67acaad30fe1c70d9f0961406addeac49a085a8dedfc4dbfac1f05"
+      "currentSourceSha256": "aad053aee267e1f623f56f41f0b5e2b182a1eceb4a9cbdd967266db75d12be81"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70405,7 +70549,7 @@
       "sourceTags": [
         "new-localization"
       ],
-      "currentSourceSha256": "fd3c4f9fe00b66f7e2cb72c6dbbee85bf87bc84b934886eaf113a00087751349"
+      "currentSourceSha256": "b0959152049ddef41c780a59f133c2faabd7725b8b9a2ede6aa3b6521a54b410"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock.generated.ts",
@@ -70482,7 +70626,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "63c5f22576fc07ef75ffff0e85ad2cc7659879b50307e8000474fdf226917656"
+      "currentSourceSha256": "fa419add986a787863af43c274e17edfdb3ecd649d5210e203230dfcd0dd8d87"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -70731,7 +70875,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "647cecddfc0e802d42ff92545e023ae69cd293eb98b19beb1e5ae255a06aa12d"
+      "currentSourceSha256": "7a64544054cda7fa6746926a96fac608d1cc4344d47f1ca22a702cd4ffb34549"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/core.generated.ts",
@@ -72058,7 +72202,7 @@
       "path": "packages/planner/src/lib/i18n/spanish.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -72085,7 +72229,7 @@
       "sourceTags": [
         "new-localization"
       ],
-      "currentSourceSha256": "ae70d3fecca614465bde5dbf9d42b75a63bbe6faed770fc7f0913baa6a3fc801"
+      "currentSourceSha256": "1abe4ab3208a8d9c98d950354ef3266f2591a760ba6bf35060dcdef59a027509"
     },
     {
       "path": "packages/planner/src/lib/i18n/stock.ts",
@@ -72177,7 +72321,7 @@
       "path": "packages/planner/src/lib/i18n/strings.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -72204,7 +72348,7 @@
       "sourceTags": [
         "new-localization"
       ],
-      "currentSourceSha256": "63fcdaf242f2554eeb09c053985c6da7ec54badb312ae6eb92e2ad9a902a9767"
+      "currentSourceSha256": "49f36c84d912bf200e90553290d84e6e70f94674775c994645c65b638fb3dd44"
     },
     {
       "path": "packages/planner/src/lib/i18n/translate.ts",
@@ -73141,7 +73285,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "d52e42bec11c2aef5eabd47bd2b3cf076e158dd20b5a91b8d916de6fe562d408"
+      "currentSourceSha256": "c3ef5829e7fb53e19701349657cff133e8c0aff1fa62e8e5915932af3087eb26"
     },
     {
       "path": "packages/planner/src/lib/planner/app.svelte.ts",
@@ -75041,7 +75185,7 @@
       "path": "packages/planner/src/routes/+layout.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Existing stock component/route captions and accessibility use retained owning translator/caption helpers. Stock component/route remains reachable; resolved delta migrates import/state/navigation APIs, retaining existing translator keys and owned caption helpers. Runtime field/model/user values remain under original provenance.",
+      "rationale": "Owns standalone route captions and accessibility through the active translator. On startup it resolves the navigator locale before passing the same translator to cookbook hydration. The translated stock notice frames retain literal underlying diagnostics and recipe IDs.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -75178,13 +75322,24 @@
               }
             ]
           }
+        },
+        {
+          "method": "Exact owning source and tests",
+          "sourceSha256": "1813c6c79dbf4231a90c41fab33ca1a75abc2583515d9509436fd883ca5b633b",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round107-planner/recovery-owner/authored-sha256.txt",
+              "sha256": "a8a3104923bb042d336a33625b129e6741b3c2befe430cde0b6c1a2243ed0635"
+            },
+            "verified": "Approved seven-path R107 recovery scope, five new owning caption pairs, and unchanged raw diagnostics and storage identities."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "36fead9245446a5b86db28dbdc3d652b4d4e8bf6d73757729f1e366c444968e5"
+      "currentSourceSha256": "87730b904aa7d5743ab67e57e6852fbb90a62a58e0b4a158607c8a6da4b274a4"
     },
     {
       "path": "packages/planner/src/routes/+layout.ts",
@@ -89603,7 +89758,7 @@
       "path": "packages/scanner/src/recipe-widgets.ts",
       "owner": "integration",
       "classification": "protocol",
-      "rationale": "Source scanner/parser validates and preserves package-authored optional presentation keys alongside canonical manifests. Parser diagnostics, selectors, node kinds and JSON-schema grammar are developer protocol; actual rendered captions are owned by generated consumers and catalogs. Public symbols: RECIPE_WIDGET_OPTION_TYPES, RECIPE_WIDGET_KEYS, WIDGET_TYPE_PATTERN, OVERVIEW_PAGE_ID_PATTERN, OPTION_KEY_PATTERN, IDENTIFIER_PATTERN, MODEL_PATTERN, MODEL_MAX_LENGTH.",
+      "rationale": "The scanner reads optional caption metadata, preserving valid source keys and rejecting malformed optional choice-key shapes. Canonical choice values and parser diagnostics are protocol. Stock consumers and catalogs own visible captions.",
       "evidence": [
         {
           "method": "Integration semantic reachability review",
@@ -89623,12 +89778,23 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Exact owning source or executed behavior",
+          "sourceSha256": "c30ced177d8868119ba32ca81ccb0660cc4d3b3c678e68c9c5bb98be1fce5a62",
+          "details": {
+            "receipt": {
+              "path": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round102-scanner-choice-key/phase11-scanner-source-freeze.json",
+              "sha256": "218fa594d89998029e53425e41fbcb42286b83d657973f1d4d90508e719d8d33"
+            },
+            "verified": "The scanner reads optional caption metadata, preserving valid source keys and rejecting malformed optional choice-key shapes. Canonical choice values and parser diagnostics are protocol. Stock consumers and catalogs own visible captions."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "b7f7a538db13b5c5e091b171c2850cf3d4c0bf190fab5bcfe8cd7e4c69beacc2"
+      "currentSourceSha256": "c30ced177d8868119ba32ca81ccb0660cc4d3b3c678e68c9c5bb98be1fce5a62"
     },
     {
       "path": "packages/scanner/src/recipes.ts",

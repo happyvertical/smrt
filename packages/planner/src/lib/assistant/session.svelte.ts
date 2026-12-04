@@ -1,4 +1,5 @@
 import { isWebGPUAvailable, WebLLMProvider } from '@happyvertical/ai/local';
+import type { PlannerPresenter } from '../i18n/translate.js';
 import type { InferenceMode } from '../inference/config.ts';
 import { getLibraryCookbook, libraryCookbooks } from '../library/index.ts';
 import type { PlannerController } from '../planner/commands/index.ts';
@@ -56,8 +57,8 @@ export interface SessionOptions {
   /** Defaults to the browser's WebGPU check. */
   webgpu?: () => boolean;
   host?: EngineHost;
-  /** Called with each reply the model produced, e.g. to read it aloud. */
-  onReply?: (text: string) => void;
+  /** The native read-aloud consumer renders the reply's authored presentation. */
+  onReplyPresentation?: (text: string, present: PlannerPresenter) => void;
   /** The menu sections the assistant may open; see the transport's `menu`. */
   menu?: () => readonly { id: string; label: string }[];
 }
@@ -133,7 +134,7 @@ export class AssistantSession {
             : this.mode === 'manual'
               ? 'Inference is off. The cards on the Planner page work without it.'
               : 'Download a model first, then I can help. The cards on the Planner page work without one.',
-      onReply: (text) => options.onReply?.(text),
+      onReplyPresentation: options.onReplyPresentation,
       menu: options.menu,
       reports: () => this.reports,
     });

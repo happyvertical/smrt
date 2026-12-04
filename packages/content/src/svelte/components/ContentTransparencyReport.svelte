@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  transparencyRelationshipCaption,
+  transparencySnapshotCaption,
+} from '../governance-presentation.js';
 import { useI18n as useUIText } from '../i18n-context.js';
 import { contentTokenText } from '../interface-text.js';
 
@@ -8,7 +12,6 @@ import { L } from '../i18n.remaining.js';
 
 const { t: uiText } = useUIText();
 
-import type { FactContentRelationship } from '@happyvertical/smrt-facts';
 import type { ContentVersionKind } from '../../content-governance.js';
 import type { ContentTransparencyData } from '../../mock-smrt-client';
 import { M } from '../i18n.tools.js';
@@ -16,14 +19,6 @@ import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
-// Resolve captions by the owning enum identity; foreign/custom values stay literal.
-const relationshipLabels: Record<FactContentRelationship, string> = {
-  supports: L['content.token.supports'],
-  contradicts: L['content.token.contradicts'],
-  referenced_in: L['content.token.referenced_in'],
-  related: L['content.token.related'],
-  extracted_from: M['content.transparency_report.extracted_relationship'],
-};
 const versionKindLabels: Record<ContentVersionKind, string> = {
   manual: L['content.token.manual'],
   draft: L['content.token.draft'],
@@ -105,7 +100,9 @@ function getFactLabel(fact: {
       <h3>{title}</h3>
       {#if transparency}
         <p>
-          {transparency.snapshotKind} {uiText(L["content.content_transparency_report.copy_1"])}
+          {t(M['content.transparency_report.snapshot_heading'], {
+            kind: transparencySnapshotCaption(transparency.snapshotKind, uiText),
+          })}
           {#if transparency.publicationVersion?.version !== null && transparency.publicationVersion?.version !== undefined}
             {uiText(L["content.content_transparency_report.copy_2"])}{transparency.publicationVersion.version}
           {/if}
@@ -155,7 +152,7 @@ function getFactLabel(fact: {
               <div class="smrt-content-transparency-report__item-card" data-smrt-part="item">
                 <strong>{getFactLabel(fact)}</strong>
                 <span>
-                  {enumLabel(fact.relationship, relationshipLabels, M['content.transparency_report.linked_relationship'])}
+                  {transparencyRelationshipCaption(fact.relationship, uiText)}
                   {#if fact.sources && fact.sources.length > 0}
                     · {localeStore.number(fact.sources.length)} {uiText(L["content.content_transparency_report.copy_5"])}
                   {/if}

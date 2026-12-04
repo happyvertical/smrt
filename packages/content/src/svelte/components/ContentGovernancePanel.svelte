@@ -1,4 +1,9 @@
 <script lang="ts">
+import {
+  correctionTypeCaption,
+  transparencyRelationshipCaption,
+  transparencySnapshotCaption,
+} from '../governance-presentation.js';
 import { useI18n as useUIText } from '../i18n-context.js';
 import {
   type ContentInterfaceMessage,
@@ -15,6 +20,7 @@ const { t: uiText } = useUIText();
 
 import { ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
 import { Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
+import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import {
   type ContentCorrectionData,
@@ -84,7 +90,7 @@ export type ContentGovernancePanelSection =
 
 interface ReviewAction {
   kind: ReviewKind;
-  label: string;
+  label: string | ContentInterfaceMessage;
   policyKey?: string;
   instructions?: string;
 }
@@ -109,11 +115,6 @@ let {
   onFactAuditChange = undefined,
   hiddenSections = [],
 }: Props = $props();
-
-const customReviewLabel = $derived(
-  customReviewLabelProp ??
-    uiText(L['content.content_governance_panel.dynamic_2']),
-);
 
 const client = $derived(createClient(normalizeApiBaseUrl(apiBaseUrl)));
 
@@ -261,8 +262,17 @@ const activeCustomPolicy = $derived(
     (policy) => policy.key === activeCustomPolicyKey,
   ) ?? null,
 );
-const customReviewButtonLabel = $derived(
-  activeCustomPolicy?.label || customReviewLabel,
+const customReviewAction = $derived(
+  createReviewAction(
+    'custom',
+    activeCustomPolicy?.key || customReviewPolicyKey,
+    activeCustomPolicy?.label ||
+      (customReviewLabelProp ??
+        contentInterfaceMessage(
+          L['content.content_governance_panel.dynamic_2'],
+        )),
+    customReviewText || undefined,
+  ),
 );
 const factCatalogRangeStart = $derived(
   catalogFacts.length > 0 ? (catalogPage - 1) * FACT_CATALOG_PAGE_SIZE + 1 : 0,
@@ -531,7 +541,7 @@ function resolveActiveCustomPolicyKey(
 function createReviewAction(
   kind: ReviewKind,
   policyKey: string,
-  label: string,
+  label: ReviewAction['label'],
   instructions?: string,
 ): ReviewAction {
   return {
@@ -562,12 +572,16 @@ function getReviewActions(
       createReviewAction(
         'facts',
         'facts',
-        uiText(L['content.content_governance_panel.dynamic_14']),
+        contentInterfaceMessage(
+          L['content.content_governance_panel.dynamic_14'],
+        ),
       ),
       createReviewAction(
         'safety',
         'safety',
-        uiText(L['content.content_governance_panel.dynamic_15']),
+        contentInterfaceMessage(
+          L['content.content_governance_panel.dynamic_15'],
+        ),
       ),
     ];
   }
@@ -869,23 +883,29 @@ async function loadSavedWorkflow() {
   }
 }
 
+function reviewActionCaption(action: ReviewAction): string {
+  return typeof action.label === 'string'
+    ? action.label
+    : renderContentInterfaceMessage(action.label, uiText);
+}
+
 export async function triggerReview(actionKind: string) {
-  const action = activeProfileReviewActions.find(
-    (a) =>
-      a.kind === actionKind ||
-      a.label.toLowerCase().includes(actionKind.toLowerCase()),
-  );
+  const compatibilityAlias = actionKind.toLowerCase();
+  const action =
+    activeProfileReviewActions.find((a) => a.policyKey === actionKind) ??
+    activeProfileReviewActions.find((a) => a.kind === actionKind) ??
+    activeProfileReviewActions.find((a) => {
+      const label =
+        typeof a.label === 'string'
+          ? a.label
+          : getRegisteredDefault(a.label.key);
+      return label?.toLowerCase().includes(compatibilityAlias);
+    });
+
   if (action) {
     await runReview(action);
-  } else if (actionKind.toLowerCase() === 'custom') {
-    await runReview(
-      createReviewAction(
-        'custom',
-        activeCustomPolicy?.key || customReviewPolicyKey,
-        customReviewButtonLabel,
-        customReviewText || undefined,
-      ),
-    );
+  } else if (compatibilityAlias === 'custom') {
+    await runReview(customReviewAction);
   }
 }
 
@@ -918,7 +938,10 @@ async function runReview(action: ReviewAction) {
     await Promise.all([refreshGovernanceState(), refreshTransparency()]);
     workflowNotice = contentInterfaceMessage(
       L['content.interface.action_completed'],
-      { action: action.label },
+      typeof action.label === 'string' ? { action: action.label } : {},
+      typeof action.label === 'string'
+        ? undefined
+        : { action: action.label.key },
     );
     await refreshVersions();
   } catch (err) {
@@ -1224,6 +1247,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                         <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
                         <input
                           type="checkbox"
+                          aria-label={claim.fact.textRefined || claim.claimQuote || claim.id}
                           checked={isClaimSelected(claim)}
                           disabled={!getClaimId(claim)}
                           onchange={() => toggleClaimSelection(claim)}
@@ -1522,9 +1546,9 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             onclick={() => void runReview(action)}
           >
             {#if reviewBusy === getReviewActionBusyKey(action)}
-              {uiText(L["content.content_governance_panel.copy_16"])} {action.label.toLowerCase()}...
+              {t(M['content.governance_panel.review_running'], { action: reviewActionCaption(action) })}
             {:else}
-              {uiText(L["content.content_governance_panel.copy_17"])} {action.label}
+              {t(M['content.governance_panel.review_run'], { action: reviewActionCaption(action) })}
             {/if}
           </Button>
         {/each}
@@ -1545,7 +1569,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
         {/if}
 
         <label class="smrt-content-governance-panel__workflow-field" data-smrt-part="field">
-          {customReviewButtonLabel}
+          {reviewActionCaption(customReviewAction)}
           <Textarea
             rows={3}
             bind:value={customReviewText}
@@ -1556,20 +1580,12 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
           variant="primary"
           type="button"
           disabled={reviewBusy !== null || !canRunCustomReview()}
-          onclick={() =>
-            void runReview(
-              createReviewAction(
-                'custom',
-                activeCustomPolicy?.key || customReviewPolicyKey,
-                customReviewButtonLabel,
-                customReviewText || undefined,
-              ),
-            )}
+          onclick={() => void runReview(customReviewAction)}
         >
           {#if reviewBusy === (activeCustomPolicy?.key || customReviewPolicyKey)}
-            {uiText(L["content.content_governance_panel.copy_18"])} {customReviewButtonLabel.toLowerCase()}...
+            {t(M['content.governance_panel.review_running'], { action: reviewActionCaption(customReviewAction) })}
           {:else}
-            {uiText(L["content.content_governance_panel.copy_19"])} {customReviewButtonLabel}
+            {t(M['content.governance_panel.review_run'], { action: reviewActionCaption(customReviewAction) })}
           {/if}
         </Button>
       </div>
@@ -1668,7 +1684,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
         <div class="smrt-content-governance-panel__transparency-card" data-smrt-part="panel">
           <div class="smrt-content-governance-panel__transparency-card-header" data-smrt-part="header">
             <strong>{t(M['content.governance_panel.current_preview'])}</strong>
-            <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--neutral" data-smrt-part="badge">{transparencyPreview.snapshotKind}</span>
+            <span class="smrt-content-governance-panel__pill smrt-content-governance-panel__pill--neutral" data-smrt-part="badge">{transparencySnapshotCaption(transparencyPreview.snapshotKind, uiText)}</span>
           </div>
           <span>
             {#if transparencyPreview.generation.publicPrompt}
@@ -1693,7 +1709,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
                   <div class="smrt-content-governance-panel__transparency-list-item" data-smrt-part="item">
                     <strong>{fact.textRefined || fact.textRaw || fact.id}</strong>
                     <span>
-                      {fact.relationship || 'linked'}
+                      {transparencyRelationshipCaption(fact.relationship, uiText)}
                       {#if fact.sources && fact.sources.length > 0}
                         · {localeStore.number(fact.sources.length)} {uiText(L["content.content_governance_panel.copy_24"])}
                       {/if}
@@ -1818,7 +1834,7 @@ function getVersionProvenanceCopy(version: ContentVersionData) {
             {#each corrections as correction (correction.id ?? `${correction.correctionType}-${correction.createdAt}`)}
               <div class="smrt-content-governance-panel__review-card" data-smrt-part="item">
                 <div class="smrt-content-governance-panel__review-card-header" data-smrt-part="header">
-                  <strong>{correction.correctionType}</strong>
+                  <strong>{correctionTypeCaption(correction.correctionType, uiText)}</strong>
                   <span class={`smrt-content-governance-panel__pill smrt-content-governance-panel__pill--${correction.status}`} data-smrt-part="badge">{contentTokenText(correction.status, uiText)}</span>
                 </div>
                 <p>{correction.summary}</p>

@@ -854,12 +854,18 @@ $effect(() => {
 const rows = $derived(toContentListRows(sourceContents).map((row) => ({
   ...row,
   title: row.content.title ? row.title : uiText(L['content.interface.untitled_content']),
-  typeLabel: contentTokenText(row.type, uiText),
+  typeLabel: isKnownListType(row.type)
+    ? contentTokenText(row.type, uiText)
+    : t(M['content.content_list.type_generic']),
   statusLabel: contentTokenText(row.status, uiText),
   stateLabel: contentTokenText(row.state, uiText),
   publishLabel: localizedListDate(row.publish),
   updatedLabel: localizedListDate(row.updated),
 })));
+function isKnownListType(value: string): boolean {
+  return (CONTENT_LIST_TYPE_OPTIONS as readonly string[]).includes(value);
+}
+
 function localizedListDate(value: string): string {
   if (!value || Number.isNaN(new Date(value).getTime())) return value;
   return localeStore.date(value, { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -985,16 +991,17 @@ const showPagination = $derived(Boolean(tableState.pageSize) && totalPages > 1);
 const queryErrorMessage = $derived(
   queryBinding ? contentListQueryErrorMessage(queryBinding.error) : null,
 );
-/** A host-supplied error still wins: it describes the surrounding page load. */
-const activeError = $derived(error ?? queryErrorMessage);
 const isLoading = $derived(loading || (queryBinding?.loading ?? false));
 /** Rows are already rendered, so a load is a refresh rather than a first fill. */
 const refreshing = $derived(
   (queryBinding?.refreshing ?? false) || (isLoading && pageRows.length > 0),
 );
 const stale = $derived((queryBinding?.stale ?? false) || offline);
+/** An explicit error is literal host copy. */
 const blockingError = $derived(
-  error ?? (pageRows.length === 0 ? queryErrorMessage : null),
+  error ?? (pageRows.length === 0 && queryErrorMessage
+    ? contentFailureText(queryErrorMessage, t)
+    : null),
 );
 const recoverableError = $derived(
   error === null && pageRows.length > 0 ? queryErrorMessage : null,
@@ -1479,6 +1486,55 @@ const unlistedStatus = $derived(
     : null,
 );
 
+const listFilterOperatorKeys = {
+  equals: M['content.content_list.filter_operator_equals'],
+  notEquals: M['content.content_list.filter_operator_not_equals'],
+  contains: M['content.content_list.filter_operator_contains'],
+  notContains: M['content.content_list.filter_operator_not_contains'],
+  startsWith: M['content.content_list.filter_operator_starts_with'],
+  endsWith: M['content.content_list.filter_operator_ends_with'],
+  in: M['content.content_list.filter_operator_in'],
+  notIn: M['content.content_list.filter_operator_not_in'],
+  gt: M['content.content_list.filter_operator_greater_than'],
+  gte: M['content.content_list.filter_operator_at_least'],
+  lt: M['content.content_list.filter_operator_less_than'],
+  lte: M['content.content_list.filter_operator_at_most'],
+  isNull: M['content.content_list.filter_operator_is_null'],
+  isNotNull: M['content.content_list.filter_operator_is_not_null'],
+} satisfies Record<DataTableViewState['filters'][number]['operator'], string>;
+
+const listFilterStatusKeys: Record<string, string> = {
+  published: M['content.content_list.status_published'],
+  draft: M['content.content_list.status_draft'],
+  review: M['content.content_list.status_review'],
+  archived: M['content.content_list.status_archived'],
+};
+
+function predicateValue(columnId: string, value: unknown): string {
+  const caption = String(value);
+  if (columnId === CONTENT_LIST_TYPE_FILTER_ID) {
+    return isKnownListType(caption) ? contentTokenText(caption, uiText) : caption;
+  }
+  return Object.hasOwn(listFilterStatusKeys, caption)
+    ? t(listFilterStatusKeys[caption])
+    : caption;
+}
+
+function filterPredicateCaption(columnId: string): string {
+  const listFormat = new Intl.ListFormat(localeStore.locale);
+  return tableState.filters
+    .filter((filter) => filter.columnId === columnId)
+    .map((filter) => {
+      const value = Array.isArray(filter.value)
+        ? listFormat.format(filter.value.map((item) => predicateValue(columnId, item)))
+        : filter.value === undefined
+          ? ''
+          : predicateValue(columnId, filter.value);
+      return t(listFilterOperatorKeys[filter.operator], { value });
+    })
+    .join('; ');
+}
+
 function columnFilterDrops(
   columnId: string,
   unlisted: string | null,
@@ -1500,7 +1556,7 @@ function columnFilterDrops(
         scope: 'filter',
         reason: 'unrepresentable-filter',
         columnId,
-        detail: filterState.detail ?? '',
+        detail: filterPredicateCaption(columnId),
       },
     ];
   }
@@ -2739,7 +2795,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
             <!-- A live predicate no single option can express. Show the
                  predicate rather than a value the query is not applying. -->
             <option value={CONTENT_LIST_UNREPRESENTABLE_OPTION} disabled>
-              {typeFilterState.detail}
+              {filterPredicateCaption(CONTENT_LIST_TYPE_FILTER_ID)}
             </option>
           {/if}
         </Select>
@@ -2764,7 +2820,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
           <option value={unlistedStatus}>{unlistedStatus}</option>
         {:else if !statusFilterState.representable}
           <option value={CONTENT_LIST_UNREPRESENTABLE_OPTION} disabled>
-            {statusFilterState.detail}
+            {filterPredicateCaption(CONTENT_LIST_STATUS_FILTER_ID)}
           </option>
         {/if}
       </Select>
@@ -2993,7 +3049,7 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
   {#if blockingError}
     <div class="smrt-content-list__state-panel smrt-content-list__state-panel--error" data-smrt-part="panel" role="alert">
       <p class="smrt-content-list__state-panel-title" data-smrt-part="title">{t(M['content.content_list.error_title'])}</p>
-      <p class="smrt-content-list__state-panel-detail" data-smrt-part="body">{contentFailureText(blockingError, t)}</p>
+      <p class="smrt-content-list__state-panel-detail" data-smrt-part="body">{blockingError}</p>
       {#if retryHandler}
         <Button variant="ghost" type="button" class="retry-button" onclick={() => retryHandler?.()}>
           {t(M['content.content_list.retry'])}
@@ -3398,7 +3454,9 @@ const tableColumns: DataTableColumn<ContentListRow>[] = $derived([
   open={pendingDelete !== null}
   title={t(M['content.content_list.delete_confirm_title'])}
   message={t(M['content.content_list.delete_confirm_message'], {
-    title: pendingDelete ? pendingDelete.title : '',
+    title: pendingDelete
+      ? pendingDelete.content.title || uiText(L['content.interface.untitled_content'])
+      : '',
   })}
   confirmLabel={t(M['content.content_list.delete'])}
   cancelLabel={t(M['content.content_list.cancel'])}

@@ -167,14 +167,26 @@ let sort = $state<ListSort | null>(null);
 /** Labels of the records the rows point at, so a cell shows a name, not an id. */
 let labels = $state(new Map<string, string>());
 const sortedRows = $derived(
-  sortListRows(rows, sort, (row, key) => {
-    const column = columns.find((item) => item.name === key);
-    if (!column) return undefined;
-    const value = cellValue(column, row);
-    return column.type === 'foreignKey' || column.type === 'crossPackageRef'
-      ? formatValue(column, value, labels, i18n.locale, i18n.t, i18n.hasMessage)
-      : value;
-  }),
+  sortListRows(
+    rows,
+    sort,
+    (row, key) => {
+      const column = columns.find((item) => item.name === key);
+      if (!column) return undefined;
+      const value = cellValue(column, row);
+      return column.type === 'foreignKey' || column.type === 'crossPackageRef'
+        ? formatValue(
+            column,
+            value,
+            labels,
+            i18n.locale,
+            i18n.t,
+            i18n.hasMessage,
+          )
+        : value;
+    },
+    i18n.locale,
+  ),
 );
 let loaded = $state(false);
 /** `null` closed, `'new'` creating, otherwise the id being edited. */

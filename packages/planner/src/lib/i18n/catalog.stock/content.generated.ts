@@ -2191,6 +2191,76 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Contents could not be loaded',
     },
     {
+      key: 'content.content_list.filter_operator_at_least',
+      locale: 'en',
+      template: 'Is at least {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_at_most',
+      locale: 'en',
+      template: 'Is at most {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_contains',
+      locale: 'en',
+      template: 'Contains {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_ends_with',
+      locale: 'en',
+      template: 'Ends with {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_equals',
+      locale: 'en',
+      template: 'Equals {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_greater_than',
+      locale: 'en',
+      template: 'Is greater than {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_in',
+      locale: 'en',
+      template: 'Is one of {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_is_not_null',
+      locale: 'en',
+      template: 'Is not null',
+    },
+    {
+      key: 'content.content_list.filter_operator_is_null',
+      locale: 'en',
+      template: 'Is null',
+    },
+    {
+      key: 'content.content_list.filter_operator_less_than',
+      locale: 'en',
+      template: 'Is less than {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_contains',
+      locale: 'en',
+      template: 'Does not contain {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_equals',
+      locale: 'en',
+      template: 'Does not equal {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_in',
+      locale: 'en',
+      template: 'Is none of {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_starts_with',
+      locale: 'en',
+      template: 'Starts with {value}',
+    },
+    {
       key: 'content.content_list.filter_status',
       locale: 'en',
       template: 'Filter by status',
@@ -2562,6 +2632,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.content_list.type_documents',
       locale: 'en',
       template: 'Documents',
+    },
+    {
+      key: 'content.content_list.type_generic',
+      locale: 'en',
+      template: 'Content',
     },
     {
       key: 'content.content_list.type_mirrors',
@@ -3863,6 +3938,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.corrections_tool.save_to_issue_corrections',
       locale: 'en',
       template: 'Save this content to issue corrections.',
+    },
+    {
+      key: 'content.corrections_tool.type_copy',
+      locale: 'en',
+      template: 'Copy',
+    },
+    {
+      key: 'content.corrections_tool.type_fact',
+      locale: 'en',
+      template: 'Fact',
     },
     {
       key: 'content.corrections_tool.what_was_wrong',
@@ -5739,6 +5824,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.governance_panel.review_profile',
       locale: 'en',
       template: 'Review profile',
+    },
+    {
+      key: 'content.governance_panel.review_run',
+      locale: 'en',
+      template: 'Run {action}',
+    },
+    {
+      key: 'content.governance_panel.review_running',
+      locale: 'en',
+      template: 'Running {action}…',
     },
     {
       key: 'content.governance_panel.save_to_audit_claims',
@@ -8222,9 +8317,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Other Extracted Facts',
     },
     {
+      key: 'content.transparency_report.preview_snapshot',
+      locale: 'en',
+      template: 'Preview',
+    },
+    {
       key: 'content.transparency_report.references',
       locale: 'en',
       template: 'references',
+    },
+    {
+      key: 'content.transparency_report.snapshot_heading',
+      locale: 'en',
+      template: 'Snapshot ({kind})',
     },
     {
       key: 'content.transparency_report.source_material',
@@ -10638,6 +10743,76 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'No se pudo cargar el contenido',
     },
     {
+      key: 'content.content_list.filter_operator_at_least',
+      locale: 'es',
+      template: 'Es como mínimo {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_at_most',
+      locale: 'es',
+      template: 'Es como máximo {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_contains',
+      locale: 'es',
+      template: 'Contiene {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_ends_with',
+      locale: 'es',
+      template: 'Termina en {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_equals',
+      locale: 'es',
+      template: 'Es igual a {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_greater_than',
+      locale: 'es',
+      template: 'Es mayor que {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_in',
+      locale: 'es',
+      template: 'Es uno de estos valores: {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_is_not_null',
+      locale: 'es',
+      template: 'No es nulo',
+    },
+    {
+      key: 'content.content_list.filter_operator_is_null',
+      locale: 'es',
+      template: 'Es nulo',
+    },
+    {
+      key: 'content.content_list.filter_operator_less_than',
+      locale: 'es',
+      template: 'Es menor que {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_contains',
+      locale: 'es',
+      template: 'No contiene {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_equals',
+      locale: 'es',
+      template: 'No es igual a {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_not_in',
+      locale: 'es',
+      template: 'No es ninguno de estos valores: {value}',
+    },
+    {
+      key: 'content.content_list.filter_operator_starts_with',
+      locale: 'es',
+      template: 'Empieza por {value}',
+    },
+    {
       key: 'content.content_list.filter_status',
       locale: 'es',
       template: 'Filtrar por estado',
@@ -11014,6 +11189,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.content_list.type_documents',
       locale: 'es',
       template: 'Documentos',
+    },
+    {
+      key: 'content.content_list.type_generic',
+      locale: 'es',
+      template: 'Contenido',
     },
     {
       key: 'content.content_list.type_mirrors',
@@ -12324,6 +12504,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.corrections_tool.save_to_issue_corrections',
       locale: 'es',
       template: 'Guarda este contenido para emitir correcciones.',
+    },
+    {
+      key: 'content.corrections_tool.type_copy',
+      locale: 'es',
+      template: 'Redacción',
+    },
+    {
+      key: 'content.corrections_tool.type_fact',
+      locale: 'es',
+      template: 'Hecho',
     },
     {
       key: 'content.corrections_tool.what_was_wrong',
@@ -14212,6 +14402,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.governance_panel.review_profile',
       locale: 'es',
       template: 'Perfil de revisión',
+    },
+    {
+      key: 'content.governance_panel.review_run',
+      locale: 'es',
+      template: 'Ejecutar {action}',
+    },
+    {
+      key: 'content.governance_panel.review_running',
+      locale: 'es',
+      template: 'En ejecución: {action}…',
     },
     {
       key: 'content.governance_panel.save_to_audit_claims',
@@ -16711,9 +16911,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Otros hechos extraídos',
     },
     {
+      key: 'content.transparency_report.preview_snapshot',
+      locale: 'es',
+      template: 'Vista previa',
+    },
+    {
       key: 'content.transparency_report.references',
       locale: 'es',
       template: 'referencias',
+    },
+    {
+      key: 'content.transparency_report.snapshot_heading',
+      locale: 'es',
+      template: 'Instantánea ({kind})',
     },
     {
       key: 'content.transparency_report.source_material',

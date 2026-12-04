@@ -169,6 +169,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{model} records',
     },
     {
+      key: 'planner.cookbook.hydration.backed_up',
+      locale: 'en',
+      template:
+        'The saved cookbook could not be read ({reason}) and was kept aside; starting empty.',
+    },
+    {
+      key: 'planner.cookbook.hydration.backup_refused',
+      locale: 'en',
+      template:
+        'The saved cookbook could not be read ({reason}). Starting empty without overwriting it; import or reset to save again.',
+    },
+    {
+      key: 'planner.cookbook.hydration.dropped',
+      locale: 'en',
+      template:
+        'Some saved page customisations could not be used and were removed: {details}',
+    },
+    {
+      key: 'planner.cookbook.hydration.unavailable_many',
+      locale: 'en',
+      template:
+        "{count} recipes in this cookbook aren't available in this version: {ids}. They are kept when you save or export.",
+    },
+    {
+      key: 'planner.cookbook.hydration.unavailable_one',
+      locale: 'en',
+      template:
+        "{count} recipe in this cookbook isn't available in this version: {ids}. They are kept when you save or export.",
+    },
+    {
       key: 'planner.copy.50_deposit_balance_on_completion_afc864',
       locale: 'en',
       template: '50% deposit, balance on completion',
@@ -4577,6 +4607,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'planner.route.recipe_options_title',
       locale: 'en',
       template: '{section} options · SMRT Planner',
+    },
+    {
+      key: 'planner.settings.tax.component',
+      locale: 'en',
+      template: 'Tax {rate}',
+    },
+    {
+      key: 'planner.settings.tax.default_code',
+      locale: 'en',
+      template: 'Default {rate}',
     },
     {
       key: 'planner.shell.ai_status',
