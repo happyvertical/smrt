@@ -6,12 +6,13 @@
  * insert/update/upsert/delete, so a raw write there is lost on the next
  * process. A handle that names its engine (`engine: 'json'` or `'duckdb'`,
  * set by both adapters on roots and transaction handles) is taken at its
- * word. Otherwise only a root native handle can be told apart structurally:
- * it exposes `getTableSchema` and none of the JSON adapter's own methods.
- * The JSON adapter has `getTableSchema` too since @happyvertical/sql 0.123
- * (#5960), so a wrapper that hides the JSON-only methods is told apart only
- * by its `engine`. A transaction handle may expose no marker but the root's
- * `client`, so it is recognized through its client once the root was noted.
+ * word. Nothing else makes a root native: the JSON adapter has
+ * `getTableSchema` too since @happyvertical/sql 0.123 (#5960), so no
+ * structural marker separates the two once a wrapper hides `engine` and the
+ * JSON-only methods. A root is native only by `engine: 'duckdb'` or an
+ * explicit `duckdb` hint. A transaction handle may expose no marker but the
+ * root's `client`, so it is recognized through its client once the root was
+ * noted.
  *
  * Roots are noted wherever core sees one before binding to a transaction:
  * `SmrtClass.initialize()`, `withDatabase()` (the handle being swapped out)
@@ -26,7 +27,6 @@ const jsonClients = new WeakSet<object>();
 interface AdapterHandle {
   engine?: unknown;
   client?: unknown;
-  getTableSchema?: unknown;
   inferSchemaFromJSON?: unknown;
   getTableLoadErrors?: unknown;
 }
@@ -54,8 +54,8 @@ export function isJsonAdapterHandle(db: unknown): boolean {
 
 /**
  * Remember `db`'s client when `db` is positively a native DuckDB root: a
- * DuckDB client, no JSON-only capability, and the native structural marker or
- * an explicit `duckdb` engine hint. A `json` hint never registers.
+ * DuckDB client, no JSON-only capability, and `engine: 'duckdb'` or an
+ * explicit `duckdb` engine hint. A `json` hint never registers.
  */
 export function noteNativeDuckDbHandle(db: unknown, engineHint?: string): void {
   if (engineHint === 'json' || isJsonAdapterHandle(db)) return;
@@ -64,12 +64,7 @@ export function noteNativeDuckDbHandle(db: unknown, engineHint?: string): void {
   if (typeof engine === 'string' && engine !== 'duckdb') return;
   const client = duckDbClientOf(db);
   if (!client) return;
-  if (
-    typeof (db as AdapterHandle).getTableSchema === 'function' ||
-    engineHint === 'duckdb'
-  ) {
-    nativeClients.add(client);
-  }
+  if (engine === 'duckdb' || engineHint === 'duckdb') nativeClients.add(client);
 }
 
 /** Whether `db` (a root or any of its transaction handles) is native DuckDB. */

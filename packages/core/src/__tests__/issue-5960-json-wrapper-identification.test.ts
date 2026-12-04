@@ -1,11 +1,12 @@
 /**
  * #5960: since @happyvertical/sql 0.123 the JSON adapter has
  * `getTableSchema`, the structural marker core used to tell a native DuckDB
- * root apart (#3737). A wrapper that forwards `engine`, `client` and
- * `getTableSchema` but hides the JSON-only methods must still be the JSON
- * adapter to core: a save through it reaches the table file, and the differ
- * leaves its existing tables uncompared. Core sees the database only through
- * the wrapper here (Vitest isolates this file's module state).
+ * root apart (#3737). A wrapper that hides the JSON-only methods must never
+ * be native DuckDB to core: a save through it reaches the table file, whether
+ * it forwards `engine` or hides that too. One that forwards `engine` is the
+ * JSON adapter, and the differ leaves its existing tables uncompared. Core
+ * sees the database only through the wrapper here (Vitest isolates this
+ * file's module state).
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,21 +35,31 @@ class Issue5960WrappedItems extends SmrtCollection<Issue5960WrappedItem> {
   static readonly _itemClass = Issue5960WrappedItem;
 }
 
-const HIDDEN = new Set(['inferSchemaFromJSON', 'getTableLoadErrors']);
+const JSON_ONLY = ['inferSchemaFromJSON', 'getTableLoadErrors'];
 
-/** Forwards everything but the JSON adapter's own methods. */
-function wrap(db: DatabaseInterface): DatabaseInterface {
+/** Forwards everything but the named members. */
+function wrap(db: DatabaseInterface, hidden: Set<string>): DatabaseInterface {
   return new Proxy(db, {
     get(target, prop) {
-      if (typeof prop === 'string' && HIDDEN.has(prop)) return undefined;
+      if (typeof prop === 'string' && hidden.has(prop)) return undefined;
       const value = Reflect.get(target, prop, target);
       return typeof value === 'function' ? value.bind(target) : value;
     },
     has(target, prop) {
-      if (typeof prop === 'string' && HIDDEN.has(prop)) return false;
+      if (typeof prop === 'string' && hidden.has(prop)) return false;
       return Reflect.has(target, prop);
     },
   });
+}
+
+async function saveTwice(db: DatabaseInterface, dir: string) {
+  const item = new Issue5960WrappedItem({ db, slug: 'item-1' });
+  await item.initialize();
+  await item.save();
+  item.enabled = false;
+  await item.save();
+  const rows = JSON.parse(readFileSync(join(dir, `${TABLE}.json`), 'utf8'));
+  return rows.find((row: { id: string }) => row.id === item.id)?.enabled;
 }
 
 describe('a wrapped JSON adapter is not native DuckDB (#5960)', () => {
@@ -63,7 +74,7 @@ describe('a wrapped JSON adapter is not native DuckDB (#5960)', () => {
     );
     dir = mkdtempSync(join(tmpdir(), 'issue5960-json-wrapper-'));
     raw = await getDatabase({ type: 'json', url: dir });
-    db = wrap(raw);
+    db = wrap(raw, new Set(JSON_ONLY));
   });
 
   afterEach(async () => {
@@ -78,16 +89,14 @@ describe('a wrapped JSON adapter is not native DuckDB (#5960)', () => {
   });
 
   it('writes a save of an existing row to the table file', async () => {
-    const item = new Issue5960WrappedItem({ db, slug: 'item-1' });
-    await item.initialize();
-    await item.save();
-    item.enabled = false;
-    await item.save();
+    expect(await saveTwice(db, dir)).toBe(false);
+  });
 
-    const rows = JSON.parse(readFileSync(join(dir, `${TABLE}.json`), 'utf8'));
-    expect(
-      rows.find((row: { id: string }) => row.id === item.id)?.enabled,
-    ).toBe(false);
+  it('is not native DuckDB when it hides its engine too', async () => {
+    const bare = wrap(raw, new Set([...JSON_ONLY, 'engine']));
+    expect(typeof bare.getTableSchema).toBe('function');
+    expect(isKnownNativeDuckDbHandle(bare)).toBe(false);
+    expect(await saveTwice(bare, dir)).toBe(false);
   });
 
   it('leaves its existing tables uncompared', async () => {
