@@ -4,9 +4,10 @@
  * root apart (#3737). A wrapper that hides the JSON-only methods must never
  * be native DuckDB to core: a save through it reaches the table file, whether
  * it forwards `engine` or hides that too. One that forwards `engine` is the
- * JSON adapter, and the differ leaves its existing tables uncompared. Core
- * sees the database only through the wrapper here (Vitest isolates this
- * file's module state).
+ * JSON adapter, and the differ leaves its existing tables uncompared. A
+ * native DuckDB root that hides its `engine` stays native DuckDB, so its
+ * migrations keep UUID columns. Core sees each database only through the
+ * wrapper here (Vitest isolates this file's module state).
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,10 @@ import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SmrtCollection } from '../collection';
 import { field } from '../decorators/index.js';
-import { SchemaComparer } from '../migrations/differ.js';
+import {
+  resolveMigrationEngine,
+  SchemaComparer,
+} from '../migrations/differ.js';
 import {
   isJsonAdapterHandle,
   isKnownNativeDuckDbHandle,
@@ -112,5 +116,45 @@ describe('a wrapped JSON adapter is not native DuckDB (#5960)', () => {
     };
     const diff = await new SchemaComparer(db).compare(schemas);
     expect(diff.changes.filter((change) => change.table === TABLE)).toEqual([]);
+  });
+});
+
+describe('a wrapped native DuckDB root stays native (#5960)', () => {
+  let raw: DatabaseInterface;
+  let db: DatabaseInterface;
+
+  beforeEach(async () => {
+    raw = await getDatabase({ type: 'duckdb', url: ':memory:' });
+    db = wrap(raw, new Set(['engine']));
+  });
+
+  afterEach(async () => {
+    await raw?.close?.();
+  });
+
+  it('is identified without its engine and migrates UUID columns as UUID', async () => {
+    expect(isKnownNativeDuckDbHandle(db)).toBe(true);
+    expect(resolveMigrationEngine(db)).toBe('duckdb');
+
+    await raw.query('CREATE TABLE issue5960_native (id UUID PRIMARY KEY)');
+    const diff = await new SchemaComparer(db).compare({
+      issue5960_native: {
+        tableName: 'issue5960_native',
+        ddl: '',
+        columns: {
+          id: { type: 'UUID', primaryKey: true },
+          related_id: { type: 'UUID' },
+        },
+        indexes: [],
+        triggers: [],
+        foreignKeys: [],
+        dependencies: [],
+        version: '1.0.0',
+      },
+    });
+    const added = diff.changes.find(
+      (change) => change.type === 'add_column' && change.name === 'related_id',
+    );
+    expect(added?.sql).toContain('"related_id" UUID');
   });
 });
