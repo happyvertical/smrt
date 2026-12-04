@@ -795,7 +795,7 @@ describe('accepted media review regressions', () => {
       request: {
         id: 'R',
         type: 'feature',
-        status: 'open',
+        status: 'submitted',
         description: 'Host',
       },
       events,
@@ -816,7 +816,9 @@ describe('accepted media review regressions', () => {
     );
     expect(target.textContent).toContain('Host event {name}');
     expect(target.textContent).toContain('Explicit open');
-    expect(target.textContent).toContain('Abierto');
+    expect(target.querySelector('article > dl dd')?.textContent).toBe(
+      'Enviado',
+    );
     expect(target.querySelector('time')?.getAttribute('datetime')).toBe(
       '2026-01-02T01:00:00.000Z',
     );
@@ -830,7 +832,7 @@ describe('accepted media review regressions', () => {
         {
           id: 'E',
           sequence: 1,
-          type: 'open',
+          type: 'branch',
           occurredAt: '2026-01-02T01:00:00Z',
         },
         {
@@ -842,7 +844,7 @@ describe('accepted media review regressions', () => {
         {
           id: 'E3',
           sequence: 3,
-          type: 'open',
+          type: 'branch',
           label: '',
           occurredAt: '2026-01-02T01:00:00Z',
         },
@@ -851,7 +853,7 @@ describe('accepted media review regressions', () => {
     switchLocale('es');
     expect(
       [...target.querySelectorAll('strong')].map((e) => e.textContent),
-    ).toEqual(['Abierto', 'Custom_wire-ID', '']);
+    ).toEqual(['Rama', 'Custom_wire-ID', '']);
   });
   it.each([
     0, 1, 2, 1000,

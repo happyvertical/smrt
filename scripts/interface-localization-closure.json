@@ -12207,13 +12207,26 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Exact ordinary App Shell code generation after full root build and typecheck",
+          "sourceSha256": "d374e1e3f4f1b5fb066061a2f781780d7f033a1f9fbf3c1de49f79bab9976910",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/app-shell-full-root-codegen/receipt.json",
+            "receiptSha256": "bb48e8b2898916b8c88f8e1bb0d3cc3261e75e6af8528c9a923dd4e5c88fc248",
+            "surfaceAnalysis": {
+              "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/app-shell-full-root-codegen/generated-surface-analysis.json",
+              "receiptSha256": "847a46a80acb6bf276fdebe358e801efc0a3fddf9c32f99c85d7aeb0d6ef6e8c"
+            },
+            "verified": "server-side qualified object registration and embedded framework metadata"
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "727178af3848bec0ad9da3c70d1b83e61c38d0f58b5228af4201fcf6e82e8b24"
+      "currentSourceSha256": "d374e1e3f4f1b5fb066061a2f781780d7f033a1f9fbf3c1de49f79bab9976910"
     },
     {
       "path": "packages/app-shell/src/lib/server/smrt.ts",
@@ -13739,13 +13752,26 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Exact ordinary App Shell code generation after full root build and typecheck",
+          "sourceSha256": "a43f8a0aac5677a1fa4bc00a7e000b5303f71b6b2e0c4344f0b78cf19f0e5649",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/app-shell-full-root-codegen/receipt.json",
+            "receiptSha256": "bb48e8b2898916b8c88f8e1bb0d3cc3261e75e6af8528c9a923dd4e5c88fc248",
+            "surfaceAnalysis": {
+              "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/app-shell-full-root-codegen/generated-surface-analysis.json",
+              "receiptSha256": "847a46a80acb6bf276fdebe358e801efc0a3fddf9c32f99c85d7aeb0d6ef6e8c"
+            },
+            "verified": "generated server event handler, canonical request/response metadata, no stock UI rendering"
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "810e575b56366f43b3126f6e20c8e79b7207b8683f6dc7e1098599944c6f0410"
+      "currentSourceSha256": "a43f8a0aac5677a1fa4bc00a7e000b5303f71b6b2e0c4344f0b78cf19f0e5649"
     },
     {
       "path": "packages/app-shell/src/routes/api/_resources/+server.ts",
@@ -22307,7 +22333,7 @@
         "current-added-interface-or-metadata",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "d42ad6afae219a5b02fd7e30ab3106c608dba7dd9fb9b4e89a7d0ed6fa7d720c"
+      "currentSourceSha256": "47d1075b623c9f3330164525db4521dbf31d1810fa5f698d6837d59fdc5dc998"
     },
     {
       "path": "packages/assets/src/svelte/__tests__/media-localization-harness.svelte",
@@ -119237,8 +119263,8 @@
     {
       "path": "packages/smrt-svelte/src/svelte/playground/ShellStylelessPreview.svelte",
       "owner": "shared",
-      "classification": "demo",
-      "rationale": "ShellStylelessPreview.svelte is an isolated demonstration/benchmark fixture, not a published library default. Its seeded domain records, test instructions and scenario labels are deliberately editable fixture data; published component chrome is translated at its owner.",
+      "classification": "translated",
+      "rationale": "The published playground lazy entry mounts the styleless Shell preview. It owns seven keyed captions for the title, toggle, drawer, navigation, inspector, and nested disclosure title and body. Chromium checked all seven in English, Spanish and English on the same mounted preview. The reset checkbox stayed selected, the drawer stayed open and the disclosures retained their state. Seeded example values retain their literal text.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -119321,6 +119347,23 @@
               "document.head.append"
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
+          }
+        },
+        {
+          "method": "Published Playground locale and retained state verification",
+          "sourceSha256": "7f1a3d8e761bddf0d572fb65748275513cff540ae0049ab602ca708b85bdedad",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/styleless-closure-authority.json",
+            "receiptSha256": "4d61bc783b3ab712e23b2d4e013ad915857904a610ea134b536ac8aeb3f269e8",
+            "catalogReferences": [
+              "ui.svelte_preview.toggle",
+              "ui.svelte_preview.title",
+              "ui.svelte_preview.navigation",
+              "ui.svelte_preview.inspector",
+              "ui.svelte_preview.drawer",
+              "ui.svelte_preview.nestedTitle",
+              "ui.svelte_preview.nestedBody"
+            ]
           }
         }
       ],
