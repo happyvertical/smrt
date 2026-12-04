@@ -34,7 +34,13 @@ export function createRecipeScreensSource(
   const projectionParams = definition.displayLabelProjection?.fallbackKey
     ? { presentation: 'displayLabel' as const }
     : undefined;
-  const readProjection = (payload: ScreenRecord): ScreenRecord => {
+  const canRetainPresentation = (payload: unknown) =>
+    projectionParams !== undefined &&
+    fetchers.hasDisplayLabelPresentation?.(payload) === true;
+  const readProjection = (
+    payload: ScreenRecord,
+    retainPresentation: boolean,
+  ): ScreenRecord => {
     if (
       !projectionParams ||
       !Object.hasOwn(payload, 'data') ||
@@ -44,11 +50,15 @@ export function createRecipeScreensSource(
     )
       return payload;
     const row = unwrapItemResult(payload, `presentation(${name})`);
-    retainScreenRecordPresentation(row, payload);
+    if (retainPresentation) retainScreenRecordPresentation(row, payload);
     return row;
   };
-  const readRows = (payload: unknown) =>
-    unwrapListResult(payload, name).map(readProjection);
+  const readRows = (payload: unknown) => {
+    const retainPresentation = canRetainPresentation(payload);
+    return unwrapListResult(payload, name).map((item) =>
+      readProjection(item, retainPresentation),
+    );
+  };
   const allowed = (action: string) =>
     definition.actions?.includes(action) === true;
   const inScope = (row: ScreenRecord) =>
@@ -108,7 +118,8 @@ export function createRecipeScreensSource(
           ? await fetchers.get?.(encodeURIComponent(id), projectionParams)
           : await fetchers.get?.(encodeURIComponent(id));
         const row = unwrapItemResult(payload, `get(${name})`);
-        if (projectionParams) retainScreenRecordPresentation(row, payload);
+        if (canRetainPresentation(payload))
+          retainScreenRecordPresentation(row, payload);
         return row && inScope(row) ? row : undefined;
       } catch (error) {
         if (error instanceof SmrtWebRequestError && error.status === 404)

@@ -47,11 +47,12 @@ import {
 } from '@happyvertical/smrt-ui/data-surface';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type {
-  AssistantClientToolCall,
-  AssistantClientToolResult,
-  AssistantStatus,
-  AssistantTurnStep,
+import {
+  type AssistantClientToolCall,
+  type AssistantClientToolResult,
+  type AssistantStatus,
+  type AssistantTurnStep,
+  AssistantTurnStreamError,
 } from '../../../assistant-turn-events.js';
 import {
   type AssistantChoiceSet,
@@ -102,6 +103,8 @@ export interface AssistantPendingSend {
   status: AssistantPendingSendStatus;
   /** Safe transport failure, owned by this send's retry presentation. */
   error?: string;
+  /** Presentation provenance for a streamed send failure. */
+  streamError?: AssistantTurnStreamError;
   sentAt: number;
   attachments?: AssistantAttachmentRef[];
 }
@@ -390,6 +393,8 @@ export interface AssistantDockController {
    * `setError`; a host or the dock's own `handleSend` can also report a
    * failure here. */
   readonly error: string | null;
+  /** Presentation provenance when the current dock error came from an SSE turn. */
+  readonly streamError?: AssistantTurnStreamError | undefined;
   /** The composer's current draft text (#2991). Two-way: it follows what
    * the user types, and `setDraft` replaces it. Cleared after a send the
    * transport accepted when the draft is still the text that was sent;
@@ -457,7 +462,7 @@ export interface AssistantDockController {
    * no narrower place to live (a failed `loadThreads`/`loadModels`, or a
    * `send()` rejection AssistantDock's `handleSend` wants surfaced at the
    * dock level in addition to the pending send's own `'failed'` status). */
-  setError(message: string | null): void;
+  setError(cause: string | Error | null): void;
   loadThreads(): Promise<void>;
   loadModels(): Promise<void>;
   setSelectedModel(modelId: string | undefined): void;
@@ -559,7 +564,7 @@ export function createAssistantDockController(
   let surfaces = $state<DataSurfaceIdentity[]>(options.surfaces ?? []);
   let models = $state<ModelOption[]>([]);
   let selectedModel = $state<string | undefined>(undefined);
-  let error = $state<string | null>(null);
+  let error = $state<string | AssistantTurnStreamError | null>(null);
   let draft = $state<string>(options.initialDraft ?? '');
 
   // ---- streamed turns and browser tools (#2908) ---------------------------
@@ -781,8 +786,11 @@ export function createAssistantDockController(
     };
   }
 
-  function setError(message: string | null) {
-    error = message;
+  function setError(cause: string | Error | null) {
+    error =
+      cause instanceof Error && !(cause instanceof AssistantTurnStreamError)
+        ? cause.message
+        : cause;
   }
 
   function setDraft(text: string) {
@@ -1533,6 +1541,9 @@ export function createAssistantDockController(
                 ...p,
                 status: 'failed' as const,
                 error: error instanceof Error ? error.message : String(error),
+                ...(error instanceof AssistantTurnStreamError
+                  ? { streamError: error }
+                  : {}),
               }
             : p,
         );
@@ -2134,7 +2145,7 @@ export function createAssistantDockController(
       error = null;
     } catch (err) {
       if (disposed || epoch !== contextEpoch) return;
-      error = err instanceof Error ? err.message : String(err);
+      setError(err instanceof Error ? err : String(err));
     }
   }
 
@@ -2552,7 +2563,10 @@ export function createAssistantDockController(
       return selectedModel;
     },
     get error() {
-      return error;
+      return error instanceof AssistantTurnStreamError ? error.message : error;
+    },
+    get streamError() {
+      return error instanceof AssistantTurnStreamError ? error : undefined;
     },
     get draft() {
       return draft;

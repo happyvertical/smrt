@@ -309,4 +309,24 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'Usuarios ayer',
   },
+  {
+    key: 'analytics.trend_badge.rise_aria',
+    locale: 'es',
+    template: 'Aumentó un {percent}',
+  },
+  {
+    key: 'analytics.trend_badge.fall_aria',
+    locale: 'es',
+    template: 'Disminuyó un {percent}',
+  },
+  {
+    key: 'analytics.trend_badge.flat_aria',
+    locale: 'es',
+    template: 'Estable ({percent})',
+  },
+  {
+    key: 'analytics.trend_badge.new_aria',
+    locale: 'es',
+    template: 'Nueva actividad',
+  },
 ];

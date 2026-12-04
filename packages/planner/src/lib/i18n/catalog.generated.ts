@@ -4527,5 +4527,66 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template:
         'Your storage preference could not be changed. Your existing plan is preserved.',
     },
+    {
+      key: 'planner.report.build_failed',
+      locale: 'en',
+      template: 'I could not build that report. What should it show?',
+    },
+    {
+      key: 'planner.report.invalid_operation',
+      locale: 'en',
+      template:
+        'I cannot use that operation on {source}. What should the report show instead?',
+    },
+    {
+      key: 'planner.report.invalid_value',
+      locale: 'en',
+      template: 'That value does not fit {source}. What value did you mean?',
+    },
+    {
+      key: 'planner.route.blueprint_moved',
+      locale: 'en',
+      template: 'The Blueprint moved to {tab} in the Planner.',
+    },
+    {
+      key: 'planner.route.cookbook_moved',
+      locale: 'en',
+      template: 'Find the Cookbook on {tab} in the Planner.',
+    },
+    {
+      key: 'planner.route.export_link',
+      locale: 'en',
+      template: 'the Export tab',
+    },
+    {
+      key: 'planner.route.recipe_help',
+      locale: 'en',
+      template: '{section} help',
+    },
+    {
+      key: 'planner.route.recipe_help_title',
+      locale: 'en',
+      template: '{section} help · SMRT Planner',
+    },
+    {
+      key: 'planner.route.recipe_options',
+      locale: 'en',
+      template: '{section} options',
+    },
+    {
+      key: 'planner.route.recipe_options_title',
+      locale: 'en',
+      template: '{section} options · SMRT Planner',
+    },
+    {
+      key: 'planner.shell.ai_status',
+      locale: 'en',
+      template: 'AI status',
+    },
+    {
+      key: 'planner.shell.static_demo',
+      locale: 'en',
+      template: 'static demo',
+    },
   ],
 };

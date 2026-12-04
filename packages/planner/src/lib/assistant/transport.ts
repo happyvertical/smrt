@@ -28,6 +28,8 @@ import {
 import type { CommandResult } from '../planner/commands/types.ts';
 import type { Recipe } from '../recipes/types.ts';
 import {
+  mergeReportIntent,
+  presentReportTemplate,
   type ReportFollowUp,
   type ReportFollowUpOption,
   type ReportIntent,
@@ -283,7 +285,11 @@ function presentReportQuestion(
   t: PlannerTranslate,
 ): string {
   if (!followUp.promptKey) return followUp.prompt;
-  const value = t(followUp.promptKey, followUp.variables);
+  const value = presentReportTemplate(
+    t,
+    followUp.promptKey,
+    followUp.variables,
+  );
   return value === followUp.promptKey ? followUp.prompt : value;
 }
 function presentReportOption(
@@ -291,7 +297,7 @@ function presentReportOption(
   t: PlannerTranslate,
 ): string {
   if (!option.labelKey) return option.label;
-  const value = t(option.labelKey, option.variables);
+  const value = presentReportTemplate(t, option.labelKey, option.variables);
   return value === option.labelKey ? option.label : value;
 }
 
@@ -327,19 +333,6 @@ export function reportQuestion(
       },
     ],
   };
-}
-
-/** Merge a follow-up pick or a model's partial answer into a pending intent. */
-function mergeIntent(
-  base: ReportIntent,
-  patch: Partial<ReportIntent>,
-): ReportIntent {
-  const out: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) delete out[key];
-    else out[key] = value;
-  }
-  return out as unknown as ReportIntent;
 }
 
 /** Words that are filler, or time words the report reads itself. */
@@ -685,7 +678,7 @@ export function createBrowserAssistantTransport(
       if (pick) {
         const next = await buildReport(
           reports,
-          mergeIntent(intent, pick.apply),
+          mergeReportIntent(intent, pick.apply),
           text,
           followUp,
           current,
@@ -738,7 +731,7 @@ export function createBrowserAssistantTransport(
     if (!current) return { content: '' };
     const built = await buildReport(
       reports,
-      mergeIntent(current.intent, option.apply),
+      mergeReportIntent(current.intent, option.apply),
       `${current.text} ${reply}`.trim(),
       current.followUp,
       isCurrent,
@@ -1135,7 +1128,7 @@ export function createBrowserAssistantTransport(
       let reportIntent: ReportIntent | null = null;
       let reportWords = text;
       if (asked && change.report) {
-        reportIntent = mergeIntent(asked.intent, change.report);
+        reportIntent = mergeReportIntent(asked.intent, change.report);
         reportWords = `${asked.text} ${text}`;
       } else if (change.report) {
         reportIntent = change.report;
@@ -1174,7 +1167,7 @@ export function createBrowserAssistantTransport(
         if (pick) {
           const built = await buildReport(
             reports,
-            mergeIntent(asked.intent, pick.apply),
+            mergeReportIntent(asked.intent, pick.apply),
             asked.text,
             asked.followUp,
             () => active(operation),

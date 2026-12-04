@@ -10,6 +10,7 @@ export const recipeMessages = defineMessages({
   'social.recipe.the_social_accounts_you_can_post_to_and_their_settings':
     'The social accounts you can post to, and their settings.',
   'social.recipe.account': 'account',
+  'social.recipe.account_field': 'Account',
   'social.recipe.text': 'Text',
   'social.recipe.link': 'Link',
   'social.recipe.kind_of_post': 'Kind of post',
@@ -30,6 +31,7 @@ export const recipeMessages = defineMessages({
   'social.recipe.connection_expires': 'Connection expires',
   'social.recipe.permissions_granted': 'Permissions granted',
   'social.recipe.post': 'post',
+  'social.recipe.post_field': 'Post',
   'social.recipe.measured_on': 'Measured on',
   'social.recipe.numbers': 'Numbers',
   'social.recipe.social': 'Social',

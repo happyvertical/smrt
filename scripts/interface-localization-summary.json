@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 19012,
-  "spanish": 19012,
+  "english": 19036,
+  "spanish": 19036,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -23,8 +23,8 @@
     },
     "analytics": {
       "kind": "interface",
-      "english": 187,
-      "spanish": 187
+      "english": 191,
+      "spanish": 191
     },
     "app-cli": {
       "kind": "framework",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1062,
-      "spanish": 1062
+      "english": 1066,
+      "spanish": 1066
     },
     "approvals": {
       "kind": "interface",
@@ -223,8 +223,8 @@
     },
     "planner": {
       "kind": "interface",
-      "english": 885,
-      "spanish": 885
+      "english": 897,
+      "spanish": 897
     },
     "playbooks": {
       "kind": "interface",
@@ -368,8 +368,8 @@
     },
     "social": {
       "kind": "interface",
-      "english": 210,
-      "spanish": 210
+      "english": 215,
+      "spanish": 215
     },
     "spreadsheets": {
       "kind": "framework",
@@ -443,8 +443,8 @@
     },
     "webhooks": {
       "kind": "interface",
-      "english": 38,
-      "spanish": 38
+      "english": 37,
+      "spanish": 37
     },
     "workflows": {
       "kind": "framework",

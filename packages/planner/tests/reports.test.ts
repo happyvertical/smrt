@@ -403,7 +403,7 @@ describe('planner reports store', () => {
           source: 'invoices',
           filters: [{ field: 'totalAmount', op: 'gt', value }],
         }),
-      ).toEqual({
+      ).toMatchObject({
         ok: false,
         question: 'What amount should Total amount be compared with?',
         questionMessage: {

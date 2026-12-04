@@ -21,7 +21,7 @@ import { M as B } from '../component-messages.js';
 import { useWebMcpTool } from '@happyvertical/smrt-svelte';
 import { Form, TextInput } from '@happyvertical/smrt-svelte/forms';
 import { liveCollection } from '@happyvertical/smrt-svelte/web';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedMoney, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 import {
@@ -43,7 +43,8 @@ interface Props {
 }
 
 const { definition, basePath = '/api/v1' }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 // Build the reference collection once (from the initial props), then bind a
 // runes-reactive live view. `liveCollection` installs a `$effect` internally, so
@@ -151,7 +152,7 @@ async function addProduct() {
         <li class="smrt-live-product-list__item" data-smrt-part="item">
           <span class="smrt-live-product-list__item-name" data-smrt-part="label">{row.name}</span>
           {#if row.price != null}
-            <span class="smrt-live-product-list__item-price" data-smrt-part="value">${row.price}</span>
+            <span class="smrt-live-product-list__item-price" data-smrt-part="value">{formatLocalizedMoney(row.price, { locale: i18n.locale, currency: 'USD' })}</span>
           {/if}
         </li>
       {/each}

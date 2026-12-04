@@ -162,3 +162,71 @@ test('ignored producer outputs require their data/REST contract and cannot hide 
     assert.ok((await discoverInterfaceSources(root)).included.includes(data), 'tracked data remains owned source');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+async function assertRetiredMatcherRequiresReview(owner, sourceRoot) {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const root = mkdtempSync(path.join(tmpdir(), 'smrt-retired-localization-source-'));
+  const retired = `${sourceRoot}/params/settingsSection.ts`;
+  const inherited = `${sourceRoot}/diagnostic.ts`;
+  const sameBasename = `${sourceRoot}/other/settingsSection.ts`;
+  const baseline = [inherited, retired, sameBasename];
+  const source = 'export const message = "Review the settings.";\n';
+  const put = (file, text) => {
+    const absolute = path.join(root, file);
+    mkdirSync(path.dirname(absolute), { recursive: true });
+    writeFileSync(absolute, text);
+  };
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
+  const commit = (message) => git('-c', 'user.name=Closure Fixture', '-c', 'user.email=closure@example.test', '-c', 'commit.gpgsign=false', 'commit', '-qm', message);
+  const check = async (candidates = [], files = []) => {
+    const discovery = await discoverInterfaceSources(root);
+    requireNewCandidateReview(baseline, candidates, discovery.included);
+    return validateClosure({ schemaVersion: 1, files }, candidates, (file) => readFileSync(path.join(root, file)));
+  };
+
+  try {
+    git('init', '-q');
+    put(retired, 'export const match = (section: string) => section === "profile";\n');
+    put(inherited, 'export const diagnostic = "Review the original settings.";\n');
+    put(sameBasename, 'export const section = "profile";\n');
+    git('add', '.');
+    commit('Record historical matcher');
+    git('rm', '-q', retired);
+    commit('Retire matcher');
+    assert.equal((await check()).files, 0);
+
+    put(retired, source);
+    put(inherited, 'export { message as diagnostic } from "./params/settingsSection.js";\n');
+    git('add', '--', retired, inherited);
+    assert.deepEqual((await discoverInterfaceSources(root)).included, [inherited, sameBasename, retired]);
+    await assert.rejects(check(), new Error(`Unreviewed new localization candidate: ${retired}`));
+    await assert.rejects(check([retired]), new Error(`Missing localization disposition: ${retired}`));
+
+    const reviewedSource = 'export const message = (authoredLabel: string) => authoredLabel;\n';
+    put(retired, reviewedSource);
+    git('add', '--', retired);
+    const current = {
+      ...row,
+      path: retired,
+      owner,
+      rationale: 'The restored helper passes through an authored diagnostic label.',
+      currentSourceSha256: createHash('sha256').update(reviewedSource).digest('hex'),
+    };
+    assert.equal((await check([retired], [current])).files, 1);
+    put(retired, source.replace('Review', 'Open'));
+    await assert.rejects(check([retired], [current]), new Error(`Unreviewed localization source change: ${retired}`));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+for (const [owner, sourceRoot] of [
+  ['app-shell', 'packages/app-shell/src'],
+  ['template-sveltekit', 'packages/template-sveltekit/template/src'],
+]) {
+  test(`a tracked reactivation of the retired ${owner} matcher requires fresh closure evidence`, () =>
+    assertRetiredMatcherRequiresReview(owner, sourceRoot));
+}

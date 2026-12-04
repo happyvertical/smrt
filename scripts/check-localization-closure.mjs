@@ -30,6 +30,10 @@ export function validateClosure(ledger, candidates, readSource) {
 
 export function requireNewCandidateReview(baselineSources, candidates, currentSources) {
   const baseline = new Set(baselineSources);
+  // The SvelteKit 3 migration (50f65a18be527, #5840) retired both matchers.
+  // Keep their historical baseline entries and require current receipts if they return.
+  baseline.delete('packages/app-shell/src/params/settingsSection.ts');
+  baseline.delete('packages/template-sveltekit/template/src/params/settingsSection.ts');
   const reviewed = new Set(candidates);
   for (const file of currentSources) if (!baseline.has(file) && !reviewed.has(file)) throw new Error(`Unreviewed new localization candidate: ${file}`);
 }

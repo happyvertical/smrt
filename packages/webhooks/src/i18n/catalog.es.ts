@@ -73,11 +73,6 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Punto de conexión',
   },
   {
-    key: 'webhooks.ui.endpoint_example',
-    locale: 'es',
-    template: 'https://partner.example/webhooks',
-  },
-  {
     key: 'webhooks.ui.events',
     locale: 'es',
     template: 'Eventos',

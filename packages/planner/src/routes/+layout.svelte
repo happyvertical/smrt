@@ -3,9 +3,18 @@ import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { resolvePlannerSnapshot } from '#lib/i18n/snapshot.js';
 
 // The standalone app owns its request context. Embedded Planner inherits its host.
-const standaloneSnapshot = resolvePlannerSnapshot('en');
-setI18nContext(createI18nContext(standaloneSnapshot));
+const initialSnapshot = resolvePlannerSnapshot('en');
+let standaloneSnapshot = $state.raw(initialSnapshot);
+const standaloneI18n = createI18nContext(initialSnapshot);
+setI18nContext(standaloneI18n);
+onMount(() => {
+  const preferred = navigator.language;
+  if (preferred) standaloneSnapshot = resolvePlannerSnapshot(preferred);
+  standaloneI18n.snapshot = standaloneSnapshot;
+  document.documentElement.lang = standaloneSnapshot.locale;
+});
 
+import { presentModelLabel } from '#lib/i18n/models.js';
 import { presentPackageLabel } from '#lib/i18n/packages.js';
 import { localizePlannerRecipe } from '#lib/i18n/recipes.js';
 import { M } from '#lib/i18n/strings.js';
@@ -22,7 +31,7 @@ import {
   type ShellNavGroup,
   type ShellNavItem,
 } from '@happyvertical/smrt-svelte/workspace';
-import { setContext } from 'svelte';
+import { onMount, setContext } from 'svelte';
 import { aiState } from '#lib/ai/instance.ts';
 import smrtMark from '#lib/assets/smrt-mark.svg';
 import { exposedModels, getModel, getPackage } from '#lib/catalog/index.ts';
@@ -285,7 +294,7 @@ const packageGroups: ShellNavGroup[] = $derived(
           ...exposedModels(pkg).map((model) => ({
             id: `package:${pkg.id}:${model.name}`,
             href: appHref(`/m/${pkg.id}/${model.name}/`),
-            label: model.name,
+            label: presentModelLabel(model, i18n),
           })),
         ],
       },
@@ -500,13 +509,13 @@ function flushOnHide() {
   {nav}
   {navGroups}
   currentHref={page.url.pathname + appQuery()}
-  environment="static demo"
+  environment={i18n.t(M["planner.shell.static_demo"])}
   layout={cookbookStore.layout ?? null}
   onlayoutchange={(next) => cookbookStore.setLayout(next)}
   slotItems={[
     {
       id: 'ai-status',
-      label: 'AI status',
+      label: i18n.t(M["planner.shell.ai_status"]),
       slot: 'leftSidebar.footer',
       render: aiStatus,
     },

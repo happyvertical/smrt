@@ -19,6 +19,7 @@ import {
 import type { CatalogField, CatalogModel } from '../catalog/types.ts';
 import { isMoneyField } from '../data/fakes.ts';
 import { fieldLabel } from '../data/format.ts';
+import type { PlannerTranslate } from '../i18n/translate.js';
 import { type Recipe, recipeNav } from '../recipes/index.ts';
 
 /** The RuntimeReport model saved reports are rows of. */
@@ -36,6 +37,25 @@ export interface PlannerReportSource extends RuntimeReportMemorySource {
   dateField?: string;
   /** The money field a "summary" or "total" sums by default. */
   amountField?: string;
+}
+
+const sourceCaptionKeys = new WeakMap<PlannerReportSource, string>();
+
+export function sourceCaptionKey(
+  source: PlannerReportSource,
+): string | undefined {
+  return sourceCaptionKeys.get(source);
+}
+
+/** Resolve only an owning caption key, leaving explicit host values untouched. */
+export function reportCaption(
+  t: PlannerTranslate,
+  key: string | null | undefined,
+  literal: string,
+): string {
+  if (!key) return literal;
+  const value = t(key);
+  return value === key ? literal : value;
 }
 
 function columnType(field: CatalogField): RuntimeReportColumnType | null {
@@ -146,14 +166,24 @@ export function plannerReportSources(
   recipes: readonly Recipe[],
 ): PlannerReportSource[] {
   const on = new Set(recipeIds);
-  const entries = new Map<string, ReturnType<typeof recipeNav>>();
+  const entries = new Map<
+    string,
+    {
+      target: ReturnType<typeof recipeNav>[number];
+      labelKey?: string;
+    }[]
+  >();
   for (const recipe of recipes) {
     if (!on.has(recipe.id)) continue;
     for (const entry of recipeNav(recipe)) {
       if (entry.model.id === RUNTIME_REPORT_MODEL) continue;
+      const labelKey = recipe.nav.find(
+        (declared) =>
+          declared.model === entry.model.id && declared.key === entry.key,
+      )?.labelKey;
       entries.set(entry.model.id, [
         ...(entries.get(entry.model.id) ?? []),
-        entry,
+        { target: entry, labelKey },
       ]);
     }
   }
@@ -162,12 +192,15 @@ export function plannerReportSources(
   for (const [modelId, list] of entries) {
     // A filtered entry ("Sales orders") shows part of the rows; the source is
     // the whole model, so the unfiltered entry's label names it when there is one.
-    const entry = list.find((e) => !e.filter) ?? list[0];
+    const { target: entry, labelKey } =
+      list.find((e) => !e.target.filter) ?? list[0];
     let id = sourceId(entry.model.name);
     // Two packages with one class name: keep both, told apart by package.
     if (ids.has(id)) id = `${entry.packageId}.${id}`;
     ids.add(id);
-    seen.set(modelId, reportSourceFor(entry.model, entry.label, id));
+    const source = reportSourceFor(entry.model, entry.label, id);
+    if (labelKey) sourceCaptionKeys.set(source, labelKey);
+    seen.set(modelId, source);
   }
   return [...seen.values()];
 }

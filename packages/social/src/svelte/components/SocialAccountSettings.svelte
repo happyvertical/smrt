@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Checkbox, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import {
   type PublishPolicyChange,
@@ -123,6 +124,13 @@ function modeLabel(mode: PublishMode): string {
   return enumLabel(t, mode);
 }
 
+const configuredCount = $derived(
+  formatLocalizedNumber(accounts.length, {
+    locale: i18n.locale,
+    fallback: String(accounts.length),
+  }),
+);
+
 const platforms = $derived<
   Array<{ platform: SocialPlatformType; label: string }>
 >([
@@ -144,7 +152,7 @@ function statusLabel(account: SocialAccountSettingsItem): string {
   <header class="smrt-social-account-settings__toolbar" data-smrt-part="header">
     <div>
       <h2>{t(M['social.account_settings.heading'])}</h2>
-      <p>{accounts.length === 1 ? t(M['social.account_settings.configured_one'], { count: accounts.length.toLocaleString(i18n.locale) }) : t(M['social.account_settings.configured_other'], { count: accounts.length.toLocaleString(i18n.locale) })}</p>
+      <p>{accounts.length === 1 ? t(M['social.account_settings.configured_one'], { count: configuredCount }) : t(M['social.account_settings.configured_other'], { count: configuredCount })}</p>
     </div>
     {#if onRefresh}
       <Button variant="secondary" onclick={() => onRefresh?.()} disabled={loading}>{t(L["social.ui.refresh"])}</Button>
@@ -181,12 +189,17 @@ function statusLabel(account: SocialAccountSettingsItem): string {
             {/if}
             {#if account.publishMode}
               <p>
-                {t(L["social.ui.mode"])} {modeLabel(account.publishMode)}
-                {account.publishMode === 'public' && !account.publicPublishingAllowed ? t(L["social.ui.blocked"]) : ''}
+                {t(account.publishMode === 'public' && !account.publicPublishingAllowed
+                  ? M['social.account_settings.blocked_mode_summary']
+                  : M['social.account_settings.mode_summary'], {
+                  mode: modeLabel(account.publishMode),
+                })}
               </p>
             {/if}
             {#if account.missingPermissions?.length}
-              <p class="smrt-social-account-settings__warning" data-smrt-part="description">{t(L["social.ui.missing"])} {account.missingPermissions.join(', ')}</p>
+              <p class="smrt-social-account-settings__warning" data-smrt-part="description">{t(M['social.account_settings.missing_permissions'], {
+                permissions: account.missingPermissions.join(', '),
+              })}</p>
             {/if}
             {#if !readonly && onChangePublishPolicy && account.isActive}
               <div class="smrt-social-account-settings__policy" role="group" aria-label={t(M['social.account_settings.policy_aria'], { name: account.name })}>

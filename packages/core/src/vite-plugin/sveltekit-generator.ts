@@ -3541,7 +3541,7 @@ ${serializerImports ? `${serializerImports}\n` : ''}${hasPost ? "import { assert
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
 // Note: ${className} is auto-registered by the Vite plugin scanner
-${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !listUsesSerializer, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: tenant-scoped reads fail closed to global (NULL-tenant) rows when no
   // tenant context is active (public/anonymous read). The scope is resolved at
@@ -3591,8 +3591,8 @@ ${
     : listUsesPermissionScopedBody
       ? `${listAndCount}
   // Field read permissions make the body vary by caller permissions → v1 body-hash ETag (#1565).
-  const items_public = items.map((item) => ${objectDef.displayLabelProjection ? "(new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel' ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))" : 'toPublicJSONValue(item, publicJsonOptions)'});
-  return conditionalJson(request, { items: items_public, count, limit, offset });`
+  ${objectDef.displayLabelProjection ? "const presentation = new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel';\n  " : ''}const items_public = items.map((item) => ${objectDef.displayLabelProjection ? '(presentation ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))' : 'toPublicJSONValue(item, publicJsonOptions)'});
+  return conditionalJson(request, { items: items_public, count, limit, offset }${objectDef.displayLabelProjection ? ', presentation' : ''});`
       : `  // ETag v2 (#1765): the table-version ETag is checked first; on a concrete
   // If-None-Match the list query below never runs (zero-query 304).
   return conditionalVersionedRead(request, collection.db, collection.tableName, async () => {
@@ -3755,7 +3755,7 @@ import { error${hasPut || hasDelete ? ', json' : ''} } from '@sveltejs/kit';
 ${serializerImports ? `${serializerImports}\n` : ''}${hasGet || hasPut || hasDelete ? "import { normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}${hasPut ? "import { applyUpdateInput, prepareWriteInput, ObjectRegistry } from '@happyvertical/smrt-core';\n" : ''}${hasGet ? "import { tenancyReadScope } from '@happyvertical/smrt-core';\n" : ''}
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
-${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !getUsesSerializer, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: a tenant-scoped single read fails closed to global (NULL-tenant)
   // rows when no tenant context is active, so a public/anonymous GET /:id can't
@@ -3792,7 +3792,7 @@ ${generateNotFoundError(className)}
       ? `${getForRead}
 ${generateNotFoundError(className)}
   // Field read permissions make the body vary by caller permissions → v1 body-hash ETag (#1565).
-  return conditionalJson(request, ${objectDef.displayLabelProjection ? "(new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel' ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions))" : 'toPublicJSONValue(item, publicJsonOptions)'});`
+  ${objectDef.displayLabelProjection ? "const presentation = new URL(request.url).searchParams.get('smrt[presentation]') === 'displayLabel';\n  " : ''}return conditionalJson(request, ${objectDef.displayLabelProjection ? '(presentation ? toPublicJSONProjection(item, publicJsonOptions) : toPublicJSONValue(item, publicJsonOptions)), presentation' : 'toPublicJSONValue(item, publicJsonOptions)'});`
       : `  // ETag v2 (#1765): a concrete If-None-Match answers 304 without the row fetch
   // (a delete advances the version, so a since-deleted row can't false-match);
   // a wildcard \`*\` is deferred until the fetch confirms the row exists.

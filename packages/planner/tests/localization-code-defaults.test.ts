@@ -19,14 +19,14 @@ const englishRows = messageCatalog.messages.filter(
 const oldIds = new Set(englishRows.map((row) => row.key));
 const oldKeys = new Map(englishRows.map((row) => [row.template, row.key]));
 
-it('preserves all885 public keys/defaults and exact duplicate-template reverse precedence', async () => {
+it('holds all 897 public keys/defaults and exact duplicate-template reverse precedence', async () => {
   const { plannerDefaultKeys, plannerCodeDefault } = await import(
     '../src/lib/i18n/code-defaults.ts'
   );
   const { translatePlannerStock } = await import('../src/lib/i18n/stock.ts');
   const { english } = await import('../src/lib/i18n/translate.ts');
   expect(plannerDefaultKeys).toEqual([...oldIds].sort());
-  expect(plannerDefaultKeys).toHaveLength(885);
+  expect(plannerDefaultKeys).toHaveLength(897);
   for (const row of englishRows) {
     expect(plannerCodeDefault(row.key)).toBe(row.template);
     expect(english(row.key)).toBe(row.template);
@@ -37,6 +37,9 @@ it('preserves all885 public keys/defaults and exact duplicate-template reverse p
       `host:${oldIds.has(row.template) ? row.template : oldKeys.get(row.template)}`,
     );
   }
+  expect(translatePlannerStock('Export tab', (key) => key)).toBe(
+    'planner.copy.export_tab_101292',
+  );
   const duplicates = englishRows.filter(
     (row, index) =>
       englishRows.findIndex((other) => other.template === row.template) !==

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -12,6 +12,10 @@ import type {
   WebhookSubscriptionRecord,
 } from '../types.js';
 import { enumLabel, L } from './strings.js';
+
+// Fixed reserved URL data for the endpoint placeholder.
+const ENDPOINT_EXAMPLE_URL: `https://${string}.example/${string}` =
+  'https://partner.example/webhooks';
 
 interface Props {
   /** Safe subscription summaries for the authenticated administrator. */
@@ -78,7 +82,7 @@ async function submit() {
     <h2 id={`${uid}-title`} data-smrt-part="title">{t(L["webhooks.ui.outbound_webhooks"])}</h2>
     <form onsubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label for={`${uid}-url`}>{t(L["webhooks.ui.endpoint"])}</label>
-      <Input id={`${uid}-url`} bind:value={url} type="url" required placeholder={t(L['webhooks.ui.endpoint_example'])} disabled={busy} />
+      <Input id={`${uid}-url`} bind:value={url} type="url" required placeholder={ENDPOINT_EXAMPLE_URL} disabled={busy} />
       <label for={`${uid}-events`}>{t(L["webhooks.ui.events"])}</label>
       <Input id={`${uid}-events`} bind:value={events} disabled={busy} />
       <label for={`${uid}-models`}>{t(L["webhooks.ui.models"])}</label>
@@ -105,7 +109,7 @@ async function submit() {
         <caption>{t(L["webhooks.ui.recent_webhook_deliveries"])}</caption>
         <thead data-smrt-part="header"><tr><th scope="col">{t(L["webhooks.ui.delivery"])}</th><th scope="col">{t(L["webhooks.ui.status"])}</th><th scope="col">{t(L["webhooks.ui.attempts"])}</th><th scope="col">{t(L["webhooks.ui.response"])}</th><th scope="col">{t(L["webhooks.ui.actions"])}</th></tr></thead>
         <tbody data-smrt-part="body">{#each deliveries as delivery (delivery.id)}
-          <tr><td>{delivery.id}</td><td>{enumLabel(t, delivery.status, true)}</td><td>{delivery.attempts.toLocaleString(i18n.locale)}</td><td>{delivery.responseStatus ?? '—'}</td><td>
+          <tr><td>{delivery.id}</td><td>{enumLabel(t, delivery.status, true)}</td><td>{formatLocalizedNumber(delivery.attempts, { locale: i18n.locale, fallback: String(delivery.attempts) })}</td><td>{delivery.responseStatus ?? '—'}</td><td>
             {#if delivery.status === 'failed'}<Button disabled={busy} onclick={() => action(() => onReplay(delivery.id))}>{t(L["webhooks.ui.retry_delivery"])}</Button>{/if}
           </td></tr>
         {:else}<tr><td colspan="5">{t(L["webhooks.ui.no_deliveries_yet"])}</td></tr>{/each}</tbody>

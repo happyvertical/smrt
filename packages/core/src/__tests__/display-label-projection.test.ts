@@ -338,6 +338,56 @@ describe('display label projection', () => {
         .sort(),
     ).toEqual([false, true]);
   });
+  it('marks runtime projection responses and their validators without changing ordinary reads', async () => {
+    const { customer } = await seed(' ', null);
+    const handler = new APIGenerator(
+      { basePath: '/api' },
+      { db },
+    ).generateHandler();
+    const collection = 'http://fixture/api/displaycustomers';
+    const request = (url: string, etag?: string) =>
+      handler(
+        new Request(url, { headers: etag ? { 'if-none-match': etag } : {} }),
+      );
+
+    for (const url of [collection, `${collection}/${customer.id}`]) {
+      const projectedUrl = `${url}?smrt[presentation]=displayLabel`;
+      const legacy = await request(url);
+      const projected = await request(projectedUrl);
+      const legacyTag = legacy.headers.get('etag');
+      const projectedTag = projected.headers.get('etag');
+      if (!legacyTag || !projectedTag) throw new Error('Missing validators');
+      expect(projectedTag).not.toBe(legacyTag);
+      expect(legacy.headers.get('SMRT-Presentation')).toBeNull();
+      expect(projected.headers.get('SMRT-Presentation')).toBe(
+        'display-label-v1',
+      );
+      const unknown = await request(`${url}?smrt[presentation]=future`);
+      expect(unknown.headers.get('SMRT-Presentation')).toBeNull();
+      expect(await unknown.text()).toBe(await legacy.text());
+      const crossed = await request(projectedUrl, legacyTag);
+      expect(crossed.status).toBe(200);
+      expect(await crossed.text()).toBe(await projected.text());
+
+      for (const [path, tag, presentation] of [
+        [url, legacyTag, null],
+        [projectedUrl, projectedTag, 'display-label-v1'],
+        [projectedUrl, '*', 'display-label-v1'],
+      ] as const) {
+        const cached = await request(path, tag);
+        expect(cached.status).toBe(304);
+        expect(cached.headers.get('SMRT-Presentation')).toBe(presentation);
+        expect(await cached.text()).toBe('');
+      }
+    }
+    const missing = await request(
+      `${collection}/missing?smrt[presentation]=displayLabel`,
+      '*',
+    );
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('SMRT-Presentation')).toBeNull();
+  });
+
   it('infers only shipped field label keys without adopting app copy', () => {
     expect(
       fieldLabelMessageKey(

@@ -110,3 +110,51 @@ it.each([
   expect(calls.map((c) => c.method)).toEqual(['GET', 'PUT', 'DELETE']);
   expect(calls[1].body).toEqual({ machine_key: id });
 });
+
+it('attests exact read payloads only when requested and the transport marks the supported version', async () => {
+  const body = {
+    data: { id: 'one', displayLabel: 'Unknown item' },
+    presentation: { displayLabel: { isFallback: true } },
+    'SMRT-Presentation': 'display-label-v1',
+  };
+  let marker = 'display-label-v1';
+  const fetchFn: typeof fetch = async () =>
+    new Response(JSON.stringify(body), {
+      headers: marker ? { 'SMRT-Presentation': marker } : {},
+    });
+  const fetchers = createDefinitionFetchers(
+    { name: 'items', endpoint: '/items' },
+    '/api',
+    fetchFn,
+  );
+  const other = createDefinitionFetchers(
+    { name: 'items', endpoint: '/items' },
+    '/api',
+    fetchFn,
+  );
+  const options = { presentation: 'displayLabel' } as const;
+  const isProjected = fetchers.hasDisplayLabelPresentation;
+  if (!isProjected || !fetchers.get)
+    throw new Error('Missing projection fetcher');
+
+  for (const result of [
+    await fetchers.list(options),
+    await fetchers.get('one', options),
+  ]) {
+    expect(result).toEqual(body);
+    expect(isProjected(result)).toBe(true);
+    expect(isProjected(structuredClone(result))).toBe(false);
+    expect(other.hasDisplayLabelPresentation?.(result)).toBe(false);
+  }
+  expect(isProjected(await fetchers.list())).toBe(false);
+  expect(isProjected(await fetchers.get('one'))).toBe(false);
+  expect(isProjected(await fetchers.create({}))).toBe(false);
+  for (marker of [
+    '',
+    'display-label-v2',
+    'display-label-v1, display-label-v2',
+  ]) {
+    expect(isProjected(await fetchers.list(options))).toBe(false);
+    expect(isProjected(await fetchers.get('one', options))).toBe(false);
+  }
+});

@@ -102,12 +102,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-webhooks',
     },
     {
-      key: 'webhooks.ui.endpoint_example',
-      locale: 'en',
-      template: 'https://partner.example/webhooks',
-      packageName: '@happyvertical/smrt-webhooks',
-    },
-    {
       key: 'webhooks.ui.events',
       locale: 'en',
       template: 'Events',
@@ -331,12 +325,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'webhooks.ui.endpoint',
       locale: 'es',
       template: 'Punto de conexión',
-      packageName: '@happyvertical/smrt-webhooks',
-    },
-    {
-      key: 'webhooks.ui.endpoint_example',
-      locale: 'es',
-      template: 'https://partner.example/webhooks',
       packageName: '@happyvertical/smrt-webhooks',
     },
     {

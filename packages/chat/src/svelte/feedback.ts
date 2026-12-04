@@ -1,4 +1,5 @@
 /** Localizes only system feedback, never message bodies or source-owned choice labels. */
+import { AssistantTurnStreamError } from '../assistant-turn-events.js';
 import { L } from './strings.js';
 
 type Translate = (
@@ -35,11 +36,6 @@ const feedbackKeys: Record<string, string> = {
   'Working on this action': L['chat.feedback.working_on_this_action'],
   'Looked for useful lists': L['chat.feedback.looked_for_useful_lists'],
   'Checked how a list works': L['chat.feedback.checked_how_a_list_works'],
-  'The assistant sent no response.':
-    L['chat.route_feedback.the_assistant_sent_no_response'],
-  'The assistant failed.': L['chat.route_feedback.the_assistant_failed'],
-  'The assistant stopped responding before finishing.':
-    L['chat.route_feedback.the_assistant_stopped_responding_before_finishing'],
   'The assistant session is no longer active.':
     L['chat.route_feedback.the_assistant_session_is_no_longer_active'],
   'The assistant ran into a problem. Please try again.':
@@ -126,9 +122,11 @@ const feedbackKeys: Record<string, string> = {
     L['chat.helper.bad_photo_payload'],
 };
 export function feedbackText(
-  text: string | null | undefined,
+  text: string | AssistantTurnStreamError | null | undefined,
   t: Translate,
 ): string {
+  if (text instanceof AssistantTurnStreamError)
+    return text.messageKey ? t(text.messageKey) : text.message;
   if (!text) return '';
   const request = /^The assistant request failed \((\d+)\)\.$/.exec(text);
   if (request)

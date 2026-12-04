@@ -1002,6 +1002,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-analytics',
     },
     {
+      key: 'analytics.trend_badge.fall_aria',
+      locale: 'en',
+      template: 'Decreased by {percent}',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.flat_aria',
+      locale: 'en',
+      template: 'Stable ({percent})',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.new_aria',
+      locale: 'en',
+      template: 'New activity',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.rise_aria',
+      locale: 'en',
+      template: 'Increased by {percent}',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
       key: 'analytics.ui.client',
       locale: 'en',
       template: 'Client',
@@ -2153,6 +2177,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'analytics.recipe.traffic_summary',
       locale: 'es',
       template: 'Resumen de tráfico',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.fall_aria',
+      locale: 'es',
+      template: 'Disminuyó un {percent}',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.flat_aria',
+      locale: 'es',
+      template: 'Estable ({percent})',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.new_aria',
+      locale: 'es',
+      template: 'Nueva actividad',
+      packageName: '@happyvertical/smrt-analytics',
+    },
+    {
+      key: 'analytics.trend_badge.rise_aria',
+      locale: 'es',
+      template: 'Aumentó un {percent}',
       packageName: '@happyvertical/smrt-analytics',
     },
     {

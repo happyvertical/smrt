@@ -1,5 +1,23 @@
 /** Exact Spanish stock wording. User and domain data is never translated. */
 export const spanishMessages: Record<string, string> = {
+  'planner.route.blueprint_moved':
+    'El plano se trasladó a {tab} del planificador.',
+  'planner.route.cookbook_moved':
+    'El recetario está en {tab} del planificador.',
+  'planner.route.export_link': 'la pestaña Exportar',
+  'planner.route.recipe_options': 'Opciones de {section}',
+  'planner.route.recipe_options_title':
+    'Opciones de {section} · Planificador SMRT',
+  'planner.route.recipe_help': 'Ayuda de {section}',
+  'planner.route.recipe_help_title': 'Ayuda de {section} · Planificador SMRT',
+  'planner.shell.static_demo': 'demostración estática',
+  'planner.shell.ai_status': 'Estado de la IA',
+  'planner.report.invalid_value':
+    'Ese valor no es válido para {source}. ¿Qué valor querías usar?',
+  'planner.report.invalid_operation':
+    'No puedo usar esa operación en {source}. ¿Qué debería mostrar el informe en su lugar?',
+  'planner.report.build_failed':
+    'No pude crear ese informe. ¿Qué debería mostrar?',
   'planner.copy.s_models_declare_saving_writes_field_policies_held_in_m_bd6f74':
     'de sus modelos. Al guardar se escriben las políticas de campos, por ahora en memoria.',
   'planner.copy.https_or_this_computer_36ffa6': '(https o este equipo).',

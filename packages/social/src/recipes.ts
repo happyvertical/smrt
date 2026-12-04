@@ -74,7 +74,7 @@ export class SocialPostsRecipe extends SmrtRecipe {
       fields: {
         socialAccountId: {
           label: 'Account',
-          labelKey: 'social.recipe.account',
+          labelKey: 'social.recipe.account_field',
           order: 1,
         },
         title: { order: 2 },
@@ -204,7 +204,7 @@ export class SocialPostsRecipe extends SmrtRecipe {
       fields: {
         socialPostId: {
           label: 'Post',
-          labelKey: 'social.recipe.post',
+          labelKey: 'social.recipe.post_field',
           order: 1,
         },
         platform: { order: 2 },

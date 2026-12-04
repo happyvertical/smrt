@@ -127,6 +127,8 @@ Every field but `reply` is optional:
   planner scales them to integer minor units. `parseHostReply` keeps the parts
   it could not read in `report.unreadable` (a list of short phrases, also in
   `issues`); the planner asks about them instead of building a broader report.
+  A hosted JSON reply carries those phrases as literal text. The planner
+  localizes its question around them in the active interface locale.
   `buildHostPrompt` lists the plan's report sources (`Report
   sources: invoices (Invoices), ...`). The planner builds the spec, validates
   it with smrt-reports' parser, turns on Reports, runs a preview over its

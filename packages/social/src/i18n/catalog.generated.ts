@@ -9,6 +9,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Allow public posting',
     },
     {
+      key: 'social.account_settings.blocked_mode_summary',
+      locale: 'en',
+      template: 'Mode: {mode} (blocked)',
+    },
+    {
       key: 'social.account_settings.cancel',
       locale: 'en',
       template: 'Cancel',
@@ -55,6 +60,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Loading accounts...',
     },
     {
+      key: 'social.account_settings.missing_permissions',
+      locale: 'en',
+      template: 'Missing: {permissions}',
+    },
+    {
+      key: 'social.account_settings.mode_summary',
+      locale: 'en',
+      template: 'Mode: {mode}',
+    },
+    {
       key: 'social.account_settings.policy_aria',
       locale: 'en',
       template: 'Publishing control for {name}',
@@ -68,6 +83,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.recipe.account',
       locale: 'en',
       template: 'account',
+    },
+    {
+      key: 'social.recipe.account_field',
+      locale: 'en',
+      template: 'Account',
     },
     {
       key: 'social.recipe.allow_public_posts',
@@ -138,6 +158,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.recipe.post',
       locale: 'en',
       template: 'post',
+    },
+    {
+      key: 'social.recipe.post_field',
+      locale: 'en',
+      template: 'Post',
     },
     {
       key: 'social.recipe.posts',

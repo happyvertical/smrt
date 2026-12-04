@@ -1,5 +1,21 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 export const M = defineMessages({
+  'planner.route.blueprint_moved':
+    'The Blueprint moved to {tab} in the Planner.',
+  'planner.route.cookbook_moved': 'Find the Cookbook on {tab} in the Planner.',
+  'planner.route.export_link': 'the Export tab',
+  'planner.route.recipe_options': '{section} options',
+  'planner.route.recipe_options_title': '{section} options · SMRT Planner',
+  'planner.route.recipe_help': '{section} help',
+  'planner.route.recipe_help_title': '{section} help · SMRT Planner',
+  'planner.shell.static_demo': 'static demo',
+  'planner.shell.ai_status': 'AI status',
+  'planner.report.invalid_value':
+    'That value does not fit {source}. What value did you mean?',
+  'planner.report.invalid_operation':
+    'I cannot use that operation on {source}. What should the report show instead?',
+  'planner.report.build_failed':
+    'I could not build that report. What should it show?',
   'planner.copy.s_models_declare_saving_writes_field_policies_held_in_m_bd6f74':
     "'s models declare. Saving\n        writes field policies, held in memory for now.",
   'planner.copy.https_or_this_computer_36ffa6': '(https, or this computer).',

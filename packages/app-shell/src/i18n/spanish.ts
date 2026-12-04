@@ -65,6 +65,12 @@ export const spanishMessages = {
   'app_shell.assistant_panel.turn_busy':
     'El asistente ya está procesando una solicitud',
   'app_shell.record_list.empty': 'Aún no hay {label}.',
+  'app_shell.model.create_record': 'Añadir un registro en {model}',
+  'app_shell.model.filtered_records':
+    'Se muestran los registros de {model} para {reference}.',
+  'app_shell.model.read_only':
+    'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
+  'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'Aún no hay {label}.',
   'app_shell.assistant_panel.repeated_step':
     '{label} (intentado {count} veces)',

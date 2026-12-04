@@ -23,6 +23,9 @@ onMount(() => {
   <title>{i18n.t(M["planner.copy.moved_smrt_planner_5ea710"])}</title>
 </svelte:head>
 
+{#snippet exportTab()}<a href={`${resolve('/')}?tab=export`}>{i18n.t(M["planner.route.export_link"])}</a>{/snippet}
 <main>
-  <p>{i18n.t(M["planner.copy.the_cookbook_is_in_the_planner_s_5e4aab"])} <a href={`${resolve('/')}?tab=export`}>{i18n.t(M["planner.copy.export_tab_101292"])}</a>.</p>
+  <p>
+    {#each i18n.t(M["planner.route.cookbook_moved"], { tab: '\uE000' }).split('\uE000') as part, index}{#if index > 0}{@render exportTab()}{/if}{part}{/each}
+  </p>
 </main>

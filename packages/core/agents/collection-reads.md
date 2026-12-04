@@ -47,6 +47,12 @@ contract: they do not construct, verify, query or join the display target. They
 work when only the source schema is migrated. Generated/runtime REST list/get
 routes explicitly request the projection for models whose web definitions
 publish it, so record headings and reference sources retain human names.
+A default read serving the opt-in `smrt[presentation]=displayLabel`
+representation identifies the projection envelope with the HTTP response header
+`SMRT-Presentation: display-label-v1`. The response retains the header on
+304 and the representation's ETag covers the projection capability along with
+the body. Custom route serializers retain their own DTO contract and send no
+projection header.
 
 The join resolves the effective qualified target (including same-name app
 subclasses), runs the target collection's `onCollectionReady` hook (so a policy knows

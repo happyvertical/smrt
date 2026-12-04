@@ -25,7 +25,7 @@ const products = await ProductCollection.create();
 const assets = await AssetCollection.create();
 const product = await products.create({
   name: 'Demo Product',
-  price: 29.99,
+  price: 2999, // USD 29.99 in integer minor units
 });
 const hero = await assets.create({
   name: 'demo-product-hero.jpg',
@@ -58,9 +58,9 @@ await products.addAsset(product.id!, hero, 'gallery', 1);
 
 | Export | Description |
 |--------|------------|
-| `Product` | STI-enabled product with specs and tags |
+| `Product` | STI-enabled product with specs, tags, and optional tenant scope |
 | `Category` | Hierarchical category (parentId, level, productCount), STI enabled |
-| `ProductAsset` | Dedicated owned-asset join stored in `product_assets` with `relationship` and `sortOrder`; intentionally not tenant-scoped because `Product` is not tenant-scoped |
+| `ProductAsset` | Dedicated owned-asset join stored in `product_assets` with `relationship`, `sortOrder`, and optional tenant scope. Links added in an active tenant context belong to that tenant, including links to shared products. |
 
 ### Collections (from `lib/collections`)
 

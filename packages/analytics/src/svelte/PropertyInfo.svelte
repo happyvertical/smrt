@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatAnalyticsTimestamp } from './format.js';
 import { M } from './i18n.js';
 import PropertyStatusBadge from './PropertyStatusBadge.svelte';
 import { L } from './strings.js';
@@ -18,7 +19,7 @@ interface Props {
   provider: string | null;
   /** Current status of the property connection. */
   status: 'active' | 'inactive' | 'pending';
-  /** ISO timestamp of the most recent data synchronization. */
+  /** ISO timestamp of the most recent sync. An omitted offset means UTC. */
   lastSyncAt: string | null;
   /** Website domain associated with the analytics property. */
   siteDomain?: string;
@@ -47,10 +48,10 @@ const providerLabel = $derived(
 );
 
 const lastSyncFormatted = $derived.by(() => {
-  if (!lastSyncAt) return t(L['analytics.ui.never']);
-  const parsed = new Date(lastSyncAt);
-  if (Number.isNaN(parsed.getTime())) return t(L['analytics.ui.never']);
-  return parsed.toLocaleString(i18n.locale, { timeZone });
+  const fallback = t(L['analytics.ui.never']);
+  return lastSyncAt != null && lastSyncAt !== ''
+    ? formatAnalyticsTimestamp(lastSyncAt, i18n.locale, timeZone, fallback)
+    : fallback;
 });
 </script>
 

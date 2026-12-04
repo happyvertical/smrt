@@ -10,6 +10,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-social',
     },
     {
+      key: 'social.account_settings.blocked_mode_summary',
+      locale: 'en',
+      template: 'Mode: {mode} (blocked)',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
       key: 'social.account_settings.cancel',
       locale: 'en',
       template: 'Cancel',
@@ -62,6 +68,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.account_settings.loading',
       locale: 'en',
       template: 'Loading accounts...',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
+      key: 'social.account_settings.missing_permissions',
+      locale: 'en',
+      template: 'Missing: {permissions}',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
+      key: 'social.account_settings.mode_summary',
+      locale: 'en',
+      template: 'Mode: {mode}',
       packageName: '@happyvertical/smrt-social',
     },
     {
@@ -928,6 +946,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-social',
     },
     {
+      key: 'social.recipe.account_field',
+      locale: 'en',
+      template: 'Account',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
       key: 'social.recipe.allow_public_posts',
       locale: 'en',
       template: 'Allow public posts',
@@ -1009,6 +1033,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.recipe.post',
       locale: 'en',
       template: 'post',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
+      key: 'social.recipe.post_field',
+      locale: 'en',
+      template: 'Post',
       packageName: '@happyvertical/smrt-social',
     },
     {
@@ -1277,6 +1307,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-social',
     },
     {
+      key: 'social.account_settings.blocked_mode_summary',
+      locale: 'es',
+      template: 'Modo: {mode} (bloqueado)',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
       key: 'social.account_settings.cancel',
       locale: 'es',
       template: 'Cancelar',
@@ -1329,6 +1365,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.account_settings.loading',
       locale: 'es',
       template: 'Cargando cuentas...',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
+      key: 'social.account_settings.missing_permissions',
+      locale: 'es',
+      template: 'Falta: {permissions}',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
+      key: 'social.account_settings.mode_summary',
+      locale: 'es',
+      template: 'Modo: {mode}',
       packageName: '@happyvertical/smrt-social',
     },
     {
@@ -2200,6 +2248,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-social',
     },
     {
+      key: 'social.recipe.account_field',
+      locale: 'es',
+      template: 'Cuenta',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
       key: 'social.recipe.allow_public_posts',
       locale: 'es',
       template: 'Permitir publicaciones públicas',
@@ -2281,6 +2335,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.recipe.post',
       locale: 'es',
       template: 'publicación',
+      packageName: '@happyvertical/smrt-social',
+    },
+    {
+      key: 'social.recipe.post_field',
+      locale: 'es',
+      template: 'Publicación',
       packageName: '@happyvertical/smrt-social',
     },
     {

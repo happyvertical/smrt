@@ -1,5 +1,8 @@
 <script lang="ts">
-import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  formatLocalizedNumber,
+  useI18n as useShellI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -25,6 +28,7 @@ let hostedSeen = $state(false);
 const hosted = $derived(data?.hosted === true || hostedSeen);
 
 let step = $state<1 | 2>(page.url.searchParams.get('step') === '2' ? 2 : 1);
+const totalSteps = 2;
 let ready = $state(false);
 let start = $state<'fresh' | 'spreadsheet'>('fresh');
 let busy = $state(false);
@@ -86,7 +90,12 @@ async function skip() {
 <div class="smrt-app-shell__page smrt-app-shell-welcome__welcome">
   <header class="smrt-app-shell__head">
     <div>
-      <p class="smrt-app-shell__sub" id="progress">{shellT(ShellM["app_shell.page.step"])} {step} {shellT(ShellM["app_shell.page.of_2"])}</p>
+      <p class="smrt-app-shell__sub" id="progress">
+        {shellT(ShellM['app_shell.welcome.progress'], {
+          current: formatLocalizedNumber(step, { locale: shellI18n.locale }),
+          total: formatLocalizedNumber(totalSteps, { locale: shellI18n.locale }),
+        })}
+      </p>
       <h1 tabindex="-1" bind:this={heading} aria-describedby="progress">
         {step === 1 ? shellT(ShellM["app_shell.page.connect_your_ai"]) : shellT(ShellM["app_shell.page.how_do_you_want_to_start"])}
       </h1>

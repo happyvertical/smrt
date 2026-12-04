@@ -676,10 +676,7 @@ async function handleAnswerQuestion(
     await controller.answerQuestion(messageId, question, values);
   } catch (error) {
     if (noteUnavailable(error)) controller.setError(null);
-    else
-      controller.setError(
-        error instanceof Error ? error.message : String(error),
-      );
+    else controller.setError(error instanceof Error ? error : String(error));
     // The form learns it failed, so it stays answerable.
     throw error;
   }
@@ -701,10 +698,7 @@ async function handleSend(
     aiUnavailable = null;
   } catch (error) {
     if (noteUnavailable(error)) controller.setError(null);
-    else
-      controller.setError(
-        error instanceof Error ? error.message : String(error),
-      );
+    else controller.setError(error instanceof Error ? error : String(error));
     throw error;
   }
 }
@@ -810,7 +804,7 @@ async function handleConfirmAction(requestId: string) {
       {/if}
       {#if controller.error && !controller.pendingSends.some((p) => p.status === 'failed' && p.error === controller.error)}
         <p class="smrt-assistant-dock__error" role="alert">
-          {t(M['chat.assistant_dock.error'], { message: feedbackText(controller.error, t) })}
+          {t(M['chat.assistant_dock.error'], { message: feedbackText(controller.streamError ?? controller.error, t) })}
           {#if conversations === 'single' && !controller.activeThreadId}
             <Button
               type="button"
@@ -1162,7 +1156,7 @@ async function handleConfirmAction(requestId: string) {
                affordance as the stale case. -->
           <div class="smrt-assistant-dock__failed">
             {#each controller.pendingSends.filter((p) => p.status === 'failed') as pending (pending.clientRequestId)}
-              <p role="alert">{pending.error ?? t(M['chat.assistant_dock.send_failed'])}</p>
+              <p role="alert">{pending.streamError ? feedbackText(pending.streamError, t) : pending.error ?? t(M['chat.assistant_dock.send_failed'])}</p>
               <Button
                 type="button"
                 size="sm"

@@ -4303,7 +4303,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'projects.fields.Label.name.description',
       locale: 'es',
-      template: 'El nombre de la etiqueta, por ejemplo, error.',
+      template: 'El nombre de la etiqueta, por ejemplo «bug».',
       packageName: '@happyvertical/smrt-projects',
     },
     {

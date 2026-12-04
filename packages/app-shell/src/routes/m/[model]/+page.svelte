@@ -1,10 +1,11 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { interfaceCount } from '../../../i18n/count.js';
 import { M as ShellM } from '../../../i18n/messages.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
-const { fieldLabel, recordLabel, singularLabel } = $derived(
+const { fieldLabel, recordLabel } = $derived(
   createLocalizedFields(shellT, shellI18n.locale),
 );
 const { modelHref } = $derived(createLocalizedMenu(shellT, shellI18n.locale));
@@ -47,17 +48,22 @@ const newHref = $derived(
     <header class="smrt-app-shell__head">
       <div>
         <h1>{info.label}</h1>
-        <p class="smrt-app-shell__sub">{shellT(ShellM[data.rows.length===1?'app_shell.count.record_one':'app_shell.count.record_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(data.rows.length)})}</p>
+        <p class="smrt-app-shell__sub">
+          {interfaceCount(data.rows.length, 'record', shellT, shellI18n.locale)}
+        </p>
       </div>
       {#if can(description, data.model, 'create')}
         <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={newHref}>
-          {shellT(ShellM["app_shell.page.new"])} {singularLabel(info.label).toLowerCase()}
+          {shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
         </a>
       {/if}
     </header>
     {#if filter && info}
       <p class="smrt-app-shell__muted" role="status" data-smrt-part="status">
-        {shellT(ShellM["app_shell.page.showing"])} {info.label.toLowerCase()} {shellT(ShellM["app_shell.page.for"])} {filterLabel}.
+        {shellT(ShellM['app_shell.model.filtered_records'], {
+          model: info.label,
+          reference: filterLabel,
+        })}
         <a class="smrt-app-shell__link" href={modelHref(data.model)} data-smrt-part="link">{shellT(ShellM["app_shell.page.show_all"])}</a>
       </p>
     {/if}

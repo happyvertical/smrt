@@ -2487,6 +2487,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Run {value1}',
     },
     {
+      key: 'app_shell.model.create_record',
+      locale: 'en',
+      template: 'Add a record to {model}',
+    },
+    {
+      key: 'app_shell.model.filtered_records',
+      locale: 'en',
+      template: 'Showing records from {model} for {reference}.',
+    },
+    {
+      key: 'app_shell.model.read_only',
+      locale: 'en',
+      template:
+        'You can view records in {model}. Ask the owner if you need to add a record.',
+    },
+    {
       key: 'app_shell.native.policy.not_member',
       locale: 'en',
       template: 'you are not a member of this app',
@@ -4940,6 +4956,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.vocabulary.yes_no',
       locale: 'en',
       template: 'yes/no',
+    },
+    {
+      key: 'app_shell.welcome.progress',
+      locale: 'en',
+      template: 'Step {current} of {total}',
     },
   ],
 };

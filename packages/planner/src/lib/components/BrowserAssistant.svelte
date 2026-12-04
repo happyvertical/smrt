@@ -1,10 +1,21 @@
 <script lang="ts">
+import {
+  createI18nContext,
+  setI18nContext,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { captionMessages } from '../i18n/strings.captions.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+import { presentReportTemplate } from '../reports/intent.ts';
 
 const i18n = usePlannerI18n();
+const parentI18n = useI18n();
+const questionI18n = createI18nContext(undefined, parentI18n);
+questionI18n.t = (key, variables) =>
+  presentReportTemplate(parentI18n.t, key, variables);
+setI18nContext(questionI18n);
 const recipes = $derived(
   authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
 );

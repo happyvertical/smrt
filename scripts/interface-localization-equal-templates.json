@@ -274,10 +274,10 @@
       "en": "px",
       "es": "px",
       "classification": "locale-neutral",
-      "rationale": "Pixel unit symbol px in asset dimension metadata; the conventional unit abbreviation is identical in English and Spanish, while the surrounding captions and numeric display are localized.",
+      "rationale": "The conventional pixel unit symbol is shared by English and Spanish. AssetDetail interpolates the stored width and height directly and resolves the unit from the owning catalog.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-media/neutral-equal-rationales.json",
-        "receiptSha256": "8a4e45bead28cdf7ff40cb94831dce4358ee6989045596e72ecf18933a1ccdfb",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-two-integration/r16-metadata-evidence.json",
+        "receiptSha256": "1bdd50f3c52aa54b72506deeb01714fa3f7be572fac6f26107c66c697f650421",
         "originalRow": {
           "package": "assets",
           "key": "assets.ui.px",
@@ -287,7 +287,9 @@
           "spanishSource": "/Users/will/.codex/worktrees/component-localization-media/smrt/packages/assets/src/i18n/catalog.es.ts",
           "sourceSha256": "cfe2f25d151d92d1d3fa014f7c33bcc4e8261b660c299707a71bcbac663bccc9",
           "evidence": "/tmp/smrt-5813-media/field-focused.log"
-        }
+        },
+        "sourceSha256": "cded145899c2e8efa8754791ac48ee1e0513c37a31c27286c45e8040fc558ead",
+        "consumer": "packages/assets/src/svelte/AssetDetail.svelte:270"
       }
     },
     {
@@ -499,14 +501,16 @@
       "classification": "domain-data",
       "rationale": "The entire value is the executable demo command recognized literally by the actual assistant-dock matcher at its two command branches. Spanish guidance must preserve this canonical input so the shipped demo performs the intended action; translating the command makes it fail. Other instructional prose remains Spanish.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-train/review-cycles/5872-7338531373/actual-base-reconciliation/f1-demo-command-literals/functional-command-exceptions.json",
-        "sha256": "46da253ed3add270abf1fb25f2e82cdb0ecb0db6737fb7cdc0fac06e84ed4ef5",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-two-integration/r16-metadata-evidence.json",
+        "sha256": "1bdd50f3c52aa54b72506deeb01714fa3f7be572fac6f26107c66c697f650421",
         "originalFixCommit": "7d47043fd04209e8c6b377eb2d5f58b2116db68a",
         "matcherSites": [
-          "packages/chat/src/routes/assistant-dock/+page.svelte:156",
-          "packages/chat/src/routes/assistant-dock/+page.svelte:259"
+          "packages/chat/src/routes/previews/assistant-dock/+page.svelte:156",
+          "packages/chat/src/routes/previews/assistant-dock/+page.svelte:259"
         ],
-        "behavior": "same actual-page regression base3fail/fixed3pass and real3browser flows; no matcher/ID/data changes"
+        "behavior": "The current demo transport and send handler match the executable command. The same page displays it as code.",
+        "sourceSha256": "83b63dcdc35a4aa1d98cb0aee96f89c39298ba759393363e13ec8ae96551d639",
+        "displaySite": "packages/chat/src/routes/previews/assistant-dock/+page.svelte:318"
       }
     },
     {
@@ -4611,10 +4615,10 @@
       "en": "URL",
       "es": "URL",
       "classification": "locale-neutral",
-      "rationale": "Uniform Resource Locator acronym for a link property. Context: profiles.fields.ProfileLink.url.label at packages/profiles/src/i18n/field-catalog.es.ts:63.",
+      "rationale": "URL is the shared acronym for the ProfileLink.url field. Both published locale catalogs define the same caption. The stock Planner ProfileLink model is unexposed, so this row records caption definitions rather than a mounted stock consumer.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-train/equal-template-dispositions.json",
-        "receiptSha256": "6ccf8bc87039b0c452bbc637fd4b3c4399b870a4a5f0affb3988ea0dbb7b46b7",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-two-integration/profiles-evidence.json",
+        "receiptSha256": "440f10e24b90ad85a476fe34ba04c2fb19089cfc24add6aaaa9baa05b0b1256f",
         "originalRow": {
           "package": "profiles",
           "key": "profiles.fields.ProfileLink.url.label",
@@ -4651,7 +4655,10 @@
             }
           ],
           "current_template_status": "matches_observed_definitions"
-        }
+        },
+        "sourceSha256": "57764cb3f3b1fb3b344e74d622a5508567b395e4fcad12267131281d376eb4c9",
+        "field": "@happyvertical/smrt-profiles:ProfileLink.url",
+        "plannerExposed": false
       }
     },
     {
@@ -7921,28 +7928,6 @@
             "sourceSha256": "166f40b561b867c2e987a2883b1d719e3477d11676521004490e0bd24acb7f68"
           }
         ]
-      }
-    },
-    {
-      "package": "webhooks",
-      "key": "webhooks.ui.endpoint_example",
-      "en": "https://partner.example/webhooks",
-      "es": "https://partner.example/webhooks",
-      "classification": "locale-neutral",
-      "rationale": "Exact HTTPS endpoint example with reserved example host partner.example and /webhooks path. The active catalog supplies only the placeholder; the input still defaults empty and its actual bound endpoint and submitted URL bytes are unchanged.",
-      "evidence": {
-        "receipt": "/tmp/smrt-5813-media/neutral-equal-rationales.json",
-        "receiptSha256": "8a4e45bead28cdf7ff40cb94831dce4358ee6989045596e72ecf18933a1ccdfb",
-        "originalRow": {
-          "package": "webhooks",
-          "key": "webhooks.ui.endpoint_example",
-          "template": "https://partner.example/webhooks",
-          "classification": "locale-neutral",
-          "rationale": "Exact HTTPS endpoint example with reserved example host partner.example and /webhooks path. The active catalog supplies only the placeholder; the input still defaults empty and its actual bound endpoint and submitted URL bytes are unchanged.",
-          "spanishSource": "/Users/will/.codex/worktrees/component-localization-media/smrt/packages/webhooks/src/i18n/catalog.es.ts",
-          "sourceSha256": "c937f9e254f7fb731c9ae54b5530395523a2c94412f2c6a2f92ce2eb01a6c5ff",
-          "evidence": "/tmp/smrt-5813-media/neutral-focused.log"
-        }
       }
     },
     {

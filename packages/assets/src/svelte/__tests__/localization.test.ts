@@ -637,7 +637,7 @@ it('neutral image format captions use the active catalog without changing select
   );
 });
 
-it('neutral webhook example placeholder follows the active catalog while the bound endpoint stays byte-for-byte data', async () => {
+it('keeps webhook endpoint guidance fixed and submits only the entered endpoint', async () => {
   const create = vi.fn().mockResolvedValue(undefined);
   const { target, switchLocale, overrideMessages } = render(WebhookAdmin, {
     subscriptions: [],
@@ -649,6 +649,12 @@ it('neutral webhook example placeholder follows the active catalog while the bou
   const input = target.querySelector<HTMLInputElement>('input[type="url"]')!;
   expect(input.placeholder).toBe('https://partner.example/webhooks');
   expect(input.value).toBe('');
+  overrideMessages('es', {
+    'webhooks.ui.endpoint_example': 'https://preview.example/endpoint',
+  });
+  expect(input.placeholder).toBe('https://partner.example/webhooks');
+  expect(input.value).toBe('');
+  expect(create).not.toHaveBeenCalled();
   const endpoint = 'https://receiver.example/a%2Fb?ref=a%2Bb&x=c%3Dd';
   input.value = endpoint;
   input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -659,13 +665,52 @@ it('neutral webhook example placeholder follows the active catalog while the bou
   overrideMessages('es', {
     'webhooks.ui.endpoint_example': 'https://preview.example/endpoint',
   });
-  expect(input.placeholder).toBe('https://preview.example/endpoint');
+  expect(input.placeholder).toBe('https://partner.example/webhooks');
   expect(input.value).toBe(endpoint);
   target
     .querySelector('form')!
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await vi.waitFor(() => expect(create).toHaveBeenCalled());
   expect(create.mock.calls[0][0].url).toBe(endpoint);
+});
+
+it('renders webhook attempts with an invalid host locale and preserves the delivery record', async () => {
+  const replay = vi.fn().mockResolvedValue(undefined);
+  const delivery = {
+    id: 'canonical-delivery',
+    status: 'failed',
+    attempts: 12345,
+    responseStatus: 503,
+  };
+  const { target, switchLocale } = render(WebhookAdmin, {
+    subscriptions: [],
+    deliveries: [delivery],
+    onCreate: vi.fn(),
+    onToggle: vi.fn(),
+    onReplay: replay,
+  });
+  const row = target.querySelector<HTMLTableRowElement>('tbody tr')!;
+  switchLocale('es_ES');
+  expect(row.cells[2].textContent).toBe('12345');
+  expect(row.cells[3].textContent).toBe('503');
+  switchLocale('es-ES');
+  expect(row.cells[2].textContent).toBe(
+    new Intl.NumberFormat('es-ES').format(12345),
+  );
+  switchLocale('en');
+  expect(row.cells[2].textContent).toBe(
+    new Intl.NumberFormat('en').format(12345),
+  );
+  row.querySelector('button')!.click();
+  await vi.waitFor(() =>
+    expect(replay).toHaveBeenCalledExactlyOnceWith('canonical-delivery'),
+  );
+  expect(delivery).toEqual({
+    id: 'canonical-delivery',
+    status: 'failed',
+    attempts: 12345,
+    responseStatus: 503,
+  });
 });
 
 describe('accepted media review regressions', () => {

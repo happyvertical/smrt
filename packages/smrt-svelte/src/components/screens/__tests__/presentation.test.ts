@@ -1,4 +1,14 @@
 import { resolve } from 'node:path';
+import {
+  APIGenerator,
+  crossPackageRef,
+  field,
+  ObjectRegistry,
+  SmrtCollection,
+  SmrtObject,
+  smrt,
+} from '@happyvertical/smrt-core';
+import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { hydrate, tick, unmount } from 'svelte';
@@ -37,17 +47,24 @@ const definition: ScreenCollectionDefinition & { actions: string[] } = {
 it('requests opt-in projection, unwraps list/get/search and translates only strict proven fallback', async () => {
   const fallback = { id: 'fallback', displayLabel: 'Unnamed contact' };
   const real = { id: 'real', displayLabel: 'Unnamed contact' };
-  const list = vi.fn(async () => ({
-    items: [
-      { data: fallback, presentation: { displayLabel: { isFallback: true } } },
-      { data: real, presentation: { displayLabel: { isFallback: false } } },
-    ],
-  }));
-  const get = vi.fn(async () => ({
+  const fallbackView = {
     data: fallback,
     presentation: { displayLabel: { isFallback: true } },
-  }));
-  const source = createRecipeScreensSource(definition, { list, get });
+  };
+  const listPayload = {
+    items: [
+      fallbackView,
+      { data: real, presentation: { displayLabel: { isFallback: false } } },
+    ],
+  };
+  const list = vi.fn(async () => listPayload);
+  const get = vi.fn(async () => fallbackView);
+  const source = createRecipeScreensSource(definition, {
+    list,
+    get,
+    hasDisplayLabelPresentation: (value) =>
+      value === listPayload || value === fallbackView,
+  });
   const rows = await source.list();
   expect(rows).toEqual([fallback, real]);
   expect(list).toHaveBeenCalledWith({ presentation: 'displayLabel' });
@@ -105,14 +122,16 @@ it('preserves legacy requests and ignores forged row fields, missing and malform
   expect(get).toHaveBeenCalledWith('raw');
   expect(getScreenRecordPresentation(row)).toBeUndefined();
   const malformed = { id: 'bad', displayLabel: 'Unnamed contact' };
+  const malformedPayload = [
+    {
+      data: malformed,
+      presentation: { displayLabel: { isFallback: 'true' } },
+    },
+    row,
+  ];
   const opted = createRecipeScreensSource(definition, {
-    list: async () => [
-      {
-        data: malformed,
-        presentation: { displayLabel: { isFallback: 'true' } },
-      },
-      row,
-    ],
+    list: async () => malformedPayload,
+    hasDisplayLabelPresentation: (value) => value === malformedPayload,
   });
   expect(await opted.list()).toEqual([malformed, row]);
   expect(getScreenRecordPresentation(malformed)).toBeUndefined();
@@ -130,36 +149,112 @@ it('preserves legacy requests and ignores forged row fields, missing and malform
   ).toBeTruthy();
 });
 
-it('uses the public opt-in URL for actual generated list/get fetchers', async () => {
-  const calls: URL[] = [];
-  const fetcher = vi.fn(async (input: string | URL | Request) => {
-    const url = new URL(String(input), 'https://app.test');
-    calls.push(url);
-    const view = {
-      data: { id: 'one', displayLabel: 'Unnamed contact' },
-      presentation: { displayLabel: { isFallback: true } },
-    };
-    return new Response(
-      JSON.stringify(url.pathname.endsWith('/one') ? view : { items: [view] }),
-    );
-  });
-  const entry = createRecipeScreenEntry(
-    { customers: { ...definition, name: 'customers', endpoint: '/customers' } },
-    { model: definition.objectRef },
-    { fetch: fetcher },
-  );
-  expect(entry).toBeTruthy();
-  const listed = await entry!.source.list();
-  const found = await entry!.source.get?.('one');
-  expect(calls).toHaveLength(2);
-  for (const url of calls) {
-    expect(url.searchParams.get('smrt[presentation]')).toBe('displayLabel');
-    expect(url.searchParams.has('presentation')).toBe(false);
+it('renders real SQL fallback and equal authored text through stock HTTP detail, list and search', async () => {
+  const packageName = '@fixture/screen-projection';
+  const profileKey = `${packageName}:ScreenProjectionProfile`;
+  const rowKey = `${packageName}:ScreenProjectionRow`;
+  @smrt({ packageName, idType: 'uuid' })
+  class ScreenProjectionProfile extends SmrtObject {
+    @field() name = '';
   }
-  expect(listed[0].displayLabel).toBe('Unnamed contact');
-  expect(getScreenRecordPresentation(found!)?.displayLabel.isFallback).toBe(
-    true,
-  );
+  @smrt({
+    packageName,
+    idType: 'uuid',
+    collection: 'screenprojectionrows',
+    api: { public: 'read', include: ['get', 'list'] },
+    display: {
+      label: {
+        via: 'profileId',
+        field: 'name',
+        fallback: 'Unnamed contact',
+      },
+    },
+  })
+  class ScreenProjectionRow extends SmrtObject {
+    @crossPackageRef(profileKey) profileId = '';
+  }
+  class ProjectionProfiles extends SmrtCollection<ScreenProjectionProfile> {
+    static readonly _itemClass = ScreenProjectionProfile;
+  }
+  class ProjectionRows extends SmrtCollection<ScreenProjectionRow> {
+    static readonly _itemClass = ScreenProjectionRow;
+  }
+  ObjectRegistry.registerCollection(profileKey, ProjectionProfiles);
+  ObjectRegistry.registerCollection(rowKey, ProjectionRows);
+  const db = await getTestDatabase({
+    type: 'sqlite',
+    classes: [profileKey, rowKey],
+  });
+  try {
+    const profiles = await ProjectionProfiles.create({ db });
+    const rows = await ProjectionRows.create({ db });
+    const blank = await profiles.create({ name: ' ' });
+    const named = await profiles.create({ name: 'Unnamed contact' });
+    const fallback = await rows.create({ profileId: blank.id });
+    const authored = await rows.create({ profileId: named.id });
+    if (!fallback.id || !authored.id) throw new Error('Missing fixture rows');
+
+    const calls: URL[] = [];
+    const handler = new APIGenerator(
+      { basePath: '/api' },
+      { db },
+    ).generateHandler();
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = new URL(String(input), 'https://app.test');
+      calls.push(url);
+      return handler(new Request(url, init));
+    };
+    const entry = createRecipeScreenEntry(
+      {
+        customers: {
+          ...definition,
+          name: 'screenprojectionrows',
+          endpoint: '/screenprojectionrows',
+        },
+      },
+      { model: definition.objectRef },
+      { fetch: fetcher },
+    );
+    if (!entry?.source.get || !entry.source.search)
+      throw new Error('Missing stock adapter');
+    const listed = await entry.source.list();
+    const found = await entry.source.get(fallback.id);
+    const equalAuthored = await entry.source.get(authored.id);
+    const searched = await entry.source.search({
+      query: 'Unnamed',
+      offset: 0,
+      limit: 5,
+    });
+    expect(calls).toHaveLength(4);
+    for (const url of calls) {
+      expect(url.searchParams.get('smrt[presentation]')).toBe('displayLabel');
+      expect(url.searchParams.has('presentation')).toBe(false);
+    }
+    expect(listed.map((record) => record.id).sort()).toEqual(
+      [fallback.id, authored.id].sort(),
+    );
+    expect(searched.rows.map((record) => record.id).sort()).toEqual(
+      [fallback.id, authored.id].sort(),
+    );
+    for (const record of [found, equalAuthored, ...listed, ...searched.rows]) {
+      if (!record) throw new Error('Missing projected row');
+      expect(record.displayLabel).toBe('Unnamed contact');
+      const projectedFallback = record.id === fallback.id;
+      expect(getScreenRecordPresentation(record)?.displayLabel.isFallback).toBe(
+        projectedFallback,
+      );
+      render(Harness, { props: { definition, record } });
+      const label = projectedFallback
+        ? 'Contacto sin nombre'
+        : 'Unnamed contact';
+      expect(
+        screen.getByRole('heading', { level: 1, name: label }),
+      ).toBeTruthy();
+      cleanup();
+    }
+  } finally {
+    await db.close?.();
+  }
 });
 
 it('preserves authorized sidecars through real JSON-prefetched SSR and hydration, without touching record data', async () => {
@@ -168,10 +263,12 @@ it('preserves authorized sidecars through real JSON-prefetched SSR and hydration
     displayLabel: 'Unnamed contact',
     _smrtPresentation: { displayLabel: { isFallback: true } },
   };
+  const payload = [
+    { data: raw, presentation: { displayLabel: { isFallback: true } } },
+  ];
   const source = createRecipeScreensSource(definition, {
-    list: async () => [
-      { data: raw, presentation: { displayLabel: { isFallback: true } } },
-    ],
+    list: async () => payload,
+    hasDisplayLabelPresentation: (value) => value === payload,
   });
   const [record] = await source.list();
   const view = JSON.parse(JSON.stringify(getScreenRecordView(record)));
@@ -272,6 +369,12 @@ it.each([
           ? { data: row, presentation: { displayLabel: { isFallback: false } } }
           : { data: row },
       ),
+      {
+        headers:
+          presentation && method === 'GET'
+            ? { 'SMRT-Presentation': 'display-label-v1' }
+            : {},
+      },
     );
   };
   const entry = createRecipeScreenEntry(
@@ -341,5 +444,48 @@ it('keeps the caller-encoded custom CRUD convention and raw user values', async 
       machine_key: id,
     });
     expect(remove).toHaveBeenLastCalledWith(encodeURIComponent(id));
+  }
+});
+
+it('keeps an unmarked custom DTO literal through stock detail, list and search', async () => {
+  const authored = {
+    data: { id: 'authored', displayLabel: 'Unnamed contact' },
+    presentation: { displayLabel: { isFallback: true } },
+  };
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input), 'https://app.test');
+    const payload = url.pathname.endsWith('/authored')
+      ? authored
+      : { items: [authored] };
+    return new Response(JSON.stringify(payload), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  const entry = createRecipeScreenEntry(
+    { customers: { ...definition, name: 'customers', endpoint: '/customers' } },
+    { model: definition.objectRef },
+    { fetch: fetcher },
+  );
+  if (!entry?.source.get || !entry.source.search)
+    throw new Error('Missing stock adapter');
+
+  const detail = await entry.source.get('authored');
+  const [list] = await entry.source.list();
+  const {
+    rows: [search],
+  } = await entry.source.search({
+    query: 'Unnamed',
+    offset: 0,
+    limit: 5,
+  });
+  for (const record of [detail, list, search]) {
+    if (!record) throw new Error('Missing authored row');
+    expect(record).toEqual(authored.data);
+    expect(getScreenRecordPresentation(record)).toBeUndefined();
+    render(Harness, { props: { definition, record } });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Unnamed contact' }),
+    ).toBeTruthy();
+    cleanup();
   }
 });

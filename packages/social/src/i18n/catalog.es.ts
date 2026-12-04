@@ -354,4 +354,29 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'X',
   },
+  {
+    key: 'social.account_settings.mode_summary',
+    locale: 'es',
+    template: 'Modo: {mode}',
+  },
+  {
+    key: 'social.account_settings.blocked_mode_summary',
+    locale: 'es',
+    template: 'Modo: {mode} (bloqueado)',
+  },
+  {
+    key: 'social.account_settings.missing_permissions',
+    locale: 'es',
+    template: 'Falta: {permissions}',
+  },
+  {
+    key: 'social.recipe.account_field',
+    locale: 'es',
+    template: 'Cuenta',
+  },
+  {
+    key: 'social.recipe.post_field',
+    locale: 'es',
+    template: 'Publicación',
+  },
 ];

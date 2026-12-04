@@ -17,17 +17,17 @@ const section = $derived(getSection(data.id, i18n.t));
 </script>
 
 <svelte:head>
-  <title>{section?.label ?? data.id} {i18n.t(M["planner.copy.options_smrt_planner_60211f"])}</title>
+  <title>{i18n.t(M["planner.route.recipe_options_title"], { section: section?.label ?? data.id })}</title>
 </svelte:head>
 
 {#if section}
   <main>
     <header>
       <div class="smrt-recipe-page__bar" data-smrt-part="actions">
-        <p class="smrt-recipe-page__meta" data-smrt-part="meta"><a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> / {section.label} {i18n.t(M["planner.copy.options_a793ab"])}</p>
+        <p class="smrt-recipe-page__meta" data-smrt-part="meta"><a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> / {i18n.t(M["planner.route.recipe_options"], { section: section.label })}</p>
         <SectionIcons section={section.id} label={section.label} current="options" />
       </div>
-      <h1>{section.label} {i18n.t(M["planner.copy.options_a793ab"])}</h1>
+      <h1>{i18n.t(M["planner.route.recipe_options"], { section: section.label })}</h1>
     </header>
 
     {#each section.recipes as recipe (recipe.id)}

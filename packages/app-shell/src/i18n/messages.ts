@@ -66,6 +66,12 @@ export const M = defineMessages({
   'app_shell.assistant_panel.turn_busy':
     'the assistant is already working on a turn',
   'app_shell.record_list.empty': 'No {label} yet.',
+  'app_shell.model.create_record': 'Add a record to {model}',
+  'app_shell.model.filtered_records':
+    'Showing records from {model} for {reference}.',
+  'app_shell.model.read_only':
+    'You can view records in {model}. Ask the owner if you need to add a record.',
+  'app_shell.welcome.progress': 'Step {current} of {total}',
   'app_shell.related_records.empty': 'No {label} yet.',
   'app_shell.assistant_panel.repeated_step': '{label} (tried {count} times)',
   'app_shell.native.policy.sign_in': 'sign in first',

@@ -75,11 +75,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Endpoint',
     },
     {
-      key: 'webhooks.ui.endpoint_example',
-      locale: 'en',
-      template: 'https://partner.example/webhooks',
-    },
-    {
       key: 'webhooks.ui.events',
       locale: 'en',
       template: 'Events',

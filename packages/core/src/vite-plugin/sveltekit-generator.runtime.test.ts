@@ -1227,14 +1227,10 @@ describe('generated SvelteKit helper runtime', () => {
             importPath,
             `
             export function serializeProjection(row) {
-              const data = row.toJSON();
+              const data = row.toPublicJSON();
               return {
-                id: data.id,
-                name: data.name,
-                displayLabel: data.displayLabel,
-                presentation: data.presentation,
-                _smrtPresentation: 'domain DTO value',
-                secret: data.secret,
+                data: { ...data, displayLabel: 'Unknown item' },
+                presentation: { displayLabel: { isFallback: true } },
               };
             }
           `,
@@ -1424,36 +1420,47 @@ describe('generated SvelteKit helper runtime', () => {
           calls,
           useCustomSerializer,
         }) => {
-          const target = await createProfile('Unknown item', ownerA);
+          const target = await createProfile(' ', ownerA);
           const id = await createRow(target, ownerA);
+          const canonical = new Map<boolean, { body: string; etag: string }>();
           for (const isDetail of [false, true]) {
             const legacy = await call(isDetail, id);
             const legacyText = await legacy.text();
+            expect(legacy.headers.get('SMRT-Presentation')).toBeNull();
             const opt = await call(isDetail, id, optInQuery);
+            expect(opt.headers.get('SMRT-Presentation')).toBe(
+              'display-label-v1',
+            );
+            expect(opt.headers.get('Access-Control-Expose-Headers')).toBe(
+              'SMRT-Presentation',
+            );
             const optText = await opt.text();
             const legacyEtag = legacy.headers.get('etag');
             const optEtag = opt.headers.get('etag');
             assert(legacyEtag && optEtag);
+            canonical.set(isDetail, { body: optText, etag: optEtag });
             expect(optEtag).not.toBe(legacyEtag);
             expect(opt.headers.get('cache-control')).toBe('private, no-cache');
             for (const mode of ['', 'future', '[malformed]']) {
-              expect(
-                await (
-                  await call(
-                    isDetail,
-                    id,
-                    `?smrt[presentation]=${encodeURIComponent(mode)}`,
-                  )
-                ).text(),
-              ).toBe(legacyText);
+              const unknown = await call(
+                isDetail,
+                id,
+                `?smrt[presentation]=${encodeURIComponent(mode)}`,
+              );
+              expect(unknown.headers.get('SMRT-Presentation')).toBeNull();
+              expect(await unknown.text()).toBe(legacyText);
             }
             for (const [query, etag] of [
               ['', legacyEtag],
+              ['', '*'],
               [optInQuery, optEtag],
               [optInQuery, '*'],
             ]) {
               const cached = await call(isDetail, id, query, undefined, etag);
               expect(cached.status).toBe(304);
+              expect(cached.headers.get('SMRT-Presentation')).toBe(
+                query ? 'display-label-v1' : null,
+              );
               expect(await cached.text()).toBe('');
             }
             const crossed = await call(
@@ -1482,7 +1489,7 @@ describe('generated SvelteKit helper runtime', () => {
                 '?smrt[presentation]=displayLabel&smrt[presentation]=future',
               )
             ).json(),
-          ).toHaveProperty('presentation.displayLabel.isFallback', false);
+          ).toHaveProperty('presentation.displayLabel.isFallback', true);
           expect(
             await (
               await call(
@@ -1522,17 +1529,29 @@ describe('generated SvelteKit helper runtime', () => {
           }
           await useCustomSerializer();
           for (const detail of [false, true]) {
-            const legacy = await (await call(detail, id)).text();
-            const optIn = await (await call(detail, id, optInQuery)).text();
-            expect(optIn).toBe(legacy);
-            const decoded = JSON.parse(optIn);
-            expect(detail ? decoded : decoded.items[0]).toEqual({
+            const stock = canonical.get(detail);
+            assert(stock);
+            const legacy = await call(detail, id);
+            const optIn = await call(
+              detail,
               id,
-              name: 'DOMAIN NAME',
-              displayLabel: 'Unknown item',
-              presentation: 'domain presentation',
-              _smrtPresentation: 'domain DTO value',
-            });
+              optInQuery,
+              undefined,
+              stock.etag,
+            );
+            const customEtag = optIn.headers.get('etag');
+            assert(customEtag);
+            expect(optIn.status).toBe(200);
+            expect(customEtag).not.toBe(stock.etag);
+            expect(optIn.headers.get('SMRT-Presentation')).toBeNull();
+            expect(await legacy.text()).toBe(stock.body);
+            expect(await optIn.text()).toBe(stock.body);
+            for (const tag of [customEtag, '*']) {
+              const cached = await call(detail, id, optInQuery, undefined, tag);
+              expect(cached.status).toBe(304);
+              expect(cached.headers.get('SMRT-Presentation')).toBeNull();
+              expect(await cached.text()).toBe('');
+            }
           }
         },
       );

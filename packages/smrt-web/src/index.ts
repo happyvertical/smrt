@@ -429,6 +429,8 @@ export interface SmrtReadPresentationOptions {
 export interface SmrtCrudFetchers {
   list(params?: Record<string, unknown>): Promise<unknown>;
   get?(id: string, params?: SmrtReadPresentationOptions): Promise<unknown>;
+  /** Attest that this exact opt-in read result came from the canonical projection transport. */
+  hasDisplayLabelPresentation?(result: unknown): boolean;
   create(data: Record<string, unknown>): Promise<unknown>;
   update?(id: string, data: Record<string, unknown>): Promise<unknown>;
   delete?(id: string): Promise<unknown>;
@@ -715,27 +717,49 @@ export function createDefinitionFetchers(
 ): SmrtCrudFetchers {
   const collectionUrl = `${basePath}${definition.endpoint}`;
   const headers = { 'Content-Type': 'application/json' };
+  const projectedResults = new WeakSet<object>();
 
-  const parse = async (response: Response): Promise<unknown> => {
+  const parse = async (
+    response: Response,
+    requestedPresentation = false,
+  ): Promise<unknown> => {
     if (!response.ok) {
       const payload: unknown = await response.json().catch(() => null);
       throw createHttpRequestError(definition.name, response.status, payload);
     }
-    return response.json().catch(() => null);
+    const result: unknown = await response.json().catch(() => null);
+    // The wire header mirrors core's conditional read contract. Domain JSON
+    // and ordinary/custom requests cannot establish provenance.
+    if (
+      requestedPresentation &&
+      response.headers.get('SMRT-Presentation') === 'display-label-v1' &&
+      typeof result === 'object' &&
+      result !== null
+    )
+      projectedResults.add(result);
+    return result;
   };
 
   return {
     list: async (params) =>
       parse(
         await fetchFn(`${collectionUrl}${buildListQuery(params)}`, { headers }),
+        wantsDisplayLabelPresentation(params),
       ),
-    get: async (id, params) =>
-      parse(
-        await fetchFn(
-          `${collectionUrl}/${id}${wantsDisplayLabelPresentation(params) ? buildListQuery({ presentation: 'displayLabel' }) : ''}`,
-          { headers },
-        ),
-      ),
+    get: async (id, params) => {
+      const requestedPresentation = wantsDisplayLabelPresentation(params);
+      const query = requestedPresentation
+        ? buildListQuery({ presentation: 'displayLabel' })
+        : '';
+      return parse(
+        await fetchFn(`${collectionUrl}/${id}${query}`, { headers }),
+        requestedPresentation,
+      );
+    },
+    hasDisplayLabelPresentation: (result) =>
+      typeof result === 'object' &&
+      result !== null &&
+      projectedResults.has(result),
     create: async (data) =>
       parse(
         await fetchFn(collectionUrl, {

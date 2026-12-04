@@ -1,5 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
+import { M } from './i18n.js';
 import { L } from './strings.js';
 
 const i18n = useI18n();
@@ -21,14 +23,27 @@ const arrow = $derived(
 const display = $derived(
   percent === null
     ? t(L['analytics.ui.new'])
-    : new Intl.NumberFormat(i18n.locale, {
-        style: 'percent',
-        maximumFractionDigits: 2,
-      }).format(Math.abs(percent) / 100),
+    : formatLocalizedNumber(Math.abs(percent) / 100, {
+        locale: i18n.locale,
+        fallback: '—',
+        options: { style: 'percent', maximumFractionDigits: 2 },
+      }),
+);
+
+const directionLabel = {
+  up: M['analytics.trend_badge.rise_aria'],
+  down: M['analytics.trend_badge.fall_aria'],
+  flat: M['analytics.trend_badge.flat_aria'],
+};
+
+const name = $derived(
+  percent === null
+    ? t(M['analytics.trend_badge.new_aria'])
+    : t(directionLabel[trend] ?? directionLabel.flat, { percent: display }),
 );
 </script>
 
-<span class="smrt-trend-badge__root" class:smrt-trend-badge__up={trend === 'up'} class:smrt-trend-badge__down={trend === 'down'} class:smrt-trend-badge__flat={trend === 'flat'} data-smrt-component="TrendBadge">
+<span class="smrt-trend-badge__root" class:smrt-trend-badge__up={trend === 'up'} class:smrt-trend-badge__down={trend === 'down'} class:smrt-trend-badge__flat={trend === 'flat'} data-smrt-component="TrendBadge" role="img" aria-label={name}>
 	<span class="smrt-trend-badge__arrow" data-smrt-part="marker" aria-hidden="true">{arrow}</span>
 	<span class="smrt-trend-badge__percent" data-smrt-part="label">{display}</span>
 </span>

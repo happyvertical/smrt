@@ -374,7 +374,7 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'projects.fields.Label.name.description',
     locale: 'es',
-    template: 'El nombre de la etiqueta, por ejemplo, error.',
+    template: 'El nombre de la etiqueta, por ejemplo «bug».',
   },
   {
     key: 'projects.fields.Label.name.label',

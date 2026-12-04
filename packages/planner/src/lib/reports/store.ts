@@ -50,7 +50,7 @@ import type { DataSource, ModelRecord } from '../data/source.ts';
 import type { Recipe } from '../recipes/types.ts';
 import {
   questionForError,
-  questionForErrorMessage,
+  questionForErrorPresentation,
   type ReportFollowUp,
   type ReportIntent,
   specFromIntent,
@@ -198,7 +198,7 @@ export function createPlannerReports(
         return {
           ok: false,
           question: questionForError(error, built.source),
-          questionMessage: questionForErrorMessage(error, built.source),
+          questionPresent: questionForErrorPresentation(error, built.source),
         };
       }
       throw error;

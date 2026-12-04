@@ -1,5 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
+import { formatAnalyticsTimestamp } from './format.js';
 import { M } from './i18n.js';
 import { enumLabel, L } from './strings.js';
 
@@ -11,6 +13,7 @@ interface EventRow {
   eventName: string;
   clientId: string;
   pagePath?: string;
+  /** Offset-free ISO timestamps are interpreted in UTC. */
   eventTimestamp: string;
   status: string;
 }
@@ -28,10 +31,8 @@ const { timeZone = 'UTC', events, maxRows = 20 }: Props = $props();
 
 const displayEvents = $derived(events.slice(0, maxRows));
 
-function formatTimestamp(ts: string): string {
-  const date = new Date(ts);
-  if (Number.isNaN(date.getTime())) return ts;
-  return date.toLocaleString(i18n.locale, { timeZone });
+function formatCount(count: number): string {
+  return formatLocalizedNumber(count, { locale: i18n.locale, fallback: '—' });
 }
 
 function statusClass(status: string): string {
@@ -62,14 +63,14 @@ function statusClass(status: string): string {
 						<td class="smrt-events-table__event-name" data-smrt-part="cell">{event.eventName}</td>
 						<td class="smrt-events-table__event-page" data-smrt-part="cell">{event.pagePath ?? '-'}</td>
 						<td class="smrt-events-table__event-client" title={event.clientId} data-smrt-part="cell">{(event.clientId ?? '').slice(0, 8)}</td>
-						<td class="smrt-events-table__event-time" data-smrt-part="cell">{formatTimestamp(event.eventTimestamp)}</td>
+						<td class="smrt-events-table__event-time" data-smrt-part="cell">{formatAnalyticsTimestamp(event.eventTimestamp, i18n.locale, timeZone, event.eventTimestamp)}</td>
 						<td><span class="smrt-events-table__status-pill {statusClass(event.status)}" data-smrt-part="badge">{enumLabel(t, event.status)}</span></td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
 		{#if events.length > maxRows}
-			<p class="smrt-events-table__overflow" data-smrt-part="footer">{t(M['analytics.events_table.showing'], { maxRows: maxRows.toLocaleString(i18n.locale), total: events.length.toLocaleString(i18n.locale) })}</p>
+			<p class="smrt-events-table__overflow" data-smrt-part="footer">{t(M['analytics.events_table.showing'], { maxRows: formatCount(maxRows), total: formatCount(events.length) })}</p>
 		{/if}
 	{/if}
 </div>

@@ -31,7 +31,7 @@ const connect = $derived.by(() => {
 </script>
 
 <svelte:head>
-  <title>{section?.label ?? data.id} {i18n.t(M["planner.copy.help_smrt_planner_b7617e"])}</title>
+  <title>{i18n.t(M["planner.route.recipe_help_title"], { section: section?.label ?? data.id })}</title>
 </svelte:head>
 
 {#if section}
@@ -40,11 +40,11 @@ const connect = $derived.by(() => {
       <div class="smrt-recipe-help-page__bar" data-smrt-part="actions">
         <p class="smrt-recipe-help-page__meta" data-smrt-part="meta">
           <a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> /
-          <a href={appHref(`/recipes/${section.id}/`)}>{section.label}</a> {i18n.t(M["planner.copy.help_1ee597"])}
+          <a href={appHref(`/recipes/${section.id}/`)}>{i18n.t(M["planner.route.recipe_help"], { section: section.label })}</a>
         </p>
         <SectionIcons section={section.id} label={section.label} current="help" />
       </div>
-      <h1>{section.label} {i18n.t(M["planner.copy.help_106a58"])}</h1>
+      <h1>{i18n.t(M["planner.route.recipe_help"], { section: section.label })}</h1>
     </header>
 
     {#each section.recipes as recipe (recipe.id)}

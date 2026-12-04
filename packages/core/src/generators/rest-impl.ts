@@ -242,6 +242,13 @@ function principalFromSnapshot(
   };
 }
 
+function requestsDisplayLabelPresentation(req: Request): boolean {
+  return (
+    req.method === 'GET' &&
+    new URL(req.url).searchParams.get('smrt[presentation]') === 'displayLabel'
+  );
+}
+
 /**
  * The answer to an operation the tenant gate (or the tenancy interceptor)
  * refused for want of a tenant: 403 for a signed-in caller, 401 for an
@@ -2287,11 +2294,15 @@ export class APIGeneratorImpl {
       if (!object) {
         return this.createErrorResponse(404, 'Object not found');
       }
+      const presentation =
+        requestsDisplayLabelPresentation(req) &&
+        getDisplayLabelProjectionOrigin(object) !== undefined;
       return conditionalJsonResponse(
         req,
-        this.toPublicData(object, req),
+        this.toPublicData(object, req, presentation),
         cacheControl,
         objectName ? etagDiscriminator(this.tenancyOf(req)) : undefined,
+        presentation,
       );
     }
 
@@ -2369,7 +2380,8 @@ export class APIGeneratorImpl {
         ObjectRegistry.getConfig(objectName).display?.label,
       )
     );
-    const buildPayload = async () => {
+    const wantsPresentation = requestsDisplayLabelPresentation(req);
+    const readRows = async () => {
       // #2367: the default ordering carries a primary-key tiebreak. Rows sharing
       // a `created_at` tick tie under `created_at DESC` alone, and a tie leaves
       // the order unspecified — so successive LIMIT/OFFSET pages could repeat
@@ -2382,7 +2394,7 @@ export class APIGeneratorImpl {
       // read of a tenant-scoped model with no active tenant context.
       const scopedWhere = this.applyTenantReadScope(objectName, where, req);
 
-      const objects = await collection.list({
+      return collection.list({
         ...(displayLabel ? { displayLabel: true } : {}),
         where:
           scopedWhere && Object.keys(scopedWhere).length > 0
@@ -2392,10 +2404,6 @@ export class APIGeneratorImpl {
         offset,
         orderBy,
       });
-
-      return objects.map((object: SmrtObject) =>
-        this.toPublicData(object, req),
-      );
     };
 
     if (
@@ -2406,11 +2414,21 @@ export class APIGeneratorImpl {
     ) {
       // Hash the public payload: permissions and linked-table writes can
       // change it without advancing the parent table version.
+      const objects = await readRows();
+      let presentation = wantsPresentation && displayLabel;
+      const payload = objects.map((object) => {
+        const projected =
+          wantsPresentation &&
+          getDisplayLabelProjectionOrigin(object) !== undefined;
+        presentation &&= projected;
+        return this.toPublicData(object, req, projected);
+      });
       return conditionalJsonResponse(
         req,
-        await buildPayload(),
+        payload,
         cacheControl,
         objectName ? etagDiscriminator(this.tenancyOf(req)) : undefined,
+        presentation,
       );
     }
 
@@ -2419,7 +2437,9 @@ export class APIGeneratorImpl {
     // matching If-None-Match it returns a 304 and the thunk — the collection
     // query — never runs, so an unchanged table revalidates with no table scan.
     const etag = await this.computeReadEtag(collection, req, objectName);
-    return versionConditionalResponse(req, etag, cacheControl, buildPayload);
+    return versionConditionalResponse(req, etag, cacheControl, async () =>
+      (await readRows()).map((object) => this.toPublicData(object, req)),
+    );
   }
 
   /**
@@ -2903,12 +2923,12 @@ export class APIGeneratorImpl {
    * The serialiser is the one the object's class provides
    * (`publicSerializerOf`), never a property read from the instance.
    */
-  private toPublicData(object: unknown, req: Request): unknown {
-    if (
-      req.method === 'GET' &&
-      getDisplayLabelProjectionOrigin(object) !== undefined &&
-      new URL(req.url).searchParams.get('smrt[presentation]') === 'displayLabel'
-    )
+  private toPublicData(
+    object: unknown,
+    req: Request,
+    presentation = false,
+  ): unknown {
+    if (presentation)
       return toPublicJSONProjection(object, this.getPublicJsonOptions(req));
     const serialize = publicSerializerOf(object);
     return serialize ? serialize(this.getPublicJsonOptions(req)) : object;

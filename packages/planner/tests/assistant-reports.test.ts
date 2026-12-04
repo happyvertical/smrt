@@ -6,6 +6,7 @@
  * #4092: "a summary of all sales last month" could not be built at all.
  */
 
+import { createServer } from 'node:http';
 import { assistantQuestionFromMessage } from '@happyvertical/smrt-chat/svelte';
 import {
   parseRuntimeReportSpec,
@@ -20,15 +21,23 @@ import {
 } from '../src/lib/assistant/transport.ts';
 import { getModelByQualifiedName } from '../src/lib/catalog/index.ts';
 import { CookbookStore } from '../src/lib/cookbook/store.svelte.ts';
+import { parseHostReply } from '../src/lib/core/reply.ts';
 import { EPOCH } from '../src/lib/data/fakes.ts';
 import { setSamplePack } from '../src/lib/data/packs.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
+import { createHostChat } from '../src/lib/inference/host.ts';
 import { applyLibraryCookbook } from '../src/lib/library/apply.ts';
 import { getLibraryCookbook } from '../src/lib/library/index.ts';
 import { createPlannerController } from '../src/lib/planner/commands/index.ts';
 import { plannerRuntime } from '../src/lib/planner/instance.ts';
 import { recipes } from '../src/lib/recipes/index.ts';
 import { recipeState } from '../src/lib/recipes/state.svelte.ts';
+import {
+  mergeReportIntent,
+  parseReportIntent,
+  specFromIntent,
+} from '../src/lib/reports/intent.ts';
 import { openSavedReport } from '../src/lib/reports/planner.ts';
 import {
   REPORTS_RECIPE,
@@ -105,6 +114,108 @@ function mechanic(...replies: object[]) {
     transport,
   };
 }
+
+const es = resolvePlannerSnapshot('es');
+const esText = (key: string, variables?: Record<string, unknown>) =>
+  (es.messages[key] ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
+    variables && Object.hasOwn(variables, name)
+      ? String(variables[name])
+      : token,
+  );
+
+it('keeps explicit report fragment origin across a real pending-follow-up merge', async () => {
+  const t = mechanic(
+    { reply: '', report: { source: 'invoices', groupBy: 'flavour' } },
+    {
+      reply: '',
+      report: {
+        source: 'invoices',
+        period: 'unknown-period',
+        unreadable: ['the period'],
+      },
+    },
+  );
+  const asked = await t.say('Group invoices');
+  expect(asked && assistantQuestionFromMessage(asked)?.fields[0].name).toBe(
+    'groupBy',
+  );
+  const result = await t.say('Several moon cycles');
+  expect(result?.content).toContain('the period and the period');
+  const visible = result && t.transport.presentMessage?.(result, esText, 'es');
+  expect(visible).toContain('the period y el período');
+
+  const generated = parseReportIntent({
+    source: 'invoices',
+    period: 'unknown-period',
+  })!;
+  const opaque = parseReportIntent({
+    source: 'invoices',
+    unreadable: ['the period'],
+  })!;
+  const display = (intent: typeof generated) => {
+    const view = specFromIntent(intent, t.reports.sources(), new Date(EPOCH));
+    return view.ok ? '' : view.questionPresent?.(esText, 'es');
+  };
+  expect(display(mergeReportIntent(generated, opaque))).toContain('the period');
+  expect(display(mergeReportIntent(generated, opaque))).not.toContain(
+    'el período',
+  );
+  expect(display(mergeReportIntent(opaque, generated))).toContain('el período');
+  expect(display(mergeReportIntent(generated, { title: 'Ignored' }))).toContain(
+    'el período',
+  );
+});
+
+it('treats indistinguishable hosted JSON fragments literally while the app prompt is localized', async () => {
+  const authored = parseHostReply(
+    JSON.stringify({
+      reply: 'Report',
+      report: { source: 'invoices', range: 5 },
+    }),
+  );
+  const literal = parseHostReply(
+    JSON.stringify({
+      reply: 'Report',
+      report: { source: 'invoices', unreadable: ['the period'] },
+    }),
+  );
+  const wire = JSON.stringify(authored.reply);
+  expect(wire).toBe(JSON.stringify(literal.reply));
+
+  const server = createServer((request, response) => {
+    request.resume();
+    response.writeHead(200, { 'content-type': 'application/json' }).end(wire);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') throw new Error('No fixture port');
+    const h = mechanic();
+    const host = createHostChat({
+      endpoint: `http://127.0.0.1:${addr.port}/`,
+      snapshot: () => h.controller.snapshot(),
+    });
+    const transport = createBrowserAssistantTransport({
+      model: () => host,
+      store: recipeState,
+      recipes,
+      reports: () => h.reports,
+    });
+    const result = await transport.sendMessage({
+      threadId: 'planner',
+      clientRequestId: 'report-http',
+      content: 'Report invoices',
+    });
+    const message = result.assistantMessage!;
+    expect(message.content).toContain('the period');
+    const visible = transport.presentMessage?.(message, esText, 'es');
+    expect(visible).toContain('the period');
+    expect(visible).toMatch(/No (pude|he podido) interpretar/i);
+    expect(visible).not.toContain('el período');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
 
 /** Sample invoices issued in December 2025, as the report should count them. */
 async function decemberInvoices(

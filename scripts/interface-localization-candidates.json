@@ -9339,6 +9339,13 @@
       "owner": "media"
     },
     {
+      "path": "packages/analytics/src/svelte/format.ts",
+      "owner": "media",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/analytics/src/svelte/i18n.ts",
       "package": "analytics",
       "sourceTags": [
@@ -26263,6 +26270,20 @@
       "owner": "business",
       "sourceTags": [
         "current-owned-change"
+      ]
+    },
+    {
+      "path": "packages/profiles/package.json",
+      "owner": "identity",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/profiles/src/__tests__/recipes.test.ts",
+      "owner": "identity",
+      "sourceTags": [
+        "integration-source-review"
       ]
     },
     {

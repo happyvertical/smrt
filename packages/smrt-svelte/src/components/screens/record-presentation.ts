@@ -16,7 +16,7 @@ export function getScreenRecordPresentation(
   return presentations.get(record);
 }
 
-/** Only the opted-in REST adapter records this sidecar; caller fields never establish provenance. */
+/** Validate and retain a sidecar after the screen adapter attests its transport. */
 export function retainScreenRecordPresentation(
   record: ScreenRecord,
   payload: unknown,

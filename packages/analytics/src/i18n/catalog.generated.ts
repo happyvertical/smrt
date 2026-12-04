@@ -187,6 +187,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Traffic summary',
     },
     {
+      key: 'analytics.trend_badge.fall_aria',
+      locale: 'en',
+      template: 'Decreased by {percent}',
+    },
+    {
+      key: 'analytics.trend_badge.flat_aria',
+      locale: 'en',
+      template: 'Stable ({percent})',
+    },
+    {
+      key: 'analytics.trend_badge.new_aria',
+      locale: 'en',
+      template: 'New activity',
+    },
+    {
+      key: 'analytics.trend_badge.rise_aria',
+      locale: 'en',
+      template: 'Increased by {percent}',
+    },
+    {
       key: 'analytics.ui.client',
       locale: 'en',
       template: 'Client',
