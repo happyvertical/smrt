@@ -60,7 +60,14 @@ module does no tenant filtering and needs no identity.
 **SSE vs polling — feature-detect once, downgrade-on-fatal.** Construction
 feature-detects EventSource: present → `connectSse()`; absent → `startPolling()`.
 `transport` reflects it. A transient SSE `onerror` (readyState still OPEN) needs
-no code — the browser auto-reconnects, resending Last-Event-ID. A **fatal** error
+no code — the browser auto-reconnects, resending Last-Event-ID. **Every
+`onopen` after the first invalidates everything** (#5940): a connection can open
+and end before its start reaches the client (a start the server could not
+resolve answers a 200 that ends; a drop can precede the first SSE block), so
+the reconnect carries no cursor and starts at a later head, and the `id:`-only
+opening block dispatches no event the client could check. The connection phase
+is a union (`unopened | open | dropped`) handled exhaustively in `opensStale`.
+A **fatal** error
 (readyState CLOSED — server 401 / route disabled) downgrades to polling **for the
 subscriber's life (no flap-back)**.
 
