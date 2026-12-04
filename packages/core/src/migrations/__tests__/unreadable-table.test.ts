@@ -883,7 +883,9 @@ describe('an existing table that cannot be read stops the migrate', () => {
     try {
       await db.query('CREATE TABLE unreadable_items (id TEXT PRIMARY KEY)');
       registerVersion(2);
-      expect(typeof db.getTableSchema).toBe('undefined');
+      // The adapter describes its tables (sdk#1575); the differ still does
+      // not compare them (#5960).
+      expect(typeof db.getTableSchema).toBe('function');
 
       const diff = await new SchemaComparer(db, { engineHint: 'json' }).compare(
         ObjectRegistry.getAllSchemasAsDefinitions(),
