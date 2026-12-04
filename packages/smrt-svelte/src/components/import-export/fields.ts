@@ -179,7 +179,7 @@ export function fieldsFromCollectionDefinition(
     a.order === b.order ? a.seq - b.seq : a.order - b.order,
   );
   const fields = entries.map((e) => e.field);
-  if (!skip.has('id')) {
+  if (!skip.has('id') && policy?.id?.visibility !== 'hidden') {
     fields.unshift({
       name: 'id',
       label: 'ID',

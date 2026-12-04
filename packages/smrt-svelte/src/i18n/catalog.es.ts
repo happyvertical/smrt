@@ -1,5 +1,24 @@
 /** Complete Spanish templates; pure data, safe on the server. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'ui.list_surface.refresh': 'Actualizar',
+  'ui.list_surface.sort': 'Ordenar',
+  'ui.list_surface.sort_description':
+    'Cambia el orden de la lista como lo hacen sus encabezados de columna. Carga útil: {payload} con una sola regla; columnas ordenables: {columns}. El orden actual está en state.sort.',
+  'ui.list_surface.find': 'Buscar',
+  'ui.list_surface.find_description':
+    'Busca filas por {labels}. Carga útil: {payload}. Las filas que contienen el texto, sin distinguir mayúsculas y minúsculas, se publican en state.rows. Envía texto vacío para borrar la búsqueda.',
+  'ui.webmcp_ui.list_form_controls':
+    'Lista los controles montados actualmente en los formularios de SMRT.',
+  'ui.webmcp_ui.inspect_form_control':
+    'Inspecciona un control de formulario de SMRT que esté montado.',
+  'ui.webmcp_ui.execute_form_control':
+    'Ejecuta un comando permitido en un control de formulario de SMRT montado. Los cambios del agente requieren consentimiento. El agente nunca mueve el foco del teclado: `focus` desplaza la vista hasta el control y lo resalta.',
+  'ui.webmcp_ui.list_data_surfaces':
+    'Lista las superficies de datos montadas actualmente en este Provider de SMRT.',
+  'ui.webmcp_ui.inspect_data_surface':
+    'Inspecciona una superficie de datos de SMRT que esté montada.',
+  'ui.webmcp_ui.execute_data_surface_control':
+    'Ejecuta un comando acotado sobre el estado visible de una superficie de datos de SMRT montada.',
   'ui.importExport.failure.generic': 'La solicitud falló. Inténtalo de nuevo.',
   'ui.importExport.failure.reference':
     'La solicitud falló. Referencia: {requestId}.',

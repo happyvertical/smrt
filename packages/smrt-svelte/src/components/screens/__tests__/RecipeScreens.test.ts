@@ -6,13 +6,16 @@ import {
   setRuntimeExposureGate,
 } from '@happyvertical/smrt-core/runtime-exposure';
 import type { Cookbook } from '@happyvertical/smrt-types';
+import { createDefinitionFetchers } from '@happyvertical/smrt-web';
 import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CookbookHarness from '../../cookbook/__tests__/app-harness.svelte';
 import surfaceManifest from '../../cookbook/__tests__/surface-package/manifest.json';
 import type { CookbookCatalog, CookbookRecipe } from '../../cookbook/types.js';
 import RecipeScreens from '../RecipeScreens.svelte';
+import { createRecipeScreensSource } from '../source.js';
 import type { RecipeScreensSource, ScreenRecord } from '../types.js';
 import { taskDefinition, taskPolicy, taskRows } from './fixtures.js';
 
@@ -931,4 +934,109 @@ describe('installed recipe end-to-end fixture', () => {
     expect(JSON.stringify(ondownload.mock.calls)).not.toContain('NEVER_EXPORT');
     expect(JSON.stringify(ondownload.mock.calls)).toContain('Write docs');
   });
+});
+
+it.each([
+  404, 403,
+])('does not reopen a listed row after authoritative detail status %i', async (status) => {
+  const definition = {
+    ...taskDefinition,
+    name: 'tasks',
+    endpoint: '/api/tasks',
+    actions: ['list', 'get'] as ('list' | 'get')[],
+  };
+  const fetch = vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    return url.includes('/t-1')
+      ? new Response('{}', { status })
+      : Response.json({ items: taskRows });
+  });
+  const source = createRecipeScreensSource(
+    definition,
+    createDefinitionFetchers(definition, '', fetch),
+  );
+  render(RecipeScreens, { definition, source, policy: taskPolicy });
+  await userEvent.click(await screen.findByText('Write docs'));
+  expect(
+    await screen.findByText('This record no longer exists.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { level: 1, name: 'Write docs' }),
+  ).not.toBeInTheDocument();
+  expect(
+    fetch.mock.calls.some(([input]) => String(input).includes('/t-1')),
+  ).toBe(true);
+});
+
+function delayedScreenValue<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+it('uses only the current list-only source when an old list completes late', async () => {
+  const oldList = delayedScreenValue<readonly ScreenRecord[]>();
+  const old = { list: vi.fn(() => oldList.promise) };
+  const current = { ...taskRows[0], title: 'Current source row' };
+  const newer = { list: vi.fn(async () => [current]) };
+  const view = render(RecipeScreens, {
+    definition: taskDefinition,
+    policy: taskPolicy,
+    source: old,
+    view: 'view',
+    recordId: 't-1',
+  });
+  expect(old.list).toHaveBeenCalledOnce();
+  await view.rerender({ source: newer });
+  await screen.findByRole('heading', { name: 'Current source row' });
+  oldList.resolve(taskRows);
+  await oldList.promise;
+  await tick();
+  expect(
+    screen.queryByRole('heading', { name: 'Write docs' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { name: 'Current source row' }),
+  ).toBeInTheDocument();
+});
+
+it('does not redirect or publish a pending post-save read after the source and record change', async () => {
+  const oldRead = delayedScreenValue<ScreenRecord>();
+  const old = {
+    list: vi.fn(async () => taskRows),
+    get: vi
+      .fn()
+      .mockResolvedValueOnce(taskRows[0])
+      .mockReturnValueOnce(oldRead.promise),
+    update: vi.fn(async () => taskRows[0]),
+  };
+  const nextRecord = { ...taskRows[1], title: 'Current record' };
+  const newer = {
+    list: vi.fn(async () => [nextRecord]),
+    get: vi.fn(async () => nextRecord),
+  };
+  const navigate = vi.fn();
+  const view = render(RecipeScreens, {
+    definition: taskDefinition,
+    policy: taskPolicy,
+    source: old,
+    view: 'edit',
+    recordId: 't-1',
+    onnavigate: navigate,
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(old.get).toHaveBeenCalledTimes(2));
+  await view.rerender({ source: newer, view: 'view', recordId: 't-2' });
+  await screen.findByRole('heading', { name: 'Current record' });
+  oldRead.resolve({ ...taskRows[0], title: 'Prior save result' });
+  await oldRead.promise;
+  await tick();
+  expect(screen.queryByText('Prior save result')).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { name: 'Current record' }),
+  ).toBeInTheDocument();
+  expect(newer.get).toHaveBeenCalledExactlyOnceWith('t-2');
+  expect(navigate).not.toHaveBeenCalled();
 });

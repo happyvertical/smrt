@@ -27,7 +27,7 @@ export default {
       descriptionKey: 'reports.metadata.entries.report_detail.description',
       loadComponent: () =>
         import('./ReportDetail.svelte').then((m) => m.default),
-      props: { id: saved.id, client: client(), locale: 'en-US' },
+      props: { id: saved.id, client: client() },
       order: 2,
     },
     {

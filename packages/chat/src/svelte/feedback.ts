@@ -6,6 +6,26 @@ type Translate = (
   key: string,
   variables?: Record<string, string | number>,
 ) => string;
+export type OwnedFeedback =
+  | string
+  | { key: string; variables?: Record<string, string | number> };
+
+export function failureFeedback(
+  error: unknown,
+  fallbackKey: string,
+): OwnedFeedback {
+  return error instanceof Error ? error.message : { key: fallbackKey };
+}
+
+export function ownedFeedbackText(
+  feedback: OwnedFeedback,
+  t: Translate,
+): string {
+  return typeof feedback === 'string'
+    ? feedback
+    : t(feedback.key, feedback.variables);
+}
+
 const feedbackKeys: Record<string, string> = {
   'Sending…': 'chat.feedback.sending',
   Done: 'chat.feedback.done',

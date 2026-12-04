@@ -384,6 +384,7 @@ export function deriveScreenFields(
     const fieldDefinition = definition.fields[name];
     if (!fieldDefinition || excluded.has(name)) return null;
     const policyField = policy?.fields[name];
+    if (policyField?.visibility === 'hidden') return null;
     const policyLabel =
       typeof policyField?.label === 'string'
         ? policyField.label.trim()

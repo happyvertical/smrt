@@ -9,12 +9,7 @@ const recipes = $derived(
   authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
 );
 const recipesById = $derived(
-  new Map(
-    [...authoredRecipesById].map(([id, recipe]) => [
-      id,
-      localizePlannerRecipe(recipe, i18n.t),
-    ]),
-  ),
+  new Map(recipes.map((recipe) => [recipe.id, recipe])),
 );
 
 import { Disclosure } from '@happyvertical/smrt-ui';
@@ -28,10 +23,7 @@ import {
   filterFeatureCards,
 } from '../features/catalogue.ts';
 import { plannerCount } from '../i18n/count.js';
-import {
-  recipes as authoredRecipes,
-  recipesById as authoredRecipesById,
-} from '../recipes/index.ts';
+import { recipes as authoredRecipes, getRecipe } from '../recipes/index.ts';
 import { removalBlockers } from '../recipes/resolve.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import FeatureCard from './FeatureCard.svelte';
@@ -66,22 +58,26 @@ function toggle(id: string, on: boolean) {
   const after = new Set(recipeState.ids);
   const added = recipeState.ids.filter((other) => !before.has(other));
   const removed = [...before].filter((other) => !after.has(other));
-  const parts: PlannerDisplayMessage[] = [];
-  if (added.length)
-    parts.push({
-      key: M['planner.copy.added_value1_069f3d'],
-      vars: {
-        value1: added.map(label).join(', '),
-      },
-    });
-  if (removed.length)
-    parts.push({
-      key: M['planner.copy.removed_value1_fa1912'],
-      vars: {
-        value1: removed.map(label).join(', '),
-      },
-    });
-  notice = { parts };
+  notice = {
+    present: (t) => {
+      const captions = (ids: string[]) =>
+        ids.map((id) => getRecipe(id, t)?.label ?? id).join(', ');
+      return [
+        added.length
+          ? t(M['planner.copy.added_value1_069f3d'], {
+              value1: captions(added),
+            })
+          : '',
+        removed.length
+          ? t(M['planner.copy.removed_value1_fa1912'], {
+              value1: captions(removed),
+            })
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+  };
 }
 </script>
 

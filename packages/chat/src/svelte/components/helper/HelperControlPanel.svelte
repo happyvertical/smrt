@@ -13,7 +13,11 @@ import type {
   HelperPreferences,
   HelperSnapshot,
 } from '../../../helper-preferences.js';
-import { feedbackText } from '../../feedback.js';
+import {
+  failureFeedback,
+  type OwnedFeedback,
+  ownedFeedbackText,
+} from '../../feedback.js';
 import { M } from '../../i18n.messages.js';
 import type { HelperRendererHandle, HelperStyleRegistry } from './registry.js';
 
@@ -70,7 +74,7 @@ function offeringLabel(offering: HelperOffering): string {
   const translated = t(offering.labelKey, variables);
   return translated === offering.labelKey ? offering.label : translated;
 }
-let message = $state<string | null>(null);
+let message = $state<OwnedFeedback | null>(null);
 let messageIsError = $state(false);
 let draft = $state<HelperPreferences | null>(
   snapshot?.preferences
@@ -87,7 +91,7 @@ let pendingSnapshotFingerprint: string | null = null;
 let setupStyleId = $state<string | null>(null);
 let setupTarget = $state<HTMLElement>();
 let previewTarget = $state<HTMLElement>();
-let previewError = $state<string | null>(null);
+let previewError = $state<OwnedFeedback | null>(null);
 
 $effect(() => {
   if (!snapshot) return;
@@ -129,8 +133,7 @@ $effect(() => {
     })
     .catch((error: unknown) => {
       if (active)
-        message =
-          error instanceof Error ? error.message : M['chat.helper.load_failed'];
+        message = failureFeedback(error, M['chat.helper.load_failed']);
     })
     .finally(() => {
       if (active) loading = false;
@@ -206,10 +209,7 @@ $effect(() => {
       else handle = mounted;
     } catch (error) {
       if (!disposed)
-        previewError =
-          error instanceof Error
-            ? error.message
-            : M['chat.helper.preview_failed'];
+        previewError = failureFeedback(error, M['chat.helper.preview_failed']);
     }
   })();
   return () => {
@@ -289,10 +289,9 @@ async function save() {
   messageIsError = false;
   try {
     apply(await client.save(draft));
-    message = M['chat.helper.saved'];
+    message = { key: M['chat.helper.saved'] };
   } catch (error) {
-    message =
-      error instanceof Error ? error.message : M['chat.helper.save_failed'];
+    message = failureFeedback(error, M['chat.helper.save_failed']);
     messageIsError = true;
   } finally {
     saving = false;
@@ -305,10 +304,9 @@ async function reset() {
   messageIsError = false;
   try {
     apply(await client.reset());
-    message = M['chat.helper.reset'];
+    message = { key: M['chat.helper.reset'] };
   } catch (error) {
-    message =
-      error instanceof Error ? error.message : M['chat.helper.reset_failed'];
+    message = failureFeedback(error, M['chat.helper.reset_failed']);
     messageIsError = true;
   } finally {
     saving = false;
@@ -354,12 +352,11 @@ async function customSaved(offering: HelperOffering) {
     draft = pendingDraft ?? (baseline ? { ...baseline } : null);
     onchanged?.(next);
     setupStyleId = null;
-    message = M['chat.helper.photo_saved_apply'];
+    message = { key: M['chat.helper.photo_saved_apply'] };
     messageIsError = false;
     if (savedOffering) focusOffering(savedOffering.id);
   } catch (error) {
-    message =
-      error instanceof Error ? error.message : M['chat.helper.load_failed'];
+    message = failureFeedback(error, M['chat.helper.load_failed']);
     messageIsError = true;
   }
 }
@@ -367,7 +364,7 @@ async function customSaved(offering: HelperOffering) {
 
 <section class="smrt-helper-control-panel__root" aria-busy={loading || saving} aria-labelledby="helper-panel-title" data-smrt-component="HelperControlPanel">
   <h2 id="helper-panel-title">{t(M['chat.helper.title'])}</h2>
-  {#if message}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role={messageIsError ? 'alert' : 'status'} aria-live={messageIsError ? 'assertive' : 'polite'}>{feedbackText(t(message), t)}</p>{/if}
+  {#if message}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role={messageIsError ? 'alert' : 'status'} aria-live={messageIsError ? 'assertive' : 'polite'}>{ownedFeedbackText(message, t)}</p>{/if}
   {#if snapshot?.recovery}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role="status">{snapshot.recovery.message}</p>{/if}
   {#if loading}<p>{t(M['chat.helper.loading'])}</p>
   {:else if !snapshot}<p>{t(M['chat.helper.unavailable'])}</p>
@@ -383,7 +380,7 @@ async function customSaved(offering: HelperOffering) {
       {#if previewOffering}
         <div class="smrt-helper-control-panel__preview" data-smrt-part="panel" aria-label={t(M['chat.helper.preview'])} bind:this={previewTarget}></div>
       {/if}
-      {#if previewError}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role="status">{feedbackText(t(previewError), t)}</p>{/if}
+      {#if previewError}<p class="smrt-helper-control-panel__message" data-smrt-part="message" role="status">{ownedFeedbackText(previewError, t)}</p>{/if}
       {#if availableSetups.length}
         <div class="smrt-helper-control-panel__setup-actions" data-smrt-part="actions">
           {#each availableSetups as style (style.id)}

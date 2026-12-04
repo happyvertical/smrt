@@ -88,7 +88,8 @@ const title = $derived(
 );
 const icon = $derived(section?.icon ?? suggested?.icon ?? DEFAULT_SECTION_ICON);
 const description = $derived(
-  sectionInfo(sectionId).description ?? suggested?.description,
+  sectionInfo(sectionId, [...recipesById.values()], i18n.t).description ??
+    suggested?.description,
 );
 const itemIds = $derived(section?.items.map((entry) => entry.id) ?? []);
 

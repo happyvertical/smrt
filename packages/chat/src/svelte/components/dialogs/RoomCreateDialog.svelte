@@ -9,7 +9,7 @@
  */
 import { Modal } from '@happyvertical/smrt-ui/feedback';
 import { Form, Input, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
 import { L } from '../../strings.js';
@@ -35,6 +35,7 @@ let { isOpen, onclose, oncreate }: Props = $props();
 let name = $state('');
 let roomType = $state('public');
 let description = $state('');
+const descriptionLimit = 500;
 
 const canCreate = $derived(name.trim().length > 0);
 
@@ -156,9 +157,9 @@ $effect(() => {
         id="room-description"
         placeholder={t(M['chat.room_create_dialog.description_placeholder'])}
         rows={3}
-        maxlength={500}
+        maxlength={descriptionLimit}
       />
-      <span class="smrt-room-create-dialog__hint" data-smrt-part="description">{description.length}/500</span>
+      <span class="smrt-room-create-dialog__hint" data-smrt-part="description">{formatLocalizedNumber(description.length, { locale: i18n.locale })}/{formatLocalizedNumber(descriptionLimit, { locale: i18n.locale })}</span>
     </div>
 
     <!-- Hidden submit keeps Enter-to-submit working inside the Modal body. -->

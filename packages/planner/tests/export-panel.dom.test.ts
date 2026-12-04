@@ -53,6 +53,55 @@ describe('the export panel', () => {
     vi.useRealTimers();
   });
 
+  it('keeps caller-authored option and More labels in the export summary', async () => {
+    const section = 'section:more';
+    cookbookStore.apply({
+      ...bakery.document,
+      layout: {
+        ...bakery.document.layout,
+        version: 1,
+        sections: { [section]: { label: 'My VAT Records' } },
+      },
+      policies: [
+        {
+          objectRef: '@happyvertical/smrt-commerce:Customer',
+          fieldName: 'taxId',
+          scopeType: 'app',
+          label: 'VAT ID',
+        },
+      ],
+      overviews: {
+        [section]: {
+          version: 1,
+          added: [
+            {
+              id: 'vat-note',
+              type: 'note',
+              span: 2,
+              options: { body: 'Host note' },
+            },
+          ],
+        },
+      },
+    });
+    const before = cookbookStore.snapshot();
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    app = mount(Fixture, { target, context, props: { store } });
+    const summary = () =>
+      target.querySelector('[data-export-section="summary"]')?.textContent;
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      expect(summary()).toContain('VAT ID');
+      expect(summary()).toContain('My VAT Records');
+      expect(cookbookStore.snapshot()).toEqual(before);
+    }
+    cookbookStore.apply({ ...before, layout: undefined });
+    store.snapshot = resolvePlannerSnapshot('es');
+    await settle();
+    expect(summary()).toContain('Más');
+  });
+
   it('runs a host action first with exact context and preserves download after failure', async () => {
     const run = vi.fn(
       async (

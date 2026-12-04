@@ -2216,6 +2216,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.file_upload.type_audio',
+      locale: 'en',
+      template: 'aud',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_image',
+      locale: 'en',
+      template: 'img',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_other',
+      locale: 'en',
+      template: 'file',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_pdf',
+      locale: 'en',
+      template: 'pdf',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_video',
+      locale: 'en',
+      template: 'vid',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.file_upload.upload_files',
       locale: 'en',
       template: 'Upload {count} file{plural}',
@@ -4098,6 +4128,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.preview.caption_guest_attribution',
+      locale: 'en',
+      template: 'Guest said',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.preview.listening_assistant_launcher',
+      locale: 'en',
+      template: 'Open listening assistant',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.preview.order_instruction',
+      locale: 'en',
+      template:
+        'Type {command} and confirm the proposed action to see the orders table below update.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.previews.component_previews_for_happyvertical_smrt_chat',
       locale: 'en',
       template: 'Component previews for @happyvertical/smrt-chat.',
@@ -4975,9 +5024,28 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.workbench.agent_message_placeholder',
+      locale: 'en',
+      template: 'Message the dev assistant',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.pinned_backend_fallback',
+      locale: 'en',
+      template:
+        '{backend} / {status} (pinned "{requested}" unavailable; skipped: {skipped})',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.workbench.playing_kb_audio',
       locale: 'en',
       template: 'Playing {size} KB audio',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.room_message_placeholder',
+      locale: 'en',
+      template: 'Message this room',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -4996,6 +5064,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.workbench.voice_gateway',
       locale: 'en',
       template: 'Voice gateway / {target}',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.voice_message_placeholder',
+      locale: 'en',
+      template: 'Send a typed voice turn',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.voice_token_server_only',
+      locale: 'en',
+      template:
+        'Voice gateway token is not exposed to the local browser dev route.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -7232,6 +7313,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.file_upload.type_audio',
+      locale: 'es',
+      template: 'aud',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_image',
+      locale: 'es',
+      template: 'img',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_other',
+      locale: 'es',
+      template: 'archivo',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_pdf',
+      locale: 'es',
+      template: 'pdf',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.file_upload.type_video',
+      locale: 'es',
+      template: 'víd',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.file_upload.upload_files',
       locale: 'es',
       template: 'Subir {count} archivo{plural}',
@@ -9119,6 +9230,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.preview.caption_guest_attribution',
+      locale: 'es',
+      template: 'El invitado dijo',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.preview.listening_assistant_launcher',
+      locale: 'es',
+      template: 'Abrir el asistente de escucha',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.preview.order_instruction',
+      locale: 'es',
+      template:
+        'Escribe {command} y confirma la acción propuesta para ver cómo se actualiza la tabla de pedidos.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.previews.component_previews_for_happyvertical_smrt_chat',
       locale: 'es',
       template: 'Vistas previas de componentes de @happyvertical/smrt-chat.',
@@ -10003,9 +10133,28 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.workbench.agent_message_placeholder',
+      locale: 'es',
+      template: 'Escribe al asistente de desarrollo',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.pinned_backend_fallback',
+      locale: 'es',
+      template:
+        '{backend} / {status} (el backend fijado «{requested}» no está disponible; se omitieron: {skipped})',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.workbench.playing_kb_audio',
       locale: 'es',
       template: 'Reproduciendo {size} KB de audio',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.room_message_placeholder',
+      locale: 'es',
+      template: 'Escribe en esta sala',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -10024,6 +10173,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.workbench.voice_gateway',
       locale: 'es',
       template: 'Pasarela de voz / {target}',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.voice_message_placeholder',
+      locale: 'es',
+      template: 'Envía un mensaje escrito a la conversación de voz',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.workbench.voice_token_server_only',
+      locale: 'es',
+      template:
+        'El token de la pasarela de voz no está disponible en esta ruta local de desarrollo del navegador.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

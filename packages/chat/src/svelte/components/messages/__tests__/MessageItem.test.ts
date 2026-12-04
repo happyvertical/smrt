@@ -8,14 +8,19 @@
  * keyboard-reachable "more actions" button that toggles the action bar, and
  * focusing into the row must reveal the actions.
  */
+
+import type { I18nStore } from '@happyvertical/smrt-ui/i18n';
 import {
   expectNoA11yViolations,
   render,
   screen,
   userEvent,
 } from '@happyvertical/smrt-vitest/svelte';
+import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../../../i18n/catalog.js';
 import type { ChatMessageData } from '../../../types.js';
+import Fixture from '../../assistant/__tests__/LocalizationFixture.svelte';
 import MessageItem from '../MessageItem.svelte';
 
 function makeMessage(
@@ -131,4 +136,56 @@ describe('MessageItem', () => {
     });
     await expectNoA11yViolations(container);
   });
+});
+
+it.each([
+  'success',
+  'error',
+  'constructor',
+] as const)('uses canonical class %s and leaves tool diagnostics literal', async (status) => {
+  const snapshot = (locale: string) => ({
+    locale,
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((message) => message.locale === locale)
+        .map((message) => [message.key, message.template]),
+    ),
+  });
+  let store!: I18nStore;
+  const canonical = status === 'constructor' ? 'unknown' : status;
+  const diagnostic = 'Updated host.record';
+  const { container } = render(Fixture, {
+    props: {
+      view: MessageItem,
+      viewProps: {
+        isOwn: false,
+        message: makeMessage({
+          toolCallData: {
+            toolCallId: 'call',
+            toolName: 'host.tool',
+            status: status as 'success',
+            arguments: {},
+            error: diagnostic,
+          },
+        }),
+      },
+      snapshot: snapshot('en'),
+      onstore: (next) => {
+        store = next;
+      },
+    },
+  });
+  const badge = container.querySelector('[data-smrt-part="status"]')!;
+  expect(badge).toHaveClass(`smrt-message-item__${canonical}`);
+  store.snapshot = snapshot('es');
+  await tick();
+  const key =
+    status === 'success'
+      ? 'chat.message_tool_status.completed'
+      : status === 'error'
+        ? 'chat.message_tool_status.failed'
+        : 'chat.tool_call.unknown_status';
+  expect(badge).toHaveTextContent(snapshot('es').messages[key]);
+  expect(badge).toHaveClass(`smrt-message-item__${canonical}`);
+  expect(screen.getByText(diagnostic)).toBeInTheDocument();
 });

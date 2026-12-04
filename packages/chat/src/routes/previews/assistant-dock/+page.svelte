@@ -4,6 +4,10 @@ import { L } from '../../../svelte/strings.js';
 
 const i18n = useI18n();
 const { t } = i18n;
+const suggestedCommand = 'Mark order 2 shipped';
+const orderInstruction = $derived(
+  t(L['chat.preview.order_instruction'], { command: '\uFFFC' }).split('\uFFFC'),
+);
 
 /**
  * AssistantDock demo (#2904).
@@ -315,7 +319,7 @@ function formatAttachmentSize(bytes: number): string {
       <div class="smrt-assistant-dock-preview__title-block" data-smrt-part="header">
         <h1>{t(L['chat.page.assistantdock_demo_2'])}</h1>
         <p>
-          {t(L['chat.page.type'])} <code>{t(L['chat.page.mark_order_2_shipped'])}</code> {t(L['chat.page.and_confirm_the_proposed_action_to_see_the_orders_table_below_update'])}
+          {#each orderInstruction as part, index}{part}{#if index < orderInstruction.length - 1}<code>{suggestedCommand}</code>{/if}{/each}
         </p>
       </div>
     </header>

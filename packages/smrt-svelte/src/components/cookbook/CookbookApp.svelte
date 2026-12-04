@@ -298,7 +298,8 @@ setCookbookContext({
   panelEnabled={assistant ? !embed : panelEnabled}
   panelToggle={assistant ? (embed ? false : { label: assistantLabel }) : panelToggle}
   panelLabel={assistant ? assistantLabel : panelLabel}
-  webmcp={assistant && shellProps.webmcp !== false ? {
+  webmcp={assistant && shellProps.webmcp !== false &&
+    !(typeof shellProps.webmcp === 'object' && shellProps.webmcp.ui === false) ? {
     ...(typeof shellProps.webmcp === 'object' ? shellProps.webmcp : {}),
     ui: {
       ...(typeof shellProps.webmcp === 'object' && typeof shellProps.webmcp.ui === 'object' ? shellProps.webmcp.ui : {}),

@@ -196,7 +196,7 @@ function commit() {
   </ul>
 
   {:else}
-    {@const menu = previewMenu(selected.document)}
+    {@const menu = previewMenu(selected.document, i18n)}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <section
       class="smrt-cookbooks-panel__preview" data-smrt-part="panel"
@@ -214,7 +214,7 @@ function commit() {
       <div class="smrt-cookbooks-panel__block" data-smrt-part="group">
         <h3>{i18n.t(M["planner.copy.recipes_d66428"])}</h3>
         <ul class="smrt-cookbooks-panel__chips" data-smrt-part="list" aria-label={i18n.t(M["planner.copy.recipes_d66428"])}>
-          {#each libraryRecipeLabels(selected) as label (label)}
+          {#each libraryRecipeLabels(selected, i18n.t) as label, index (selected.document.recipes[index])}
             <li>{label}</li>
           {/each}
         </ul>

@@ -2,6 +2,8 @@
 const CONTENT_KEYS = {
   'empty-answer': 'chat.feedback.empty_answer',
   'turn-budget': 'chat.feedback.turn_budget',
+  'approval-denied':
+    'chat.route_feedback.the_owner_denied_this_tool_call_it_did_not_run',
   'workflow-handoff': 'chat.feedback.workflow_handoff',
 } as const;
 export type AssistantInterfaceMessage = keyof typeof CONTENT_KEYS;

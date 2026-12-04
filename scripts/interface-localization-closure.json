@@ -23743,7 +23743,7 @@
         "new-package-inventory",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "49f952578e9e1bd3623bf55ee8b1c586ac2f7b481b7ec37d84a62e4b877b6b15"
+      "currentSourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
     },
     {
       "path": "packages/chat/src/i18n/catalog.generated.ts",
@@ -23773,7 +23773,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "fca7a8ada323ccbf2d5e5dca045afa9e7799c72c843faaaef390deb6702c98b7"
+      "currentSourceSha256": "8f3d37ae7b4ea6269b234e2f08be06bbebf166d913f3751c81c1e12dced4df2f"
     },
     {
       "path": "packages/chat/src/i18n/catalog.ts",
@@ -24108,7 +24108,7 @@
       "path": "packages/chat/src/interface-messages.ts",
       "owner": "chat",
       "classification": "protocol",
-      "rationale": "Finite whitelist maps explicit reserved fallback provenance to presentation keys only for assistant rows. Unknown/arbitrary metadata and body equality produce no hint; it neither translates nor mutates content.",
+      "rationale": "The approved stock denial and typed presentation keys use finite owner resolution for the existing assistant-only metadata slot. Unmarked same-text output retains the original content.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -24127,12 +24127,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "aa128721770f3f2927267931caa787693c608d5da28c4aa6a82cd3b503e9dab5",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The approved stock denial and typed presentation keys use finite owner resolution for the existing assistant-only metadata slot. Unmarked same-text output retains the original content.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-or-explicitly-extended-interface-path"
       ],
-      "currentSourceSha256": "5709cf6cba97c983743d479826291da4c5eaeb8ac9f8a1cb53058608e5af3269"
+      "currentSourceSha256": "aa128721770f3f2927267931caa787693c608d5da28c4aa6a82cd3b503e9dab5"
     },
     {
       "path": "packages/chat/src/models/AgentSession.ts",
@@ -24476,7 +24491,7 @@
       "path": "packages/chat/src/routes/+page.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.page.agent_addressable_draft_form, chat.page.agent_lab, chat.page.assistant_is_replying, chat.page.assistant_replying, chat.page.assistant_response_received and 98 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "The internal workbench resolves owned placeholder, status and server-only voice configuration captions. Backend names and requested or skipped IDs stay literal and browser-visible credentials are absent under the existing policy.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -24495,12 +24510,37 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "2a756ae6343f3cfb5c4389defe393dbf05428d134a2540b6129e61d61e04ac7f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The internal workbench resolves owned placeholder, status and server-only voice configuration captions. Backend names and requested or skipped IDs stay literal and browser-visible credentials are absent under the existing policy.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "6d4b21ce679260960d47c79b3486b770c4d7afc56ccd319c995d8e4978dbaf90",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "2a756ae6343f3cfb5c4389defe393dbf05428d134a2540b6129e61d61e04ac7f"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "2f58c12a9e734581319dc5ac3fd68f1847372c7cac58b8c607ece8461fc6c102"
+      "currentSourceSha256": "6d4b21ce679260960d47c79b3486b770c4d7afc56ccd319c995d8e4978dbaf90"
     },
     {
       "path": "packages/chat/src/routes/api/dev-character-conversation/+server.ts",
@@ -24843,7 +24883,7 @@
       "path": "packages/chat/src/routes/components/CharacterConversation.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.character_conversation.assistant_reply, chat.character_conversation.listening_notice, chat.character_conversation.saved_character, chat.character_conversation.saved_conversation, chat.character_conversation.speech_failed and 17 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Physical corner anchoring and reserved stage spacing match in actual LTR and RTL browser encounters. Existing corner selection, messaging and layout state retain their roles.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -24862,12 +24902,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "9e5ea4ba0b837146951d9cd5682a50ad437043de962716ef44fe46cdc78e8cf5",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Physical corner anchoring and reserved stage spacing match in actual LTR and RTL browser encounters. Existing corner selection, messaging and layout state retain their roles.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "996e750396e7bb5590ecf41514cb7ea09954efd3d21e3e5738a4febe1e02fc96"
+      "currentSourceSha256": "9e5ea4ba0b837146951d9cd5682a50ad437043de962716ef44fe46cdc78e8cf5"
     },
     {
       "path": "packages/chat/src/routes/components/CharacterConversationVoice.svelte",
@@ -24993,7 +25048,7 @@
       "path": "packages/chat/src/routes/previews/assistant-dock/+page.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.page.and_confirm_the_proposed_action_to_see_the_orders_table_below_update, chat.page.assistantdock_demo, chat.page.assistantdock_demo_2, chat.page.attachments, chat.page.customer and 11 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them. Synthetic transcript/sample record values are retained as deliberate demo data; surrounding controls/instructions are localized.",
+      "rationale": "The translated whole stock instruction interpolates the actual existing fixture order command as literal text. Existing preview confirmation, parser and agent behavior are preserved.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25012,18 +25067,33 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "7bb8de9ff459efe6737696cc0bd06c70c845b312f5c225078f5414dccfbbda35",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The translated whole stock instruction interpolates the actual existing fixture order command as literal text. Existing preview confirmation, parser and agent behavior are preserved.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "83b63dcdc35a4aa1d98cb0aee96f89c39298ba759393363e13ec8ae96551d639"
+      "currentSourceSha256": "7bb8de9ff459efe6737696cc0bd06c70c845b312f5c225078f5414dccfbbda35"
     },
     {
       "path": "packages/chat/src/routes/previews/caption-overlay/+page.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.page.caption_overlay_layout_fixture, chat.page.grow_captions, chat.page.heard_enabled, chat.page.overlay_mounted, chat.page.short_captions and 3 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them. Synthetic transcript/sample record values are retained as deliberate demo data; surrounding controls/instructions are localized.",
+      "rationale": "Owns the default guest attribution and invocation captions in the actual preview. Fixture transcript, author text and tool identities remain source data.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25042,12 +25112,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "561956e751b2edbd4c50683f4073c840b49447a2bd80c48d3e238d31a090d0e7",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Owns the default guest attribution and invocation captions in the actual preview. Fixture transcript, author text and tool identities remain source data.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8c482d64a54e3e891438c7c8b192e4cf55cf1541122112705133e8c3c4c187ee"
+      "currentSourceSha256": "561956e751b2edbd4c50683f4073c840b49447a2bd80c48d3e238d31a090d0e7"
     },
     {
       "path": "packages/chat/src/routes/previews/captions-standalone/+page.svelte",
@@ -25143,7 +25228,7 @@
       "path": "packages/chat/src/routes/previews/listening-mode/+page.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.listening.start_browser_speech_recognition, chat.listening.start_the_synthetic_speech_source, chat.listening.synthetic_mode_no_microphone_provider_or_audio_device_reload_to_change_voic, chat.listening.the_start_listening_button_requests_browser_speech_access_browser_speech_ma, chat.page.application_revision and 29 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them. Synthetic transcript/sample record values are retained as deliberate demo data; surrounding controls/instructions are localized.",
+      "rationale": "The framework-owned preview launcher uses its owning complete caption. Existing listening operation and preview fixture values retain their identities.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25162,12 +25247,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "d06d7b95c440098a187931244d0b19e45733a49e2d1320a7ffd79fa9929db6ba",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The framework-owned preview launcher uses its owning complete caption. Existing listening operation and preview fixture values retain their identities.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8157759b3dac18ab9102ddc189ea1f872c07e0771e71ab52a6665f3772f45333"
+      "currentSourceSha256": "d06d7b95c440098a187931244d0b19e45733a49e2d1320a7ffd79fa9929db6ba"
     },
     {
       "path": "packages/chat/src/routes/previews/localization/+page.svelte",
@@ -25336,7 +25436,7 @@
       "path": "packages/chat/src/svelte/components/agent/AgentSessionPanel.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.agent_session_panel.empty, chat.agent_session_panel.new_session, chat.agent_session_panel.session_list, chat.agent_session_panel.sessions, chat.agentsessionpanel.active and 4 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Stock quantities and timing captions format in the interface and supported format locale. Raw elapsed values, selection and operation state remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25355,18 +25455,43 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "cb910c4b692478052872b144878290e7c5cb9f1b6f0c58423a1db2119975f283",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Stock quantities and timing captions format in the interface and supported format locale. Raw elapsed values, selection and operation state remain unchanged.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "39cb85f3e8030de519267713ae6211923c08283ed74ab14ed9cba3e5f3f35dfb",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "cb910c4b692478052872b144878290e7c5cb9f1b6f0c58423a1db2119975f283"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "9bade121e5c9783fea96460f73abf0c86c6f4575d12cf66aff442315a44a223a"
+      "currentSourceSha256": "39cb85f3e8030de519267713ae6211923c08283ed74ab14ed9cba3e5f3f35dfb"
     },
     {
       "path": "packages/chat/src/svelte/components/agent/ToolCallDisplay.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.tool_call.unknown_status, chat.tool_call_display.applied_successfully, chat.tool_call_display.confirm, chat.tool_call_display.reject, chat.tool_call_display.running and 14 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Visible stock tool counts, size and elapsed quantities use the existing locale and format-locale conventions without replacing raw tool titles, authored names, thresholds or values.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25385,12 +25510,37 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "bf2160cf2a0d9565efad1cc2f26221530fe3189d3fdddbc58d9d0be5c84211a6",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Visible stock tool counts, size and elapsed quantities use the existing locale and format-locale conventions without replacing raw tool titles, authored names, thresholds or values.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "7e5c53210c9aded25698fec31b3ec30c1061771b9f34183a1b205d844a24566e",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "bf2160cf2a0d9565efad1cc2f26221530fe3189d3fdddbc58d9d0be5c84211a6"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "7bc93132faeea1d60e7f54389cea337a084b3bef2ffdae8e5f9fc0a114d28d60"
+      "currentSourceSha256": "7e5c53210c9aded25698fec31b3ec30c1061771b9f34183a1b205d844a24566e"
     },
     {
       "path": "packages/chat/src/svelte/components/agent/message-blocks.ts",
@@ -25486,7 +25636,7 @@
       "path": "packages/chat/src/svelte/components/assistant/AssistantComposer.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.assistant_composer.attach_files, chat.assistant_composer.message_label, chat.assistant_composer.remove_attachment, chat.assistant_composer.send, chat.assistant_composer.send_error and 5 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Stock local upload, drop and send fallback identity is carried through the existing owned presentation path. Typed adapter, crypto or authored error text remains literal.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25505,18 +25655,43 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "17dab5eadf0862692e38f81d7332cc2e5098f35396a0b03ae8aa65119671539b",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Stock local upload, drop and send fallback identity is carried through the existing owned presentation path. Typed adapter, crypto or authored error text remains literal.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "83288485dde6746bd89759c1a34835b9c1ff87c41ce481c4497171374be9e0e7",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "17dab5eadf0862692e38f81d7332cc2e5098f35396a0b03ae8aa65119671539b"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "89e70959e32e2010faa60ec0231bcb4cd70bce132c4a485d5d1b7827261ae1ca"
+      "currentSourceSha256": "83288485dde6746bd89759c1a34835b9c1ff87c41ce481c4497171374be9e0e7"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/AssistantDock.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.assistant_dock.action_check_again, chat.assistant_dock.action_outcome_unknown, chat.assistant_dock.attachments, chat.assistant_dock.choose_conversation, chat.assistant_dock.choose_conversation_hint and 30 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Owned generated fallback presentation persists for the relevant UI operation through locale changes. Authored replies, raw transport details, exact error contracts and original request identity retain their existing behavior. Generic tool history without trusted provenance remains generic.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25545,12 +25720,27 @@
             "nulProvenance": "/tmp/smrt-5813-chat/workflow-nul-proof.json",
             "producer": "/tmp/smrt-5813-shell/workflow-presenter-vectors.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "0f3cfa8bbe25aa1ec0dafddf7d015cc6c5735c4800d629d94e3e4d5454f96bb5",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Owned generated fallback presentation persists for the relevant UI operation through locale changes. Authored replies, raw transport details, exact error contracts and original request identity retain their existing behavior. Generic tool history without trusted provenance remains generic.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "5dc6aa7800c9962b587d4ad9c62a05f09c0220d2e5f95f42252a5350c377edd6"
+      "currentSourceSha256": "0f3cfa8bbe25aa1ec0dafddf7d015cc6c5735c4800d629d94e3e4d5454f96bb5"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/AssistantQuestionForm.svelte",
@@ -25706,7 +25896,7 @@
       "path": "packages/chat/src/svelte/components/assistant/assistant-http-client.ts",
       "owner": "chat",
       "classification": "protocol",
-      "rationale": "HTTP credentials, endpoints, request fields and error codes remain literal. User-safe route errors and the parameterized The assistant request failed (status) fallback resolve via chat.route_feedback at dock/composer/tool error rendering; AssistantDock-prefixed internal adapter diagnostics use a localized generic failure. Unknown host error details are preserved.",
+      "rationale": "The existing transport preserves response status and raw authorized messages while separately recording ownership for stock local HTTP fallbacks. Existing request, retry and response interfaces remain stable.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -25725,12 +25915,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "cf58ccebd796b927a981863c70fb672082183968c847d28d371c56bef29d7261",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The existing transport preserves response status and raw authorized messages while separately recording ownership for stock local HTTP fallbacks. Existing request, retry and response interfaces remain stable.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "98df56ad3cb3630ed0f848c8869df1a327969f55368c8a01f4bc660103238c41"
+      "currentSourceSha256": "cf58ccebd796b927a981863c70fb672082183968c847d28d371c56bef29d7261"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/assistant-markdown.ts",
@@ -26086,7 +26291,7 @@
       "path": "packages/chat/src/svelte/components/assistant/create-assistant-dock-controller.svelte.ts",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Controller state labels Sending/Done/Stopped/Paused/workflow-step progress and own operation statuses resolve through feedbackText on every render. Internal AssistantDock-prefixed failures use localized generic error text. Source choices, messages and tool output remain literal; no global locale or persistence mutation is used for presentation.",
+      "rationale": "The existing controller resolves trusted stock operation failure metadata reactively, preserves original pending and request state, and keeps unrelated transport or host prose literal.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26115,18 +26320,33 @@
             "nulProvenance": "/tmp/smrt-5813-chat/workflow-nul-proof.json",
             "producer": "/tmp/smrt-5813-shell/workflow-presenter-vectors.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "3d7d0fd371cf95614432424522ddd68b73ad8ce09f118db6bcc43b71e683ff01",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The existing controller resolves trusted stock operation failure metadata reactively, preserves original pending and request state, and keeps unrelated transport or host prose literal.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "9eda57e45ec2a1198795f4b60743b9eff1b7058c1029f1a078544c452f6e2c15"
+      "currentSourceSha256": "3d7d0fd371cf95614432424522ddd68b73ad8ce09f118db6bcc43b71e683ff01"
     },
     {
       "path": "packages/chat/src/svelte/components/dialogs/RoomCreateDialog.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.room_choices.agent, chat.room_choices.anyone_can_join_and_view_messages, chat.room_choices.conversation_with_an_ai_agent, chat.room_choices.direct_message, chat.room_choices.invite_only_hidden_from_non_members and 12 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Owned visible stock quantity captions use locale-aware formatting independently of room identifiers and actual input.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26145,12 +26365,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "6af40faefa287fceb2ef15f8d1116ef8be82754415d0e82afbf291f5d178189a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Owned visible stock quantity captions use locale-aware formatting independently of room identifiers and actual input.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c4cd8236129ae8b24ff86671e5aa5517673d2afe0bf4ff68c6ef415771239d4e"
+      "currentSourceSha256": "6af40faefa287fceb2ef15f8d1116ef8be82754415d0e82afbf291f5d178189a"
     },
     {
       "path": "packages/chat/src/svelte/components/dialogs/SearchMessages.svelte",
@@ -26186,7 +26421,7 @@
       "path": "packages/chat/src/svelte/components/helper/HelperControlPanel.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.helper.add_style, chat.helper.back_to_settings, chat.helper.bottom_left, chat.helper.bottom_right, chat.helper.custom_setup and 21 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them. The bounded full-validation repair preserves this presentation/data classification: standards tokens, layers, public Button usage, complete canonical catalog assembly or the existing runtime cache integrity reason change only their owning implementation; no message key/template, raw record, authorization, or requiredness is weakened.",
+      "rationale": "Only typed local stock feedback follows the owning interface catalog. Recovery messages from the existing opaque JSON snapshot and identical host diagnostic text remain literal, with existing controls and edit permissions preserved.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26217,13 +26452,38 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "ccf73e936e8d81979a6cd6ab2e0af65d3cf57c92401c88cf21a10c669f29d1b1",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Only typed local stock feedback follows the owning interface catalog. Recovery messages from the existing opaque JSON snapshot and identical host diagnostic text remain literal, with existing controls and edit permissions preserved.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "7d5f0bddb657e97b01a774f0158df7ef682ef7fd615a072e450c4bb955994da6",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "ccf73e936e8d81979a6cd6ab2e0af65d3cf57c92401c88cf21a10c669f29d1b1"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "8ac4b8fc10077db95434e060d2b725780e5da8d1704a891b3e78d20142a8b95d"
+      "currentSourceSha256": "7d5f0bddb657e97b01a774f0158df7ef682ef7fd615a072e450c4bb955994da6"
     },
     {
       "path": "packages/chat/src/svelte/components/helper/registry.ts",
@@ -26319,7 +26579,7 @@
       "path": "packages/chat/src/svelte/components/layout/RoomHeader.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.room_header.members, chat.room_header.room_label, chat.room_header.search, chat.room_header.search_messages, chat.room_header.show_members and 5 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Owned visible and accessible participant quantities use the current number formatting. Authored room and participant values keep their original identities.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26338,18 +26598,43 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "d11fe2c2d1991ca40fabafa75713c74700d1dd0bca9ea60713b5ce8cfe9dfaf4",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Owned visible and accessible participant quantities use the current number formatting. Authored room and participant values keep their original identities.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "0358c2420edacb48c2f8ad5af260ffe12f207fc5a4380dc38ca1e143e1f6ba9f",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "d11fe2c2d1991ca40fabafa75713c74700d1dd0bca9ea60713b5ce8cfe9dfaf4"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6bbf9e61b31d14f34c3d557ea9fc51bab5dc728d77932f28d4e838ba27ef9f41"
+      "currentSourceSha256": "0358c2420edacb48c2f8ad5af260ffe12f207fc5a4380dc38ca1e143e1f6ba9f"
     },
     {
       "path": "packages/chat/src/svelte/components/layout/RoomList.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.room_list.create_first_room, chat.room_list.create_new_room, chat.room_list.direct_messages, chat.room_list.new_room, chat.room_list.no_rooms and 3 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Visible unread badges format the existing 99 cap with the supported locale, and the accessible caption formats the actual uncapped count. Room identities, grouping and selection remain independent of the badge.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26368,12 +26653,37 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "42baaffbecddb8507ea8ca899d7b6ea63fe78e45f8792f0dc79045bab2b6ebfc",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Visible unread badges format the existing 99 cap with the supported locale, and the accessible caption formats the actual uncapped count. Room identities, grouping and selection remain independent of the badge.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "730703f3eb22787db5f044f4470fe77e3f6d96cff35b89232a1a77f634bc6f44",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "42baaffbecddb8507ea8ca899d7b6ea63fe78e45f8792f0dc79045bab2b6ebfc"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "3ee689e18335ef95ec5e1c19947291c213772b14dfcdd82918626748d04b1133"
+      "currentSourceSha256": "730703f3eb22787db5f044f4470fe77e3f6d96cff35b89232a1a77f634bc6f44"
     },
     {
       "path": "packages/chat/src/svelte/components/messages/MessageInput.svelte",
@@ -26409,7 +26719,7 @@
       "path": "packages/chat/src/svelte/components/messages/MessageItem.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.message_item.add_reaction, chat.message_item.delete, chat.message_item.edit, chat.message_item.message_from, chat.message_item.more_actions and 4 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Status appearance derives from the canonical input identity. Existing translated display labels and unknown-value styling fallbacks keep their behavior.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26428,12 +26738,37 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "4d49b01f68f38404a703e800be1d473c3c43f8b133fcbc6c902884c4a9ba4d0e",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Status appearance derives from the canonical input identity. Existing translated display labels and unknown-value styling fallbacks keep their behavior.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
+        },
+        {
+          "method": "Root-config formatting and ownership evidence rebind",
+          "sourceSha256": "d7c042b07a6a57d6e1bb4d40d1ca835cdbd78608514be98494a779efe8952fe1",
+          "details": {
+            "verified": "Pinned root formatter repaired import ordering or formatting. The existing scoped behavior proof remains bound through the exact before and after digest.",
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/root-format-bridge.json",
+            "receiptSha256": "5df9f7c015f0f14332a4a2380badb46ff06302f9865dd1cf27c1913bd47d1d0a",
+            "preFormatSourceSha256": "4d49b01f68f38404a703e800be1d473c3c43f8b133fcbc6c902884c4a9ba4d0e"
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "3a16a62b8e47f202eb37397859343d8e4ed4ab1d06957084cdfe917a425b4e80"
+      "currentSourceSha256": "d7c042b07a6a57d6e1bb4d40d1ca835cdbd78608514be98494a779efe8952fe1"
     },
     {
       "path": "packages/chat/src/svelte/components/messages/MessageList.svelte",
@@ -26559,7 +26894,7 @@
       "path": "packages/chat/src/svelte/components/shared/FileUpload.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.file_upload.disabled, chat.file_upload.drop_files, chat.file_upload.max_size, chat.file_upload.preview, chat.file_upload.remove and 2 further referenced defaults. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Finite MIME-category badge captions resolve through the owning catalog. Raw MIME, filenames, exact quantities, validation and upload operations keep their existing contracts.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26578,12 +26913,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "1bedc9e003d58183168be03d18e7671f0c9fac89bc522b35bf5027b03797858e",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Finite MIME-category badge captions resolve through the owning catalog. Raw MIME, filenames, exact quantities, validation and upload operations keep their existing contracts.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "609bc7217c6f7cd2493d9f7bca27d62b11ae2e59d19dc6caeda11f49c9150275"
+      "currentSourceSha256": "1bedc9e003d58183168be03d18e7671f0c9fac89bc522b35bf5027b03797858e"
     },
     {
       "path": "packages/chat/src/svelte/components/shared/LinkPreview.svelte",
@@ -26709,7 +27059,7 @@
       "path": "packages/chat/src/svelte/components/shared/ReadReceipts.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.read_receipts.read_status. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "The stock visible and accessible read counts use local number formatting. Participant names and relative positions remain the original record data.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26728,12 +27078,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "e671d959506987adcd16b2fa43955f13a0c4dce8f8b0272a5e8fb4e879b631b2",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The stock visible and accessible read counts use local number formatting. Participant names and relative positions remain the original record data.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "7bf50bf99151531c7313853789be6777f914842a154f4c414d0ed562493c35a8"
+      "currentSourceSha256": "e671d959506987adcd16b2fa43955f13a0c4dce8f8b0272a5e8fb4e879b631b2"
     },
     {
       "path": "packages/chat/src/svelte/components/shared/UserPresence.svelte",
@@ -26799,7 +27164,7 @@
       "path": "packages/chat/src/svelte/components/tabs/ChatTabList.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including chat.chat_tab_list.close, chat.chat_tab_list.close_chat_with, chat.chat_tab_list.minimized_chats, chat.chat_tab_list.open_chat_with, chat.chat_tab_list.unread. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them.",
+      "rationale": "Displayed unread badges use the active locale and existing cap while the accessible count reflects the original quantity. Actual tab state and selection keep their identity.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26818,12 +27183,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "6f53fee9d16a7204c6c5b915728363490b19133669dab830f5b152399d75392c",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Displayed unread badges use the active locale and existing cap while the accessible count reflects the original quantity. Actual tab state and selection keep their identity.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "449471d030fc9d93ba42e04d7c00402a5c3dee9da62f364001064e33a65aabed"
+      "currentSourceSha256": "6f53fee9d16a7204c6c5b915728363490b19133669dab830f5b152399d75392c"
     },
     {
       "path": "packages/chat/src/svelte/components/tabs/ChatTabs.svelte",
@@ -26905,13 +27285,13 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "4f9ba57baef57c540c1f0d5c418b4e3a6423b0404d071791e6ba99046b270c74"
+      "currentSourceSha256": "99d7e23a1d340187b97b914f75484eca4d3ff79070beb69b1c1a6c4cdfa96a28"
     },
     {
       "path": "packages/chat/src/svelte/feedback.ts",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Presentation boundary maps exact owning service/status defaults and whole validated operation/field-error grammar to keys. It preserves unknown host diagnostics, raw model/user bodies and unkeyed host field labels; translated text is rendered plainly.",
+      "rationale": "The renderer keeps stock local fallback ownership separate from externally supplied strings, using the original visible and accessible fallback handlers.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -26930,12 +27310,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "e29766d2608e7efe53efc7c0a993e0932b3605c2e33d4942431283aad6de242d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The renderer keeps stock local fallback ownership separate from externally supplied strings, using the original visible and accessible fallback handlers.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-owned-interface-helper"
       ],
-      "currentSourceSha256": "9e9663f136e0db29cb4d653cc88371da453cdd09c5b795df93322790b99bb294"
+      "currentSourceSha256": "e29766d2608e7efe53efc7c0a993e0932b3605c2e33d4942431283aad6de242d"
     },
     {
       "path": "packages/chat/src/svelte/i18n.messages.ts",
@@ -27033,7 +27428,7 @@
       "path": "packages/chat/src/svelte/localization.ts",
       "owner": "chat",
       "classification": "no-copy",
-      "rationale": "Pure CLDR plural-key selection; selects whole _one/_other messages from the active locale without rendering text or mutating data.",
+      "rationale": "The stock attachment and count helpers preserve original byte-scale precision and scaled-unit rounding, applying supported formatting locale without changing source quantities or MIME semantics.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -27052,18 +27447,33 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "355901b89fae7bfdccf4a14043f313fbd0334388ee6118f9d2a06a23c8f3857d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The stock attachment and count helpers preserve original byte-scale precision and scaled-unit rounding, applying supported formatting locale without changing source quantities or MIME semantics.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-owned-interface-helper"
       ],
-      "currentSourceSha256": "686916f593c6af27c284dab1883e373e74835c9ef3058db6b0b3bcaa085ee989"
+      "currentSourceSha256": "355901b89fae7bfdccf4a14043f313fbd0334388ee6118f9d2a06a23c8f3857d"
     },
     {
       "path": "packages/chat/src/svelte/playground.ts",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Playground display/entry/mode presentation hints cover authored catalogue captions. Sample account/room/user/message/recipient records and initial draft subject/body remain demo/domain data; loader IDs and callback export paths stay literal.",
+      "rationale": "The framework-owned preview removes an independent hardcoded room placeholder while preserving explicit public host overrides and branded room copy.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -27082,12 +27492,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "8497367788b76d87de79808657f49f972588e85ebf4b4eeb9e36856005787068",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "The framework-owned preview removes an independent hardcoded room placeholder while preserving explicit public host overrides and branded room copy.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "5b3a610b16635a7bd9f108744ae7eabe0ab2700589e2b3c47e1627aaf647e1b6"
+      "currentSourceSha256": "8497367788b76d87de79808657f49f972588e85ebf4b4eeb9e36856005787068"
     },
     {
       "path": "packages/chat/src/svelte/strings.ts",
@@ -27117,7 +27542,7 @@
       "sourceTags": [
         "new-owned-interface-helper"
       ],
-      "currentSourceSha256": "30a31a119de922ee90dca0cce9efd18a3ff0b29f8dcb779267e13c7fb871ffd2"
+      "currentSourceSha256": "2a360408f79aa93140a88a0a489b093087d8961bf6c593b993af8ec2f299f408"
     },
     {
       "path": "packages/chat/src/svelte/types.ts",
@@ -27153,7 +27578,7 @@
       "path": "packages/chat/src/sveltekit.ts",
       "owner": "chat",
       "classification": "no-copy",
-      "rationale": "Runtime/type/import/subscription wiring; resolved delta contains no new fixed interface caption. Actual-main integration delta changes source/module import or native API wiring; no added owned display caption. Existing protocol/domain values preserve canonical identity.",
+      "rationale": "Authorized approval denial uses the existing assistant-role own presentation slot after the unchanged permission decision. Generic tool history retains its bounded raw projection and avoids trusting equivalent caller text or expanding report arguments.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -27437,13 +27862,28 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "c5aef0681dcc9c2252f8415120c078ab6d1aa2af38105321f8b2a36b0e7a7720",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/source-freeze.json",
+            "receiptSha256": "670c696b02d2b6f9168ae543d598e2056db7c6de011c40efcf1748e26aa3754d",
+            "verified": "Authorized approval denial uses the existing assistant-role own presentation slot after the unchanged permission decision. Generic tool history retains its bounded raw projection and avoids trusting equivalent caller text or expanding report arguments.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round78-79-chat/boundary-receipts.md",
+                "receiptSha256": "3015ba7f092b27439f22a6849f9eb9428f58854834fd34107d6285856464907c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "3bce291c17a712a0f7db7c5773c365f5062e26fbb7f7c54a7b53bfac7aaf2e1b"
+      "currentSourceSha256": "c5aef0681dcc9c2252f8415120c078ab6d1aa2af38105321f8b2a36b0e7a7720"
     },
     {
       "path": "packages/chat/src/tool-summary.ts",
@@ -28413,7 +28853,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "5de62745a67cd10a0621de2e6ece5f6371a9d37707257272fcfd6e54fdefe2d5"
+      "currentSourceSha256": "d7e8335385b7cf37968d6061add4319d094f9f3070d7482002b6d69d01369744"
     },
     {
       "path": "packages/comments/src/i18n/catalog.generated.ts",
@@ -28443,7 +28883,7 @@
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "6c9555dcc9cff44cab4252ce259e38730951b4170851a6cd2665da35025b108f"
+      "currentSourceSha256": "cbc52af064fb1ff70630cdab85ac4d979ea6af798a90504ca90c19b80ff7c82a"
     },
     {
       "path": "packages/comments/src/i18n/catalog.ts",
@@ -28558,7 +28998,7 @@
       "path": "packages/comments/src/i18n/field-catalog.es.ts",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Exact Spanish captions for concrete stock field-policy identities and actual declared help only. Counterparts are pure fieldEnglishMessages data; field values and identities never change.",
+      "rationale": "The two owned Spanish policy field legends resolve through the actual stock Fields editor. They retain original Comment metadata identities, exposure and prohibited generated operations.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -28577,12 +29017,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "e7d445fc9ceeea945634bbbe429db02a67191014be3f4fd39e48da2feeed0f06",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round82-comments/owner-verification.json",
+            "receiptSha256": "5ee8592e400a907d14fe50fcda5bf02027d457d4b5fe78c75fe2e525025f894a",
+            "verified": "The two owned Spanish policy field legends resolve through the actual stock Fields editor. They retain original Comment metadata identities, exposure and prohibited generated operations.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round82-comments/source-freeze.json",
+                "receiptSha256": "aee823d63bf496a10f85709b5372939706bb9245ee73f3ddfbe41ffe8a3b29e5"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-package-inventory"
       ],
-      "currentSourceSha256": "8ff1b20ed4d2b2243b59a2b48f10cc8983dcd4979eaf90a6fa5c70d526843671"
+      "currentSourceSha256": "e7d445fc9ceeea945634bbbe429db02a67191014be3f4fd39e48da2feeed0f06"
     },
     {
       "path": "packages/comments/src/i18n/field-messages.ts",
@@ -28778,7 +29233,7 @@
       "path": "packages/comments/src/models/Comment.ts",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Stock field-policy captions now have concrete comments.fields.<Class>.<property>.label defaults for 10 reachable identities in this file. Actual declaration origins: Comment. 0 declared reachable help strings retain canonical English with explicit descriptionKey; inherited help points to the actual parent declaration. No labels/properties/values or absent descriptions are invented.",
+      "rationale": "Existing local policy editor metadata describes the two fields whose Spanish captions come from the owning catalog. Comment stays closed to generated REST, MCP and CLI operations.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -28796,6 +29251,21 @@
             ],
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
+          }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "00c7e04ad8681aa76de020a8dd651a993a1805452e7507c0672beb355393e2f4",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round82-comments/owner-verification.json",
+            "receiptSha256": "5ee8592e400a907d14fe50fcda5bf02027d457d4b5fe78c75fe2e525025f894a",
+            "verified": "Existing local policy editor metadata describes the two fields whose Spanish captions come from the owning catalog. Comment stays closed to generated REST, MCP and CLI operations.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round82-comments/source-freeze.json",
+                "receiptSha256": "aee823d63bf496a10f85709b5372939706bb9245ee73f3ddfbe41ffe8a3b29e5"
+              }
+            ]
           }
         }
       ],
@@ -29054,7 +29524,7 @@
       "path": "packages/comments/src/svelte/RecordCommentsPlayground.svelte",
       "owner": "chat",
       "classification": "translated",
-      "rationale": "Own visible/default/accessibility/state copy resolves through current request-local keys, including comments.recordcommentsplayground.sample_record_discussion_comments_stay_in_this_preview_and_do_not_send_noti. Host record names/bodies/URLs/option values are interpolated or delegated without translation. Formatting and logical CSS use the locale/direction where this component owns them. Synthetic transcript/sample record values are retained as deliberate demo data; surrounding controls/instructions are localized.",
+      "rationale": "Only the preview-owned current-user author on a newly added sample row follows the active locale in place. Seeded and actual host-supplied author and content remain literal, and the same row retains its identity.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -29073,12 +29543,27 @@
             "uiBehavior": "/tmp/smrt-5813-chat/closure-final-tests.log",
             "visual": "/tmp/smrt-5813-chat/browser-results.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "c8ca2efb8aceb91783264e0ede03abe861718f4b0f8c7e075d6a57935bca4a80",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round82-comments/owner-verification.json",
+            "receiptSha256": "5ee8592e400a907d14fe50fcda5bf02027d457d4b5fe78c75fe2e525025f894a",
+            "verified": "Only the preview-owned current-user author on a newly added sample row follows the active locale in place. Seeded and actual host-supplied author and content remain literal, and the same row retains its identity.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round82-comments/source-freeze.json",
+                "receiptSha256": "aee823d63bf496a10f85709b5372939706bb9245ee73f3ddfbe41ffe8a3b29e5"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "939cfb34279a2b982613623e2366748cb7507ec1a5c7b4883946675f754a4714"
+      "currentSourceSha256": "c8ca2efb8aceb91783264e0ede03abe861718f4b0f8c7e075d6a57935bca4a80"
     },
     {
       "path": "packages/comments/src/svelte/demo.ts",
@@ -29198,7 +29683,7 @@
       "sourceTags": [
         "new-owned-interface-helper"
       ],
-      "currentSourceSha256": "8be3efd75c19ab8199f3c1f6dcb16c470f033a2480a48e6fc7abed0336adc4b4"
+      "currentSourceSha256": "f4e89e255b9a64046bdf3095cc772a7f9a598b8d6483b3460878860b0cfeefa7"
     },
     {
       "path": "packages/commerce/README.md",
@@ -67004,7 +67489,7 @@
       "path": "packages/planner/src/lib/components/CookbooksPanel.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "CookbooksPanel rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "The bundled Bakery preview resolves stock chips, groups and feature items before applying literal custom layout overrides, keeping item identity and order stable.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67018,12 +67503,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "062b996a5c6f990dea254edb35d08d3536257b9c8b1269fc5285bd4f23ae705f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The bundled Bakery preview resolves stock chips, groups and feature items before applying literal custom layout overrides, keeping item identity and order stable.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "2b34d1829e9799fcef464b76f8ed3048a27989bb3228c8d9aed659cf871deb35"
+      "currentSourceSha256": "062b996a5c6f990dea254edb35d08d3536257b9c8b1269fc5285bd4f23ae705f"
     },
     {
       "path": "packages/planner/src/lib/components/CopyButton.svelte",
@@ -67124,7 +67624,7 @@
       "path": "packages/planner/src/lib/components/FeaturesPanel.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "FeaturesPanel rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Existing feature controls resolve stock captions from the active translator. Added and removed announcements interpolate the current stock label while canonical action, feature ID and expanded state stay stable.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67146,12 +67646,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "777c193637048b05b3b3aafdef42aa7ab282c02fbf663eb025b14854917d3202"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "f05739feb9ddee5aeb129656c3e5edb6efcd69ba8655088c0c88bb4e4d6860b8",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "Existing feature controls resolve stock captions from the active translator. Added and removed announcements interpolate the current stock label while canonical action, feature ID and expanded state stay stable.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ee65727c95e697354a1d5f74229986cb671e0eb9be748c9e55328bbc785ee7c0"
+      "currentSourceSha256": "f05739feb9ddee5aeb129656c3e5edb6efcd69ba8655088c0c88bb4e4d6860b8"
     },
     {
       "path": "packages/planner/src/lib/components/FieldInput.svelte",
@@ -67283,7 +67798,7 @@
       "path": "packages/planner/src/lib/components/ModelOptions.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "ModelOptions rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "The existing model options display resolves owning model labels, field counts and explicit overrides using the active locale, preserving record identity and user settings.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67297,18 +67812,33 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "6b8221df0a32b1823cedadf8ca2dca7e4e1b0dc16ca61215b9d6f3a5bc1a1349",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The existing model options display resolves owning model labels, field counts and explicit overrides using the active locale, preserving record identity and user settings.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "bc757085baa6886846e7351efaea07cd02e377cb04842f63bb0803ebb28ddc33"
+      "currentSourceSha256": "6b8221df0a32b1823cedadf8ca2dca7e4e1b0dc16ca61215b9d6f3a5bc1a1349"
     },
     {
       "path": "packages/planner/src/lib/components/ModelPage.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Existing stock component/route captions and accessibility use retained owning translator/caption helpers. Stock component/route remains reachable; resolved delta migrates import/state/navigation APIs, retaining existing translator keys and owned caption helpers. Runtime field/model/user values remain under original provenance.",
+      "rationale": "The existing native no-navigation workspace receives the owning localized model label from the exact model identity. The canonical route scope and resolved draft lifetime continue to govern the component.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67389,13 +67919,28 @@
             "receiptSha256": "415713e2512d46c972f1b8e54a4f02313d96529fffdf1f791ffe1e605f8eb26d",
             "verified": "Equivalent package/model contexts retain the existing draft; a genuinely different canonical scope releases it through the established close path. The stock recipe selection keeps its exact canonical identity."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "9d1c6aa7310363fb9e9a7b09bd70e0817706e4817ac147a5691211a136947de4",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The existing native no-navigation workspace receives the owning localized model label from the exact model identity. The canonical route scope and resolved draft lifetime continue to govern the component.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "90f0916adabdda38f428b362e922636ce41538db7d9b30c7afeaa3021d8caf3c"
+      "currentSourceSha256": "9d1c6aa7310363fb9e9a7b09bd70e0817706e4817ac147a5691211a136947de4"
     },
     {
       "path": "packages/planner/src/lib/components/ModelWorkspace.svelte",
@@ -67435,7 +67980,7 @@
       "path": "packages/planner/src/lib/components/PackagePage.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "PackagePage rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "The package UI uses owned count grammar for the existing visible non-system field count. Raw package identity and selection remain independent of the formatted count.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67457,18 +68002,33 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "68f94403e31d5deca994da1274ce9bbc41bde3aeacd44dc446383596668abb96"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "18f32e97c3c7a128ed5f5393a93bc064f45bc7238d9ed8327f23291e932ed69a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The package UI uses owned count grammar for the existing visible non-system field count. Raw package identity and selection remain independent of the formatted count.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "860cf3e8b52d4e1f441a08b6be425d25e0dc54ad4b521ab57639d8bc89108451"
+      "currentSourceSha256": "18f32e97c3c7a128ed5f5393a93bc064f45bc7238d9ed8327f23291e932ed69a"
     },
     {
       "path": "packages/planner/src/lib/components/PlannerEditBridge.svelte",
       "owner": "planner",
-      "classification": "translated",
-      "rationale": "Existing stock component/route captions and accessibility use retained owning translator/caption helpers. Stock component/route remains reachable; resolved delta migrates import/state/navigation APIs, retaining existing translator keys and owned caption helpers. Runtime field/model/user values remain under original provenance.",
+      "classification": "no-copy",
+      "rationale": "This script-only bridge synchronizes edit-mode navigation state. It renders no markup and performs no direct owning catalog lookup.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67500,6 +68060,21 @@
               "bytes": 665
             },
             "anchors": []
+          }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "25f8a3cc1e13fbf6ae9a0baef1bffc0abcf209cf212ac4c4b3cf07cc4aa469df",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "This script-only bridge synchronizes edit-mode navigation state. It renders no markup and performs no direct owning catalog lookup.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
           }
         }
       ],
@@ -67563,7 +68138,7 @@
       "path": "packages/planner/src/lib/components/PlannerSavedReportsWidget.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "PlannerSavedReportsWidget rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "Stock saved-report source captions use the active presentation translator, including the actual Overview widget and reports route, while authored report titles and IDs retain their literal values.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67577,12 +68152,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "3ffbd12cec572841969c8c828c8d685b97b60db242096551f0911c9a56ca8019",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "Stock saved-report source captions use the active presentation translator, including the actual Overview widget and reports route, while authored report titles and IDs retain their literal values.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c2065af8ab27c230cec44980232e910ff7272d964a6bd3a3997dc6a962ccee05"
+      "currentSourceSha256": "3ffbd12cec572841969c8c828c8d685b97b60db242096551f0911c9a56ca8019"
     },
     {
       "path": "packages/planner/src/lib/components/ProductMedia.svelte",
@@ -67638,7 +68228,7 @@
       "path": "packages/planner/src/lib/components/RecipeCards.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "RecipeCards rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "Recipe availability and status captions translate through the owning keys. Add/remove announcements derive the stock caption in the active locale while original recipe IDs, dependency state and actions retain their meaning.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67652,12 +68242,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "63deb6b315d0ee2df32df56eaa98d94b866d440ce32e9e67060405ae9b54c430",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "Recipe availability and status captions translate through the owning keys. Add/remove announcements derive the stock caption in the active locale while original recipe IDs, dependency state and actions retain their meaning.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c76a8170aa5f83e91c4878d06a272b125766f31cabdc034b53f635f4e8d56f3d"
+      "currentSourceSha256": "63deb6b315d0ee2df32df56eaa98d94b866d440ce32e9e67060405ae9b54c430"
     },
     {
       "path": "packages/planner/src/lib/components/RecipeHelp.svelte",
@@ -67721,7 +68326,7 @@
       "path": "packages/planner/src/lib/components/RecordFeatures.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "RecordFeatures rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "The active locale selects own captions for allowed record feature actions and their added or removed announcements. Canonical model and feature IDs and operation state remain unchanged.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67743,12 +68348,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "380a134efc6c649c224d64e6014e601c3280584775148d1665a1d1916c7c750b"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "26eb17fd802022489dee3a3330a9d6d2204c1ee02900020387493d04a40816a1",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The active locale selects own captions for allowed record feature actions and their added or removed announcements. Canonical model and feature IDs and operation state remain unchanged.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "16556dc676055d11e12cda944d135b3bee4cf09835976e3a63ce843622ba2f47"
+      "currentSourceSha256": "26eb17fd802022489dee3a3330a9d6d2204c1ee02900020387493d04a40816a1"
     },
     {
       "path": "packages/planner/src/lib/components/RecordView.svelte",
@@ -67787,7 +68407,7 @@
       "path": "packages/planner/src/lib/components/RelationField.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "RelationField rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "The existing stock related-model label uses proven resolver metadata. Explicit host label and empty values remain literal, with unchanged record and relation IDs.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -67801,12 +68421,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "a60bb433a96e3abce9abd724424b64a12d0d2bbeec46e275a8af3e9eaaa3b64f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The existing stock related-model label uses proven resolver metadata. Explicit host label and empty values remain literal, with unchanged record and relation IDs.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "884e5eab7b7db1ff0a19836bfbeabf00a10905ef1f0ec911ccd0e1572415aba7"
+      "currentSourceSha256": "a60bb433a96e3abce9abd724424b64a12d0d2bbeec46e275a8af3e9eaaa3b64f"
     },
     {
       "path": "packages/planner/src/lib/components/ReportProposalCard.svelte",
@@ -68019,7 +68654,7 @@
       "path": "packages/planner/src/lib/components/SectionView.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "SectionView rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Standalone section rendering passes the desired stock recipe inventory and translator through the existing description path. Named sections and More localize, and supplied layout copy stays authored.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -68041,12 +68676,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "47e39f5ad167e019e1913273171b29ae9aefae5d0d592e565e88962f16938bac"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "ad468b7febf5978d1803b098a156ef63f64b682ace54e0cfa6dcdd585dcc714a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "Standalone section rendering passes the desired stock recipe inventory and translator through the existing description path. Named sections and More localize, and supplied layout copy stays authored.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "695134fe2231be51bece5d3b0a3798596f523f72c6389f744eb04814228b9d70"
+      "currentSourceSha256": "ad468b7febf5978d1803b098a156ef63f64b682ace54e0cfa6dcdd585dcc714a"
     },
     {
       "path": "packages/planner/src/lib/components/SettingsPanel.svelte",
@@ -68177,7 +68827,7 @@
       "path": "packages/planner/src/lib/components/VoiceTyping.svelte",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "VoiceTyping rendered markup/attributes plus own script/default/status copy use current translator; host/domain props stay verbatim. Static markup scan is zero and mounted/SSR/browser representative tests verify switching.",
+      "rationale": "The already rounded download percentage is displayed with active-locale percent formatting. Native progress value and existing offer, cancel and download handling keep their contract.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -68191,12 +68841,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "7184ca680b0dcba1d8487f38168bce543bccc5cdf0251b3dd6e79401b3b298fa",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The already rounded download percentage is displayed with active-locale percent formatting. Native progress value and existing offer, cancel and download handling keep their contract.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "d4a2b2d8b9abdb74950386d0e8f136cbf998663e7dffb1367f3999a14d0e72d5"
+      "currentSourceSha256": "7184ca680b0dcba1d8487f38168bce543bccc5cdf0251b3dd6e79401b3b298fa"
     },
     {
       "path": "packages/planner/src/lib/cookbook/assemble.ts",
@@ -68227,7 +68892,7 @@
       "path": "packages/planner/src/lib/cookbook/describe.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Cookbook count/plural/list descriptions, source recipe projections, explicit number locale and theme enum display labels; exported document unmodified. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "The described layout applies literal caller overrides without changing case, including VAT ID. Whole stock defaults retain their owning localized clauses and serialized cookbook and component identities.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -68249,12 +68914,27 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "374c30cc19b2baaf3aa82a86413eb94f965237d0623abc0eefeba72c98cc5445"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "d93b61d388e37350b79c4a9238c72272ba55230ab217024cc0d9403593ac16e1",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The described layout applies literal caller overrides without changing case, including VAT ID. Whole stock defaults retain their owning localized clauses and serialized cookbook and component identities.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "1deb4bce6adc374b1f1234086b77ed8dfba87620426dc72d07f945f567c6f09b"
+      "currentSourceSha256": "d93b61d388e37350b79c4a9238c72272ba55230ab217024cc0d9403593ac16e1"
     },
     {
       "path": "packages/planner/src/lib/cookbook/file.ts",
@@ -69509,7 +70189,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "a2f4f1fb0191f7f6ae1c7e114e2b3f903615310b69ed2900db4b65adf3c56940"
+      "currentSourceSha256": "daa726efb9b129cd12673a78fef3249a757d0a0e73ea71c34c9d4298d0eb7193"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -69619,7 +70299,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "ba180958c70771899a79d9d33a1ba486567a9e2a395f321cd196879b49f59f47"
+      "currentSourceSha256": "8b1b8c99e6ec7fc6300aa9b3574a37dcb41031308aaecf5c7f93a3aecdfd8766"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -69800,7 +70480,7 @@
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "a16f1258a1e6a750808becb49ca5046f7a2e17c35b5b20793221aee385f0a145"
+      "currentSourceSha256": "bf778ae953adb685ff970a3a71e42efbd3fd0be06239e88b7c04ccc000fa7286"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/comments.generated.ts",
@@ -69828,7 +70508,7 @@
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "494eb7f200ed51eaf487951bdded990614d1b5fa3a87500b1e4ba4c8541734b1"
+      "currentSourceSha256": "6571f034da7ca56b35cca731942f18cd31faa9082b66df7487554456a61fd6f5"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/commerce.generated.ts",
@@ -70691,7 +71371,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "386331e72e38efcd756e70db485870be17f413980035a6385e62308a111e8245"
+      "currentSourceSha256": "af638f1a240d09ed4b9e09d66df12fda8243740d548011a0caf8bd6670ab69c5"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -70972,7 +71652,7 @@
       "path": "packages/planner/src/lib/i18n/count.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests.",
+      "rationale": "The shared quantity formatter resolves the existing one and other field caption keys with locale-sensitive numeric display.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -70986,12 +71666,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "cb42219392dd4c4877101f8a67eb2843a3808053c10fab6770adc5b5b2493607",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The shared quantity formatter resolves the existing one and other field caption keys with locale-sensitive numeric display.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-localization"
       ],
-      "currentSourceSha256": "32d896b01155e185e540f37b5d57e00972a3fc3f6f326637ec1fc926f1dae85d"
+      "currentSourceSha256": "cb42219392dd4c4877101f8a67eb2843a3808053c10fab6770adc5b5b2493607"
     },
     {
       "path": "packages/planner/src/lib/i18n/fields.ts",
@@ -71772,7 +72467,7 @@
       "path": "packages/planner/src/lib/library/index.ts",
       "owner": "planner",
       "classification": "host-data",
-      "rationale": "Library cookbook JSON import and deterministic name sorting; book names/specs are authored business documents.",
+      "rationale": "The stock preview generator passes the current translator through the existing cookbook projection and keeps literal layout overrides and stored source values independent.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -71786,18 +72481,33 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "222e39ee34b51194791cd90e6f64f77cef033b75058246589cb85cc7eac7cb7b",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The stock preview generator passes the current translator through the existing cookbook projection and keeps literal layout overrides and stored source values independent.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "e4daaf95d997b7e9ebed81c4b32b36594db64c8535168c469c2a5bd8c913746a"
+      "currentSourceSha256": "222e39ee34b51194791cd90e6f64f77cef033b75058246589cb85cc7eac7cb7b"
     },
     {
       "path": "packages/planner/src/lib/library/menu.ts",
       "owner": "planner",
       "classification": "host-data",
-      "rationale": "Preview menu derives from cookbook layout/custom labels; these stored business layout names are preserved.",
+      "rationale": "The preview selects stock recipe/model and More captions through the owning translator before preserving explicit authored layout replacements. IDs, layout precedence and existing transport values remain independent.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -71811,12 +72521,27 @@
             "focused": "/tmp/smrt-5813-planner/focused-last.log",
             "browser": "/tmp/smrt-5813-planner/browser-final2.log"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "a72ab8c7b391cc9fe45a0017e77536eed27ee147947e1071b5d997aef302fe7f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/runtime-sha256.txt",
+            "receiptSha256": "4383af4211778f51115608c838eb92e9b19cc5d67e0f89335f327281ffe55a38",
+            "verified": "The preview selects stock recipe/model and More captions through the owning translator before preserving explicit authored layout replacements. IDs, layout precedence and existing transport values remain independent.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round81-planner/TEST-MATRIX.md",
+                "receiptSha256": "a191b08617aedc27a9e9b9d83d3cb74fd1d4eecfd458354db53a2f44176c242b"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2d4c42a6a3db25cdb0b21b83b3a2a0688f4488be7a7cd5118704d216d6d008bf"
+      "currentSourceSha256": "a72ab8c7b391cc9fe45a0017e77536eed27ee147947e1071b5d997aef302fe7f"
     },
     {
       "path": "packages/planner/src/lib/library/state.svelte.ts",
@@ -73694,7 +74419,7 @@
       "path": "packages/planner/src/lib/smrt-version.ts",
       "owner": "integration-new-source-review",
       "classification": "generated",
-      "rationale": "write-smrt-version emits the canonical SDK version token. Version captions interpolate this data through owning messages; the token itself is never translated. This current file is reconstructed by the normal actual-main producer, not manually patched or inferred reviewed. The owning generator, public manifest paths/stamps and exact full-data reconstruction remain the source obligations; transport identifiers and domain payloads stay canonical.",
+      "rationale": "The normal Planner build records the released installed Core version when presenting the supported CLI version. This ignored generated version token changes to 0.75.1, and reversing the one value restores the prior exact closure source bytes.",
       "evidence": [
         {
           "method": "New integration public helper/component source review",
@@ -73710,13 +74435,22 @@
           "producer": "pnpm build",
           "log": "/tmp/smrt-5813-train/actual-base-integration/final-leaf-build.log",
           "generatorReview": "actual-base joint primary; upstream implementation via actual main ancestry"
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "9e7d883c2904801db449a224a0b1306810030c59da777a24a3ae412eb131cfa1",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/planner-version-source-equivalence.json",
+            "receiptSha256": "1fdfcd65e50d80ee816662cddb5bd1d7c1b9cea4aeec1c37c909005e2dae3c01",
+            "verified": "The normal Planner build records the released installed Core version when presenting the supported CLI version. This ignored generated version token changes to 0.75.1, and reversing the one value restores the prior exact closure source bytes."
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "4a11c8e8c51f7a132a3d665678c23c44328dbf9ab60362e59f6d29e1573e9f3f"
+      "currentSourceSha256": "9e7d883c2904801db449a224a0b1306810030c59da777a24a3ae412eb131cfa1"
     },
     {
       "path": "packages/planner/src/lib/theme/css-highlight.ts",
@@ -83950,7 +84684,7 @@
       "path": "packages/reports/src/registry-presentation.ts",
       "owner": "integration-new-source-review",
       "classification": "protocol",
-      "rationale": "Report compiler/runtime/materialized DTO contracts retain query aliases, source definitions and domain results. Active shipped report presenters translate only authored message/measure hints; supplied SQL/schema/result text remains canonical domain content. Public symbols: registryReportCaption.",
+      "rationale": "Published registry column descriptors carry the explicit owning label key alongside its exact fallback. Header and accessible drilldown share the resolved caption, while unknown, unkeyed and empty author-supplied labels and original action identity keep their contract.",
       "evidence": [
         {
           "method": "New integration public helper/component source review",
@@ -83959,12 +84693,21 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "479d26c707edb878fc92987c777b247ff579e5ce09b849423a27fa62c6968493",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round76-reports/receipt.md",
+            "receiptSha256": "fdee4c0f9132e140f49d83b78fdd5db9f7902effbdb92d5bcc82f70d59c196bc",
+            "verified": "Published registry column descriptors carry the explicit owning label key alongside its exact fallback. Header and accessible drilldown share the resolved caption, while unknown, unkeyed and empty author-supplied labels and original action identity keep their contract."
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "e9d0f20bd9a69c5530b47d3c47ff44946b51c5355399881255d9a40462681247"
+      "currentSourceSha256": "479d26c707edb878fc92987c777b247ff579e5ce09b849423a27fa62c6968493"
     },
     {
       "path": "packages/reports/src/report.ts",
@@ -84307,7 +85050,7 @@
       "path": "packages/reports/src/svelte/ReportResult.svelte",
       "owner": "integration",
       "classification": "translated",
-      "rationale": "Owning library component/helper defaults, validation errors, counts and metadata captions resolve exact en/es messages from current scoped context. Raw names, IDs, schemas, unknown protocol states and supplied custom text are preserved. Mounted locale-switch, four-domain SSR isolation and 360px LTR/RTL interaction proofs cover the actual rendered path. Public symbols: Props.",
+      "rationale": "The stock chart and table preserve exact authored case within the complete translated caption, including the actual mounted SKU example. Series and row identity, measurements and values remain original.",
       "evidence": [
         {
           "method": "Integration semantic reachability review",
@@ -84320,12 +85063,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "4b52ff10700b94ae26f3092d54edfeb08f319e31fdc46ad40796eb700fd0a4a2",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round76-reports/receipt.md",
+            "receiptSha256": "fdee4c0f9132e140f49d83b78fdd5db9f7902effbdb92d5bcc82f70d59c196bc",
+            "verified": "The stock chart and table preserve exact authored case within the complete translated caption, including the actual mounted SKU example. Series and row identity, measurements and values remain original."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1dd92db9363941e8e135c3ec689c8f693f0b5abcee2bedfdf0a396f2e4f5020e"
+      "currentSourceSha256": "4b52ff10700b94ae26f3092d54edfeb08f319e31fdc46ad40796eb700fd0a4a2"
     },
     {
       "path": "packages/reports/src/svelte/RuntimeReportChartWidget.svelte",
@@ -84678,7 +85430,7 @@
       "path": "packages/reports/src/svelte/playground.ts",
       "owner": "integration",
       "classification": "translated",
-      "rationale": "Owning library component/helper defaults, validation errors, counts and metadata captions resolve exact en/es messages from current scoped context. Raw names, IDs, schemas, unknown protocol states and supplied custom text are preserved. Mounted locale-switch, four-domain SSR isolation and 360px LTR/RTL interaction proofs cover the actual rendered path. Source module playground.ts.",
+      "rationale": "Only the stock preview omits its separate locale pin and inherits active formatting. Mounted and SSR evidence covers the same 12,345 USD minor units and existing explicit host ReportDetail locale override.",
       "evidence": [
         {
           "method": "Integration semantic reachability review",
@@ -84689,12 +85441,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "2b2fbaf24b7117f302d3675c85eddbd53acec858227f1f6a3955506fec78bfc7",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round76-reports/receipt.md",
+            "receiptSha256": "fdee4c0f9132e140f49d83b78fdd5db9f7902effbdb92d5bcc82f70d59c196bc",
+            "verified": "Only the stock preview omits its separate locale pin and inherits active formatting. Mounted and SSR evidence covers the same 12,345 USD minor units and existing explicit host ReportDetail locale override."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "06aff6b5ae70c2313a72bb71745c298a0aad6df07c47b9a11e007548b0f0893d"
+      "currentSourceSha256": "2b2fbaf24b7117f302d3675c85eddbd53acec858227f1f6a3955506fec78bfc7"
     },
     {
       "path": "packages/reports/src/svelte/presentation.ts",
@@ -94128,7 +94889,7 @@
       "path": "packages/smrt-svelte/src/Provider.svelte",
       "owner": "shared",
       "classification": "no-copy",
-      "rationale": "Provides the application and locale contexts and delegates loading, permission, and child rendering. The audited catalog reference list is empty.",
+      "rationale": "The existing Provider registration scope passes the active initial locale to the owning browser registrar. Provider has no directly owned fixed keys; locale updates retain the registered native handles.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -94219,12 +94980,27 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "af35e9a197a7561d638f8aa7c0cd0b2ca4d10d8acb5ff07237223b32d7f1dfdb",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
+            "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
+            "verified": "The existing Provider registration scope passes the active initial locale to the owning browser registrar. Provider has no directly owned fixed keys; locale updates retain the registered native handles.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/source-sha256.txt",
+                "receiptSha256": "31a867783de50b392f6488bed4f9b777197e6508e25db699ae139a55f74408f6"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6adc9058e9f51ab73be2cd2521b85790bdd49fd76bdfff0668159c80b3f3b89b"
+      "currentSourceSha256": "af35e9a197a7561d638f8aa7c0cd0b2ca4d10d8acb5ff07237223b32d7f1dfdb"
     },
     {
       "path": "packages/smrt-svelte/src/browser-ai/core/error-message-key.ts",
@@ -96685,7 +97461,7 @@
       "path": "packages/smrt-svelte/src/components/app/runtime-diagnostics-webmcp.ts",
       "owner": "shared",
       "classification": "protocol",
-      "rationale": "This module supplies canonical configuration, state/validation/operation protocol, exported types, pure inventory or developer diagnostics; it performs no catalog resolution itself. Source fallback strings remain unlocalized defaults unless a rendering caller supplies presentation; they are not claimed translated in this receipt. Exported API: RUNTIME_DIAGNOSTICS_WEBMCP_TOOL_NAME, RuntimeDiagnosticsWebMcpOwner, RUNTIME_DIAGNOSTICS_ENDPOINT, RegisterRuntimeDiagnosticsWebMcpOptions, registerRuntimeDiagnosticsWebMcp, createRuntimeDiagnosticsWebMcpTool.",
+      "rationale": "The optional stock diagnostics endpoint keeps its existing same-origin request and response boundary with owning browser and Node proof. Local approved diagnostics, known public failures and the existing result shape remain stable.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -96768,12 +97544,21 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "6f3964bc651ba3958b4fb8bab127fdc597f3a46896cb24c0dbf4be9419b59435",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round60-svelte-boundaries/diagnostics-validation.json",
+            "receiptSha256": "53152b583b65c17bae63e82d59907605fb6aaa7bd520560e6e7221558549409d",
+            "verified": "The optional stock diagnostics endpoint keeps its existing same-origin request and response boundary with owning browser and Node proof. Local approved diagnostics, known public failures and the existing result shape remain stable."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c469d59f6a4be08491ba5a0c51ea8c04d82aae2b5a6ffcde54c46b37b3b7ba3f"
+      "currentSourceSha256": "6f3964bc651ba3958b4fb8bab127fdc597f3a46896cb24c0dbf4be9419b59435"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/settings-menu-item.ts",
@@ -98227,7 +99012,7 @@
       "path": "packages/smrt-svelte/src/components/command-palette/providers.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "providers.ts routes owned interface/metadata copy through 17 explicit catalog references, including strings.localization.js, layout.applied.nav, layout.applied.groups, ui.command_palette.go_to. Inspected remaining literals below are DOM/CSS/keyboard/transport tokens, developer diagnostics or caller values; they are not translated by text equality. Final finite generic-caption audit: Qualified manifest identities select known singular/plural presentation via current getters; explicit decorator labels stay literal. Route/model IDs, canonical matching keywords and search requests stay unchanged.",
+      "rationale": "The mounted search keeps fixed canonical search eligibility. Its title fallback only uses permitted existing manifest metadata and preserves explicit literal titles, stable record identities and the ID fallback.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -98314,12 +99099,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "e3f5c63893b077da436a1c2244ccdb640fc13cc4464e36607f9772962cccaed8",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "The mounted search keeps fixed canonical search eligibility. Its title fallback only uses permitted existing manifest metadata and preserves explicit literal titles, stable record identities and the ID fallback.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c4664d1d93da8d442ad0f670cccf23845390b68cb42318648b93ee1ae0356161"
+      "currentSourceSha256": "e3f5c63893b077da436a1c2244ccdb640fc13cc4464e36607f9772962cccaed8"
     },
     {
       "path": "packages/smrt-svelte/src/components/command-palette/rank.ts",
@@ -98647,7 +99447,7 @@
       "path": "packages/smrt-svelte/src/components/connect-ai/client.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "All finite ChatGPT/tool action labels and owned descriptions accept the request translator; compact ConnectAi passes t. Caller account/tool names and error.message remain literal, and transport exceptions are developer diagnostics.",
+      "rationale": "The current browser endpoint keeps its same-origin root-relative contract. Existing cancellation, credentials, no-store fetch and public failure/result semantics are retained.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -98733,12 +99533,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "26785242c52620e7316e256e560acaa3166dc2edce764443b7a625ab8bc102ca",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "The current browser endpoint keeps its same-origin root-relative contract. Existing cancellation, credentials, no-store fetch and public failure/result semantics are retained.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "5405ec4111fdc52c0d85cdf2cc5e1f18572b74566ca238145e4f8ebc8c9566c4"
+      "currentSourceSha256": "26785242c52620e7316e256e560acaa3166dc2edce764443b7a625ab8bc102ca"
     },
     {
       "path": "packages/smrt-svelte/src/components/connect-ai/index.ts",
@@ -98979,7 +99794,7 @@
       "path": "packages/smrt-svelte/src/components/cookbook/CookbookApp.svelte",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "Active request-local presentation uses localized catalog while sourceCatalog retains canonical vocabulary. Raw stored overrides include absent/loading sections; structural catalog arrival merges them while locale-only changes preserve staged layout and emit nothing. Explicit cookbook replacement resets state.",
+      "rationale": "The default Cookbook context inherits normal UI-tool registration while an explicit host opt-out remains authoritative. Existing independently opted-in assistant, permissions and effect lifetimes retain their roles.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -99067,12 +99882,27 @@
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim.",
             "acceptedRound2FixWitness": "/tmp/smrt-5813-shared/round2-fix-final-witness.json"
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "980c4b14b28bffee585699245bbb1eecf9cd25096c0b1472e4194de87a2ed91d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "The default Cookbook context inherits normal UI-tool registration while an explicit host opt-out remains authoritative. Existing independently opted-in assistant, permissions and effect lifetimes retain their roles.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1a5f08b1d1c8116467c94cb82d9aa538fc0c9073f45706aabc67bc5c2f4fe317"
+      "currentSourceSha256": "980c4b14b28bffee585699245bbb1eecf9cd25096c0b1472e4194de87a2ed91d"
     },
     {
       "path": "packages/smrt-svelte/src/components/cookbook/CookbookSectionOverview.svelte",
@@ -100758,7 +101588,7 @@
       "path": "packages/smrt-svelte/src/components/forms/DateTimeInput.svelte",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "DateTimeInput.svelte routes owned interface/metadata copy through 17 explicit catalog references, including strings.localization.js, tate.svelte.js, strings.forms.js, app.state.mode. Inspected remaining literals below are DOM/CSS/keyboard/transport tokens, developer diagnostics or caller values; they are not translated by text equality.",
+      "rationale": "The localized rich date/time display and existing native successful control use distinct values. Native FormData gets exactly one canonical value under the original name, with disabled and parse behavior retained.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -100844,12 +101674,21 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "8694d2d0e8b397f5f41a0290d7aa76ac4a5c80b0ee34bc7beb93da920028abcf",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round63-form-contracts/source-freeze.json",
+            "receiptSha256": "c6edc097170fffbbe24704ecbd8d6bb89a42c4446982fda59c25cf5fd36016f1",
+            "verified": "The localized rich date/time display and existing native successful control use distinct values. Native FormData gets exactly one canonical value under the original name, with disabled and parse behavior retained."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8ab84e639b699712d13cf29f79cd0b3e020c97394a081bf9e4c828fff19ad706"
+      "currentSourceSha256": "8694d2d0e8b397f5f41a0290d7aa76ac4a5c80b0ee34bc7beb93da920028abcf"
     },
     {
       "path": "packages/smrt-svelte/src/components/forms/FileUpload.svelte",
@@ -100953,7 +101792,7 @@
       "path": "packages/smrt-svelte/src/components/forms/Form.svelte",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "Visible defaults, mic states and generated WebMCP form summaries use whole catalog templates with reactive error closures. the product wordmark renders through ui.form.smrt_wordmark with exact locale-neutral en/es templates; tool instructions/interaction IDs are protocol; submitted labels/values remain caller data.",
+      "rationale": "The existing field policy applies before dictation preparation and again before asynchronous mutation. The current field registration, writable state and original lifecycle govern update eligibility; valid enabled edits keep their established behavior.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -101043,12 +101882,21 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "75d072eb6e78c048a51e4d88f7c0c438e9d1073e1fded96c4e42876814944c9f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round63-form-contracts/source-freeze.json",
+            "receiptSha256": "c6edc097170fffbbe24704ecbd8d6bb89a42c4446982fda59c25cf5fd36016f1",
+            "verified": "The existing field policy applies before dictation preparation and again before asynchronous mutation. The current field registration, writable state and original lifecycle govern update eligibility; valid enabled edits keep their established behavior."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ba945d27286d1fd17566637438d6df8290ab68661b2a118c913f2af115531ee8"
+      "currentSourceSha256": "75d072eb6e78c048a51e4d88f7c0c438e9d1073e1fded96c4e42876814944c9f"
     },
     {
       "path": "packages/smrt-svelte/src/components/forms/FormMicButton.svelte",
@@ -102757,7 +103605,7 @@
       "path": "packages/smrt-svelte/src/components/import-export/fields.ts",
       "owner": "shared",
       "classification": "protocol",
-      "rationale": "This pure adapter derives canonical import/export field identities, headers and automapping from the original supplied definition and canonical resolved host policy. Locale/vocabulary display projection occurs separately in ImportExport, so protocol headers and row values remain stable across EN/ES. Explicit host labels, including same-English text, remain authoritative; no English-value inference marks them translated.",
+      "rationale": "Explicit resolved hidden ID policy takes precedence in the supported export consumer. A legitimately omitted ID may still get the existing export-only identity behavior. Export operation wire values stay stable.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -102854,12 +103702,27 @@
           ],
           "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
           "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "f130655abcb15948260b8aed97ce4f1fe66a5ea130df6df603ced624a8d4aeb1",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "Explicit resolved hidden ID policy takes precedence in the supported export consumer. A legitimately omitted ID may still get the existing export-only identity behavior. Export operation wire values stay stable.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "6b002536a16dd3091911d58206eb53f294e5ad5e554770b89a4e6bc7ade1ae4c"
+      "currentSourceSha256": "f130655abcb15948260b8aed97ce4f1fe66a5ea130df6df603ced624a8d4aeb1"
     },
     {
       "path": "packages/smrt-svelte/src/components/import-export/index.ts",
@@ -103589,7 +104452,7 @@
       "path": "packages/smrt-svelte/src/components/notifications/NotificationBell.svelte",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "NotificationBell.svelte routes owned interface/metadata copy through 10 explicit catalog references, including strings.notifications.js, ui.notification_bell.label, ui.notification_bell.unread, ui.notification_bell.unavailable. Inspected remaining literals below are DOM/CSS/keyboard/transport tokens, developer diagnostics or caller values; they are not translated by text equality.",
+      "rationale": "The stock row and explicit select-all operations use separate paths. A blank record ID does not dispatch a bulk action, while the current localized status and named controls use their owning keys.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -103672,12 +104535,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "14ab2e8be363a8801f267559e6e43580199a3c2905f603c642bdf2441f21be3d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "The stock row and explicit select-all operations use separate paths. A blank record ID does not dispatch a bulk action, while the current localized status and named controls use their owning keys.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b69274ca310eb19245c5574baf3452bcc48870b8f937298513d8e7a8b485e7ed"
+      "currentSourceSha256": "14ab2e8be363a8801f267559e6e43580199a3c2905f603c642bdf2441f21be3d"
     },
     {
       "path": "packages/smrt-svelte/src/components/notifications/index.ts",
@@ -107165,7 +108043,7 @@
       "path": "packages/smrt-svelte/src/components/overview/widgets/record-loaders.ts",
       "owner": "shared",
       "classification": "no-copy",
-      "rationale": "record-loaders.ts implements components overview widgets logic. Its inspected literal inventory below consists of public identifiers, format/DOM tokens, typed validation/developer diagnostics or forwarded input; no library-owned interface sentence is rendered here.",
+      "rationale": "Related-row policy is applied only to the matching relation using its resolved declaration, and an explicitly defined empty column list stays empty. Other child fallback controls and data source identities remain intact.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -107236,12 +108114,27 @@
             "catalogReferenceMethod": "Actual AST string literals intersected with shipped owning catalog keys; imports/property/event tokens are not messages. This is reference provenance, not a translation-completeness or independent-review claim.",
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "dc90d32d982358f54cb420086dfa91f35c86f7705220c72ed277dc62b1b73a12",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "Related-row policy is applied only to the matching relation using its resolved declaration, and an explicitly defined empty column list stays empty. Other child fallback controls and data source identities remain intact.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c99037415fa926f2f34079b69628096a2ba918b3fc38341344da187a634dafb9"
+      "currentSourceSha256": "dc90d32d982358f54cb420086dfa91f35c86f7705220c72ed277dc62b1b73a12"
     },
     {
       "path": "packages/smrt-svelte/src/components/overview/widgets/record-table.ts",
@@ -107720,7 +108613,7 @@
       "path": "packages/smrt-svelte/src/components/screens/RecipeScreens.svelte",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "RecipeScreens.svelte routes owned interface/metadata copy through 9 explicit catalog references, including strings.screens.js, ontext.shell.entries.get, ontext.shell.entries.values, e.model.id. Inspected remaining literals below are DOM/CSS/keyboard/transport tokens, developer diagnostics or caller values; they are not translated by text equality. Standalone model titles: optional current translation/membership callbacks carry public qualified singular/plural candidates through screen, relation and record-header projections. Explicit literal captions win; English fallback forms remain independent when a locale lacks either key; IDs, records and definitions remain canonical. Pure data/helper are owning dependency commits, not inferred host text. Final finite generic-caption audit: Threads current resolved child field policies into relationship column captions; permissions/placement and reference identities are unchanged.",
+      "rationale": "Authoritative detail and list snapshots bind to their originating active data source and request. Mounted 404/403 and delayed completion tests cover the fixed lifecycle, while unsupported custom read methods retain their existing fallback.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -107805,12 +108698,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "7a9d8ab0b1d7e93acfb82106add33c8401da9ec3dee10ce820e5f7ce67bb8293",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "Authoritative detail and list snapshots bind to their originating active data source and request. Mounted 404/403 and delayed completion tests cover the fixed lifecycle, while unsupported custom read methods retain their existing fallback.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "bd0b3b139ad785ffcd5d4c90c6b3b7156901673b191d657e2c756e95dcc5f48d"
+      "currentSourceSha256": "7a9d8ab0b1d7e93acfb82106add33c8401da9ec3dee10ce820e5f7ce67bb8293"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/RecordHeader.svelte",
@@ -108113,7 +109021,7 @@
       "path": "packages/smrt-svelte/src/components/screens/columns.ts",
       "owner": "shared",
       "classification": "no-copy",
-      "rationale": "columns.ts implements components screens logic. Its inspected literal inventory below consists of public identifiers, format/DOM tokens, typed validation/developer diagnostics or forwarded input; no library-owned interface sentence is rendered here. Final finite generic-caption audit: Related/line-item column projections retain finite enum maps and supplied label hints; resolved policy keys/literals and raw literal/null/unknown hint branches preserve precedence.",
+      "rationale": "An explicit hidden timestamp respects resolved policy. A timestamp missing from the policy still receives its original metadata fallback, and an authoritative empty column declaration stays empty.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -108185,18 +109093,33 @@
             "catalogReferenceMethod": "Actual AST string literals intersected with shipped owning catalog keys; imports/property/event tokens are not messages. This is reference provenance, not a translation-completeness or independent-review claim.",
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "84f0ebc0290f3cdebddbb8108773a3ea17219020912d968ec3cea4e1bcd15d38",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "An explicit hidden timestamp respects resolved policy. A timestamp missing from the policy still receives its original metadata fallback, and an authoritative empty column declaration stays empty.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "e78bec9d8c2bb80590fb787dd9241516bb8ff96507c4aff16f079e98fbb09c87"
+      "currentSourceSha256": "84f0ebc0290f3cdebddbb8108773a3ea17219020912d968ec3cea4e1bcd15d38"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/fields.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "Explicit code-origin labelKey/helpKey and known stock candidates require exact hasMessage membership; raw own null suppresses inference. User/policy literal overrides win, including equal-English text. Synthetic displayLabel uses owning synthetic key or generic ui.screens.name. Mandatory timestamp/Name consumer: supplied literal labels including empty win; known own labelKey hints resolve reactively for managed meta rows, explicit null/absent/unknown never infer. Public known app keys remain supported. Actual synthetic projection defaults use existing ui.screens.name, preserving separate settings Display label meaning. Public plugin tests cover actual Event camel fields/date formatting plus Customer/StockLevel/StockMovement projections with readonly wire data. Standalone model titles: optional current translation/membership callbacks carry public qualified singular/plural candidates through screen, relation and record-header projections. Explicit literal captions win; English fallback forms remain independent when a locale lacks either key; IDs, records and definitions remain canonical. Pure data/helper are owning dependency commits, not inferred host text. Final finite generic-caption audit: Finite owning enum membership utility checks own literal/key entries, null suppression and exact active membership. Existing explicit enum list additionally restricts members; no new control, role, stored value or global lookup.",
+      "rationale": "Existing field captions follow the locale on allowed fields. Explicitly hidden timestamps retain their policy precedence, while omitted metadata uses the established default.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -108282,12 +109205,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "2ebf83654365722aecb8051b457145f0817c4044d7241b55b32999834d6f623d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/FINAL.md",
+            "receiptSha256": "610924a2f19b3f2c77198be77c70333cf2d0b91acc37241ec53d31549534c700",
+            "verified": "Existing field captions follow the locale on allowed fields. Explicitly hidden timestamps retain their policy precedence, while omitted metadata uses the established default.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-svelte-contracts/source-bindings.json",
+                "receiptSha256": "fb1e68af47a22e392aa9256f83c566c79eb03ebc8551b05dc3573a71d75e001c"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c79d201ab5c733c3922869a7cb730fffc851eb789b7dc26dee4a489a375ef24c"
+      "currentSourceSha256": "2ebf83654365722aecb8051b457145f0817c4044d7241b55b32999834d6f623d"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/index.ts",
@@ -115351,10 +116289,31 @@
       "currentSourceSha256": "bc4ab514f1bf1015d0c80bc6197c6b4df7c942fdcd175a78a25226254a2001cc"
     },
     {
+      "path": "packages/smrt-svelte/src/i18n/strings.webmcp-ui.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "Owns five finite list action captions and six native registration descriptions. Owned initial host locale is read inside the existing mount boundary. Native tool schemas and lifetime remain unchanged.",
+      "evidence": [
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "b0bd9a355f6a8e75e066e4f77c0d8292dbda7c471c1d68ffc297eb1ee636f92f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
+            "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
+            "verified": "Owns five finite list action captions and six native registration descriptions. Owned initial host locale is read inside the existing mount boundary. Native tool schemas and lifetime remain unchanged."
+          }
+        }
+      ],
+      "currentSourceSha256": "b0bd9a355f6a8e75e066e4f77c0d8292dbda7c471c1d68ffc297eb1ee636f92f"
+    },
+    {
       "path": "packages/smrt-svelte/src/i18n/catalog.es.ts",
       "owner": "shared",
       "classification": "translated",
-      "rationale": "Authored Spanish source inventory. Fixed neutral feminine/masculine create/delete/existing-record sentences and preserved exact supported English measurement parser example; added Resources caption. Full key/placeholder parity is checked; explicit host/domain data is not translated by equality. Two accepted request-failure generic/reference Spanish templates pair exact new English keys and preserve the requestId placeholder; opaque host/public error text is not relabeled translated.",
+      "rationale": "The owning Spanish catalog includes the eleven supported list and registration description keys. Their localized display keeps native tool names, IDs and scopes independent.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -115402,13 +116361,13 @@
               {
                 "value": "ui.phone_top_bar.default_back",
                 "line": 6,
-                "context": "'ui.phone_top_bar.default_back': 'Atr\u00e1s'",
+                "context": "'ui.phone_top_bar.default_back': 'Atrás'",
                 "node": "PropertyAssignment"
               },
               {
-                "value": "Atr\u00e1s",
+                "value": "Atrás",
                 "line": 6,
-                "context": "'ui.phone_top_bar.default_back': 'Atr\u00e1s'",
+                "context": "'ui.phone_top_bar.default_back': 'Atrás'",
                 "node": "PropertyAssignment"
               },
               {
@@ -115458,12 +116417,27 @@
           ],
           "sourceFloor": "OPEN original-cycle targeted recall; no inherited approval for current source",
           "contract": "F1 one caller-encoded ID boundary; F2 canonical CSV/header/mapping and contextual FK captions; F6 typed Web failure resolves owning generic/reference keys at UI/error-report boundary. Canonical identities/user text/typed publicMessage including empty/custom Error literals remain authoritative."
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "28ac1dc23e7514bf3473fd4f544972dd779b1bf6487674c8840a4b256ded221f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
+            "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
+            "verified": "The owning Spanish catalog includes the eleven supported list and registration description keys. Their localized display keeps native tool names, IDs and scopes independent.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/source-sha256.txt",
+                "receiptSha256": "31a867783de50b392f6488bed4f9b777197e6508e25db699ae139a55f74408f6"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "b9a3939bfbbec11af4ad5387c39ae29ba55a233c1d8b514fe41ab7b3b376e91d"
+      "currentSourceSha256": "28ac1dc23e7514bf3473fd4f544972dd779b1bf6487674c8840a4b256ded221f"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.generated.ts",
@@ -115579,7 +116553,7 @@
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "07aefa84e53c04b5e81427dccb81ca80e26679b14d619b49c96b5d1ca6486128"
+      "currentSourceSha256": "c64e51c4a40fd4e3a9ee76e381f1ab75601a032e8b351ba9e22565beb9e3ccc9"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.ts",
@@ -117526,7 +118500,7 @@
       "path": "packages/smrt-svelte/src/web/list-surface.svelte.ts",
       "owner": "shared",
       "classification": "protocol",
-      "rationale": "This module supplies canonical configuration, state/validation/operation protocol, exported types, pure inventory or developer diagnostics; it performs no catalog resolution itself. Source fallback strings remain unlocalized defaults unless a rendering caller supplies presentation; they are not claimed translated in this receipt. Exported API: ListSurfaceColumn, ListSurfaceOptions, projectListRows, findListRows, listSurfaceDescriptor, useListSurface.",
+      "rationale": "Five owned initial mounted list captions resolve in the active context. Authored title, description and exact column casing stay literal. Existing identity, handle lifetime and canonical command payloads remain independent of presentation.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -117621,12 +118595,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "a2c5bf8475029f5f8fae867f1d067d957a59f5f2b2cf64109c7532e199e9ba7f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
+            "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
+            "verified": "Five owned initial mounted list captions resolve in the active context. Authored title, description and exact column casing stay literal. Existing identity, handle lifetime and canonical command payloads remain independent of presentation.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/source-sha256.txt",
+                "receiptSha256": "31a867783de50b392f6488bed4f9b777197e6508e25db699ae139a55f74408f6"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "2e6aaecba92f8874f5db9d8b109a384eabd3a899b141e868d9e3ec159b1e99f0"
+      "currentSourceSha256": "a2c5bf8475029f5f8fae867f1d067d957a59f5f2b2cf64109c7532e199e9ba7f"
     },
     {
       "path": "packages/smrt-svelte/src/web/live-collection.svelte.ts",
@@ -117709,7 +118698,7 @@
       "path": "packages/smrt-svelte/src/web/webmcp-ui.ts",
       "owner": "shared",
       "classification": "protocol",
-      "rationale": "This module supplies canonical configuration, state/validation/operation protocol, exported types, pure inventory or developer diagnostics; it performs no catalog resolution itself. Source fallback strings remain unlocalized defaults unless a rendering caller supplies presentation; they are not claimed translated in this receipt. Exported API: RegisterWebMcpUiToolsOptions, registerWebMcpUiTools.",
+      "rationale": "Six owned initial registration descriptions include the same consent and focus details. Native names, schemas, accepted effects, teardown and existing handle lifetime remain under the original registration contract.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -117801,12 +118790,27 @@
             ],
             "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
           }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "883b868b2e5f42691165ba76045506c87f72e1845ffaff71a4998b0533135576",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
+            "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
+            "verified": "Six owned initial registration descriptions include the same consent and focus details. Native names, schemas, accepted effects, teardown and existing handle lifetime remain under the original registration contract.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/source-sha256.txt",
+                "receiptSha256": "31a867783de50b392f6488bed4f9b777197e6508e25db699ae139a55f74408f6"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "b906becc9e26fdb7d7b9bf4d47d5120b70ed31427bb478c28c8555e7f641ddc2"
+      "currentSourceSha256": "883b868b2e5f42691165ba76045506c87f72e1845ffaff71a4998b0533135576"
     },
     {
       "path": "packages/smrt-ui/src/charts/Chart.svelte",
@@ -151571,7 +152575,7 @@
       "path": "packages/users/src/svelte/components/UserCard.svelte",
       "owner": "identity",
       "classification": "translated",
-      "rationale": "Known status badges map to package management keys and unknown status has a translated fallback. Name/email and role prop are actual profile/account/custom role data. CSS status classes remain machine tokens; no other authored prose is output.",
+      "rationale": "The actual built UserList/UserCard role badge preserves the caller’s exact role or position spelling in visible text. The existing status parser and selection callback maintain their independent behavior.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -151582,12 +152586,27 @@
           "details": [
             "tests.log: management/status behavior and unknown status fallback"
           ]
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "33897264025858b648e24be77501f0783aca8828d876d2a1e96823e8515a6234",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/result.md",
+            "receiptSha256": "064f31072300f327daccf0fa3ce048a8f146b75fd3ee108f116cf085045e8551",
+            "verified": "The actual built UserList/UserCard role badge preserves the caller’s exact role or position spelling in visible text. The existing status parser and selection callback maintain their independent behavior.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round68-73-registration-presentation/source-sha256.txt",
+                "receiptSha256": "31a867783de50b392f6488bed4f9b777197e6508e25db699ae139a55f74408f6"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "a5269a166db42049e82ecf26e9d87e9928c5f72c16dff57af55784c89e45c394"
+      "currentSourceSha256": "33897264025858b648e24be77501f0783aca8828d876d2a1e96823e8515a6234"
     },
     {
       "path": "packages/users/src/svelte/components/UserForm.svelte",

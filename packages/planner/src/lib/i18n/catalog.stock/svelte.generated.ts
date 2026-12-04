@@ -1793,6 +1793,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{region} · {slot}',
     },
     {
+      key: 'ui.list_surface.find',
+      locale: 'en',
+      template: 'Find',
+    },
+    {
+      key: 'ui.list_surface.find_description',
+      locale: 'en',
+      template:
+        'Look rows up by {labels}. Payload: {payload} — rows containing it (any case) are published in state.rows; empty text clears.',
+    },
+    {
+      key: 'ui.list_surface.refresh',
+      locale: 'en',
+      template: 'Refresh',
+    },
+    {
+      key: 'ui.list_surface.sort',
+      locale: 'en',
+      template: 'Sort',
+    },
+    {
+      key: 'ui.list_surface.sort_description',
+      locale: 'en',
+      template:
+        'Re-order the list the way its column headers do. Payload: {payload} with exactly one rule; sortable columns: {columns}. The current order is state.sort.',
+    },
+    {
       key: 'ui.localized.a_i_loading_overlay.ai_ready',
       locale: 'en',
       template: 'AI Ready',
@@ -4957,6 +4984,39 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Workspace tools',
     },
     {
+      key: 'ui.webmcp_ui.execute_data_surface_control',
+      locale: 'en',
+      template:
+        'Execute a bounded visible-state command on a mounted SMRT data surface.',
+    },
+    {
+      key: 'ui.webmcp_ui.execute_form_control',
+      locale: 'en',
+      template:
+        'Execute an allowed command on a mounted SMRT form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
+    },
+    {
+      key: 'ui.webmcp_ui.inspect_data_surface',
+      locale: 'en',
+      template: 'Inspect one currently mounted SMRT data surface.',
+    },
+    {
+      key: 'ui.webmcp_ui.inspect_form_control',
+      locale: 'en',
+      template: 'Inspect one currently mounted SMRT form control.',
+    },
+    {
+      key: 'ui.webmcp_ui.list_data_surfaces',
+      locale: 'en',
+      template:
+        'List the data surfaces currently mounted in this SMRT Provider.',
+    },
+    {
+      key: 'ui.webmcp_ui.list_form_controls',
+      locale: 'en',
+      template: 'List the controls currently mounted in SMRT forms.',
+    },
+    {
       key: 'ui.workspace_account_menu.current_tenant',
       locale: 'en',
       template: '{tenant} — current',
@@ -6801,6 +6861,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.layout_edit.zone',
       locale: 'es',
       template: '{region} · {slot}',
+    },
+    {
+      key: 'ui.list_surface.find',
+      locale: 'es',
+      template: 'Buscar',
+    },
+    {
+      key: 'ui.list_surface.find_description',
+      locale: 'es',
+      template:
+        'Busca filas por {labels}. Carga útil: {payload}. Las filas que contienen el texto, sin distinguir mayúsculas y minúsculas, se publican en state.rows. Envía texto vacío para borrar la búsqueda.',
+    },
+    {
+      key: 'ui.list_surface.refresh',
+      locale: 'es',
+      template: 'Actualizar',
+    },
+    {
+      key: 'ui.list_surface.sort',
+      locale: 'es',
+      template: 'Ordenar',
+    },
+    {
+      key: 'ui.list_surface.sort_description',
+      locale: 'es',
+      template:
+        'Cambia el orden de la lista como lo hacen sus encabezados de columna. Carga útil: {payload} con una sola regla; columnas ordenables: {columns}. El orden actual está en state.sort.',
     },
     {
       key: 'ui.localized.a_i_loading_overlay.ai_ready',
@@ -9983,6 +10070,41 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tools_dock.workspace_tools',
       locale: 'es',
       template: 'Herramientas del espacio de trabajo',
+    },
+    {
+      key: 'ui.webmcp_ui.execute_data_surface_control',
+      locale: 'es',
+      template:
+        'Ejecuta un comando acotado sobre el estado visible de una superficie de datos de SMRT montada.',
+    },
+    {
+      key: 'ui.webmcp_ui.execute_form_control',
+      locale: 'es',
+      template:
+        'Ejecuta un comando permitido en un control de formulario de SMRT montado. Los cambios del agente requieren consentimiento. El agente nunca mueve el foco del teclado: `focus` desplaza la vista hasta el control y lo resalta.',
+    },
+    {
+      key: 'ui.webmcp_ui.inspect_data_surface',
+      locale: 'es',
+      template: 'Inspecciona una superficie de datos de SMRT que esté montada.',
+    },
+    {
+      key: 'ui.webmcp_ui.inspect_form_control',
+      locale: 'es',
+      template:
+        'Inspecciona un control de formulario de SMRT que esté montado.',
+    },
+    {
+      key: 'ui.webmcp_ui.list_data_surfaces',
+      locale: 'es',
+      template:
+        'Lista las superficies de datos montadas actualmente en este Provider de SMRT.',
+    },
+    {
+      key: 'ui.webmcp_ui.list_form_controls',
+      locale: 'es',
+      template:
+        'Lista los controles montados actualmente en los formularios de SMRT.',
     },
     {
       key: 'ui.workspace_account_menu.current_tenant',

@@ -3,7 +3,7 @@
  * ChatTabList - Minimized tab overview bar
  * Horizontal bar of small avatars/names at bottom. Shows unread badges.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
 import type { ChatTabState } from '../../types.js';
@@ -42,8 +42,8 @@ const { tabs, onselect, onclose }: Props = $props();
             size="sm"
           />
           {#if tab.unreadCount > 0}
-            <span class="smrt-chat-tab-list__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab_list.unread'], { count: new Intl.NumberFormat(i18n.locale).format(tab.unreadCount) })}>
-              {tab.unreadCount > 99 ? '99+' : tab.unreadCount}
+            <span class="smrt-chat-tab-list__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab_list.unread'], { count: formatLocalizedNumber(tab.unreadCount, { locale: i18n.locale }) })}>
+              {formatLocalizedNumber(Math.min(tab.unreadCount, 99), { locale: i18n.locale })}{tab.unreadCount > 99 ? '+' : ''}
             </span>
           {/if}
         </button>

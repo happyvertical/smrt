@@ -5,7 +5,7 @@
  * and result/error. Color-coded by status (pending, running, success, error).
  */
 import type { DataSurfaceActionResult } from '@happyvertical/smrt-ui/data-surface';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { feedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
@@ -89,8 +89,23 @@ function formatJson(value: unknown): string {
 
 function formatDuration(ms: number | undefined): string {
   if (ms === undefined) return '';
-  if (ms < 1000) return `${ms}ms`;
-  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(ms / 1000)}s`;
+  const subsecond = ms < 1000;
+  return formatLocalizedNumber(subsecond ? ms : ms / 1000, {
+    locale: i18n.locale,
+    options: subsecond
+      ? {
+          style: 'unit',
+          unit: 'millisecond',
+          unitDisplay: 'short',
+          maximumSignificantDigits: 17,
+        }
+      : {
+          style: 'unit',
+          unit: 'second',
+          unitDisplay: 'narrow',
+          maximumFractionDigits: 1,
+        },
+  });
 }
 </script>
 

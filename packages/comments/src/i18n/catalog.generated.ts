@@ -155,6 +155,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Write a comment before posting.',
     },
     {
+      key: 'comments.recordcommentsplayground.current_user',
+      locale: 'en',
+      template: 'You',
+    },
+    {
       key: 'comments.recordcommentsplayground.sample_record_discussion_comments_stay_in_this_preview_and_do_not_send_noti',
       locale: 'en',
       template:

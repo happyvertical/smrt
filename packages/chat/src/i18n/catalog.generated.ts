@@ -1005,6 +1005,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The selected files exceed the {limit} limit: {names}',
     },
     {
+      key: 'chat.file_upload.type_audio',
+      locale: 'en',
+      template: 'aud',
+    },
+    {
+      key: 'chat.file_upload.type_image',
+      locale: 'en',
+      template: 'img',
+    },
+    {
+      key: 'chat.file_upload.type_other',
+      locale: 'en',
+      template: 'file',
+    },
+    {
+      key: 'chat.file_upload.type_pdf',
+      locale: 'en',
+      template: 'pdf',
+    },
+    {
+      key: 'chat.file_upload.type_video',
+      locale: 'en',
+      template: 'vid',
+    },
+    {
       key: 'chat.file_upload.upload_files',
       locale: 'en',
       template: 'Upload {count} file{plural}',
@@ -2439,6 +2464,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Unknown presence',
     },
     {
+      key: 'chat.preview.caption_guest_attribution',
+      locale: 'en',
+      template: 'Guest said',
+    },
+    {
+      key: 'chat.preview.listening_assistant_launcher',
+      locale: 'en',
+      template: 'Open listening assistant',
+    },
+    {
+      key: 'chat.preview.order_instruction',
+      locale: 'en',
+      template:
+        'Type {command} and confirm the proposed action to see the orders table below update.',
+    },
+    {
       key: 'chat.previews.component_previews_for_happyvertical_smrt_chat',
       locale: 'en',
       template: 'Component previews for @happyvertical/smrt-chat.',
@@ -3171,9 +3212,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Online',
     },
     {
+      key: 'chat.workbench.agent_message_placeholder',
+      locale: 'en',
+      template: 'Message the dev assistant',
+    },
+    {
+      key: 'chat.workbench.pinned_backend_fallback',
+      locale: 'en',
+      template:
+        '{backend} / {status} (pinned "{requested}" unavailable; skipped: {skipped})',
+    },
+    {
       key: 'chat.workbench.playing_kb_audio',
       locale: 'en',
       template: 'Playing {size} KB audio',
+    },
+    {
+      key: 'chat.workbench.room_message_placeholder',
+      locale: 'en',
+      template: 'Message this room',
     },
     {
       key: 'chat.workbench.transcribing',
@@ -3189,6 +3246,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.workbench.voice_gateway',
       locale: 'en',
       template: 'Voice gateway / {target}',
+    },
+    {
+      key: 'chat.workbench.voice_message_placeholder',
+      locale: 'en',
+      template: 'Send a typed voice turn',
+    },
+    {
+      key: 'chat.workbench.voice_token_server_only',
+      locale: 'en',
+      template:
+        'Voice gateway token is not exposed to the local browser dev route.',
     },
     {
       key: 'chat.workflow.thinking_step',

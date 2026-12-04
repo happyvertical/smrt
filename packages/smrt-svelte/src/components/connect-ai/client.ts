@@ -5,14 +5,31 @@ export function createConnectAiClient(options: {
   endpoint: string;
   fetch?: typeof fetch;
 }): ConnectAiClient {
-  if (!/^\/(?!\/)[^?#]*$/.test(options.endpoint))
+  const endpoint = options.endpoint;
+  if (
+    !/^\/(?!\/)[^?#]*$/.test(endpoint) ||
+    endpoint.includes('\\') ||
+    Array.from(endpoint).some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
+  ) {
     throw new Error('Connect AI requires a same-origin route path.');
+  }
   const doFetch = options.fetch ?? fetch;
   const call = async <T>(
     body?: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<T> => {
-    const response = await doFetch(options.endpoint, {
+    const page = globalThis.location;
+    if (
+      page &&
+      new URL(endpoint, globalThis.document?.baseURI ?? page.href).origin !==
+        page.origin
+    ) {
+      throw new Error('Connect AI requires a same-origin route path.');
+    }
+    const response = await doFetch(endpoint, {
       method: body ? 'POST' : 'GET',
       credentials: 'same-origin',
       cache: 'no-store',

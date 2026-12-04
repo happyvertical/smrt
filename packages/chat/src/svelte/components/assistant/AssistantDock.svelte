@@ -34,6 +34,7 @@ import { isAssistantContentKey } from '../../../interface-messages.js';
 import { describeAssistantTool } from '../../../tool-summary.js';
 import { feedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
+import { formatAttachmentSize } from '../../localization.js';
 import { L } from '../../strings.js';
 import ToolCallDisplay from '../agent/ToolCallDisplay.svelte';
 import AiUnavailableNotice from '../shared/AiUnavailableNotice.svelte';
@@ -85,18 +86,6 @@ function bubbleVariant(
   if (role === 'system') return 'system';
   if (role === 'user') return 'default';
   return 'agent';
-}
-
-// Cycle-3 second final finding 1: message.attachments was populated by the
-// transport (sendMessage/loadMessages) but never rendered anywhere — a
-// staged, uploaded, and sent attachment became permanently invisible once
-// the composer's chip row cleared on send. Same non-i18n unit formatting
-// precedent as ../shared/FileUpload.svelte's own formatSize().
-function formatAttachmentSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024)
-    return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
-  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }
 
 export interface Props {
@@ -993,7 +982,7 @@ async function handleConfirmAction(requestId: string) {
                           {/if}
                           {#if attachment.size !== undefined}
                             <span class="smrt-assistant-dock__attachment-size" data-smrt-part="meta">
-                              {formatAttachmentSize(attachment.size)}
+                              {formatAttachmentSize(attachment.size, i18n.locale)}
                             </span>
                           {/if}
                         </li>
@@ -1156,7 +1145,7 @@ async function handleConfirmAction(requestId: string) {
                affordance as the stale case. -->
           <div class="smrt-assistant-dock__failed">
             {#each controller.pendingSends.filter((p) => p.status === 'failed') as pending (pending.clientRequestId)}
-              <p role="alert">{pending.streamError ? feedbackText(pending.streamError, t) : pending.error ?? t(M['chat.assistant_dock.send_failed'])}</p>
+              <p role="alert">{pending.streamError ? feedbackText(pending.streamError, t) : pending.stockHttpStatus !== undefined ? t(L['chat.route_feedback.request_failed_status'], { status: pending.stockHttpStatus }) : pending.error ?? t(M['chat.assistant_dock.send_failed'])}</p>
               <Button
                 type="button"
                 size="sm"

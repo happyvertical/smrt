@@ -23,7 +23,10 @@ class AdapterReport extends SmrtObject {}
 class ManualRefreshReport extends SmrtObject {}
 class UnscopedTenantMarkedReport extends SmrtObject {}
 
-function registerFixture(descriptionKey?: string) {
+function registerFixture(
+  descriptionKey?: string,
+  caption?: { label: string; labelKey?: string | null },
+) {
   ObjectRegistry.registerFromManifest(
     'AdapterInvoice',
     {
@@ -54,6 +57,7 @@ function registerFixture(descriptionKey?: string) {
           type: 'text',
           description: 'Customer',
           ...(descriptionKey ? { descriptionKey } : {}),
+          ...caption,
           _meta: {
             __report: { kind: 'group', sourceColumn: 'customerId' },
             format: 'text',
@@ -253,6 +257,27 @@ describe('report adapter', () => {
       custom.dataTable.columns.find((candidate) => candidate.id === column?.id)
         ?.labelKey,
     ).toBeUndefined();
+  });
+
+  it('forwards the registry label with its explicit key to the published table descriptor', async () => {
+    const before = await buildReportAdapterDescriptor(AdapterReport);
+    ObjectRegistry.clear();
+    registerFixture('fixture.description', {
+      label: 'Customer',
+      labelKey: 'fixture.label',
+    });
+    const descriptor = await buildReportAdapterDescriptor(AdapterReport);
+    expect(descriptor.schema).toEqual(before.schema);
+    expect(
+      descriptor.dataTable.columns.find(({ id }) => id === 'customer_id'),
+    ).toMatchObject({ label: 'Customer', labelKey: 'fixture.label' });
+
+    ObjectRegistry.clear();
+    registerFixture('fixture.description', { label: 'Customer' });
+    const literal = await buildReportAdapterDescriptor(AdapterReport);
+    expect(
+      literal.dataTable.columns.find(({ id }) => id === 'customer_id'),
+    ).not.toHaveProperty('labelKey');
   });
 
   it('builds deterministic schema and report column descriptors', async () => {

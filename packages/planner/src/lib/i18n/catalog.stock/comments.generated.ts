@@ -486,6 +486,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-comments',
     },
     {
+      key: 'comments.recordcommentsplayground.current_user',
+      locale: 'en',
+      template: 'You',
+      packageName: '@happyvertical/smrt-comments',
+    },
+    {
       key: 'comments.recordcommentsplayground.sample_record_discussion_comments_stay_in_this_preview_and_do_not_send_noti',
       locale: 'en',
       template:
@@ -536,7 +542,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     },
     {
       key: 'comments.fields.Comment.parentCommentId.label',
-      template: 'ID del comentario anterior',
+      template: 'ID del comentario padre',
       locale: 'es',
       packageName: '@happyvertical/smrt-comments',
     },
@@ -548,7 +554,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     },
     {
       key: 'comments.fields.Comment.requestDigest.label',
-      template: 'Resumen de la solicitud',
+      template: 'Huella de la solicitud',
       locale: 'es',
       packageName: '@happyvertical/smrt-comments',
     },
@@ -976,6 +982,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.recordcomments.write_a_comment_before_posting',
       locale: 'es',
       template: 'Escribe un comentario antes de publicarlo.',
+      packageName: '@happyvertical/smrt-comments',
+    },
+    {
+      key: 'comments.recordcommentsplayground.current_user',
+      locale: 'es',
+      template: 'Tú',
       packageName: '@happyvertical/smrt-comments',
     },
     {

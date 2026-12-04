@@ -41,7 +41,13 @@ import {
   type DataTableViewState,
   type ListSort,
 } from '@happyvertical/smrt-ui/data';
-import { onDestroy } from 'svelte';
+import {
+  createI18nContext,
+  type I18nStore,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
+import { onDestroy, untrack } from 'svelte';
+import { M } from '../i18n/strings.webmcp-ui.js';
 import {
   type ListDataSurfaceHandle,
   mountListDataSurface,
@@ -153,9 +159,28 @@ export function findListRows<T extends object>(
   );
 }
 
-/** The descriptor {@link useListSurface} mounts. */
+/** A standalone descriptor using English stock copy. */
 export function listSurfaceDescriptor(
   options: ListSurfaceOptions,
+): DataSurfaceDescriptor {
+  return createListSurfaceDescriptor(
+    options,
+    createI18nContext({ locale: 'en' }),
+  );
+}
+
+function formatSearchLabels(labels: string[], locale: string): string {
+  const options = { type: 'disjunction' } as const;
+  try {
+    return new Intl.ListFormat(locale, options).format(labels);
+  } catch {
+    return new Intl.ListFormat('en', options).format(labels);
+  }
+}
+
+function createListSurfaceDescriptor(
+  options: ListSurfaceOptions,
+  { t, locale }: Pick<I18nStore, 't' | 'locale'>,
 ): DataSurfaceDescriptor {
   const rowKey =
     options.columns.find((column) => column.rowKey)?.id ??
@@ -192,7 +217,7 @@ export function listSurfaceDescriptor(
   );
   const searchLabels = options.columns
     .filter((column) => column.searchable)
-    .map((column) => column.label.toLowerCase());
+    .map((column) => column.label);
   return {
     version: 1,
     identity: {
@@ -215,13 +240,19 @@ export function listSurfaceDescriptor(
       sortableColumnIds: sortableIds,
     },
     controls: [
-      ...(options.refresh ? [{ id: 'refresh', label: 'Refresh' }] : []),
+      ...(options.refresh
+        ? [{ id: 'refresh', label: t(M['ui.list_surface.refresh']) }]
+        : []),
       ...(sortableIds.length > 0
         ? [
             {
               id: 'set-sorting',
-              label: 'Sort',
-              description: `Re-order the list the way its column headers do. Payload: { sorting: [{ columnId, direction: 'asc' | 'desc' }] } with exactly one rule; sortable columns: ${sortableIds.join(', ')}. The current order is state.sort.`,
+              label: t(M['ui.list_surface.sort']),
+              description: t(M['ui.list_surface.sort_description'], {
+                payload:
+                  "{ sorting: [{ columnId, direction: 'asc' | 'desc' }] }",
+                columns: sortableIds.join(', '),
+              }),
             },
           ]
         : []),
@@ -229,8 +260,11 @@ export function listSurfaceDescriptor(
         ? [
             {
               id: 'find',
-              label: 'Find',
-              description: `Look rows up by ${searchLabels.join(' or ')}. Payload: { text } — rows containing it (any case) are published in state.rows; empty text clears.`,
+              label: t(M['ui.list_surface.find']),
+              description: t(M['ui.list_surface.find_description'], {
+                labels: formatSearchLabels(searchLabels, locale),
+                payload: '{ text }',
+              }),
             },
           ]
         : []),
@@ -293,6 +327,7 @@ export function useListSurface(
   registry?: DataSurfaceRegistry,
 ): void {
   const uiContext = tryGetWebMcpUiContext();
+  const i18n = useI18n();
   let handle: ListDataSurfaceHandle | null = null;
   let mountedKey: string | null = null;
   let mountedRegistry: DataSurfaceRegistry | null = null;
@@ -358,7 +393,7 @@ export function useListSurface(
       controller = mountedController;
       handle = mountListDataSurface({
         registry: resolved,
-        descriptor: listSurfaceDescriptor(options),
+        descriptor: untrack(() => createListSurfaceDescriptor(options, i18n)),
         controller: mountedController,
         context: context as Record<string, DataSurfaceJsonValue>,
         acceptsTableCommand: (command) =>

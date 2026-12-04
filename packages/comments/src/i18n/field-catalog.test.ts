@@ -1,6 +1,7 @@
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import { describe, expect, it } from 'vitest';
 import '../index.js';
+import { messageCatalog } from './catalog.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
 import { fieldEnglishMessages } from './field-messages.js';
 
@@ -32,4 +33,29 @@ describe('concrete field policy presentation defaults', () => {
       }
     }
   });
+});
+
+it('publishes qualified captions for the direct parent and original request digest', () => {
+  for (const [field, english, spanish] of [
+    ['parentCommentId', 'Parent comment ID', 'ID del comentario padre'],
+    ['requestDigest', 'Request digest', 'Huella de la solicitud'],
+  ]) {
+    const key = `comments.fields.Comment.${field}.label`;
+    expect(
+      messageCatalog.messages.filter((message) => message.key === key),
+    ).toEqual([
+      {
+        packageName: '@happyvertical/smrt-comments',
+        key,
+        locale: 'en',
+        template: english,
+      },
+      {
+        packageName: '@happyvertical/smrt-comments',
+        key,
+        locale: 'es',
+        template: spanish,
+      },
+    ]);
+  }
 });

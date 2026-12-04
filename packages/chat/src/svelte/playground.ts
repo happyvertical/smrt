@@ -184,7 +184,6 @@ export default {
       order: 3,
       props: {
         onsend: noop,
-        placeholder: 'Reply to Editorial Ops…',
         replyTo: {
           id: 'chat-message-1',
           senderName: 'Taylor Rowan',

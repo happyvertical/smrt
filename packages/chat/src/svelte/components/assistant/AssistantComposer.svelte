@@ -25,7 +25,11 @@ import {
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy, untrack } from 'svelte';
-import { feedbackText } from '../../feedback.js';
+import {
+  failureFeedback,
+  type OwnedFeedback,
+  ownedFeedbackText,
+} from '../../feedback.js';
 import { M } from '../../i18n.js';
 import { L } from '../../strings.js';
 import type { AssistantAttachmentRef } from './assistant-transport.js';
@@ -132,7 +136,7 @@ const canDictate = $derived(Boolean(dictationSource || transcribe));
 let stagedAttachments = $state<AssistantAttachmentRef[]>([]);
 let uploading = $state(false);
 let sending = $state(false);
-let sendError = $state<string | null>(null);
+let sendError = $state<OwnedFeedback | null>(null);
 // Cycle-2 third final: a rejecting onupload (e.g. the default
 // createSmrtAssistantTransport's requireWrite('uploadAttachment') error when
 // no writeEndpoint is configured) previously had no catch anywhere in
@@ -141,7 +145,7 @@ let sendError = $state<string | null>(null);
 // handler. Distinct slot from `sendError` since the two failures are
 // unrelated and can occur independently (e.g. staging fails while a
 // previous message is still sending).
-let uploadError = $state<string | null>(null);
+let uploadError = $state<OwnedFeedback | null>(null);
 let fileInputEl: HTMLInputElement | undefined = $state();
 // Captured from the textarea's input event so auto-resize works without
 // binding to the Textarea primitive's inner DOM node.
@@ -298,10 +302,10 @@ async function handleFileChange(event: Event) {
     stagedAttachments = [...stagedAttachments, ...uploaded];
   } catch (error) {
     // Already-staged chips are left untouched — only this batch failed.
-    uploadError =
-      error instanceof Error
-        ? error.message
-        : M['chat.assistant_composer.upload_failed'];
+    uploadError = failureFeedback(
+      error,
+      M['chat.assistant_composer.upload_failed'],
+    );
   } finally {
     uploading = false;
     input.value = '';
@@ -322,10 +326,10 @@ async function handleDrop(event: DragEvent) {
     stagedAttachments = [...stagedAttachments, ...uploaded];
   } catch (error) {
     // Already-staged chips are left untouched — only this batch failed.
-    uploadError =
-      error instanceof Error
-        ? error.message
-        : M['chat.assistant_composer.upload_failed'];
+    uploadError = failureFeedback(
+      error,
+      M['chat.assistant_composer.upload_failed'],
+    );
   } finally {
     uploading = false;
   }
@@ -359,10 +363,10 @@ async function handleSend(keepListening = false) {
     const newer = content.trim();
     content = newer ? `${trimmed}\n${newer}` : trimmed;
     stagedAttachments = [...sentAttachments, ...stagedAttachments];
-    sendError =
-      error instanceof Error
-        ? error.message
-        : M['chat.assistant_composer.send_failed'];
+    sendError = failureFeedback(
+      error,
+      M['chat.assistant_composer.send_failed'],
+    );
   } finally {
     sending = false;
   }
@@ -405,12 +409,12 @@ function removeAttachment(id: string) {
 >
   {#if sendError && showSendError}
     <p class="smrt-assistant-composer__error" role="alert">
-      {t(M['chat.assistant_composer.send_error'], { message: feedbackText(t(sendError), t) })}
+      {t(M['chat.assistant_composer.send_error'], { message: ownedFeedbackText(sendError, t) })}
     </p>
   {/if}
   {#if uploadError}
     <p class="smrt-assistant-composer__error" data-smrt-part="error" role="alert">
-      {t(M['chat.assistant_composer.upload_error'], { message: feedbackText(t(uploadError), t) })}
+      {t(M['chat.assistant_composer.upload_error'], { message: ownedFeedbackText(uploadError, t) })}
     </p>
   {/if}
   {#if stagedAttachments.length > 0}

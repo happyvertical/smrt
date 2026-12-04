@@ -1,4 +1,5 @@
 <script lang="ts">
+import { plannerCount } from '../i18n/count.js';
 import {
   presentPackageDescription,
   presentPackageLabel,
@@ -52,7 +53,7 @@ const pkg = $derived(getPackage(id));
         {#each exposedModels(pkg) as model (model.id)}
           <li>
             <a href={appHref(`/m/${pkg.id}/${model.name}/`)}>{presentModelLabel(model, i18n)}</a>
-            <span class="smrt-package-page__meta" data-smrt-part="meta">{model.fields.filter((f) => !f.system).length} {i18n.t(M["planner.copy.fields_bfe5d6"])}</span>
+            <span class="smrt-package-page__meta" data-smrt-part="meta">{plannerCount(model.fields.filter((f) => !f.system).length, 'fields', i18n.locale, i18n.t)}</span>
           </li>
         {/each}
       </ul>

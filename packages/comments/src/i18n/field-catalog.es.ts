@@ -5,10 +5,10 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
   'comments.fields.Comment.editedAt.label': 'Fecha de edición',
   'comments.fields.Comment.idempotencyKey.label': 'Clave de idempotencia',
   'comments.fields.Comment.mentions.label': 'Menciones',
-  'comments.fields.Comment.parentCommentId.label': 'ID del comentario anterior',
+  'comments.fields.Comment.parentCommentId.label': 'ID del comentario padre',
   'comments.fields.Comment.participationSnapshot.label':
     'Instantánea de participación',
-  'comments.fields.Comment.requestDigest.label': 'Resumen de la solicitud',
+  'comments.fields.Comment.requestDigest.label': 'Huella de la solicitud',
   'comments.fields.Comment.retryTenantId.label':
     'ID de organización del reintento',
   'comments.fields.Comment.status.label': 'Estado',

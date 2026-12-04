@@ -4,7 +4,11 @@
  * Lists past agent sessions with status, message count, and allowed tools.
  * Allows selecting an existing session or creating a new one.
  */
-import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
 import { pluralKey } from '../../localization.js';
@@ -134,7 +138,7 @@ const statusLabel: Record<string, string> = $derived({
               {statusLabel[session.status] ?? t(L['chat.session.unknown'])}
             </span>
             <span class="smrt-agent-session-panel__item-count" data-smrt-part="count">
-              {t(pluralKey('chat.agent_session_panel.messages', session.messageCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(session.messageCount) })}
+              {t(pluralKey('chat.agent_session_panel.messages', session.messageCount, i18n.locale), { count: formatLocalizedNumber(session.messageCount, { locale: i18n.locale, formatLocale }) })}
             </span>
           </div>
 
@@ -145,7 +149,7 @@ const statusLabel: Record<string, string> = $derived({
               {/each}
               {#if session.allowedTools.length > 3}
                 <span class="smrt-agent-session-panel__tool-chip smrt-agent-session-panel__tool-chip--more" data-smrt-part="badge">
-                  +{session.allowedTools.length - 3}
+                  +{formatLocalizedNumber(session.allowedTools.length - 3, { locale: i18n.locale, formatLocale })}
                 </span>
               {/if}
             </div>

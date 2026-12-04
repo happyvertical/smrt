@@ -7,7 +7,7 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
-import { pluralKey } from '../../localization.js';
+import { formatAttachmentSize, pluralKey } from '../../localization.js';
 import { L } from '../../strings.js';
 
 const i18n = useI18n();
@@ -102,12 +102,12 @@ function formatSize(bytes: number): string {
   return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }
 
-function getFileIcon(type: string): string {
-  if (type.startsWith('image/')) return 'img';
-  if (type.startsWith('video/')) return 'vid';
-  if (type.startsWith('audio/')) return 'aud';
-  if (type === 'application/pdf') return 'pdf';
-  return 'file';
+function getFileTypeKey(type: string): string {
+  if (type.startsWith('image/')) return L['chat.file_upload.type_image'];
+  if (type.startsWith('video/')) return L['chat.file_upload.type_video'];
+  if (type.startsWith('audio/')) return L['chat.file_upload.type_audio'];
+  if (type === 'application/pdf') return L['chat.file_upload.type_pdf'];
+  return L['chat.file_upload.type_other'];
 }
 </script>
 
@@ -118,10 +118,10 @@ function getFileIcon(type: string): string {
     <div class="smrt-file-upload__preview" data-smrt-part="panel" aria-label={t(M['chat.file_upload.preview'])}>
       {#each pendingFiles as file, i (file.name + i)}
         <div class="smrt-file-upload__file" data-smrt-part="row">
-          <span class="smrt-file-upload__file-icon" data-smrt-part="icon">{getFileIcon(file.type)}</span>
+          <span class="smrt-file-upload__file-icon" data-smrt-part="icon">{t(getFileTypeKey(file.type))}</span>
           <div class="smrt-file-upload__file-info" data-smrt-part="body">
             <span class="smrt-file-upload__file-name" data-smrt-part="label">{file.name}</span>
-            <span class="smrt-file-upload__file-size" data-smrt-part="meta">{formatSize(file.size)}</span>
+            <span class="smrt-file-upload__file-size" data-smrt-part="meta">{formatAttachmentSize(file.size, i18n.locale)}</span>
           </div>
           <Button
             variant="ghost"
@@ -247,7 +247,8 @@ function getFileIcon(type: string): string {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
+    min-width: 28px;
+    padding-inline: var(--smrt-spacing-1);
     height: 28px;
     flex-shrink: 0;
   }

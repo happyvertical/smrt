@@ -31,6 +31,7 @@ import {
 import {
   recipes as authoredRecipes,
   recipesById as authoredRecipesById,
+  getRecipe,
 } from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 
@@ -50,22 +51,26 @@ function apply(change: { add: string[]; remove: string[] }) {
   const after = new Set(recipeState.ids);
   const added = recipeState.ids.filter((id) => !before.has(id));
   const removed = [...before].filter((id) => !after.has(id));
-  const parts: PlannerDisplayMessage[] = [];
-  if (added.length)
-    parts.push({
-      key: M['planner.copy.added_value1_to_the_menu_3a9dd1'],
-      vars: {
-        value1: names(added),
-      },
-    });
-  if (removed.length)
-    parts.push({
-      key: M['planner.copy.removed_value1_from_the_menu_bdc79b'],
-      vars: {
-        value1: names(removed),
-      },
-    });
-  notice = { parts };
+  notice = {
+    present: (t) => {
+      const captions = (ids: string[]) =>
+        ids.map((id) => getRecipe(id, t)?.label ?? id).join(', ');
+      return [
+        added.length
+          ? t(M['planner.copy.added_value1_to_the_menu_3a9dd1'], {
+              value1: captions(added),
+            })
+          : '',
+        removed.length
+          ? t(M['planner.copy.removed_value1_from_the_menu_bdc79b'], {
+              value1: captions(removed),
+            })
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+  };
 }
 
 /** What a one-recipe card pulls in, in words; empty when nothing. */

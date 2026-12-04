@@ -140,70 +140,129 @@ const relations = $derived(
 );
 
 // Keep immutable transport identities so request-local presentation sidecars survive.
-let rows = $state.raw<readonly ScreenRecord[]>([]);
+let listSnapshot = $state.raw<{
+  source: RecipeScreensSource;
+  objectRef: string;
+  rows: readonly ScreenRecord[];
+}>();
+const rows = $derived(
+  listSnapshot?.source === source &&
+    listSnapshot.objectRef === definition.objectRef
+    ? listSnapshot.rows
+    : [],
+);
 let loading = $state(true);
 let loadFailed = $state(false);
 let saving = $state(false);
 let deleting = $state(false);
-let fetched = $state.raw<ScreenRecord | undefined>(undefined);
-let fetchSettled = $state(false);
+let listToken = 0;
 
 async function refresh(): Promise<void> {
+  const from = source;
+  const objectRef = definition.objectRef;
+  const token = ++listToken;
+  const isCurrent = () =>
+    token === listToken &&
+    source === from &&
+    definition.objectRef === objectRef;
   loading = true;
   loadFailed = false;
   try {
-    rows = await source.list();
+    const next = await from.list();
+    if (isCurrent()) listSnapshot = { source: from, objectRef, rows: next };
   } catch {
-    loadFailed = true;
+    if (isCurrent()) loadFailed = true;
   } finally {
-    loading = false;
+    if (isCurrent()) loading = false;
   }
 }
 
 $effect(() => {
-  // Reload whenever the source (or object) changes; mutations call refresh().
   void source;
   void definition.objectRef;
+  listSnapshot = undefined;
   untrack(() => void refresh());
+  return () => {
+    ++listToken;
+  };
 });
 
-// Resolve the record for view / edit: `source.get` when provided, else the
-// loaded list. A token drops answers for a record the user already left.
 let fetchToken = 0;
+let detail = $state.raw<{
+  source: RecipeScreensSource;
+  objectRef: string;
+  id: string;
+  row: ScreenRecord | undefined;
+}>();
+const scopedDetail = $derived(
+  detail?.source === source &&
+    detail.objectRef === definition.objectRef &&
+    detail.id === recordId
+    ? detail
+    : undefined,
+);
+
+function isCurrentRecord(
+  from: RecipeScreensSource,
+  objectRef: string,
+  id: string,
+  token: number,
+): boolean {
+  return (
+    token === fetchToken &&
+    source === from &&
+    definition.objectRef === objectRef &&
+    recordId === id &&
+    (view === 'view' || view === 'edit')
+  );
+}
+
+async function readRecord(
+  from: RecipeScreensSource,
+  objectRef: string,
+  id: string,
+  token: number,
+): Promise<void> {
+  let row: ScreenRecord | undefined;
+  try {
+    row = await from.get?.(id);
+  } finally {
+    if (isCurrentRecord(from, objectRef, id, token)) {
+      detail = { source: from, objectRef, id, row };
+    }
+  }
+}
+
 $effect(() => {
   const id = recordId;
   const wanted = view === 'view' || view === 'edit';
-  const get = source.get;
+  const from = source;
+  const objectRef = definition.objectRef;
   const token = ++fetchToken;
-  fetched = undefined;
-  fetchSettled = false;
-  if (!wanted || id === null || !get) return;
-  void get
-    .call(source, id)
-    .then((found) => {
-      if (token === fetchToken) fetched = found;
-    })
-    .catch(() => {
-      if (token === fetchToken) fetched = undefined;
-    })
-    .finally(() => {
-      if (token === fetchToken) fetchSettled = true;
+  detail = undefined;
+  if (wanted && id !== null && from.get) {
+    void readRecord(from, objectRef, id, token).catch(() => {
+      // A rejected authoritative read settles without a record.
     });
+  }
+  return () => {
+    ++fetchToken;
+  };
 });
 
 const current = $derived<ScreenRecord | undefined>(
   recordId === null
     ? undefined
-    : (fetched ??
-        (source.get && !fetchSettled
-          ? undefined
-          : rows.find((row) => String(row[idField]) === recordId))),
+    : source.get
+      ? scopedDetail?.row
+      : (scopedDetail?.row ??
+        rows.find((row) => String(row[idField]) === recordId)),
 );
 const resolving = $derived(
   (view === 'view' || view === 'edit') &&
     recordId !== null &&
     !current &&
-    (loading || (!!source.get && !fetchSettled)),
+    (source.get ? scopedDetail === undefined : loading),
 );
 
 function navigate(next: RecipeScreenView, id: string | null = null): void {
@@ -231,16 +290,22 @@ async function create(values: Record<string, unknown>): Promise<void> {
 }
 
 async function update(values: Record<string, unknown>): Promise<void> {
-  if (recordId === null) return;
+  const id = recordId;
+  if (id === null) return;
+  const from = source;
+  const objectRef = definition.objectRef;
+  const previousRead = fetchToken;
   saving = true;
   try {
-    const updated = await source.update?.(recordId, values);
-    // A same-id view does not retrigger the get effect. Refresh its snapshot
-    // explicitly so a successful inline edit is visible immediately.
-    fetched = source.get ? await source.get(recordId) : updated;
-    fetchSettled = true;
+    const updated = await from.update?.(id, values);
+    if (!isCurrentRecord(from, objectRef, id, previousRead)) return;
+    const token = ++fetchToken;
+    // A same-id edit must refresh its own snapshot without affecting a later view.
+    if (from.get) await readRecord(from, objectRef, id, token);
+    else detail = { source: from, objectRef, id, row: updated };
+    if (!isCurrentRecord(from, objectRef, id, token)) return;
     await refresh();
-    navigate('view', recordId);
+    if (isCurrentRecord(from, objectRef, id, token)) navigate('view', id);
   } finally {
     saving = false;
   }

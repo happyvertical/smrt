@@ -533,6 +533,102 @@
       }
     },
     {
+      "package": "chat",
+      "key": "chat.file_upload.type_image",
+      "en": "img",
+      "es": "img",
+      "classification": "locale-neutral",
+      "rationale": "The compact staged attachment badge uses the same IMG abbreviation in both languages for the image MIME category. Uppercase is the badge's existing visual treatment. The actual file MIME type and filename retain their own values.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/chat-neutral-proof.json",
+        "receiptSha256": "3e2ae1c05d68920e41b1c82a213c9271ae9da82cdd29598cda042346a7da9cde",
+        "sourceAnchors": [
+          {
+            "path": "packages/chat/src/svelte/strings.ts",
+            "line": 5,
+            "source": "  'chat.file_upload.type_image': 'img',",
+            "sourceSha256": "2a360408f79aa93140a88a0a489b093087d8961bf6c593b993af8ec2f299f408"
+          },
+          {
+            "path": "packages/chat/src/i18n/catalog.es.ts",
+            "line": 12,
+            "source": "      key: 'chat.file_upload.type_image',",
+            "sourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
+          },
+          {
+            "path": "packages/chat/src/i18n/catalog.es.ts",
+            "line": 14,
+            "source": "      template: 'img',",
+            "sourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "chat",
+      "key": "chat.file_upload.type_audio",
+      "en": "aud",
+      "es": "aud",
+      "classification": "locale-neutral",
+      "rationale": "The compact staged attachment badge uses the same AUD abbreviation in both languages for the audio MIME category. Uppercase is the badge's existing visual treatment. The actual file MIME type and filename retain their own values.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/chat-neutral-proof.json",
+        "receiptSha256": "3e2ae1c05d68920e41b1c82a213c9271ae9da82cdd29598cda042346a7da9cde",
+        "sourceAnchors": [
+          {
+            "path": "packages/chat/src/svelte/strings.ts",
+            "line": 4,
+            "source": "  'chat.file_upload.type_audio': 'aud',",
+            "sourceSha256": "2a360408f79aa93140a88a0a489b093087d8961bf6c593b993af8ec2f299f408"
+          },
+          {
+            "path": "packages/chat/src/i18n/catalog.es.ts",
+            "line": 7,
+            "source": "      key: 'chat.file_upload.type_audio',",
+            "sourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
+          },
+          {
+            "path": "packages/chat/src/i18n/catalog.es.ts",
+            "line": 9,
+            "source": "      template: 'aud',",
+            "sourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "chat",
+      "key": "chat.file_upload.type_pdf",
+      "en": "pdf",
+      "es": "pdf",
+      "classification": "locale-neutral",
+      "rationale": "The compact staged attachment badge uses the same PDF abbreviation in both languages for the application/pdf format. Uppercase is the badge's existing visual treatment. The actual file MIME type and filename retain their own values.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-nine-integration/chat-neutral-proof.json",
+        "receiptSha256": "3e2ae1c05d68920e41b1c82a213c9271ae9da82cdd29598cda042346a7da9cde",
+        "sourceAnchors": [
+          {
+            "path": "packages/chat/src/svelte/strings.ts",
+            "line": 7,
+            "source": "  'chat.file_upload.type_pdf': 'pdf',",
+            "sourceSha256": "2a360408f79aa93140a88a0a489b093087d8961bf6c593b993af8ec2f299f408"
+          },
+          {
+            "path": "packages/chat/src/i18n/catalog.es.ts",
+            "line": 22,
+            "source": "      key: 'chat.file_upload.type_pdf',",
+            "sourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
+          },
+          {
+            "path": "packages/chat/src/i18n/catalog.es.ts",
+            "line": 24,
+            "source": "      template: 'pdf',",
+            "sourceSha256": "ccdffdf7dc93fa6775dd4d3ccac2677d290e5c22e45c3a923433e8468d324c5a"
+          }
+        ]
+      }
+    },
+    {
       "package": "comments",
       "key": "comments.fields.Comment.status.values.visible.label",
       "en": "Visible",

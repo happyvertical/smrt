@@ -9,6 +9,7 @@ export const L = defineMessages({
   'comments.recordcomments.replying_to': 'Replying to {name}',
   'comments.recordcomments.cancel_reply': 'Cancel reply',
   'comments.recordcomments.add_a_comment': 'Add a comment',
+  'comments.recordcommentsplayground.current_user': 'You',
   'comments.recordcommentsplayground.sample_record_discussion_comments_stay_in_this_preview_and_do_not_send_noti':
     'Sample record discussion. Comments stay in this preview and do not send notifications.',
   'comments.moderationqueue.comment_moderation': 'Comment moderation',

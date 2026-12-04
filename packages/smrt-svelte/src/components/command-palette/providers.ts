@@ -417,7 +417,20 @@ async function mapPool<I, O>(
 function rowTitle(model: PaletteModel, row: PaletteRecordRow): string {
   const fields = [model.titleField, ...TITLE_FIELDS];
   for (const name of fields) {
-    if (!name) continue;
+    if (
+      !name ||
+      !model.entry.fields ||
+      !Object.hasOwn(model.entry.fields, name)
+    )
+      continue;
+    const field = model.entry.fields[name];
+    if (
+      !field ||
+      field.sensitive ||
+      field.transient ||
+      !Object.hasOwn(row, name)
+    )
+      continue;
     const value = row[name];
     if (typeof value === 'string' && value.trim()) return value.trim();
     if (typeof value === 'number') return String(value);

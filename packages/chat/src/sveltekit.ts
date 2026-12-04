@@ -4,7 +4,10 @@ import type {
   EngineExecution,
 } from '@happyvertical/smrt-inference';
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
-import { ownedAssistantContentKey } from './interface-messages.js';
+import {
+  ASSISTANT_INTERFACE_MESSAGE_METADATA,
+  ownedAssistantContentKey,
+} from './interface-messages.js';
 import type {
   AssistantModelSelection,
   AssistantRunTypeOptions,
@@ -2972,7 +2975,11 @@ export function mountAssistantRoutes(
         kind: 'assistant',
         messageType: 'text',
         content: 'The owner denied this tool call. It did not run.',
-        metadata: { approvalId: id, approvalStatus: 'denied' },
+        metadata: {
+          approvalId: id,
+          approvalStatus: 'denied',
+          [ASSISTANT_INTERFACE_MESSAGE_METADATA]: 'approval-denied',
+        },
       });
     } else if (
       decision.status === 'approved' &&

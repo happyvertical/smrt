@@ -58,8 +58,13 @@ test('listening mode shows completed replies without speech or hidden-history co
   expect(speechRequests).toBe(0);
 });
 
-for (const placement of ['bottom-left', 'bottom-right'] as const) {
-  test(`listening controls avoid the expanded ${placement} dock on desktop`, async ({ page }) => {
+for (const [direction, placement] of [
+  ['ltr', 'bottom-left'],
+  ['ltr', 'bottom-right'],
+  ['rtl', 'bottom-left'],
+  ['rtl', 'bottom-right'],
+] as const) {
+  test(`listening controls avoid the expanded ${placement} dock on desktop ${direction}`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     const offering = { id: 'happy', label: 'Happy', styleId: 'happy', source: 'ready-made' };
     await page.route('**/api/dev-helper', route => route.fulfill({ json: {
@@ -76,6 +81,7 @@ for (const placement of ['bottom-left', 'bottom-right'] as const) {
     });
     try {
       await page.goto('/', { waitUntil: 'networkidle' });
+      await page.evaluate(dir => { document.documentElement.dir = dir; }, direction);
       await page.getByRole('tab', { name: 'Character conversation' }).click();
       await page.getByRole('button', { name: 'Listening mode', exact: true }).click();
       await page.getByLabel('Type your message', { exact: true }).fill('Wait for a reply');
@@ -86,6 +92,17 @@ for (const placement of ['bottom-left', 'bottom-right'] as const) {
       await leave.click({ trial: true });
       const dock = await page.getByRole('region', { name: 'Character assistant', exact: true }).boundingBox();
       const voice = await page.getByLabel('Voice input', { exact: true }).boundingBox();
+      const character = page.locator('[data-smrt-component=CharacterConversation]');
+      const geometry = await character.evaluate(node => {
+        const root = getComputedStyle(node);
+        const stage = getComputedStyle(node.querySelector('.smrt-character-conversation__stage')!);
+        return { direction: root.direction, left: root.paddingLeft, right: root.paddingRight, stageLeft: stage.marginLeft, stageRight: stage.marginRight };
+      });
+      expect(geometry.direction).toBe(direction);
+      expect(geometry.left).toBe(placement === 'bottom-left' ? '480px' : '0px');
+      expect(geometry.right).toBe(placement === 'bottom-right' ? '480px' : '0px');
+      expect(placement === 'bottom-left' ? geometry.stageLeft : geometry.stageRight).toBe('0px');
+      expect(placement === 'bottom-left' ? Number.parseFloat(geometry.stageRight) : Number.parseFloat(geometry.stageLeft)).toBeGreaterThan(0);
       expect(dock).not.toBeNull();
       expect(voice).not.toBeNull();
       if (placement === 'bottom-left') expect(voice!.x).toBeGreaterThanOrEqual(dock!.x + dock!.width);

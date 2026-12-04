@@ -305,3 +305,34 @@ it('preserves literal canonical labels when resolved code policy only inherits a
     overridden.find((field) => field.name === 'sameEnglish')?.labelKey,
   ).toBe('fixture.note');
 });
+
+it('honors explicit hidden synthetic ID in the exported CSV and preserves omitted-policy defaults', async () => {
+  const fetchers = {
+    list: async () => ({
+      items: [{ id: 'private-row-id', name: 'Visible name' }],
+    }),
+  };
+  for (const [visibility, hasId] of [
+    ['hidden', false],
+    ['basic', true],
+    [undefined, true],
+  ] as const) {
+    const io = createCollectionImportExport({
+      definition,
+      fetchers,
+      fieldOptions: {
+        policy: { name: {}, ...(visibility ? { id: { visibility } } : {}) },
+      },
+    });
+    const rows = await io.loadRows();
+    const file = buildExportFile({ fields: io.fields, rows });
+    expect.soft(file.content.includes('private-row-id')).toBe(hasId);
+    expect
+      .soft(file.content.replace(/^\uFEFF/, '').startsWith('id,'))
+      .toBe(hasId);
+    expect(file.content).toContain('Visible name');
+    expect(
+      io.fields.some((field) => field.name === 'id' && field.importable),
+    ).toBe(false);
+  }
+});

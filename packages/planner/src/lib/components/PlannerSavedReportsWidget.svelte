@@ -37,7 +37,7 @@ const currency = $derived(cookbookStore.settings().currency);
   client={reports.client}
   reportHref={(id) => appHref(reportPath(id))}
   listHref={appHref(REPORT_LIST_PATH)}
-  sources={reports.sourceInfo()}
+  sources={reports.sourceInfo(i18n)}
   authorLabel={(id) => (id === PLANNER_REPORT_AUTHOR ? i18n.t(M["planner.copy.you_bb0347"]) : undefined)}
   {currency}
 />

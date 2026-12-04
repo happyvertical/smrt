@@ -15,12 +15,17 @@ import type {
   ControlInteractionRegistry,
   ControlSnapshot,
 } from '@happyvertical/smrt-ui/forms';
+import {
+  getRegisteredDefault,
+  type I18nStore,
+} from '@happyvertical/smrt-ui/i18n';
 import { WEBMCP_TOOL_EFFECT } from '@happyvertical/smrt-web/webmcp-page-tools';
 import {
   markWebMcpProposalTool,
   reserveWebMcpToolNames,
   type WebMcpToolNameReservation,
 } from '@happyvertical/smrt-web/webmcp-tool-names';
+import { M } from '../i18n/strings.webmcp-ui.js';
 import type { WebMcpToolSpec } from './webmcp.svelte.js';
 
 const CONTROL_ACTIONS = new Set<ControlCommandAction>([
@@ -401,6 +406,7 @@ function tools(
   prefix: string,
   controlRegistry: ControlInteractionRegistry,
   dataSurfaceRegistry: DataSurfaceRegistry,
+  t: I18nStore['t'],
 ): WebMcpToolSpec[] {
   const identitySchema = {
     type: 'object',
@@ -426,7 +432,7 @@ function tools(
   return [
     readTool(
       `${prefix}list_form_controls`,
-      'List the controls currently mounted in SMRT forms.',
+      t(M['ui.webmcp_ui.list_form_controls']),
       {
         type: 'object',
         additionalProperties: false,
@@ -444,7 +450,7 @@ function tools(
     ),
     readTool(
       `${prefix}inspect_form_control`,
-      'Inspect one currently mounted SMRT form control.',
+      t(M['ui.webmcp_ui.inspect_form_control']),
       {
         type: 'object',
         required: ['identity'],
@@ -462,8 +468,7 @@ function tools(
     ),
     {
       name: `${prefix}execute_form_control`,
-      description:
-        'Execute an allowed command on a mounted SMRT form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
+      description: t(M['ui.webmcp_ui.execute_form_control']),
       inputSchema: {
         type: 'object',
         required: ['action', 'identity'],
@@ -518,7 +523,7 @@ function tools(
     },
     readTool(
       `${prefix}list_data_surfaces`,
-      'List the data surfaces currently mounted in this SMRT Provider.',
+      t(M['ui.webmcp_ui.list_data_surfaces']),
       { type: 'object', additionalProperties: false, properties: {} },
       (args) =>
         executeSafely(() => {
@@ -529,7 +534,7 @@ function tools(
     ),
     readTool(
       `${prefix}inspect_data_surface`,
-      'Inspect one currently mounted SMRT data surface.',
+      t(M['ui.webmcp_ui.inspect_data_surface']),
       {
         type: 'object',
         required: ['identity'],
@@ -549,8 +554,7 @@ function tools(
     ),
     {
       name: `${prefix}execute_data_surface_control`,
-      description:
-        'Execute a bounded visible-state command on a mounted SMRT data surface.',
+      description: t(M['ui.webmcp_ui.execute_data_surface_control']),
       inputSchema: {
         type: 'object',
         required: [
@@ -605,6 +609,17 @@ function tools(
 export function registerWebMcpUiTools(
   options: RegisterWebMcpUiToolsOptions,
 ): () => void {
+  return registerWebMcpUiToolsWithPresentation(
+    options,
+    (key) => getRegisteredDefault(key) ?? key,
+  );
+}
+
+/** Resolve the fixed descriptions for the Provider's original registration. */
+export function registerWebMcpUiToolsWithPresentation(
+  options: RegisterWebMcpUiToolsOptions,
+  t: I18nStore['t'],
+): () => void {
   const prefix = options.prefix ?? DEFAULT_PREFIX;
   if (!PREFIX_PATTERN.test(prefix)) {
     throw new TypeError('Invalid WebMCP UI tool prefix');
@@ -636,6 +651,7 @@ export function registerWebMcpUiTools(
     prefix,
     options.controlRegistry,
     options.dataSurfaceRegistry,
+    t,
   );
   // The six fixed names go through the document-global tool-name lock (#2613)
   // so a generated model tool, a declared view intent, or a bespoke

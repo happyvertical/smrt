@@ -1,5 +1,10 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  failureFeedback,
+  type OwnedFeedback,
+  ownedFeedbackText,
+} from '../svelte/feedback.js';
 import { L } from '../svelte/strings.js';
 
 const i18n = useI18n();
@@ -221,7 +226,9 @@ let messagesByRoom = $state<Record<string, ChatMessageData[]>>({
 let pendingRoomId = $state<string | null>(null);
 let statusText = $state<string>(L['chat.page.local_endpoint_ready']);
 let backendMode = $state<DevChatMode>('local');
-let backendDetail = $state<string>(L['chat.page.no_ai_response_yet']);
+let backendDetail = $state<OwnedFeedback>({
+  key: L['chat.page.no_ai_response_yet'],
+});
 let inferencePreference = $state<InferencePreference>('auto');
 let warning = $state<string | null>(null);
 let workbenchMode = $state<WorkbenchMode>('text');
@@ -255,7 +262,7 @@ let voiceConnected = $state(false);
 let voiceStatus = $state<string>(L['chat.page.voice_gateway_not_loaded']);
 let voiceTurnState = $state<string>(L['chat.page.idle']);
 let voiceTranscript = $state<string | null>(null);
-let voiceWarning = $state<string | null>(null);
+let voiceWarning = $state<OwnedFeedback | null>(null);
 
 let voiceSocket: WebSocket | null = null;
 let voiceStream: MediaStream | null = null;
@@ -371,11 +378,18 @@ function describeActiveBackend() {
   try {
     const { backend, reason, requested, skipped } = inference.resolve();
     backendMode = backend.kind === 'local' ? 'local' : 'ai';
-    const fallbackNote =
-      reason === 'fallback'
-        ? ` (pinned "${requested}" unavailable; skipped: ${skipped.join(', ')})`
-        : '';
-    backendDetail = `${backend.id} / ${backend.status}${fallbackNote}`;
+    backendDetail =
+      reason === 'fallback' && requested !== undefined
+        ? {
+            key: L['chat.workbench.pinned_backend_fallback'],
+            variables: {
+              backend: backend.id,
+              status: backend.status,
+              requested,
+              skipped: skipped.join(', '),
+            },
+          }
+        : `${backend.id} / ${backend.status}`;
   } catch (error) {
     backendMode = 'local';
     backendDetail =
@@ -569,7 +583,7 @@ function sendMessage(content: string) {
   }
 
   statusText = L['chat.page.message_appended'];
-  backendDetail = L['chat.page.no_assistant_in_this_room'];
+  backendDetail = { key: L['chat.page.no_assistant_in_this_room'] };
 }
 
 function handleComposerSend(content: string) {
@@ -633,10 +647,10 @@ async function loadVoiceConfig() {
   } catch (error) {
     voiceConfigLoaded = true;
     voiceStatus = L['chat.page.voice_config_failed'];
-    voiceWarning =
-      error instanceof Error
-        ? error.message
-        : t(L['chat.page.voice_config_request_failed']);
+    voiceWarning = failureFeedback(
+      error,
+      L['chat.page.voice_config_request_failed'],
+    );
   }
 }
 
@@ -744,17 +758,17 @@ async function playVoiceAudio(data: ArrayBuffer | Blob) {
   activeVoiceAudioUrl = url;
   audio.onended = stopActiveVoiceAudio;
   audio.onerror = () => {
-    voiceWarning = t(L['chat.page.voice_audio_playback_failed']);
+    voiceWarning = { key: L['chat.page.voice_audio_playback_failed'] };
     stopActiveVoiceAudio();
   };
 
   try {
     await audio.play();
   } catch (error) {
-    voiceWarning =
-      error instanceof Error
-        ? error.message
-        : t(L['chat.page.voice_audio_playback_failed']);
+    voiceWarning = failureFeedback(
+      error,
+      L['chat.page.voice_audio_playback_failed'],
+    );
   }
 }
 
@@ -793,9 +807,10 @@ function handleVoiceControlFrame(frame: VoiceControlFrame) {
         appendAssistantMessage(currentRoomId, frame.text);
       }
       backendMode = 'ai';
-      backendDetail = t(L['chat.workbench.voice_gateway'], {
-        target: voiceTarget,
-      });
+      backendDetail = {
+        key: L['chat.workbench.voice_gateway'],
+        variables: { target: voiceTarget },
+      };
       statusText = L['chat.page.voice_response_received'];
       voiceStatus = L['chat.page.response_received'];
       voiceTurnState = L['chat.page.synthesizing_audio'];
@@ -821,7 +836,7 @@ function handleVoiceControlFrame(frame: VoiceControlFrame) {
       voiceTurnState = L['chat.page.listening'];
       break;
     case 'error':
-      voiceWarning = frame.error ?? t(L['chat.page.voice_gateway_error']);
+      voiceWarning = frame.error ?? { key: L['chat.page.voice_gateway_error'] };
       voiceStatus = L['chat.page.voice_error'];
       voiceTurnState = L['chat.page.error'];
       break;
@@ -837,7 +852,7 @@ function handleVoiceSocketMessage(
     try {
       handleVoiceControlFrame(JSON.parse(event.data) as VoiceControlFrame);
     } catch {
-      voiceWarning = t(L['chat.page.voice_gateway_sent_invalid_json']);
+      voiceWarning = { key: L['chat.page.voice_gateway_sent_invalid_json'] };
     }
     return;
   }
@@ -870,20 +885,19 @@ async function startVoiceConversation() {
 
   const config = voiceConfig;
   if (!config?.configured) {
-    voiceWarning = t(L['chat.page.voice_gateway_is_not_configured']);
+    voiceWarning = { key: L['chat.page.voice_gateway_is_not_configured'] };
     voiceStatus = L['chat.page.voice_gateway_not_configured'];
     return;
   }
   if (config.tokenConfigured && !config.tokenExposed) {
-    voiceWarning =
-      'Voice gateway token is not exposed to the local browser dev route.';
+    voiceWarning = { key: L['chat.workbench.voice_token_server_only'] };
     voiceStatus = L['chat.page.voice_token_unavailable'];
     return;
   }
   if (!navigator.mediaDevices?.getUserMedia) {
-    voiceWarning = t(
-      L['chat.page.this_browser_does_not_support_microphone_capture'],
-    );
+    voiceWarning = {
+      key: L['chat.page.this_browser_does_not_support_microphone_capture'],
+    };
     voiceStatus = L['chat.page.microphone_unavailable'];
     return;
   }
@@ -929,7 +943,7 @@ async function startVoiceConversation() {
       cleanupVoiceCapture();
     };
     socket.onerror = () => {
-      voiceWarning = t(L['chat.page.voice_socket_connection_failed']);
+      voiceWarning = { key: L['chat.page.voice_socket_connection_failed'] };
       voiceStatus = L['chat.page.voice_socket_failed'];
     };
     socket.onopen = () => {
@@ -952,10 +966,10 @@ async function startVoiceConversation() {
     voiceSocket = null;
     voiceConnected = false;
     voiceStatus = L['chat.page.voice_start_failed'];
-    voiceWarning =
-      error instanceof Error
-        ? error.message
-        : t(L['chat.page.voice_conversation_failed']);
+    voiceWarning = failureFeedback(
+      error,
+      L['chat.page.voice_conversation_failed'],
+    );
   }
 }
 
@@ -976,9 +990,9 @@ async function stopVoiceConversation() {
 
 function sendVoiceTextTurn(content: string) {
   if (!voiceSocket || voiceSocket.readyState !== WebSocket.OPEN) {
-    voiceWarning = t(
-      L['chat.page.start_voice_conversation_before_sending_a_voice_turn'],
-    );
+    voiceWarning = {
+      key: L['chat.page.start_voice_conversation_before_sending_a_voice_turn'],
+    };
     voiceStatus = L['chat.page.voice_is_not_connected'];
     return;
   }
@@ -1125,7 +1139,7 @@ onMount(() => {
           <MessageInput
             onsend={handleComposerSend}
             disabled={Boolean(pendingRoomId) || (workbenchMode === 'voice' && !voiceConnected)}
-            placeholder={workbenchMode === 'voice' ? 'Send a typed voice turn' : currentRoom.roomType === 'agent' ? 'Message the dev assistant' : 'Message this room'}
+            placeholder={t(L[workbenchMode === 'voice' ? 'chat.workbench.voice_message_placeholder' : currentRoom.roomType === 'agent' ? 'chat.workbench.agent_message_placeholder' : 'chat.workbench.room_message_placeholder'])}
           />
         </ChatLayout>
       </section>
@@ -1141,7 +1155,7 @@ onMount(() => {
         </div>
         <div class="smrt-chat-page__status-row" data-smrt-part="row">
           <span class="smrt-chat-page__status-label" data-smrt-part="label">{t(L['chat.page.backend'])}</span>
-          <strong>{t(backendDetail)}</strong>
+          <strong>{ownedFeedbackText(backendDetail, t)}</strong>
         </div>
         <div class="smrt-chat-page__status-row" data-smrt-part="row">
           <span class="smrt-chat-page__status-label" data-smrt-part="label">{t(L['chat.page.status'])}</span>
@@ -1230,7 +1244,7 @@ onMount(() => {
             </div>
 
             {#if voiceWarning}
-              <p class="smrt-chat-page__warning" data-smrt-part="description">{t(voiceWarning)}</p>
+              <p class="smrt-chat-page__warning" data-smrt-part="description">{ownedFeedbackText(voiceWarning, t)}</p>
             {/if}
           </section>
         {/if}

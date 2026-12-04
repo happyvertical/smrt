@@ -1,4 +1,5 @@
 <script lang="ts">
+import { presentModelLabel } from '../i18n/models.js';
 import { localizePlannerRecipe } from '../i18n/recipes.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -62,7 +63,9 @@ const createForm = $derived(
     : undefined,
 );
 const targetName = $derived(
-  target?.name.toLowerCase() ?? i18n.t(M['planner.copy.record_70ce87']),
+  target
+    ? presentModelLabel(target, i18n)
+    : i18n.t(M['planner.copy.record_70ce87']),
 );
 
 // svelte-ignore state_referenced_locally

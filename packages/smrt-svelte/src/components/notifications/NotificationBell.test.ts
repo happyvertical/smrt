@@ -216,3 +216,21 @@ describe('NotificationBell light dismiss (#4566)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+it('keeps an empty provider ID in the single-item operation', async () => {
+  const source = provider();
+  source.list.mockResolvedValue([
+    { id: '', title: 'Empty ID', occurredAt: '2026-01-01' },
+  ]);
+  render(NotificationBell, { provider: source, open: true });
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Mark read' }),
+  );
+  expect.soft(source.markRead).toHaveBeenCalledExactlyOnceWith('');
+  expect.soft(source.markAllRead).not.toHaveBeenCalled();
+  source.markAllRead.mockClear();
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Mark all read' }),
+  );
+  expect(source.markAllRead).toHaveBeenCalledOnce();
+});

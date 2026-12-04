@@ -9,14 +9,20 @@ import RecordComments, {
   type RecordCommentView,
 } from './RecordComments.svelte';
 
-let comments = $state<RecordCommentView[]>(
-  recordCommentsDemo.map((comment) => ({ ...comment })),
+const seededComments = recordCommentsDemo.map((comment) => ({ ...comment }));
+let postedComments = $state<Pick<RecordCommentView, 'id' | 'body'>[]>([]);
+const authorLabel = $derived(
+  t(L['comments.recordcommentsplayground.current_user']),
 );
+const comments = $derived([
+  ...seededComments,
+  ...postedComments.map((comment) => ({ ...comment, authorLabel })),
+]);
 let nextId = 3;
 function addComment(body: string) {
-  comments = [
-    ...comments,
-    { id: `demo-comment-${nextId++}`, authorLabel: 'You', body },
+  postedComments = [
+    ...postedComments,
+    { id: `demo-comment-${nextId++}`, body },
   ];
 }
 </script>

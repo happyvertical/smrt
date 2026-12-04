@@ -108,6 +108,45 @@ it('preserves explicit registry labels, nullable clears, unknown hints and seria
   expect(presentReportCaption(literalField, t, has)).toBe('Geographic region');
   expect(presentReportCaption(hintedField, t, has)).toBe('Región geográfica');
   expect(presentReportCaption({ label: '', labelKey: null }, t, has)).toBe('');
+  const keyLike = registryReportCaption(
+    objectRef,
+    'region',
+    { label: 'Geographic region', _meta: { labelKey: 'fixture.same' } },
+    'Region',
+  );
+  expect(keyLike).toEqual({
+    label: 'Geographic region',
+    labelKey: 'fixture.same',
+  });
+  expect(
+    presentReportCaption(
+      keyLike,
+      (key) => key,
+      (key) => key === 'fixture.same',
+    ),
+  ).toBe('fixture.same');
+  expect(
+    presentReportCaption(
+      keyLike,
+      (key) => key,
+      () => false,
+    ),
+  ).toBe('Geographic region');
+  expect(
+    presentReportCaption(
+      keyLike,
+      () => '',
+      () => true,
+    ),
+  ).toBe('');
+  expect(
+    registryReportCaption(
+      objectRef,
+      'region',
+      { label: '', labelKey: null, _meta: { labelKey: 'fixture.region' } },
+      'Region',
+    ),
+  ).toEqual({ label: '', labelKey: null });
 });
 
 it.each([
@@ -139,8 +178,14 @@ it.each([
     labelKey: null,
   },
   {
-    name: 'literal equal to default English',
+    name: 'explicit key and authored fallback',
     registry: { label: 'Region', labelKey: 'fixture.region' },
+    label: 'Region',
+    labelKey: 'fixture.region',
+  },
+  {
+    name: 'literal equal to default English',
+    registry: { label: 'Region' },
     label: 'Region',
     labelKey: undefined,
   },

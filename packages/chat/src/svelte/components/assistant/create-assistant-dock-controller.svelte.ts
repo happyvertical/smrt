@@ -59,6 +59,7 @@ import {
   type AssistantChoiceSourceRegistry,
   AssistantChoices,
 } from './assistant-choices.svelte.js';
+import { stockHttpFailureStatus } from './assistant-http-client.js';
 import {
   type AssistantQuestion,
   type AssistantQuestionAnswer,
@@ -105,6 +106,8 @@ export interface AssistantPendingSend {
   error?: string;
   /** Presentation provenance for a streamed send failure. */
   streamError?: AssistantTurnStreamError;
+  /** Status only for the browser transport’s own HTTP fallback. */
+  stockHttpStatus?: number;
   sentAt: number;
   attachments?: AssistantAttachmentRef[];
 }
@@ -1535,12 +1538,14 @@ export function createAssistantDockController(
       // load-bearing for the caller's control flow). Cycle-4 final finding 1:
       // same epoch re-check.
       if (!disposed && epoch === contextEpoch) {
+        const stockHttpStatus = stockHttpFailureStatus(error);
         pendingSends = pendingSends.map((p) =>
           p.clientRequestId === clientRequestId
             ? {
                 ...p,
                 status: 'failed' as const,
                 error: error instanceof Error ? error.message : String(error),
+                ...(stockHttpStatus !== undefined ? { stockHttpStatus } : {}),
                 ...(error instanceof AssistantTurnStreamError
                   ? { streamError: error }
                   : {}),

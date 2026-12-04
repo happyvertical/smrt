@@ -158,6 +158,11 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Escribe un comentario antes de publicarlo.',
     },
     {
+      key: 'comments.recordcommentsplayground.current_user',
+      locale: 'es',
+      template: 'Tú',
+    },
+    {
       key: 'comments.recordcommentsplayground.sample_record_discussion_comments_stay_in_this_preview_and_do_not_send_noti',
       locale: 'es',
       template:

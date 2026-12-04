@@ -32056,6 +32056,13 @@
       "owner": "shared"
     },
     {
+      "path": "packages/smrt-svelte/src/i18n/strings.webmcp-ui.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/smrt-svelte/src/i18n/catalog.es.ts",
       "owner": "shared",
       "sourceTags": [

@@ -1200,25 +1200,48 @@ async function extractFields(text: string): Promise<Record<string, unknown>> {
   return result;
 }
 
-// Apply extracted values to fields with cleanup
-async function applyExtractedValues(values: Record<string, unknown>) {
+function currentDictationField(name: string, generation: symbol | undefined) {
+  if (
+    !formElement ||
+    !generation ||
+    fieldGenerations.get(name) !== generation
+  ) {
+    return undefined;
+  }
+
+  const field = fields.get(name);
+  if (!field || field.writable === false) return undefined;
+
+  const { disabled, readonly } = fieldRuntimeState(field);
+  return disabled || readonly ? undefined : field;
+}
+
+async function applyExtractedValues(
+  values: Record<string, unknown>,
+  targetGenerations: ReadonlyMap<string, symbol>,
+) {
   for (const [name, value] of Object.entries(values)) {
-    const field = fields.get(name);
-    if (field && value !== undefined && value !== null) {
-      const cleanedValue = cleanValue(value, field.type);
-      try {
-        const preparedValue = field.prepareExtractedValue
-          ? await field.prepareExtractedValue(cleanedValue)
-          : (field.prepareValue?.(cleanedValue) ?? cleanedValue);
+    if (value === undefined || value === null) continue;
+
+    const generation = targetGenerations.get(name);
+    const field = currentDictationField(name, generation);
+    if (!field) continue;
+
+    const cleanedValue = cleanValue(value, field.type);
+    try {
+      const preparedValue = field.prepareExtractedValue
+        ? await field.prepareExtractedValue(cleanedValue)
+        : (field.prepareValue?.(cleanedValue) ?? cleanedValue);
+      if (currentDictationField(name, generation) === field) {
         field.setValue(preparedValue);
-      } catch (error) {
-        // One uncanonicalizable transcript fragment must not abort later
-        // extracted fields or expose an internal preparation error to the UI.
-        logger.warn('Form: skipped invalid extracted field value', {
-          field: name,
-          error,
-        });
       }
+    } catch (error) {
+      // One uncanonicalizable transcript fragment must not abort later
+      // extracted fields or expose an internal preparation error to the UI.
+      logger.warn('Form: skipped invalid extracted field value', {
+        field: name,
+        error,
+      });
     }
   }
 }
@@ -1467,6 +1490,9 @@ async function stopFormListening() {
   // Stop audio level monitoring
   stopAudioLevelMonitoring();
 
+  // Bind this stop gesture to the registrations present before transcription.
+  const targetGenerations = new Map(fieldGenerations);
+
   // IMPORTANT: Keep isFormListening = true until after stt.stop() completes
   // This allows the $effect to capture any final results
   await stt.stop();
@@ -1489,7 +1515,7 @@ async function stopFormListening() {
 
     try {
       const values = await extractFields(textToExtract);
-      await applyExtractedValues(values);
+      await applyExtractedValues(values, targetGenerations);
     } catch (err) {
       extractError =
         err instanceof Error

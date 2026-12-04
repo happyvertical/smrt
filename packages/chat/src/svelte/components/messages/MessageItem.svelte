@@ -1,5 +1,4 @@
 <script lang="ts">
-import { feedbackText } from '../../feedback.js';
 import { L } from '../../strings.js';
 
 /**
@@ -86,6 +85,12 @@ const toolStatusMessages: Record<string, string> = {
   success: 'chat.message_tool_status.completed',
   error: 'chat.message_tool_status.failed',
 };
+const toolStatus = $derived.by(() => {
+  const status = message.toolCallData?.status;
+  return status && Object.hasOwn(toolStatusMessages, status)
+    ? status
+    : 'unknown';
+});
 const hasActions = $derived(
   Boolean(onreact || onreply || (isOwn && (onedit || ondelete))),
 );
@@ -185,8 +190,8 @@ function handleEscape(event: KeyboardEvent) {
           <span class="smrt-message-item__tool-name" data-smrt-part="title">
             {message.toolCallData.toolName}
           </span>
-          <span class="smrt-message-item__status smrt-message-item__{t(toolStatusMessages[message.toolCallData.status] ?? L['chat.tool_call.unknown_status'])}" data-smrt-part="status">
-            {t(toolStatusMessages[message.toolCallData.status] ?? L['chat.tool_call.unknown_status'])}
+          <span class="smrt-message-item__status smrt-message-item__{toolStatus}" data-smrt-part="status">
+            {t(toolStatusMessages[toolStatus] ?? L['chat.tool_call.unknown_status'])}
           </span>
           {#if message.toolCallData.duration}
             <span class="smrt-message-item__duration" data-smrt-part="meta">
@@ -194,7 +199,7 @@ function handleEscape(event: KeyboardEvent) {
             </span>
           {/if}
           {#if message.toolCallData.error}
-            <span class="smrt-message-item__error" data-smrt-part="error">{feedbackText(message.toolCallData.error, t)}</span>
+            <span class="smrt-message-item__error" data-smrt-part="error">{message.toolCallData.error}</span>
           {/if}
         </div>
       {/if}

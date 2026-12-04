@@ -521,3 +521,44 @@ describe('HelperControlPanel', () => {
     expect(photoDestroy).toHaveBeenCalledOnce();
   });
 });
+
+it('keeps a host save failure equal to a known success key literal in the real alert', async () => {
+  const failure = 'chat.helper.saved';
+  const initial = snapshot();
+  const client: HelperClient = {
+    load: async () => initial,
+    save: vi.fn().mockRejectedValue(new Error(failure)),
+    reset: async () => initial,
+  };
+  const localized = (locale: string) => ({
+    locale,
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((row) => row.locale === locale)
+        .map((row) => [row.key, row.template]),
+    ),
+  });
+  let store!: I18nStore;
+  render(Fixture, {
+    props: {
+      view: HelperControlPanel,
+      viewProps: {
+        client,
+        registry: createHelperStyleRegistry(styles),
+        snapshot: initial,
+      },
+      snapshot: localized('en'),
+      onstore: (next) => {
+        store = next;
+      },
+    },
+  });
+  await userEvent.type(screen.getByLabelText('Display name'), ' local');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(failure);
+  store.snapshot = localized('es');
+  await tick();
+  expect(alert).toHaveTextContent(failure);
+  expect(client.save).toHaveBeenCalledOnce();
+});

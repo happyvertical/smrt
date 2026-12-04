@@ -21,7 +21,7 @@ import { createAppState } from './state/app-state.svelte.js';
 import { setAppStateContext } from './state/context.js';
 import { setWebMcpBespokeContext } from './web/webmcp-bespoke-context.js';
 import type { WebMcpProviderConfig } from './web/webmcp-provider.js';
-import { registerWebMcpUiTools } from './web/webmcp-ui.js';
+import { registerWebMcpUiToolsWithPresentation } from './web/webmcp-ui.js';
 import { setWebMcpUiContext } from './web/webmcp-ui-context.js';
 
 interface Props {
@@ -190,11 +190,14 @@ $effect(() => {
 $effect(() => {
   if (typeof window === 'undefined' || !webmcp || !webMcpUiConfig) return;
   try {
-    return registerWebMcpUiTools({
-      controlRegistry: resolvedControlRegistry,
-      dataSurfaceRegistry: resolvedDataSurfaceRegistry,
-      ...(webMcpUiConfig.prefix ? { prefix: webMcpUiConfig.prefix } : {}),
-    });
+    return registerWebMcpUiToolsWithPresentation(
+      {
+        controlRegistry: resolvedControlRegistry,
+        dataSurfaceRegistry: resolvedDataSurfaceRegistry,
+        ...(webMcpUiConfig.prefix ? { prefix: webMcpUiConfig.prefix } : {}),
+      },
+      (key, vars) => untrack(() => i18nStore.t(key, vars)),
+    );
   } catch (error) {
     logger.warn('Provider: WebMCP UI tool registration rejected', { error });
   }

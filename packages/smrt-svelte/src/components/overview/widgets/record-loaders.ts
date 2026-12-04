@@ -98,8 +98,18 @@ function toTab(
   href: string | undefined,
 ): RelatedWidgetTab {
   const record = isRecord(data) ? data : {};
-  const rows = readRecordRows(record);
-  const keys = (relation.columns ?? []).map((c) => c.key);
+  const keys = relation.columns?.map((column) => column.key);
+  const selected = keys === undefined ? undefined : new Set(keys);
+  const rows = readRecordRows(record).map((row) =>
+    selected && row.cells
+      ? {
+          ...row,
+          cells: Object.fromEntries(
+            Object.entries(row.cells).filter(([key]) => selected.has(key)),
+          ),
+        }
+      : row,
+  );
   const declared = [
     ...(Array.isArray(record.columns) ? record.columns : []),
     ...(relation.columns ?? []),
@@ -107,7 +117,11 @@ function toTab(
   const summaries: Record<string, number> = {};
   if (isRecord(record.summaries)) {
     for (const [key, value] of Object.entries(record.summaries)) {
-      if (typeof value === 'number' && Number.isFinite(value))
+      if (
+        (!selected || selected.has(key)) &&
+        typeof value === 'number' &&
+        Number.isFinite(value)
+      )
         summaries[key] = value;
     }
   }
@@ -121,7 +135,8 @@ function toTab(
     label: relation.label,
     rows,
     total,
-    columns: resolveRecordColumns(keys, declared),
+    columns:
+      keys?.length === 0 ? [] : resolveRecordColumns(keys ?? [], declared),
     ...((href ?? dataHref) ? { href: href ?? dataHref } : {}),
     ...(typeof record.currency === 'string'
       ? { currency: record.currency }

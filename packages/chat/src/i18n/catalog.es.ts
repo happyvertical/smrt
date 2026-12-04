@@ -4,6 +4,74 @@ export const spanishCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-chat',
   messages: [
     {
+      key: 'chat.file_upload.type_audio',
+      locale: 'es',
+      template: 'aud',
+    },
+    {
+      key: 'chat.file_upload.type_image',
+      locale: 'es',
+      template: 'img',
+    },
+    {
+      key: 'chat.file_upload.type_other',
+      locale: 'es',
+      template: 'archivo',
+    },
+    {
+      key: 'chat.file_upload.type_pdf',
+      locale: 'es',
+      template: 'pdf',
+    },
+    {
+      key: 'chat.file_upload.type_video',
+      locale: 'es',
+      template: 'víd',
+    },
+    {
+      key: 'chat.preview.caption_guest_attribution',
+      locale: 'es',
+      template: 'El invitado dijo',
+    },
+    {
+      key: 'chat.preview.listening_assistant_launcher',
+      locale: 'es',
+      template: 'Abrir el asistente de escucha',
+    },
+    {
+      key: 'chat.preview.order_instruction',
+      locale: 'es',
+      template:
+        'Escribe {command} y confirma la acción propuesta para ver cómo se actualiza la tabla de pedidos.',
+    },
+    {
+      key: 'chat.workbench.agent_message_placeholder',
+      locale: 'es',
+      template: 'Escribe al asistente de desarrollo',
+    },
+    {
+      key: 'chat.workbench.pinned_backend_fallback',
+      locale: 'es',
+      template:
+        '{backend} / {status} (el backend fijado «{requested}» no está disponible; se omitieron: {skipped})',
+    },
+    {
+      key: 'chat.workbench.room_message_placeholder',
+      locale: 'es',
+      template: 'Escribe en esta sala',
+    },
+    {
+      key: 'chat.workbench.voice_message_placeholder',
+      locale: 'es',
+      template: 'Envía un mensaje escrito a la conversación de voz',
+    },
+    {
+      key: 'chat.workbench.voice_token_server_only',
+      locale: 'es',
+      template:
+        'El token de la pasarela de voz no está disponible en esta ruta local de desarrollo del navegador.',
+    },
+    {
       key: 'chat.agent_chat.conversation',
       locale: 'es',
       template: 'Conversación con el agente',

@@ -36,6 +36,27 @@ function renderRole(roles: readonly FieldRole[]): FieldRole | undefined {
   return undefined;
 }
 
+function eligibleColumns(
+  definition: ScreenCollectionDefinition,
+  roles: ScreenFieldRoles,
+  options: { exclude?: readonly string[]; policy?: ScreenPolicy | null },
+): string[] {
+  const excluded = new Set(options.exclude ?? []);
+  const policy =
+    options.policy?.objectRef === definition.objectRef
+      ? options.policy
+      : undefined;
+  return Object.keys(roles).filter((name) => {
+    if (excluded.has(name) || !Object.hasOwn(definition.fields, name))
+      return false;
+    if (!policy) return true;
+    return (
+      Object.hasOwn(policy.fields, name) &&
+      policy.fields[name]?.visibility !== 'hidden'
+    );
+  });
+}
+
 /**
  * Columns a related-records table shows for a child model, chosen by role:
  * identifier (else the title), status, the lead date, a party other than the
@@ -51,11 +72,8 @@ export function relatedColumns(
     policy?: ScreenPolicy | null;
   } & Pick<DeriveScreenFieldsOptions, 'translate' | 'hasMessage'> = {},
 ): RecordListColumn[] {
-  const exclude = new Set(options.exclude ?? []);
   const max = options.max ?? 4;
-  const names = Object.keys(roles).filter(
-    (name) => !exclude.has(name) && name in definition.fields,
-  );
+  const names = eligibleColumns(definition, roles, options);
   const pick = (role: FieldRole): string | undefined =>
     names.find((name) => roles[name]?.includes(role));
   const chosen: string[] = [];
@@ -111,10 +129,7 @@ export function lineItemColumns(
     'translate' | 'hasMessage'
   > = {},
 ): RecordListColumn[] {
-  const exclude = new Set(options.exclude ?? []);
-  const names = Object.keys(roles).filter(
-    (name) => !exclude.has(name) && name in definition.fields,
-  );
+  const names = eligibleColumns(definition, roles, options);
   const textNames = names.filter((n) => definition.fields[n]?.type === 'text');
   const item =
     textNames.find((n) => /^(?:description|title|name|label)$/.test(n)) ??
@@ -173,7 +188,10 @@ function humanizeColumnLabel(
   >,
 ): string {
   const field = definition.fields[name];
-  const policy = options.policy?.fields[name];
+  const policy =
+    options.policy?.objectRef === definition.objectRef
+      ? options.policy.fields[name]
+      : undefined;
   const key = policy
     ? Object.hasOwn(policy, 'labelKey')
       ? policy.labelKey

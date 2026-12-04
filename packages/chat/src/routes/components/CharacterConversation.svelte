@@ -580,10 +580,12 @@ onMount(() => {
     margin: 0 auto;
   }
   .smrt-character-conversation__stage.smrt-character-conversation__bottom-left {
-    margin-inline: 0 auto;
+    margin-left: 0;
+    margin-right: auto;
   }
   .smrt-character-conversation__stage.smrt-character-conversation__bottom-right {
-    margin-inline: auto 0;
+    margin-left: auto;
+    margin-right: 0;
   }
   .smrt-character-conversation__name {
     margin: 0;
@@ -600,7 +602,7 @@ onMount(() => {
     margin: 0;
   }
   .smrt-character-conversation__root.smrt-character-conversation__bottom-left .smrt-character-conversation__controls {
-    justify-items: start;
+    justify-items: left;
   }
   .smrt-character-conversation__stage :global(canvas), .smrt-character-conversation__stage :global(svg) {
     inline-size: 100%;
@@ -608,11 +610,11 @@ onMount(() => {
   }
   @media (min-width: 48rem) {
     .smrt-character-conversation__root {
-      padding-inline-end: 30rem;
+      padding-right: 30rem;
     }
     .smrt-character-conversation__root.smrt-character-conversation__bottom-left {
-      padding-inline-start: 30rem;
-      padding-inline-end: 0;
+      padding-left: 30rem;
+      padding-right: 0;
     }
     .smrt-character-conversation__root :global([data-smrt-component="CharacterConversationVoice"]) {
       inline-size: min(100%, calc(100vw - 32rem));

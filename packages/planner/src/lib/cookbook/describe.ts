@@ -99,12 +99,12 @@ export function describeOptions(
     const schema = getModelByQualifiedName(row.objectRef)?.model.fields.find(
       (field) => field.name === row.fieldName,
     );
-    const field = (
+    const field =
       row.label ??
       (schema && presentation
         ? presentFieldLabel(schema, row.objectRef, presentation)
-        : humanize(row.fieldName))
-    ).toLowerCase();
+        : humanize(row.fieldName)
+      ).toLowerCase();
     if (!fields.includes(field)) fields.push(field);
     byModel.set(model, fields);
   }
@@ -243,7 +243,7 @@ export function pageLabel(
   hasMessage?: (key: string) => boolean,
 ): string {
   if (id === `section:${FEATURE_SECTION.id}`)
-    return t('planner.copy.more_d47d7c');
+    return layout?.sections?.[id]?.label ?? t('planner.copy.more_d47d7c');
   if (id.startsWith('section:')) {
     const key = id.slice('section:'.length);
     return (

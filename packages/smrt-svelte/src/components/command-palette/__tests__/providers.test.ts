@@ -403,3 +403,43 @@ describe('model records provider', () => {
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
+
+it('uses only eligible manifest fields for blank record title fallback', async () => {
+  const customer = manifest.objects['@acme/billing:Customer'];
+  const [, records] = createModelProviders({
+    manifest: {
+      objects: {
+        [customer.qualifiedName!]: {
+          ...customer,
+          fields: {
+            title: text(),
+            name: text(),
+            email: text({ sensitive: true }),
+            headline: text({ transient: true }),
+          },
+        },
+      },
+    },
+    searchRows: async () => [
+      {
+        id: 'no-title',
+        title: '',
+        label: 'Undeclared label',
+        headline: 'Transient label',
+        email: 'Sensitive label',
+      },
+      {
+        id: 'known-title',
+        title: '',
+        name: 'Visible name',
+        email: 'Sensitive label',
+      },
+    ],
+  });
+  expect(
+    (await search(records, 'acme')).map(({ title, href }) => [title, href]),
+  ).toEqual([
+    ['no-title', '/customers/no-title'],
+    ['Visible name', '/customers/known-title'],
+  ]);
+});

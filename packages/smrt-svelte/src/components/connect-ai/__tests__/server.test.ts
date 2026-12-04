@@ -423,3 +423,23 @@ it('does not pretend to cancel when the auth SDK has no cancellation handle', as
     409,
   );
 });
+
+it('rejects unsupported path characters before creating a Connect AI transport', async () => {
+  const fetch = vi.fn(async () => new Response('{}'));
+  for (const endpoint of [
+    '/api' + String.fromCharCode(92) + 'connect-ai',
+    '/api/connect-ai' + String.fromCharCode(9),
+  ]) {
+    expect
+      .soft(() => createConnectAiClient({ endpoint, fetch }))
+      .toThrow('same-origin');
+  }
+  const options = { endpoint: '/api/connect-ai', fetch };
+  const transport = createConnectAiClient(options);
+  options.endpoint = '/other-route';
+  await transport.state();
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    '/api/connect-ai',
+    expect.objectContaining({ method: 'GET' }),
+  );
+});

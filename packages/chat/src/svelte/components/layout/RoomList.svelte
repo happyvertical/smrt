@@ -3,7 +3,11 @@
  * RoomList - Sidebar room navigation with grouping and unread badges
  * Groups rooms by type: channels, DMs, and agent conversations
  */
-import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
 import { pluralKey } from '../../localization.js';
@@ -158,8 +162,8 @@ function formatTimestamp(date?: string | Date | null): string {
                 <span class="smrt-room-list__item-icon" data-smrt-part="icon">{getRoomIcon(room)}</span>
                 <span class="smrt-room-list__item-name" data-smrt-part="label">{room.name}</span>
                 {#if room.unreadCount > 0}
-                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(room.unreadCount) })}>
-                    {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: formatLocalizedNumber(room.unreadCount, { locale: i18n.locale, formatLocale }) })}>
+                    {formatLocalizedNumber(Math.min(room.unreadCount, 99), { locale: i18n.locale, formatLocale })}{room.unreadCount > 99 ? '+' : ''}
                   </span>
                 {/if}
               </button>
@@ -222,8 +226,8 @@ function formatTimestamp(date?: string | Date | null): string {
                     <span class="smrt-room-list__item-time" data-smrt-part="time">{formatTimestamp(room.lastMessageAt)}</span>
                   {/if}
                   {#if room.unreadCount > 0}
-                    <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(room.unreadCount) })}>
-                      {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                    <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: formatLocalizedNumber(room.unreadCount, { locale: i18n.locale, formatLocale }) })}>
+                      {formatLocalizedNumber(Math.min(room.unreadCount, 99), { locale: i18n.locale, formatLocale })}{room.unreadCount > 99 ? '+' : ''}
                     </span>
                   {/if}
                 </span>
@@ -271,8 +275,8 @@ function formatTimestamp(date?: string | Date | null): string {
                 <span class="smrt-room-list__item-agent-icon" data-smrt-part="icon" aria-hidden="true">&#9881;</span>
                 <span class="smrt-room-list__item-name" data-smrt-part="label">{room.name}</span>
                 {#if room.unreadCount > 0}
-                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(room.unreadCount) })}>
-                    {room.unreadCount > 99 ? '99+' : room.unreadCount}
+                  <span class="smrt-room-list__badge" data-smrt-part="badge" aria-label={t(pluralKey('chat.room_list.unread', room.unreadCount, i18n.locale), { count: formatLocalizedNumber(room.unreadCount, { locale: i18n.locale, formatLocale }) })}>
+                    {formatLocalizedNumber(Math.min(room.unreadCount, 99), { locale: i18n.locale, formatLocale })}{room.unreadCount > 99 ? '+' : ''}
                   </span>
                 {/if}
               </button>

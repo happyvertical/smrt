@@ -160,6 +160,7 @@ $effect(() => {
     const registeredName = name;
     const fieldDef: FieldDefinition = {
       name: registeredName,
+      ownerToken: uid,
       type: 'datetime',
       get label() {
         return label;
@@ -388,19 +389,19 @@ const localizedPlaceholder = $derived(
 );
 </script>
 
-<div class="smrt-date-time-input__root" class:smrt-date-time-input__listening={isHolding} class:smrt-date-time-input__parsing={isParsing} data-smrt-component="DateTimeInput">
+<div class="smrt-date-time-input__root" class:smrt-date-time-input__listening={isHolding} class:smrt-date-time-input__parsing={isParsing} data-smrt-field-owner={uid} data-smrt-component="DateTimeInput">
   {#if label}
     <FieldLabel id={labelId} for={name} {label} {required} />
   {/if}
 
   <div class="smrt-date-time-input__input-wrapper" data-smrt-part="field">
     {#if isSmrt}
-      <!-- In SMRT mode: text input with voice -->
+      <!-- Submit the bound value while the voice control displays a localized caption. -->
+      <input type="hidden" {name} {value} disabled={disabled || isParsing} />
       <input
         bind:this={inputEl}
         id={name}
         aria-labelledby={label ? labelId : undefined}
-        name={name}
         type="text"
         placeholder={localizedPlaceholder}
         value={displayValue}

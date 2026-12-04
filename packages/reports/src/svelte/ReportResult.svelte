@@ -149,7 +149,7 @@ const seriesLabel = $derived(
       : xColumn
         ? t(M['reports.dimension_bucket'], {
             field: measureLabel,
-            bucket: columnLabel(xColumn).toLowerCase(),
+            bucket: columnLabel(xColumn),
           })
         : measureLabel
     : '',

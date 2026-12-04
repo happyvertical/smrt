@@ -112,3 +112,26 @@ it.each([
     calls.length = 0;
   }
 });
+
+it('uses the authored SKU caption verbatim in the chart series and table', async () => {
+  const result: RuntimeReportResult = {
+    ...preview,
+    columns: [{ ...preview.columns[0], label: 'SKU' }, preview.columns[1]],
+  };
+  const store = createI18nContext(snapshot('en'));
+  const mounted = render(Harness, {
+    store,
+    result,
+    spec: previewSpec,
+    formatCell: () => undefined,
+  });
+  const series = () =>
+    mounted.container.querySelector('.smrt-report-result__series')?.textContent;
+  expect(series()).toBe('Total by SKU');
+  store.snapshot = snapshot('es');
+  await tick();
+  expect(series()).toBe('Total por SKU');
+  await fireEvent.click(mounted.getByTestId('show-table'));
+  expect(mounted.getByRole('columnheader', { name: 'SKU' })).toBeTruthy();
+  expect(mounted.getByRole('cell', { name: 'West' })).toBeTruthy();
+});

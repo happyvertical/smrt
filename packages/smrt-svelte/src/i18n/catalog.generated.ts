@@ -1793,6 +1793,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{region} · {slot}',
     },
     {
+      key: 'ui.list_surface.find',
+      locale: 'en',
+      template: 'Find',
+    },
+    {
+      key: 'ui.list_surface.find_description',
+      locale: 'en',
+      template:
+        'Look rows up by {labels}. Payload: {payload} — rows containing it (any case) are published in state.rows; empty text clears.',
+    },
+    {
+      key: 'ui.list_surface.refresh',
+      locale: 'en',
+      template: 'Refresh',
+    },
+    {
+      key: 'ui.list_surface.sort',
+      locale: 'en',
+      template: 'Sort',
+    },
+    {
+      key: 'ui.list_surface.sort_description',
+      locale: 'en',
+      template:
+        'Re-order the list the way its column headers do. Payload: {payload} with exactly one rule; sortable columns: {columns}. The current order is state.sort.',
+    },
+    {
       key: 'ui.localized.a_i_loading_overlay.ai_ready',
       locale: 'en',
       template: 'AI Ready',
@@ -4955,6 +4982,39 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.tools_dock.workspace_tools',
       locale: 'en',
       template: 'Workspace tools',
+    },
+    {
+      key: 'ui.webmcp_ui.execute_data_surface_control',
+      locale: 'en',
+      template:
+        'Execute a bounded visible-state command on a mounted SMRT data surface.',
+    },
+    {
+      key: 'ui.webmcp_ui.execute_form_control',
+      locale: 'en',
+      template:
+        'Execute an allowed command on a mounted SMRT form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
+    },
+    {
+      key: 'ui.webmcp_ui.inspect_data_surface',
+      locale: 'en',
+      template: 'Inspect one currently mounted SMRT data surface.',
+    },
+    {
+      key: 'ui.webmcp_ui.inspect_form_control',
+      locale: 'en',
+      template: 'Inspect one currently mounted SMRT form control.',
+    },
+    {
+      key: 'ui.webmcp_ui.list_data_surfaces',
+      locale: 'en',
+      template:
+        'List the data surfaces currently mounted in this SMRT Provider.',
+    },
+    {
+      key: 'ui.webmcp_ui.list_form_controls',
+      locale: 'en',
+      template: 'List the controls currently mounted in SMRT forms.',
     },
     {
       key: 'ui.workspace_account_menu.current_tenant',

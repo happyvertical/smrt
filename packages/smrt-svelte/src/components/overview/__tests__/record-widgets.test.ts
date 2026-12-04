@@ -6,8 +6,10 @@ import { shopDefinitions } from '../../screens/__tests__/shop-fixtures.js';
 import { deriveScreenRelations } from '../../screens/relations.js';
 import { createWidgetRegistry } from '../registry.js';
 import type { OverviewOptions, WidgetLoadContext } from '../types.js';
+import LineItemsWidget from '../widgets/LineItemsWidget.svelte';
 import RelatedWidget from '../widgets/RelatedWidget.svelte';
 import {
+  createLineItemsLoader,
   createRelatedLoader,
   relatedRelations,
   relatedTabOptions,
@@ -184,4 +186,109 @@ describe('RelatedWidget', () => {
     expect(screen.getByText('No related records yet.')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
+});
+
+it('keeps hidden and omitted child columns out of requests, rows, summaries and empty tables', async () => {
+  const policies = {
+    '@acme/shop:Order': {
+      objectRef: '@acme/shop:Order',
+      fields: {
+        number: { visibility: 'basic' as const },
+        totalAmount: { visibility: 'hidden' as const },
+      },
+    },
+    '@acme/shop:Payment': { objectRef: '@acme/shop:Payment', fields: {} },
+  };
+  const selected = deriveScreenRelations(
+    shopDefinitions,
+    '@acme/shop:Customer',
+    { policies },
+  );
+  const records = vi.fn((_options: OverviewOptions) => ({
+    rows: [
+      {
+        id: 'id',
+        title: 'Authorized record',
+        cells: {
+          number: 'Order 10',
+          totalAmount: 289900,
+          amount: 990000,
+          status: 'paid',
+        },
+      },
+    ],
+    columns: [{ key: 'totalAmount', label: 'Hidden amount', role: 'money' }],
+    summaries: { totalAmount: 289900, amount: 990000 },
+    href: '/related',
+  }));
+  const result = await createRelatedLoader({ relations: selected, records })(
+    {},
+    ctx,
+  );
+  const order = result.tabs.find((tab) => tab.key === 'Order-customerId')!;
+  const payment = result.tabs.find((tab) => tab.key === 'Payment-customerId')!;
+  expect
+    .soft(
+      records.mock.calls.map(([options]) => [options.model, options.columns]),
+    )
+    .toEqual([
+      ['@acme/shop:Order', 'number'],
+      ['@acme/shop:Payment', ''],
+    ]);
+  expect.soft(order.columns.map(({ key }) => key)).toEqual(['number']);
+  expect.soft(order.rows[0]?.cells).toEqual({ number: 'Order 10' });
+  expect.soft(order.summaries).toBeUndefined();
+  expect.soft(payment.columns).toEqual([]);
+  expect(payment.href).toBe('/related');
+  render(RelatedWidget, { data: result, locale: 'en-US', title: 'Related' });
+  expect(screen.queryByText('Hidden amount')).not.toBeInTheDocument();
+  expect(screen.queryByText('$2,899.00')).not.toBeInTheDocument();
+});
+
+it('keeps hidden line amounts out of the authorized line-items footer and fallback total', async () => {
+  const project = '@acme/shop:Order';
+  const lines = '@acme/shop:OrderLine';
+  const relations = deriveScreenRelations(shopDefinitions, project, {
+    policies: {
+      [lines]: {
+        objectRef: lines,
+        fields: {
+          description: { visibility: 'basic' },
+          amount: { visibility: 'hidden' },
+        },
+      },
+    },
+  });
+  const records = vi.fn((_options: OverviewOptions) => ({
+    rows: [
+      {
+        id: 'one',
+        title: 'Visible line',
+        cells: { description: 'Part A', amount: 912300 },
+      },
+    ],
+    columns: [{ key: 'amount', label: 'Hidden line amount', role: 'money' }],
+    summaries: { amount: 912300 },
+  }));
+  const data = await createLineItemsLoader({ relations, records })(
+    {},
+    {
+      ...ctx,
+      record: { model: project, id: 'o-1' },
+    },
+  );
+  expect(records).toHaveBeenCalledWith(
+    expect.objectContaining({
+      model: lines,
+      field: 'orderId',
+      filter: 'parent',
+      columns: 'description',
+    }),
+    expect.anything(),
+  );
+  expect(data.columns.map(({ key }) => key)).toEqual(['description']);
+  render(LineItemsWidget, { data, locale: 'en-US', title: 'Line items' });
+  expect(screen.getByText('Part A')).toBeInTheDocument();
+  expect(screen.queryByText('Hidden line amount')).not.toBeInTheDocument();
+  expect(screen.queryByText('$9,123.00')).not.toBeInTheDocument();
 });

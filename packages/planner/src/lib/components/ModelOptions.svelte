@@ -1,4 +1,5 @@
 <script lang="ts">
+import { presentModelLabel } from '../i18n/models.js';
 import type { PlannerDisplayMessage } from '../i18n/stock.js';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
@@ -80,10 +81,14 @@ function setOrder(name: string, raw: string) {
     draft.fields[name].order = value;
   }
 }
+const modelLabel = $derived(presentModelLabel(model, i18n));
+const optionsLabel = $derived(
+  i18n.t(M['planner.copy.options_for_value1_82d262'], { value1: modelLabel }),
+);
 </script>
 
-<form class="smrt-model-options__root" onsubmit={save} aria-label={i18n.t(M["planner.copy.options_for_value1_82d262"], { value1: model.name })} data-smrt-component="ModelOptions">
-  <svelte:element this={`h${Math.min(headingLevel, 6)}`}>{model.name} {i18n.t(M["planner.copy.options_a793ab"])}</svelte:element>
+<form class="smrt-model-options__root" onsubmit={save} aria-label={optionsLabel} data-smrt-component="ModelOptions">
+  <svelte:element this={`h${Math.min(headingLevel, 6)}`}>{optionsLabel}</svelte:element>
   <p class="smrt-model-options__hint" data-smrt-part="description">
     {i18n.t(M["planner.copy.stored_in_the_05f2bf"])} <code>{model.collection}</code> {i18n.t(M["planner.copy.table_switch_fields_on_or_off_and_set_their_label_help__0fb9ba"])}
   </p>
@@ -96,7 +101,7 @@ function setOrder(name: string, raw: string) {
           checked={draft.exposure[surface]}
           disabled={exposure[surface].locked}
           onchange={(event) => (draft.exposure[surface] = event.currentTarget.checked)}
-          label={i18n.t(M["planner.copy.expose_value1_over_value2_value3_e295f8"], { value1: model.name, value2: SURFACE_LABEL[surface], value3: exposure[surface].available ? '' : i18n.t(M["planner.copy.none_declared_144c6e"]) })}
+          label={i18n.t(M["planner.copy.expose_value1_over_value2_value3_e295f8"], { value1: modelLabel, value2: SURFACE_LABEL[surface], value3: exposure[surface].available ? '' : i18n.t(M["planner.copy.none_declared_144c6e"]) })}
         />
       {/each}
     </div>

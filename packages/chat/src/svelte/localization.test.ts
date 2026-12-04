@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import type { I18nStore } from '@happyvertical/smrt-ui/i18n';
-import { render, screen, userEvent } from '@happyvertical/smrt-vitest/svelte';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@happyvertical/smrt-vitest/svelte';
 import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { messageCatalog as comments } from '../../../comments/src/i18n/catalog.js';
@@ -17,12 +22,19 @@ import { messageCatalog as reactions } from '../../../reactions/src/i18n/catalog
 import PollCard from '../../../reactions/src/svelte/PollCard.svelte';
 import ReactionBar from '../../../reactions/src/svelte/ReactionBar.svelte';
 import { messageCatalog as chat } from '../i18n/catalog.js';
+import AgentSessionPanel from './components/agent/AgentSessionPanel.svelte';
 import ToolCallDisplay from './components/agent/ToolCallDisplay.svelte';
 import Fixture from './components/assistant/__tests__/LocalizationFixture.svelte';
+import RoomCreateDialog from './components/dialogs/RoomCreateDialog.svelte';
+import RoomHeader from './components/layout/RoomHeader.svelte';
+import RoomList from './components/layout/RoomList.svelte';
 import FileUpload from './components/shared/FileUpload.svelte';
+import ReadReceipts from './components/shared/ReadReceipts.svelte';
 import UserPresence from './components/shared/UserPresence.svelte';
+import ChatTabList from './components/tabs/ChatTabList.svelte';
 import { feedbackText } from './feedback.js';
 import { pluralKey } from './localization.js';
+import playground, { chatRoomsFixture } from './playground.js';
 
 const inventory = [
   ...chat.messages,
@@ -395,4 +407,216 @@ describe('request-owned complete component localization', () => {
       'Keep literal host diagnostics',
     );
   });
+});
+
+it('formats the fractional tool duration and explicit session count locale independently of UI language', () => {
+  render(Fixture, {
+    props: {
+      view: ToolCallDisplay,
+      viewProps: {
+        toolCall: {
+          toolCallId: 'duration',
+          toolName: 'host.compute',
+          status: 'success',
+          arguments: {},
+          duration: 12.5,
+        },
+      },
+      snapshot: snapshot('es'),
+    },
+  });
+  expect(screen.getByText('12,5 ms')).toBeInTheDocument();
+  expect(screen.getByText('host.compute')).toBeInTheDocument();
+
+  render(Fixture, {
+    props: {
+      view: AgentSessionPanel,
+      viewProps: {
+        formatLocale: 'es-u-nu-arab',
+        sessions: [
+          {
+            id: 'session',
+            agentId: 'raw-agent',
+            agentName: 'Host agent',
+            status: 'active',
+            messageCount: 1200,
+            allowedTools: ['host.one', 'host.two', 'host.three', 'host.four'],
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+        ],
+        onselectsession: vi.fn(),
+      },
+      snapshot: snapshot('es'),
+    },
+  });
+  expect(
+    screen.getByText(
+      `${new Intl.NumberFormat('es-u-nu-arab').format(1200)} mensajes`,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByText('+١')).toBeInTheDocument();
+  expect(screen.getByText('host.one')).toBeInTheDocument();
+});
+
+it('formats the runtime file preview without rewriting selected names or its MIME classification', async () => {
+  let store!: I18nStore;
+  const picked = [
+    new File([new Uint8Array(512)], 'Literal {log}.txt', {
+      type: 'text/plain',
+    }),
+    new File(['x'], 'Image.png', { type: 'image/png' }),
+    new File(['x'], 'Video.webm', { type: 'video/webm' }),
+    new File(['x'], 'Audio.wav', { type: 'audio/wav' }),
+    new File(['x'], 'Document.pdf', { type: 'application/pdf' }),
+  ];
+  const { container } = render(Fixture, {
+    props: {
+      view: FileUpload,
+      viewProps: { onupload: vi.fn() },
+      snapshot: snapshot('en'),
+      onstore: (next) => {
+        store = next;
+      },
+    },
+  });
+  await userEvent.upload(
+    container.querySelector<HTMLInputElement>('input[type="file"]')!,
+    picked,
+  );
+  const labels = () =>
+    [...container.querySelectorAll('.smrt-file-upload__file-icon')].map(
+      (node) => node.textContent,
+    );
+  expect(labels()).toEqual(['file', 'img', 'vid', 'aud', 'pdf']);
+  store.snapshot = snapshot('es');
+  await tick();
+  expect(labels()).toEqual(['archivo', 'img', 'víd', 'aud', 'pdf']);
+  expect(screen.getByText('512 B')).toBeInTheDocument();
+  for (const file of picked)
+    expect(screen.getByText(file.name)).toBeInTheDocument();
+});
+
+it('formats visible unread caps and genuine count labels while preserving caller formats', () => {
+  const room = { ...chatRoomsFixture.rooms[0], unreadCount: 120 };
+  const second = { ...chatRoomsFixture.rooms[1], unreadCount: 3 };
+  const alternateDigits = { ...snapshot('es'), locale: 'es-u-nu-arab' };
+  const textOf = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-smrt-part="badge"]')].map((node) =>
+      node.textContent?.trim(),
+    );
+  const list = render(Fixture, {
+    props: {
+      view: RoomList,
+      viewProps: {
+        rooms: [room, second],
+        onselectroom: vi.fn(),
+        formatLocale: alternateDigits.locale,
+      },
+      snapshot: snapshot('es'),
+    },
+  });
+  expect(textOf(list.container)).toEqual(['٩٩+', '٣']);
+  expect(
+    list.container
+      .querySelector('[data-smrt-part="badge"]')
+      ?.getAttribute('aria-label'),
+  ).toContain('١٢٠');
+
+  const tabs = render(Fixture, {
+    props: {
+      view: ChatTabList,
+      viewProps: {
+        tabs: [room, second].map((item) => ({
+          roomId: item.id,
+          room: item,
+          unreadCount: item.unreadCount,
+          isMinimized: true,
+        })),
+        onselect: vi.fn(),
+        onclose: vi.fn(),
+      },
+      snapshot: alternateDigits,
+    },
+  });
+  expect(textOf(tabs.container)).toEqual(['٩٩+', '٣']);
+  expect(
+    tabs.container
+      .querySelector('[data-smrt-part="badge"]')
+      ?.getAttribute('aria-label'),
+  ).toContain('١٢٠');
+
+  const header = render(Fixture, {
+    props: {
+      view: RoomHeader,
+      viewProps: { room, participantCount: 12, onshowmembers: vi.fn() },
+      snapshot: alternateDigits,
+    },
+  });
+  expect(
+    header.container.querySelector('[data-smrt-part="count"]')?.textContent,
+  ).toBe('١٢');
+  expect(
+    header.container.querySelector('button')?.getAttribute('aria-label'),
+  ).toContain('١٢');
+
+  const receipts = render(Fixture, {
+    props: {
+      view: ReadReceipts,
+      viewProps: {
+        readBy: Array.from({ length: 7 }, (_, i) => ({ name: `Host ${i}` })),
+        totalParticipants: 12,
+      },
+      snapshot: alternateDigits,
+    },
+  });
+  expect(
+    receipts.container.querySelector('[data-smrt-part="count"]')?.textContent,
+  ).toBe('٧');
+  expect(
+    receipts.container
+      .querySelector('[aria-label]')
+      ?.getAttribute('aria-label'),
+  ).toContain('١٢');
+});
+
+it('formats a live description character limit without coercing the input or shrinking its limit', async () => {
+  render(Fixture, {
+    props: {
+      view: RoomCreateDialog,
+      viewProps: { isOpen: true, onclose: vi.fn(), oncreate: vi.fn() },
+      snapshot: { ...snapshot('es'), locale: 'es-u-nu-arab' },
+    },
+  });
+  const textarea =
+    document.querySelector<HTMLTextAreaElement>('#room-description')!;
+  expect(textarea.maxLength).toBe(500);
+  await fireEvent.input(textarea, { target: { value: 'ABC' } });
+  expect(textarea).toHaveValue('ABC');
+  expect(screen.getByText('٣/٥٠٠')).toBeInTheDocument();
+});
+
+it('uses the actual playground message input default and keeps explicit host placeholder literals', async () => {
+  const entry = playground.entries.find((item) => item.id === 'message-input')!;
+  const { default: view } = await entry.loadComponent();
+  const stock = render(Fixture, {
+    props: { view, viewProps: entry.props, snapshot: snapshot('es') },
+  });
+  const defaultPlaceholder =
+    stock.container.querySelector('textarea')?.placeholder;
+  expect(defaultPlaceholder).toBe(
+    snapshot('es').messages['chat.messageinput.type_a_message'],
+  );
+  expect(
+    screen.getByText('The editorial checklist is ready for review.'),
+  ).toBeInTheDocument();
+  const explicit = render(Fixture, {
+    props: {
+      view,
+      viewProps: { ...entry.props, placeholder: 'Reply to Editorial Ops…' },
+      snapshot: snapshot('es'),
+    },
+  });
+  expect(explicit.container.querySelector('textarea')?.placeholder).toBe(
+    'Reply to Editorial Ops…',
+  );
 });

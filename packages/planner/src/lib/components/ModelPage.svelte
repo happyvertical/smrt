@@ -294,7 +294,7 @@ const inApp = $derived(
           {#if reportCrumb}<a href={appHref(REPORT_LIST_PATH)}>{navCrumb.label}</a> / {reportCrumb}{:else}{navCrumb.label}{/if}
         {/if}
       {:else}
-        {model.name}
+        {presentModelLabel(model, i18n)}
       {/if}
       {#if cookbookStore.loaded && !inApp}
         <span class="smrt-model-page__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.not_in_your_app_yet_43efa9"])}</span>

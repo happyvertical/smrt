@@ -304,7 +304,7 @@ onDestroy(() => {
     <HeardCaptions enabled={heardEnabled} lines={heard.lines} interim={heard.interim} placement="bottom" />
     <SpokenCaptions enabled={spokenEnabled} lines={spoken.lines} interim={spoken.interim} placement="bottom" />
   </CaptionOverlay>
-  <FloatingAssistant {transport} {registry} {actionClient} presentation={listeningMode ? 'controls' : 'full'} oncontroller={connect} launcherLabel="Open listening assistant" />
+  <FloatingAssistant {transport} {registry} {actionClient} presentation={listeningMode ? 'controls' : 'full'} oncontroller={connect} launcherLabel={t(L['chat.preview.listening_assistant_launcher'])} />
 </main>
 </ThemeProvider>
 

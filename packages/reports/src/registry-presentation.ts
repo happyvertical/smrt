@@ -20,7 +20,12 @@ export function registryReportCaption(
   const read = (key: keyof RegistryCaptionField) =>
     field?.[key] !== undefined ? field[key] : field?._meta?.[key];
   const literal = read('label');
-  if (typeof literal === 'string') return { label: literal };
+  if (typeof literal === 'string') {
+    const explicit = read('labelKey');
+    return explicit === null || typeof explicit === 'string'
+      ? { label: literal, labelKey: explicit }
+      : { label: literal };
+  }
   const description = read('description');
   const hasDescription =
     typeof description === 'string' && description.length > 0;

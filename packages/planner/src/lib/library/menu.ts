@@ -1,8 +1,9 @@
 import type { ShellNavGroup } from '@happyvertical/smrt-svelte/workspace';
 import { applyShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import type { Cookbook } from '../cookbook/types.ts';
+import type { PlannerFieldTranslator } from '../i18n/fields.js';
 import { FEATURE_SECTION, featureNavItems } from '../recipes/features.ts';
-import { buildNavSections, recipeNav, recipesById } from '../recipes/index.ts';
+import { buildNavSections, getRecipe, recipeNav } from '../recipes/index.ts';
 import { navItemId } from '../recipes/sections.ts';
 import type { CookbookLayout, MenuSection } from './types.ts';
 
@@ -13,9 +14,10 @@ import type { CookbookLayout, MenuSection } from './types.ts';
  */
 export function cookbookNavGroups(
   cookbook: Pick<Cookbook, 'recipes' | 'features'>,
+  i18n?: PlannerFieldTranslator,
 ): ShellNavGroup[] {
   const added = cookbook.recipes.flatMap((id) => {
-    const recipe = recipesById.get(id);
+    const recipe = getRecipe(id, i18n?.t);
     return recipe ? [recipe] : [];
   });
   // A section none of whose recipes has a menu entry (an assistant, a settings
@@ -25,7 +27,7 @@ export function cookbookNavGroups(
       const seen = new Set<string>();
       const items: ShellNavGroup['items'] = [];
       for (const recipe of section.recipes) {
-        for (const entry of recipeNav(recipe)) {
+        for (const entry of recipeNav(recipe, i18n?.t, i18n?.hasMessage)) {
           const id = navItemId(entry.packageId, entry.model.name, entry.key);
           if (seen.has(id)) continue;
           seen.add(id);
@@ -41,7 +43,7 @@ export function cookbookNavGroups(
       return { id: `section:${section.id}`, heading: section.label, items };
     })
     .filter((group) => group.items.length > 0);
-  const features = featureNavItems(cookbook.features).map((item) => ({
+  const features = featureNavItems(cookbook.features, i18n).map((item) => ({
     id: item.id,
     href: '#',
     label: item.label,
@@ -51,7 +53,7 @@ export function cookbookNavGroups(
   if (features.length) {
     groups.push({
       id: `section:${FEATURE_SECTION.id}`,
-      heading: FEATURE_SECTION.label,
+      heading: i18n?.t('planner.copy.more_d47d7c') ?? FEATURE_SECTION.label,
       items: features,
     });
   }
@@ -68,11 +70,12 @@ export function previewMenu(
   cookbook: Pick<Cookbook, 'recipes' | 'features'> & {
     layout?: CookbookLayout;
   },
+  i18n?: PlannerFieldTranslator,
 ): MenuSection[] {
   const layout = cookbook.layout;
   const applied = applyShellLayout(
     [],
-    cookbookNavGroups(cookbook),
+    cookbookNavGroups(cookbook, i18n),
     undefined,
     layout,
   );

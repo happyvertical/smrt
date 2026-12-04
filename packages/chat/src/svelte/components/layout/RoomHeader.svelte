@@ -3,7 +3,7 @@
  * RoomHeader - Room header bar with name, topic, and action buttons
  * Displays room info and provides access to members and search
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
 import { L } from '../../strings.js';
@@ -24,6 +24,10 @@ export interface Props {
 }
 
 let { room, participantCount, onshowmembers, onshowsearch }: Props = $props();
+
+const participants = $derived(
+  formatLocalizedNumber(participantCount, { locale: i18n.locale }),
+);
 
 const roomIcon = $derived.by(() => {
   switch (room.roomType) {
@@ -86,7 +90,7 @@ const roomTypeLabel = $derived.by(() => {
         size="sm"
         type="button"
         onclick={onshowmembers}
-        aria-label={t(M['chat.room_header.show_members'], { count: participantCount })}
+        aria-label={t(M['chat.room_header.show_members'], { count: participants })}
         title={t(M['chat.room_header.members'])}
       >
         <svg class="smrt-room-header__action-icon" data-smrt-part="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -95,7 +99,7 @@ const roomTypeLabel = $derived.by(() => {
           <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
-        <span class="smrt-room-header__action-count" data-smrt-part="count">{participantCount}</span>
+        <span class="smrt-room-header__action-count" data-smrt-part="count">{participants}</span>
       </Button>
     {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { formatPercent } from '../data/format.ts';
 import { M } from '../i18n/strings.js';
 import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
 
@@ -15,6 +16,7 @@ let { voice }: VoiceTypingProps = $props();
 
 const megabytes = $derived(Math.round(voice.size / 1_000_000));
 const percent = $derived(Math.round(voice.progress * 100));
+const percentText = $derived(formatPercent(percent / 100, i18n.locale));
 const visible = $derived(
   voice.status === 'offer' ||
     voice.status === 'downloading' ||
@@ -33,10 +35,10 @@ const visible = $derived(
       {#if voice.status === 'downloading'}
         <span role="status" aria-live="polite">
           {voice.cached ? i18n.t(M["planner.copy.turning_on_voice_typing_f67e98"]) : i18n.t(M["planner.copy.downloading_speech_model_73d17d"])}
-          {percent}%
+          {percentText}
         </span>
         <progress max="100" value={percent} aria-label={i18n.t(M["planner.copy.speech_model_download_65e575"])}
-          >{percent}%</progress
+          >{percentText}</progress
         >
       {:else if voice.status === 'error'}
         <span class="smrt-voice-typing__error" role="alert" data-smrt-part="error"

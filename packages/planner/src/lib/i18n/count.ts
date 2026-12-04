@@ -5,6 +5,10 @@ const countKeys = {
     one: 'planner.copy.count_record_77c48a',
     other: 'planner.copy.count_records_8ebc75',
   },
+  fields: {
+    one: 'planner.copy.count_field_86a1e5',
+    other: 'planner.copy.count_fields_38edde',
+  },
   features: {
     one: 'planner.copy.count_feature_1f60f8',
     other: 'planner.copy.count_features_393c40',

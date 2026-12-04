@@ -36,7 +36,7 @@ let words = $state('A short interim phrase.');
     <HeardCaptions enabled={heard} interim={words} placement="bottom" />
     <SpokenCaptions enabled={spoken} interim="Assistant playback words." placement="bottom" />
     {#if third}
-      <HeardCaptions enabled interim="Another speaker." speakerLabel="Guest said" placement="bottom" />
+      <HeardCaptions enabled interim="Another speaker." speakerLabel={t(L['chat.preview.caption_guest_attribution'])} placement="bottom" />
     {/if}
   </CaptionOverlay>
 {/if}

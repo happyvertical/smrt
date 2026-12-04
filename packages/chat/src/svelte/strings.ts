@@ -1,6 +1,22 @@
 /** Package-owned complete interface messages. */
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const L = defineMessages({
+  'chat.file_upload.type_audio': 'aud',
+  'chat.file_upload.type_image': 'img',
+  'chat.file_upload.type_other': 'file',
+  'chat.file_upload.type_pdf': 'pdf',
+  'chat.file_upload.type_video': 'vid',
+  'chat.preview.caption_guest_attribution': 'Guest said',
+  'chat.preview.listening_assistant_launcher': 'Open listening assistant',
+  'chat.preview.order_instruction':
+    'Type {command} and confirm the proposed action to see the orders table below update.',
+  'chat.workbench.agent_message_placeholder': 'Message the dev assistant',
+  'chat.workbench.pinned_backend_fallback':
+    '{backend} / {status} (pinned "{requested}" unavailable; skipped: {skipped})',
+  'chat.workbench.room_message_placeholder': 'Message this room',
+  'chat.workbench.voice_message_placeholder': 'Send a typed voice turn',
+  'chat.workbench.voice_token_server_only':
+    'Voice gateway token is not exposed to the local browser dev route.',
   'chat.workflow.thinking_step':
     'Thinking this through · {step} ({index}/{count})',
   'chat.workflow.thinking_step_note':
