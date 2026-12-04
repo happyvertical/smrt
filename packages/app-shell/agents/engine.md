@@ -240,8 +240,9 @@ scans for it.
   wraps the handle the engine and core receive, so every statement runs after
   `set_config('search_path', '"<schema>", pg_temp', true)` in its transaction
   (`pg_temp` last, so a session's temporary relation never shadows the app's
-  tables), with or
-  without one of its own. Fail closed: `table()` throws, sessions and schema
+  tables), with or without one of its own. A brokered handle
+  (`openBrokered`) sets no path: the host's broker (`db/broker.ts`) sets it per
+  transaction, to the schema alone. Fail closed: `table()` throws, sessions and schema
   sync are absent. A config with no schema, `public`, a system schema or a
   schema the host did not create refuses to open (`EngineError` `refused`); the
   engine never creates a schema and never falls back to `public`. Core is

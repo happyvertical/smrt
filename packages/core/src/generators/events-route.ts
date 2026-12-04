@@ -1019,6 +1019,13 @@ export async function handleEventsRoute(
   // before a subscriber slot is reserved, so nothing between the reservation
   // and the response can fail without releasing it.
   const tenantScope = resolveDispatchTenantScope();
+  // Likewise before the reservation: a hand-built request may carry no usable
+  // signal, which `AbortSignal.any` would throw on.
+  const client = AbortSignal.any(
+    [req.signal, authResult.signal].filter(
+      (signal) => signal instanceof AbortSignal,
+    ),
+  );
   const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(
     db,
     options.maxSubscribers,
@@ -1030,9 +1037,6 @@ export async function handleEventsRoute(
   // Cursor: Last-Event-ID (reconnection) takes precedence over ?since=.
   // Default = live-forward only (no catch-up), from the head sampled now,
   // before the response: see resolveChangeEventStartCursor.
-  const client = authResult.signal
-    ? AbortSignal.any([req.signal, authResult.signal])
-    : req.signal;
   let cursor: number;
   try {
     cursor = await resolveChangeEventStartCursor(
