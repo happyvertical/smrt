@@ -17,6 +17,7 @@ import {
   validatesSteppedNumber,
 } from './control-value-validation.js';
 import { tryGetFormGroupContext } from './form-group-context.js';
+import { formatSliderNumber } from './slider-number-display.js';
 import type { RangeSliderValue } from './types.js';
 import { useControlRegistration } from './use-control-registration.svelte.js';
 export interface Props {
@@ -65,6 +66,12 @@ let {
 
 const minLabel = $derived(providedMinLabel ?? t('ui.range_slider.min_label'));
 const maxLabel = $derived(providedMaxLabel ?? t('ui.range_slider.max_label'));
+const minReadout = $derived(
+  `${formatSliderNumber(value.min, i18n.locale)}${unit ?? ''}`,
+);
+const maxReadout = $derived(
+  `${formatSliderNumber(value.max, i18n.locale)}${unit ?? ''}`,
+);
 
 const instanceId = $props.id();
 const formGroup = tryGetFormGroupContext();
@@ -186,12 +193,12 @@ useControlRegistration(() => {
 <div bind:this={rootEl} class="smrt-range-slider__root {className}" class:smrt-range-slider__disabled={disabled} data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.type}
   data-smrt-subject-id={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.id} role="group" aria-label={label ?? formGroup?.().label ?? t('ui.range_slider.range')} data-smrt-component="RangeSlider">
-  {#if label}<div class="smrt-range-slider__header" data-smrt-part="header"><span>{label}</span><output>{value.min}{unit ?? ''} – {value.max}{unit ?? ''}</output></div>{/if}
+  {#if label}<div class="smrt-range-slider__header" data-smrt-part="header"><span>{label}</span><output>{minReadout} – {maxReadout}</output></div>{/if}
   <div class="smrt-range-slider__track" data-smrt-part="track">
     <input bind:this={minEl} id={minId} type="range" name={name ? `${name}[min]` : undefined} {min} max={value.max} {step} {disabled} value={value.min}
-      aria-label={minLabel} aria-valuetext={`${new Intl.NumberFormat(i18n.locale).format(value.min)}${unit ?? ''}`} oninput={(event) => setMin(Number(event.currentTarget.value))} />
+      aria-label={minLabel} aria-valuetext={minReadout} oninput={(event) => setMin(Number(event.currentTarget.value))} />
     <input bind:this={maxEl} id={maxId} type="range" name={name ? `${name}[max]` : undefined} min={value.min} {max} {step} {disabled} value={value.max}
-      aria-label={maxLabel} aria-valuetext={`${new Intl.NumberFormat(i18n.locale).format(value.max)}${unit ?? ''}`} oninput={(event) => setMax(Number(event.currentTarget.value))} />
+      aria-label={maxLabel} aria-valuetext={maxReadout} oninput={(event) => setMax(Number(event.currentTarget.value))} />
   </div>
   <div class="smrt-range-slider__inputs" data-smrt-part="control">
     <label for={`${minId}-number`}>{minLabel}<input id={`${minId}-number`} type="number" {min} max={value.max} {step} {disabled} value={value.min} onchange={(event) => setMin(Number(event.currentTarget.value))} /></label>

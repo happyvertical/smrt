@@ -34,6 +34,7 @@ export const L = defineMessages({
   'support.ui.project': 'Project',
   'support.ui.resolution': 'Resolution',
   'support.ui.linked_work': 'Linked work',
+  'support.ui.interaction_summary': '{direction} via {channel}',
   'support.ui.case_history': 'Case history',
   'support.ui.history': 'History',
   'support.ui.no_activity_yet': 'No activity yet',

@@ -10,15 +10,13 @@ export interface Props extends ProvinceSelectProps {}
 let {
   value = $bindable(''),
   options,
-  locale: providedLocale,
+  locale: _locale,
   country = '',
   ...rest
 }: Props = $props();
 
-const locale = $derived(providedLocale ?? i18n.locale);
-
 let control: CodeSelect | undefined = $state();
-const choices = $derived(options ?? provinceOptions(country));
+const choices = $derived(options ?? provinceOptions(country, i18n.t));
 /** Focus the active native control. */
 export function focus(): void {
   control?.focus();

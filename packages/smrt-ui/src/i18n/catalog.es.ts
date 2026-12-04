@@ -1,7 +1,11 @@
 import type { ApplicationMessage } from './catalog.js';
+import { subdivisionSpanish } from './subdivision-captions.js';
 
 /** Complete Spanish defaults for the shipped UI primitives. */
 export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
+  ...subdivisionSpanish,
+  'ui.currency_display.empty_code': 'El código de moneda está vacío.',
+  'ui.currency_display.non_string_code': 'El código de moneda debe ser texto.',
   'ui.currency_display.invalid_code': 'Código de moneda no válido: {code}',
   'ui.currency_display.invalid_minor_unit_amount':
     'Importe en unidades menores no válido',

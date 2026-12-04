@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { spanishMessages } from '../../../i18n/catalog.es.js';
 import { expectNoA11yViolations } from '../../../test-support/a11y';
 import PermissionPicker from '../PermissionPicker.svelte';
 import PermissionPickerForm from './PermissionPickerForm.svelte';
@@ -113,6 +114,77 @@ describe('PermissionPicker', () => {
       }),
     ).not.toBeChecked();
     expect(container.querySelector('[value="removed.permission"]')).toBeNull();
+  });
+
+  it('retains focused pending native grants and keeps authored captions separate across locales', async () => {
+    const user = userEvent.setup();
+    const es = {
+      locale: 'es',
+      messages: Object.fromEntries(
+        spanishMessages.map(({ key, template }) => [key, template]),
+      ),
+    };
+    const en = { locale: 'en', messages: {} };
+    const permissions = [
+      { slug: '.read', name: 'Pending stock group' },
+      { slug: '.write', name: 'Initially selected' },
+      { slug: 'authored.en', name: 'English authored', category: 'Other' },
+      { slug: 'authored.es', name: 'Spanish authored', category: 'Otros' },
+    ];
+    const { rerender } = render(PermissionPickerForm, {
+      props: {
+        permissions,
+        selected: ['.write'],
+        name: 'allowedSlug',
+        snapshot: en,
+      },
+    });
+    const form = screen.getByRole<HTMLFormElement>('form', {
+      name: 'Role grants',
+    });
+    const permission = (slug: string) =>
+      form.querySelector<HTMLInputElement>(`input[value="${slug}"]`)!;
+    const checkbox = permission('.read');
+    const group = checkbox.closest('details')!;
+    group.open = true;
+    await user.click(permission('.write'));
+    await user.click(checkbox);
+    expect(checkbox).toHaveFocus();
+    expect(group).toHaveTextContent('1 selected');
+    expect(new FormData(form).getAll('allowedSlug')).toEqual(['.read']);
+
+    for (const [snapshot, fallback, count] of [
+      [es, 'Otros', '1 seleccionados'],
+      [en, 'Other', '1 selected'],
+    ] as const) {
+      await rerender({ snapshot });
+      expect.soft(permission('.read')).toBe(checkbox);
+      expect.soft(checkbox).toHaveFocus();
+      expect.soft(group.querySelector('summary')).toHaveTextContent(fallback);
+      expect.soft(group).toHaveTextContent(count);
+      expect.soft(permission('authored.en').closest('details')).not.toBe(group);
+      expect.soft(permission('authored.es').closest('details')).not.toBe(group);
+      expect
+        .soft(
+          permission('authored.en')
+            .closest('summary, details')
+            ?.querySelector('summary'),
+        )
+        .toHaveTextContent('Other');
+      expect
+        .soft(
+          permission('authored.es')
+            .closest('summary, details')
+            ?.querySelector('summary'),
+        )
+        .toHaveTextContent('Otros');
+      expect.soft(permission('.write')).not.toBeChecked();
+      expect(new FormData(form).getAll('allowedSlug')).toEqual(['.read']);
+    }
+    await rerender({ selected: ['.write', 'unknown.slug'] });
+    expect(permission('.read')).not.toBeChecked();
+    expect(permission('.write')).toBeChecked();
+    expect(new FormData(form).getAll('allowedSlug')).toEqual(['.write']);
   });
 
   it('reconciles native values to authoritative selections after a server retry rerender', async () => {

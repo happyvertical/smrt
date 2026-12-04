@@ -11,6 +11,7 @@ import { applyLibraryCookbook } from '../src/lib/library/apply.ts';
 import { getLibraryCookbook } from '../src/lib/library/index.ts';
 import { cookbookNavGroups } from '../src/lib/library/menu.ts';
 import {
+  activeRecipePageScope,
   navPath,
   recipeNav,
   recipes,
@@ -75,6 +76,34 @@ describe('filtered nav entries', () => {
       pageScope(PRODUCT_ID, undefined, entriesOf(['products.simple'])),
     ).toBe(undefined);
     expect(inScope(undefined, flour)).toBe(true);
+  });
+
+  it('derives keyed and plain route scopes from active authored recipes', () => {
+    const content = '@happyvertical/smrt-content:Content';
+    const videoSequence = '@happyvertical/smrt-video:VideoSequence';
+    const active = [
+      'unknown.recipe',
+      'content.articles',
+      'video.library',
+      'products.ingredients',
+    ];
+    const articles = activeRecipePageScope(content, 'articles', active);
+    const plainContent = activeRecipePageScope(content, undefined, active);
+
+    expect(articles).toEqual({ field: 'type', equals: 'article' });
+    expect(scopePreset(articles)).toEqual({ type: 'article' });
+    expect(plainContent).toEqual({ field: 'type', notIn: ['article'] });
+    expect(scopePreset(plainContent)).toEqual({});
+    expect(activeRecipePageScope(content, 'missing', active)).toBeUndefined();
+    expect(
+      activeRecipePageScope(content, 'articles', ['video.library']),
+    ).toBeUndefined();
+    expect(
+      activeRecipePageScope(content, undefined, ['video.library']),
+    ).toBeUndefined();
+    expect(
+      activeRecipePageScope(videoSequence, undefined, active),
+    ).toBeUndefined();
   });
 
   it('a new row from the Ingredients page is stamped as material', async () => {

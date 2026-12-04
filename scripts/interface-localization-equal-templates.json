@@ -6574,6 +6574,1098 @@
       }
     },
     {
+      "package": "smrt-ui",
+      "key": "ui.province_select.ca_ab",
+      "en": "Alberta",
+      "es": "Alberta",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 5,
+            "source": "  'ui.province_select.ca_ab': 'Alberta',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 79,
+            "source": "    'ui.province_select.ca_ab': 'Alberta',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.ca_mb",
+      "en": "Manitoba",
+      "es": "Manitoba",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 7,
+            "source": "  'ui.province_select.ca_mb': 'Manitoba',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 81,
+            "source": "    'ui.province_select.ca_mb': 'Manitoba',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.ca_nu",
+      "en": "Nunavut",
+      "es": "Nunavut",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 12,
+            "source": "  'ui.province_select.ca_nu': 'Nunavut',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 86,
+            "source": "    'ui.province_select.ca_nu': 'Nunavut',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.ca_on",
+      "en": "Ontario",
+      "es": "Ontario",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 13,
+            "source": "  'ui.province_select.ca_on': 'Ontario',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 87,
+            "source": "    'ui.province_select.ca_on': 'Ontario',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.ca_qc",
+      "en": "Quebec",
+      "es": "Quebec",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 15,
+            "source": "  'ui.province_select.ca_qc': 'Quebec',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 89,
+            "source": "    'ui.province_select.ca_qc': 'Quebec',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.ca_sk",
+      "en": "Saskatchewan",
+      "es": "Saskatchewan",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 16,
+            "source": "  'ui.province_select.ca_sk': 'Saskatchewan',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 90,
+            "source": "    'ui.province_select.ca_sk': 'Saskatchewan',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ak",
+      "en": "Alaska",
+      "es": "Alaska",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 18,
+            "source": "  'ui.province_select.us_ak': 'Alaska',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 92,
+            "source": "    'ui.province_select.us_ak': 'Alaska',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_al",
+      "en": "Alabama",
+      "es": "Alabama",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 19,
+            "source": "  'ui.province_select.us_al': 'Alabama',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 93,
+            "source": "    'ui.province_select.us_al': 'Alabama',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ar",
+      "en": "Arkansas",
+      "es": "Arkansas",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 20,
+            "source": "  'ui.province_select.us_ar': 'Arkansas',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 94,
+            "source": "    'ui.province_select.us_ar': 'Arkansas',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_az",
+      "en": "Arizona",
+      "es": "Arizona",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 22,
+            "source": "  'ui.province_select.us_az': 'Arizona',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 96,
+            "source": "    'ui.province_select.us_az': 'Arizona',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ca",
+      "en": "California",
+      "es": "California",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 23,
+            "source": "  'ui.province_select.us_ca': 'California',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 97,
+            "source": "    'ui.province_select.us_ca': 'California',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_co",
+      "en": "Colorado",
+      "es": "Colorado",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 24,
+            "source": "  'ui.province_select.us_co': 'Colorado',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 98,
+            "source": "    'ui.province_select.us_co': 'Colorado',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ct",
+      "en": "Connecticut",
+      "es": "Connecticut",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 25,
+            "source": "  'ui.province_select.us_ct': 'Connecticut',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 99,
+            "source": "    'ui.province_select.us_ct': 'Connecticut',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_de",
+      "en": "Delaware",
+      "es": "Delaware",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 27,
+            "source": "  'ui.province_select.us_de': 'Delaware',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 101,
+            "source": "    'ui.province_select.us_de': 'Delaware',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_fl",
+      "en": "Florida",
+      "es": "Florida",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 28,
+            "source": "  'ui.province_select.us_fl': 'Florida',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 102,
+            "source": "    'ui.province_select.us_fl': 'Florida',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ga",
+      "en": "Georgia",
+      "es": "Georgia",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 29,
+            "source": "  'ui.province_select.us_ga': 'Georgia',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 103,
+            "source": "    'ui.province_select.us_ga': 'Georgia',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_gu",
+      "en": "Guam",
+      "es": "Guam",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 30,
+            "source": "  'ui.province_select.us_gu': 'Guam',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 104,
+            "source": "    'ui.province_select.us_gu': 'Guam',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ia",
+      "en": "Iowa",
+      "es": "Iowa",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 32,
+            "source": "  'ui.province_select.us_ia': 'Iowa',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 106,
+            "source": "    'ui.province_select.us_ia': 'Iowa',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_id",
+      "en": "Idaho",
+      "es": "Idaho",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 33,
+            "source": "  'ui.province_select.us_id': 'Idaho',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 107,
+            "source": "    'ui.province_select.us_id': 'Idaho',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_il",
+      "en": "Illinois",
+      "es": "Illinois",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 34,
+            "source": "  'ui.province_select.us_il': 'Illinois',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 108,
+            "source": "    'ui.province_select.us_il': 'Illinois',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_in",
+      "en": "Indiana",
+      "es": "Indiana",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 35,
+            "source": "  'ui.province_select.us_in': 'Indiana',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 109,
+            "source": "    'ui.province_select.us_in': 'Indiana',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ks",
+      "en": "Kansas",
+      "es": "Kansas",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 36,
+            "source": "  'ui.province_select.us_ks': 'Kansas',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 110,
+            "source": "    'ui.province_select.us_ks': 'Kansas',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ky",
+      "en": "Kentucky",
+      "es": "Kentucky",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 37,
+            "source": "  'ui.province_select.us_ky': 'Kentucky',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 111,
+            "source": "    'ui.province_select.us_ky': 'Kentucky',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ma",
+      "en": "Massachusetts",
+      "es": "Massachusetts",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 39,
+            "source": "  'ui.province_select.us_ma': 'Massachusetts',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 113,
+            "source": "    'ui.province_select.us_ma': 'Massachusetts',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_md",
+      "en": "Maryland",
+      "es": "Maryland",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 40,
+            "source": "  'ui.province_select.us_md': 'Maryland',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 114,
+            "source": "    'ui.province_select.us_md': 'Maryland',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_me",
+      "en": "Maine",
+      "es": "Maine",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 41,
+            "source": "  'ui.province_select.us_me': 'Maine',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 115,
+            "source": "    'ui.province_select.us_me': 'Maine',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_mn",
+      "en": "Minnesota",
+      "es": "Minnesota",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 43,
+            "source": "  'ui.province_select.us_mn': 'Minnesota',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 117,
+            "source": "    'ui.province_select.us_mn': 'Minnesota',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_mt",
+      "en": "Montana",
+      "es": "Montana",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 47,
+            "source": "  'ui.province_select.us_mt': 'Montana',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 121,
+            "source": "    'ui.province_select.us_mt': 'Montana',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ne",
+      "en": "Nebraska",
+      "es": "Nebraska",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 50,
+            "source": "  'ui.province_select.us_ne': 'Nebraska',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 124,
+            "source": "    'ui.province_select.us_ne': 'Nebraska',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_nv",
+      "en": "Nevada",
+      "es": "Nevada",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 54,
+            "source": "  'ui.province_select.us_nv': 'Nevada',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 128,
+            "source": "    'ui.province_select.us_nv': 'Nevada',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_oh",
+      "en": "Ohio",
+      "es": "Ohio",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 56,
+            "source": "  'ui.province_select.us_oh': 'Ohio',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 130,
+            "source": "    'ui.province_select.us_oh': 'Ohio',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ok",
+      "en": "Oklahoma",
+      "es": "Oklahoma",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 57,
+            "source": "  'ui.province_select.us_ok': 'Oklahoma',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 131,
+            "source": "    'ui.province_select.us_ok': 'Oklahoma',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_pr",
+      "en": "Puerto Rico",
+      "es": "Puerto Rico",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 60,
+            "source": "  'ui.province_select.us_pr': 'Puerto Rico',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 134,
+            "source": "    'ui.province_select.us_pr': 'Puerto Rico',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ri",
+      "en": "Rhode Island",
+      "es": "Rhode Island",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 61,
+            "source": "  'ui.province_select.us_ri': 'Rhode Island',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 135,
+            "source": "    'ui.province_select.us_ri': 'Rhode Island',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_tn",
+      "en": "Tennessee",
+      "es": "Tennessee",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 64,
+            "source": "  'ui.province_select.us_tn': 'Tennessee',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 138,
+            "source": "    'ui.province_select.us_tn': 'Tennessee',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_tx",
+      "en": "Texas",
+      "es": "Texas",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 65,
+            "source": "  'ui.province_select.us_tx': 'Texas',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 139,
+            "source": "    'ui.province_select.us_tx': 'Texas',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_ut",
+      "en": "Utah",
+      "es": "Utah",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 67,
+            "source": "  'ui.province_select.us_ut': 'Utah',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 142,
+            "source": "    'ui.province_select.us_ut': 'Utah',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_va",
+      "en": "Virginia",
+      "es": "Virginia",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 68,
+            "source": "  'ui.province_select.us_va': 'Virginia',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 143,
+            "source": "    'ui.province_select.us_va': 'Virginia',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_vt",
+      "en": "Vermont",
+      "es": "Vermont",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 70,
+            "source": "  'ui.province_select.us_vt': 'Vermont',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 145,
+            "source": "    'ui.province_select.us_vt': 'Vermont',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_wa",
+      "en": "Washington",
+      "es": "Washington",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 71,
+            "source": "  'ui.province_select.us_wa': 'Washington',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 146,
+            "source": "    'ui.province_select.us_wa': 'Washington',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_wi",
+      "en": "Wisconsin",
+      "es": "Wisconsin",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 72,
+            "source": "  'ui.province_select.us_wi': 'Wisconsin',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 147,
+            "source": "    'ui.province_select.us_wi': 'Wisconsin',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-ui",
+      "key": "ui.province_select.us_wy",
+      "en": "Wyoming",
+      "es": "Wyoming",
+      "classification": "locale-neutral",
+      "rationale": "The owning English and Spanish catalogs use the same geographic name for this subdivision. Selection and native form submission retain its canonical subdivision code.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round48-provinces/RESULT.md",
+        "receiptSha256": "05321d65c518db468312c89a370be431ad7e617a00e9adadfaa59fffbda6d3c1",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 74,
+            "source": "  'ui.province_select.us_wy': 'Wyoming',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          },
+          {
+            "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+            "line": 149,
+            "source": "    'ui.province_select.us_wy': 'Wyoming',",
+            "sourceSha256": "fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a"
+          }
+        ]
+      }
+    },
+    {
       "package": "smrt-workbench",
       "key": "workbench.api.typedoc_path",
       "en": "TypeDoc: {path}",

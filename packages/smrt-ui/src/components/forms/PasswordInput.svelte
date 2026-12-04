@@ -1,5 +1,6 @@
 <script lang="ts">
 import '../../i18n/strings.foundation.js';
+import { getRegisteredDefault } from '../../i18n/registry.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
 const { t } = useI18n();
@@ -100,7 +101,12 @@ function syncMatch() {
   if (!confirmEl) return;
   const mismatch =
     confirm && confirmEl.value !== '' && confirmEl.value !== passwordEl?.value;
-  confirmEl.setCustomValidity(mismatch ? mismatchMessage : '');
+  // The browser treats an empty custom message as a valid field.
+  const nativeMessage = mismatchMessage.trim()
+    ? mismatchMessage
+    : getRegisteredDefault('ui.password_input.mismatch_message') ||
+      'Passwords do not match';
+  confirmEl.setCustomValidity(mismatch ? nativeMessage : '');
 }
 
 $effect(() => {

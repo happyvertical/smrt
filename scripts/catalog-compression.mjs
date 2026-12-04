@@ -8,6 +8,8 @@ export const base85Alphabet = Array.from({ length: 94 }, (_, index) => String.fr
   .filter(char => !['"', "'", '\\', '`', '$', '&', '<', '>'].includes(char)).slice(0, 85).join('');
 /** @typedef {{key:string,locale:string,template:string,packageName?:string}} CatalogMessage */
 /** @typedef {{packageName:string,messages:readonly CatalogMessage[]}} Catalog */
+/** @typedef {[string, (string|number)[][]]} CatalogGroup */
+/** @typedef {[string, CatalogGroup[]]} PooledOwner */
 /** @type {(a:string,b:string)=>number} */
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 /** @param {Uint8Array} bytes */
@@ -46,7 +48,7 @@ export function poolCatalogs(catalogs) {
   /** @param {string} value @returns {number} */
   const template = value => { const known=templateIds.get(value); if(known!==undefined)return known; const index=templates.length; templates.push(value); templateIds.set(value,index); return index; };
   /** @type {(string|number)[][]} */ const allRows = [];
-  const owners = canonical.map(catalog => {
+  /** @type {PooledOwner[]} */ const owners = canonical.map(catalog => {
     /** @type {Map<string,{en:CatalogMessage[],es:CatalogMessage[]}>} */ const pairs = new Map();
     /** @type {Map<string,(string|number)[][]>} */ const groups = new Map();
     for (const message of catalog.messages) { const pair = pairs.get(message.key) ?? { en: [], es: [] }; (message.locale==='en'?pair.en:pair.es).push(message); pairs.set(message.key, pair); }
@@ -83,7 +85,25 @@ export function poolCatalogs(catalogs) {
 }
 /** @param {readonly Catalog[]} catalogs */
 export function compressCatalogs(catalogs) {
-  const canonical = canonicalCatalogs(catalogs), pooled = Buffer.from(JSON.stringify(poolCatalogs(canonical)));
+  const canonical = canonicalCatalogs(catalogs);
+  const pool = poolCatalogs(canonical);
+  // Keep each owner's row order and template pool. Neighboring IDs usually
+  // differ by little, so owner-local deltas compress well with native gzip.
+  for (const [, groups] of pool.c) {
+    let previousEnglish = 0;
+    let previousSpanish = 0;
+    for (const [, rows] of groups) {
+      for (const row of rows) {
+        const english = /** @type {number} */ (row[1]);
+        const spanish = /** @type {number} */ (row[2]);
+        row[1] = english - previousEnglish;
+        row[2] = spanish - previousSpanish;
+        previousEnglish = english;
+        previousSpanish = spanish;
+      }
+    }
+  }
+  const pooled = Buffer.from(JSON.stringify({ ...pool, v: 2 }));
   const compressed = gzipSync(pooled, { level: 9 });
   return {
     format: 1, data: encodeBase85(compressed), compressedBytes: compressed.length, decodedBytes: pooled.length,

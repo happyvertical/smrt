@@ -35,3 +35,51 @@ for (const width of [320, 390]) {
     });
   }
 }
+
+test('preserves native permission payload and focus across locale changes and a host retry', async ({ page }) => {
+  await page.goto('/e2e/density-responsive.html?surface=permissions&native-contract=true');
+  const form = page.getByRole('form', { name: 'Role grants' });
+  const pending = form.getByRole('checkbox', { name: 'Pending grant', includeHidden: true });
+  const original = form.getByRole('checkbox', { name: 'Original grant', includeHidden: true });
+  const fallback = form.locator('details').filter({ has: page.getByText('Pending grant', { exact: true }) });
+  await form.getByRole('searchbox').fill('grant');
+  await expect(fallback).toHaveAttribute('open', '');
+  await original.press('Space');
+  await pending.press('Space');
+  await expect(original).not.toBeChecked();
+  await expect(pending).toBeChecked();
+  const payload = () => form.evaluate((element: HTMLFormElement) => new FormData(element).getAll('grant'));
+  const switchLocale = page.getByRole('button', { name: 'Switch locale' });
+  for (const [caption, count] of [['Otros', '1 seleccionados'], ['Other', '1 selected']]) {
+    await switchLocale.evaluate((button: HTMLButtonElement) => button.click());
+    await expect(pending).toBeFocused();
+    await expect(fallback.locator('summary > span').first()).toHaveText(caption);
+    await expect(fallback.locator('[data-smrt-part="count"]')).toHaveText(count);
+    await expect(form.locator('details')).toHaveCount(3);
+    expect(await payload()).toEqual(['.read']);
+  }
+  await page.getByRole('button', { name: 'Retry grants' }).click();
+  expect(await payload()).toEqual(['.write']);
+});
+
+test('blocks native password submission through an empty localized mismatch override', async ({ page }) => {
+  await page.goto('/e2e/density-responsive.html?surface=permissions&native-contract=true');
+  const form = page.getByRole('form', { name: 'Credential form' });
+  const password = form.locator('#credential');
+  const confirm = form.locator('#credential-confirm');
+  const valid = () => form.evaluate((element: HTMLFormElement) => element.checkValidity());
+  await password.fill('long-example-a');
+  await confirm.fill('long-example-b');
+  expect(await valid()).toBe(false);
+  await page.getByRole('button', { name: 'Switch locale' }).click();
+  await expect(confirm).toHaveJSProperty('validationMessage', 'Passwords do not match');
+  await form.evaluate((element) => {
+    element.addEventListener('submit', () => { element.dataset.submitted = 'yes'; });
+  });
+  await form.getByRole('button', { name: 'Check credentials' }).click();
+  await expect(form).not.toHaveAttribute('data-submitted', 'yes');
+  await confirm.fill('long-example-a');
+  expect(await valid()).toBe(true);
+  await form.getByRole('button', { name: 'Check credentials' }).click();
+  await expect(form).toHaveAttribute('data-submitted', 'yes');
+});

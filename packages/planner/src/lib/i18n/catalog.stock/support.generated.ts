@@ -2336,6 +2336,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-support',
     },
     {
+      key: 'support.recipe.message_field',
+      locale: 'en',
+      template: 'Message',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
       key: 'support.recipe.messages',
       locale: 'en',
       template: 'Messages',
@@ -2381,6 +2387,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.recipe.ticket',
       locale: 'en',
       template: 'ticket',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
+      key: 'support.recipe.ticket_field',
+      locale: 'en',
+      template: 'Ticket',
       packageName: '@happyvertical/smrt-support',
     },
     {
@@ -2579,6 +2591,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.ui.ineligible',
       locale: 'en',
       template: 'ineligible',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
+      key: 'support.ui.interaction_summary',
+      locale: 'en',
+      template: '{direction} via {channel}',
       packageName: '@happyvertical/smrt-support',
     },
     {
@@ -5337,6 +5355,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-support',
     },
     {
+      key: 'support.recipe.message_field',
+      locale: 'es',
+      template: 'Mensaje',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
       key: 'support.recipe.messages',
       locale: 'es',
       template: 'Mensajes',
@@ -5383,6 +5407,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.recipe.ticket',
       locale: 'es',
       template: 'solicitud de soporte',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
+      key: 'support.recipe.ticket_field',
+      locale: 'es',
+      template: 'Solicitud de soporte',
       packageName: '@happyvertical/smrt-support',
     },
     {
@@ -5582,6 +5612,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.ui.ineligible',
       locale: 'es',
       template: 'no apto',
+      packageName: '@happyvertical/smrt-support',
+    },
+    {
+      key: 'support.ui.interaction_summary',
+      locale: 'es',
+      template: '{direction} por {channel}',
       packageName: '@happyvertical/smrt-support',
     },
     {

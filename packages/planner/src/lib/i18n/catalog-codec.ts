@@ -49,8 +49,9 @@ export function expandPlannerCatalogs(
   expectedOwners: number,
   expectedMessages: number,
 ): readonly ApplicationMessageCatalog[] {
-  if (!value || typeof value !== 'object' || Reflect.get(value, 'v') !== 1)
-    throw invalid();
+  if (!value || typeof value !== 'object') throw invalid();
+  const version = Reflect.get(value, 'v');
+  if (version !== 1 && version !== 2) throw invalid();
   const templates: unknown = Reflect.get(value, 't'),
     owners: unknown = Reflect.get(value, 'c');
   if (
@@ -75,6 +76,8 @@ export function expandPlannerCatalogs(
     const packageName = catalog[0],
       messages: ApplicationMessageCatalog['messages'][number][] = [];
     names.add(packageName);
+    let previousEnglish = 0;
+    let previousSpanish = 0;
     for (const group of catalog[1]) {
       if (
         !Array.isArray(group) ||
@@ -86,7 +89,21 @@ export function expandPlannerCatalogs(
       for (const row of group[1]) {
         if (!Array.isArray(row) || ![3, 4, 6].includes(row.length))
           throw invalid();
-        const [suffix, en, es, flags = 0, enCount = 1, esCount = 1] = row;
+        const [
+          suffix,
+          englishId,
+          spanishId,
+          flags = 0,
+          enCount = 1,
+          esCount = 1,
+        ] = row;
+        if (
+          version === 2 &&
+          (!Number.isSafeInteger(englishId) || !Number.isSafeInteger(spanishId))
+        )
+          throw invalid();
+        const en = version === 2 ? previousEnglish + englishId : englishId;
+        const es = version === 2 ? previousSpanish + spanishId : spanishId;
         if (
           typeof suffix !== 'string' ||
           !integer(en, templates.length - 1) ||
@@ -98,6 +115,8 @@ export function expandPlannerCatalogs(
           !esCount
         )
           throw invalid();
+        previousEnglish = en;
+        previousSpanish = es;
         const english = templates[en],
           spanish = templates[es];
         if (typeof english !== 'string' || typeof spanish !== 'string')

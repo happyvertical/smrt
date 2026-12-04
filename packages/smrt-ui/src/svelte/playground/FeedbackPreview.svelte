@@ -1,4 +1,5 @@
 <script lang="ts">
+import { getRegisteredDefault } from '../../i18n/registry.js';
 import { P } from '../../i18n/strings.playground.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
@@ -19,6 +20,13 @@ import Dropdown from '../../components/ui/Dropdown.svelte';
 import Popover from '../../components/ui/Popover.svelte';
 
 const toaster = createToaster();
+const savedKey = P['ui.playground.settings_saved'];
+function showSavedToast() {
+  toaster.success(getRegisteredDefault(savedKey) ?? savedKey, {
+    duration: 0,
+    messageKey: savedKey,
+  });
+}
 let progress = $state(42);
 let drawerOpen = $state(false);
 const menu = $derived([
@@ -29,7 +37,7 @@ const menu = $derived([
 </script>
 
 <div class="smrt-feedback-preview__root" data-smrt-component="FeedbackPreview">
-  <header><div><p class="smrt-feedback-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.feedback_and_disclosure'])}</p><h4>{t(P['ui.playground.status_progress_overlays_and_layered_interaction'])}</h4></div><div class="smrt-feedback-preview__actions" data-smrt-part="actions"><Button size="sm" onclick={() => toaster.success(t(P['ui.playground.settings_saved']), { duration: 0 })}>{t(P['ui.playground.show_toast'])}</Button><Button size="sm" variant="secondary" onclick={() => drawerOpen = true}>{t(P['ui.playground.open_drawer'])}</Button></div></header>
+  <header><div><p class="smrt-feedback-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.feedback_and_disclosure'])}</p><h4>{t(P['ui.playground.status_progress_overlays_and_layered_interaction'])}</h4></div><div class="smrt-feedback-preview__actions" data-smrt-part="actions"><Button size="sm" onclick={showSavedToast}>{t(P['ui.playground.show_toast'])}</Button><Button size="sm" variant="secondary" onclick={() => drawerOpen = true}>{t(P['ui.playground.open_drawer'])}</Button></div></header>
 
   <section><h5>{t(P['ui.playground.alerts'])}</h5><div class="smrt-feedback-preview__stack" data-smrt-part="list"><Alert title={t(P['ui.playground.information'])}>{t(P['ui.playground.the_index_will_refresh_in_the_background'])}</Alert><Alert variant="success" title={t(P['ui.playground.published'])}>{t(P['ui.playground.your_changes_are_live'])}</Alert><Alert variant="warning" title={t(P['ui.playground.review_needed'])}>{t(P['ui.playground.two_fields_use_inherited_defaults'])}</Alert><Alert variant="error" title={t(P['ui.playground.connection_lost'])} dismissible>{t(P['ui.playground.reconnect_before_submitting'])}</Alert></div></section>
 

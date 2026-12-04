@@ -217,24 +217,30 @@ const manualController = createDataTableController({
   initialState: { page: 2, pageSize: 25 },
 });
 const virtualRows = createDataTableConformanceRows(120);
-const conformanceLabels = $derived<Record<string, string>>({
-  Account: t(P['ui.playground.account']),
-  Team: t(P['ui.playground.team']),
-  Actual: t(P['ui.playground.actual']),
-  Forecast: t(P['ui.playground.forecast']),
-  Variance: t(P['ui.playground.variance']),
-  Status: t(P['ui.playground.status']),
-  Action: t(P['ui.playground.action']),
-  Dimensions: t(P['ui.playground.dimensions']),
-  Performance: t(P['ui.playground.performance']),
-});
+const conformanceColumnLabels = $derived(
+  new Map([
+    ['account', t(P['ui.playground.account'])],
+    ['team', t(P['ui.playground.team'])],
+    ['actual', t(P['ui.playground.actual'])],
+    ['forecast', t(P['ui.playground.forecast'])],
+    ['variance', t(P['ui.playground.variance'])],
+    ['status', t(P['ui.playground.status'])],
+    ['action', t(P['ui.playground.action'])],
+  ]),
+);
+const conformanceGroupLabels = $derived(
+  new Map([
+    ['dimensions', t(P['ui.playground.dimensions'])],
+    ['performance', t(P['ui.playground.performance'])],
+  ]),
+);
 const conformanceColumns = $derived(
   dataTableConformanceColumns.map((column) => ({
     ...column,
-    label: conformanceLabels[column.label] ?? column.label,
+    label: conformanceColumnLabels.get(column.id) ?? column.label,
     headerPath: column.headerPath?.map((header) => ({
       ...header,
-      label: conformanceLabels[header.label] ?? header.label,
+      label: conformanceGroupLabels.get(header.id) ?? header.label,
     })),
   })),
 );

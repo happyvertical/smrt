@@ -1,8 +1,10 @@
 <script lang="ts">
 import '../../i18n/strings.foundation.js';
+import { formatLocalizedNumber } from '../../i18n/format.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 export interface Props {
   /** Current progress value, or undefined to show indeterminate state. */
   value?: number;
@@ -41,7 +43,12 @@ const normalized = $derived(
     : Math.min(100, Math.max(0, (((value ?? min) - min) / (max - min)) * 100)),
 );
 const displayValue = $derived(
-  value === undefined ? '' : `${Math.round(normalized)}%`,
+  value === undefined
+    ? ''
+    : formatLocalizedNumber(Math.round(normalized) / 100, {
+        locale: i18n.locale,
+        options: { style: 'percent' },
+      }),
 );
 </script>
 {#if variant === 'circular'}

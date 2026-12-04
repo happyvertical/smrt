@@ -36,6 +36,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'message',
     },
     {
+      key: 'support.recipe.message_field',
+      locale: 'en',
+      template: 'Message',
+    },
+    {
       key: 'support.recipe.messages',
       locale: 'en',
       template: 'Messages',
@@ -74,6 +79,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.recipe.ticket',
       locale: 'en',
       template: 'ticket',
+    },
+    {
+      key: 'support.recipe.ticket_field',
+      locale: 'en',
+      template: 'Ticket',
     },
     {
       key: 'support.recipe.ticket_number',
@@ -239,6 +249,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.ui.ineligible',
       locale: 'en',
       template: 'ineligible',
+    },
+    {
+      key: 'support.ui.interaction_summary',
+      locale: 'en',
+      template: '{direction} via {channel}',
     },
     {
       key: 'support.ui.linked_work',

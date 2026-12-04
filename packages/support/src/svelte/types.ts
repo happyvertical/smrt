@@ -15,6 +15,10 @@ import type { SupportInteraction } from '../models/support-interaction.js';
 import type { SupportServiceTarget } from '../models/support-service-target.js';
 import type { SupportCharge } from '../models/support-settlement.js';
 import type { CaseTimelineItem } from '../services/support-case-service.js';
+import type {
+  SupportChannelKind,
+  SupportInteractionDirection,
+} from '../types.js';
 
 export interface SupportCaseView {
   id: string;
@@ -23,6 +27,8 @@ export interface SupportCaseView {
   status: string;
   priority: string;
   severity: string;
+  /** Presentation provenance set by the Support case adapter. */
+  severityCaption?: { kind: 'literal'; caption: string } | { kind: 'stock' };
   channelKind: string;
   clientProfileId: string | null;
   projectId: string | null;
@@ -40,6 +46,8 @@ export interface CaseTimelineItemView {
   occurredAt: string;
   actorKind: string;
   summary: string;
+  /** Set by the Support timeline adapter when both terms are stock enums. */
+  stockInteractionSummary?: true;
   body: string;
   direction: string | null;
   channelKind: string | null;
@@ -69,11 +77,59 @@ function toIso(value: Date | string | null | undefined): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+const stockSeverityCodes = ['sev1', 'sev2', 'sev3', 'sev4'];
+
+function resolveSeverityCaption(
+  supportCase: SupportCase,
+): SupportCaseView['severityCaption'] {
+  const { severity } = supportCase;
+  const { severityDefinitions } = supportCase.getPlanSnapshot();
+  if (
+    severityDefinitions &&
+    typeof severityDefinitions === 'object' &&
+    !Array.isArray(severityDefinitions) &&
+    Object.keys(severityDefinitions).length > 0
+  ) {
+    const vocabulary = severityDefinitions as Record<string, unknown>;
+    const definition = Object.hasOwn(vocabulary, severity)
+      ? vocabulary[severity]
+      : undefined;
+    if (
+      definition &&
+      typeof definition === 'object' &&
+      Object.hasOwn(definition, 'label') &&
+      'label' in definition &&
+      typeof definition.label === 'string'
+    ) {
+      return { kind: 'literal', caption: definition.label };
+    }
+    return undefined;
+  }
+  if (stockSeverityCodes.includes(severity)) {
+    return { kind: 'stock' };
+  }
+}
+
+const stockInteractionDirections: readonly SupportInteractionDirection[] = [
+  'inbound',
+  'outbound',
+  'internal',
+];
+const stockInteractionChannels: readonly SupportChannelKind[] = [
+  'chat',
+  'email',
+  'phone',
+  'voice',
+  'web',
+  'api',
+];
+
 /** Adapt a SupportCase model to the queue/detail view shape. */
 export function toSupportCaseView(
   supportCase: SupportCase,
   options: { assignedSpecialistName?: string | null } = {},
 ): SupportCaseView {
+  const severityCaption = resolveSeverityCaption(supportCase);
   return {
     id: supportCase.id ?? '',
     caseNumber: supportCase.caseNumber,
@@ -81,6 +137,7 @@ export function toSupportCaseView(
     status: supportCase.status,
     priority: supportCase.priority,
     severity: supportCase.severity,
+    ...(severityCaption ? { severityCaption } : {}),
     channelKind: supportCase.channelKind,
     clientProfileId: supportCase.clientProfileId,
     projectId: supportCase.projectId,
@@ -100,14 +157,19 @@ export function toCaseTimelineItemView(
 ): CaseTimelineItemView {
   if (item.kind === 'interaction' && item.interaction) {
     const interaction = item.interaction as SupportInteraction;
+    const { direction, channelKind } = interaction;
+    const stockSummary =
+      stockInteractionDirections.includes(direction) &&
+      stockInteractionChannels.includes(channelKind);
     return {
       kind: 'interaction',
       occurredAt: toIso(interaction.occurredAt) ?? '',
       actorKind: interaction.actorKind,
-      summary: `${interaction.direction} ${interaction.channelKind}`,
+      summary: [direction, channelKind].filter(Boolean).join(' '),
+      ...(stockSummary ? { stockInteractionSummary: true } : {}),
       body: interaction.body,
-      direction: interaction.direction,
-      channelKind: interaction.channelKind,
+      direction,
+      channelKind,
       eventType: null,
     };
   }

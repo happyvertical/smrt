@@ -8,6 +8,7 @@ import '../../i18n/strings.foundation.js';
  * Useful for budget tracking, task completion, etc.
  */
 
+import { formatLocalizedNumber } from '../../i18n/format.js';
 import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
@@ -75,7 +76,11 @@ const displayLabel = $derived.by(() => {
   if (label) return label;
   if (showValue)
     return `${value.toLocaleString(i18n.locale)} / ${max.toLocaleString(i18n.locale)}`;
-  return `${Math.round(percentage)}%`;
+  const rounded = Math.round(percentage);
+  return formatLocalizedNumber(rounded === 0 ? 0 : rounded / 100, {
+    locale: i18n.locale,
+    options: { style: 'percent' },
+  });
 });
 </script>
 

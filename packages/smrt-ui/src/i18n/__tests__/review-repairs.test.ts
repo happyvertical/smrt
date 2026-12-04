@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
 import { createControlInteractionRegistry } from '../../components/forms/control-interaction.js';
@@ -131,4 +137,95 @@ it('retains public default catalog values, owners and conflicts when its unused 
   });
   expect(store.t('ui.message_bubble.agent')).toBe('Caller assistant');
   expect(JSON.stringify(messageCatalog)).toBe(before);
+});
+
+it('keeps literal staged feedback and empty authored action captions', async () => {
+  const user = userEvent.setup();
+  const registry = createControlInteractionRegistry({
+    isLocalGesture: () => true,
+    policy: (command) =>
+      command.action === 'apply' && command.identity.controlId === 'blocked'
+        ? { allowed: false, reason: 'cannot_apply' }
+        : { allowed: true },
+  });
+  const stage = async (controlId: string, label: string) => {
+    const identity = { formId: 'profile', controlId };
+    let value = 'Before';
+    registry.register({
+      identity,
+      metadata: { kind: 'text', label },
+      getValue: () => value,
+      setValue: (next) => {
+        value = String(next);
+      },
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'After' },
+      { source: 'agent' },
+    );
+  };
+  const view = render(Harness, {
+    mode: 'staged',
+    registry,
+    snapshot: snapshot('en'),
+    labels: {
+      edit: '',
+      apply: '',
+      discard: '',
+      appliedStatus: 'Saved {SKU}',
+      discardedStatus: 'Dropped {SKU}',
+      invalid: 'Invalid {SKU}',
+      batchStatus: 'Processed {completed} of {total} ({SKU})',
+    },
+  });
+  await stage('first', 'Order');
+  const region = () =>
+    within(
+      view.container.querySelector(
+        'section[data-smrt-component="StagedControlReview"]',
+      )!,
+    );
+  const actions = (label: string) =>
+    region().getAllByRole('button', {
+      name: new RegExp(`^(?:(?:Apply|Discard) )?${label}$`),
+    });
+  expect
+    .soft(
+      region().getByRole('textbox', {
+        name: /^(?:Edit proposed value for )?Order$/,
+      }),
+    )
+    .toHaveAccessibleName('Order');
+  const [apply, discard] = actions('Order');
+  expect.soft(apply).toHaveAccessibleName('Order');
+  expect.soft(discard).toHaveAccessibleName('Order');
+  expect(apply.textContent?.trim()).toBe('');
+  expect(discard.textContent?.trim()).toBe('');
+  await user.click(apply);
+  const status = () => screen.getByRole('status').textContent;
+  expect.soft(status()).toBe('Saved {SKU}');
+  await stage('second', 'Invoice');
+  const [, discardInvoice] = actions('Invoice');
+  await user.click(discardInvoice);
+  expect.soft(status()).toBe('Dropped {SKU}');
+  await stage('blocked', 'Blocked');
+  const [applyBlocked] = actions('Blocked');
+  await user.click(applyBlocked);
+  expect.soft(status()).toBe('Invalid {SKU}');
+  await stage('third', 'Item');
+  await user.click(
+    screen.getByRole('button', { name: 'Discard valid changes' }),
+  );
+  expect.soft(status()).toBe('Processed 2 of 2 ({SKU})');
+  await view.rerender({ labels: {} });
+  await stage('fourth', 'Customer');
+  expect(
+    region().getByRole('textbox', { name: 'Edit proposed value for Customer' }),
+  ).toBeVisible();
+  expect(
+    region().getByRole('button', { name: 'Apply Customer' }),
+  ).toBeVisible();
+  expect(
+    region().getByRole('button', { name: 'Discard Customer' }),
+  ).toBeVisible();
 });

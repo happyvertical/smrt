@@ -53,12 +53,13 @@ import { cookbookView } from '../library/view.svelte.ts';
 import { runViewTransition } from '../motion/view-transition.ts';
 import { plannerLoaders, resolveRecipeExport } from '../overviews/registry.ts';
 import {
+  activeRecipePageScope,
   recipes as authoredRecipes,
   recipesById as authoredRecipesById,
   hasNavKey,
   recipeNav,
 } from '../recipes/index.ts';
-import { menuEntryWords, pageScope, scopePreset } from '../recipes/scope.ts';
+import { menuEntryWords, scopePreset } from '../recipes/scope.ts';
 import { navItemId } from '../recipes/sections.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { RUNTIME_REPORT_MODEL } from '../reports/sources.ts';
@@ -277,14 +278,7 @@ const scope = $derived.by(() => {
   if (!model || !modelRoute) return undefined;
   return (
     recordFilter(routeParts.search, model) ??
-    pageScope(
-      model.id,
-      modelRoute.view,
-      recipeState.ids.flatMap((id) => {
-        const recipe = recipes.find((r) => r.id === id);
-        return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
-      }),
-    )
+    activeRecipePageScope(model.id, modelRoute.view, recipeState.ids)
   );
 });
 const preset = $derived(scopePreset(scope));

@@ -16,7 +16,9 @@ export const recipeMessages = defineMessages({
   'support.recipe.customer': 'Customer',
   'support.recipe.assigned_to': 'Assigned to',
   'support.recipe.message': 'message',
+  'support.recipe.message_field': 'Message',
   'support.recipe.ticket': 'ticket',
+  'support.recipe.ticket_field': 'Ticket',
   'support.recipe.name': 'Name',
   'support.recipe.most_tickets_at_once': 'Most tickets at once',
   'support.recipe.keep_every_customer_request_for_help_in_one_place_until_it_is_solved':

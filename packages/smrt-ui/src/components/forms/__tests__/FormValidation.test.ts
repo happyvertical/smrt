@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Form from '../Form.svelte';
 import { validateBeforeSubmit } from '../form-validation.js';
 import PasswordInput from '../PasswordInput.svelte';
+import PasswordValidityFixture from './password-validity.fixture.svelte';
 
 function plainForm() {
   document.body.innerHTML = `<form method="POST" action="?/x">
@@ -100,6 +101,42 @@ describe('PasswordInput', () => {
     expect(confirm.validity.valid).toBe(true);
     await userEvent.type(pw, 'x'); // password changes after confirm
     expect(confirm.validationMessage).toBe('Passwords do not match');
+  });
+  it('keeps mismatch invalid with blank locale and host captions', async () => {
+    const user = userEvent.setup();
+    const key = 'ui.password_input.mismatch_message';
+    const spanish = { locale: 'es', messages: { [key]: 'No coinciden' } };
+    const view = render(PasswordValidityFixture, {
+      props: { snapshot: spanish },
+    });
+    const form = screen.getByRole<HTMLFormElement>('form', {
+      name: 'Password validity',
+    });
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    const confirm = screen.getByLabelText<HTMLInputElement>('Confirm password');
+    expect(confirm.checkValidity()).toBe(true);
+    await user.type(password, 'long-example-a');
+    await user.type(confirm, 'long-example-b');
+    expect(form.checkValidity()).toBe(false);
+    expect(confirm.validationMessage).toBe('No coinciden');
+    await view.rerender({
+      snapshot: { locale: 'es', messages: { [key]: '' } },
+    });
+    expect(confirm.validity.customError).toBe(true);
+    expect(form.checkValidity()).toBe(false);
+    expect(confirm.validationMessage).toBe('Passwords do not match');
+    await view.rerender({ snapshot: spanish, mismatchMessage: '' });
+    expect(form.checkValidity()).toBe(false);
+    await view.rerender({ mismatchMessage: 'Literal {SKU}' });
+    expect(confirm.validationMessage).toBe('Literal {SKU}');
+    await user.clear(confirm);
+    expect(form.checkValidity()).toBe(true);
+    await view.rerender({ required: true });
+    expect(confirm.validity.customError).toBe(false);
+    expect(confirm.validity.valueMissing).toBe(true);
+    expect(form.checkValidity()).toBe(false);
+    await user.type(confirm, 'long-example-a');
+    expect(form.checkValidity()).toBe(true);
   });
 });
 

@@ -24,6 +24,7 @@ import { selection } from '../planner/selection.svelte.ts';
 import { FEATURE_SECTION } from '../recipes/features.ts';
 import { renderHelp } from '../recipes/help.ts';
 import {
+  activeRecipePageScope,
   recipes as authoredRecipes,
   helpModels,
   navItemId,
@@ -32,7 +33,7 @@ import {
   sectionId,
 } from '../recipes/index.ts';
 import { childLinks, hasNavPage } from '../recipes/plumbing.ts';
-import { pageScope, scopePreset } from '../recipes/scope.ts';
+import { scopePreset } from '../recipes/scope.ts';
 import { navSectionOf } from '../recipes/sections.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 import { RUNTIME_REPORT_MODEL } from '../reports/sources.ts';
@@ -201,14 +202,7 @@ const declaredNoun = $derived(
 // instead; the query is read in the browser only (the page is prerendered).
 const navScope = $derived(
   catalogModel
-    ? pageScope(
-        catalogModel.id,
-        view,
-        recipeState.ids.flatMap((id) => {
-          const recipe = recipes.find((r) => r.id === id);
-          return recipe ? recipeNav(recipe, i18n.t, i18n.hasMessage) : [];
-        }),
-      )
+    ? activeRecipePageScope(catalogModel.id, view, recipeState.ids)
     : undefined,
 );
 const queryScope = $derived(

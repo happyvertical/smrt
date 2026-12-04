@@ -13,6 +13,7 @@ import {
   expandPlannerCatalogs,
   loadCompressedPlannerData,
 } from '../src/lib/i18n/catalog-codec.js';
+import { packageCatalogs } from '../src/lib/i18n/catalogs.js';
 import { loadPlannerCatalogs } from '../src/lib/i18n/compressed-catalogs.js';
 
 it('roundtrips every byte and partial block without JS/HTML delimiter escaping', () => {
@@ -80,6 +81,8 @@ it('preserves exact owner metadata, Unicode, both locales and duplicate multipli
 });
 it('loads the complete canonical bilingual payload with the native decoder', async () => {
   const catalogs = await loadPlannerCatalogs();
+  const canonical = canonicalCatalogs(packageCatalogs);
+  expect(canonicalCatalogs(catalogs)).toEqual(canonical);
   expect(catalogs).toHaveLength(compressedCatalogData.catalogCount);
   expect(
     catalogs.reduce((sum, catalog) => sum + catalog.messages.length, 0),
@@ -99,6 +102,160 @@ it('loads the complete canonical bilingual payload with the native decoder', asy
     ),
   ).toBe(true);
 });
+it('reproduces the complete generated stream from either source order', () => {
+  const reversed = [...packageCatalogs].reverse().map((catalog) => ({
+    ...catalog,
+    messages: [...catalog.messages].reverse(),
+  }));
+
+  expect(compressCatalogs(packageCatalogs)).toEqual(compressedCatalogData);
+  expect(compressCatalogs(reversed)).toEqual(compressedCatalogData);
+});
+
+it('decodes a fixed legacy gzip/Base85 stream with absolute row IDs', async () => {
+  const legacy = {
+    format: 1,
+    data: '/0fI-!!!!!!ag]=2ZB^2m9;dubGSeX45iDlxj;6%]iDT(FZ(z?_kmf1FwE4?*bZ:ETh.4MBNVZM@69-iKq#x3YDnXlVbrHFCy6BE@!#{24FJGu3HROhlV?.+m5wN1lV:ciQ7G=qmq_Uq!!!!!',
+    compressedBytes: 115,
+    decodedBytes: 121,
+    sha256: '66f35edf67b4a4a07476ba18ac5e761df3ae20fda4906365f2270991692b167c',
+    catalogCount: 1,
+    messageCount: 3,
+  };
+  const english = {
+    key: 'legacy.preview.editor.title',
+    locale: 'en',
+    template: 'Open 🦉 {label}',
+    packageName: 'legacy',
+  };
+
+  await expect(loadCompressedPlannerData(legacy)).resolves.toEqual([
+    {
+      packageName: 'legacy',
+      messages: [
+        english,
+        english,
+        {
+          key: 'legacy.preview.editor.title',
+          locale: 'es',
+          template: 'Abrir 🦉 {label}',
+        },
+      ],
+    },
+  ]);
+});
+
+it('applies signed deltas across groups and resets both IDs per owner', () => {
+  const pool = {
+    v: 2,
+    t: ['', 'Second', 'Segundo', 'Tercero'],
+    c: [
+      [
+        'a',
+        [
+          [
+            'a.one',
+            [
+              ['title', 1, 2, 1],
+              ['next', -1, 1],
+            ],
+          ],
+          ['a.two', [['title', 0, -1]]],
+        ],
+      ],
+      ['b', [['b.one', [['title', 1, 2]]]]],
+    ],
+  };
+
+  expect(expandPlannerCatalogs(pool, 2, 8)).toEqual([
+    {
+      packageName: 'a',
+      messages: [
+        {
+          key: 'a.one.title',
+          locale: 'en',
+          template: 'Second',
+          packageName: 'a',
+        },
+        { key: 'a.one.title', locale: 'es', template: 'Segundo' },
+        { key: 'a.one.next', locale: 'en', template: '' },
+        { key: 'a.one.next', locale: 'es', template: 'Tercero' },
+        { key: 'a.two.title', locale: 'en', template: '' },
+        { key: 'a.two.title', locale: 'es', template: 'Segundo' },
+      ],
+    },
+    {
+      packageName: 'b',
+      messages: [
+        { key: 'b.one.title', locale: 'en', template: 'Second' },
+        { key: 'b.one.title', locale: 'es', template: 'Segundo' },
+      ],
+    },
+  ]);
+});
+
+it('rejects invalid delta types, missing locale IDs and reconstructed bounds', () => {
+  for (const row of [
+    ['title'],
+    ['title', 0],
+    ['title', '0', 0],
+    ['title', 0, null],
+    ['title', 0.5, 0],
+    ['title', -1, 0],
+    ['title', 0, 1],
+    ['title', Number.MAX_SAFE_INTEGER + 1, 0],
+  ]) {
+    expect(() =>
+      expandPlannerCatalogs(
+        { v: 2, t: ['only'], c: [['owner', [['owner', [row]]]]] },
+        1,
+        2,
+      ),
+    ).toThrow('PLANNER_CATALOG_DATA_INVALID');
+  }
+  expect(() =>
+    expandPlannerCatalogs(
+      {
+        v: 2,
+        t: ['first', 'second'],
+        c: [
+          [
+            'owner',
+            [
+              [
+                'owner',
+                [
+                  ['first', 1, 0],
+                  ['overflow', Number.MAX_SAFE_INTEGER, 0],
+                ],
+              ],
+            ],
+          ],
+        ],
+      },
+      1,
+      4,
+    ),
+  ).toThrow('PLANNER_CATALOG_DATA_INVALID');
+});
+
+it('rejects incomplete locale pairs and keeps an empty catalog owner', async () => {
+  for (const locale of ['en', 'es']) {
+    expect(() =>
+      compressCatalogs([
+        {
+          packageName: 'owner',
+          messages: [{ key: 'owner.title', locale, template: '' }],
+        },
+      ]),
+    ).toThrow('missing canonical locale');
+  }
+  const catalogs = [{ packageName: 'owner', messages: [] }];
+  await expect(
+    loadCompressedPlannerData(compressCatalogs(catalogs)),
+  ).resolves.toEqual(catalogs);
+});
+
 it('rejects pre-start and in-flight cancellation without leaving startup active', async () => {
   const before = new AbortController();
   before.abort();

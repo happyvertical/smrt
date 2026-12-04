@@ -33,7 +33,7 @@ const {
 
 function factorChips(
   factors: Record<string, number | string | boolean>,
-): string[] {
+): { key: string; caption: string }[] {
   const labels: Record<string, string> = {
     status: 'support.routing.status',
     tenantMismatch: 'support.routing.tenantMismatch',
@@ -59,9 +59,11 @@ function factorChips(
           : ['status', 'projectQualification'].includes(key)
             ? enumLabel(t, value)
             : value;
-    return value === true
-      ? label
-      : t(L['support.routing.factor'], { label, value: display });
+    const caption =
+      value === true
+        ? label
+        : t(L['support.routing.factor'], { label, value: display });
+    return { key, caption };
   });
 }
 
@@ -87,8 +89,8 @@ const emptyMessageText = $derived(
             />
           </span>
           <span class="smrt-routing-rationale__factors" data-smrt-part="list">
-            {#each factorChips(entry.factors) as chip (chip)}
-              <span class="smrt-routing-rationale__factor" data-smrt-part="badge">{chip}</span>
+            {#each factorChips(entry.factors) as chip (chip.key)}
+              <span class="smrt-routing-rationale__factor" data-smrt-part="badge">{chip.caption}</span>
             {/each}
           </span>
         </span>

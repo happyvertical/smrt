@@ -33,6 +33,7 @@ export interface Props {
 }
 
 interface PermissionGroup {
+  category: string | null;
   id: string;
   label: string;
   items: readonly PermissionPickerItem[];
@@ -91,21 +92,19 @@ function words(value: string): string {
   const spaced = value
     .replace(/[._-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2');
-  return spaced
-    ? spaced.charAt(0).toLocaleUpperCase() + spaced.slice(1)
-    : t('ui.permission_picker.other');
+  return spaced.charAt(0).toLocaleUpperCase() + spaced.slice(1);
 }
 
-function categoryOf(permission: PermissionPickerItem): string {
+function categoryOf(permission: PermissionPickerItem): string | null {
   const category = permission.category?.trim();
   if (category) return category;
-  return words(permission.slug.split('.')[0] ?? '');
+  return words(permission.slug.split('.')[0] ?? '') || null;
 }
 
 function groupPermissions(
   catalog: readonly PermissionPickerItem[],
 ): PermissionGroup[] {
-  const byCategory = new Map<string, PermissionPickerItem[]>();
+  const byCategory = new Map<string | null, PermissionPickerItem[]>();
   for (const permission of catalog) {
     const category = categoryOf(permission);
     const group = byCategory.get(category) ?? [];
@@ -113,10 +112,17 @@ function groupPermissions(
     byCategory.set(category, group);
   }
   return [...byCategory.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => {
+      if (left === right) return 0;
+      // Keep the stock fallback in place when its localized caption changes.
+      if (left === null) return 1;
+      if (right === null) return -1;
+      return left.localeCompare(right);
+    })
     .map(([category, items], index) => ({
+      category,
       id: `permission-group-${index}`,
-      label: category,
+      label: category ?? t('ui.permission_picker.other'),
       items: [...items].sort((left, right) =>
         left.slug.localeCompare(right.slug),
       ),
@@ -124,7 +130,11 @@ function groupPermissions(
 }
 
 function displayName(permission: PermissionPickerItem): string {
-  return permission.name?.trim() || words(permission.slug);
+  return (
+    permission.name?.trim() ||
+    words(permission.slug) ||
+    t('ui.permission_picker.other')
+  );
 }
 
 function matches(permission: PermissionPickerItem, category: string): boolean {
@@ -162,7 +172,7 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
   <fieldset {disabled}>
     <legend class="smrt-permission-picker__visually-hidden" data-smrt-part="description">{label}</legend>
     <div class="smrt-permission-picker__groups" data-smrt-part="list">
-      {#each groups as group (group.label)}
+      {#each groups as group (group.category)}
         {@const groupVisible = group.items.some((permission) => matches(permission, group.label))}
         {@const selectedCount = group.items.filter((permission) => currentSelectedSlugs.has(permission.slug)).length}
         <details class="smrt-permission-picker__group" data-smrt-part="group" open={normalizedQuery ? groupVisible : undefined} hidden={!groupVisible}>
@@ -176,7 +186,7 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
                 <Checkbox
                   {name}
                   value={permission.slug}
-                  checked={selectedSlugs.has(permission.slug)}
+                  checked={currentSelectedSlugs.has(permission.slug)}
                   onchange={(event) => updateSelection(permission.slug, event.currentTarget.checked)}
                   label={displayName(permission)}
                   {disabled}

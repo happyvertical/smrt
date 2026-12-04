@@ -1,4 +1,10 @@
 <script lang="ts">
+import { untrack } from 'svelte';
+import {
+  createI18nContext,
+  type I18nSnapshot,
+  setI18nContext,
+} from '../../../i18n/context.svelte.js';
 import type { CodeSelectOption } from '../code-select-types.js';
 import {
   CountrySelect,
@@ -17,6 +23,7 @@ let {
   disabled = false,
   fieldsetDisabled = false,
   locale = 'en',
+  snapshot,
 }: {
   kind?: 'currency' | 'country' | 'province';
   initial?: string;
@@ -26,8 +33,13 @@ let {
   disabled?: boolean;
   fieldsetDisabled?: boolean;
   locale?: string;
+  snapshot?: I18nSnapshot;
 } = $props();
-let value = $state(initial);
+let value = $state(untrack(() => initial));
+const i18n = setI18nContext(createI18nContext(untrack(() => snapshot)));
+$effect.pre(() => {
+  i18n.snapshot = snapshot;
+});
 </script>
 <Form id="external" preventDefault={false}><span></span></Form>
 <fieldset disabled={fieldsetDisabled}>

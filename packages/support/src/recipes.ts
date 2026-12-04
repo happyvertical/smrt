@@ -132,12 +132,12 @@ export class SupportTicketsRecipe extends SmrtRecipe {
       fields: {
         body: {
           label: 'Message',
-          labelKey: 'support.recipe.message',
+          labelKey: 'support.recipe.message_field',
           order: 1,
         },
         caseId: {
           label: 'Ticket',
-          labelKey: 'support.recipe.ticket',
+          labelKey: 'support.recipe.ticket_field',
           order: 2,
         },
         direction: { order: 3 },

@@ -68,6 +68,7 @@ let resultStatus = $state<{
   action: string;
   control: string;
   ok: boolean;
+  reason?: string;
 } | null>(null);
 const status = $derived(
   resultStatus
@@ -76,7 +77,7 @@ const status = $derived(
           action: resultStatus.action,
           control: resultStatus.control,
         })
-      : t(P['ui.playground.command_denied'])
+      : (resultStatus.reason ?? t(P['ui.playground.command_denied']))
     : t(P['ui.playground.controls_are_ready_for_direct_use_or_agent_guidance']),
 );
 
@@ -88,6 +89,7 @@ async function command(command: ControlCommand) {
     action: command.action,
     control: command.identity.controlId,
     ok: result.ok,
+    reason: result.reason,
   };
 }
 

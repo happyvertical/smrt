@@ -39,6 +39,14 @@ const {
   workLinks = [],
 }: CaseDetailProps = $props();
 
+const severityText = $derived(
+  caseView.severityCaption?.kind === 'literal'
+    ? caseView.severityCaption.caption
+    : caseView.severityCaption?.kind === 'stock'
+      ? enumLabel(t, caseView.severity, true)
+      : caseView.severity,
+);
+
 function formatWhen(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
@@ -69,7 +77,7 @@ function formatWhen(iso: string): string {
         size="sm"
       />
       {#if caseView.severity}
-        <span class="smrt-case-detail__severity" data-smrt-part="meta">{enumLabel(t, caseView.severity, true)}</span>
+        <span class="smrt-case-detail__severity" data-smrt-part="meta">{severityText}</span>
       {/if}
       {#if caseView.reopenCount > 0}
         <span class="smrt-case-detail__reopens" data-smrt-part="meta">
@@ -126,7 +134,7 @@ function formatWhen(iso: string): string {
             {:else}
               <span>{link.targetLabel}</span>
             {/if}
-            <StatusBadge status="pending" label={enumLabel(t, link.status, true)} size="sm" />
+            <StatusBadge status="pending" label={link.status} case="as-is" size="sm" />
           </li>
         {/each}
       </ul>
@@ -144,9 +152,12 @@ function formatWhen(iso: string): string {
             <div class="smrt-case-detail__timeline-item-head" data-smrt-part="header">
               <span class="smrt-case-detail__timeline-actor" data-smrt-part="author">{enumLabel(t, item.actorKind)}</span>
               <span class="smrt-case-detail__timeline-summary" data-smrt-part="summary">
-                {item.kind === 'event'
-                  ? item.summary
-                  : [enumLabel(t, item.direction), enumLabel(t, item.channelKind)].join(' · ')}
+                {item.kind === 'interaction' && item.stockInteractionSummary
+                  ? t(L['support.ui.interaction_summary'], {
+                    direction: enumLabel(t, item.direction),
+                    channel: enumLabel(t, item.channelKind),
+                  })
+                  : item.summary}
               </span>
               <time datetime={item.occurredAt}>
                 {formatWhen(item.occurredAt)}

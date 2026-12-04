@@ -13,6 +13,7 @@ import type { HelpModel } from './help.ts';
 import { mergeRecipes, type RecipeOverlay } from './merge.ts';
 import overlay from './overlay.json' with { type: 'json' };
 import { type FieldPolicyRow, resolveFields } from './policy.ts';
+import { pageScope } from './scope.ts';
 import {
   buildSections,
   entryDescription,
@@ -54,6 +55,22 @@ export function getRecipe(
 }
 
 export const recipesById: ReadonlyMap<string, Recipe> = byId;
+
+/** Row filters come from authored navigation, independently of its live captions. */
+export function activeRecipePageScope(
+  modelId: string,
+  view: string | undefined,
+  activeRecipeIds: readonly string[],
+) {
+  const entries = activeRecipeIds.flatMap((id) =>
+    (byId.get(id)?.nav ?? []).map(({ model, key, filter }) => ({
+      model: { id: model },
+      key,
+      filter,
+    })),
+  );
+  return pageScope(modelId, view, entries);
+}
 
 /** The navigation sections (see `sections.ts`), one Options and Help page each. */
 export const sections: readonly RecipeSection[] = buildSections(recipes);

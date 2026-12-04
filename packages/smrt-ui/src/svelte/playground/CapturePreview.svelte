@@ -11,20 +11,23 @@ import Button from '../../components/ui/Button.svelte';
 
 let cameraOn = $state(false);
 let stylusOnly = $state(false);
-let posted = $state<string | null>(null);
+let postedEntries = $state.raw<[string, FormDataEntryValue][] | null>(null);
+const posted = $derived(
+  postedEntries
+    ?.map(([key, value]) =>
+      value instanceof File
+        ? `${key}: ${value.name || t(P['ui.playground.empty_file'])} ${value.size} B`
+        : `${key}: ${value}`,
+    )
+    .join(' · '),
+);
 
 function describeSubmission(
   event: SubmitEvent & { currentTarget: HTMLFormElement },
 ) {
   // The preview stays on the page; a real form would post natively.
   event.preventDefault();
-  const entries = [...new FormData(event.currentTarget).entries()].map(
-    ([key, value]) =>
-      value instanceof File
-        ? `${key}: ${value.name || t(P['ui.playground.empty_file'])} ${value.size} B`
-        : `${key}: ${value}`,
-  );
-  posted = entries.join(' · ');
+  postedEntries = [...new FormData(event.currentTarget).entries()];
 }
 </script>
 

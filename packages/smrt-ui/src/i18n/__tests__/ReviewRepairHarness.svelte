@@ -5,6 +5,7 @@ import MessageBubble from '../../components/chat/MessageBubble.svelte';
 import type { ControlInteractionRegistry } from '../../components/forms/control-interaction.js';
 import RelationInput from '../../components/forms/RelationInput.svelte';
 import StagedControlReview from '../../components/forms/StagedControlReview.svelte';
+import type { StagedControlReviewLabels } from '../../components/forms/staged-control-review.js';
 import MembershipCard from '../../components/memberships/MembershipCard.svelte';
 import type { I18nSnapshot } from '../context.svelte.js';
 import { createI18nContext, setI18nContext } from '../context.svelte.js';
@@ -19,7 +20,7 @@ let {
   snapshot: I18nSnapshot;
   mode: 'chat' | 'membership' | 'relation' | 'staged';
   status?: string;
-  labels?: { proposedBy?: string; stagedAt?: string };
+  labels?: Partial<StagedControlReviewLabels>;
   registry?: ControlInteractionRegistry;
 } = $props();
 const store = setI18nContext(createI18nContext(untrack(() => snapshot)));

@@ -2,6 +2,11 @@ import type { ApplicationMessage } from '@happyvertical/smrt-ui/i18n/catalog';
 /** Exact Spanish defaults; user content and protocol identifiers remain unchanged. */
 export const spanishMessages: readonly ApplicationMessage[] = [
   {
+    key: 'support.ui.interaction_summary',
+    locale: 'es',
+    template: '{direction} por {channel}',
+  },
+  {
     key: 'support.ui.reopened_count_one',
     locale: 'es',
     template: 'Reabierto {count} vez',
@@ -36,6 +41,11 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     key: 'support.recipe.message',
     locale: 'es',
     template: 'mensaje',
+  },
+  {
+    key: 'support.recipe.message_field',
+    locale: 'es',
+    template: 'Mensaje',
   },
   {
     key: 'support.recipe.messages',
@@ -77,6 +87,11 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     key: 'support.recipe.ticket',
     locale: 'es',
     template: 'solicitud de soporte',
+  },
+  {
+    key: 'support.recipe.ticket_field',
+    locale: 'es',
+    template: 'Solicitud de soporte',
   },
   {
     key: 'support.recipe.ticket_number',

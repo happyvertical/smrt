@@ -57,7 +57,7 @@ import { messageCatalog as stock52 } from './catalog.stock/webhooks.generated.js
 export const stockCatalogSelection = {
   sourcePath: 'packages/planner/src/lib/catalog/catalog.json',
   sourceSha256:
-    'dd92caf8df7cdaed56c0a4bfd6b12c22a77a82e40a89f40416484b34318e4f52',
+    'a2d0149989f48c2de134e1dfb85f7384f2d5d75679199d7a4a08d9e8007bab5b',
   selectedOwners: [
     '@happyvertical/smrt-ads',
     '@happyvertical/smrt-analytics',
@@ -2012,14 +2012,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/support/dist/i18n/catalog.js',
     publicSha256:
-      'ea0abe2c2b3f6d90dba9d4c924338e6d3a97d721f8fb410f628b97d746d10bf2',
+      '13e082acadda06c692255be33546dab15afcddb14653a7a494cc30f9118c1354',
     payloadSha256:
-      '30322e978142c2f5d47255febe53e1cdc5434a70e33663bc7442c118a40cb1fc',
+      '2d70f73c385866811842c41c691eae94d9d860303108062c1de8a0bdd31f56e3',
     sourceFiles: {
       'packages/support/src/i18n/catalog.es.ts':
-        'e7aaadf0b84976695d9c335cd5f6d428552307f874910ffb208c44b4523b9003',
+        '45591929bdb6dde510f73cff99d980a3d1e51dd6cfabcfacb99fff54577ea9e2',
       'packages/support/src/i18n/catalog.generated.ts':
-        '41119d850473467546c5d74f88bb31447fb55fce5921b9893c1cf46157517feb',
+        '5fe9326e5de17c52b5a8f946b2a2c6684352534c90e063ef668c14117e776157',
       'packages/support/src/i18n/catalog.ts':
         '0369736473a096114df978d53693bc38a73fb384aa216eecf2cef6710eed962b',
       'packages/support/src/i18n/enum-catalog.es.ts':
@@ -2043,9 +2043,9 @@ export const stockCatalogProvenance = [
       'packages/support/src/i18n/package-messages.ts':
         'f6e04f63f27b2f26beebde5ce513b77da73d1cceac84eb7b69d0e2924d48b45f',
       'packages/support/src/i18n/recipe-messages.ts':
-        '2459615237c3040823425b2d424f50cde2ee2d94e8a77b1c270fcf38a04f5daa',
+        '0ab53dfc4a6cb61b7501c511e656830ea78baf16a27edf9c08e9f1b96e389e26',
       'packages/support/src/svelte/strings.ts':
-        '869baca0f02386b9a7e48f45c2b38d6122797ccdbd459a11559d7fe624be30a6',
+        '4b7af98aa846489d7690e3afe031049c61b321d0d320c2c85e553ee31617ce44',
     },
   },
   {
@@ -2221,7 +2221,7 @@ export const stockCatalogProvenance = [
     publicSha256:
       'a8a25af610927889d0a6be27bd32e913672d02e99af5f530b8ef7cc75320a163',
     payloadSha256:
-      '87cc661c17a1340dc374b9e6dd4d6a293012221eb09733b232262a7f64a95431',
+      '0ee4d323de1b9d201b97223b13e1302b594ec6d93dabfe4efa522c1941dd8ce4',
     sourceFiles: {
       'packages/smrt-ui/src/charts/strings.ts':
         '096d940706de8c49e93e38f9708e259b04d6cbf97dac745fd563c5befdeab61a',
@@ -2230,9 +2230,9 @@ export const stockCatalogProvenance = [
       'packages/smrt-ui/src/i18n/catalog-tools.ts':
         '15b279c524cbc8d08badbf7509219683f2cd44f6a987412cae7c3b8a39320ecd',
       'packages/smrt-ui/src/i18n/catalog.es.ts':
-        '7e354f1e27711865e86e1c307c8e1eb736467b9bf2090e9e688bd707215d1a9c',
+        '842a0d7b50c511bc777ae506c06fe1d3096e61e24a2dec27d1a417dcb57e0d37',
       'packages/smrt-ui/src/i18n/catalog.generated.ts':
-        'f714c4d551c5cda485551feec00250f5668cfb7d30341849b1569f6528149f51',
+        'cb12863e1723ab36dafafdd630d7adbed1a358afd67fd58dbcff2861d48d731b',
       'packages/smrt-ui/src/i18n/catalog.playground.es.ts':
         '01814b8734a5a2ae9f39af7e05d8cf52435d0caff9c1a69d65365e8f18ae0e79',
       'packages/smrt-ui/src/i18n/catalog.ts':
@@ -2254,9 +2254,11 @@ export const stockCatalogProvenance = [
       'packages/smrt-ui/src/i18n/strings.playground.ts':
         'cd3734a3577da061eaf7d53e1560e26d4d3b775c6a0a108744c80616ef8497ce',
       'packages/smrt-ui/src/i18n/strings.ts':
-        '40eb446eca14da36735c0b2e1b59aef86715f284cf406c5e22462306d8aba38d',
+        '8db2df11e50e23ddec34ee1c36256cdbe6eb7d7cd06cbcabb68deee190c192c2',
       'packages/smrt-ui/src/i18n/strings.ui.ts':
         '2b1020dc520c36d897f62a5a1692d10ffd72a5ceaa2a2488e9b07e020ae8320d',
+      'packages/smrt-ui/src/i18n/subdivision-captions.ts':
+        'fc4fc3db84fbd2a1f04e15ccc85490c5e0797552d72589ef557b69631b3ca14a',
       'packages/smrt-ui/src/i18n/use-i18n.ts':
         '85d26e0a3ca39f14fcd1c728f37e50aa8bb47e57ea9ffd53628ecc73aeae3be2',
     },

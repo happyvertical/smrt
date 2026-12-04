@@ -2,7 +2,8 @@
 import '../../i18n/strings.foundation.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 /**
  * Loading Overlay Component
  *
@@ -42,6 +43,23 @@ let {
 }: Props = $props();
 
 const message = $derived(providedMessage ?? t('ui.loading_overlay.message'));
+const progressLabel = $derived.by(() => {
+  const [coefficient, exponent] = String(progress).split('e');
+  try {
+    // Percent formatting multiplies by 100. Shift the exact decimal input
+    // instead of introducing extra digits through floating-point division.
+    const ratio = Number.isFinite(progress)
+      ? (`${coefficient}e${Number(exponent ?? 0) - 2}` as Intl.StringNumericLiteral)
+      : progress;
+    return new Intl.NumberFormat(i18n.locale, {
+      style: 'percent',
+      maximumSignificantDigits: 21,
+      notation: exponent === undefined ? 'standard' : 'scientific',
+    }).format(ratio);
+  } catch {
+    return '–';
+  }
+});
 
 let dismissed = $state(false);
 
@@ -107,7 +125,7 @@ function handleKeydown(e: KeyboardEvent) {
 					<div class="smrt-loading-overlay__track" data-smrt-part="track">
 						<div class="smrt-loading-overlay__indicator" data-smrt-part="indicator" style:width="{progress}%"></div>
 					</div>
-					<span class="smrt-loading-overlay__value" data-smrt-part="value">{progress}%</span>
+					<span class="smrt-loading-overlay__value" data-smrt-part="value">{progressLabel}</span>
 				</div>
 			{/if}
 

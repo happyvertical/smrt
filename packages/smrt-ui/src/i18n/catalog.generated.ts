@@ -336,6 +336,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Confirm',
     },
     {
+      key: 'ui.currency_display.empty_code',
+      locale: 'en',
+      template: 'Currency code is empty.',
+    },
+    {
       key: 'ui.currency_display.invalid_code',
       locale: 'en',
       template: 'Invalid currency code: {code}',
@@ -349,6 +354,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.currency_display.no_minor_unit',
       locale: 'en',
       template: 'Currency code has no minor unit: {code}',
+    },
+    {
+      key: 'ui.currency_display.non_string_code',
+      locale: 'en',
+      template: 'Currency code must be text.',
     },
     {
       key: 'ui.data_table.aggregate',
@@ -2554,6 +2564,356 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.progress_bar.over_by',
       locale: 'en',
       template: 'Over by {amount}',
+    },
+    {
+      key: 'ui.province_select.ca_ab',
+      locale: 'en',
+      template: 'Alberta',
+    },
+    {
+      key: 'ui.province_select.ca_bc',
+      locale: 'en',
+      template: 'British Columbia',
+    },
+    {
+      key: 'ui.province_select.ca_mb',
+      locale: 'en',
+      template: 'Manitoba',
+    },
+    {
+      key: 'ui.province_select.ca_nb',
+      locale: 'en',
+      template: 'New Brunswick',
+    },
+    {
+      key: 'ui.province_select.ca_nl',
+      locale: 'en',
+      template: 'Newfoundland and Labrador',
+    },
+    {
+      key: 'ui.province_select.ca_ns',
+      locale: 'en',
+      template: 'Nova Scotia',
+    },
+    {
+      key: 'ui.province_select.ca_nt',
+      locale: 'en',
+      template: 'Northwest Territories',
+    },
+    {
+      key: 'ui.province_select.ca_nu',
+      locale: 'en',
+      template: 'Nunavut',
+    },
+    {
+      key: 'ui.province_select.ca_on',
+      locale: 'en',
+      template: 'Ontario',
+    },
+    {
+      key: 'ui.province_select.ca_pe',
+      locale: 'en',
+      template: 'Prince Edward Island',
+    },
+    {
+      key: 'ui.province_select.ca_qc',
+      locale: 'en',
+      template: 'Quebec',
+    },
+    {
+      key: 'ui.province_select.ca_sk',
+      locale: 'en',
+      template: 'Saskatchewan',
+    },
+    {
+      key: 'ui.province_select.ca_yt',
+      locale: 'en',
+      template: 'Yukon',
+    },
+    {
+      key: 'ui.province_select.us_ak',
+      locale: 'en',
+      template: 'Alaska',
+    },
+    {
+      key: 'ui.province_select.us_al',
+      locale: 'en',
+      template: 'Alabama',
+    },
+    {
+      key: 'ui.province_select.us_ar',
+      locale: 'en',
+      template: 'Arkansas',
+    },
+    {
+      key: 'ui.province_select.us_as',
+      locale: 'en',
+      template: 'American Samoa',
+    },
+    {
+      key: 'ui.province_select.us_az',
+      locale: 'en',
+      template: 'Arizona',
+    },
+    {
+      key: 'ui.province_select.us_ca',
+      locale: 'en',
+      template: 'California',
+    },
+    {
+      key: 'ui.province_select.us_co',
+      locale: 'en',
+      template: 'Colorado',
+    },
+    {
+      key: 'ui.province_select.us_ct',
+      locale: 'en',
+      template: 'Connecticut',
+    },
+    {
+      key: 'ui.province_select.us_dc',
+      locale: 'en',
+      template: 'District of Columbia',
+    },
+    {
+      key: 'ui.province_select.us_de',
+      locale: 'en',
+      template: 'Delaware',
+    },
+    {
+      key: 'ui.province_select.us_fl',
+      locale: 'en',
+      template: 'Florida',
+    },
+    {
+      key: 'ui.province_select.us_ga',
+      locale: 'en',
+      template: 'Georgia',
+    },
+    {
+      key: 'ui.province_select.us_gu',
+      locale: 'en',
+      template: 'Guam',
+    },
+    {
+      key: 'ui.province_select.us_hi',
+      locale: 'en',
+      template: 'Hawaii',
+    },
+    {
+      key: 'ui.province_select.us_ia',
+      locale: 'en',
+      template: 'Iowa',
+    },
+    {
+      key: 'ui.province_select.us_id',
+      locale: 'en',
+      template: 'Idaho',
+    },
+    {
+      key: 'ui.province_select.us_il',
+      locale: 'en',
+      template: 'Illinois',
+    },
+    {
+      key: 'ui.province_select.us_in',
+      locale: 'en',
+      template: 'Indiana',
+    },
+    {
+      key: 'ui.province_select.us_ks',
+      locale: 'en',
+      template: 'Kansas',
+    },
+    {
+      key: 'ui.province_select.us_ky',
+      locale: 'en',
+      template: 'Kentucky',
+    },
+    {
+      key: 'ui.province_select.us_la',
+      locale: 'en',
+      template: 'Louisiana',
+    },
+    {
+      key: 'ui.province_select.us_ma',
+      locale: 'en',
+      template: 'Massachusetts',
+    },
+    {
+      key: 'ui.province_select.us_md',
+      locale: 'en',
+      template: 'Maryland',
+    },
+    {
+      key: 'ui.province_select.us_me',
+      locale: 'en',
+      template: 'Maine',
+    },
+    {
+      key: 'ui.province_select.us_mi',
+      locale: 'en',
+      template: 'Michigan',
+    },
+    {
+      key: 'ui.province_select.us_mn',
+      locale: 'en',
+      template: 'Minnesota',
+    },
+    {
+      key: 'ui.province_select.us_mo',
+      locale: 'en',
+      template: 'Missouri',
+    },
+    {
+      key: 'ui.province_select.us_mp',
+      locale: 'en',
+      template: 'Northern Mariana Islands',
+    },
+    {
+      key: 'ui.province_select.us_ms',
+      locale: 'en',
+      template: 'Mississippi',
+    },
+    {
+      key: 'ui.province_select.us_mt',
+      locale: 'en',
+      template: 'Montana',
+    },
+    {
+      key: 'ui.province_select.us_nc',
+      locale: 'en',
+      template: 'North Carolina',
+    },
+    {
+      key: 'ui.province_select.us_nd',
+      locale: 'en',
+      template: 'North Dakota',
+    },
+    {
+      key: 'ui.province_select.us_ne',
+      locale: 'en',
+      template: 'Nebraska',
+    },
+    {
+      key: 'ui.province_select.us_nh',
+      locale: 'en',
+      template: 'New Hampshire',
+    },
+    {
+      key: 'ui.province_select.us_nj',
+      locale: 'en',
+      template: 'New Jersey',
+    },
+    {
+      key: 'ui.province_select.us_nm',
+      locale: 'en',
+      template: 'New Mexico',
+    },
+    {
+      key: 'ui.province_select.us_nv',
+      locale: 'en',
+      template: 'Nevada',
+    },
+    {
+      key: 'ui.province_select.us_ny',
+      locale: 'en',
+      template: 'New York',
+    },
+    {
+      key: 'ui.province_select.us_oh',
+      locale: 'en',
+      template: 'Ohio',
+    },
+    {
+      key: 'ui.province_select.us_ok',
+      locale: 'en',
+      template: 'Oklahoma',
+    },
+    {
+      key: 'ui.province_select.us_or',
+      locale: 'en',
+      template: 'Oregon',
+    },
+    {
+      key: 'ui.province_select.us_pa',
+      locale: 'en',
+      template: 'Pennsylvania',
+    },
+    {
+      key: 'ui.province_select.us_pr',
+      locale: 'en',
+      template: 'Puerto Rico',
+    },
+    {
+      key: 'ui.province_select.us_ri',
+      locale: 'en',
+      template: 'Rhode Island',
+    },
+    {
+      key: 'ui.province_select.us_sc',
+      locale: 'en',
+      template: 'South Carolina',
+    },
+    {
+      key: 'ui.province_select.us_sd',
+      locale: 'en',
+      template: 'South Dakota',
+    },
+    {
+      key: 'ui.province_select.us_tn',
+      locale: 'en',
+      template: 'Tennessee',
+    },
+    {
+      key: 'ui.province_select.us_tx',
+      locale: 'en',
+      template: 'Texas',
+    },
+    {
+      key: 'ui.province_select.us_um',
+      locale: 'en',
+      template: 'United States Minor Outlying Islands',
+    },
+    {
+      key: 'ui.province_select.us_ut',
+      locale: 'en',
+      template: 'Utah',
+    },
+    {
+      key: 'ui.province_select.us_va',
+      locale: 'en',
+      template: 'Virginia',
+    },
+    {
+      key: 'ui.province_select.us_vi',
+      locale: 'en',
+      template: 'Virgin Islands, U.S.',
+    },
+    {
+      key: 'ui.province_select.us_vt',
+      locale: 'en',
+      template: 'Vermont',
+    },
+    {
+      key: 'ui.province_select.us_wa',
+      locale: 'en',
+      template: 'Washington',
+    },
+    {
+      key: 'ui.province_select.us_wi',
+      locale: 'en',
+      template: 'Wisconsin',
+    },
+    {
+      key: 'ui.province_select.us_wv',
+      locale: 'en',
+      template: 'West Virginia',
+    },
+    {
+      key: 'ui.province_select.us_wy',
+      locale: 'en',
+      template: 'Wyoming',
     },
     {
       key: 'ui.range_slider.max_label',

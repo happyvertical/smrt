@@ -33097,6 +33097,13 @@
       "owner": "shared"
     },
     {
+      "path": "packages/smrt-ui/src/components/forms/slider-number-display.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/smrt-ui/src/components/forms/RangeSlider.svelte",
       "package": "smrt-ui",
       "sourceTags": [
@@ -33966,6 +33973,13 @@
       "owner": "shared",
       "sourceTags": [
         "new-pure-public-helper"
+      ]
+    },
+    {
+      "path": "packages/smrt-ui/src/i18n/subdivision-captions.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
       ]
     },
     {
