@@ -688,6 +688,7 @@ function restCrudParameters(
         required: false,
         location: 'query',
         description: 'Maximum number of items to return.',
+        descriptionKey: 'workbench.parameter.maximum_number_of_items_to_return',
         defaultValue: '50',
       },
       {
@@ -696,6 +697,7 @@ function restCrudParameters(
         required: false,
         location: 'query',
         description: 'Number of items to skip.',
+        descriptionKey: 'workbench.parameter.number_of_items_to_skip',
         defaultValue: '0',
       },
     ];
@@ -744,6 +746,7 @@ function cliCrudParameters(
         required: false,
         location: 'option',
         description: 'Maximum number of items to return.',
+        descriptionKey: 'workbench.parameter.maximum_number_of_items_to_return',
         defaultValue: '50',
       },
       {
@@ -752,6 +755,7 @@ function cliCrudParameters(
         required: false,
         location: 'option',
         description: 'Number of items to skip.',
+        descriptionKey: 'workbench.parameter.number_of_items_to_skip',
         defaultValue: '0',
       },
       {
@@ -760,6 +764,8 @@ function cliCrudParameters(
         required: false,
         location: 'option',
         description: 'Ordering expression, for example "created_at DESC".',
+        descriptionKey:
+          'workbench.parameter.ordering_expression_for_example_createdat_desc',
       },
       {
         name: '--where',
@@ -767,6 +773,7 @@ function cliCrudParameters(
         required: false,
         location: 'option',
         description: 'JSON filter conditions.',
+        descriptionKey: 'workbench.parameter.json_filter_conditions',
       },
     ];
   }
@@ -779,6 +786,8 @@ function cliCrudParameters(
         required: true,
         location: 'argument',
         description: 'Object ID. May also be passed as --id.',
+        descriptionKey:
+          'workbench.parameter.object_id_may_also_be_passed_as_id',
       },
     ];
   }
@@ -800,6 +809,7 @@ function cliCrudParameters(
         required: false,
         location: 'option',
         description: 'Path to a JSON object payload.',
+        descriptionKey: 'workbench.parameter.path_to_a_json_object_payload',
       },
       ...bodyParameters,
     ];
@@ -812,6 +822,7 @@ function cliCrudParameters(
       required: true,
       location: 'argument',
       description: 'Object ID. May also be passed as --id.',
+      descriptionKey: 'workbench.parameter.object_id_may_also_be_passed_as_id',
     },
     {
       name: '--from-file',
@@ -819,6 +830,7 @@ function cliCrudParameters(
       required: false,
       location: 'option',
       description: 'Path to a JSON object payload.',
+      descriptionKey: 'workbench.parameter.path_to_a_json_object_payload',
     },
     ...bodyParameters,
   ];
@@ -844,6 +856,8 @@ function cliCustomParameters(
       location: 'argument',
       description:
         'Optional object ID for instance actions. May also be passed as --id.',
+      descriptionKey:
+        'workbench.parameter.optional_object_id_for_instance_actions_may_also_be_passed_as_id',
     },
     ...params,
   ];
@@ -861,6 +875,7 @@ function mcpCrudParameters(
         required: false,
         location: 'input',
         description: 'Maximum number of items to return.',
+        descriptionKey: 'workbench.parameter.maximum_number_of_items_to_return',
         defaultValue: '50',
       },
       {
@@ -869,6 +884,7 @@ function mcpCrudParameters(
         required: false,
         location: 'input',
         description: 'Number of items to skip.',
+        descriptionKey: 'workbench.parameter.number_of_items_to_skip',
         defaultValue: '0',
       },
       {
@@ -877,6 +893,8 @@ function mcpCrudParameters(
         required: false,
         location: 'input',
         description: 'Ordering expression, for example "created_at DESC".',
+        descriptionKey:
+          'workbench.parameter.ordering_expression_for_example_createdat_desc',
       },
       {
         name: 'where',
@@ -884,6 +902,8 @@ function mcpCrudParameters(
         required: false,
         location: 'input',
         description: 'Filter conditions as key-value pairs.',
+        descriptionKey:
+          'workbench.parameter.filter_conditions_as_keyvalue_pairs',
       },
     ];
   }
@@ -896,6 +916,7 @@ function mcpCrudParameters(
         required: true,
         location: 'input',
         description: 'Unique identifier of the object.',
+        descriptionKey: 'workbench.parameter.unique_identifier_of_the_object',
       },
       {
         name: 'slug',
@@ -903,6 +924,8 @@ function mcpCrudParameters(
         required: false,
         location: 'input',
         description: 'URL-friendly identifier of the object.',
+        descriptionKey:
+          'workbench.parameter.urlfriendly_identifier_of_the_object',
       },
     ];
   }
@@ -915,6 +938,7 @@ function mcpCrudParameters(
         required: true,
         location: 'input',
         description: 'ID of the object to delete.',
+        descriptionKey: 'workbench.parameter.id_of_the_object_to_delete',
       },
     ];
   }
@@ -930,6 +954,7 @@ function mcpCrudParameters(
       required: true,
       location: 'input',
       description: 'ID of the object to update.',
+      descriptionKey: 'workbench.parameter.id_of_the_object_to_update',
     },
     ...writableFieldParameters(object, 'input', 'optional'),
   ];
@@ -946,6 +971,8 @@ function mcpCustomParameters(
       required: true,
       location: 'input',
       description: 'ID of the object to execute the action on.',
+      descriptionKey:
+        'workbench.parameter.id_of_the_object_to_execute_the_action_on',
     },
     {
       name: 'options',
@@ -953,6 +980,8 @@ function mcpCustomParameters(
       required: false,
       location: 'input',
       description: 'Additional options for the custom action.',
+      descriptionKey:
+        'workbench.parameter.additional_options_for_the_custom_action',
     },
   ];
 }
@@ -1168,6 +1197,8 @@ export function restEndpointsFrom(
       method: route[0],
       path: route[1],
       description: route[2],
+      descriptionKey: 'workbench.api.rest.' + action,
+      descriptionVariables: { className },
       parameters: restCrudParameters(object, action, route[1]),
     });
   }
@@ -1180,6 +1211,8 @@ export function restEndpointsFrom(
       method,
       path: customRoutePath(object, action),
       description: `Run ${className}.${action}`,
+      descriptionKey: 'workbench.api.custom',
+      descriptionVariables: { className, action },
       parameters: restCustomParameters(
         object,
         action,
@@ -1218,6 +1251,8 @@ function cliCommandsFrom(
       action,
       command: `${lowerName}:${action}`,
       description,
+      descriptionKey: 'workbench.api.cli.' + action,
+      descriptionVariables: { className },
       parameters: cliCrudParameters(object, action),
     });
   }
@@ -1228,6 +1263,8 @@ function cliCommandsFrom(
       action,
       command: `${lowerName}:${action}`,
       description: `Run ${className}.${action}`,
+      descriptionKey: 'workbench.api.custom',
+      descriptionVariables: { className, action },
       parameters: cliCustomParameters(object, action),
     });
   }
@@ -1261,6 +1298,8 @@ function mcpToolsFrom(
       action,
       toolName: `${lowerName}_${action}`,
       description,
+      descriptionKey: 'workbench.api.mcp.' + action,
+      descriptionVariables: { className },
       parameters: mcpCrudParameters(object, action),
     });
   }
@@ -1271,6 +1310,8 @@ function mcpToolsFrom(
       action,
       toolName: `${lowerName}_${action}`.toLowerCase(),
       description: `Execute ${action} action on ${className}`,
+      descriptionKey: 'workbench.api.custom_mcp',
+      descriptionVariables: { className, action },
       parameters: mcpCustomParameters(object, action),
     });
   }
@@ -1430,6 +1471,8 @@ function extractReadmeCodeBlocks(content: string): WorkbenchExampleSummary[] {
     examples.push({
       id: `readme:${index}`,
       title: `README example ${index + 1}`,
+      titleKey: 'workbench.example.readme',
+      titleVariables: { count: index + 1 },
       language,
       code: trimmedCode,
       source: 'readme',

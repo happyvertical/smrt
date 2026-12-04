@@ -57,6 +57,40 @@ function primitiveOptions(raw: unknown): OverviewOptions | null {
   return out;
 }
 
+/** Copy bounded plain-data presentation hints; never accept prototype values. */
+function titleHints(raw: {
+  titleKey?: unknown;
+  titleVariables?: unknown;
+}): Pick<OverviewWidget, 'titleKey' | 'titleVariables'> {
+  if (
+    typeof raw.titleKey !== 'string' ||
+    !raw.titleKey.trim() ||
+    raw.titleKey.length > 512
+  )
+    return {};
+  const titleVariables: Record<string, string | number> = {};
+  if (isRecord(raw.titleVariables))
+    for (const [key, value] of Object.entries(raw.titleVariables)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+        continue;
+      if (
+        typeof value === 'string' ||
+        (typeof value === 'number' && Number.isFinite(value))
+      )
+        titleVariables[key] = value;
+    }
+  return {
+    titleKey: raw.titleKey,
+    ...(Object.keys(titleVariables).length ? { titleVariables } : {}),
+  };
+}
+
+/** An explicit title value becomes caller-owned, including equal-to-default text. */
+export function clearWidgetTitleHints(widget: OverviewWidget): OverviewWidget {
+  const { titleKey: _key, titleVariables: _variables, ...rest } = widget;
+  return rest;
+}
+
 /** Shape-check one widget; `null` when it is not a widget at all. */
 function parseWidget(
   raw: unknown,
@@ -92,7 +126,27 @@ function parseWidget(
     });
     return null;
   }
-  const widget: OverviewWidget = { id, type, span: raw.span, options };
+  if (
+    (raw.titleKey !== undefined &&
+      (typeof raw.titleKey !== 'string' ||
+        !raw.titleKey.trim() ||
+        raw.titleKey.length > 512)) ||
+    (raw.titleVariables !== undefined &&
+      (!isRecord(raw.titleVariables) ||
+        Object.values(raw.titleVariables).some(
+          (v) =>
+            typeof v !== 'string' &&
+            !(typeof v === 'number' && Number.isFinite(v)),
+        )))
+  )
+    return malformed('invalid title presentation hints');
+  const widget: OverviewWidget = {
+    id,
+    type,
+    span: raw.span,
+    options,
+    ...titleHints(raw),
+  };
   if (raw.version !== undefined) {
     if (
       typeof raw.version !== 'number' ||
@@ -195,6 +249,36 @@ export function parseOverviewOverride(input: unknown): {
     for (const [id, raw] of Object.entries(input.changed)) {
       if (!OVERVIEW_ID_PATTERN.test(id) || !isRecord(raw)) continue;
       const patch: OverviewWidgetPatch = {};
+      if (
+        (raw.titleKey !== undefined &&
+          raw.titleKey !== null &&
+          (typeof raw.titleKey !== 'string' ||
+            !raw.titleKey.trim() ||
+            raw.titleKey.length > 512)) ||
+        (raw.titleVariables !== undefined &&
+          raw.titleVariables !== null &&
+          (!isRecord(raw.titleVariables) ||
+            Object.values(raw.titleVariables).some(
+              (v) =>
+                typeof v !== 'string' &&
+                !(typeof v === 'number' && Number.isFinite(v)),
+            )))
+      ) {
+        issues.push({
+          widgetId: id,
+          type: null,
+          code: 'malformed',
+          message: 'invalid title presentation hints',
+        });
+        continue;
+      }
+      if (raw.titleVariables === null) patch.titleVariables = null;
+      if (raw.titleKey === null) patch.titleKey = null;
+      else Object.assign(patch, titleHints(raw));
+      if (isRecord(raw.titleVariables))
+        patch.titleVariables =
+          titleHints({ titleKey: 'patch', titleVariables: raw.titleVariables })
+            .titleVariables ?? {};
       if (isSpan(raw.span)) patch.span = raw.span;
       const options =
         raw.options === undefined ? undefined : primitiveOptions(raw.options);
@@ -230,6 +314,10 @@ function cloneWidget(widget: OverviewWidget): OverviewWidget {
     type: widget.type,
     span: widget.span,
     options: { ...widget.options },
+    ...(widget.titleKey ? { titleKey: widget.titleKey } : {}),
+    ...(widget.titleVariables
+      ? { titleVariables: { ...widget.titleVariables } }
+      : {}),
   };
   if (widget.version !== undefined) copy.version = widget.version;
   return copy;
@@ -253,11 +341,28 @@ export function applyOverviewOverride(
   const widgets: OverviewWidget[] = [];
   for (const widget of base.widgets) {
     if (removed.has(widget.id)) continue;
-    const next = cloneWidget(widget);
+    let next = cloneWidget(widget);
     const patch = override.changed?.[widget.id];
     if (patch) {
       if (patch.span !== undefined) next.span = patch.span;
       if (patch.options !== undefined) next.options = { ...patch.options };
+      if (
+        patch.titleKey === null ||
+        (patch.titleKey === undefined &&
+          patch.options &&
+          Object.hasOwn(patch.options, 'title'))
+      )
+        next = clearWidgetTitleHints(next);
+      else if (patch.titleKey) Object.assign(next, titleHints(patch));
+      if (patch.titleVariables && next.titleKey)
+        Object.assign(
+          next,
+          titleHints({
+            titleKey: next.titleKey,
+            titleVariables: patch.titleVariables,
+          }),
+        );
+      if (patch.titleVariables === null) delete next.titleVariables;
       if (patch.version !== undefined) next.version = patch.version;
     }
     widgets.push(next);
@@ -314,6 +419,28 @@ export function diffOverview(
     if (!optionsEqual(widget.options, original.options) || versionChanged) {
       patch.options = { ...widget.options };
       if (widget.version !== undefined) patch.version = widget.version;
+    }
+    const titleChanged =
+      original.titleKey !== widget.titleKey ||
+      !optionsEqual(original.titleVariables ?? {}, widget.titleVariables ?? {});
+    if (titleChanged) {
+      patch.titleKey = widget.titleKey ?? null;
+      patch.titleVariables = widget.titleVariables
+        ? { ...widget.titleVariables }
+        : null;
+    }
+    // Options patches replace the complete options map. Preserve canonical
+    // provenance when an unchanged source title travels with another edit;
+    // span-only patches need no redundant title metadata.
+    if (
+      !titleChanged &&
+      widget.titleKey &&
+      patch.options &&
+      Object.hasOwn(patch.options, 'title')
+    ) {
+      patch.titleKey = widget.titleKey;
+      if (widget.titleVariables)
+        patch.titleVariables = { ...widget.titleVariables };
     }
     if (Object.keys(patch).length) changed[widget.id] = patch;
   }
@@ -463,6 +590,7 @@ export function sanitizeOverview(
       type: widget.type,
       span: Math.min(def.maxSpan, Math.max(def.minSpan, widget.span)),
       options: checked.options,
+      ...titleHints(widget),
       version: def.version,
     });
   }

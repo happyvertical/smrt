@@ -13,6 +13,7 @@ import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
 import {
   createI18nContext,
   type I18nSnapshot,
+  tryGetI18nContext,
 } from '@happyvertical/smrt-ui/i18n';
 import { type Component, type Snippet, tick, untrack } from 'svelte';
 import { M as SORTABLE_STRINGS } from '../../i18n/strings.sortable.js';
@@ -420,9 +421,10 @@ const layoutFloating = $derived(
 const SHELL_LAYOUT_EDIT_ITEM_ID = 'item:layout-edit';
 // The shell itself sits above its Provider: seed its own request-local reader
 // synchronously as well, so shell labels translate on the first SSR render.
-const shellI18n = untrack(() => createI18nContext(i18n));
+const parentI18n = tryGetI18nContext();
+const shellI18n = untrack(() => createI18nContext(i18n, parentI18n));
 $effect(() => {
-  shellI18n.snapshot = i18n ?? { locale: 'en', messages: {} };
+  shellI18n.snapshot = i18n;
 });
 const t = shellI18n.t;
 // Every movable item, in default order: legacy `slots` snippets, `slotItems`,

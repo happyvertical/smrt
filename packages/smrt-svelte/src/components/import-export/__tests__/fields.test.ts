@@ -259,3 +259,80 @@ describe('createCollectionImportExport', () => {
     await expect(io.loadRows({ signal: controller.signal })).rejects.toThrow();
   });
 });
+
+it('preserves literal canonical labels when resolved code policy only inherits a display hint', () => {
+  const definition = {
+    fields: {
+      literal: {
+        type: 'text' as const,
+        label: 'Unknown item',
+        labelKey: 'fixture.literal',
+      },
+      sameEnglish: {
+        type: 'text' as const,
+        label: 'Customer note',
+        labelKey: 'fixture.note',
+      },
+    },
+  };
+  const fields = fieldsFromCollectionDefinition(definition, {
+    policy: {
+      literal: { label: null, labelKey: 'fixture.literal' },
+      sameEnglish: { label: null, labelKey: 'fixture.note' },
+    },
+  });
+  expect(
+    fields
+      .filter((field) => field.name !== 'id')
+      .map(({ name, label, labelKey }) => ({ name, label, labelKey })),
+  ).toEqual([
+    { name: 'literal', label: 'Unknown item', labelKey: undefined },
+    { name: 'sameEnglish', label: 'Customer note', labelKey: undefined },
+  ]);
+  const overridden = fieldsFromCollectionDefinition(definition, {
+    policy: {
+      literal: { label: 'Host caption' },
+      sameEnglish: { label: 'Customer note', labelKey: 'fixture.note' },
+    },
+  });
+  expect(overridden.find((field) => field.name === 'literal')?.label).toBe(
+    'Host caption',
+  );
+  expect(
+    overridden.find((field) => field.name === 'literal')?.labelKey,
+  ).toBeUndefined();
+  expect(
+    overridden.find((field) => field.name === 'sameEnglish')?.labelKey,
+  ).toBe('fixture.note');
+});
+
+it('honors explicit hidden synthetic ID in the exported CSV and preserves omitted-policy defaults', async () => {
+  const fetchers = {
+    list: async () => ({
+      items: [{ id: 'private-row-id', name: 'Visible name' }],
+    }),
+  };
+  for (const [visibility, hasId] of [
+    ['hidden', false],
+    ['basic', true],
+    [undefined, true],
+  ] as const) {
+    const io = createCollectionImportExport({
+      definition,
+      fetchers,
+      fieldOptions: {
+        policy: { name: {}, ...(visibility ? { id: { visibility } } : {}) },
+      },
+    });
+    const rows = await io.loadRows();
+    const file = buildExportFile({ fields: io.fields, rows });
+    expect.soft(file.content.includes('private-row-id')).toBe(hasId);
+    expect
+      .soft(file.content.replace(/^\uFEFF/, '').startsWith('id,'))
+      .toBe(hasId);
+    expect(file.content).toContain('Visible name');
+    expect(
+      io.fields.some((field) => field.name === 'id' && field.importable),
+    ).toBe(false);
+  }
+});

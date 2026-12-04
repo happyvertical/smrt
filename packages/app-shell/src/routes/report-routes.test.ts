@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { ReportTimeoutError } from '../engine/errors.ts';
 import { runCommand } from '../lib/server/builder.ts';
 import { discardChanges, previewChanges } from '../lib/server/changes.ts';
 import { hostFor } from '../lib/server/host.ts';
@@ -8,6 +9,7 @@ import {
   runAs,
   type ShellHarness,
 } from '../lib/server/test-support.ts';
+import { REPORT_FAILURE_HEADER } from '../lib/ui/report-failure.ts';
 import { hostOwner } from '../test/engine-principal.ts';
 import { GET, POST } from './api/shell/reports/[name]/+server.ts';
 import { GET as csv } from './api/shell/reports/[name]/csv/+server.ts';
@@ -128,23 +130,39 @@ it('renames and removes only as changes waiting; preview uses plain words', asyn
   await runAs(h.owner, () => discardChanges());
 });
 
-it('redacts compiler and timeout failures for both reads and CSV', async () => {
+it('redacts opaque failures and recognizes the typed timeout for reads and CSV', async () => {
   const host = await hostFor('live');
-  for (const call of [GET, csv]) {
-    const failed = vi
-      .spyOn(host, 'runReport')
-      .mockRejectedValueOnce(new Error('SELECT password FROM /private/app.db'));
-    const response = await call(event(h.owner));
-    expect(response.status).toBe(400);
-    expect(await response.text()).not.toMatch(/SELECT|password|private/);
-    failed.mockRestore();
-    const timeout = vi
-      .spyOn(host, 'runReport')
-      .mockRejectedValueOnce(new Error('report time limit exceeded'));
-    expect(await (await call(event(h.owner))).text()).toContain(
-      'took too long',
-    );
-    timeout.mockRestore();
+  const run = vi.spyOn(host, 'runReport');
+  try {
+    for (const call of [GET, csv]) {
+      for (const diagnostic of [
+        'SELECT password FROM /private/app.db',
+        'report time limit exceeded',
+      ]) {
+        run.mockRejectedValueOnce(new Error(diagnostic));
+        const response = await call(event(h.owner));
+        expect(response.status).toBe(400);
+        expect(response.headers.get(REPORT_FAILURE_HEADER)).toBe(
+          call === GET ? 'changed' : null,
+        );
+        expect(await response.json()).toEqual({
+          error:
+            'This report could not run. Its fields may have changed. Ask the assistant to update it.',
+        });
+      }
+      run.mockRejectedValueOnce(new ReportTimeoutError());
+      const timeout = await call(event(h.owner));
+      expect(timeout.status).toBe(409);
+      expect(timeout.headers.get(REPORT_FAILURE_HEADER)).toBe(
+        call === GET ? 'timeout' : null,
+      );
+      expect(await timeout.json()).toEqual({
+        error:
+          'This report took too long. Try a smaller period or fewer groups.',
+      });
+    }
+  } finally {
+    run.mockRestore();
   }
 });
 

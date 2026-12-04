@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { AssistantWorkflowRun } from '@happyvertical/smrt-chat/svelte';
 import {
   type AiRunBudget,
   type AiRunContext,
@@ -157,18 +158,7 @@ export interface CookbookWorkflowRunsOptions {
 }
 
 /** Wire progress of a workflow run; names and notes are the host's own. */
-export interface CookbookWorkflowProgress {
-  runId: string;
-  step: { index: number; count: number; name: string };
-  status:
-    | 'running'
-    | 'checking'
-    | 'waiting-approval'
-    | 'stopped'
-    | 'failed'
-    | 'done';
-  note?: string;
-}
+export type CookbookWorkflowProgress = AssistantWorkflowRun;
 
 interface Operation {
   tool: string;
@@ -429,6 +419,16 @@ const NOTES: Record<CookbookWorkflowProgress['status'], string> = {
   done: 'This work is complete.',
 };
 
+/** Explicit presentation hints; canonical notes below remain stable wire fallbacks. */
+const NOTE_KEYS: Record<CookbookWorkflowProgress['status'], string> = {
+  running: 'template_sveltekit.workflow.note.running',
+  checking: 'template_sveltekit.workflow.note.checking',
+  'waiting-approval': 'template_sveltekit.workflow.note.waiting_approval',
+  stopped: 'template_sveltekit.workflow.note.stopped',
+  failed: 'template_sveltekit.workflow.note.failed',
+  done: 'template_sveltekit.workflow.note.done',
+};
+
 /**
  * Public progress is host-owned: model prose, checkpoint notes and error
  * text stay private. Adaptive work shows one planned step until it expands.
@@ -455,11 +455,19 @@ export function presentCookbookWorkflowRun(
         state.step.index === 1
           ? 'Planning your changes'
           : 'Checking the proposed changes',
+      nameKey:
+        state.step.index === 1
+          ? 'template_sveltekit.workflow.step.plan'
+          : 'template_sveltekit.workflow.step.check',
     },
     note:
       status === 'failed' && needsInformation
         ? 'No changes were made. I need a little more information.'
         : NOTES[status],
+    noteKey:
+      status === 'failed' && needsInformation
+        ? 'template_sveltekit.workflow.note.needs_information'
+        : NOTE_KEYS[status],
   };
 }
 

@@ -187,6 +187,7 @@ interface CallOutcome {
   summary: string;
   approvalId?: string;
   report?: ReturnType<typeof reportPresentation>;
+  reportFailure?: CatalogResponse['reportFailure'];
   /** Which copy the call acted on, when a draft is open. */
   copy?: Target;
   /** Stop the turn after this call (an approval left undecided / aborted). */
@@ -381,6 +382,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ok,
         ),
         report: reportPresentation(call.name, response, ok),
+        reportFailure: response.reportFailure,
         content: `${where}${text}`,
         ...(copy ? { copy } : {}),
       };
@@ -653,6 +655,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         ok: outcome.ok,
         summary: outcome.summary,
         ...(outcome.copy ? { copy: outcome.copy } : {}),
+        ...(outcome.reportFailure
+          ? { reportFailure: outcome.reportFailure }
+          : {}),
         ...(outcome.report ? { report: outcome.report } : {}),
       });
       const meta = {
@@ -661,6 +666,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         ok: outcome.ok,
         summary: outcome.summary,
         ...(outcome.copy ? { copy: outcome.copy } : {}),
+        ...(outcome.reportFailure
+          ? { reportFailure: outcome.reportFailure }
+          : {}),
         ...(outcome.report?.href ? { reportHref: outcome.report.href } : {}),
         ...(outcome.approvalId ? { approvalId: outcome.approvalId } : {}),
       };

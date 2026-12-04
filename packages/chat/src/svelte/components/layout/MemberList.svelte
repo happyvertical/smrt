@@ -6,9 +6,11 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
+import { L } from '../../strings.js';
 import type { ChatParticipantData } from '../../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Room participants */
@@ -49,22 +51,22 @@ function getStatusColor(status: string): string {
 function getStatusLabel(status: string): string {
   switch (status) {
     case 'online':
-      return 'Online';
+      return t(L['chat.memberlist.online']);
     case 'away':
-      return 'Away';
+      return t(L['chat.memberlist.away']);
     case 'dnd':
-      return 'Do not disturb';
+      return t(L['chat.memberlist.do_not_disturb']);
     default:
-      return 'Offline';
+      return t(L['chat.memberlist.offline']);
   }
 }
 
 function getRoleBadgeLabel(role: string): string {
   switch (role) {
     case 'owner':
-      return 'Owner';
+      return t(L['chat.memberlist.owner']);
     case 'admin':
-      return 'Admin';
+      return t(L['chat.memberlist.admin']);
     default:
       return '';
   }
@@ -73,8 +75,8 @@ function getRoleBadgeLabel(role: string): string {
 
 <aside class="smrt-member-list__root" aria-label={t(M['chat.member_list.room_members'])} data-smrt-component="MemberList">
   <div class="smrt-member-list__header" data-smrt-part="header">
-    <h2 class="smrt-member-list__title" data-smrt-part="title">Members</h2>
-    <span class="smrt-member-list__count" data-smrt-part="count">{participants.length}</span>
+    <h2 class="smrt-member-list__title" data-smrt-part="title">{t(L['chat.memberlist.members'])}</h2>
+    <span class="smrt-member-list__count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(participants.length)}</span>
     <Button
       variant="ghost"
       size="sm"
@@ -93,8 +95,8 @@ function getRoleBadgeLabel(role: string): string {
     {#if onlineMembers.length > 0}
       <section class="smrt-member-list__group" data-smrt-part="group">
         <h3 class="smrt-member-list__group-header" data-smrt-part="title">
-          Online
-          <span class="smrt-member-list__group-count" data-smrt-part="count">{onlineMembers.length}</span>
+          {t(L['chat.memberlist.online'])}
+          <span class="smrt-member-list__group-count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(onlineMembers.length)}</span>
         </h3>
         <ul class="smrt-member-list__group-list" data-smrt-part="list" role="list">
           {#each onlineMembers as member (member.id)}
@@ -131,8 +133,8 @@ function getRoleBadgeLabel(role: string): string {
     {#if awayMembers.length > 0}
       <section class="smrt-member-list__group" data-smrt-part="group">
         <h3 class="smrt-member-list__group-header" data-smrt-part="title">
-          Away
-          <span class="smrt-member-list__group-count" data-smrt-part="count">{awayMembers.length}</span>
+          {t(L['chat.memberlist.away'])}
+          <span class="smrt-member-list__group-count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(awayMembers.length)}</span>
         </h3>
         <ul class="smrt-member-list__group-list" data-smrt-part="list" role="list">
           {#each awayMembers as member (member.id)}
@@ -169,8 +171,8 @@ function getRoleBadgeLabel(role: string): string {
     {#if offlineMembers.length > 0}
       <section class="smrt-member-list__group" data-smrt-part="group">
         <h3 class="smrt-member-list__group-header" data-smrt-part="title">
-          Offline
-          <span class="smrt-member-list__group-count" data-smrt-part="count">{offlineMembers.length}</span>
+          {t(L['chat.memberlist.offline'])}
+          <span class="smrt-member-list__group-count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(offlineMembers.length)}</span>
         </h3>
         <ul class="smrt-member-list__group-list" data-smrt-part="list" role="list">
           {#each offlineMembers as member (member.id)}
@@ -231,7 +233,7 @@ function getRoleBadgeLabel(role: string): string {
   }
   /* :global() pierces into the Button child's rendered <button> (see #1589). */
   .smrt-member-list__header :global([data-smrt-component="Button"]) {
-    margin-left: auto;
+    margin-inline-start: auto;
     width: 1.75rem;
     height: 1.75rem;
     padding: 0;
@@ -286,7 +288,7 @@ function getRoleBadgeLabel(role: string): string {
   .smrt-member-list__indicator {
     position: absolute;
     bottom: 0;
-    right: 0;
+    inset-inline-end: 0;
     width: 0.625rem;
     height: 0.625rem;
   }
@@ -315,7 +317,7 @@ function getRoleBadgeLabel(role: string): string {
 @layer smrt.theme {
   .smrt-member-list__root {
     background: var(--smrt-color-surface-container);
-    border-left: var(--smrt-hairline);
+    border-inline-start: var(--smrt-hairline);
   }
   .smrt-member-list__header {
     border-bottom: var(--smrt-hairline);

@@ -31,7 +31,7 @@ export type CookbookRecipe = Pick<
   Partial<
     Pick<
       RecipeDefinition,
-      'group' | 'section' | 'surfaces' | 'requires' | 'requiresAny'
+      'group' | 'section' | 'surfaces' | 'requires' | 'requiresAny' | 'labelKey'
     >
   >;
 
@@ -41,10 +41,15 @@ export interface CookbookModelInfo {
   id: string;
   /** Class name, e.g. `Order`. */
   name: string;
+  /** Actual manifest collection identity, when supplied. */
+  collection?: string;
   /** Package id used in item ids and routes: `commerce` for `@happyvertical/smrt-commerce`. */
   packageId: string;
   /** The model's own description, for an entry with no description of its own. */
   description?: string;
+  /** Code-origin caption hints retained only by the qualified manifest factory. */
+  labelKey?: string;
+  descriptionKey?: string;
   /** Has an API, MCP or CLI surface; only exposed models get a feature entry. */
   exposed?: boolean;
 }
@@ -60,6 +65,9 @@ export interface CookbookEntry {
   /** Layout item id: `item:<package>:<Model>` or `item:<package>:<Model>:<key>`. */
   id: string;
   label: string;
+  /** Canonical source vocabulary, never a rendered translation. */
+  sourceLabel?: string;
+  sourceLabelKey?: string;
   icon: string;
   description: string;
   model: CookbookModelInfo;
@@ -138,9 +146,15 @@ export interface CookbookOverviewPage {
 }
 
 export interface BuildCookbookShellOptions {
+  /** Request-local plain-text translator; omitted for English fallback labels. */
+  translate?: (key: string, variables?: Record<string, unknown>) => string;
+  /** Exact active dictionary membership for optional code-origin model hints. */
+  hasMessage?: (key: string) => boolean;
   cookbook: Cookbook;
   /** Recipes and models, usually from {@link catalogFromManifests}. */
   catalog: CookbookCatalog;
+  /** Original source catalog when the presentation catalog has been localized. */
+  sourceCatalog?: CookbookCatalog;
   /** The app name shown in the shell brand. */
   title?: string;
   /**

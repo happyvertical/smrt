@@ -91,3 +91,134 @@ describe('interpolation', () => {
     expect(store.t('ui.demo.greet', { name: 'Ada' })).toBe('Hi Ada');
   });
 });
+
+describe('scoped inherited contexts', () => {
+  it('follows parent switches, isolates explicit overrides, then restores inheritance', () => {
+    defineMessages({
+      'ui.demo.hello': 'Hello {name}',
+      'ui.demo.default': 'Default',
+    });
+    const parent = createI18nContext({
+      locale: 'es',
+      messages: { 'ui.demo.hello': 'Hola {name}' },
+    });
+    const child = createI18nContext(undefined, parent);
+    expect(child.locale).toBe('es');
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Hola Ada');
+    parent.snapshot = {
+      locale: 'fr',
+      messages: { 'ui.demo.hello': 'Bonjour {name}' },
+    };
+    expect(child.locale).toBe('fr');
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Bonjour Ada');
+    child.snapshot = {
+      locale: 'de',
+      messages: { 'ui.demo.hello': 'Hallo {name}' },
+    };
+    expect(child.locale).toBe('de');
+    expect(parent.locale).toBe('fr');
+    expect(parent.t('ui.demo.hello', { name: 'Ada' })).toBe('Bonjour Ada');
+    expect(child.t('ui.demo.default')).toBe('Default');
+    parent.snapshot = {
+      locale: 'es',
+      messages: { 'ui.demo.hello': 'Hola {name}' },
+    };
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Hallo Ada');
+    child.snapshot = undefined;
+    expect(child.locale).toBe('es');
+    expect(child.t('ui.demo.hello', { name: 'Ada' })).toBe('Hola Ada');
+  });
+
+  it('keeps root resets and unrelated request parents isolated', () => {
+    defineMessages({ 'ui.demo.hello': 'Hello' });
+    const root = createI18nContext({
+      locale: 'es',
+      messages: { 'ui.demo.hello': 'Hola' },
+    });
+    const other = createI18nContext({
+      locale: 'de',
+      messages: { 'ui.demo.hello': 'Hallo' },
+    });
+    const child = createI18nContext(undefined, other);
+    root.snapshot = undefined;
+    expect(root.locale).toBe('en');
+    expect(root.t('ui.demo.hello')).toBe('Hello');
+    expect(child.locale).toBe('de');
+    expect(child.t('ui.demo.hello')).toBe('Hallo');
+  });
+});
+
+describe('untrusted message lookup', () => {
+  it('ignores inherited and non-string dictionary values without hiding unknown keys', () => {
+    const messages = Object.assign(
+      Object.create({ inherited: 'Prototype value' }),
+      {
+        object: { invalid: true },
+        known: '<img src=x onerror=alert(1)>',
+      },
+    );
+    const store = createI18nContext({ locale: 'es', messages });
+    const inherited = createI18nContext(undefined, store);
+    for (const key of [
+      '__proto__',
+      'constructor',
+      'toString',
+      'inherited',
+      'object',
+      'unknown',
+    ]) {
+      expect(store.t(key), key).toBe(key);
+      expect(inherited.t(key), key).toBe(key);
+    }
+    expect(store.t('known')).toBe('<img src=x onerror=alert(1)>');
+  });
+  it('accepts explicit own prototype-like keys and registered fallbacks', () => {
+    defineMessages({ object: 'Registered default' });
+    const store = createI18nContext({
+      locale: 'es',
+      messages: JSON.parse(
+        '{"__proto__":"Texto propio","constructor":"Constructor propio","object":null}',
+      ),
+    });
+    expect(store.t('__proto__')).toBe('Texto propio');
+    expect(store.t('constructor')).toBe('Constructor propio');
+    expect(store.t('object')).toBe('Registered default');
+  });
+});
+
+it('reports exact own-string and inherited availability while isolating explicit children', () => {
+  defineMessages({ 'app.default': 'Default' });
+  const parent = createI18nContext({
+    locale: 'es',
+    messages: JSON.parse(
+      '{"app.parent":"Padre","__proto__":"Propio","object":{}}',
+    ),
+  });
+  const child = createI18nContext(undefined, parent);
+  expect(Reflect.apply(child.hasMessage, child, [123])).toBe(false);
+  let coerced = false;
+  expect(
+    Reflect.apply(child.hasMessage, child, [
+      {
+        toString() {
+          coerced = true;
+          return 'app.parent';
+        },
+      },
+    ]),
+  ).toBe(false);
+  expect(coerced).toBe(false);
+  expect(child.hasMessage('app.parent')).toBe(true);
+  expect(child.hasMessage('__proto__')).toBe(true);
+  expect(child.hasMessage('app.default')).toBe(true);
+  expect(child.hasMessage('constructor')).toBe(false);
+  expect(child.hasMessage('object')).toBe(false);
+  expect(child.hasMessage('unknown')).toBe(false);
+  child.snapshot = { locale: 'en', messages: { 'app.child': 'Child' } };
+  expect(child.hasMessage('app.child')).toBe(true);
+  expect(child.hasMessage('app.parent')).toBe(false);
+  expect(child.hasMessage('__proto__')).toBe(false);
+  expect(parent.hasMessage('app.parent')).toBe(true);
+  child.snapshot = undefined;
+  expect(child.hasMessage('app.parent')).toBe(true);
+});

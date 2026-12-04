@@ -1,12 +1,17 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   ContentContributionData,
   ContentContributionTypeData,
 } from '../../mock-smrt-client';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -41,11 +46,15 @@ let {
   types = [],
   initial = {},
   showContributorFields = true,
-  submitLabel = 'Submit contribution',
+  submitLabel: submitLabelProp,
   action = undefined,
   onSubmit,
   onCancel = undefined,
 }: Props = $props();
+
+const submitLabel = $derived(
+  submitLabelProp ?? uiText(L['content.content_contribution_form.dynamic_1']),
+);
 
 function createDraft(
   source: Partial<ContentContributionData>,
@@ -150,28 +159,28 @@ function handleSubmit(event: SubmitEvent) {
     {#if showContributorFields}
       <div class="smrt-content-contribution-form__grid" data-smrt-part="grid">
         <label>
-          Email
+          {uiText(L["content.content_contribution_form.copy_1"])}
           <Input name="contributorEmail" type="email" bind:value={draft.contributorEmail} required />
         </label>
         <label>
-          Name
+          {uiText(L["content.content_contribution_form.copy_2"])}
           <Input name="contributorName" type="text" bind:value={draft.contributorName} />
         </label>
       </div>
     {/if}
 
     <label>
-      Title
+      {uiText(L["content.content_contribution_form.copy_3"])}
       <Input name="title" type="text" bind:value={draft.title} />
     </label>
 
     <label>
-      Description
+      {uiText(L["content.content_contribution_form.copy_4"])}
       <Textarea name="description" bind:value={draft.description} rows={2}></Textarea>
     </label>
 
     <label>
-      Body
+      {uiText(L["content.content_contribution_form.copy_5"])}
       <Textarea name="body" bind:value={draft.body} rows={8}></Textarea>
     </label>
 
@@ -189,7 +198,7 @@ function handleSubmit(event: SubmitEvent) {
       {#if draft.files.length > 0}
         <div class="smrt-content-contribution-form__file-list" data-smrt-part="list">
           {#each draft.files as file (file.name + file.size)}
-            <span>{file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)</span>
+            <span>{file.name} ({Math.max(1, Math.round(file.size / 1024))} {uiText(L["content.content_contribution_form.copy_6"])}</span>
           {/each}
         </div>
       {/if}
@@ -199,7 +208,7 @@ function handleSubmit(event: SubmitEvent) {
       <Button variant="primary" type="submit">{submitLabel}</Button>
       {#if onCancel}
         <Button variant="secondary" type="button" onclick={() => onCancel?.()}>
-          Cancel
+          {uiText(L["content.content_contribution_form.copy_7"])}
         </Button>
       {/if}
     </div>

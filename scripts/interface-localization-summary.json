@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "packageCount": 89,
+  "catalogCount": 62,
+  "aggregateCount": 66,
+  "english": 19285,
+  "spanish": 19285,
+  "packages": {
+    "ads": {
+      "kind": "interface",
+      "english": 133,
+      "spanish": 133
+    },
+    "affiliates": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "agents": {
+      "kind": "interface",
+      "english": 146,
+      "spanish": 146
+    },
+    "analytics": {
+      "kind": "interface",
+      "english": 191,
+      "spanish": 191
+    },
+    "app-cli": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "app-runtime": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "app-shell": {
+      "kind": "interface",
+      "english": 1067,
+      "spanish": 1067
+    },
+    "approvals": {
+      "kind": "interface",
+      "english": 110,
+      "spanish": 110
+    },
+    "assets": {
+      "kind": "interface",
+      "english": 311,
+      "spanish": 311
+    },
+    "assets-ergot": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "assets-local": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "bookings": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "bundle-gate": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "chat": {
+      "kind": "interface",
+      "english": 840,
+      "spanish": 840
+    },
+    "cli": {
+      "kind": "interface",
+      "english": 4,
+      "spanish": 4
+    },
+    "comments": {
+      "kind": "interface",
+      "english": 82,
+      "spanish": 82
+    },
+    "commerce": {
+      "kind": "interface",
+      "english": 1960,
+      "spanish": 1960
+    },
+    "config": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "content": {
+      "kind": "interface",
+      "english": 1692,
+      "spanish": 1692
+    },
+    "core": {
+      "kind": "interface",
+      "english": 37,
+      "spanish": 37
+    },
+    "education": {
+      "kind": "interface",
+      "english": 1208,
+      "spanish": 1208
+    },
+    "events": {
+      "kind": "interface",
+      "english": 120,
+      "spanish": 120
+    },
+    "expenses": {
+      "kind": "interface",
+      "english": 184,
+      "spanish": 184
+    },
+    "facts": {
+      "kind": "interface",
+      "english": 78,
+      "spanish": 78
+    },
+    "features": {
+      "kind": "interface",
+      "english": 23,
+      "spanish": 23
+    },
+    "fields": {
+      "kind": "interface",
+      "english": 206,
+      "spanish": 206
+    },
+    "gnode": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "human-resources": {
+      "kind": "interface",
+      "english": 203,
+      "spanish": 203
+    },
+    "images": {
+      "kind": "interface",
+      "english": 271,
+      "spanish": 271
+    },
+    "inference": {
+      "kind": "interface",
+      "english": 314,
+      "spanish": 314
+    },
+    "ingestion": {
+      "kind": "interface",
+      "english": 315,
+      "spanish": 315
+    },
+    "inventory": {
+      "kind": "interface",
+      "english": 240,
+      "spanish": 240
+    },
+    "jobs": {
+      "kind": "interface",
+      "english": 83,
+      "spanish": 83
+    },
+    "languages": {
+      "kind": "interface",
+      "english": 48,
+      "spanish": 48
+    },
+    "ledgers": {
+      "kind": "interface",
+      "english": 91,
+      "spanish": 91
+    },
+    "manufacturing": {
+      "kind": "interface",
+      "english": 310,
+      "spanish": 310
+    },
+    "marketing": {
+      "kind": "interface",
+      "english": 174,
+      "spanish": 174
+    },
+    "mcp-apps": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "mcp-conformance-fixture": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "mcp-openai": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "messages": {
+      "kind": "interface",
+      "english": 898,
+      "spanish": 898
+    },
+    "personas": {
+      "kind": "interface",
+      "english": 77,
+      "spanish": 77
+    },
+    "places": {
+      "kind": "interface",
+      "english": 74,
+      "spanish": 74
+    },
+    "planner": {
+      "kind": "interface",
+      "english": 904,
+      "spanish": 904
+    },
+    "playbooks": {
+      "kind": "interface",
+      "english": 10,
+      "spanish": 10
+    },
+    "preferences": {
+      "kind": "interface",
+      "english": 4,
+      "spanish": 4
+    },
+    "products": {
+      "kind": "interface",
+      "english": 249,
+      "spanish": 249
+    },
+    "profiles": {
+      "kind": "interface",
+      "english": 174,
+      "spanish": 174
+    },
+    "projects": {
+      "kind": "interface",
+      "english": 581,
+      "spanish": 581
+    },
+    "prompts": {
+      "kind": "interface",
+      "english": 9,
+      "spanish": 9
+    },
+    "properties": {
+      "kind": "interface",
+      "english": 31,
+      "spanish": 31
+    },
+    "reactions": {
+      "kind": "interface",
+      "english": 45,
+      "spanish": 45
+    },
+    "reports": {
+      "kind": "interface",
+      "english": 282,
+      "spanish": 282
+    },
+    "sales": {
+      "kind": "interface",
+      "english": 856,
+      "spanish": 856
+    },
+    "scanner": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "secrets": {
+      "kind": "interface",
+      "english": 58,
+      "spanish": 58
+    },
+    "sites": {
+      "kind": "interface",
+      "english": 65,
+      "spanish": 65
+    },
+    "smrt-android": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-app-mcp": {
+      "kind": "interface",
+      "english": 15,
+      "spanish": 15
+    },
+    "smrt-capacitor-session": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-desktop": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-dev-mcp": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-ios": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-mobile": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-mobile-contract": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-playground": {
+      "kind": "interface",
+      "english": 27,
+      "spanish": 27
+    },
+    "smrt-product-kit": {
+      "kind": "interface",
+      "english": 49,
+      "spanish": 49
+    },
+    "smrt-support-contract": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-svelte": {
+      "kind": "interface",
+      "english": 1012,
+      "spanish": 1012
+    },
+    "smrt-ui": {
+      "kind": "interface",
+      "english": 660,
+      "spanish": 660
+    },
+    "smrt-web": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-workbench": {
+      "kind": "interface",
+      "english": 117,
+      "spanish": 117
+    },
+    "social": {
+      "kind": "interface",
+      "english": 215,
+      "spanish": 215
+    },
+    "spreadsheets": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "subscriptions": {
+      "kind": "interface",
+      "english": 355,
+      "spanish": 355
+    },
+    "support": {
+      "kind": "interface",
+      "english": 502,
+      "spanish": 502
+    },
+    "tags": {
+      "kind": "interface",
+      "english": 39,
+      "spanish": 39
+    },
+    "template-site-static-json": {
+      "kind": "interface",
+      "english": 6,
+      "spanish": 6
+    },
+    "template-sveltekit": {
+      "kind": "interface",
+      "english": 71,
+      "spanish": 71
+    },
+    "tenancy": {
+      "kind": "interface",
+      "english": 22,
+      "spanish": 22
+    },
+    "timesheets": {
+      "kind": "interface",
+      "english": 216,
+      "spanish": 216
+    },
+    "types": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "users": {
+      "kind": "interface",
+      "english": 534,
+      "spanish": 534
+    },
+    "vault-relay": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "video": {
+      "kind": "interface",
+      "english": 539,
+      "spanish": 539
+    },
+    "vitest": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "voice": {
+      "kind": "interface",
+      "english": 111,
+      "spanish": 111
+    },
+    "webhooks": {
+      "kind": "interface",
+      "english": 37,
+      "spanish": 37
+    },
+    "workflows": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    }
+  }
+}

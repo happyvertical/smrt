@@ -2,6 +2,7 @@ import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('tenancy', {
   entries: [
+    'i18n/catalog',
     'decorators',
     'testing',
     'ui',
@@ -9,7 +10,6 @@ export default createPackageConfig('tenancy', {
     {
       name: 'adapters/index',
       source: 'src/adapters/index.ts',
-    },
-  ],
+    }, 'i18n/catalogs'],
   svelte: 'svelte',
 });

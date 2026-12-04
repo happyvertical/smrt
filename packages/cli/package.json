@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-cli",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "description": "Developer CLI for SMRT framework - introspection, testing, and project management",
   "type": "module",
   "main": "./dist/index.js",
@@ -31,6 +31,16 @@
     "./source-checkout": {
       "require": "./scripts/source-checkout.cjs",
       "default": "./scripts/source-checkout.cjs"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "scripts": {

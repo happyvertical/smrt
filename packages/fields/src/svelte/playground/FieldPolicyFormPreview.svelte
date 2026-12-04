@@ -1,4 +1,9 @@
 <script lang="ts">
+import { E } from '../i18n.examples.js';
+import { useI18n as useExampleI18n } from '../i18n-context.js';
+
+const { t: exampleText } = useExampleI18n();
+
 /**
  * Playground preview (#2048 AC1): a hand-written widget form that adopts
  * PolicyField on a subset of its fields WITHOUT giving up its markup.
@@ -37,7 +42,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: undefined,
       visibility: 'basic',
       help: 'The customer-facing product name. Keep it short and unique.',
+      helpKey: E['fields.examples.product_handwritten_name_help'],
       label: 'Product name',
+      labelKey: E['fields.examples.product_name'],
       order: 1,
       group: null,
       locked: false,
@@ -49,7 +56,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: 'SKU-0000',
       visibility: 'basic',
       help: 'Stock-keeping unit. Auto-prefilled from the code default.',
+      helpKey: E['fields.examples.product_handwritten_sku_help'],
       label: 'SKU',
+      labelKey: E['fields.examples.product_sku'],
       order: 2,
       group: null,
       locked: false,
@@ -61,7 +70,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: 0,
       visibility: 'advanced',
       help: 'Per-unit price for wholesale channels. Hidden in basic mode.',
+      helpKey: E['fields.examples.product_wholesale_price_help'],
       label: 'Wholesale price',
+      labelKey: E['fields.examples.product_wholesale_price'],
       order: 3,
       group: 'pricing',
       locked: false,
@@ -73,7 +84,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: undefined,
       visibility: 'advanced',
       help: 'Inventory level that triggers a reorder suggestion.',
+      helpKey: E['fields.examples.product_reorder_point_help'],
       label: 'Reorder point',
+      labelKey: E['fields.examples.product_reorder_point'],
       order: 4,
       group: 'inventory',
       locked: false,
@@ -89,10 +102,10 @@ let reorderPoint = $state('');
 // A raw, unwrapped field — deliberately NOT wrapped in PolicyField.
 let rawNotes = $state('');
 
-let submitted = $state<string | null>(null);
+let submitted = $state<{ name: string; sku: string } | null>(null);
 
 function handleSubmit() {
-  submitted = `Saved "${name || '(unnamed)'}" (sku: ${sku || '(auto)'})`;
+  submitted = { name, sku };
 }
 </script>
 
@@ -105,14 +118,12 @@ function handleSubmit() {
   -->
   <FieldPolicyProvider policy={resolvedPolicy} mode="basic">
     <header class="smrt-field-policy-form-preview__header" data-smrt-part="header">
-      <h2>Hand-written form adopting PolicyField</h2>
+      <h2>{exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_1"])}</h2>
       <p class="smrt-field-policy-form-preview__description" data-smrt-part="description">
-        A developer-authored product form. Two fields (name, SKU) adopt
-        PolicyField for help, defaults, and progressive disclosure; the rest stay
-        hand-written. Toggle the mode switch to reveal advanced-tier fields.
+        {exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_2"])}
       </p>
       <FormHelp
-        objectDescription="A sellable catalog product with wholesale pricing and inventory controls."
+        objectDescription={exampleText(E['fields.examples.product_description'])}
       />
     </header>
 
@@ -123,7 +134,7 @@ function handleSubmit() {
     <form class="smrt-field-policy-form-preview__form" data-smrt-part="body" onsubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
       <!-- Adopted field: gets label, help hint, required marker from the policy -->
       <PolicyField name="name">
-        <Input id="name" name="name" bind:value={name} placeholder="Widget Deluxe" />
+        <Input id="name" name="name" bind:value={name} placeholder={exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_3"])} />
       </PolicyField>
 
       <!-- Adopted field: prefilled with the resolved default on new records -->
@@ -133,12 +144,12 @@ function handleSubmit() {
 
       <!-- Unwrapped hand-written field — keeps working untouched -->
       <div class="smrt-field-policy-form-preview__field" data-smrt-part="field">
-        <label for="rawNotes">Notes (unwrapped, hand-written)</label>
+        <label for="rawNotes">{exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_4"])}</label>
         <Textarea
           id="rawNotes"
           name="rawNotes"
           bind:value={rawNotes}
-          placeholder="Free-form notes, no policy wrapping"
+          placeholder={exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_5"])}
         />
       </div>
 
@@ -153,12 +164,12 @@ function handleSubmit() {
       </AdvancedFields>
 
       <div class="smrt-field-policy-form-preview__actions" data-smrt-part="actions">
-        <Button type="submit">Save product</Button>
+        <Button type="submit">{exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_6"])}</Button>
       </div>
     </form>
 
     {#if submitted}
-      <p class="smrt-field-policy-form-preview__status" data-smrt-part="status" role="status">{submitted}</p>
+      <p class="smrt-field-policy-form-preview__status" data-smrt-part="status" role="status">{exampleText(E["fields.examples.saved_product"], { name: submitted.name || exampleText(E["fields.examples.unnamed"]), sku: submitted.sku || exampleText(E["fields.examples.auto"]) })}</p>
     {/if}
   </FieldPolicyProvider>
 </section>

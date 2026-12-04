@@ -1,20 +1,20 @@
 <script lang="ts">
+import { E } from '../svelte/i18n.examples.js';
+import { useI18n as useExampleI18n } from '../svelte/i18n-context.js';
+
+const { t: exampleText } = useExampleI18n();
+
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
 import { page } from '$app/state';
-import { CONTENT_DEFAULT_ROUTE_NAVIGATION } from '../svelte/routes/shared.js';
+import { createContentRouteNavigation } from '../svelte/routes/shared.js';
 
 let { children } = $props();
 
-const navItems = [
-  { href: '/', label: 'Playground', icon: '🎛️' },
-  ...CONTENT_DEFAULT_ROUTE_NAVIGATION.map((item) => ({
+const navItems = $derived([
+  { href: '/', label: exampleText('content.examples.playground'), icon: '🎛️' },
+  ...createContentRouteNavigation({}, exampleText).map((item) => ({
     href: item.href,
-    label:
-      item.routeId === 'content.governance'
-        ? 'Governance'
-        : item.routeId === 'content.contributions'
-          ? 'Contributions'
-          : item.label,
+    label: item.label,
     icon:
       item.routeId === 'content.workspace'
         ? '📝'
@@ -22,15 +22,19 @@ const navItems = [
           ? '🛡️'
           : '📬',
   })),
-  { href: '/api-explorer', label: 'API Explorer', icon: '🔌' },
-];
+  {
+    href: '/api-explorer',
+    label: exampleText('content.examples.api_explorer'),
+    icon: '🔌',
+  },
+]);
 </script>
 
 <ThemeProvider colorScheme="system" persist={true}>
 <div class="smrt-app-layout__root" data-smrt-part="body">
   <header class="smrt-app-layout__header" data-smrt-part="header">
     <div class="smrt-app-layout__toolbar" data-smrt-part="actions">
-      <a href="/" class="smrt-app-layout__brand" data-smrt-part="label">📝 <span>Content Service</span></a>
+      <a href="/" class="smrt-app-layout__brand" data-smrt-part="label">📝 <span>{exampleText(E["content.examples.routes_layout_svelte_1"])}</span></a>
       <nav class="smrt-app-layout__nav" data-smrt-part="nav">
         {#each navItems as item}
           <a
@@ -44,7 +48,7 @@ const navItems = [
           </a>
         {/each}
       </nav>
-      <div class="smrt-app-layout__status" data-smrt-part="status">Online</div>
+      <div class="smrt-app-layout__status" data-smrt-part="status">{exampleText(E["content.examples.routes_layout_svelte_2"])}</div>
     </div>
   </header>
 
@@ -53,7 +57,7 @@ const navItems = [
   </main>
 
   <footer class="smrt-app-layout__footer" data-smrt-part="footer">
-    <p>SMRT Content Service &middot; Development build</p>
+    <p>{exampleText(E["content.examples.routes_layout_svelte_3"])}</p>
   </footer>
 </div>
 </ThemeProvider>

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-workflows",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "description": "Durable workflow runs for SMRT: ordered host steps over registered prompts, tracked calls, checkpoints, repair, approval and budgets",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,6 +15,11 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "scripts": {

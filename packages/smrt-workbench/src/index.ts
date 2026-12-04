@@ -15,6 +15,8 @@ export {
 export {
   coerceWorkbenchModules,
   defineWorkbenchModule,
+  localizeWorkbenchModules,
+  localizeWorkbenchProject,
   mergeWorkbenchModules,
   normalizeWorkbenchModule,
   qualifyWorkbenchRouteId,

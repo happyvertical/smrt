@@ -1,0 +1,20 @@
+/** English captions for canonical stock enum values; values remain unchanged. */
+export const enumEnglishMessages = {
+  'ads.fields.AdDeliveryTier.pricingModel.values.fixed.label': 'Fixed',
+  'ads.fields.AdDeliveryTier.pricingModel.values.cpm.label': 'CPM',
+  'ads.fields.AdDeliveryTier.pricingModel.values.cpc.label': 'CPC',
+  'ads.fields.AdDeliveryTier.pricingModel.values.cpa.label': 'CPA',
+  'ads.fields.AdEvent.eventType.values.impression.label': 'Impression',
+  'ads.fields.AdEvent.eventType.values.click.label': 'Click',
+  'ads.fields.AdEvent.eventType.values.conversion.label': 'Conversion',
+  'ads.fields.AdFormat.formatType.values.banner.label': 'Banner',
+  'ads.fields.AdFormat.formatType.values.native.label': 'Native',
+  'ads.fields.AdFormat.formatType.values.video.label': 'Video',
+  'ads.fields.AdGroup.status.values.draft.label': 'Draft',
+  'ads.fields.AdGroup.status.values.active.label': 'Active',
+  'ads.fields.AdGroup.status.values.paused.label': 'Paused',
+  'ads.fields.AdGroup.status.values.completed.label': 'Completed',
+  'ads.fields.AdVariation.status.values.draft.label': 'Draft',
+  'ads.fields.AdVariation.status.values.active.label': 'Active',
+  'ads.fields.AdVariation.status.values.paused.label': 'Paused',
+} as const;

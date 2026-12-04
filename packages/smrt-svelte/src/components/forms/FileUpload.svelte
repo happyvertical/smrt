@@ -1,4 +1,6 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
 /**
  * FileUpload - Drag-and-drop file upload component
  *
@@ -26,7 +28,8 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n/strings.forms.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Accepted file types (e.g., '.pdf,.csv' or 'application/pdf,text/csv') */
@@ -62,8 +65,8 @@ let {
   onchange,
   maxSize,
   disabled = false,
-  label = 'Drag and drop files here',
-  hint = 'or click to browse',
+  label,
+  hint,
   name,
   capture,
   required = false,
@@ -71,7 +74,48 @@ let {
 }: Props = $props();
 
 let isDragging = $state(false);
-let error = $state<string | null>(null);
+type UploadError =
+  | { kind: 'native'; message: string }
+  | { kind: 'required' }
+  | { kind: 'rejected'; typeCount: number; sizeCount: number; limit: number };
+
+let error = $state<UploadError | null>(null);
+const errorMessage = $derived.by(() => {
+  if (!error) return '';
+  if (error.kind === 'native') return error.message;
+  if (error.kind === 'required') return t(M['ui.file_upload.required']);
+  const plural = new Intl.PluralRules(i18n.locale);
+  const number = new Intl.NumberFormat(i18n.locale);
+  const messages: string[] = [];
+  if (error.typeCount > 0) {
+    messages.push(
+      t(
+        M[
+          plural.select(error.typeCount) === 'one'
+            ? 'ui.file_upload.rejected_type_one'
+            : 'ui.file_upload.rejected_type_other'
+        ],
+        { count: number.format(error.typeCount) },
+      ),
+    );
+  }
+  if (error.sizeCount > 0) {
+    messages.push(
+      t(
+        M[
+          plural.select(error.sizeCount) === 'one'
+            ? 'ui.file_upload.exceeds_max_size_one'
+            : 'ui.file_upload.exceeds_max_size_other'
+        ],
+        {
+          count: number.format(error.sizeCount),
+          size: formatFileSize(error.limit),
+        },
+      ),
+    );
+  }
+  return messages.join('. ');
+});
 let inputRef = $state<HTMLInputElement | null>(null);
 
 // Mirror the accepted list onto the real input so a native form submit posts
@@ -156,7 +200,9 @@ function handleInvalid(e: Event) {
   const input = e.currentTarget as HTMLInputElement;
   // The input is visually hidden and aria-hidden, so announce the native
   // validation failure through the live error region as well.
-  error = input.validationMessage || t(M['ui.file_upload.required']);
+  error = input.validationMessage
+    ? { kind: 'native', message: input.validationMessage }
+    : { kind: 'required' };
 }
 
 function handleZoneClick() {
@@ -197,35 +243,15 @@ function isFileAccepted(file: File): boolean {
 function addFiles(newFiles: File[]) {
   error = null;
 
-  let filtered = newFiles;
-  const errorMessages: string[] = [];
-
-  // Validate accepted types
-  const rejected = filtered.filter((f) => !isFileAccepted(f));
-  if (rejected.length > 0) {
-    errorMessages.push(
-      t(M['ui.file_upload.rejected_type'], { count: rejected.length }),
-    );
-    filtered = filtered.filter((f) => isFileAccepted(f));
-  }
-
-  // Validate max size
-  const limit = maxSize;
-  if (limit) {
-    const oversized = filtered.filter((f) => f.size > limit);
-    if (oversized.length > 0) {
-      errorMessages.push(
-        t(M['ui.file_upload.exceeds_max_size'], {
-          count: oversized.length,
-          size: formatFileSize(limit),
-        }),
-      );
-      filtered = filtered.filter((f) => f.size <= limit);
-    }
-  }
-
-  if (errorMessages.length > 0) {
-    error = errorMessages.join('. ');
+  const accepted = newFiles.filter(isFileAccepted);
+  const limit = maxSize ?? 0;
+  const filtered = limit
+    ? accepted.filter((file) => file.size <= limit)
+    : accepted;
+  const typeCount = newFiles.length - accepted.length;
+  const sizeCount = accepted.length - filtered.length;
+  if (typeCount || sizeCount) {
+    error = { kind: 'rejected', typeCount, sizeCount, limit };
   }
 
   if (!multiple) {
@@ -246,10 +272,19 @@ function removeFile(index: number) {
 }
 
 function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024)
+    return `${new Intl.NumberFormat(i18n.locale).format(bytes)} B`;
+  if (bytes < 1024 * 1024)
+    return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }
+const localizedLabel = $derived(
+  label ?? t(L['ui.localized.file_upload.drag_and_drop_files_here']),
+);
+
+const localizedHint = $derived(
+  hint ?? t(L['ui.localized.file_upload.or_click_to_browse']),
+);
 </script>
 
 <div class="smrt-file-upload__root" class:smrt-file-upload__disabled={disabled} data-density={density} data-smrt-component="FileUpload">
@@ -273,8 +308,8 @@ function formatFileSize(bytes: number): string {
         <line x1="12" y1="3" x2="12" y2="15" />
       </svg>
     </div>
-    <p class="smrt-file-upload__drop-zone-label" data-smrt-part="label">{label}</p>
-    <p class="smrt-file-upload__drop-zone-hint" data-smrt-part="description">{hint}</p>
+    <p class="smrt-file-upload__drop-zone-label" data-smrt-part="label">{localizedLabel}</p>
+    <p class="smrt-file-upload__drop-zone-hint" data-smrt-part="description">{localizedHint}</p>
   </div>
   <!-- Visually hidden rather than `hidden`: a hidden control cannot be focused,
        so the browser could not show its `required` validation bubble and would
@@ -297,10 +332,10 @@ function formatFileSize(bytes: number): string {
     oninvalid={handleInvalid}
   />
 
-  {#if error}
+  {#if errorMessage}
     <!-- Live region so async validation/reject errors are announced (C7),
          matching the Form/TextInput announcing pattern. -->
-    <p class="smrt-file-upload__error" data-smrt-part="error" role="alert" aria-live="assertive">{error}</p>
+    <p class="smrt-file-upload__error" data-smrt-part="error" role="alert" aria-live="assertive">{errorMessage}</p>
   {/if}
 
   {#if files.length > 0}

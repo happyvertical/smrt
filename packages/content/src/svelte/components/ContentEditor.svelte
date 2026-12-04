@@ -1,8 +1,23 @@
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceError,
+  contentInterfaceMessage,
+  contentTokenText,
+  renderContentInterfaceError,
+  renderContentInterfaceMessage,
+} from '../interface-text.js';
+
+const localeStore = useUIText();
+
+import { L } from '../i18n.remaining.js';
+
+const { t: uiText } = useUIText();
+
 import type { ImageLike } from '@happyvertical/smrt-images/svelte';
 import { ImageUploader } from '@happyvertical/smrt-images/svelte';
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import { extractBodyImages, resolveBodyFormat } from '../../body-format';
@@ -34,6 +49,7 @@ import {
   getContentEditorSnapshot,
   normalizePublishDate,
 } from '../content-editor-form';
+import { useI18n } from '../i18n-context.js';
 
 type ContentEditorSnapshot = ReturnType<typeof getContentEditorSnapshot>;
 
@@ -264,6 +280,22 @@ $effect(() => {
   untrack(() => publishAssistantRegistration(registration));
 });
 
+const assistantFieldLabels: Record<string, string> = {
+  title: M['content.content_fields.title'],
+  description: M['content.content_fields.description'],
+  body: M['content.content_fields.body'],
+  type: M['content.content_fields.type'],
+  status: M['content.content_fields.status'],
+  state: M['content.content_fields.state'],
+  publish_date: M['content.content_editor.publish_date'],
+};
+
+function assistantFieldLabel(field: string): string {
+  return Object.hasOwn(assistantFieldLabels, field)
+    ? t(assistantFieldLabels[field])
+    : field;
+}
+
 /** Called by ContentAgentChat when AI wants to update form fields */
 function applyFieldUpdates(fields: Record<string, string>) {
   const safeFields = sanitizeContentEditorAssistantFieldUpdates(
@@ -305,7 +337,7 @@ function getReferenceLabel(reference: ContentEditorReference): string {
     reference?.url ||
     reference?.source ||
     reference?.id ||
-    'Reference'
+    uiText(L['content.content_editor.dynamic_1'])
   );
 }
 
@@ -414,8 +446,8 @@ function toggleReferenceClaims(
 let newReferenceId = $state('');
 let selectedEvidenceIds = $state<string[]>([]);
 let evidenceBusy = $state<string | null>(null);
-let evidenceError = $state<string | null>(null);
-let evidenceNotice = $state<string | null>(null);
+let evidenceError = $state<string | ContentInterfaceMessage | null>(null);
+let evidenceNotice = $state<string | ContentInterfaceMessage | null>(null);
 // Surfaces reference-drop / image-attach failures that were previously
 // swallowed by empty catch blocks (#1387 #6), reusing the smrt-content-editor__evidence-message
 // error styling for a consistent in-editor notice.
@@ -551,13 +583,21 @@ function getEvidenceStatusIcon(status: FactEvidenceStatus | null | undefined) {
   }
 }
 
+class UnsavedFactAuditError extends Error {}
+
+function factAuditError(error: unknown, fallbackKey: string) {
+  return error instanceof UnsavedFactAuditError
+    ? contentInterfaceMessage(L['content.content_editor.dynamic_2'])
+    : contentInterfaceError(error, fallbackKey);
+}
+
 async function runFactAuditAction(
   path: string,
   method: 'POST' | 'PUT',
   body: Record<string, unknown>,
 ): Promise<FactAuditStateData> {
   if (!contentId || contentId === 'new') {
-    throw new Error('Save this content before updating evidence.');
+    throw new UnsavedFactAuditError();
   }
 
   const response = await fetch(
@@ -596,12 +636,16 @@ async function updateEvidenceStatus(
     selectedEvidenceIds = selectedEvidenceIds.filter(
       (id) => !evidenceIds.includes(id),
     );
-    evidenceNotice = `Updated ${evidenceIds.length} evidence item${evidenceIds.length === 1 ? '' : 's'}.`;
+    evidenceNotice = contentInterfaceMessage(
+      L['content.interface.evidence_updated'],
+      { count: evidenceIds.length },
+    );
     onFactAuditChange?.(nextAudit);
   } catch (error) {
-    evidenceError =
-      (error instanceof Error ? error.message : '') ||
-      'Failed to update evidence status.';
+    evidenceError = factAuditError(
+      error,
+      L['content.content_editor.dynamic_3'],
+    );
   } finally {
     evidenceBusy = null;
   }
@@ -626,12 +670,13 @@ async function repairReferenceEvidence(reference: ContentEditorReference) {
       sources: [selector],
     });
     selectedEvidenceIds = [];
-    evidenceNotice = 'Reference evidence repaired.';
+    evidenceNotice = L['content.content_editor.dynamic_4'];
     onFactAuditChange?.(nextAudit);
   } catch (error) {
-    evidenceError =
-      (error instanceof Error ? error.message : '') ||
-      'Failed to repair reference evidence.';
+    evidenceError = factAuditError(
+      error,
+      L['content.content_editor.dynamic_5'],
+    );
   } finally {
     evidenceBusy = null;
   }
@@ -652,12 +697,16 @@ async function repairSelectedReferenceEvidence() {
       sources,
     });
     selectedEvidenceIds = [];
-    evidenceNotice = `Repaired ${sources.length} reference${sources.length === 1 ? '' : 's'}.`;
+    evidenceNotice = contentInterfaceMessage(
+      L['content.interface.references_repaired'],
+      { count: sources.length },
+    );
     onFactAuditChange?.(nextAudit);
   } catch (error) {
-    evidenceError =
-      (error instanceof Error ? error.message : '') ||
-      'Failed to repair selected references.';
+    evidenceError = factAuditError(
+      error,
+      L['content.content_editor.dynamic_6'],
+    );
   } finally {
     evidenceBusy = null;
   }
@@ -793,10 +842,10 @@ async function handleRefDrop(e: DragEvent) {
           formData.referenceIds = [...formData.referenceIds, newId];
         }
       } else {
-        editorError = t(M['content.content_editor.reference_drop_failed']);
+        editorError = M['content.content_editor.reference_drop_failed'];
       }
     } catch (err) {
-      editorError = t(M['content.content_editor.reference_drop_failed']);
+      editorError = M['content.content_editor.reference_drop_failed'];
     }
   }
 
@@ -920,7 +969,7 @@ function handleImageSelect(selected: ImageLike | File | string) {
     try {
       await resolveSelectedImage(selected);
     } catch (err) {
-      editorError = t(M['content.content_editor.image_select_failed']);
+      editorError = M['content.content_editor.image_select_failed'];
     } finally {
       showImageUploader = false;
     }
@@ -977,7 +1026,7 @@ async function handleInlineImageSelect(selected: ImageLike | File | string) {
       selectedBodyImageIndex = Math.max(bodyImages.length, 0);
     }
   } catch (err) {
-    editorError = t(M['content.content_editor.image_select_failed']);
+    editorError = M['content.content_editor.image_select_failed'];
   } finally {
     showInlineImageUploader = false;
   }
@@ -987,7 +1036,7 @@ async function resolveBodyDropImage(selected: ImageLike | File | string) {
   try {
     return await resolveSelectedImage(selected);
   } catch (err) {
-    editorError = t(M['content.content_editor.image_select_failed']);
+    editorError = M['content.content_editor.image_select_failed'];
     return null;
   }
 }
@@ -1026,7 +1075,7 @@ function removeAsset(id: string) {
     >
       {#if editorError}
         <div class="smrt-content-editor__message smrt-content-editor__message--error" role="alert" aria-live="assertive" data-smrt-part="message">
-          <span>{editorError}</span>
+          <span>{uiText(editorError)}</span>
           <Button
             variant="ghost"
             size="sm"
@@ -1046,28 +1095,28 @@ function removeAsset(id: string) {
           {#if !simpleMode}
           <div class="smrt-content-editor__field" data-smrt-part="field">
             <Select id="type-select" name="type" bind:value={formData.type} class="mui-input">
-              <option value="article">Article</option>
-              <option value="document">Document</option>
-              <option value="mirror">Mirror</option>
+              <option value="article">{uiText(L["content.content_editor.copy_1"])}</option>
+              <option value="document">{uiText(L["content.content_editor.copy_2"])}</option>
+              <option value="mirror">{uiText(L["content.content_editor.copy_3"])}</option>
             </Select>
-            <label for="type-select">Type</label>
+            <label for="type-select">{uiText(L["content.content_editor.copy_4"])}</label>
           </div>
           <div class="smrt-content-editor__field" data-smrt-part="field">
             <Select id="state-select" name="state" bind:value={formData.state} class="mui-input">
-              <option value="active">Active</option>
-              <option value="highlighted">Highlighted</option>
-              <option value="deprecated">Deprecated</option>
+              <option value="active">{uiText(L["content.content_editor.copy_5"])}</option>
+              <option value="highlighted">{uiText(L["content.content_editor.copy_6"])}</option>
+              <option value="deprecated">{uiText(L["content.content_editor.copy_7"])}</option>
             </Select>
-            <label for="state-select">State</label>
+            <label for="state-select">{uiText(L["content.content_editor.copy_8"])}</label>
           </div>
           {/if}
           <div class="smrt-content-editor__field" data-smrt-part="field">
             <Select id="status-select" name="status" aria-label={t(M['content.content_fields.status'])} bind:value={formData.status} class="mui-input">
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-              <option value="archived">Archived</option>
+              <option value="draft">{uiText(L["content.content_editor.copy_9"])}</option>
+              <option value="published">{uiText(L["content.content_editor.copy_10"])}</option>
+              <option value="archived">{uiText(L["content.content_editor.copy_11"])}</option>
             </Select>
-            <label for="status-select">Status</label>
+            <label for="status-select">{uiText(L["content.content_editor.copy_12"])}</label>
           </div>
           <div class="smrt-content-editor__field" data-smrt-part="field">
             <Input id="publish-date-input" name="publish_date" aria-label={simpleMode ? optionalLabel(t(M['content.content_fields.publish_date'])) : t(M['content.content_editor.publish_date'])} type="datetime-local" bind:value={formData.publish_date} class="mui-input" />
@@ -1076,9 +1125,9 @@ function removeAsset(id: string) {
         </div>
         {#if showActions}
           <div class="smrt-content-editor__toolbar-right" data-smrt-part="actions">
-            <Button variant="primary" type="submit" class="save-button" disabled={saveDisabled}>{content ? 'Update Content' : 'Save Content'}</Button>
+            <Button variant="primary" type="submit" class="save-button" disabled={saveDisabled}>{content ? uiText(L["content.content_editor.dynamic_9"]) : uiText(L["content.content_editor.dynamic_10"])}</Button>
             <Button variant="secondary" type="button" onclick={handleCancel}>
-              Cancel
+              {uiText(L["content.content_editor.copy_13"])}
             </Button>
           </div>
         {/if}
@@ -1109,11 +1158,11 @@ function removeAsset(id: string) {
                   ? M['content.content_editor.field_plural']
                   : M['content.content_editor.field_singular'],
               ),
-              fields: lastAppliedFields.join(', '),
+              fields: lastAppliedFields.map(assistantFieldLabel).join(', '),
             })}
           </span>
           <Button variant="ghost" size="sm" type="button" class="undo-banner__btn" onclick={undoLastApply}>
-            Undo{fieldUndoStack.length > 1 ? ` (${fieldUndoStack.length})` : ''}
+            {uiText(L["content.content_editor.copy_14"])}{fieldUndoStack.length > 1 ? ` (${localeStore.number(fieldUndoStack.length)})` : ''}
           </Button>
         </div>
       {/if}
@@ -1157,7 +1206,7 @@ function removeAsset(id: string) {
       <!-- Images & Media -->
       <details class="smrt-content-editor__drawer" open data-smrt-part="panel">
           <summary class="smrt-content-editor__drawer-header" data-smrt-part="trigger">
-            Images & Media
+            {uiText(L["content.content_editor.copy_15"])}
             <svg class="smrt-content-editor__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </summary>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1192,7 +1241,7 @@ function removeAsset(id: string) {
                           class="smrt-content-editor__media-item-image"
                           data-smrt-part="panel"
                           src={getAssetImageSource(asset)}
-                          alt={asset.name || 'Asset image'}
+                          alt={asset.name || uiText(L["content.interface.asset_image"])}
                           onerror={() => hideBrokenAssetImage(assetId)}
                         />
                         <div class="smrt-content-editor__media-item-overlay" data-smrt-part="backdrop">
@@ -1208,7 +1257,7 @@ function removeAsset(id: string) {
                            {/if}
                         </div>
                         {#if assetId === formData.thumbnailAssetId}
-                          <div class="smrt-content-editor__thumbnail-badge" data-smrt-part="badge">Thumbnail</div>
+                          <div class="smrt-content-editor__thumbnail-badge" data-smrt-part="badge">{uiText(L["content.content_editor.copy_16"])}</div>
                         {/if}
                       </div>
                       {/if}
@@ -1245,16 +1294,16 @@ function removeAsset(id: string) {
       <!-- Metadata Panel ("Details", collapsed, in simple mode) -->
       <details class="smrt-content-editor__drawer" open={!simpleMode} data-smrt-part="panel">
         <summary class="smrt-content-editor__drawer-header" data-smrt-part="trigger">
-          {#if simpleMode}{t(M['content.content_fields.details'])}{:else}Metadata{/if}
+          {#if simpleMode}{t(M['content.content_fields.details'])}{:else}{uiText(L["content.content_editor.copy_17"])}{/if}
           <svg class="smrt-content-editor__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </summary>
         <div class="smrt-content-editor__drawer-content" data-smrt-part="body">
           <label>
-            {simpleMode ? optionalLabel(t(M['content.content_fields.author'])) : 'Author:'}
+            {simpleMode ? optionalLabel(t(M['content.content_fields.author'])) : uiText(L["content.content_editor.dynamic_11"])}
             <Input type="text" name="author" aria-label={optionalLabel(t(M['content.content_fields.author']))} bind:value={formData.author} placeholder={t(M['content.content_editor.author_name_placeholder'])} />
           </label>
           <label>
-            {simpleMode ? optionalLabel(t(M['content.content_fields.summary'])) : 'Description:'}
+            {simpleMode ? optionalLabel(t(M['content.content_fields.summary'])) : uiText(L["content.content_editor.dynamic_12"])}
             <Textarea name="description" aria-label={simpleMode ? optionalLabel(t(M['content.content_fields.summary'])) : t(M['content.content_fields.description'])} bind:value={formData.description} rows={2} placeholder={t(M['content.content_editor.brief_summary_placeholder'])}></Textarea>
           </label>
           <label>
@@ -1275,7 +1324,7 @@ function removeAsset(id: string) {
       {#if !simpleMode}
       <details class="smrt-content-editor__drawer" open data-smrt-part="panel">
           <summary class="smrt-content-editor__drawer-header" data-smrt-part="trigger">
-            References
+            {uiText(L["content.content_editor.copy_18"])}
             <svg class="smrt-content-editor__drawer-icon" data-smrt-part="icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </summary>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1307,10 +1356,10 @@ function removeAsset(id: string) {
                {#if auditReferences.length > 0}
                  <div class="smrt-content-editor__reference-detail-list" data-smrt-part="list">
                    {#if evidenceError}
-                     <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--error" data-smrt-part="message">{evidenceError}</p>
+                     <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--error" data-smrt-part="message">{renderContentInterfaceError(evidenceError, uiText)}</p>
                    {/if}
                    {#if evidenceNotice}
-                     <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--notice" data-smrt-part="message">{evidenceNotice}</p>
+                     <p class="smrt-content-editor__evidence-message smrt-content-editor__evidence-message--notice" data-smrt-part="message">{renderContentInterfaceMessage(evidenceNotice, uiText)}</p>
                    {/if}
                    <div class="smrt-content-editor__evidence-bulk-toolbar" data-smrt-part="actions">
                      <span>{t(M['content.content_editor.evidence_items_selected'], {
@@ -1323,7 +1372,7 @@ function removeAsset(id: string) {
                      })}</span>
                      <Select bind:value={bulkEvidenceStatus} disabled={selectedEvidenceCount === 0 || Boolean(evidenceBusy)}>
                        {#each evidenceStatuses as status}
-                         <option value={status}>{status}</option>
+                         <option value={status}>{contentTokenText(status, uiText)}</option>
                        {/each}
                      </Select>
                      <Button
@@ -1334,7 +1383,7 @@ function removeAsset(id: string) {
                        disabled={selectedEvidenceCount === 0 || Boolean(evidenceBusy)}
                        onclick={() => void updateSelectedEvidenceStatus()}
                      >
-                       Mark
+                       {uiText(L["content.content_editor.copy_19"])}
                      </Button>
                      <Button
                        variant="ghost"
@@ -1378,7 +1427,7 @@ function removeAsset(id: string) {
                              disabled={Boolean(evidenceBusy)}
                              onclick={() => void repairReferenceEvidence(reference)}
                            >
-                             {evidenceBusy === `repair:${reference.id}` ? 'Repairing...' : 'Repair'}
+                             {evidenceBusy === `repair:${reference.id}` ? uiText(L["content.content_editor.dynamic_13"]) : uiText(L["content.content_editor.dynamic_14"])}
                            </Button>
                          </div>
                        </div>
@@ -1408,31 +1457,31 @@ function removeAsset(id: string) {
                                  {/if}
                                  <dl>
                                    <div>
-                                     <dt>Status</dt>
-                                     <dd>{claim.status || 'supports'}</dd>
+                                     <dt>{uiText(L["content.content_editor.copy_20"])}</dt>
+                                     <dd>{contentTokenText(claim.status || 'supports', uiText)}</dd>
                                    </div>
                                    {#if claim.locator}
                                      <div>
-                                       <dt>Locator</dt>
+                                       <dt>{uiText(L["content.content_editor.copy_21"])}</dt>
                                        <dd>{claim.locator}</dd>
                                      </div>
                                    {/if}
                                    {#if claim.sourceTitle}
                                      <div>
-                                       <dt>Source</dt>
+                                       <dt>{uiText(L["content.content_editor.copy_22"])}</dt>
                                        <dd>{claim.sourceTitle}</dd>
                                      </div>
                                    {/if}
                                    {#if claim.confidence !== null && claim.confidence !== undefined}
                                      <div>
-                                       <dt>Confidence</dt>
-                                       <dd>{Math.round(claim.confidence * 100)}%</dd>
+                                       <dt>{uiText(L["content.content_editor.copy_23"])}</dt>
+                                       <dd>{localeStore.number(claim.confidence, { style: 'percent', maximumFractionDigits: 0 })}</dd>
                                      </div>
                                    {/if}
                                  </dl>
                                  {#each claim.evidence ?? [] as evidence (evidence.id ?? evidence.evidenceKey)}
                                    <div class="smrt-content-editor__evidence-detail" data-smrt-part="body">
-                                     <span>{evidence.extractionMethod || 'extracted evidence'}</span>
+                                     <span>{evidence.extractionMethod || uiText(L["content.content_editor.dynamic_15"])}</span>
                                      {#if evidence.quote}
                                        <p>{evidence.quote}</p>
                                      {/if}
@@ -1448,7 +1497,7 @@ function removeAsset(id: string) {
                                        disabled={evidenceIds.length === 0 || Boolean(evidenceBusy)}
                                        onclick={() => void updateEvidenceStatus(evidenceIds, status)}
                                      >
-                                       {status}
+                                       {contentTokenText(status, uiText)}
                                      </Button>
                                    {/each}
                                  </div>
@@ -1463,7 +1512,7 @@ function removeAsset(id: string) {
                                class="resource-claim-more"
                                onclick={() => toggleReferenceClaims(reference, referenceIndex)}
                              >
-                               {resourceClaimsExpanded ? 'Show fewer' : `+ ${resourceClaims.length - 6} more`}
+                               {resourceClaimsExpanded ? uiText(L["content.content_editor.dynamic_16"]) : uiText(L["content.interface.more"], { count: resourceClaims.length - 6 })}
                              </Button>
                            {/if}
                          </div>
@@ -1474,12 +1523,12 @@ function removeAsset(id: string) {
                {/if}
                <div class="smrt-content-editor__add-reference-row" data-smrt-part="row">
                   <Input type="text" bind:value={newReferenceId} placeholder={t(M['content.content_editor.reference_id_or_url_placeholder'])} />
-                  <Button variant="ghost" type="button" class="add-reference-button" onclick={addReference}>Add</Button>
+                  <Button variant="ghost" type="button" class="add-reference-button" onclick={addReference}>{uiText(L["content.content_editor.copy_24"])}</Button>
                </div>
             </div>
 
             <label>
-              URL:
+              {uiText(L["content.content_editor.copy_25"])}
               <Input type="url" name="url" aria-label={t(M['content.content_fields.url'])} bind:value={formData.url} />
             </label>
             <label>
@@ -1515,7 +1564,7 @@ function removeAsset(id: string) {
               <h3>{t(M['content.content_editor.agent_chat_unavailable'])}</h3>
               <p>
                 {agentChatNotice ||
-                  'Run the content package dev server to use the agent chat sidebar for this editor.'}
+                  uiText(L["content.content_editor.dynamic_17"])}
               </p>
             </div>
           {/if}

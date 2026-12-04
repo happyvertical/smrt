@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 /**
  * ContentTitleField - a content item's title as a headline-style text field.
  *
@@ -40,9 +45,9 @@ export interface Props {
 
 let {
   value = '',
-  placeholder = 'Title',
+  placeholder: placeholderProp,
   required = false,
-  label = 'Title',
+  label: labelProp,
   name = undefined,
   id = undefined,
   invalid = false,
@@ -50,6 +55,13 @@ let {
   disabled = false,
   onChange = undefined,
 }: Props = $props();
+
+const placeholder = $derived(
+  placeholderProp ?? uiText(L['content.content_title_field.dynamic_1']),
+);
+const label = $derived(
+  labelProp ?? uiText(L['content.content_title_field.dynamic_2']),
+);
 
 let field = $state<ReturnType<typeof Textarea> | null>(null);
 

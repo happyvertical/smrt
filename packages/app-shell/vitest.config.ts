@@ -30,6 +30,7 @@ export default defineConfig({
       'src/lib/server/storage-metering-postgres.test.ts',
       'src/lib/server/hosted-inference-postgres.test.ts',
       'src/lib/server/migrate-schema.postgres.test.ts',
+      'src/engine/postgres-feed-stream.test.ts',
     ],
     setupFiles: [smrtVitestSetupPath],
     testTimeout: 60000,

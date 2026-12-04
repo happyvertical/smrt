@@ -38,9 +38,9 @@ vi.mock('#lib/server/settings.js', () => ({ requireSettingsSession: (locals: { u
   return { userId: locals.user.id, tenantId: locals.tenantId, can: (permission: string) => locals.permissions?.includes(permission) ?? false };
 } }));
 import { languageOperationDefinitions } from '@happyvertical/smrt-languages';
-import { GET, POST } from '../template/src/routes/api/settings/languages/+server';
-import { POST as alias } from '../template/src/routes/settings/languages/+server';
-import { POST as mcp } from '../template/src/routes/api/languages/mcp/+server';
+import { GET, POST } from '../template/src/routes/api/settings/languages/+server.js';
+import { POST as alias } from '../template/src/routes/settings/languages/+server.js';
+import { POST as mcp } from '../template/src/routes/api/languages/mcp/+server.js';
 const owner = { user: { id: 'verified-user' }, sessionId: 'app-owner', principalKind: 'human', tenantId: 'tenant-a', selectedTenantId: 'tenant-b', permissions: ['languages.customize', 'languages.customize_app'] };
 const inputs = {
   inventory: { locale: 'es' }, preview: { key: 'app.hello', locale: 'es', template: 'Hola' }, save: { key: 'app.hello', locale: 'es', template: 'Hola' },

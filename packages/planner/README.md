@@ -196,7 +196,11 @@ controller.subscribe((snapshot) => render(snapshot));
 
 `commandTools` is every command as `{ name, description, inputSchema }`: pass it
 straight to an LLM or an MCP server as tool definitions. `controller.snapshot()`
-is a compact read-only plan (a few KB) fit for a model prompt. Commands:
+returns the full versioned, read-only plan as plain JSON. See the
+[host wire contract](docs/inference-host.md#host-mode-wire-contract-version-1)
+for the tested snapshot capacity and the model prompt boundary.
+
+The commands are
 `add_recipes`, `remove_recipes`, `add_features`, `remove_features`,
 `add_cookbook`, `remove_cookbook`, `apply_cookbook`, `import_cookbook`,
 `set_settings`, `set_policy`, `set_theme`, `reset_theme`, `rename_section`,
@@ -439,3 +443,77 @@ its actual canonical storage capability; a live Kitchen-hosted plan supplies non
 Without `inference`, native assistant handles and action captures omit native
 conversation data. Confirmed Reset still retires any private previous native
 session so enabling inference for the next project cannot revive its thread.
+
+## Localization
+
+The planner ships complete English and Spanish defaults in the Node-safe
+`@happyvertical/smrt-planner/i18n/catalog` export. Import its `messageCatalog`
+into the host's application catalog alongside the catalogs for smrt-ui,
+smrt-svelte and the packages that supply recipes. This inventory includes lazy
+routes and does not import components or register messages as a side effect.
+
+Wrap the planner in the host's `Provider` with the server's resolved `i18n`
+snapshot. Use the same snapshot for hydration. Replacing that snapshot updates
+mounted headings, accessible names, placeholders, options and stock status
+messages. The locale belongs to the provider/request; the planner never changes
+a process-wide locale. Standalone components without a provider retain English.
+
+Recipe presentation keys localize authored defaults before cards, forms and
+navigation are projected. Stored recipe IDs, filters, defaults, user labels,
+custom layout names, record values, command examples and rich Markdown help
+remain intact. Date displays use an explicit locale and UTC; money, percentages,
+counts and lists use the active locale. Locale switching does not rewrite a
+cookbook or sample records. Enum caption keys are attached only while extracting
+an owning qualified package manifest. Direct host fields retain their existing
+value captions; explicit `enumLabels` literals override keyed defaults, and absent
+keys retain the existing English fallback. Canonical enum values, blank choices,
+defaults and selected payloads never change. Authored report-preview descriptions use an
+ephemeral sidecar tied to the originating tool-message ID and spec hash.
+Imported or restored proposals without that provenance keep their original
+description; confirmation and persistence always receive the canonical spec.
+
+Focused checks from the monorepo root:
+
+```bash
+pnpm --filter @happyvertical/smrt-planner exec vitest run tests/localization.test.ts tests/localization.dom.test.ts
+pnpm --filter @happyvertical/smrt-planner test:localization-browser
+```
+
+The browser check covers real SSR hydration, switching the mounted locale,
+Spanish text expansion and RTL at 360px. Set `PLANNER_LOCALIZATION_EVIDENCE` to
+an absolute directory to retain screenshots, rendered HTML and measurements.
+
+### Host locale snapshots
+
+The standalone app resolves its default English snapshot from the public pure
+catalog aggregate before rendering its layout. A mounted `Planner` inherits the
+host's context. At host bootstrap, assemble
+`@happyvertical/smrt-planner/i18n/catalogs` with the host's other catalogs using
+`assembleApplicationCatalog` from `@happyvertical/smrt-ui/i18n/catalog`, select
+the requested locale with English fallback, then pass the resulting
+`{ locale, messages }` to the framework's `<Provider i18n={snapshot}>` above
+`<Planner>`. Apply explicit host templates last, including empty strings.
+The catalogs retain each message's owning package; the snapshot is request
+local and must not be shared as mutable state between users. Planner never
+reconstructs private host store state or overwrites an inherited snapshot.
+
+```svelte
+<script lang="ts">
+  import { Provider } from '@happyvertical/smrt-svelte';
+  import { Planner } from '@happyvertical/smrt-planner';
+  import { packageCatalogs } from '@happyvertical/smrt-planner/i18n/catalogs';
+  import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
+
+  const locale = 'es';
+  const catalog = assembleApplicationCatalog(packageCatalogs);
+  const defaults = Object.fromEntries(
+    ['en', locale].flatMap((language) =>
+      catalog.messages.filter((row) => row.locale === language)
+        .map((row) => [row.key, row.template]),
+    ),
+  );
+  const snapshot = { locale, messages: { ...defaults, 'commerce.package.label': 'My commerce' } };
+</script>
+
+<Provider i18n={snapshot}><Planner persistence="host" /></Provider>
+```

@@ -11,8 +11,7 @@ const baseConfig = createPackageConfig('app-runtime', {
     'device-entitlements',
     'vault-device-transfer',
     'vault-key-store',
-    'vault-key-lifecycle',
-  ],
+    'vault-key-lifecycle', 'i18n/catalogs'],
   // Fake Windows runtime for the custody tests; never published.
   dtsExclude: ['src/test-support/**'],
 });

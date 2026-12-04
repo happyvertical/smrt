@@ -1,4 +1,15 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeAttributionReason,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * AttributionConflictQueue — operator review queue for attribution
  * exceptions (#1931).
@@ -93,19 +104,20 @@ function setReason(exceptionId: string, value: string) {
 function resolve(exception: AttributionExceptionView) {
   const awards = draftAwards(exception);
   const reason = (reasonDrafts[exception.id] ?? '').trim();
-  if (!validateAwards(awards).valid || reason === '') return;
+  if (!validateAwards(awards, t, locale ?? i18n.locale).valid || reason === '')
+    return;
   onResolve?.(exception.id, awards, reason);
 }
 </script>
 
 <section class="smrt-attribution-conflict-queue__root" data-smrt-component="AttributionConflictQueue">
   {#if exceptions.length === 0}
-    <p class="smrt-attribution-conflict-queue__empty" data-smrt-part="empty">No attribution exceptions to review.</p>
+    <p class="smrt-attribution-conflict-queue__empty" data-smrt-part="empty">{t(B["sales.attribution_conflict_queue.no_attribution_exceptions_to_review"])}</p>
   {:else}
     {#each exceptions as exception (exception.id)}
       {@const open = exception.status === 'open'}
       {@const awards = draftAwards(exception)}
-      {@const validation = validateAwards(awards)}
+      {@const validation = validateAwards(awards, t, locale ?? i18n.locale)}
       {@const reason = (reasonDrafts[exception.id] ?? '').trim()}
       <Card variant="outlined">
         <div class="smrt-attribution-conflict-queue__header" data-smrt-part="header">
@@ -118,28 +130,28 @@ function resolve(exception: AttributionExceptionView) {
               <Badge variant="default" size="sm">{exception.programName}</Badge>
             {/if}
             <Badge variant={open ? 'warning' : 'success'} size="sm">
-              {exception.status}
+              {localizeStatus(exception.status, t)}
             </Badge>
           </span>
         </div>
 
-        <p class="smrt-attribution-conflict-queue__message" data-smrt-part="message">{exception.conflictReason}</p>
+        <p class="smrt-attribution-conflict-queue__message" data-smrt-part="message">{localizeAttributionReason(exception.conflictReason, t)}</p>
 
         <table class="smrt-attribution-conflict-queue__candidates" data-smrt-part="list">
-          <caption class="smrt-attribution-conflict-queue__visually-hidden" data-smrt-part="caption">Competing candidate touches</caption>
+          <caption class="smrt-attribution-conflict-queue__visually-hidden" data-smrt-part="caption">{t(B["sales.attribution_conflict_queue.competing_candidate_touches"])}</caption>
           <thead>
             <tr>
-              <th scope="col">Referrer</th>
-              <th scope="col">Touch kind</th>
-              <th scope="col">Occurred</th>
+              <th scope="col">{t(B["sales.attribution_conflict_queue.referrer"])}</th>
+              <th scope="col">{t(B["sales.attribution_conflict_queue.touch_kind"])}</th>
+              <th scope="col">{t(B["sales.attribution_conflict_queue.occurred"])}</th>
             </tr>
           </thead>
           <tbody>
             {#each exception.candidates as candidate (candidate.touchId + candidate.referrerId)}
               <tr>
                 <td>{candidate.referrerName ?? candidate.referrerId.slice(0, 8)}</td>
-                <td>{candidate.kind.replace(/_/g, ' ')}</td>
-                <td>{formatDate(candidate.occurredAt, locale)}</td>
+                <td>{localizeTerm(candidate.kind,t)}</td>
+                <td>{formatDate(candidate.occurredAt, locale ?? i18n.locale)}</td>
               </tr>
             {/each}
           </tbody>
@@ -147,7 +159,7 @@ function resolve(exception: AttributionExceptionView) {
 
         {#if open && onResolve}
           <div class="smrt-attribution-conflict-queue__editor" data-smrt-part="body">
-            <h4>Award credit</h4>
+            <h4>{t(B["sales.attribution_conflict_queue.award_credit"])}</h4>
             {#each awards as award (award.referrerId)}
               <div class="smrt-attribution-conflict-queue__row" data-smrt-part="row">
                 <span class="smrt-attribution-conflict-queue__name" data-smrt-part="title">
@@ -160,7 +172,7 @@ function resolve(exception: AttributionExceptionView) {
                   step="0.0001"
                   value={fractionInputValue(exception, award.referrerId)}
                   disabled={busy}
-                  aria-label={`Credit fraction for ${referrerLabel(exception, award.referrerId)}`}
+                  aria-label={t(B["sales.attribution_conflict_queue.credit_fraction_for_name"], {name: referrerLabel(exception, award.referrerId)})}
                   oninput={(event) =>
                     setFraction(
                       exception.id,
@@ -176,16 +188,16 @@ function resolve(exception: AttributionExceptionView) {
               data-smrt-part="value"
               role="status"
             >
-              Total: {formatPercent(validation.totalFraction, locale)}
+              {t(B["sales.attribution_conflict_queue.total"])} {formatPercent(validation.totalFraction, locale ?? i18n.locale)}
               {#if !validation.valid && validation.message}
                 — {validation.message}
               {/if}
             </p>
 
             <FormGroup
-              label="Resolution reason"
+              label={t(B["sales.attribution_conflict_queue.resolution_reason"])}
               required
-              hint="Overrides are audited — say why this award is correct."
+              hint={t(B["sales.attribution_conflict_queue.overrides_are_audited_say_why_this_award_is_correct"])}
             >
               <Textarea
                 rows={2}
@@ -205,26 +217,26 @@ function resolve(exception: AttributionExceptionView) {
               disabled={busy || !validation.valid || reason === ''}
               onclick={() => resolve(exception)}
             >
-              Resolve
+              {t(B["sales.attribution_conflict_queue.resolve"])}
             </Button>
           </div>
         {:else if !open}
           <dl class="smrt-attribution-conflict-queue__audit" data-smrt-part="group">
             <div class="smrt-attribution-conflict-queue__audit-item" data-smrt-part="item">
-              <dt>Mode</dt>
-              <dd>{exception.resolutionMode ?? '—'}</dd>
+              <dt>{t(B["sales.attribution_conflict_queue.mode"])}</dt>
+              <dd>{exception.resolutionMode ? localizeTerm(exception.resolutionMode,t) : '—'}</dd>
             </div>
             <div class="smrt-attribution-conflict-queue__audit-item" data-smrt-part="item">
-              <dt>Reason</dt>
+              <dt>{t(B["sales.attribution_conflict_queue.reason"])}</dt>
               <dd>{exception.resolutionReason ?? '—'}</dd>
             </div>
             <div class="smrt-attribution-conflict-queue__audit-item" data-smrt-part="item">
-              <dt>Resolved by</dt>
+              <dt>{t(B["sales.attribution_conflict_queue.resolved_by"])}</dt>
               <dd>{exception.resolvedByName ?? '—'}</dd>
             </div>
             <div class="smrt-attribution-conflict-queue__audit-item" data-smrt-part="item">
-              <dt>Resolved at</dt>
-              <dd>{formatDate(exception.resolvedAt, locale)}</dd>
+              <dt>{t(B["sales.attribution_conflict_queue.resolved_at"])}</dt>
+              <dd>{formatDate(exception.resolvedAt, locale ?? i18n.locale)}</dd>
             </div>
           </dl>
         {/if}

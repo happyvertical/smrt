@@ -126,6 +126,7 @@ export interface ChangeCardView {
   group: string;
   source: ChangeCardSource;
   summary: string;
+  workbookTable?: import('../ui/types.ts').WorkbookTableSummary;
   status: 'active' | 'removed';
   revision: number;
   /** An adopted draft's change: it has no commands and cannot be removed or edited. */
@@ -168,6 +169,7 @@ export interface ChangesState {
   } | null;
   /** Why the copy cannot change now (a workbook import owns it), or null. */
   held: string | null;
+  heldReason?: 'workbook_import';
   liveVersion: number;
   baseVersion: number;
   cards: ChangeCardView[];
@@ -845,16 +847,22 @@ function withoutRows(command: Command): Command {
 function viewOf(card: ChangeCard): ChangeCardView {
   const opaque = !!card.opaque;
   const comments = commentsOf(card);
+  const commands = readArray<Command>(card.commands);
+  const workbookTable =
+    card.source === 'import' && !opaque
+      ? workbookTableSummary(commands)
+      : undefined;
   return {
     id: card.id as string,
     position: Number(card.position),
     group: card.cardGroup,
     source: card.source,
     summary: card.summary,
+    ...(workbookTable ? { workbookTable } : {}),
     status: card.status,
     revision: Number(card.revision),
     opaque,
-    commands: readArray<Command>(card.commands).map(withoutRows),
+    commands: commands.map(withoutRows),
     checks: readArray<CardCheck>(card.checks),
     questions: questionsOf(card).map((q) => ({
       id: q.id,
@@ -1040,6 +1048,7 @@ async function stateOf(owner: Principal): Promise<ChangesState> {
     blockers,
     overwrites,
     held,
+    ...(held && slot?.holdReason ? { heldReason: slot.holdReason } : {}),
     liveVersion: live.version,
     baseVersion: Number(batch.baseVersion),
     cards: cards.map(viewOf),
@@ -1157,11 +1166,11 @@ const importIndex = new Map<
 const IMPORT_HIDDEN = new Set(['workbookRow', 'workbookLookup']);
 const rowWord = (n: number) => `${n} ${n === 1 ? 'record' : 'records'}`;
 
-/** "Orders: new table with 5 fields and 42 records", counted from the card's commands. */
-function importSummary(commands: Command[]): string {
+/** Count from full workbook commands before rows are removed from the view. */
+function workbookTableSummary(commands: Command[]) {
   const first = commands[0];
-  if (first?.type !== 'defineModel') return 'A workbook change';
-  const label = (first.label ?? first.name).trim() || first.name;
+  if (first?.type !== 'defineModel') return undefined;
+  const label = first.label ?? first.name;
   const fields = new Set(
     Object.keys(first.fields ?? {}).filter((k) => !IMPORT_HIDDEN.has(k)),
   );
@@ -1171,7 +1180,18 @@ function importSummary(commands: Command[]): string {
       fields.add(c.field);
     if (c.type === 'loadRecords') rows += c.rows.length;
   }
-  const f = `${fields.size} ${fields.size === 1 ? 'field' : 'fields'}`;
+  return { label, fields: fields.size, rows };
+}
+
+/** Preserve the stored card summary for other consumers. */
+function importSummary(commands: Command[]): string {
+  const table = workbookTableSummary(commands);
+  if (!table) return 'A workbook change';
+  const { fields, rows } = table;
+  const first = commands[0];
+  const label =
+    table.label.trim() || (first.type === 'defineModel' ? first.name : '');
+  const f = `${fields} ${fields === 1 ? 'field' : 'fields'}`;
   return `${label}: new table with ${f}${rows ? ` and ${rowWord(rows)}` : ''}`;
 }
 

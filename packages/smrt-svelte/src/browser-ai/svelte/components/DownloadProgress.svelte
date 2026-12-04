@@ -1,5 +1,21 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+const numberFormat = $derived(
+  new Intl.NumberFormat(packageI18n.locale, { maximumFractionDigits: 1 }),
+);
+const percentFormat = $derived(
+  new Intl.NumberFormat(packageI18n.locale, {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }),
+);
+
 import type { DownloadProgressInfo } from '../../index.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 
 export interface Props {
   /** Progress data */
@@ -14,7 +30,7 @@ export interface Props {
 
 const {
   progress,
-  label = 'Loading...',
+  label,
   showPercent = true,
   showBytes = false,
 }: Props = $props();
@@ -24,15 +40,19 @@ function formatBytes(bytes: number): string {
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`;
+  return `${numberFormat.format(bytes / k ** i)} ${sizes[i]}`;
 }
+
+const localizedLabel = $derived(
+  label ?? t(L['ui.localized.download_progress.loading']),
+);
 </script>
 
 <div class="smrt-download-progress__root" data-smrt-component="DownloadProgress">
   <div class="smrt-download-progress__label" data-smrt-part="label">
-    <span>{label}</span>
+    <span>{localizedLabel}</span>
     {#if showPercent && progress}
-      <span class="smrt-download-progress__percent" data-smrt-part="value">{progress.percent}%</span>
+      <span class="smrt-download-progress__percent" data-smrt-part="value"><bdi>{percentFormat.format(progress.percent / 100)}</bdi></span>
     {/if}
   </div>
 
@@ -46,7 +66,7 @@ function formatBytes(bytes: number): string {
 
   {#if showBytes && progress && progress.bytesTotal > 0}
     <div class="smrt-download-progress__bytes" data-smrt-part="meta">
-      {formatBytes(progress.bytesLoaded)} / {formatBytes(progress.bytesTotal)}
+      <bdi dir="ltr">{formatBytes(progress.bytesLoaded)} / {formatBytes(progress.bytesTotal)}</bdi>
     </div>
   {/if}
 
@@ -55,7 +75,7 @@ function formatBytes(bytes: number): string {
   {/if}
 
   {#if progress?.state === 'error'}
-    <div class="smrt-download-progress__error" data-smrt-part="error">{progress.error}</div>
+    <div class="smrt-download-progress__error" data-smrt-part="error">{renderBrowserAIMessage(packageI18n, progress, progress.error ?? '')}</div>
   {/if}
 </div>
 
@@ -63,6 +83,7 @@ function formatBytes(bytes: number): string {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-download-progress__root {
+    box-sizing: border-box;
     width: 100%;
     padding: var(--smrt-spacing-md);
   }

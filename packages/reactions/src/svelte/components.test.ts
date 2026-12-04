@@ -26,7 +26,7 @@ describe('authorized participation projections', () => {
         onChange,
       },
     });
-    await userEvent.click(screen.getByRole('button', { name: 'like 3' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Like 3' }));
     expect(onChange).toHaveBeenCalledWith('like', false);
   });
   it('disables busy reactions and announces callback failures', async () => {

@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import { focusControl } from './control-dom.js';
 import type { FormError } from './types.js';
 export interface Props {
@@ -13,10 +18,13 @@ export interface Props {
 }
 let {
   errors,
-  title = 'Please correct the following',
+  title: providedTitle,
   onselect,
   class: className = '',
 }: Props = $props();
+
+const title = $derived(providedTitle ?? t('ui.error_summary.title'));
+
 const instanceId = $props.id();
 const titleId = `error-summary-${instanceId}`;
 function select(error: FormError) {

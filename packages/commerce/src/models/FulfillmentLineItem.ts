@@ -52,21 +52,33 @@ export class FulfillmentLineItem extends SmrtObject {
   /**
    * Parent fulfillment
    */
-  @field({ description: 'The shipment this line belongs to.' })
+  @field({
+    description: 'The shipment this line belongs to.',
+    descriptionKey:
+      'commerce.fields.fulfillmentlineitem.fulfillmentid.description',
+  })
   @foreignKey('Fulfillment', { role: 'items' })
   fulfillmentId: string = '';
 
   /**
    * Contract line item being fulfilled
    */
-  @field({ description: 'The order line being sent.' })
+  @field({
+    description: 'The order line being sent.',
+    descriptionKey:
+      'commerce.fields.fulfillmentlineitem.contractlineitemid.description',
+  })
   @foreignKey('ContractLineItem')
   contractLineItemId: string = '';
 
   /**
    * Quantity fulfilled in this fulfillment
    */
-  @field({ description: 'How many of that line are in this shipment.' })
+  @field({
+    description: 'How many of that line are in this shipment.',
+    descriptionKey:
+      'commerce.fields.fulfillmentlineitem.quantityfulfilled.description',
+  })
   quantityFulfilled: number = 1.0;
 
   /**

@@ -66,6 +66,7 @@ describe('invoice record-screen composition (#3936, #3939)', () => {
         customerId: customer.id,
         invoiceNumber: 'INV-RECORD',
         currency: 'CAD',
+        issueDate: new Date('2026-12-01T12:00:00.000Z'),
       });
       const lines = await InvoiceLineItemCollection.create({ db });
       await lines.create({
@@ -87,6 +88,7 @@ describe('invoice record-screen composition (#3936, #3939)', () => {
         customerId: customer.id,
         invoiceNumber: 'CN-RECORD',
         currency: 'CAD',
+        issueDate: new Date('2026-12-04T00:15:00.000Z'),
       });
       await lines.create({
         invoiceId: credit.id,
@@ -95,7 +97,23 @@ describe('invoice record-screen composition (#3936, #3939)', () => {
         unitPrice: 0,
         creditedLineId: (await lines.findByInvoice(issued.id))[0]?.id,
       });
-      return { invoiceId: issued.id, creditId: credit.id };
+      const issuedCredit = await invoices.get(
+        { id: credit.id },
+        { cache: false },
+      );
+      if (!issuedCredit) throw new Error('Expected related credit note');
+      issuedCredit.status = InvoiceStatus.SENT;
+      await issuedCredit.save();
+      const storedCredit = await invoices.get(
+        { id: credit.id },
+        { cache: false },
+      );
+      if (!storedCredit) throw new Error('Expected stored related credit note');
+      return {
+        invoiceId: issued.id,
+        creditId: storedCredit.id,
+        creditTotalMinor: storedCredit.totalAmount,
+      };
     });
 
     const data = await withTenant({ tenantId: TENANT_A }, () =>
@@ -116,7 +134,15 @@ describe('invoice record-screen composition (#3936, #3939)', () => {
         total: 10_500,
         lineAmountType: 'exclusive',
       },
-      creditNotes: [{ id: fixture.creditId, invoiceNumber: 'CN-RECORD' }],
+      creditNotes: [
+        {
+          id: fixture.creditId,
+          invoiceNumber: 'CN-RECORD',
+          status: InvoiceStatus.PAID,
+          issueDate: '2026-12-04T00:15:00.000Z',
+          totalMinor: fixture.creditTotalMinor,
+        },
+      ],
     });
     expect(data.storedTotals.taxes).toEqual([
       expect.objectContaining({

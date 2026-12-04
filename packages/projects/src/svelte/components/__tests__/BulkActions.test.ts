@@ -24,8 +24,7 @@ const baseProps = (over = {}) => ({
 describe('BulkActions', () => {
   it('shows the selection count and bulk action buttons', () => {
     render(BulkActions, { props: baseProps() });
-    expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('items selected')).toBeInTheDocument();
+    expect(screen.getByText('3 items selected')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Approve All' }),
     ).toBeInTheDocument();

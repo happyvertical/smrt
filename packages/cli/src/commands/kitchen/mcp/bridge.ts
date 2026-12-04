@@ -1,8 +1,22 @@
+import {
+  interfaceEnglishMessages,
+  interfaceSpanishMessages,
+} from '../../../i18n/interface-messages.js';
+
+const reloadNotices = JSON.stringify({
+  en: interfaceEnglishMessages['cli.kitchen_planner.reload_failed'],
+  es: interfaceSpanishMessages['cli.kitchen_planner.reload_failed'],
+}).replace(/</g, '\\u003c');
+
 /** Minimal MCP Apps bridge, injected before the self-contained Planner bundle. */
 export const KITCHEN_BRIDGE = `<script>
 (() => {
   const pending = new Map();
   const listeners = new Set();
+  const hostContextListeners = new Set();
+  let hostContext;
+  let reloadNotice;
+  const reloadNotices = ${reloadNotices};
   let sequence = 0;
   let latest;
   let hostOrigin = '*';
@@ -37,8 +51,25 @@ export const KITCHEN_BRIDGE = `<script>
     reported = height;
     send({ method: 'ui/notifications/size-changed', params: { height } });
   }
+  function updateReloadNotice() {
+    if (!reloadNotice) return;
+    let locale = 'en';
+    if (typeof hostContext?.locale === 'string') {
+      try {
+        if (Intl.getCanonicalLocales(hostContext.locale)[0]?.split('-')[0] === 'es') locale = 'es';
+      } catch { /* Malformed locales fall back to English. */ }
+    }
+    if (reloadNotice.lang === locale) return;
+    reloadNotice.lang = locale;
+    reloadNotice.textContent = reloadNotices[locale];
+  }
   function applyHostContext(context) {
-    if (!context || typeof context !== 'object') return;
+    if (!context || typeof context !== 'object' || Array.isArray(context)) return;
+    hostContext = { ...hostContext, ...context };
+    updateReloadNotice();
+    for (const listener of hostContextListeners) {
+      try { listener(structuredClone(hostContext)); } catch { /* A view cannot break the bridge. */ }
+    }
     const next = context.containerDimensions;
     if (next && typeof next === 'object') dimensions = next;
     if (typeof context.displayMode === 'string') displayMode = context.displayMode;
@@ -83,6 +114,13 @@ export const KITCHEN_BRIDGE = `<script>
   });
   ready.catch(() => {});
   window.smrtKitchen = {
+    subscribeHostContext(listener) {
+      hostContextListeners.add(listener);
+      if (hostContext) {
+        try { listener(structuredClone(hostContext)); } catch { /* Keep other views alive. */ }
+      }
+      return () => hostContextListeners.delete(listener);
+    },
     async callTool(name, args) {
       if (!['get_plan', 'run_commands', 'export_plan', 'validate_plan', 'planner_ui_update'].includes(name)) {
         throw new Error('This tool is not available from the Planner UI');
@@ -112,12 +150,11 @@ export const KITCHEN_BRIDGE = `<script>
     if (!version) return;
     let checking = false;
     let stopped = false;
-    let reloadNotice;
     function showReloadNotice() {
       if (reloadNotice) return;
       reloadNotice = document.createElement('p');
       reloadNotice.setAttribute('role', 'alert');
-      reloadNotice.textContent = 'The new Planner UI could not reload. Reopen this app tab to use it.';
+      updateReloadNotice();
       document.body.prepend(reloadNotice);
     }
     const check = async () => {

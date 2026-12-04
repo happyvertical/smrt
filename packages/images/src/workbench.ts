@@ -176,18 +176,23 @@ const routeModule = {
 export default {
   packageName: '@happyvertical/smrt-images',
   displayName: 'Images',
+  displayNameKey: 'images.metadata.images',
   description:
     'Workbench surfaces for image acquisition, browsing, editing, and package previews.',
+  descriptionKey:
+    'images.metadata.workbench_surfaces_for_image_acquisition_browsing_editing_and_package_previews',
   routeModules: [routeModule],
   recommendedCommands: [
     {
       id: 'images:test',
       label: 'Test',
+      labelKey: 'images.metadata.test',
       command: 'pnpm --filter @happyvertical/smrt-images test',
     },
     {
       id: 'images:typecheck',
       label: 'Typecheck',
+      labelKey: 'images.metadata.typecheck',
       command: 'pnpm --filter @happyvertical/smrt-images typecheck',
     },
   ],
@@ -195,6 +200,7 @@ export default {
     {
       id: 'images:playground',
       title: 'Images playground module',
+      titleKey: 'images.metadata.images_playground_module',
       path: 'src/svelte/playground.ts',
       source: 'playground',
     },

@@ -97,6 +97,7 @@ describe('chat.assistant recipe (#3719)', () => {
           slot: 'header.end',
           export: '@happyvertical/smrt-chat/svelte#AssistantDock',
           label: 'Assistant',
+          labelKey: 'chat.recipe.assistant',
           icon: 'bot',
         },
       ]);

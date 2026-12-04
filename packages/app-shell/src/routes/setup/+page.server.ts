@@ -2,10 +2,11 @@ import {
   createOwnerSetupPage,
   DEFAULT_OWNER_SETUP_MESSAGES,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
-
+import type { RequestEvent } from '@sveltejs/kit';
 import { error } from '@sveltejs/kit';
 import { isDesktopWrapper } from '#lib/server/desktop.js';
 import { shellProfile } from '#lib/server/host.js';
+import { type NativePresentationEvent, nativeText } from '#lib/server/http.js';
 import { runtime } from '#lib/server/smrt.js';
 
 /**
@@ -16,30 +17,36 @@ import { runtime } from '#lib/server/smrt.js';
  */
 const desktop = isDesktopWrapper();
 
-const page = createOwnerSetupPage(runtime, {
-  messages: desktop
-    ? {
-        setup_invalid:
-          'This sign-in link is no longer valid. Quit and reopen the app.',
-        setup_conflict:
-          'A workspace for this app already exists. Quit and reopen the app.',
-      }
-    : DEFAULT_OWNER_SETUP_MESSAGES,
-});
+const desktopMessages = {
+  setup_invalid:
+    'This sign-in link is no longer valid. Quit and reopen the app.',
+  setup_conflict:
+    'A workspace for this app already exists. Quit and reopen the app.',
+};
+const page = createOwnerSetupPage(runtime, { messages: desktopMessages });
 
 /** The local owner bootstrap does not exist in the cloud profile: a 404. */
-async function localOnly(): Promise<void> {
-  if ((await shellProfile()) !== 'local') error(404, 'Not found');
+async function localOnly(event: NativePresentationEvent): Promise<void> {
+  if ((await shellProfile()) !== 'local')
+    error(404, await nativeText(event, 'app_shell.native.setup.not_found'));
 }
 
 export const actions = {
-  default: async (event: Parameters<typeof page.actions.default>[0]) => {
-    await localOnly();
-    return page.actions.default(event);
+  default: async (event: RequestEvent) => {
+    await localOnly(event);
+    if (desktop) return page.actions.default(event);
+    const messages = { ...DEFAULT_OWNER_SETUP_MESSAGES };
+    for (const code of Object.keys(messages) as (keyof typeof messages)[]) {
+      messages[code] = await nativeText(
+        event,
+        `app_shell.native.setup.${code}`,
+      );
+    }
+    return createOwnerSetupPage(runtime, { messages }).actions.default(event);
   },
 };
 
-export const load = async (event: Parameters<typeof page.load>[0]) => {
-  await localOnly();
+export const load = async (event: RequestEvent) => {
+  await localOnly(event);
   return { ...(await page.load(event)), desktop };
 };

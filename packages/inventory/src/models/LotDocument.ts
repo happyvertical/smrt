@@ -67,11 +67,17 @@ export class LotDocument extends SmrtObject {
   assetId: string = '';
 
   /** What the document is for, free text, for example `certificate`. */
-  @field({ description: 'What the document is for, for example certificate.' })
+  @field({
+    description: 'What the document is for, for example certificate.',
+    descriptionKey: 'inventory.fields.lotdocument.role.description',
+  })
   role: string = 'certificate';
 
   /** When the document was attached. */
-  @field({ description: 'When it was attached.' })
+  @field({
+    description: 'When it was attached.',
+    descriptionKey: 'inventory.fields.lotdocument.attachedat.description',
+  })
   attachedAt: Date = new Date();
 
   /** Profile that attached it. */

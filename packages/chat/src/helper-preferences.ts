@@ -16,6 +16,11 @@ export interface HelperPreferences {
 }
 export type HelperPreferenceField = Exclude<keyof HelperPreferences, 'version'>;
 export interface HelperOffering {
+  /** Optional code-owned presentation; the literal label stays the compatibility fallback. */
+  labelKey?: string;
+  labelVariables?: Record<string, string | number | boolean | null>;
+  /** Explicit instant substituted as the localized date variable by the settings UI. */
+  labelDate?: string;
   id: string;
   label: string;
   styleId: string;

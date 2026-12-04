@@ -43,9 +43,13 @@ export const statusColors: Record<TimeEntryStatus, string> = {
 /**
  * Format a date for display (e.g., "Jan 5")
  */
-export function formatDate(date: Date | string): string {
+export function formatDate(date: Date | string, locale = 'en-CA'): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString(locale, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 /**
@@ -99,10 +103,11 @@ export function currencyMinorUnitExponent(currency: Currency): number {
 export function formatCurrency(
   amount: number,
   currency: Currency = 'CAD',
+  locale = 'en-CA',
 ): string {
   const code = currency.trim().toUpperCase();
   const digits = currencyMinorUnitExponent(code);
-  const format = new Intl.NumberFormat('en-CA', {
+  const format = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: code,
     minimumFractionDigits: digits,
@@ -114,8 +119,8 @@ export function formatCurrency(
 /**
  * Format hours for display (e.g., "8.5h")
  */
-export function formatHours(hours: number): string {
-  return `${hours.toFixed(1)}h`;
+export function formatHours(hours: number, locale = 'en-CA'): string {
+  return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(hours)}h`;
 }
 
 /**

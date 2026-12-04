@@ -33,47 +33,72 @@ export class ChatParticipant extends SmrtObject {
   tenantId: string = '';
 
   @foreignKey('ChatRoom', { required: true, requiredFor: 'identity' })
-  @field({ description: 'The room to which this membership belongs.' })
+  @field({
+    description: 'The room to which this membership belongs.',
+    descriptionKey: 'chat.fields.ChatParticipant.roomId.description',
+  })
   roomId: string = '';
   @crossPackageRef('@happyvertical/smrt-profiles:Profile', {
     required: true,
     requiredFor: 'identity',
   })
-  @field({ description: 'The person or assistant participating in the room.' })
+  @field({
+    description: 'The person or assistant participating in the room.',
+    descriptionKey: 'chat.fields.ChatParticipant.profileId.description',
+  })
   profileId: string = '';
   @field({
     required: true,
     description:
       'The member role that determines what they can do in the room.',
+    descriptionKey: 'chat.fields.ChatParticipant.role.description',
   })
   role: ChatParticipantRole = 'member';
   @field({
     required: true,
     description:
       'Whether this member is active, has left, was removed, or is banned.',
+    descriptionKey: 'chat.fields.ChatParticipant.status.description',
   })
   status: ChatParticipantStatus = 'active';
   @field({
     required: true,
     description:
       'The availability shown for this member, such as online or away.',
+    descriptionKey: 'chat.fields.ChatParticipant.onlineStatus.description',
   })
   onlineStatus: OnlineStatus = 'offline';
   @foreignKey('ChatMessage')
-  @field({ description: 'The most recent message this member has read.' })
+  @field({
+    description: 'The most recent message this member has read.',
+    descriptionKey: 'chat.fields.ChatParticipant.lastReadMessageId.description',
+  })
   lastReadMessageId: string | null = null;
-  @field({ description: 'When this member was last seen in the conversation.' })
+  @field({
+    description: 'When this member was last seen in the conversation.',
+    descriptionKey: 'chat.fields.ChatParticipant.lastSeenAt.description',
+  })
   lastSeenAt: Date | null = null;
-  @field({ description: 'When this member joined the room.' })
+  @field({
+    description: 'When this member joined the room.',
+    descriptionKey: 'chat.fields.ChatParticipant.joinedAt.description',
+  })
   joinedAt: Date | null = null;
-  @field({ description: 'The display name this member uses within the room.' })
+  @field({
+    description: 'The display name this member uses within the room.',
+    descriptionKey: 'chat.fields.ChatParticipant.nickname.description',
+  })
   nickname: string = '';
   @field({
     description:
       'Whether notifications for this room are muted for this member.',
+    descriptionKey: 'chat.fields.ChatParticipant.isMuted.description',
   })
   isMuted: boolean = false;
-  @field({ description: 'Whether this room is pinned for this member.' })
+  @field({
+    description: 'Whether this room is pinned for this member.',
+    descriptionKey: 'chat.fields.ChatParticipant.isPinned.description',
+  })
   isPinned: boolean = false;
 
   constructor(options: ChatParticipantOptions = {}) {

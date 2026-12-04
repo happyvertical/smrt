@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 // Icon paths are Material Design Icons "help" and "settings" (Apache-2.0,
 // https://github.com/google/material-design-icons). smrt-ui's Icon fills its
 // path, so a filled set is used rather than stroked Lucide paths.
@@ -39,16 +44,16 @@ const helpHref = $derived(
 <div class="smrt-section-icons__root" class:smrt-section-icons__compact={compact} data-smrt-component="SectionIcons">
   <a
     href={helpHref}
-    title={`${label} help`}
-    aria-label={`${label} help`}
+    title={i18n.t(M["planner.copy.value1_help_fb3089"], { value1: label })}
+    aria-label={i18n.t(M["planner.copy.value1_help_fb3089"], { value1: label })}
     aria-current={current === 'help' ? 'page' : undefined}
   >
     <Icon path={HELP} size={compact ? 16 : 22} />
   </a>
   <a
     href={appHref(`/recipes/${section}/`)}
-    title={`${label} options`}
-    aria-label={`${label} options`}
+    title={i18n.t(M["planner.copy.value1_options_1b7ef3"], { value1: label })}
+    aria-label={i18n.t(M["planner.copy.value1_options_1b7ef3"], { value1: label })}
     aria-current={current === 'options' ? 'page' : undefined}
   >
     <Icon path={SETTINGS} size={compact ? 16 : 22} />

@@ -9,8 +9,13 @@
  * `buildCookbookShell`, keeps layout and overview edits in memory, and hands
  * each edit to `oncookbookchange` for the host to persist.
  */
+
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 import { resolveCookbookFieldPolicy } from '@happyvertical/smrt-fields/policy';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  createI18nContext,
+  tryGetI18nContext,
+} from '@happyvertical/smrt-ui/i18n';
 import { createRawSnippet, mount, unmount, untrack } from 'svelte';
 import { M } from '../../i18n/strings.workspace.js';
 import AppShell from '../app/AppShell.svelte';
@@ -59,7 +64,16 @@ let {
   panelLabel,
   ...shellProps
 }: CookbookAppProps = $props();
-const { t } = useI18n();
+const parentI18n = tryGetI18nContext();
+const ownI18n = untrack(() => createI18nContext(shellProps.i18n, parentI18n));
+$effect(() => {
+  ownI18n.snapshot = shellProps.i18n;
+});
+const t = ownI18n.t;
+const localizedCatalog = $derived({
+  ...catalog,
+  recipes: catalog.recipes.map((recipe) => localizeRecipeDefinition(recipe, t)),
+});
 const assistantLabel = $derived(
   assistant?.label ?? t(M['ui.cookbook.assistant']),
 );
@@ -75,7 +89,10 @@ const resolveExport = $derived(
 const shell = $derived(
   buildCookbookShell({
     cookbook,
-    catalog,
+    catalog: localizedCatalog,
+    sourceCatalog: catalog,
+    translate: t,
+    hasMessage: ownI18n.hasMessage,
     ...(title ? { title } : {}),
     ...(recipeOrder ? { recipeOrder } : {}),
     ...(entryPath ? { entryPath } : {}),
@@ -92,16 +109,25 @@ let overrides = $state.raw<Record<string, unknown>>(
 );
 
 function storedOverrides(): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(shell.overviews)
-      .filter(([, page]) => page.override != null)
-      .map(([id, page]) => [id, page.override]),
-  );
+  return { ...(cookbook.overviews ?? {}) };
 }
 
+let previousCookbook = untrack(() => cookbook);
 $effect(() => {
-  layout = shell.layout;
-  overrides = storedOverrides();
+  const current = cookbook;
+  // Structural catalog arrivals may expose stored pages. Locale-only presentation
+  // never resets local edits, and absent/loading pages retain their raw overrides.
+  void catalog;
+  void recipeOrder;
+  untrack(() => {
+    if (current !== previousCookbook) {
+      previousCookbook = current;
+      layout = shell.layout;
+      overrides = storedOverrides();
+    } else {
+      overrides = { ...storedOverrides(), ...overrides };
+    }
+  });
 });
 
 function emit() {
@@ -234,7 +260,13 @@ setCookbookContext({
     return fieldPolicies;
   },
   screenDefinition(definition, entryId) {
-    return cookbookScreenDefinition(shell, definition, entryId);
+    return cookbookScreenDefinition(
+      shell,
+      definition,
+      entryId,
+      t,
+      ownI18n.hasMessage,
+    );
   },
   get shell() {
     return shell;
@@ -266,7 +298,8 @@ setCookbookContext({
   panelEnabled={assistant ? !embed : panelEnabled}
   panelToggle={assistant ? (embed ? false : { label: assistantLabel }) : panelToggle}
   panelLabel={assistant ? assistantLabel : panelLabel}
-  webmcp={assistant && shellProps.webmcp !== false ? {
+  webmcp={assistant && shellProps.webmcp !== false &&
+    !(typeof shellProps.webmcp === 'object' && shellProps.webmcp.ui === false) ? {
     ...(typeof shellProps.webmcp === 'object' ? shellProps.webmcp : {}),
     ui: {
       ...(typeof shellProps.webmcp === 'object' && typeof shellProps.webmcp.ui === 'object' ? shellProps.webmcp.ui : {}),

@@ -10,4 +10,8 @@ export const M = defineMessages({
   'analytics.property_info.last_synced': 'Last Synced',
   'analytics.property_info.no_property':
     'No analytics property configured for this site.',
+  'analytics.trend_badge.rise_aria': 'Increased by {percent}',
+  'analytics.trend_badge.fall_aria': 'Decreased by {percent}',
+  'analytics.trend_badge.flat_aria': 'Stable ({percent})',
+  'analytics.trend_badge.new_aria': 'New activity',
 });

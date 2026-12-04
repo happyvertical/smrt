@@ -18,6 +18,7 @@ import { Button, ProgressBar, StatusBadge } from '@happyvertical/smrt-ui';
 import { ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
 import { Form, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import {
   isProductionRunOpen,
@@ -28,7 +29,8 @@ import {
   validateTargetQty,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** What a host handler may return: `false` (or a throw) keeps the field as typed. */
 type HandlerResult = boolean | void | Promise<boolean | void>;
@@ -74,10 +76,14 @@ const manage = $derived(Boolean(onsettarget || onfinish || oncancel));
 const uid = $props.id();
 
 let drafts = $state<Record<string, string>>({});
-let errors = $state<Record<string, string>>({});
+type RunError = {
+  key: keyof typeof M;
+  variables?: Readonly<Record<string, number>>;
+};
+let errors = $state<Record<string, RunError | undefined>>({});
 let busy = $state<Record<string, boolean>>({});
 let targetDrafts = $state<Record<string, string>>({});
-let manageErrors = $state<Record<string, string>>({});
+let manageErrors = $state<Record<string, RunError | undefined>>({});
 let confirming = $state<{
   kind: 'finish' | 'cancel';
   run: ProductionRunView;
@@ -94,22 +100,23 @@ async function report(run: ProductionRunView) {
   if (!result.ok) {
     errors[run.id] =
       result.reason === 'too_many'
-        ? t(M['manufacturing.production_run_list.error_too_many'], {
-            remaining: remainingOf(run),
-          })
-        : t(M['manufacturing.production_run_list.error_qty']);
+        ? {
+            key: 'manufacturing.production_run_list.error_too_many',
+            variables: { remaining: remainingOf(run) },
+          }
+        : { key: 'manufacturing.production_run_list.error_qty' };
     return;
   }
-  errors[run.id] = '';
+  errors[run.id] = undefined;
   busy[run.id] = true;
   try {
-    if ((await oncomplete(run.id, result.qty)) === false) {
-      errors[run.id] = t(M['manufacturing.production_run_list.error_failed']);
-    } else {
-      drafts[run.id] = '';
-    }
+    if ((await oncomplete(run.id, result.qty)) === false)
+      errors[run.id] = {
+        key: 'manufacturing.production_run_list.error_failed',
+      };
+    else drafts[run.id] = '';
   } catch {
-    errors[run.id] = t(M['manufacturing.production_run_list.error_failed']);
+    errors[run.id] = { key: 'manufacturing.production_run_list.error_failed' };
   } finally {
     busy[run.id] = false;
   }
@@ -121,26 +128,25 @@ async function setTarget(run: ProductionRunView) {
   if (!result.ok) {
     manageErrors[run.id] =
       result.reason === 'below_done'
-        ? t(M['manufacturing.production_run_list.error_target_low'], {
-            completed: run.completedQty,
-          })
-        : t(M['manufacturing.production_run_list.error_target']);
+        ? {
+            key: 'manufacturing.production_run_list.error_target_low',
+            variables: { completed: run.completedQty },
+          }
+        : { key: 'manufacturing.production_run_list.error_target' };
     return;
   }
-  manageErrors[run.id] = '';
+  manageErrors[run.id] = undefined;
   busy[run.id] = true;
   try {
-    if ((await onsettarget(run, result.qty)) === false) {
-      manageErrors[run.id] = t(
-        M['manufacturing.production_run_list.target_failed'],
-      );
-    } else {
-      targetDrafts[run.id] = '';
-    }
+    if ((await onsettarget(run, result.qty)) === false)
+      manageErrors[run.id] = {
+        key: 'manufacturing.production_run_list.target_failed',
+      };
+    else targetDrafts[run.id] = '';
   } catch {
-    manageErrors[run.id] = t(
-      M['manufacturing.production_run_list.target_failed'],
-    );
+    manageErrors[run.id] = {
+      key: 'manufacturing.production_run_list.target_failed',
+    };
   } finally {
     busy[run.id] = false;
   }
@@ -153,21 +159,37 @@ async function confirmAction() {
   const handler = kind === 'finish' ? onfinish : oncancel;
   confirming = null;
   if (!handler) return;
-  manageErrors[run.id] = '';
+  manageErrors[run.id] = undefined;
   busy[run.id] = true;
   try {
-    if ((await handler(run)) === false) {
-      manageErrors[run.id] = t(
-        M[`manufacturing.production_run_list.${kind}_failed`],
-      );
-    }
+    if ((await handler(run)) === false)
+      manageErrors[run.id] = {
+        key: `manufacturing.production_run_list.${kind}_failed`,
+      };
   } catch {
-    manageErrors[run.id] = t(
-      M[`manufacturing.production_run_list.${kind}_failed`],
-    );
+    manageErrors[run.id] = {
+      key: `manufacturing.production_run_list.${kind}_failed`,
+    };
   } finally {
     busy[run.id] = false;
   }
+}
+
+function translatedError(error: RunError | undefined): string {
+  if (!error) return '';
+  const variables = Object.fromEntries(
+    Object.entries(error.variables ?? {}).map(([key, value]) => [
+      key,
+      displayQuantity(value),
+    ]),
+  );
+  return t(M[error.key], variables);
+}
+function displayQuantity(value: number): string {
+  return formatLocalizedNumber(value, {
+    locale: i18n.locale,
+    options: { maximumFractionDigits: 6 },
+  });
 }
 </script>
 
@@ -195,10 +217,13 @@ async function confirmAction() {
       <tbody>
         {#each runs as run (run.id)}
           {@const progressText = t(M['manufacturing.production_run_list.progress_value'], {
-            completed: run.completedQty,
-            target: run.targetQty,
+            completed: displayQuantity(run.completedQty),
+            target: displayQuantity(run.targetQty),
           })}
           {@const errorId = `${uid}-${run.id}-error`}
+          {@const statusKey = productionRunStatusLabelKey(run.status)}
+          {@const literalStatus = statusKey === M['manufacturing.production_run_status.unknown'] &&
+            typeof run.status === 'string' && run.status.trim() ? run.status : undefined}
           <tr>
             <th scope="row">{run.label}</th>
             <td class="smrt-production-run-list__progress" data-smrt-part="progress">
@@ -215,7 +240,8 @@ async function confirmAction() {
               <StatusBadge
                 status={run.status}
                 tone={productionRunStatusTone(run.status)}
-                label={t(productionRunStatusLabelKey(run.status))}
+                label={literalStatus ?? t(statusKey)}
+                case={literalStatus === undefined ? 'capitalize' : 'as-is'}
                 size="sm"
               />
             </td>
@@ -247,7 +273,7 @@ async function confirmAction() {
                     </Button>
                   </Form>
                   {#if errors[run.id]}
-                    <p class="smrt-production-run-list__error" data-smrt-part="error" id={errorId} role="alert">{errors[run.id]}</p>
+                    <p class="smrt-production-run-list__error" data-smrt-part="error" id={errorId} role="alert">{translatedError(errors[run.id])}</p>
                   {/if}
                 {/if}
               </td>
@@ -315,7 +341,7 @@ async function confirmAction() {
                     {/if}
                   </div>
                   {#if manageErrors[run.id]}
-                    <p class="smrt-production-run-list__error" data-smrt-part="error" id={manageErrorId} role="alert">{manageErrors[run.id]}</p>
+                    <p class="smrt-production-run-list__error" data-smrt-part="error" id={manageErrorId} role="alert">{translatedError(manageErrors[run.id])}</p>
                   {/if}
                 {/if}
               </td>
@@ -397,12 +423,12 @@ async function confirmAction() {
     border-collapse: collapse;
   }
   .smrt-production-run-list__caption {
-    text-align: left;
+    text-align: start;
     font-weight: var(--smrt-typography-title-medium-weight, 500);
   }
   .smrt-production-run-list__table th,
   .smrt-production-run-list__table td {
-    text-align: left;
+    text-align: start;
     vertical-align: top;
     border-bottom: var(--smrt-hairline);
   }

@@ -1,5 +1,10 @@
 <script lang="ts">
-import { onMount } from 'svelte';
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
+import { onMount, untrack } from 'svelte';
 import {
   createDataTableConformanceRows,
   dataTableConformanceColumns,
@@ -78,13 +83,28 @@ const users: WorkspaceUser[] = [
   },
 ];
 
-const columns: DataTableColumn<WorkspaceUser>[] = [
-  { id: 'name', label: 'Name', sortable: true, minWidth: '10rem' },
-  { id: 'email', label: 'Email', sortable: true, minWidth: '13rem' },
-  { id: 'role', label: 'Role', sortable: true },
-  { id: 'status', label: 'Status', sortable: true },
-  { id: 'lastSeen', label: 'Last seen', sortable: true, align: 'right' },
-];
+const columns: DataTableColumn<WorkspaceUser>[] = $derived([
+  {
+    id: 'name',
+    label: t(P['ui.playground.name']),
+    sortable: true,
+    minWidth: '10rem',
+  },
+  {
+    id: 'email',
+    label: t(P['ui.playground.email']),
+    sortable: true,
+    minWidth: '13rem',
+  },
+  { id: 'role', label: t(P['ui.playground.role']), sortable: true },
+  { id: 'status', label: t(P['ui.playground.status']), sortable: true },
+  {
+    id: 'lastSeen',
+    label: t(P['ui.playground.last_seen']),
+    sortable: true,
+    align: 'right',
+  },
+]);
 
 const reportRows: ReportLine[] = [
   {
@@ -107,73 +127,79 @@ const reportRows: ReportLine[] = [
   },
 ];
 
-const reportColumns: DataTableColumn<ReportLine>[] = [
+const reportColumns: DataTableColumn<ReportLine>[] = $derived([
   {
     id: 'account',
-    label: 'Account',
-    headerPath: [{ id: 'dimension', label: 'Dimensions' }],
+    label: t(P['ui.playground.account']),
+    headerPath: [{ id: 'dimension', label: t(P['ui.playground.dimensions']) }],
     minWidth: '13rem',
     resizable: true,
   },
   {
     id: 'actual',
-    label: 'Actual',
-    headerPath: [{ id: 'performance', label: 'Performance' }],
+    label: t(P['ui.playground.actual']),
+    headerPath: [
+      { id: 'performance', label: t(P['ui.playground.performance']) },
+    ],
     align: 'right',
     resizable: true,
   },
   {
     id: 'forecast',
-    label: 'Forecast',
-    headerPath: [{ id: 'performance', label: 'Performance' }],
+    label: t(P['ui.playground.forecast']),
+    headerPath: [
+      { id: 'performance', label: t(P['ui.playground.performance']) },
+    ],
     align: 'right',
     resizable: true,
   },
   {
     id: 'variance',
-    label: 'Variance',
-    headerPath: [{ id: 'performance', label: 'Performance' }],
+    label: t(P['ui.playground.variance']),
+    headerPath: [
+      { id: 'performance', label: t(P['ui.playground.performance']) },
+    ],
     align: 'right',
   },
   {
     id: 'status',
-    label: 'Status',
+    label: t(P['ui.playground.status']),
     role: 'status',
     responsive: { keepVisible: true, priority: 10 },
   },
   {
     id: 'action',
-    label: 'Action',
+    label: t(P['ui.playground.action']),
     role: 'action',
     responsive: { keepVisible: true, priority: 10 },
   },
-];
+]);
 
-const reportStructuralRows: DataTableStructuralRow<ReportLine>[] = [
+const reportStructuralRows: DataTableStructuralRow<ReportLine>[] = $derived([
   {
     id: 'forecast-subtotal',
     kind: 'subtotal',
-    label: 'Current forecast',
+    label: t(P['ui.playground.current_forecast']),
     values: { actual: 230700, forecast: 228000, variance: 2700 },
   },
   {
     id: 'forecast-total',
     kind: 'footer',
-    label: 'All accounts',
+    label: t(P['ui.playground.all_accounts']),
     values: { actual: 230700, forecast: 228000, variance: 2700 },
   },
-];
+]);
 
 let loading = $state(false);
 let dense = $state(false);
 const tableController = createDataTableController({
-  columnIds: columns.map((column) => column.id),
+  columnIds: untrack(() => columns.map((column) => column.id)),
   initialState: { pageSize: 3 },
 });
 const reportController = createDataTableController({
-  columnIds: reportColumns.map((column) => column.id),
+  columnIds: untrack(() => reportColumns.map((column) => column.id)),
   initialState: {
-    columnOrder: reportColumns.map((column) => column.id),
+    columnOrder: untrack(() => reportColumns.map((column) => column.id)),
     columnWidths: [
       { columnId: 'account', width: 240 },
       { columnId: 'actual', width: 112 },
@@ -191,7 +217,34 @@ const manualController = createDataTableController({
   initialState: { page: 2, pageSize: 25 },
 });
 const virtualRows = createDataTableConformanceRows(120);
-const virtualColumns = dataTableConformanceColumns.slice(0, 2);
+const conformanceColumnLabels = $derived(
+  new Map([
+    ['account', t(P['ui.playground.account'])],
+    ['team', t(P['ui.playground.team'])],
+    ['actual', t(P['ui.playground.actual'])],
+    ['forecast', t(P['ui.playground.forecast'])],
+    ['variance', t(P['ui.playground.variance'])],
+    ['status', t(P['ui.playground.status'])],
+    ['action', t(P['ui.playground.action'])],
+  ]),
+);
+const conformanceGroupLabels = $derived(
+  new Map([
+    ['dimensions', t(P['ui.playground.dimensions'])],
+    ['performance', t(P['ui.playground.performance'])],
+  ]),
+);
+const conformanceColumns = $derived(
+  dataTableConformanceColumns.map((column) => ({
+    ...column,
+    label: conformanceColumnLabels.get(column.id) ?? column.label,
+    headerPath: column.headerPath?.map((header) => ({
+      ...header,
+      label: conformanceGroupLabels.get(header.id) ?? header.label,
+    })),
+  })),
+);
+const virtualColumns = $derived(conformanceColumns.slice(0, 2));
 const virtualization = { rowHeight: 32, viewportHeight: 176, overscan: 3 };
 const manualQueryCommands = new Set([
   'setSearch',
@@ -305,42 +358,62 @@ function selectAllMatching() {
     expectedCount: 120,
   });
 }
+const scenarioMessages = {
+  'semantic-interaction':
+    P[
+      'ui.playground.semantic_interaction_caption_rowkey_selection_keyboard_row_actions'
+    ],
+  'manual-query':
+    P[
+      'ui.playground.manual_query_ownership_modes_totalrows_query_revision_allmatching_selection'
+    ],
+  'async-lifecycle':
+    P[
+      'ui.playground.async_lifecycle_loading_refreshing_stale_partial_results_retry'
+    ],
+  'responsive-overflow':
+    P[
+      'ui.playground.responsive_overflow_responsive_metadata_named_overflow_region_keyboard_scroll'
+    ],
+  'report-layout':
+    P[
+      'ui.playground.report_layout_grouped_headers_structural_rows_widths_pinning'
+    ],
+  'scale-virtualization':
+    P[
+      'ui.playground.scale_and_virtualization_rowkey_virtual_body_stable_focus_footer_reachability'
+    ],
+};
 </script>
 
 <div class="smrt-data-table-preview__root" data-smrt-component="DataTablePreview">
   <div class="smrt-data-table-preview__header" data-smrt-part="header">
     <div>
-      <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">Interactive data</p>
-      <h4>Workspace users</h4>
-      <p class="smrt-data-table-preview__supporting" data-smrt-part="description">
-        Sort columns, select rows, and toggle the loading or dense states.
-      </p>
+      <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.interactive_data'])}</p>
+      <h4>{t(P['ui.playground.workspace_users'])}</h4>
+      <p class="smrt-data-table-preview__supporting" data-smrt-part="description">{t(P['ui.playground.sort_columns_select_rows_and_toggle_the_loading_or_dense_states'])}</p>
     </div>
     <div class="smrt-data-table-preview__summary" data-smrt-part="meta" aria-live="polite">
       <Badge variant={tableState.selectedRowIds.length > 0 ? 'primary' : 'default'}>
-        {tableState.selectedRowIds.length} selected
+        {t(P['ui.playground.count_selected'], { count: tableState.selectedRowIds.length })}
       </Badge>
       <Button
         variant="ghost"
         size="sm"
         disabled={tableState.selectedRowIds.length === 0}
         onclick={clearSelection}
-      >
-        Clear
-      </Button>
+      >{t(P['ui.playground.clear'])}</Button>
     </div>
   </div>
 
-  <div class="smrt-data-table-preview__table-controls" data-smrt-part="row" aria-label="Table display controls">
-    <Toggle label="Dense rows" size="sm" bind:checked={dense} />
-    <Toggle label="Loading state" size="sm" bind:checked={loading} />
+  <div class="smrt-data-table-preview__table-controls" data-smrt-part="row" aria-label={t(P['ui.playground.table_display_controls'])}>
+    <Toggle label={t(P['ui.playground.dense_rows'])} size="sm" bind:checked={dense} />
+    <Toggle label={t(P['ui.playground.loading_state'])} size="sm" bind:checked={loading} />
     <Button variant="ghost" size="sm" onclick={toggleActiveFilter}>
-      {tableState.filters.length ? 'Clear active filter' : 'Show active'}
+      {tableState.filters.length ? t(P['ui.playground.clear_active_filter']) : t(P['ui.playground.show_active'])}
     </Button>
     <span>
-      Sort: {tableState.sorting.length
-        ? tableState.sorting.map((rule) => `${rule.columnId} ${rule.direction}`).join(', ')
-        : 'none'}
+      {t(P['ui.playground.sort_sorting'], { sorting: tableState.sorting.length ? tableState.sorting.map((rule) => t(rule.direction === 'asc' ? P['ui.playground.column_ascending'] : P['ui.playground.column_descending'], { column: columns.find((column) => column.id === rule.columnId)?.label ?? rule.columnId }) ).join(', ') : t(P['ui.playground.none']) })}
     </span>
   </div>
 
@@ -357,22 +430,18 @@ function selectAllMatching() {
       {loading}
       {dense}
       controller={tableController}
-      caption="Workspace users"
+      caption={t(P['ui.playground.workspace_users'])}
     />
   </div>
 
   <section class="smrt-data-table-preview__report-fixture" data-smrt-part="cell" aria-labelledby="report-fixture-title">
     <div class="smrt-data-table-preview__report-fixture-header" data-smrt-part="header">
       <div>
-        <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">Report structure</p>
-        <h4 id="report-fixture-title">Forecast report</h4>
-        <p class="smrt-data-table-preview__supporting" data-smrt-part="description">
-          Grouped headers, structural totals, restored widths, and pinned status/action columns.
-        </p>
+        <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.report_structure'])}</p>
+        <h4 id="report-fixture-title">{t(P['ui.playground.forecast_report'])}</h4>
+        <p class="smrt-data-table-preview__supporting" data-smrt-part="description">{t(P['ui.playground.grouped_headers_structural_totals_restored_widths_and_pinned_status_action_columns'])}</p>
       </div>
-      <Button variant="ghost" size="sm" onclick={restoreReportLayout}>
-        Restore saved layout
-      </Button>
+      <Button variant="ghost" size="sm" onclick={restoreReportLayout}>{t(P['ui.playground.restore_saved_layout'])}</Button>
     </div>
     <div class="smrt-data-table-preview__table-frame" data-smrt-part="body">
       <DataTable
@@ -381,7 +450,7 @@ function selectAllMatching() {
         rowKey="id"
         structuralRows={reportStructuralRows}
         controller={reportController}
-        caption="Forecast report"
+        caption={t(P['ui.playground.forecast_report'])}
         hoverable
         stickyHeader
       />
@@ -391,41 +460,30 @@ function selectAllMatching() {
   <section class="smrt-data-table-preview__manual-fixture" data-smrt-part="cell" aria-labelledby="manual-fixture-title">
     <div class="smrt-data-table-preview__report-fixture-header" data-smrt-part="header">
       <div>
-        <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">Manual query and async states</p>
-        <h4 id="manual-fixture-title">Server-owned results</h4>
-        <p class="smrt-data-table-preview__supporting" data-smrt-part="description">
-          Supplied rows remain usable through refresh, stale, and error states. The caller owns
-          query revisions and discards late responses.
-        </p>
+        <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.manual_query_and_async_states'])}</p>
+        <h4 id="manual-fixture-title">{t(P['ui.playground.server_owned_results'])}</h4>
+        <p class="smrt-data-table-preview__supporting" data-smrt-part="description">{t(P['ui.playground.supplied_rows_remain_usable_through_refresh_stale_and_error_states_the_caller_owns_query_revisions_a'])}</p>
       </div>
       <Badge variant={manualLifecycle === 'error' ? 'error' : 'default'}>
-        Revision {manualQueryRevision}
+        {t(P['ui.playground.revision_revision'], { revision: manualQueryRevision })}
       </Badge>
     </div>
-    <div class="smrt-data-table-preview__table-controls" data-smrt-part="row" aria-label="Manual query controls">
-      <Button variant="ghost" size="sm" onclick={showStaleManualResult}>
-        Show stale result
-      </Button>
-      <Button variant="ghost" size="sm" onclick={resolveManualQuery}>
-        Accept newer result
-      </Button>
-      <Button variant="ghost" size="sm" onclick={showManualFailure}>
-        Show failure
-      </Button>
+    <div class="smrt-data-table-preview__table-controls" data-smrt-part="row" aria-label={t(P['ui.playground.manual_query_controls'])}>
+      <Button variant="ghost" size="sm" onclick={showStaleManualResult}>{t(P['ui.playground.show_stale_result'])}</Button>
+      <Button variant="ghost" size="sm" onclick={resolveManualQuery}>{t(P['ui.playground.accept_newer_result'])}</Button>
+      <Button variant="ghost" size="sm" onclick={showManualFailure}>{t(P['ui.playground.show_failure'])}</Button>
       <Button variant="ghost" size="sm" onclick={toggleManualFilter}>
-        {manualState.filters.length ? 'Clear manual filter' : 'Request manual filter'}
+        {manualState.filters.length ? t(P['ui.playground.clear_manual_filter']) : t(P['ui.playground.request_manual_filter'])}
       </Button>
-      <Button variant="ghost" size="sm" onclick={selectAllMatching}>
-        Select all 120 matching
-      </Button>
+      <Button variant="ghost" size="sm" onclick={selectAllMatching}>{t(P['ui.playground.select_all_120_matching'])}</Button>
       {#if manualState.selection.scope === 'allMatching'}
-        <span>All matching selection is bound to {manualState.selection.queryRevision}.</span>
+        <span>{t(P['ui.playground.all_matching_selection_is_bound_to_revision'], { revision: manualState.selection.queryRevision })}</span>
       {/if}
     </div>
     <div class="smrt-data-table-preview__table-frame" data-smrt-part="body">
       <DataTable
         data={dataTableConformanceRows}
-        columns={dataTableConformanceColumns}
+        columns={conformanceColumns}
         rowKey="id"
         selectable
         controller={manualController}
@@ -434,9 +492,9 @@ function selectAllMatching() {
         refreshing={manualLifecycle === 'refreshing'}
         stale={manualLifecycle === 'stale'}
         partialResults={manualLifecycle === 'stale'}
-        error={manualLifecycle === 'error' ? 'The query failed. Retry to request the current revision.' : null}
+        error={manualLifecycle === 'error' ? t(P['ui.playground.the_query_failed_retry_to_request_the_current_revision']) : null}
         onRetry={retryManualQuery}
-        caption="Manual workspace report"
+        caption={t(P['ui.playground.manual_workspace_report'])}
         stickyHeader
       />
     </div>
@@ -444,12 +502,9 @@ function selectAllMatching() {
 
   <section class="smrt-data-table-preview__scale-fixture" data-smrt-part="cell" aria-labelledby="scale-fixture-title">
     <div>
-      <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">Scale boundary</p>
-      <h4 id="scale-fixture-title">Virtualized result window</h4>
-      <p class="smrt-data-table-preview__supporting" data-smrt-part="description">
-        A fixed-height, keyboard-scrollable body renders a stable row-key window while its
-        semantic header remains visible.
-      </p>
+      <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.scale_boundary'])}</p>
+      <h4 id="scale-fixture-title">{t(P['ui.playground.virtualized_result_window'])}</h4>
+      <p class="smrt-data-table-preview__supporting" data-smrt-part="description">{t(P['ui.playground.a_fixed_height_keyboard_scrollable_body_renders_a_stable_row_key_window_while_its_semantic_header_re'])}</p>
     </div>
     <div class="smrt-data-table-preview__table-frame smrt-data-table-preview__table-frame-virtual" data-smrt-part="body">
       <DataTable
@@ -457,7 +512,7 @@ function selectAllMatching() {
         columns={virtualColumns}
         rowKey="id"
         {virtualization}
-        caption="Virtual workspace report"
+        caption={t(P['ui.playground.virtual_workspace_report'])}
         striped
         stickyHeader
       />
@@ -466,20 +521,20 @@ function selectAllMatching() {
 
   <section class="smrt-data-table-preview__coverage-fixture" data-smrt-part="cell" aria-labelledby="coverage-fixture-title">
     <div>
-      <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">Release conformance</p>
-      <h4 id="coverage-fixture-title">Every supported DataTable surface</h4>
+      <p class="smrt-data-table-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.release_conformance'])}</p>
+      <h4 id="coverage-fixture-title">{t(P['ui.playground.every_supported_datatable_surface'])}</h4>
     </div>
     <ul>
       {#each dataTableConformanceScenarios as scenario}
-        <li><strong>{scenario.title}:</strong> {scenario.contracts.join(', ')}</li>
+        <li>{t(scenarioMessages[scenario.id])}</li>
       {/each}
     </ul>
   </section>
 
   <div class="smrt-data-table-preview__empty-state" data-smrt-part="cell">
     <div>
-      <strong>Empty state</strong>
-      <span>The same columns with no records.</span>
+      <strong>{t(P['ui.playground.empty_state'])}</strong>
+      <span>{t(P['ui.playground.the_same_columns_with_no_records'])}</span>
     </div>
     <div class="smrt-data-table-preview__table-frame" data-smrt-part="body">
       <DataTable
@@ -487,7 +542,7 @@ function selectAllMatching() {
         columns={columns.slice(0, 3)}
         rowKey="id"
         dense
-        caption="Empty workspace users"
+        caption={t(P['ui.playground.empty_workspace_users'])}
       />
     </div>
   </div>

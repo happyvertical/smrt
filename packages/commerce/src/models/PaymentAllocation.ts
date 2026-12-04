@@ -108,14 +108,20 @@ export class PaymentAllocation extends SmrtObject {
   /**
    * Payment being allocated
    */
-  @field({ description: 'The payment being applied.' })
+  @field({
+    description: 'The payment being applied.',
+    descriptionKey: 'commerce.fields.paymentallocation.paymentid.description',
+  })
   @foreignKey('Payment')
   paymentId: string = '';
 
   /**
    * Invoice receiving the allocation
    */
-  @field({ description: 'The invoice it settles.' })
+  @field({
+    description: 'The invoice it settles.',
+    descriptionKey: 'commerce.fields.paymentallocation.invoiceid.description',
+  })
   @foreignKey('Invoice')
   invoiceId: string = '';
 
@@ -131,6 +137,7 @@ export class PaymentAllocation extends SmrtObject {
    */
   @field({
     description: 'How much of the payment goes to this invoice.',
+    descriptionKey: 'commerce.fields.paymentallocation.amount.description',
     ui: { format: 'money' },
   })
   amount: number = 0;
@@ -138,7 +145,10 @@ export class PaymentAllocation extends SmrtObject {
   /**
    * When the allocation was made
    */
-  @field({ description: 'When it was applied.' })
+  @field({
+    description: 'When it was applied.',
+    descriptionKey: 'commerce.fields.paymentallocation.allocatedat.description',
+  })
   allocatedAt: Date = new Date();
 
   /**
@@ -149,7 +159,10 @@ export class PaymentAllocation extends SmrtObject {
   /**
    * Notes about the allocation
    */
-  @field({ description: 'Anything worth remembering about this allocation.' })
+  @field({
+    description: 'Anything worth remembering about this allocation.',
+    descriptionKey: 'commerce.fields.paymentallocation.notes.description',
+  })
   notes: string = '';
 
   constructor(options: PaymentAllocationOptions = {}) {

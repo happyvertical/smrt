@@ -1,14 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import * as uiCatalog from '@happyvertical/smrt-ui/i18n/catalog';
+import { pathToFileURL } from 'node:url';
+import type * as uiCatalog from '@happyvertical/smrt-ui/i18n/catalog';
 import { mount, tick, unmount } from 'svelte';
 import ts from 'typescript';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as inferenceCatalog from '../../../inference/src/i18n/catalog.js';
-import * as promptsCatalog from '../../../prompts/src/i18n/catalog.js';
-import * as shellCatalog from '../../../smrt-svelte/src/i18n/catalog.js';
-import * as usersCatalog from '../../../users/src/i18n/catalog.js';
-import * as languagesCatalog from '../i18n/catalog.js';
 
 const offline = vi.hoisted(() => ({
   jobs: new Map<
@@ -69,35 +65,116 @@ vi.mock('../jobs/translation-job.js', () => ({
   },
 }));
 
-// Execute the actual authored scaffold catalog without generating its .svelte-kit
-// tsconfig. Only the six explicit package imports are supplied; app/locale modules
-// are read from the scaffold itself, so additions change this fixture honestly.
-function scaffoldModule(file: string): Record<string, unknown> {
-  const packages: Record<string, unknown> = {
-    '@happyvertical/smrt-ui/i18n/catalog': uiCatalog,
-    '@happyvertical/smrt-svelte/i18n/catalog': shellCatalog,
-    '@happyvertical/smrt-inference/i18n/catalog': inferenceCatalog,
-    '@happyvertical/smrt-prompts/i18n/catalog': promptsCatalog,
-    '@happyvertical/smrt-users/i18n/catalog': usersCatalog,
-    '@happyvertical/smrt-languages/i18n/catalog': languagesCatalog,
-  };
-  const exports = {};
-  const code = ts.transpileModule(readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  new Function('require', 'exports', code)((specifier: string) => {
-    if (packages[specifier]) return packages[specifier];
-    if (specifier.startsWith('./'))
-      return scaffoldModule(
-        resolve(dirname(file), `${specifier.replace(/\.js$/, '')}.ts`),
+// Load the actual copied scaffold source and its declared public pure catalogs.
+// The fixture has no installed app node_modules; public targets come from the
+// owning workspace export maps, not fabricated modules or transitive padding.
+const workspaceRoot = resolve('../..');
+const scaffoldRoot = resolve(
+  workspaceRoot,
+  'packages/template-sveltekit/template',
+);
+const scaffoldDependencies = JSON.parse(
+  readFileSync(resolve(scaffoldRoot, 'package.json'), 'utf8'),
+).dependencies;
+const workspacePackages = new Map(
+  readdirSync(resolve(workspaceRoot, 'packages')).flatMap((directory) => {
+    try {
+      const root = resolve(workspaceRoot, 'packages', directory);
+      const manifest = JSON.parse(
+        readFileSync(resolve(root, 'package.json'), 'utf8'),
       );
-    throw new Error(`Unexpected scaffold catalog dependency ${specifier}`);
-  }, exports);
-  return exports;
+      return [[manifest.name, { root, manifest }] as const];
+    } catch {
+      return [];
+    }
+  }),
+);
+const publicCatalogModules = new Map<
+  string,
+  Promise<Record<string, unknown>>
+>();
+function publicCatalogModule(specifier: string) {
+  if (!publicCatalogModules.has(specifier)) {
+    publicCatalogModules.set(
+      specifier,
+      (async () => {
+        const match =
+          /^(@happyvertical\/smrt-[^/]+)(\/i18n\/(?:catalogs?|catalog-tools|registry))$/.exec(
+            specifier,
+          );
+        if (!match || !Object.hasOwn(scaffoldDependencies, match[1])) {
+          throw new Error(
+            `Undeclared scaffold catalog dependency ${specifier}`,
+          );
+        }
+        const owner = workspacePackages.get(match[1]);
+        const exported = owner?.manifest.exports?.[`.${match[2]}`];
+        const target =
+          typeof exported === 'string'
+            ? exported
+            : (exported?.import ?? exported?.default);
+        if (!owner || typeof target !== 'string') {
+          throw new Error(
+            `Missing public scaffold catalog export ${specifier}`,
+          );
+        }
+        return import(pathToFileURL(resolve(owner.root, target)).href);
+      })(),
+    );
+  }
+  return publicCatalogModules.get(specifier)!;
 }
-const { applicationCatalog } = scaffoldModule(
-  resolve('../template-sveltekit/template/src/lib/i18n/catalog.ts'),
-) as { applicationCatalog: uiCatalog.ApplicationMessageCatalog };
+const scaffoldModules = new Map<string, Promise<Record<string, unknown>>>();
+function scaffoldModule(file: string): Promise<Record<string, unknown>> {
+  if (!scaffoldModules.has(file)) {
+    scaffoldModules.set(
+      file,
+      (async () => {
+        const text = readFileSync(file, 'utf8');
+        const source = ts.createSourceFile(
+          file,
+          text,
+          ts.ScriptTarget.Latest,
+          true,
+        );
+        const imports = new Map<string, Record<string, unknown>>();
+        for (const statement of source.statements) {
+          if (
+            !ts.isImportDeclaration(statement) ||
+            !ts.isStringLiteral(statement.moduleSpecifier)
+          )
+            continue;
+          const specifier = statement.moduleSpecifier.text;
+          imports.set(
+            specifier,
+            specifier.startsWith('./')
+              ? await scaffoldModule(
+                  resolve(
+                    dirname(file),
+                    `${specifier.replace(/\.js$/, '')}.ts`,
+                  ),
+                )
+              : await publicCatalogModule(specifier),
+          );
+        }
+        const exports = {};
+        const code = ts.transpileModule(text, {
+          compilerOptions: { module: ts.ModuleKind.CommonJS },
+        }).outputText;
+        new Function('require', 'exports', code)((specifier: string) => {
+          if (!imports.has(specifier))
+            throw new Error(`Unexpected scaffold module ${specifier}`);
+          return imports.get(specifier);
+        }, exports);
+        return exports;
+      })(),
+    );
+  }
+  return scaffoldModules.get(file)!;
+}
+const { applicationCatalog } = (await scaffoldModule(
+  resolve(scaffoldRoot, 'src/lib/i18n/catalog.ts'),
+)) as { applicationCatalog: uiCatalog.ApplicationMessageCatalog };
 
 import { LanguageFillCoordinator } from '../language-fill.js';
 import {
@@ -245,6 +322,22 @@ async function filter(value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await tick();
 }
+it('loads declared public catalog exports and rejects undeclared or private module paths', async () => {
+  const publicUi = await publicCatalogModule(
+    '@happyvertical/smrt-ui/i18n/catalogs',
+  );
+  expect(publicUi.packageCatalogs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ packageName: '@happyvertical/smrt-ui' }),
+    ]),
+  );
+  await expect(
+    publicCatalogModule('@happyvertical/smrt-unknown/i18n/catalogs'),
+  ).rejects.toThrow('Undeclared scaffold catalog dependency');
+  await expect(
+    publicCatalogModule('@happyvertical/smrt-ui/src/i18n/catalog'),
+  ).rejects.toThrow('Undeclared scaffold catalog dependency');
+});
 it('mounts the real generated default catalog and transports every missing key through strict operations, progress and duplicate retry', async () => {
   const data = inventory();
   expect(data.rows.length).toBeGreaterThan(1000);
@@ -266,13 +359,14 @@ it('mounts the real generated default catalog and transports every missing key t
   await click('Translate selected gaps');
   expect(offline.jobs.size).toBe(data.rows.length);
   const progress = f.calls.filter((call) => call.operation === 'fillProgress');
-  expect(progress.map((call) => (call.ids as string[]).length)).toEqual([
-    1000,
-    data.rows.length - 1000,
-  ]);
-  expect(progress.flatMap((call) => call.ids as string[])).toHaveLength(
-    data.rows.length,
+  expect(progress.map((call) => (call.ids as string[]).length)).toEqual(
+    Array.from({ length: Math.ceil(data.rows.length / 1000) }, (_, index) =>
+      Math.min(1000, data.rows.length - index * 1000),
+    ),
   );
+  const polledIds = progress.flatMap((call) => call.ids as string[]);
+  expect(polledIds).toHaveLength(data.rows.length);
+  expect(new Set(polledIds)).toEqual(new Set(offline.jobs.keys()));
   expect(
     document.querySelector('[data-smrt-component="LanguageFillPanel"]')
       ?.textContent,

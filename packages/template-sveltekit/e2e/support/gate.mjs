@@ -61,7 +61,7 @@ import {
   partSuites,
   POSTGRES_FILES,
   SCHEMA_VERSION,
-  templateShardFiles,
+  templateVitestRuns,
   vocabularyViolations,
 } from './gateSpec.mjs';
 
@@ -123,29 +123,13 @@ function vitestRuns(partId) {
     ];
   }
   const all = listTemplateTestFiles(packageRoot);
-  const mine = templateShardFiles(partId, all);
-  const named = partId !== 'template-3';
-  return [
-    {
-      id: 'template',
-      cwd: packageRoot,
-      args: [
-        '--file-parallelism',
-        '--maxWorkers=2',
-        // Positional filters are substring matches; every named file is
-        // unique, and the verdict proves the union against the include glob.
-        ...(named
-          ? mine
-          : [
-              `--exclude=**/*${POSTGRES_FILES}`,
-              ...all
-                .filter((file) => !file.endsWith(POSTGRES_FILES))
-                .filter((file) => !mine.includes(file))
-                .map((file) => `--exclude=**/${file}`),
-            ]),
-      ],
-    },
-  ];
+  // Sequential config runs share this part's existing reporter/exit contract.
+  // Each file still comes from the actual reporter, never the planned roster.
+  return templateVitestRuns(partId, all).map((run) => ({
+    id: 'template',
+    cwd: packageRoot,
+    args: run.args,
+  }));
 }
 
 /** Run one vitest invocation; its names and statuses stay in memory. */

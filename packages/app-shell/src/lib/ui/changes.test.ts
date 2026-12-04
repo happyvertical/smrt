@@ -23,7 +23,7 @@ describe('planPill', () => {
   it('words one and many, wide and phone', () => {
     const one = planPill(changes({ cards: [card()] }));
     expect(one?.long).toBe('change waiting');
-    expect(one?.short).toBe('waiting');
+    expect(one?.short).toBe('change waiting');
     expect(planPill(changes())?.long).toBe('changes waiting');
     expect(one?.label).toBe('1 change waiting. Review.');
   });

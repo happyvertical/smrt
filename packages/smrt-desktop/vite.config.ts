@@ -9,8 +9,7 @@ export default createPackageConfig('smrt-desktop', {
     // never import it.
     { name: 'builder', source: 'src/builder/index.ts' },
     // Assistant-plugin launcher (`runLauncher`). Node only; needs app-runtime.
-    { name: 'launcher', source: 'src/launcher/index.ts' },
-  ],
+    { name: 'launcher', source: 'src/launcher/index.ts' }, 'i18n/catalogs'],
   // Test-only fixtures must not ship as published types.
   dtsExclude: ['src/testing/**', 'src/**/testing/**'],
 });

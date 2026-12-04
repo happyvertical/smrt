@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-users",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "smrtJsdoc": "strict",
   "description": "Multi-tenant user management for the SMRT framework - users, tenants, roles, permissions, groups",
   "type": "module",
@@ -53,7 +53,13 @@
     },
     "./i18n/catalog": {
       "types": "./dist/i18n/catalog.d.ts",
-      "import": "./dist/i18n/catalog.js"
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "files": [

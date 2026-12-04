@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 /**
  * Pagination - Page navigation component
  *
@@ -45,11 +46,13 @@ const {
   totalPages,
   baseUrl = '/articles',
   onPageChange,
-  'aria-label': ariaLabel = 'Pagination',
+  'aria-label': providedAriaLabel,
   showFirstLast = true,
   maxVisible = 5,
   density,
 }: Props = $props();
+
+const ariaLabel = $derived(providedAriaLabel ?? t('ui.pagination.aria_label'));
 
 function getPageUrl(page: number): string {
   if (page === 1) return baseUrl || '/';
@@ -114,32 +117,32 @@ const isLastPage = $derived(currentPage === totalPages);
 
 {#if totalPages > 1}
   <nav class="smrt-pagination__root" data-density={density} aria-label={ariaLabel} data-smrt-component="Pagination">
-    <!-- First page -->
+    <!-- {t('ui.pagination.first')} page -->
     {#if showFirstLast}
       {#if onPageChange}
         <button class="smrt-pagination__link smrt-pagination__nav smrt-pagination__first" data-smrt-part="item" type="button" disabled={isFirstPage} onclick={() => onPageChange(1)} aria-label={t(M['ui.pagination.first_page'])}>
-          &laquo; First
+          &laquo; {t('ui.pagination.first')}
         </button>
       {:else if !isFirstPage}
         <a href={getPageUrl(1)} class="smrt-pagination__link smrt-pagination__nav smrt-pagination__first" data-smrt-part="item" aria-label={t(M['ui.pagination.first_page'])}>
-          &laquo; First
+          &laquo; {t('ui.pagination.first')}
         </a>
       {:else}
-        <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled smrt-pagination__first" data-smrt-part="item" aria-hidden="true">&laquo; First</span>
+        <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled smrt-pagination__first" data-smrt-part="item" aria-hidden="true">&laquo; {t('ui.pagination.first')}</span>
       {/if}
     {/if}
 
     <!-- Previous page -->
     {#if onPageChange}
       <button class="smrt-pagination__link smrt-pagination__nav" data-smrt-part="item" type="button" disabled={!hasPrevPage} onclick={() => onPageChange(currentPage - 1)} aria-label={t(M['ui.pagination.previous_page'])}>
-        &larr; Prev
+        &larr; {t('ui.pagination.prev')}
       </button>
     {:else if hasPrevPage}
       <a href={getPageUrl(currentPage - 1)} class="smrt-pagination__link smrt-pagination__nav" data-smrt-part="item" aria-label={t(M['ui.pagination.previous_page'])}>
-        &larr; Prev
+        &larr; {t('ui.pagination.prev')}
       </a>
     {:else}
-      <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled" data-smrt-part="item" aria-hidden="true">&larr; Prev</span>
+      <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled" data-smrt-part="item" aria-hidden="true">&larr; {t('ui.pagination.prev')}</span>
     {/if}
 
     <ul class="smrt-pagination__list" data-smrt-part="list">
@@ -166,31 +169,31 @@ const isLastPage = $derived(currentPage === totalPages);
       {/each}
     </ul>
 
-    <!-- Next page -->
+    <!-- {t('ui.pagination.next')} page -->
     {#if onPageChange}
       <button class="smrt-pagination__link smrt-pagination__nav" data-smrt-part="item" type="button" disabled={!hasNextPage} onclick={() => onPageChange(currentPage + 1)} aria-label={t(M['ui.pagination.next_page'])}>
-        Next &rarr;
+        {t('ui.pagination.next')} &rarr;
       </button>
     {:else if hasNextPage}
       <a href={getPageUrl(currentPage + 1)} class="smrt-pagination__link smrt-pagination__nav" data-smrt-part="item" aria-label={t(M['ui.pagination.next_page'])}>
-        Next &rarr;
+        {t('ui.pagination.next')} &rarr;
       </a>
     {:else}
-      <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled" data-smrt-part="item" aria-hidden="true">Next &rarr;</span>
+      <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled" data-smrt-part="item" aria-hidden="true">{t('ui.pagination.next')} &rarr;</span>
     {/if}
 
-    <!-- Last page -->
+    <!-- {t('ui.pagination.last')} page -->
     {#if showFirstLast}
       {#if onPageChange}
         <button class="smrt-pagination__link smrt-pagination__nav smrt-pagination__last" data-smrt-part="item" type="button" disabled={isLastPage} onclick={() => onPageChange(totalPages)} aria-label={t(M['ui.pagination.last_page'], { totalPages })}>
-          Last &raquo;
+          {t('ui.pagination.last')} &raquo;
         </button>
       {:else if !isLastPage}
         <a href={getPageUrl(totalPages)} class="smrt-pagination__link smrt-pagination__nav smrt-pagination__last" data-smrt-part="item" aria-label={t(M['ui.pagination.last_page'], { totalPages })}>
-          Last &raquo;
+          {t('ui.pagination.last')} &raquo;
         </a>
       {:else}
-        <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled smrt-pagination__last" data-smrt-part="item" aria-hidden="true">Last &raquo;</span>
+        <span class="smrt-pagination__link smrt-pagination__nav smrt-pagination__disabled smrt-pagination__last" data-smrt-part="item" aria-hidden="true">{t('ui.pagination.last')} &raquo;</span>
       {/if}
     {/if}
   </nav>

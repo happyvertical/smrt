@@ -26,8 +26,10 @@ export class FormCustomizationRecipe extends SmrtRecipe {
   static id = 'fields.form-customization';
   static help = './form-customization.recipe.md';
   static label = 'Form customization';
+  static labelKey = 'fields.recipe.label_1';
   static summary =
     'Choose what your forms ask for: defaults, labels, hints and which fields are shown.';
+  static summaryKey = 'fields.recipe.summary_2';
   static synonyms = [
     'form defaults',
     'field defaults',
@@ -52,6 +54,7 @@ export class FormCustomizationRecipe extends SmrtRecipe {
       kind: 'settings-panel',
       export: '@happyvertical/smrt-fields/svelte#FieldPolicyControlPanel',
       label: 'Form defaults',
+      labelKey: 'fields.recipe.label_3',
     },
   ] as const;
 }

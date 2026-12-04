@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n.js';
+
+const { t } = useI18n();
+
 import {
   Checkbox,
   Form,
@@ -23,7 +28,7 @@ export interface Props {
 let { config, schema, onSave, readonly = false }: Props = $props();
 
 let draft = $state<Record<string, string | boolean>>({});
-let errors = $state<Record<string, string>>({});
+let errors = $state<Record<string, { key: string; label: string }>>({});
 let saving = $state(false);
 let appliedConfig: Record<string, unknown> | undefined;
 
@@ -57,12 +62,15 @@ function setBoolean(id: string, event: Event) {
 
 async function handleSubmit() {
   const next: Record<string, unknown> = { ...config };
-  const nextErrors: Record<string, string> = {};
+  const nextErrors: Record<string, { key: string; label: string }> = {};
 
   for (const field of schema.fields) {
     const value = draft[field.id];
     if (field.required && (value === '' || value === undefined)) {
-      nextErrors[field.id] = `${field.label} is required`;
+      nextErrors[field.id] = {
+        key: M['agents.interface.required'],
+        label: field.label,
+      };
       continue;
     }
 
@@ -72,7 +80,10 @@ async function handleSubmit() {
       } else {
         const numberValue = Number(value);
         if (!Number.isFinite(numberValue)) {
-          nextErrors[field.id] = `${field.label} must be a number`;
+          nextErrors[field.id] = {
+            key: M['agents.interface.number_error'],
+            label: field.label,
+          };
         } else {
           next[field.id] = numberValue;
         }
@@ -84,7 +95,10 @@ async function handleSubmit() {
         try {
           next[field.id] = JSON.parse(String(value));
         } catch {
-          nextErrors[field.id] = `${field.label} must contain valid JSON`;
+          nextErrors[field.id] = {
+            key: M['agents.interface.json_error'],
+            label: field.label,
+          };
         }
       }
     } else if (field.type === 'boolean') {
@@ -129,7 +143,7 @@ async function handleSubmit() {
             required={field.required}
             disabled={readonly || saving}
           >
-            <option value="">Select…</option>
+            <option value="">{t(M["agents.interface.select"])}</option>
             {#each field.options ?? [] as option}
               <option value={option.value}>{option.label}</option>
             {/each}
@@ -159,13 +173,13 @@ async function handleSubmit() {
         {/if}
       {/if}
       {#if field.description}<small>{field.description}</small>{/if}
-      {#if errors[field.id]}<p class="smrt-agent-settings-form__error" data-smrt-part="error">{errors[field.id]}</p>{/if}
+      {#if errors[field.id]}<p class="smrt-agent-settings-form__error" data-smrt-part="error">{t(errors[field.id].key, { label: errors[field.id].label })}</p>{/if}
     </div>
   {/each}
 
   {#if !readonly}
     <div class="smrt-agent-settings-form__actions" data-smrt-part="actions">
-      <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</Button>
+      <Button type="submit" disabled={saving}>{saving ? t(M["agents.interface.saving"]) : t(M["agents.interface.save_settings"])}</Button>
     </div>
   {/if}
 </Form>

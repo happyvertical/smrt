@@ -4596,19 +4596,19 @@ describe('ContentList toolbar never misstates the live predicate', () => {
       name: 'a list value',
       params: 'status.in=draft,review',
       notDisplayed: '',
-      detail: 'in draft, review',
+      detail: 'Is one of Draft and In review',
     },
     {
       name: 'a valueless operator',
       params: 'status.isNull=1',
       notDisplayed: '',
-      detail: 'isNull',
+      detail: 'Is null',
     },
     {
       name: 'an inverted operator',
       params: 'status.notEquals=draft',
       notDisplayed: 'draft',
-      detail: 'notEquals draft',
+      detail: 'Does not equal Draft',
     },
   ];
 
@@ -4647,7 +4647,7 @@ describe('ContentList toolbar never misstates the live predicate', () => {
     expect(select.value).not.toBe('article');
     expect(
       target.querySelector('.smrt-content-list__state-notice')?.textContent,
-    ).toContain('notEquals article');
+    ).toContain('Does not equal Article');
   });
 
   it('reports two filters on one column, which a single select cannot show', () => {
@@ -4657,7 +4657,7 @@ describe('ContentList toolbar never misstates the live predicate', () => {
     expect(selectByLabel(target, 'Filter by status').value).not.toBe('draft');
     expect(
       target.querySelector('.smrt-content-list__state-notice')?.textContent,
-    ).toContain('equals draft; notEquals archived');
+    ).toContain('Equals Draft; Does not equal Archived');
   });
 
   it('lets the operator replace an unrepresentable filter from the select', () => {

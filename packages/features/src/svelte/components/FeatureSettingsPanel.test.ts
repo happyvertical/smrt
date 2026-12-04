@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../i18n/catalog.js';
+import {
+  FEATURE_SYNC_DEVICES,
+  STANDARD_FEATURES,
+} from '../../standard-features.js';
 import type { FeatureSettingsView } from '../types.js';
 import PanelContextHarness from './__tests__/panel-context-harness.svelte';
 import FeatureSettingsPanel from './FeatureSettingsPanel.svelte';
@@ -106,6 +112,86 @@ describe('FeatureSettingsPanel', () => {
     expect(text).toContain('Reports');
     expect(text).toContain('Enabled');
     expect(target.querySelectorAll('form')).toHaveLength(2);
+  });
+
+  it('localizes stock titles and descriptions only for the canonical feature owner', () => {
+    const definition = STANDARD_FEATURES.find(
+      ({ featureKey }) => featureKey === FEATURE_SYNC_DEVICES,
+    );
+    if (!definition) throw new Error('Missing standard device sync definition');
+    const { packageName, ...copy } = definition;
+    const row = {
+      ...copy,
+      effectiveEnabled: false,
+      tenantEffect: 'inherit' as const,
+    };
+    const i18n = createI18nContext();
+    const onSave = vi.fn();
+    const { target: stock } = renderWithHarness({
+      initial: [{ ...row, packageName }],
+      onSave,
+      i18n,
+    });
+    const { target: host, harness } = renderWithHarness({
+      initial: [{ ...row, packageName: '@test/app' }],
+      onSave,
+      i18n,
+    });
+    const caption = (target: HTMLElement, part: 'title' | 'description') =>
+      target.querySelector(`[data-smrt-part="${part}"]`)?.textContent?.trim();
+    const setLocale = (locale: string) => {
+      i18n.snapshot = {
+        locale,
+        messages: Object.fromEntries(
+          messageCatalog.messages
+            .filter((message) => message.locale === locale)
+            .map((message) => [message.key, message.template]),
+        ),
+      };
+      flushSync();
+    };
+
+    setLocale('en');
+    for (const target of [stock, host]) {
+      expect(caption(target, 'title')).toBe('Device sync');
+      expect(caption(target, 'description')).toBe(
+        'Sync data between a member’s devices.',
+      );
+    }
+
+    setLocale('es');
+    expect(caption(stock, 'title')).toBe('Sincronización de dispositivos');
+    expect(caption(stock, 'description')).toBe(
+      'Sincroniza datos entre los dispositivos de un miembro.',
+    );
+    expect.soft(caption(host, 'title')).toBe(definition.label);
+    expect.soft(caption(host, 'description')).toBe(definition.description);
+    for (const target of [stock, host]) {
+      expect(
+        target.querySelector<HTMLInputElement>('input[name="featureKey"]')
+          ?.value,
+      ).toBe(FEATURE_SYNC_DEVICES);
+      expect(
+        target.querySelector('button[type="submit"]')?.textContent?.trim(),
+      ).toBe('Guardar');
+      choose(selectNamed(target, 'tenantEffect'), 'enable');
+      submitFirstForm(target);
+    }
+    expect(onSave.mock.calls).toEqual([
+      [{ featureKey: FEATURE_SYNC_DEVICES, tenantEffect: 'enable' }],
+      [{ featureKey: FEATURE_SYNC_DEVICES, tenantEffect: 'enable' }],
+    ]);
+
+    harness.setFeatures([row]);
+    flushSync();
+    expect.soft(caption(host, 'title')).toBe(definition.label);
+    expect.soft(caption(host, 'description')).toBe(definition.description);
+
+    setLocale('en');
+    for (const target of [stock, host]) {
+      expect(caption(target, 'title')).toBe(definition.label);
+      expect(caption(target, 'description')).toBe(definition.description);
+    }
   });
 
   it('hides the key and package lines with showKeys=false but keeps the form input', () => {

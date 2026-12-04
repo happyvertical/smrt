@@ -137,7 +137,11 @@ describe('TaxSummaryReport invoice source (#3940)', () => {
       host.drilldown(principal, { id, columnId: 'tax_minor' }),
     ).resolves.toMatchObject({
       version: 1,
-      selectedMeasure: { id: 'tax', label: 'Tax' },
+      selectedMeasure: {
+        id: 'tax',
+        label: 'Tax',
+        labelKey: 'commerce.tax_summary.measure.tax',
+      },
       currency: 'CAD',
       contributors: expect.arrayContaining([
         expect.objectContaining({
@@ -179,9 +183,19 @@ describe('TaxSummaryReport invoice source (#3940)', () => {
       pending: ['source-state-diverged', 'expense-source'],
     } as never);
 
+    expect(presentation.warnings[1]).toMatchObject({
+      messageKey: 'commerce.tax_summary.warning.expense_source',
+      messageVariables: { code: 'expense-source' },
+      message:
+        'This drilldown is incomplete because the expense source is unavailable.',
+    });
     expect(presentation).toEqual({
       version: 1,
-      selectedMeasure: { id: 'tax', label: 'Tax' },
+      selectedMeasure: {
+        id: 'tax',
+        label: 'Tax',
+        labelKey: 'commerce.tax_summary.measure.tax',
+      },
       currency: 'CAD',
       contributors: [
         {
@@ -199,8 +213,42 @@ describe('TaxSummaryReport invoice source (#3940)', () => {
           code: 'source-state-diverged',
           kind: 'drift',
         }),
-        expect.objectContaining({ code: 'expense-source', kind: 'incomplete' }),
+        expect.objectContaining({
+          code: 'expense-source',
+          kind: 'incomplete',
+          messageKey: 'commerce.tax_summary.warning.expense_source',
+          messageVariables: { code: 'expense-source' },
+        }),
       ],
+    });
+  });
+
+  it('carries known warnings without normalizing unknown pending reasons', () => {
+    const pending = [
+      'ledger-source',
+      'source-provenance-missing',
+      'materialized-incomplete',
+      'External-provider warning',
+    ];
+    const presentation = presentTaxSummaryDrilldown({
+      measure: 'tax',
+      row: { currency: 'CAD' },
+      contributors: [],
+      complete: false,
+      pending,
+    } as never);
+    expect(presentation.warnings.map(({ code }) => code)).toEqual(pending);
+    expect(presentation.warnings.map(({ messageKey }) => messageKey)).toEqual([
+      'commerce.tax_summary.warning.ledger_source',
+      'commerce.tax_summary.warning.source_provenance_missing',
+      'commerce.tax_summary.warning.materialized_incomplete',
+      undefined,
+    ]);
+    expect(presentation.warnings[3]).toEqual({
+      code: 'External-provider warning',
+      kind: 'incomplete',
+      message: 'External-provider warning',
+      messageVariables: { code: 'External-provider warning' },
     });
   });
 

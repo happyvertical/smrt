@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
 import CustomerSelect from '../components/CustomerSelect.svelte';
 import VendorSelect from '../components/VendorSelect.svelte';
 import { M } from '../i18n.js';
@@ -83,7 +84,7 @@ const match = <T extends { profile: { name: string } }>(
         return made;
       }}
     />
-    <p>Posts <code>customerId={customerId || '(empty)'}</code></p>
+    <p>{t(B["commerce.party_select_preview.posts"])} <code>{t(B["commerce.party_select_preview.customerid"])}{customerId || t(B["commerce.party_select_preview.empty"])}</code></p>
   {:else}
     <VendorSelect
       name="vendorId"
@@ -91,7 +92,7 @@ const match = <T extends { profile: { name: string } }>(
       search={async (query) => match(vendors, query)}
       resolve={async (id) => vendors.find((row) => row.id === id) ?? null}
     />
-    <p>Posts <code>vendorId={vendorId || '(empty)'}</code></p>
+    <p>{t(B["commerce.party_select_preview.posts"])} <code>{t(B["commerce.party_select_preview.vendorid"])}{vendorId || t(B["commerce.party_select_preview.empty"])}</code></p>
   {/if}
 </div>
 

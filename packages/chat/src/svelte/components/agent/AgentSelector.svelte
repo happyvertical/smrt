@@ -6,6 +6,7 @@
  */
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n.js';
+import { L } from '../../strings.js';
 import type { AgentDescriptor } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 
@@ -51,7 +52,7 @@ const { t } = useI18n();
         </div>
 
         {#if !agent.isAvailable}
-          <span class="smrt-agent-selector__unavailable-badge" data-smrt-part="badge">Unavailable</span>
+          <span class="smrt-agent-selector__unavailable-badge" data-smrt-part="badge">{t(L['chat.agentselector.unavailable'])}</span>
         {/if}
       </button>
     {/each}
@@ -109,7 +110,7 @@ const { t } = useI18n();
   .smrt-agent-selector__unavailable-badge {
     position: absolute;
     top: 8px;
-    right: 8px;
+    inset-inline-end: 8px;
     padding: var(--smrt-spacing-1) var(--smrt-spacing-2);
   }
   .smrt-agent-selector__empty {
@@ -134,7 +135,7 @@ const { t } = useI18n();
     background: var(--smrt-color-surface-container-low);
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-large);
-    text-align: left;
+    text-align: start;
     color: var(--smrt-color-on-surface);
     transition:
       background var(--smrt-duration-short2, 150ms),

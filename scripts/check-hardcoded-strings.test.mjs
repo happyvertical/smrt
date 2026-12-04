@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { applyBaseline, findingKey, findViolations } from './check-hardcoded-strings.mjs';
+import { applyBaseline, isInterfaceSource, findingKey, findViolations } from './check-hardcoded-strings.mjs';
 
 for (const expression of [
   '{#each [{ key: "first" }, { key: "second", nested: { value: 1 } }] as field}',
@@ -210,4 +210,19 @@ test('checks component label, empty-state and accessible-description props', () 
     { line: 1, kind: 'label', text: 'Nombre' },
     { line: 1, kind: 'emptyMessage', text: 'Vacío' },
   ]);
+});
+
+test('decorative icon parts are graphics while hidden prose and visible icons stay in copy scope', () => {
+  assert.deepEqual(findViolations('<span data-smrt-part="icon" aria-hidden="true">S</span>'), []);
+  assert.deepEqual(findViolations('<span aria-hidden={true} data-smrt-part="icon">S</span>'), []);
+  assert.ok(findViolations('<span aria-hidden="true">Upload a file</span>').some((hit) => hit.text === 'Upload a file'));
+  assert.ok(findViolations('<span data-smrt-part="icon">S</span>').some((hit) => hit.text === 'S'));
+  assert.deepEqual(findViolations('<span data-smrt-part="icon" aria-hidden="true">S</span>\n<p>Actual interface copy</p>'), [{ line: 2, kind: 'text', text: 'Actual interface copy' }]);
+});
+
+test('published playground and copied framework chrome remain in the zero-budget ratchet', () => {
+  for (const file of ['packages/smrt-playground/src/svelte/PlaygroundHost.svelte', 'packages/template-sveltekit/template/src/routes/+layout.svelte', 'packages/template-site-static-json/template/src/lib/components/WeatherHeader.svelte', 'packages/template-site-static-json/template/src/routes/+layout.svelte', 'packages/template-site-static-json/template/src/routes/+page.svelte']) assert.equal(isInterfaceSource(file), true, file);
+  assert.equal(isInterfaceSource('packages/template-site-static-json/template/src/routes/about/+page.svelte'), false);
+  assert.equal(isInterfaceSource('packages/template-site-static-json/template/src/routes/contact/+page.svelte'), false);
+  assert.equal(isInterfaceSource('packages/smrt-playground/host/src/routes/+page.svelte'), false);
 });

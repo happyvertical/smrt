@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-products",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "smrtJsdoc": "strict",
   "description": "SMRT products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries",
   "author": "HappyVertical",
@@ -56,7 +56,16 @@
       "default": "./dist/lib/collections.js"
     },
     "./manifest": "./dist/lib/manifest.json",
-    "./manifest.json": "./dist/lib/manifest.json"
+    "./manifest.json": "./dist/lib/manifest.json",
+    "./i18n/catalog": {
+      "types": "./dist/lib/i18n/catalog.d.ts",
+      "import": "./dist/lib/i18n/catalog.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/lib/i18n/catalogs.d.ts",
+      "import": "./dist/lib/i18n/catalogs.js",
+      "default": "./dist/lib/i18n/catalogs.js"
+    }
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",

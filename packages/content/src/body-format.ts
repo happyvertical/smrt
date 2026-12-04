@@ -1086,12 +1086,17 @@ export function getImageSource(
   return String(asset?.sourceUri || asset?.url || asset?.src || '');
 }
 
-export function getImageAlt(asset: ImageAssetLike | null | undefined): string {
-  return String(asset?.alt || asset?.name || asset?.title || 'Image');
+export function getImageAlt(
+  asset: ImageAssetLike | null | undefined,
+): string | undefined {
+  if (asset?.alt === '') return '';
+  const alt = asset?.alt || asset?.name || asset?.title;
+  return alt ? String(alt) : undefined;
 }
 
 export function imageAssetToHtml(
   asset: ImageAssetLike | null | undefined,
+  bodyFormat: ContentBodyFormat = 'html',
 ): string {
   const src = sanitizeUrl(getImageSource(asset));
   if (!src) {
@@ -1106,7 +1111,13 @@ export function imageAssetToHtml(
     Math.min(520, Math.round(Number(asset?.width) || 520)),
   );
 
-  return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(getImageAlt(asset))}"${assetId} data-smrt-inline-image="true" data-smrt-placement="block" data-smrt-width="${width}" style="--smrt-content-body-image-width: ${width}px; max-width: 100%; height: auto">`;
+  // In Markdown, empty brackets render as an explicit empty alt. Keep the
+  // existing caption for missing alt in that format until it can encode omission.
+  const alt =
+    getImageAlt(asset) ?? (bodyFormat === 'markdown' ? 'Image' : undefined);
+  const altAttribute =
+    alt === undefined ? '' : ` alt="${escapeAttribute(alt)}"`;
+  return `<img src="${escapeAttribute(src)}"${altAttribute}${assetId} data-smrt-inline-image="true" data-smrt-placement="block" data-smrt-width="${width}" style="--smrt-content-body-image-width: ${width}px; max-width: 100%; height: auto">`;
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ export type { FloatingAssistantPresentationState } from '../../types.js';
 </script>
 
 <script lang="ts">
+import { L } from '../../strings.js';
 /**
  * A permanently mounted AssistantDock with a compact launcher.
  *
@@ -26,7 +27,8 @@ import type {
   AssistantRun,
 } from './create-assistant-dock-controller.svelte.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props extends AssistantDockProps {
   /** Optional host-owned visual; it receives no media or animation contract. */
@@ -45,8 +47,8 @@ export interface Props extends AssistantDockProps {
 
 let {
   character,
-  launcherLabel = 'Open assistant',
-  panelLabel = 'Assistant',
+  launcherLabel,
+  panelLabel,
   expanded = $bindable(false),
   placement = 'bottom-right',
   hideIdleControls = false,
@@ -177,7 +179,7 @@ function handleKeydown(event: KeyboardEvent) {
           {@render character(presentationState)}
         </span>
       {/if}
-      <span>{launcherLabel}</span>
+      <span>{launcherLabel ?? t(L['chat.floatingassistant.open_assistant'])}</span>
     </Button>
   {/if}
 
@@ -186,7 +188,7 @@ function handleKeydown(event: KeyboardEvent) {
     id={panelId}
     class="smrt-floating-assistant__panel"
     data-smrt-part="panel"
-    aria-label={panelLabel}
+    aria-label={panelLabel ?? t(L['chat.floatingassistant.assistant'])}
     aria-hidden={!panelExpanded}
     inert={!panelExpanded}
   >

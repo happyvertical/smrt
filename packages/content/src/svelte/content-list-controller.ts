@@ -37,6 +37,7 @@ import {
 } from '@happyvertical/smrt-ui/data';
 import type { ContentData } from '../mock-smrt-client.js';
 import { CONTENT_LIST_WORKFLOW_OPTIONS } from './content-list-workflows.js';
+import { contentDefaultText } from './interface-text.js';
 
 /** Stable surface identity for the default mounted content list. */
 export const CONTENT_LIST_SURFACE_ID = 'content-list';
@@ -166,6 +167,8 @@ export interface ContentListControllerOptions {
 }
 
 export interface ContentListSurfaceDescriptorOptions {
+  /** Request-local presentation translator; ids, filters and host labels remain unchanged. */
+  translate?: (key: string) => string;
   /** Distinguishes several mounted lists in one application. */
   surfaceId?: string;
   /** Optional owning subject, for example a site or a collection. */
@@ -1149,6 +1152,7 @@ function surfaceColumn(
   order: number,
   column: DataTableColumn<ContentListRow>,
   queryable = true,
+  translate?: (key: string) => string,
 ): DataSurfaceColumnDescriptor {
   const capabilities: DataSurfaceColumnDescriptor['capabilities'] = ['read'];
   if (queryable) capabilities.push('filter', 'sort', 'project');
@@ -1156,9 +1160,15 @@ function surfaceColumn(
   const fieldName = CONTENT_LIST_COLUMN_FIELD_NAMES[id];
   return {
     id,
-    label: labels[id] ?? DEFAULT_COLUMN_LABELS[id],
+    label:
+      labels[id] ?? contentDefaultText(DEFAULT_COLUMN_LABELS[id], translate),
     ...(CONTENT_LIST_COLUMN_DESCRIPTIONS[id]
-      ? { description: CONTENT_LIST_COLUMN_DESCRIPTIONS[id] }
+      ? {
+          description: contentDefaultText(
+            CONTENT_LIST_COLUMN_DESCRIPTIONS[id],
+            translate,
+          ),
+        }
       : {}),
     capabilities,
     ...(fieldName ? { fieldName } : {}),
@@ -1204,13 +1214,16 @@ export function buildContentListSurfaceDescriptor(
       index,
       column,
       !(options.serverBacked && id === 'site'),
+      options.translate,
     );
   });
   // The row-key column must be declared even though the table renders identity
   // through Svelte keys rather than a visible column.
   const rowKeyColumn: DataSurfaceColumnDescriptor = {
     id: CONTENT_LIST_ROW_KEY,
-    label: options.rowKeyLabel ?? 'Content id',
+    label:
+      options.rowKeyLabel ??
+      contentDefaultText('Content id', options.translate),
     capabilities: ['read', 'project'],
     fieldName: CONTENT_LIST_ROW_KEY,
     role: 'row-key',
@@ -1226,7 +1239,9 @@ export function buildContentListSurfaceDescriptor(
   const actions: DataSurfaceActionDescriptor[] = [
     {
       id: 'view',
-      label: actionLabels.view ?? DEFAULT_ACTION_LABELS.view,
+      label:
+        actionLabels.view ??
+        contentDefaultText(DEFAULT_ACTION_LABELS.view, options.translate),
       selectionScopes: ['explicit-ids'],
       columnIds: ['title'],
     },
@@ -1234,13 +1249,15 @@ export function buildContentListSurfaceDescriptor(
       ? [
           {
             id: 'edit',
-            label: actionLabels.edit ?? DEFAULT_ACTION_LABELS.edit,
+            label:
+              actionLabels.edit ??
+              contentDefaultText(DEFAULT_ACTION_LABELS.edit, options.translate),
             selectionScopes: ['explicit-ids' as const],
           },
           options.lifecycle
             ? {
                 id: 'move-to-trash',
-                label: 'Move to trash',
+                label: contentDefaultText('Move to trash', options.translate),
                 sensitivity: 'sensitive' as const,
                 selectionScopes: [
                   'explicit-ids' as const,
@@ -1251,7 +1268,12 @@ export function buildContentListSurfaceDescriptor(
               }
             : {
                 id: 'delete',
-                label: actionLabels.delete ?? DEFAULT_ACTION_LABELS.delete,
+                label:
+                  actionLabels.delete ??
+                  contentDefaultText(
+                    DEFAULT_ACTION_LABELS.delete,
+                    options.translate,
+                  ),
                 sensitivity: 'sensitive' as const,
                 selectionScopes: [
                   'explicit-ids' as const,
@@ -1264,7 +1286,7 @@ export function buildContentListSurfaceDescriptor(
         ? [
             {
               id: 'restore',
-              label: 'Restore',
+              label: contentDefaultText('Restore', options.translate),
               sensitivity: 'sensitive' as const,
               selectionScopes: [
                 'explicit-ids' as const,
@@ -1275,7 +1297,10 @@ export function buildContentListSurfaceDescriptor(
             },
             {
               id: 'permanent-delete',
-              label: 'Delete permanently',
+              label: contentDefaultText(
+                'Delete permanently',
+                options.translate,
+              ),
               sensitivity: 'sensitive' as const,
               selectionScopes: [
                 'explicit-ids' as const,
@@ -1293,7 +1318,7 @@ export function buildContentListSurfaceDescriptor(
             !(lifecycleMode === 'trash' && workflow.id === 'restore'),
         ).map((workflow) => ({
           id: workflow.id,
-          label: workflow.label,
+          label: contentDefaultText(workflow.label, options.translate),
           sensitivity: workflow.sensitivity,
           selectionScopes: [
             'current-page' as const,
@@ -1312,7 +1337,7 @@ export function buildContentListSurfaceDescriptor(
       ...(options.subject ? { subject: options.subject } : {}),
     },
     schemaVersion: CONTENT_LIST_SCHEMA_VERSION,
-    label: options.label ?? 'Contents',
+    label: options.label ?? contentDefaultText('Contents', options.translate),
     ...(options.description ? { description: options.description } : {}),
     rowKey: CONTENT_LIST_ROW_KEY,
     columns: [rowKeyColumn, ...visibleColumns],
@@ -1331,7 +1356,10 @@ export function buildContentListSurfaceDescriptor(
       (control) =>
         (control.id !== 'refresh' || options.refresh === true) &&
         (control.id !== 'retry' || options.retry === true),
-    ).map((control) => ({ ...control })),
+    ).map((control) => ({
+      ...control,
+      label: contentDefaultText(control.label, options.translate),
+    })),
     actions,
     limits: { ...DEFAULT_SURFACE_LIMITS, ...options.limits },
   };

@@ -4,6 +4,7 @@ import type {
   ShellPanelDefaults,
 } from '@happyvertical/smrt-svelte/workspace';
 import type { ComponentProps } from 'svelte';
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 
 /**
  * The Planner starts with its navigation open so footer controls stay in the
@@ -32,11 +33,12 @@ export const PLANNER_SHELL_PANEL_DEFAULTS: ShellPanelDefaults = {
 export function plannerAssistantToggle(
   href: string,
   ready: boolean,
+  t: PlannerTranslate = english,
 ): DockToggle {
   return {
     tool: 'assistant',
-    label: 'Assistant',
-    labelNotReady: 'Set up the assistant',
+    label: t('planner.copy.assistant_391e40'),
+    labelNotReady: t('planner.copy.set_up_the_assistant_472a04'),
     href,
     ready,
   };
@@ -62,12 +64,12 @@ export const PLANNER_SHELL_USER: ShellUser = {
 } as ShellUser;
 
 /** Props for an AppShell that hosts Planner. */
-export function plannerShellProps() {
+export function plannerShellProps(t: PlannerTranslate = english) {
   return {
     edgeToggles: PLANNER_SHELL_EDGE_TOGGLES,
     config: PLANNER_SHELL_PANEL_DEFAULTS,
     hotkeys: false,
-    user: PLANNER_SHELL_USER,
+    user: { ...PLANNER_SHELL_USER, name: t('planner.copy.you_08b041') },
     colorSchemeToggle: { slot: 'leftSidebar.footer' as const },
     accountMenu: { slot: 'leftSidebar.footer' as const },
     phoneTabBar: true,

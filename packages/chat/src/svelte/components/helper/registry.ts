@@ -27,6 +27,7 @@ export interface HelperStyleMountInput {
 export interface HelperStyleDefinition {
   id: string;
   label: string;
+  labelKey?: string;
   Setup?: Component<HelperStyleSetupProps>;
   mount(
     input: HelperStyleMountInput,
@@ -132,6 +133,7 @@ export function createPhotoCutoutHelperStyle(
   return {
     id: 'photo-cutout',
     label: 'Canadian split-head photo',
+    labelKey: 'chat.helper.photo_style',
     ...(options.Setup ? { Setup: options.Setup } : {}),
     mount({ target, payload }) {
       if (!isPhotoPayload(payload))

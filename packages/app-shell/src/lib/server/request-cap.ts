@@ -152,6 +152,7 @@ export class RequestCapGate {
           limit: cap.threshold.limit,
           used,
           resetsAt: resetsAt ? resetsAt.toISOString() : null,
+          window: cap.threshold.window,
           message: `This app has used ${fmt(used)} of the ${fmt(cap.threshold.limit)} requests its plan allows ${periodWord(cap.threshold.window)}${resetsAt ? `; the count renews on ${resetsAt.toISOString().slice(0, 10)}` : ''}.`,
         };
     }

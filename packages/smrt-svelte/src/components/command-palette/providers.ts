@@ -1,3 +1,7 @@
+import {
+  modelLabelMessageKey,
+  modelPluralLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 /**
  * Providers the shell ships with (#3713):
  *
@@ -8,7 +12,9 @@
  * Both are plain `PaletteProvider`s; an app is free to ignore them and
  * register its own.
  */
+import { I18nStore } from '@happyvertical/smrt-ui/i18n';
 import { unwrapListResult } from '@happyvertical/smrt-web';
+import { L } from '../../i18n/strings.localization.js';
 import type {
   ShellNavGroup,
   ShellNavItem,
@@ -33,6 +39,8 @@ function read<T>(value: MaybeGetter<T> | undefined, fallback: T): T {
 // ---------------------------------------------------------------------------
 
 export interface NavigationProviderOptions {
+  /** Request-local translator; labels follow subsequent locale changes. */
+  translate?: I18nStore['t'];
   /** Flat nav items (the `AppShell` `nav` prop). A getter follows reactive state. */
   nav?: MaybeGetter<readonly ShellNavItem[]>;
   /** Grouped nav (the `AppShell` `groups` prop). */
@@ -88,7 +96,12 @@ export function createNavigationProvider(
 ): PaletteProvider {
   return {
     id: options.id ?? 'navigation',
-    label: options.label ?? 'Go to',
+    get label() {
+      return (
+        options.label ??
+        (options.translate ?? new I18nStore().t)(L['ui.command_palette.go_to'])
+      );
+    },
     order: options.order ?? 10,
     items() {
       const out: PaletteItem[] = [];
@@ -156,6 +169,9 @@ export interface PaletteRecordSearch {
 }
 
 export interface ModelProvidersOptions {
+  /** Request-local translator; caller-authored labels remain literal. */
+  translate?: I18nStore['t'];
+  hasMessage?: I18nStore['hasMessage'];
   /** The app manifest. */
   manifest: PaletteManifestLike;
   /**
@@ -265,7 +281,12 @@ function isSearchableField(field: PaletteManifestFieldLike | undefined) {
 export function paletteModelsFromManifest(
   options: Pick<
     ModelProvidersOptions,
-    'manifest' | 'permittedResources' | 'searchFields' | 'fieldsPerModel'
+    | 'manifest'
+    | 'permittedResources'
+    | 'searchFields'
+    | 'fieldsPerModel'
+    | 'translate'
+    | 'hasMessage'
   >,
 ): PaletteModel[] {
   const perModel = Math.max(1, options.fieldsPerModel ?? 1);
@@ -292,10 +313,20 @@ export function paletteModelsFromManifest(
       return {
         entry,
         qualifier,
-        label:
-          entry.decoratorConfig?.ui?.label ??
-          pluralizeClassName(humanize(entry.className)),
-        singular: humanize(entry.className),
+        get label() {
+          const literal = entry.decoratorConfig?.ui?.label;
+          if (typeof literal === 'string') return literal;
+          const key = modelPluralLabelMessageKey(qualifier);
+          return key && options.translate && options.hasMessage?.(key)
+            ? options.translate(key)
+            : pluralizeClassName(humanize(entry.className));
+        },
+        get singular() {
+          const key = modelLabelMessageKey(qualifier);
+          return key && options.translate && options.hasMessage?.(key)
+            ? options.translate(key)
+            : humanize(entry.className);
+        },
         collection: entry.collection ?? kebab(entry.className),
         creatable,
         searchFields: candidates.slice(0, perModel),
@@ -383,15 +414,32 @@ async function mapPool<I, O>(
   return results;
 }
 
-function rowTitle(model: PaletteModel, row: PaletteRecordRow): string {
+function rowTitle(
+  model: PaletteModel,
+  row: PaletteRecordRow,
+  id: string | number,
+): string {
   const fields = [model.titleField, ...TITLE_FIELDS];
   for (const name of fields) {
-    if (!name) continue;
+    if (
+      !name ||
+      !model.entry.fields ||
+      !Object.hasOwn(model.entry.fields, name)
+    )
+      continue;
+    const field = model.entry.fields[name];
+    if (
+      !field ||
+      field.sensitive ||
+      field.transient ||
+      !Object.hasOwn(row, name)
+    )
+      continue;
     const value = row[name];
     if (typeof value === 'string' && value.trim()) return value.trim();
     if (typeof value === 'number') return String(value);
   }
-  return typeof row.id === 'string' ? row.id : model.singular;
+  return String(id);
 }
 
 /**
@@ -414,6 +462,7 @@ function rowTitle(model: PaletteModel, row: PaletteRecordRow): string {
 export function createModelProviders(
   options: ModelProvidersOptions,
 ): PaletteProvider[] {
+  const t = options.translate ?? new I18nStore().t;
   const models = paletteModelsFromManifest(options);
   const pagesBase = options.pagesBasePath ?? '';
   const apiBase = options.apiBasePath ?? '/api/v1';
@@ -434,7 +483,9 @@ export function createModelProviders(
 
   const commands: PaletteProvider = {
     id: 'models.commands',
-    label: options.commandsLabel ?? 'Create',
+    get label() {
+      return options.commandsLabel ?? t(L['ui.command_palette.create']);
+    },
     order: options.commandsOrder ?? 20,
     items() {
       const items: PaletteItem[] = [];
@@ -442,13 +493,21 @@ export function createModelProviders(
         if (model.creatable) {
           const href = createHref(model);
           if (href) {
+            const authoredTitle = options.createTitle?.(model);
             items.push({
               id: `create:${model.qualifier}`,
-              title:
-                options.createTitle?.(model) ??
-                `New ${model.singular.toLowerCase()}`,
-              subtitle: model.label,
-              keywords: ['create', 'add', model.singular],
+              get title() {
+                return (
+                  authoredTitle ??
+                  t(L['ui.command_palette.new_model'], {
+                    model: model.singular.toLowerCase(),
+                  })
+                );
+              },
+              get subtitle() {
+                return model.label;
+              },
+              keywords: ['create', 'add', humanize(model.entry.className)],
               icon: 'add',
               kind: 'create',
               href,
@@ -458,10 +517,13 @@ export function createModelProviders(
         if (options.lists) {
           const href = listHref(model);
           if (href) {
+            const authoredTitle = options.listTitle?.(model);
             items.push({
               id: `list:${model.qualifier}`,
-              title: options.listTitle?.(model) ?? model.label,
-              keywords: [model.singular],
+              get title() {
+                return authoredTitle ?? model.label;
+              },
+              keywords: [humanize(model.entry.className)],
               kind: 'navigation',
               href,
             });
@@ -481,11 +543,16 @@ export function createModelProviders(
         allow.has(model.qualifier) ||
         allow.has(model.entry.className),
     )
+    .sort((a, b) =>
+      a.qualifier < b.qualifier ? -1 : a.qualifier === b.qualifier ? 0 : 1,
+    )
     .slice(0, options.maxModels ?? 20);
 
   const records: PaletteProvider = {
     id: 'models.records',
-    label: options.recordsLabel ?? 'Records',
+    get label() {
+      return options.recordsLabel ?? t(L['ui.command_palette.records']);
+    },
     order: options.recordsOrder ?? 30,
     minQueryLength: 2,
     async search(query, { signal, limit }) {
@@ -531,27 +598,36 @@ export function createModelProviders(
           if (!href) continue;
           list.push({
             id: key,
-            title: rowTitle(model, row),
-            subtitle: model.singular,
+            title: rowTitle(model, row, id),
+            get subtitle() {
+              return model.singular;
+            },
             kind: 'record',
             href,
           });
         }
         perModelItems.set(model, list);
       });
-      const lists = [...perModelItems.values()].map((list) =>
-        list.slice(0, perModel),
-      );
+      const lists = [...perModelItems].map(([model, items]) => ({
+        model,
+        items: items.slice(0, perModel),
+      }));
       const merged: PaletteItem[] = [];
       for (let round = 0; merged.length < limit; round += 1) {
-        let added = false;
-        for (const list of lists) {
-          if (round < list.length && merged.length < limit) {
-            merged.push(list[round]);
-            added = true;
-          }
+        // Admit in canonical model order, then arrange the admitted round for display.
+        const selected: Array<{ model: PaletteModel; item: PaletteItem }> = [];
+        for (const { model, items } of lists) {
+          if (merged.length + selected.length >= limit) break;
+          const item = items[round];
+          if (item) selected.push({ model, item });
         }
-        if (!added) break;
+        if (selected.length === 0) break;
+        selected.sort(
+          (a, b) =>
+            a.model.label.localeCompare(b.model.label) ||
+            a.model.qualifier.localeCompare(b.model.qualifier),
+        );
+        for (const { item } of selected) merged.push(item);
       }
       return merged;
     },

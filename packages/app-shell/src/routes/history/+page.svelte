@@ -1,4 +1,24 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+import { localizeStoredMessage } from '../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const {
+  CHANGES_WAITING_NAME,
+  batchUndoConfirmation,
+  changesApi,
+  plural,
+  undoBlockedNote,
+} = $derived(createLocalizedChanges(shellT, shellI18n.locale));
+const { groupHistory, historyEntries } = $derived(
+  createLocalizedPublish(shellT, shellI18n.locale),
+);
+const { authorName, fullTime, timeAgo } = $derived(
+  createLocalizedFormat(shellT, shellI18n.locale),
+);
+
 import { Button } from '@happyvertical/smrt-ui';
 import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 import {
@@ -7,19 +27,13 @@ import {
   undoLast,
   undoPublish,
 } from '#lib/ui/api.js';
-import {
-  CHANGES_WAITING_NAME,
-  changesApi,
-  plural,
-  undoBlockedNote,
-} from '#lib/ui/changes.js';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
 import { DEPENDS } from '#lib/ui/events.js';
-import { authorName, fullTime, timeAgo } from '#lib/ui/format.js';
+import { createLocalizedFormat } from '#lib/ui/format.js';
 import {
-  groupHistory,
+  createLocalizedPublish,
   type HistoryEntry,
   type HistoryGroup,
-  historyEntries,
 } from '#lib/ui/publish.js';
 import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
@@ -42,8 +56,10 @@ const isApplied = (entry: HistoryEntry) =>
 const titleOf = (entry: HistoryEntry) =>
   entry.group.name === CHANGES_WAITING_NAME
     ? entry.changes.length
-      ? `Applied ${plural(entry.changes.length, 'change')}`
-      : 'Applied changes'
+      ? shellT(ShellM['app_shell.page.applied_2c6dab'], {
+          value1: plural(entry.changes.length, 'change'),
+        })
+      : shellT(ShellM['app_shell.page.applied_changes'])
     : entry.title;
 let batchUndo = $state(false);
 let confirming = $state(false);
@@ -63,7 +79,9 @@ async function undo() {
       confirming = false;
       awaitingApproval = false;
       status =
-        'Undone. Records you added since are kept, and anything the changes set aside is back.';
+        ShellM[
+          'app_shell.page.undone_records_you_added_since_are_kept_and_anything_the_changes_set_aside_'
+        ];
       await Promise.all([
         invalidate(DEPENDS.history),
         invalidate(DEPENDS.changes),
@@ -80,52 +98,62 @@ async function undo() {
     if (isPendingApproval(out)) {
       // Going back would overwrite newer values: nothing has changed yet.
       awaitingApproval = true;
-      status = 'Waiting for your approval before this is undone.';
+      status =
+        ShellM[
+          'app_shell.page.waiting_for_your_approval_before_this_is_undone'
+        ];
       return;
     }
     awaitingApproval = false;
-    status = `Undone: ${out.humanSummary ?? 'the selected change'}`;
+    status = shellT(ShellM['app_shell.page.undone_08e472'], {
+      value1:
+        out.humanSummary ??
+        shellT(ShellM['app_shell.page.the_selected_change']),
+    });
     await Promise.all([
       invalidate(DEPENDS.history),
       invalidate(DEPENDS.shell),
       invalidate(DEPENDS.records),
     ]);
   } catch (e) {
-    error = e instanceof ApiError ? e.message : 'Could not undo.';
+    error =
+      e instanceof ApiError
+        ? e.message
+        : ShellM['app_shell.page.could_not_undo'];
   } finally {
     busy = false;
   }
 }
 </script>
 
-<svelte:head><title>History</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.history"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellHistory">
   <header class="smrt-app-shell__head" data-smrt-part="header">
     <div>
-      <h1>History</h1>
-      <p class="smrt-app-shell__sub" data-smrt-part="description">Every change to your app, newest first.</p>
+      <h1>{shellT(ShellM["app_shell.page.history"])}</h1>
+      <p class="smrt-app-shell__sub" data-smrt-part="description">{shellT(ShellM["app_shell.page.every_change_to_your_app_newest_first"])}</p>
     </div>
   </header>
 
-  <p class="smrt-app-shell-history__sr-only" role="status" aria-live="polite" data-smrt-part="label">{status}</p>
+  <p class="smrt-app-shell-history__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(status,shellT)}</p>
   {#if status}
     <p class="smrt-app-shell__alert smrt-app-shell__alert-ok" data-smrt-part="status">
-      {status}
-      {#if awaitingApproval}<a href="/approvals">Review it on the approvals page</a>.{/if}
+      {localizeStoredMessage(status,shellT)}
+      {#if awaitingApproval}<a href="/approvals">{shellT(ShellM["app_shell.page.review_it_on_the_approvals_page"])}</a>.{/if}
     </p>
   {/if}
 
   {#if waiting > 0}
     <p class="smrt-app-shell__alert" id="history-undo-note" data-smrt-part="status">
-      {undoBlockedNote(waiting)} <a href="/changes">See the waiting changes</a>.
+      {undoBlockedNote(waiting)} <a href="/changes">{shellT(ShellM["app_shell.page.see_the_waiting_changes"])}</a>.
     </p>
   {/if}
 
   {#if data.versions.length === 0}
     <div class="smrt-app-shell__empty" data-smrt-part="empty">
-      <p><strong>No changes yet</strong></p>
-      <p class="smrt-app-shell__muted" data-smrt-part="description">Changes to your app will be listed here, and you can undo the latest one.</p>
+      <p><strong>{shellT(ShellM["app_shell.page.no_changes_yet"])}</strong></p>
+      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.changes_to_your_app_will_be_listed_here_and_you_can_undo_the_latest_one"])}</p>
     </div>
   {:else}
     <ol class="smrt-app-shell__list">
@@ -136,8 +164,8 @@ async function undo() {
             <div class="smrt-app-shell-history__row">
               <h2>{titleOf(entry)}</h2>
               <div class="smrt-app-shell-history__badges" data-smrt-part="badges">
-                {#if entry.current}<span class="smrt-app-shell__badge smrt-app-shell__badge-ok" data-smrt-part="badge">Current</span>{/if}
-                {#if entry.purged}<span class="smrt-app-shell__badge smrt-app-shell__badge-warn" data-smrt-part="badge">Cannot be undone</span>{/if}
+                {#if entry.current}<span class="smrt-app-shell__badge smrt-app-shell__badge-ok" data-smrt-part="badge">{shellT(ShellM["app_shell.page.current"])}</span>{/if}
+                {#if entry.purged}<span class="smrt-app-shell__badge smrt-app-shell__badge-warn" data-smrt-part="badge">{shellT(ShellM["app_shell.page.cannot_be_undone"])}</span>{/if}
               </div>
             </div>
             <p class="smrt-app-shell__muted" data-smrt-part="description">
@@ -148,7 +176,7 @@ async function undo() {
             </p>
             {#if group.name && entry.changes.length}
               <details class="smrt-app-shell-history__changes" data-smrt-part="changes">
-                <summary>{entry.changes.length === 1 ? '1 change' : `${entry.changes.length} changes`}</summary>
+                <summary>{plural(entry.changes.length, 'change')}</summary>
                 <ul>
                   {#each entry.changes as change}<li>{change}</li>{/each}
                 </ul>
@@ -156,13 +184,13 @@ async function undo() {
             {/if}
             {#if entry.purged}
               <p class="smrt-app-shell__muted" data-smrt-part="description">
-                Its saved data was cleaned up, so going back past this change is no longer possible.
+                {shellT(ShellM["app_shell.page.its_saved_data_was_cleaned_up_so_going_back_past_this_change_is_no_longer_p"])}
               </p>
             {/if}
             {#if isApplied(entry)}
-              <Button variant="secondary" disabled={waiting > 0} aria-describedby={waiting > 0 ? 'history-undo-note' : undefined} onclick={() => { selected = group; batchUndo = true; error = ''; confirming = true; }}>Undo these changes</Button>
+              <Button variant="secondary" disabled={waiting > 0} aria-describedby={waiting > 0 ? 'history-undo-note' : undefined} onclick={() => { selected = group; batchUndo = true; error = ''; confirming = true; }}>{shellT(ShellM["app_shell.page.undo_these_changes_label"])}</Button>
             {:else if group.name && group.canUndo && group.name !== CHANGES_WAITING_NAME}
-              <Button variant="secondary" disabled={waiting > 0} aria-describedby={waiting > 0 ? 'history-undo-note' : undefined} onclick={() => { selected = group; batchUndo = false; error = ''; confirming = true; }}>Undo these changes</Button>
+              <Button variant="secondary" disabled={waiting > 0} aria-describedby={waiting > 0 ? 'history-undo-note' : undefined} onclick={() => { selected = group; batchUndo = false; error = ''; confirming = true; }}>{shellT(ShellM["app_shell.page.undo_these_changes_label"])}</Button>
             {:else if !group.name && entry.current && canUndo}
               <button
                 type="button"
@@ -176,7 +204,7 @@ async function undo() {
                   confirming = true;
                 }} data-smrt-part="trigger"
               >
-                Undo this change
+                {shellT(ShellM["app_shell.page.undo_this_change_label"])}
               </button>
             {/if}
           </article>
@@ -188,22 +216,20 @@ async function undo() {
 
 <ConfirmDialog
   open={confirming}
-  title={selected ? 'Undo these changes?' : 'Undo this change?'}
-  confirmLabel="Undo"
+  title={selected ? shellT(ShellM["app_shell.page.undo_these_changes"]) : shellT(ShellM["app_shell.page.undo_this_change"])}
+  confirmLabel={shellT(ShellM["app_shell.page.undo"])}
   {busy}
-  {error}
+  error={localizeStoredMessage(error,shellT)}
   onconfirm={undo}
   oncancel={() => (confirming = false)}
 >
   {#if batchUndo}
     <p>
-      All {applied?.count ?? ''} of these changes will be taken back together. Records you added or edited since stay as they are, and
-      anything the changes set aside comes back.
+      {batchUndoConfirmation(applied?.count ?? 0)}
     </p>
   {:else}
     <p>
-      <strong>{selected?.name ?? current?.humanSummary ?? 'Change to your app'}</strong> will be taken back and your app returns
-      to the version before it. Later changes are also taken back. Archived data is restored.
+      <strong>{selected?.name ?? current?.humanSummary ?? shellT(ShellM["app_shell.page.change_to_your_app"])}</strong> {shellT(ShellM["app_shell.page.will_be_taken_back_and_your_app_returns_to_the_version_before_it_later_chan"])}
     </p>
   {/if}
 </ConfirmDialog>
@@ -228,7 +254,7 @@ async function undo() {
   }
   .smrt-app-shell-history__changes ul {
     margin: var(--smrt-spacing-sm, 0.5rem) 0 0;
-    padding-left: var(--smrt-spacing-lg, 1.25rem);
+    padding-inline-start: var(--smrt-spacing-lg, 1.25rem);
   }
   .smrt-app-shell__card p {
     margin: var(--smrt-spacing-sm, 0.5rem) 0;

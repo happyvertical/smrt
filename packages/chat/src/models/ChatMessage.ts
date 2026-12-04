@@ -32,65 +32,91 @@ export class ChatMessage extends SmrtObject {
   tenantId: string = '';
 
   @foreignKey('ChatRoom', { required: true, requiredFor: 'identity' })
-  @field({ description: 'The room in which this message was sent.' })
+  @field({
+    description: 'The room in which this message was sent.',
+    descriptionKey: 'chat.fields.ChatMessage.roomId.description',
+  })
   roomId: string = '';
   @foreignKey('ChatThread')
   @field({
     description:
       'The discussion thread containing this message, when there is one.',
+    descriptionKey: 'chat.fields.ChatMessage.threadId.description',
   })
   threadId: string | null = null;
   @crossPackageRef('@happyvertical/smrt-profiles:Profile', {
     required: true,
     requiredFor: 'identity',
   })
-  @field({ description: 'The person or assistant who sent this message.' })
+  @field({
+    description: 'The person or assistant who sent this message.',
+    descriptionKey: 'chat.fields.ChatMessage.senderProfileId.description',
+  })
   senderProfileId: string = '';
   @foreignKey('AgentSession')
   @field({
     description:
       'The assistant conversation associated with this message, when applicable.',
+    descriptionKey: 'chat.fields.ChatMessage.agentSessionId.description',
   })
   agentSessionId: string | null = null;
 
   @field({
     description: 'The text of the message shared with the conversation.',
+    descriptionKey: 'chat.fields.ChatMessage.content.description',
   })
   content: string = '';
   @field({
     required: true,
     description:
       'The kind of message, such as text, a file, or an activity notice.',
+    descriptionKey: 'chat.fields.ChatMessage.messageType.description',
   })
   messageType: ChatMessageType = 'text';
   @field({
     required: true,
     description:
       'Whether this message comes from a person, an assistant, or an automated action.',
+    descriptionKey: 'chat.fields.ChatMessage.role.description',
   })
   role: ChatMessageRole = 'user';
 
-  @field({ description: 'Whether the message has changed since it was sent.' })
+  @field({
+    description: 'Whether the message has changed since it was sent.',
+    descriptionKey: 'chat.fields.ChatMessage.isEdited.description',
+  })
   isEdited: boolean = false;
-  @field({ description: 'When the message was most recently edited.' })
+  @field({
+    description: 'When the message was most recently edited.',
+    descriptionKey: 'chat.fields.ChatMessage.editedAt.description',
+  })
   editedAt: Date | null = null;
   @field({
     description: 'Whether this message has been removed from the conversation.',
+    descriptionKey: 'chat.fields.ChatMessage.isDeleted.description',
   })
   isDeleted: boolean = false;
   @foreignKey('ChatMessage')
-  @field({ description: 'The earlier message this reply responds to.' })
+  @field({
+    description: 'The earlier message this reply responds to.',
+    descriptionKey: 'chat.fields.ChatMessage.replyToMessageId.description',
+  })
   replyToMessageId: string | null = null;
 
   @field({
     description: 'Additional message details maintained by the application.',
+    descriptionKey: 'chat.fields.ChatMessage.metadata.description',
   })
   metadata: string = '{}';
   @field({
     description: 'Details of an automated action associated with this message.',
+    descriptionKey: 'chat.fields.ChatMessage.toolCallData.description',
   })
   toolCallData: string | null = null;
-  @field({ description: 'Files shared alongside the text of this message.' })
+  @field({
+    description: 'Files shared alongside the text of this message.',
+    descriptionKey: 'chat.fields.ChatMessage.attachments.description',
+  })
   attachments: string = '[]';
 
   constructor(options: ChatMessageOptions = {}) {

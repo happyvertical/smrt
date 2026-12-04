@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * NavTree — 3-level recursive sidebar nav primitive.
  *
@@ -51,7 +57,7 @@ const {
   isActive: isActiveProp,
   iconComponent: IconComponent,
   collapsed = false,
-  'aria-label': ariaLabel = 'Primary',
+  'aria-label': ariaLabel,
 }: Props = $props();
 
 const isActive = $derived(isActiveProp ?? defaultIsActive);
@@ -86,9 +92,13 @@ function navChildrenId(href: string): string {
   const slug = href.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
   return `smrt-nav-children-${slug || 'root'}`;
 }
+
+const localizedAriaLabel = $derived(
+  ariaLabel ?? t(L['ui.localized.nav_tree.primary']),
+);
 </script>
 
-<nav class="smrt-nav-tree" class:smrt-nav-tree__collapsed={collapsed} aria-label={ariaLabel} data-smrt-component="NavTree">
+<nav class="smrt-nav-tree" class:smrt-nav-tree__collapsed={collapsed} aria-label={localizedAriaLabel} data-smrt-component="NavTree">
   {#each items as item (item.href)}
     <a
       href={item.href}

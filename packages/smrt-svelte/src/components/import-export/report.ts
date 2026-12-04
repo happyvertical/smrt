@@ -28,9 +28,11 @@ export type IssueMessages = Partial<Record<ImportIssueCode, string>>;
 export function describeIssue(
   issue: ImportIssue,
   messages: IssueMessages = {},
+  resolveDetail?: (issue: ImportIssue) => string | undefined,
 ): string {
   const base = messages[issue.code] ?? DEFAULT_ISSUE_MESSAGES[issue.code];
-  return issue.detail ? `${base} (${issue.detail})` : base;
+  const detail = resolveDetail ? resolveDetail(issue) : issue.detail;
+  return detail ? `${base} (${detail})` : base;
 }
 
 const REPORT_HEADER = ['line', 'column', 'field', 'value', 'problem'];
@@ -44,6 +46,7 @@ export function buildErrorReport(
   issues: readonly ImportIssue[],
   messages: IssueMessages = {},
   filename = 'import-errors',
+  resolveDetail?: (issue: ImportIssue) => string | undefined,
 ): ExportFile {
   const table = [
     REPORT_HEADER,
@@ -52,7 +55,7 @@ export function buildErrorReport(
       neutralizeFormula(issue.column ?? ''),
       neutralizeFormula(issue.field ?? ''),
       neutralizeFormula(issue.value ?? ''),
-      neutralizeFormula(describeIssue(issue, messages)),
+      neutralizeFormula(describeIssue(issue, messages, resolveDetail)),
     ]),
   ];
   return {

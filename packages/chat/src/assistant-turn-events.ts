@@ -205,11 +205,24 @@ export interface AssistantTurnStreamOutcome<M = Record<string, unknown>> {
   >;
 }
 
+type AssistantTurnStreamMessageKey =
+  | 'chat.route_feedback.the_assistant_sent_no_response'
+  | 'chat.route_feedback.the_assistant_failed'
+  | 'chat.route_feedback.the_assistant_stopped_responding_before_finishing';
+
 /** Thrown by {@link readAssistantTurnStream} for an in-band `error` or a cut stream. */
 export class AssistantTurnStreamError extends Error {
-  constructor(message: string) {
+  readonly #messageKey: AssistantTurnStreamMessageKey | undefined;
+
+  constructor(message: string, messageKey?: AssistantTurnStreamMessageKey) {
     super(message);
     this.name = 'AssistantTurnStreamError';
+    this.#messageKey = messageKey;
+  }
+
+  /** Present only for reader-generated feedback. Wire errors retain their literal message. */
+  get messageKey(): AssistantTurnStreamMessageKey | undefined {
+    return this.#messageKey;
   }
 }
 
@@ -239,7 +252,10 @@ export async function readAssistantTurnStream<M = Record<string, unknown>>(
 ): Promise<AssistantTurnStreamOutcome<M>> {
   const body = response.body;
   if (!body) {
-    throw new AssistantTurnStreamError('The assistant sent no response.');
+    throw new AssistantTurnStreamError(
+      'The assistant sent no response.',
+      'chat.route_feedback.the_assistant_sent_no_response',
+    );
   }
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -263,8 +279,10 @@ export async function readAssistantTurnStream<M = Record<string, unknown>>(
         outcome.clientToolCalls = event;
         return true;
       case 'error':
+        if (event.error) throw new AssistantTurnStreamError(event.error);
         throw new AssistantTurnStreamError(
-          event.error || 'The assistant failed.',
+          'The assistant failed.',
+          'chat.route_feedback.the_assistant_failed',
         );
       default:
         return false;
@@ -299,6 +317,7 @@ export async function readAssistantTurnStream<M = Record<string, unknown>>(
   }
   throw new AssistantTurnStreamError(
     'The assistant stopped responding before finishing.',
+    'chat.route_feedback.the_assistant_stopped_responding_before_finishing',
   );
 }
 

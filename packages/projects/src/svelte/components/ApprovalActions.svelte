@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from '../strings.js';
 /**
  * ApprovalActions - Status-based action buttons for approval workflow
  * Shows appropriate buttons based on current status
@@ -9,7 +10,8 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 import type { ApprovalStatus } from '../utils.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for ApprovalActions component */
 export interface Props {
@@ -58,31 +60,31 @@ const canDelete = $derived(status === 'draft' && ondelete);
 <div class="smrt-approval-actions__root" class:smrt-approval-actions__vertical={layout === 'vertical'} data-smrt-component="ApprovalActions">
   {#if canSubmit}
     <Button variant="primary" onclick={onsubmit} disabled={disabled || loading}>
-      {loading ? 'Submitting...' : 'Submit for Approval'}
+      {loading ? t(L["projects.ui.submitting"]) : t(L["projects.ui.submit_for_approval"])}
     </Button>
   {/if}
 
   {#if canApprove}
     <Button variant="primary" onclick={onapprove} disabled={disabled || loading}>
-      {loading ? 'Approving...' : 'Approve'}
+      {loading ? t(L["projects.ui.approving"]) : t(L["projects.ui.approve"])}
     </Button>
   {/if}
 
   {#if canReject}
     <Button variant="danger" onclick={onreject} disabled={disabled || loading}>
-      Reject
+      {t(L["projects.ui.reject"])}
     </Button>
   {/if}
 
   {#if canEdit}
     <Button variant="secondary" onclick={onedit} disabled={disabled || loading}>
-      Edit
+      {t(L["projects.ui.edit"])}
     </Button>
   {/if}
 
   {#if canDelete}
     <Button variant="danger" onclick={ondelete} disabled={disabled || loading}>
-      Delete
+      {t(L["projects.ui.delete"])}
     </Button>
   {/if}
 

@@ -171,6 +171,10 @@ async function handleSave(config: unknown) {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-agent-admin-tabs__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-agent-admin-tabs__root :global(input), .smrt-agent-admin-tabs__root :global(select), .smrt-agent-admin-tabs__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-agent-admin-tabs__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-agent-admin-tabs__root {
     display: flex;
     flex-direction: column;

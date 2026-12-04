@@ -20,7 +20,9 @@ export const TENANCY_UI_SLOTS: Record<string, ModuleUISlot> = {
   'tenant-card': {
     id: 'tenant-card',
     label: 'Tenant Card',
+    labelKey: 'tenancy.metadata.slots.tenant-card.label',
     description: 'Tenant information and management card',
+    descriptionKey: 'tenancy.metadata.slots.tenant-card.description',
     icon: 'building',
     category: 'display',
     order: 1,
@@ -29,7 +31,9 @@ export const TENANCY_UI_SLOTS: Record<string, ModuleUISlot> = {
   'tenant-switcher': {
     id: 'tenant-switcher',
     label: 'Tenant Switcher',
+    labelKey: 'tenancy.metadata.slots.tenant-switcher.label',
     description: 'Dropdown for switching between tenants',
+    descriptionKey: 'tenancy.metadata.slots.tenant-switcher.description',
     icon: 'switch',
     category: 'form',
     order: 2,
@@ -47,6 +51,8 @@ export const TENANCY_UI_SLOTS: Record<string, ModuleUISlot> = {
  */
 export const TENANCY_MODULE_META: SmrtModuleMeta = {
   name: '@happyvertical/smrt-tenancy',
+  displayNameKey: 'tenancy.metadata.displayName',
+  descriptionKey: 'tenancy.metadata.description',
   displayName: 'Tenancy',
   description: 'Multi-tenancy framework with automatic tenant isolation',
   uiSlots: TENANCY_UI_SLOTS,

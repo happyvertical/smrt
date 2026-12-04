@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { messageCatalog } from '../../../i18n/catalog.js';
 import {
   navigableManifestEntries,
   navTreeFromManifest,
@@ -690,4 +691,85 @@ describe('navigableManifestEntries — import-qualified STI parent (#4176)', () 
     }).map((item) => item.qualifier);
     expect(qualifiers).toEqual(['@test/commerce:Agreement']);
   });
+});
+
+it('retains explicit section provenance in merged partial-manifest fallback groups regardless of insertion order', () => {
+  // Empty class metadata is the existing supported partial-manifest fallback;
+  // normally qualified generated stock entries already have a package section.
+  const fallback = Object.freeze({ className: '', collection: 'empty' });
+  const explicit = Object.freeze({
+    className: 'Customer',
+    qualifiedName: '@happyvertical/smrt-commerce:Customer',
+    collection: 'customers',
+    decoratorConfig: { ui: { label: 'Customers' } },
+  });
+  const unknown = Object.freeze({
+    className: 'HostThing',
+    qualifiedName: '@host/app:HostThing',
+    collection: 'host',
+  });
+  for (const locale of ['en', 'es', 'en']) {
+    const messages = Object.fromEntries(
+      messageCatalog.messages
+        .filter((m) => m.locale === locale)
+        .map((m) => [m.key, m.template]),
+    );
+    const options = {
+      translate: (key: string) => messages[key] ?? key,
+      hasMessage: (key: string) => Object.hasOwn(messages, key),
+    };
+    for (const objects of [
+      { fallback, explicit },
+      { explicit, fallback },
+    ]) {
+      const manifest = Object.freeze({ objects: Object.freeze(objects) });
+      const before = JSON.stringify(manifest);
+      const sections = navTreeFromManifest(manifest, {
+        ...options,
+        sectionHints: { 'smrt-commerce': 'Resources' },
+      });
+      expect(sections).toEqual([
+        {
+          href: '#resources',
+          label: 'Resources',
+          children: [
+            { href: '/api/v1/empty', label: '' },
+            { href: '/api/v1/customers', label: 'Customers' },
+          ],
+        },
+      ]);
+      expect(JSON.stringify(manifest)).toBe(before);
+    }
+    expect(navTreeFromManifest({ objects: { fallback } }, options)[0]).toEqual({
+      href: '#resources',
+      label: locale === 'es' ? 'Recursos' : 'Resources',
+      children: [{ href: '/api/v1/empty', label: '' }],
+    });
+    for (const [title, href] of [
+      ['Resources', '#resources'],
+      ['Opaque <host>', '#opaque-<host>'],
+      ['', '#'],
+    ]) {
+      expect(
+        navTreeFromManifest(
+          { objects: { explicit } },
+          {
+            ...options,
+            sectionHints: { 'smrt-commerce': title },
+          },
+        )[0],
+      ).toEqual({
+        href,
+        label: title,
+        children: [{ href: '/api/v1/customers', label: 'Customers' }],
+      });
+    }
+    expect(navTreeFromManifest({ objects: { unknown } }, options)).toEqual([
+      {
+        href: '#app',
+        label: 'app',
+        children: [{ href: '/api/v1/host', label: 'HostThings' }],
+      },
+    ]);
+  }
 });

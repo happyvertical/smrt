@@ -108,6 +108,7 @@ export {
   type ForkDraftOptions,
   type HostOptions,
   type LimitNotice,
+  type LimitNoticeDetail,
   type MethodResult,
   type PublishOptions,
   type PublishPreview,

@@ -54,7 +54,12 @@ import {
   },
   display: {
     list: ['status', 'email', 'phone'],
-    label: { via: 'profileId', field: 'name', fallback: 'Unnamed customer' },
+    label: {
+      via: 'profileId',
+      field: 'name',
+      fallback: 'Unnamed customer',
+      fallbackKey: 'commerce.display.unnamed_customer',
+    },
   },
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'create', 'update'] },
@@ -74,6 +79,7 @@ export class Customer extends SmrtObject {
    */
   @crossPackageRef('@happyvertical/smrt-profiles:Profile', {
     description: 'Choose an existing contact, or enter a new name above.',
+    descriptionKey: 'commerce.fields.customer.profileid.description',
   })
   profileId: string = '';
 
@@ -89,6 +95,7 @@ export class Customer extends SmrtObject {
   @field({
     description:
       'The most this customer may owe you at one time. Leave it at zero if you do not set limits.',
+    descriptionKey: 'commerce.fields.customer.creditlimit.description',
     ui: { format: 'money' },
   })
   creditLimit: number = 0;
@@ -99,6 +106,7 @@ export class Customer extends SmrtObject {
   @field({
     description:
       'How long the customer has to pay, written the way you would say it, for example "Net 30".',
+    descriptionKey: 'commerce.fields.customer.paymentterms.description',
   })
   paymentTerms: string = '';
 
@@ -107,6 +115,7 @@ export class Customer extends SmrtObject {
    */
   @field({
     description: 'Turn this on if you do not charge this customer sales tax.',
+    descriptionKey: 'commerce.fields.customer.taxexempt.description',
   })
   taxExempt: boolean = false;
 
@@ -120,6 +129,7 @@ export class Customer extends SmrtObject {
     sensitive: true,
     description:
       'The tax or VAT number of the customer, kept on file for tax-exempt sales.',
+    descriptionKey: 'commerce.fields.customer.taxid.description',
   })
   taxId: string = '';
 
@@ -131,6 +141,7 @@ export class Customer extends SmrtObject {
    */
   @foreignKey('TaxCode', {
     description: 'The tax code normally used when selling to this customer.',
+    descriptionKey: 'commerce.fields.customer.defaulttaxcodeid.description',
   })
   defaultTaxCodeId: string = '';
 
@@ -140,13 +151,19 @@ export class Customer extends SmrtObject {
   @field({
     description:
       'Where you usually send goods to this customer, so you do not retype it on every order.',
+    descriptionKey:
+      'commerce.fields.customer.defaultshippingaddress.description',
   })
   defaultShippingAddress: Address = {};
 
   /**
    * Default billing address
    */
-  @field({ description: 'Where you send invoices to this customer.' })
+  @field({
+    description: 'Where you send invoices to this customer.',
+    descriptionKey:
+      'commerce.fields.customer.defaultbillingaddress.description',
+  })
   defaultBillingAddress: Address = {};
 
   /**
@@ -156,6 +173,7 @@ export class Customer extends SmrtObject {
     default: 'active',
     description:
       'Whether you are still dealing with this customer: active, inactive or suspended.',
+    descriptionKey: 'commerce.fields.customer.status.description',
   })
   status: CustomerStatus = CustomerStatus.ACTIVE;
 
@@ -168,6 +186,7 @@ export class Customer extends SmrtObject {
   @field({
     description:
       'The kind of customer: a direct shopper, a wholesale buyer or a retail customer.',
+    descriptionKey: 'commerce.fields.customer.customertype.description',
   })
   customerType: CustomerType = CustomerType.DTC;
 
@@ -176,6 +195,7 @@ export class Customer extends SmrtObject {
    */
   @field({
     description: 'Anything worth remembering about this customer.',
+    descriptionKey: 'commerce.fields.customer.notes.description',
     ui: { widget: 'textarea' },
   })
   notes: string = '';
@@ -187,6 +207,7 @@ export class Customer extends SmrtObject {
   @field({
     description:
       'The people you deal with at this customer, with their role and how to reach them.',
+    descriptionKey: 'commerce.fields.customer.contacts.description',
   })
   contacts: PartyContact[] = [];
 

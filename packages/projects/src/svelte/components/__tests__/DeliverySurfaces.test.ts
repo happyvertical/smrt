@@ -35,10 +35,80 @@ describe('managed application delivery surfaces', () => {
         ],
       },
     });
-    expect(screen.getByText(/1.0005 h/)).toBeVisible();
-    expect(screen.getByText(/— h/)).toBeVisible();
+    expect(screen.getByText(/1\.0005 hr/)).toBeVisible();
+    expect(screen.getByText(/Worker · — · Draft/)).toBeVisible();
     expect(screen.queryByText(/0.00 h/)).toBeNull();
     await expectNoA11yViolations(container);
+  });
+
+  it.each([
+    '0',
+    '1.000500000000000000000000000000000000001',
+    `1.${'0'.repeat(128)}1`,
+    '-1.0005',
+  ])('preserves exact source hours %s without rescaling or rounding', (durationHours) => {
+    render(ServiceEvidenceList, {
+      props: {
+        entries: [
+          {
+            id: 'exact',
+            context: 'Raw context',
+            participant: 'Raw worker',
+            durationSeconds: null,
+            durationHours,
+            status: 'approved',
+          },
+        ],
+      },
+    });
+    expect(
+      screen.getByText((content) =>
+        content.startsWith(`Raw worker · ${durationHours} hr`),
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Raw context')).toBeVisible();
+  });
+
+  it.each([
+    undefined,
+    '',
+    'not a duration',
+  ])('keeps missing or invalid source hours %j distinct from zero', (durationHours) => {
+    render(ServiceEvidenceList, {
+      props: {
+        entries: [
+          {
+            id: 'missing',
+            context: 'Raw context',
+            participant: 'Raw worker',
+            durationSeconds: null,
+            durationHours,
+            status: 'draft',
+          },
+        ],
+      },
+    });
+    expect(screen.getByText('Raw worker · — · Draft')).toBeVisible();
+    expect(screen.queryByText(/0 hr/)).toBeNull();
+  });
+
+  it('keeps seconds authoritative when exact legacy hours are also supplied', () => {
+    render(ServiceEvidenceList, {
+      props: {
+        entries: [
+          {
+            id: 'seconds',
+            context: 'Seconds',
+            participant: 'Worker',
+            durationSeconds: 1800,
+            durationHours: '99.999',
+            status: 'approved',
+          },
+        ],
+      },
+    });
+    expect(screen.getByText('Worker · 0.5 hr · Approved')).toBeVisible();
+    expect(screen.queryByText(/99.999/)).toBeNull();
   });
 
   it('submits Assistance intake without dropping requester context or evidence', async () => {

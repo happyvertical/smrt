@@ -7,8 +7,10 @@ import type {
   ImagesGalleryClient,
 } from '../image-clients.js';
 import { AssetsGallery, ImageEditor, ImageUploader } from '../index.js';
+import { L } from '../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   apiBaseUrl = '/api/v1',
@@ -26,7 +28,14 @@ type StudioImage = ImageLike;
 
 let selectedImage = $state<StudioImage | null>(null);
 let lastInitialImageId = $state<string | null>(null);
-let uploaderStatus = $state('No image selected from the uploader yet.');
+let uploaderStatus = $state<string>(
+  L['images.ui.no_image_selected_from_the_uploader_yet'],
+);
+let statusVars = $state<Record<string, string>>({});
+function status(key: string, vars: Record<string, string>) {
+  uploaderStatus = key;
+  statusVars = vars;
+}
 
 $effect(() => {
   const nextInitialImageId = initialImage?.id || null;
@@ -39,7 +48,7 @@ $effect(() => {
   selectedImage = initialImage;
 
   if (initialImage) {
-    uploaderStatus = `Loaded “${initialImage.name}” from the workbench fixture.`;
+    status(L['images.ui.fixture_loaded'], { name: initialImage.name });
   }
 });
 
@@ -55,26 +64,26 @@ function isPersistedImage(value: unknown): value is StudioImage {
 function handleUploaderSelect(value: StudioImage | File | string) {
   if (isPersistedImage(value)) {
     selectedImage = value;
-    uploaderStatus = `Ready to edit “${value.name}”.`;
+    status(L['images.ui.edit_ready'], { name: value.name });
     return;
   }
 
   if (value instanceof File) {
-    uploaderStatus = `Selected local file “${value.name}”. Persist it through your app flow before opening advanced edits.`;
+    status(L['images.ui.local_selected'], { name: value.name });
     return;
   }
 
-  uploaderStatus = `Selected external image source: ${value}`;
+  status(L['images.ui.external_selected'], { source: value });
 }
 
 function handleGallerySelect(image: StudioImage) {
   selectedImage = image;
-  uploaderStatus = `Loaded “${image.name}” from the gallery.`;
+  status(L['images.ui.gallery_loaded'], { name: image.name });
 }
 
 function handleEditorSave(image: StudioImage) {
   selectedImage = image;
-  uploaderStatus = `Saved a new derivative for “${image.name}”.`;
+  status(L['images.ui.derivative_saved'], { name: image.name });
 }
 </script>
 
@@ -95,7 +104,7 @@ function handleEditorSave(image: StudioImage) {
       <p>
         {t(M['images.image_studio_route.acquire_images_description'])}
       </p>
-      <p class="smrt-image-studio-route__status" data-smrt-part="status">{uploaderStatus}</p>
+      <p class="smrt-image-studio-route__status" data-smrt-part="status">{t(uploaderStatus, statusVars)}</p>
     </div>
 
     <div class="smrt-image-studio-route__card" data-smrt-part="panel">

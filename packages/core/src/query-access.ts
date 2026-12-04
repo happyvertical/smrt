@@ -463,7 +463,13 @@ export function parseRestListWhere(
   const columnTypes = model ? queryPolicyFor(model).columnTypes : undefined;
   const where: Record<string, unknown> = Object.create(null);
   for (const [key, value] of params.entries()) {
-    if (key === 'limit' || key === 'offset' || key === 'orderBy') continue;
+    if (
+      key === 'limit' ||
+      key === 'offset' ||
+      key === 'orderBy' ||
+      key === 'smrt[presentation]'
+    )
+      continue;
     const match = key.match(/^(.+)\[(.+)\]$/);
     const field = match ? match[1] : key;
     const operator = match

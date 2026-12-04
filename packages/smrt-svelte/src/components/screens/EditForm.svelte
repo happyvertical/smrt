@@ -39,6 +39,9 @@ import { statusLabel } from '../overview/widgets/record-table.js';
 import {
   deriveScreenFields,
   groupScreenFields,
+  screenActionName,
+  screenEnumLabel,
+  screenPolicyErrorText,
   screenSourceError,
   screenTitles,
 } from './fields.js';
@@ -89,7 +92,8 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
 
 const isNew = $derived(record === undefined);
 const currency = $derived.by(() => {
@@ -107,12 +111,22 @@ const currency = $derived.by(() => {
     ? value.trim().toUpperCase()
     : DEFAULT_SCREEN_CURRENCY;
 });
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
+const formatContext = $derived({
+  currency,
+  locale: screenI18n.locale,
+  yes: t(M['ui.screens.yes']),
+  no: t(M['ui.screens.no']),
+  translate: t,
+  hasMessage: screenI18n.hasMessage,
+});
 const sourceError = $derived(screenSourceError(definition, policy));
 const heading = $derived(
   title ??
     t(M[isNew ? 'ui.screens.create_title' : 'ui.screens.edit_title'], {
-      name: titles.singular.toLowerCase(),
+      name: screenActionName(definition, titles.singular, 'singular'),
     }),
 );
 
@@ -121,6 +135,8 @@ const allFields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'edit',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include,
         references,
       }),
@@ -254,13 +270,15 @@ const formError = $derived(error ?? failed);
       <Input
         name={field.name}
         readonly
-        value={formatScreenValue(field, record ? record[field.name] : policy?.fields[field.name]?.hasDefault ? policy.fields[field.name].defaultValue : field.definition.default, { currency })}
+        value={formatScreenValue(field, record ? record[field.name] : policy?.fields[field.name]?.hasDefault ? policy.fields[field.name].defaultValue : field.definition.default, formatContext)}
       />
     </FormGroup>
   {:else if field.kind === 'reference'}
     {@const target = screenReferenceTarget(definition, field, references)}
     {#key target}
-      <ReferencePicker {field} {target} disabled={busy || isReadOnly(field)} error={messageFor(field)}
+      <ReferencePicker {field} {target}
+        searchName={typeof policy?.fields[field.name]?.label === 'string' || typeof field.definition.label === 'string' ? field.label : field.label.toLowerCase()}
+        disabled={busy || isReadOnly(field)} error={messageFor(field)}
         bind:value={() => text(field.name), (v) => setText(field.name, v)} />
     {/key}
   {:else if field.kind === 'boolean'}
@@ -296,7 +314,7 @@ const formError = $derived(error ?? failed);
             <option value="">{t(M['ui.screens.select_none'])}</option>
           {/if}
           {#each field.options ?? [] as option (option)}
-            <option value={option}>{statusLabel(option)}</option>
+            <option value={option}>{screenEnumLabel(option, field.definition, {translate:t,hasMessage:screenI18n.hasMessage}, statusLabel)}</option>
           {/each}
           {#if text(field.name) !== '' && !(field.options ?? []).includes(text(field.name))}
             <option value={text(field.name)}>{text(field.name)}</option>
@@ -352,7 +370,7 @@ const formError = $derived(error ?? failed);
 
 <section class="smrt-edit-form__root" aria-label={heading} data-smrt-component="EditForm">
   {#if sourceError}
-    <Alert variant="error">{sourceError}</Alert>
+    <Alert variant="error">{screenPolicyErrorText(definition, policy, t)}</Alert>
   {:else if allFields.length === 0}
     <Alert variant="info">{t(M['ui.screens.no_editable_fields'])}</Alert>
     {#if oncancel}<Button type="button" variant="ghost" onclick={oncancel}>{t(M['ui.screens.cancel'])}</Button>{/if}

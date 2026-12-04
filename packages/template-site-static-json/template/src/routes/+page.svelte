@@ -1,31 +1,35 @@
 <script lang="ts">
   import type { PageData } from './$types';
+  import { useI18n } from '@happyvertical/smrt-ui/i18n';
+  import { formatLocalizedDate } from '@happyvertical/smrt-ui/i18n/format';
   import { Pagination } from '@happyvertical/smrt-ui';
 
   let { data }: { data: PageData } = $props();
-  const { articles, pagination, siteConfig } = data;
+  const i18n = useI18n();
+  const { t } = i18n;
+  let { articles, pagination, siteConfig } = $derived(data);
 
   function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('en-CA', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
+    return formatLocalizedDate(dateString, {
+      locale: i18n.locale,
+      timeZone: data.timeZone,
+      options: { year: 'numeric', month: 'long', day: 'numeric' },
     });
   }
 </script>
 
 <svelte:head>
-  <title>{siteConfig.name} - Local News & Weather</title>
+  <title>{t('static_site.home.title', { siteName: siteConfig.name })}</title>
   <meta name="description" content={siteConfig.description} />
 </svelte:head>
 
 <div class="home">
   <section class="articles">
-    <h1>Latest News</h1>
+    <h1>{t('static_site.home.latest')}</h1>
 
     {#if articles.length === 0}
       <div class="empty-state">
-        <p>No articles yet. Run <code>pnpm workflow:praeco</code> to generate content from council meetings.</p>
+        <p>{t('static_site.home.empty')}</p>
       </div>
     {:else}
       <div class="article-list">
@@ -67,13 +71,6 @@
     background: var(--color-neutral-gray100);
     border-radius: var(--radius-md);
     text-align: center;
-  }
-
-  .empty-state code {
-    background: var(--color-neutral-gray200);
-    padding: var(--spacing-xs) var(--spacing-sm);
-    border-radius: var(--radius-sm);
-    font-family: monospace;
   }
 
   .article-list {

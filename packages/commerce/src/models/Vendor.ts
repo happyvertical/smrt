@@ -56,6 +56,7 @@ export class Vendor extends SmrtObject {
   @crossPackageRef('@happyvertical/smrt-profiles:Profile', {
     description:
       'Links this vendor to their profile record, where their name and contact details are kept.',
+    descriptionKey: 'commerce.fields.vendor.profileid.description',
   })
   profileId: string = '';
 
@@ -65,6 +66,7 @@ export class Vendor extends SmrtObject {
   @field({
     description:
       'How many days the vendor usually takes between your order and delivery.',
+    descriptionKey: 'commerce.fields.vendor.leadtimedays.description',
   })
   leadTimeDays: number = 0;
 
@@ -75,6 +77,7 @@ export class Vendor extends SmrtObject {
    */
   @field({
     description: 'The smallest order the vendor will accept.',
+    descriptionKey: 'commerce.fields.vendor.minimumorderamount.description',
     ui: { format: 'money' },
   })
   minimumOrderAmount: number = 0;
@@ -85,6 +88,7 @@ export class Vendor extends SmrtObject {
   @field({
     description:
       'How long you have to pay this vendor, written the way you would say it, for example "Net 30".',
+    descriptionKey: 'commerce.fields.vendor.paymentterms.description',
   })
   paymentTerms: string = '';
 
@@ -93,6 +97,7 @@ export class Vendor extends SmrtObject {
    */
   @field({
     description: 'The currency this vendor bills you in.',
+    descriptionKey: 'commerce.fields.vendor.currency.description',
     ui: { widget: 'currency' },
   })
   currency: string = 'USD';
@@ -106,12 +111,14 @@ export class Vendor extends SmrtObject {
   @field({
     sensitive: true,
     description: 'The vendor tax or VAT registration number kept on file.',
+    descriptionKey: 'commerce.fields.vendor.taxid.description',
   })
   taxId: string = '';
 
   /** Tax code normally used for purchases from this vendor. */
   @foreignKey('TaxCode', {
     description: 'The tax code normally used when buying from this vendor.',
+    descriptionKey: 'commerce.fields.vendor.defaulttaxcodeid.description',
   })
   defaultTaxCodeId: string = '';
 
@@ -120,6 +127,7 @@ export class Vendor extends SmrtObject {
    */
   @field({
     description: 'The email address you normally use to reach this vendor.',
+    descriptionKey: 'commerce.fields.vendor.defaultcontactemail.description',
     ui: { widget: 'email' },
   })
   defaultContactEmail: string = '';
@@ -129,6 +137,7 @@ export class Vendor extends SmrtObject {
    */
   @field({
     description: 'The phone number you normally use to reach this vendor.',
+    descriptionKey: 'commerce.fields.vendor.defaultcontactphone.description',
     ui: { widget: 'phone' },
   })
   defaultContactPhone: string = '';
@@ -139,6 +148,7 @@ export class Vendor extends SmrtObject {
   @field({
     description:
       'Whether you still buy from this vendor: active, inactive or suspended.',
+    descriptionKey: 'commerce.fields.vendor.status.description',
   })
   status: VendorStatus = VendorStatus.ACTIVE;
 
@@ -147,6 +157,7 @@ export class Vendor extends SmrtObject {
    */
   @field({
     description: 'Anything worth remembering about this vendor.',
+    descriptionKey: 'commerce.fields.vendor.notes.description',
     ui: { widget: 'textarea' },
   })
   notes: string = '';
@@ -174,6 +185,7 @@ export class Vendor extends SmrtObject {
   @field({
     sensitive: true,
     description: 'Where payments to this vendor should be sent.',
+    descriptionKey: 'commerce.fields.vendor.payoutaddresses.description',
   })
   payoutAddresses: Record<string, string> = {};
 
@@ -184,6 +196,7 @@ export class Vendor extends SmrtObject {
   @field({
     description:
       'The people you deal with at this vendor, with their role and how to reach them.',
+    descriptionKey: 'commerce.fields.vendor.contacts.description',
   })
   contacts: PartyContact[] = [];
 

@@ -89,3 +89,19 @@ mocking an endpoint.
 figures, so per-field currency and precision apply to the complete report. Other
 measures keep standard grouping, rounded averages and compact axis labels.
 `reportFigures` accepts optional `formatValue(value)` for the same purpose.
+
+## Source-owned caption hints
+
+Registered field defaults carry an optional nullable `labelKey` alongside the
+unchanged label in source descriptions and report column view metadata. The key
+is chosen when the registry default is chosen: sourced descriptions use their
+help key, otherwise qualified field labels use their label key. Literal registry
+labels stay literal. Memory source fields may explicitly opt in with `labelKey`;
+missing, cleared or unknown hints retain the supplied label.
+
+Browser views resolve a hint only through the current scoped translator and
+known-message membership. Consumer DataTable label overrides clear inherited
+hints, including overrides that equal the original English label. Saved output
+aliases, SQL/result keys, report specs, hashes and row values do not acquire
+translation hints by matching their text. Serialized legacy metadata without a
+hint retains its original display behavior.

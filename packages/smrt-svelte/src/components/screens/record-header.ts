@@ -15,7 +15,7 @@ import {
   isLineAmountType,
   type LineAmountType,
 } from '../overview/widgets/line-totals.js';
-import { screenTitles } from './fields.js';
+import { type DeriveScreenFieldsOptions, screenTitles } from './fields.js';
 import { isDocumentLike, type ScreenFieldRoles } from './roles.js';
 import type {
   ScreenCollectionDefinition,
@@ -64,9 +64,12 @@ export function deriveRecordHeader(
   fields: readonly ScreenField[],
   record: ScreenRecord,
   roles: ScreenFieldRoles,
-  options: { title?: string; maxFacts?: number } = {},
+  options: { title?: string; maxFacts?: number } & Pick<
+    DeriveScreenFieldsOptions,
+    'translate' | 'hasMessage'
+  > = {},
 ): RecordHeaderModel {
-  const { singular } = screenTitles(definition);
+  const { singular } = screenTitles(definition, options);
   const filled = fields.filter((f) => present(record[f.name]));
   const find = (role: string) => filled.find((f) => hasRole(f, role));
   const shown: string[] = [];

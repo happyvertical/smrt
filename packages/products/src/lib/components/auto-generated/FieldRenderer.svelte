@@ -1,4 +1,5 @@
 <script lang="ts">
+import { M as B } from '../../component-messages.js';
 /**
  * Automatic field renderer that maps TypeScript types to UI components
  * This demonstrates the "Define Once, Consume Everywhere" vision
@@ -34,7 +35,7 @@ const {
 
 // Auto-generate label from field name if not provided
 const displayLabel = $derived(
-  label ||
+  label ??
     fieldName
       .replace(/([A-Z])/g, ' $1')
       .replace(/^./, (str) => str.toUpperCase()),
@@ -127,7 +128,7 @@ function handleObjectInput(event: Event) {
     <Textarea
       id={fieldId}
       value={Array.isArray(value) ? value.join(', ') : ''}
-      placeholder={placeholder || 'Enter comma-separated values'}
+      placeholder={placeholder ?? t(B["products.labels.enter_comma_separated_values"])}
       {readonly}
       {required}
       oninput={handleArrayInput}
@@ -137,7 +138,7 @@ function handleObjectInput(event: Event) {
     <Textarea
       id={fieldId}
       value={typeof value === 'object' ? JSON.stringify(value, null, 2) : '{}'}
-      placeholder={placeholder || 'Enter JSON object'}
+      placeholder={placeholder ?? t(B["products.labels.enter_json_object"])}
       {readonly}
       {required}
       oninput={handleObjectInput}

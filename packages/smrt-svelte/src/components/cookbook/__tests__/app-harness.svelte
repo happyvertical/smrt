@@ -33,6 +33,7 @@ interface Props {
   customHeading?: boolean;
   loaders?: CookbookLoaders;
   assistant?: CookbookAppProps['assistant'];
+  webmcp?: CookbookAppProps['webmcp'];
   embed?: boolean;
 }
 let {
@@ -50,6 +51,7 @@ let {
   customHeading = false,
   loaders,
   assistant,
+  webmcp,
   embed,
 }: Props = $props();
 </script>
@@ -83,6 +85,7 @@ let {
   {resolveExport}
   {loaders}
   {assistant}
+  {webmcp}
   {embed}
   phoneTabBar
   layoutEditing

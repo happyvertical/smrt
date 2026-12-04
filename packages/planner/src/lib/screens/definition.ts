@@ -25,6 +25,11 @@ import type { CatalogField, CatalogModel } from '../catalog/types.ts';
 import { isLineModel } from '../data/derived.ts';
 import { labelFields } from '../data/display.ts';
 import { isMoneyField } from '../data/fakes.ts';
+import {
+  type PlannerFieldTranslator,
+  presentFieldDescription,
+  presentFieldLabel,
+} from '../i18n/fields.js';
 import { itemModels } from '../recipes/plumbing.ts';
 import type { ViewField } from '../recipes/policy.ts';
 
@@ -142,6 +147,7 @@ function relationships(model: CatalogModel): ScreenRelationshipDefinition[] {
  */
 export function screenDefinition(
   model: CatalogModel,
+  presentation?: PlannerFieldTranslator,
 ): ScreenCollectionDefinition {
   const edges = relationships(model);
   return {
@@ -150,7 +156,27 @@ export function screenDefinition(
     className: model.name,
     idField: 'id',
     fields: Object.fromEntries(
-      model.fields.map((field) => [field.name, fieldDefinition(model, field)]),
+      model.fields.map((field) => {
+        const definition = fieldDefinition(model, field);
+        return [
+          field.name,
+          presentation
+            ? {
+                ...definition,
+                label: presentFieldLabel(field, model.id, presentation),
+                ...(field.description
+                  ? {
+                      description: presentFieldDescription(
+                        field,
+                        model.id,
+                        presentation,
+                      ),
+                    }
+                  : {}),
+              }
+            : definition,
+        ];
+      }),
     ),
     ...(edges.length ? { relationships: edges } : {}),
   };

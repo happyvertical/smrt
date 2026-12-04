@@ -310,6 +310,295 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Update User',
     },
     {
+      key: 'users.metadata.description',
+      locale: 'en',
+      template: 'Multi-tenant user management with roles and permissions',
+    },
+    {
+      key: 'users.metadata.displayName',
+      locale: 'en',
+      template: 'Users',
+    },
+    {
+      key: 'users.metadata.slots.account-security-panel.description',
+      locale: 'en',
+      template: 'Session and API-key revocation controls',
+    },
+    {
+      key: 'users.metadata.slots.account-security-panel.label',
+      locale: 'en',
+      template: 'Account Security Panel',
+    },
+    {
+      key: 'users.metadata.slots.invite-user-modal.description',
+      locale: 'en',
+      template: 'Modal for inviting new users',
+    },
+    {
+      key: 'users.metadata.slots.invite-user-modal.label',
+      locale: 'en',
+      template: 'Invite User Modal',
+    },
+    {
+      key: 'users.metadata.slots.magic-link-form.description',
+      locale: 'en',
+      template: 'Magic-link request and confirmation form',
+    },
+    {
+      key: 'users.metadata.slots.magic-link-form.label',
+      locale: 'en',
+      template: 'Magic Link Form',
+    },
+    {
+      key: 'users.metadata.slots.oidc-provider-buttons.description',
+      locale: 'en',
+      template: 'Configured single sign-on providers',
+    },
+    {
+      key: 'users.metadata.slots.oidc-provider-buttons.label',
+      locale: 'en',
+      template: 'OIDC Provider Buttons',
+    },
+    {
+      key: 'users.metadata.slots.passkey-sign-in-button.description',
+      locale: 'en',
+      template: 'Capability-gated passkey sign-in button',
+    },
+    {
+      key: 'users.metadata.slots.passkey-sign-in-button.label',
+      locale: 'en',
+      template: 'Passkey Sign In',
+    },
+    {
+      key: 'users.metadata.slots.sign-in-form.description',
+      locale: 'en',
+      template: 'Accessible password sign-in form',
+    },
+    {
+      key: 'users.metadata.slots.sign-in-form.label',
+      locale: 'en',
+      template: 'Sign In Form',
+    },
+    {
+      key: 'users.metadata.slots.sign-up-form.description',
+      locale: 'en',
+      template: 'Accessible account creation form',
+    },
+    {
+      key: 'users.metadata.slots.sign-up-form.label',
+      locale: 'en',
+      template: 'Sign Up Form',
+    },
+    {
+      key: 'users.metadata.slots.user-avatar.description',
+      locale: 'en',
+      template: 'User profile image or initials display',
+    },
+    {
+      key: 'users.metadata.slots.user-avatar.label',
+      locale: 'en',
+      template: 'User Avatar',
+    },
+    {
+      key: 'users.metadata.slots.user-card.description',
+      locale: 'en',
+      template: 'Compact user information display',
+    },
+    {
+      key: 'users.metadata.slots.user-card.label',
+      locale: 'en',
+      template: 'User Card',
+    },
+    {
+      key: 'users.metadata.slots.user-form.description',
+      locale: 'en',
+      template: 'Form for creating or editing users',
+    },
+    {
+      key: 'users.metadata.slots.user-form.label',
+      locale: 'en',
+      template: 'User Form',
+    },
+    {
+      key: 'users.metadata.slots.user-list.description',
+      locale: 'en',
+      template: 'List of users with selection support',
+    },
+    {
+      key: 'users.metadata.slots.user-list.label',
+      locale: 'en',
+      template: 'User List',
+    },
+    {
+      key: 'users.metadata.slots.user-menu.description',
+      locale: 'en',
+      template: 'User profile menu dropdown',
+    },
+    {
+      key: 'users.metadata.slots.user-menu.label',
+      locale: 'en',
+      template: 'User Menu',
+    },
+    {
+      key: 'users.playground.invite-user-modal.description',
+      locale: 'en',
+      template:
+        'Invitation flow for adding a tenant member with a role assignment.',
+    },
+    {
+      key: 'users.playground.invite-user-modal.title',
+      locale: 'en',
+      template: 'Invite User Modal',
+    },
+    {
+      key: 'users.playground.mock',
+      locale: 'en',
+      template: 'Mock',
+    },
+    {
+      key: 'users.playground.user-form.description',
+      locale: 'en',
+      template: 'Create and edit form for user records and account status.',
+    },
+    {
+      key: 'users.playground.user-form.title',
+      locale: 'en',
+      template: 'User Form',
+    },
+    {
+      key: 'users.playground.user-list.description',
+      locale: 'en',
+      template: 'Role-aware list of users with selection and profile display.',
+    },
+    {
+      key: 'users.playground.user-list.title',
+      locale: 'en',
+      template: 'User List',
+    },
+    {
+      key: 'users.playground.user-menu.description',
+      locale: 'en',
+      template:
+        'Authenticated account menu for profile, settings, and sign-out actions.',
+    },
+    {
+      key: 'users.playground.user-menu.title',
+      locale: 'en',
+      template: 'User Menu',
+    },
+    {
+      key: 'users.recipes.roles_permissions.group.label',
+      locale: 'en',
+      template: 'Account access',
+    },
+    {
+      key: 'users.recipes.roles_permissions.group.summary',
+      locale: 'en',
+      template: 'Sign in and manage account sessions.',
+    },
+    {
+      key: 'users.recipes.roles_permissions.label',
+      locale: 'en',
+      template: 'Roles and permissions',
+    },
+    {
+      key: 'users.recipes.roles_permissions.nav.0.description',
+      locale: 'en',
+      template: 'Define tenant permission bundles.',
+    },
+    {
+      key: 'users.recipes.roles_permissions.nav.0.label',
+      locale: 'en',
+      template: 'Roles',
+    },
+    {
+      key: 'users.recipes.roles_permissions.nav.0.noun',
+      locale: 'en',
+      template: 'role',
+    },
+    {
+      key: 'users.recipes.roles_permissions.nav.1.description',
+      locale: 'en',
+      template: 'Review operations available to roles.',
+    },
+    {
+      key: 'users.recipes.roles_permissions.nav.1.label',
+      locale: 'en',
+      template: 'Permissions',
+    },
+    {
+      key: 'users.recipes.roles_permissions.nav.1.noun',
+      locale: 'en',
+      template: 'permission',
+    },
+    {
+      key: 'users.recipes.roles_permissions.section.description',
+      locale: 'en',
+      template: 'Manage tenant roles, permissions, and reviewed sharing.',
+    },
+    {
+      key: 'users.recipes.roles_permissions.section.label',
+      locale: 'en',
+      template: 'Access control',
+    },
+    {
+      key: 'users.recipes.roles_permissions.summary',
+      locale: 'en',
+      template:
+        'Manage tenant roles, memberships, permissions, and controlled sharing.',
+    },
+    {
+      key: 'users.recipes.sign_in.group.label',
+      locale: 'en',
+      template: 'Account access',
+    },
+    {
+      key: 'users.recipes.sign_in.group.summary',
+      locale: 'en',
+      template: 'Sign in and manage account sessions.',
+    },
+    {
+      key: 'users.recipes.sign_in.label',
+      locale: 'en',
+      template: 'Sign in',
+    },
+    {
+      key: 'users.recipes.sign_in.nav.0.description',
+      locale: 'en',
+      template: 'Review active sessions and sign out unrecognized devices.',
+    },
+    {
+      key: 'users.recipes.sign_in.nav.0.label',
+      locale: 'en',
+      template: 'Security sessions',
+    },
+    {
+      key: 'users.recipes.sign_in.nav.0.noun',
+      locale: 'en',
+      template: 'security session',
+    },
+    {
+      key: 'users.recipes.sign_in.section.description',
+      locale: 'en',
+      template: 'Review account access and active sessions.',
+    },
+    {
+      key: 'users.recipes.sign_in.section.label',
+      locale: 'en',
+      template: 'Account security',
+    },
+    {
+      key: 'users.recipes.sign_in.summary',
+      locale: 'en',
+      template:
+        'Access an account through an application-authorized sign-in flow.',
+    },
+    {
+      key: 'users.recipes.sign_in.surfaces.0.label',
+      locale: 'en',
+      template: 'Account security',
+    },
+    {
       key: 'users.user_form.email_cannot_be_changed',
       locale: 'en',
       template: 'Email cannot be changed after creation',
@@ -320,9 +609,29 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Loading users...',
     },
     {
+      key: 'users.user_menu.label',
+      locale: 'en',
+      template: 'User menu',
+    },
+    {
+      key: 'users.user_menu.profile',
+      locale: 'en',
+      template: 'Profile',
+    },
+    {
+      key: 'users.user_menu.settings',
+      locale: 'en',
+      template: 'Settings',
+    },
+    {
       key: 'users.user_menu.sign_out',
       locale: 'en',
       template: 'Sign out',
+    },
+    {
+      key: 'users.user_menu.user',
+      locale: 'en',
+      template: 'User',
     },
   ],
 };

@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
+import { L } from '../../strings.js';
 /**
  * UserPresence - Online/offline status indicator with optional label
  */
@@ -12,18 +18,18 @@ export interface Props {
 
 const { status, showLabel = false }: Props = $props();
 
-const labelText: Record<string, string> = {
-  online: 'Online',
-  away: 'Away',
-  dnd: 'Do not disturb',
-  offline: 'Offline',
-};
+const labelText: Record<string, string> = $derived({
+  online: t(L['chat.userpresence.online']),
+  away: t(L['chat.userpresence.away']),
+  dnd: t(L['chat.userpresence.do_not_disturb']),
+  offline: t(L['chat.userpresence.offline']),
+});
 </script>
 
-<span class="smrt-user-presence__root" aria-label={labelText[status]} data-smrt-component="UserPresence">
+<span class="smrt-user-presence__root" aria-label={labelText[status] ?? t(L['chat.presence.unknown'])} data-smrt-component="UserPresence">
   <span class="smrt-user-presence__dot smrt-user-presence__{status}" data-smrt-part="indicator"></span>
   {#if showLabel}
-    <span class="smrt-user-presence__label" data-smrt-part="label">{labelText[status]}</span>
+    <span class="smrt-user-presence__label" data-smrt-part="label">{labelText[status] ?? t(L['chat.presence.unknown'])}</span>
   {/if}
 </span>
 

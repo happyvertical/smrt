@@ -7,9 +7,10 @@ import type {
   IntakeReviewHost,
   ItemReviewView,
 } from '../../review-dto.js';
-import { M } from '../i18n.js';
+import { M, messageKey } from '../i18n.js';
 import {
   entryStatus,
+  intakeLabel,
   reviewInFlight,
   type TriageStatus,
   triageSettled,
@@ -66,7 +67,10 @@ let selected = $state<string | undefined>(untrack(() => itemId)),
   rows = $state.raw<InboxEntry[]>([]),
   more = $state(false),
   done = $state(false),
-  announcement = $state(''),
+  announcement = $state<{
+    entry: Pick<InboxEntry, 'label' | 'labelFallback'>;
+    status: TriageStatus;
+  }>(),
   // A selection the reviewer asked for while the pane held unsent input, and
   // the control they were in, which "Stay" returns to.
   leaving = $state<{ id: string; from?: HTMLElement }>(),
@@ -119,7 +123,9 @@ onDestroy(() => {
 const position = $derived(
   selected ? rows.findIndex((row) => row.item.id === selected) : -1,
 );
-const label = $derived(position >= 0 ? rows[position].label : undefined);
+const label = $derived(
+  position >= 0 ? intakeLabel(rows[position], t) : undefined,
+);
 function fingerprint(entry: InboxEntry) {
   return [
     entry.item.analysisRevision,
@@ -144,13 +150,27 @@ function statusText(status: TriageStatus) {
   const reason =
     status.kind === 'needs_review' && status.missing?.length
       ? t(M['ingestion.triage.missing'], { fields: status.missing.join(', ') })
-      : 'reason' in status
-        ? status.reason
+      : 'reason' in status && status.reason
+        ? reasonText(status.reason)
         : undefined;
   return reason
     ? t(M['ingestion.statusReason'], { status: base, reason })
     : base;
 }
+function reasonText(reason: string): string {
+  const key =
+    messageKey('ingestion.failure.', reason) ??
+    messageKey('ingestion.outcome.', reason);
+  return key ? t(M[key]) : reason;
+}
+const backgroundUpdate = $derived(
+  announcement
+    ? t(M['ingestion.backgroundUpdate'], {
+        label: intakeLabel(announcement.entry, t),
+        status: statusText(announcement.status),
+      })
+    : '',
+);
 const rowStatus = (entry: InboxEntry) => statusText(statusOf(entry));
 const displayed = (id: string) => rows.some((row) => row.item.id === id);
 /**
@@ -305,7 +325,7 @@ function denied(id: string) {
     paneBusy = false;
   }
   forget(id, true);
-  announcement = '';
+  announcement = undefined;
 }
 /** Event: a current-generation follow read answered for a followed item. */
 function followed(view: ItemReviewView, read: number) {
@@ -329,11 +349,14 @@ function followed(view: ItemReviewView, read: number) {
   showView(view, read, false);
   // Announce only a background stage that was seen running and has now
   // settled, on a row still displayed, under its listed label.
-  if (announce && displayed(id))
-    announcement = t(M['ingestion.backgroundUpdate'], {
-      label: rows.find((row) => row.item.id === id)?.label ?? view.entry.label,
-      status: statusText(viewStatus(view)),
-    });
+  if (announce && displayed(id)) {
+    const { label, labelFallback } =
+      rows.find((row) => row.item.id === id) ?? view.entry;
+    announcement = {
+      entry: { label, labelFallback },
+      status: viewStatus(view),
+    };
+  }
 }
 /** Event: a follow read threw; three in a row stop following. */
 function followFailed(id: string) {
@@ -350,7 +373,7 @@ function pageLanded(page: {
   const read = page.issued ?? 0;
   if (!page.appended) {
     listedEntries = new Map();
-    announcement = '';
+    announcement = undefined;
   }
   for (const entry of page.entries)
     listedEntries.set(entry.item.id, { entry, read });
@@ -378,7 +401,7 @@ function listFailed() {
   for (const id of [...watched]) forget(id, false);
   newest = new Map();
   operationReads.clear();
-  announcement = '';
+  announcement = undefined;
 }
 function listed(
   items: InboxEntry[],
@@ -695,7 +718,7 @@ function keydown(event: KeyboardEvent) {
 <Button disabled={(position >= rows.length - 1 && !more) || !rows.length} aria-keyshortcuts="J Alt+ArrowDown" onclick={() => move(1)}>{t(M['ingestion.nextItem'])}</Button>
 </div>
 <p class="smrt-triage-view__hint" data-smrt-part="description">{t(M['ingestion.keyboardHelp'])}</p>
-<p role="status" data-testid="background-update">{announcement}</p>
+<p role="status" data-testid="background-update">{backgroundUpdate}</p>
 <!-- One persistent live region whose text changes, so the notes are announced reliably. -->
 <p role="status" class="smrt-triage-view__note" data-smrt-part="message" data-testid="pane-note">{#if held}<span data-testid="advance-held">{t(M[held === 'unsent' ? 'ingestion.finishedUnsent' : held === 'failed' ? 'ingestion.advanceFailed' : 'ingestion.advanceRetry'])}</span>{:else if done && !selected}<span data-testid="queue-done">{t(M['ingestion.queueDone'])}</span>{/if}</p>
 {#if leaving}<div class="smrt-triage-view__leave" data-smrt-part="panel" role="group" aria-labelledby="unsaved-leave-note" bind:this={stay} data-testid="unsaved-leave"><p id="unsaved-leave-note">{t(M['ingestion.unsavedLeave'])}</p><Button data-stay onclick={keepEditing}>{t(M['ingestion.stay'])}</Button><Button onclick={discardAndLeave}>{t(M['ingestion.discardLeave'])}</Button></div>{/if}

@@ -1,4 +1,11 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+// Executable examples and syntax remain unchanged in every language.
+const syntax = { exampleColor: '#c2410c' };
+
 import { Button } from '@happyvertical/smrt-ui';
 import { FieldLabel, Input } from '@happyvertical/smrt-ui/forms';
 import {
@@ -46,32 +53,47 @@ const schemes: {
   label: string;
   icon: string;
   hint: string;
-}[] = [
-  { id: 'light', label: 'Light', icon: '☀', hint: 'Bright all the time' },
-  { id: 'dark', label: 'Dark', icon: '☾', hint: 'Dim all the time' },
-  { id: 'system', label: 'Auto', icon: '◐', hint: autoSchemeHint(hosted) },
-];
+}[] = $derived([
+  {
+    id: 'light',
+    label: i18n.t(M['planner.copy.light_dbcd5e']),
+    icon: '☀',
+    hint: i18n.t(M['planner.copy.bright_all_the_time_445aba']),
+  },
+  {
+    id: 'dark',
+    label: i18n.t(M['planner.copy.dark_60acc5']),
+    icon: '☾',
+    hint: i18n.t(M['planner.copy.dim_all_the_time_f4ded3']),
+  },
+  {
+    id: 'system',
+    label: i18n.t(M['planner.copy.auto_028624']),
+    icon: '◐',
+    hint: autoSchemeHint(hosted, i18n.t),
+  },
+]);
 
 // Corner radius, density and contrast. Each control shows the effective value;
 // choosing the default (the preset's own radius, comfortable, auto) removes
 // the field so the cookbook keeps only what was changed.
-const radii: { id: BorderRadiusSetting; label: string }[] = [
-  { id: 'none', label: 'None' },
-  { id: 'sm', label: 'Small' },
-  { id: 'md', label: 'Medium' },
-  { id: 'lg', label: 'Large' },
-  { id: 'xl', label: 'Extra large' },
-  { id: 'full', label: 'Full' },
-];
-const densities: { id: DensitySetting; label: string }[] = [
-  { id: 'comfortable', label: 'Comfortable' },
-  { id: 'touch', label: 'Touch' },
-];
-const contrasts: { id: ContrastSetting; label: string }[] = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'standard', label: 'Standard' },
-  { id: 'more', label: 'More' },
-];
+const radii: { id: BorderRadiusSetting; label: string }[] = $derived([
+  { id: 'none', label: i18n.t(M['planner.copy.none_dc937b']) },
+  { id: 'sm', label: i18n.t(M['planner.copy.small_526329']) },
+  { id: 'md', label: i18n.t(M['planner.copy.medium_8e588c']) },
+  { id: 'lg', label: i18n.t(M['planner.copy.large_ab8054']) },
+  { id: 'xl', label: i18n.t(M['planner.copy.extra_large_cc1691']) },
+  { id: 'full', label: i18n.t(M['planner.copy.full_008dac']) },
+]);
+const densities: { id: DensitySetting; label: string }[] = $derived([
+  { id: 'comfortable', label: i18n.t(M['planner.copy.comfortable_459a23']) },
+  { id: 'touch', label: i18n.t(M['planner.copy.touch_69f689']) },
+]);
+const contrasts: { id: ContrastSetting; label: string }[] = $derived([
+  { id: 'auto', label: i18n.t(M['planner.copy.auto_028624']) },
+  { id: 'standard', label: i18n.t(M['planner.copy.standard_ef6691']) },
+  { id: 'more', label: i18n.t(M['planner.copy.more_d47d7c']) },
+]);
 const DEFAULTS = {
   borderRadius: 'md',
   density: 'comfortable',
@@ -121,9 +143,9 @@ const cssPending = $derived.by(() => {
 });
 </script>
 
-<section class="smrt-theme-section__root" aria-label="Theme settings" data-smrt-component="ThemeSection">
+<section class="smrt-theme-section__root" aria-label={i18n.t(M["planner.copy.theme_settings_697b00"])} data-smrt-component="ThemeSection">
   {#if provider && context}
-    <div class="smrt-theme-section__cards" role="group" aria-label="Theme look" data-smrt-part="grid">
+    <div class="smrt-theme-section__cards" role="group" aria-label={i18n.t(M["planner.copy.theme_look_5ca480"])} data-smrt-part="grid">
       {#each themePresets as preset (preset.id)}
         {@const palette = context.state.resolvedScheme === 'dark' ? preset.dark : preset.light}
         <button type="button" class="smrt-theme-section__choice smrt-theme-section__preset" data-smrt-part="option"
@@ -142,7 +164,7 @@ const cssPending = $derived.by(() => {
         </button>
       {/each}
     </div>
-    <div class="smrt-theme-section__cards smrt-theme-section__schemes" role="group" aria-label="Appearance" data-smrt-part="grid">
+    <div class="smrt-theme-section__cards smrt-theme-section__schemes" role="group" aria-label={i18n.t(M["planner.copy.appearance_3907fa"])} data-smrt-part="grid">
       {#each schemes as scheme (scheme.id)}
         <button type="button" class="smrt-theme-section__choice smrt-theme-section__scheme" data-smrt-part="option"
           class:smrt-theme-section__selected={context.state.colorScheme === scheme.id}
@@ -154,23 +176,23 @@ const cssPending = $derived.by(() => {
       {/each}
     </div>
   {/if}
-  <div class="smrt-theme-section__shape" role="group" aria-label="Shape and contrast" data-smrt-part="row">
+  <div class="smrt-theme-section__shape" role="group" aria-label={i18n.t(M["planner.copy.shape_and_contrast_7feacf"])} data-smrt-part="row">
     <div class="smrt-theme-section__field" data-smrt-part="field">
-      <FieldLabel for="theme-radius" label="Corner radius" />
+      <FieldLabel for="theme-radius" label={i18n.t(M["planner.copy.corner_radius_76a6d9"])} />
       <select id="theme-radius" value={cookbookStore.theme?.borderRadius ?? DEFAULTS.borderRadius}
         onchange={(event) => setShape('borderRadius', event.currentTarget.value as BorderRadiusSetting)}>
         {#each radii as radius (radius.id)}<option value={radius.id}>{radius.label}</option>{/each}
       </select>
     </div>
     <div class="smrt-theme-section__field" data-smrt-part="field">
-      <FieldLabel for="theme-density" label="Density" />
+      <FieldLabel for="theme-density" label={i18n.t(M["planner.copy.density_77a283"])} />
       <select id="theme-density" value={cookbookStore.theme?.density ?? DEFAULTS.density}
         onchange={(event) => setShape('density', event.currentTarget.value as DensitySetting)}>
         {#each densities as density (density.id)}<option value={density.id}>{density.label}</option>{/each}
       </select>
     </div>
     <div class="smrt-theme-section__field" data-smrt-part="field">
-      <FieldLabel for="theme-contrast" label="Contrast" />
+      <FieldLabel for="theme-contrast" label={i18n.t(M["planner.copy.contrast_08795b"])} />
       <select id="theme-contrast" value={cookbookStore.theme?.contrast ?? DEFAULTS.contrast}
         onchange={(event) => setShape('contrast', event.currentTarget.value as ContrastSetting)}>
         {#each contrasts as contrast (contrast.id)}<option value={contrast.id}>{contrast.label}</option>{/each}
@@ -179,14 +201,14 @@ const cssPending = $derived.by(() => {
   </div>
   <div class="smrt-theme-section__brand" data-smrt-part="row">
     <div class="smrt-theme-section__field" data-smrt-part="field">
-      <FieldLabel for="theme-brand-colour" label="Brand colour" />
+      <FieldLabel for="theme-brand-colour" label={i18n.t(M["planner.copy.brand_colour_e67ab0"])} />
       <div class="smrt-theme-section__pick" data-smrt-part="row">
         <span class="smrt-theme-section__wheel" style:--smrt-planner-picked-color={custom?.primary ?? '#e68a00'} data-smrt-part="value">
-          <input id="theme-brand-colour" type="color" aria-label="Choose brand colour"
+          <input id="theme-brand-colour" type="color" aria-label={i18n.t(M["planner.copy.choose_brand_colour_0f483a"])}
             value={custom?.primary ?? '#e68a00'}
             oninput={(event) => setBrand(event.currentTarget.value)} />
         </span>
-        <Input type="text" aria-label="Brand colour hex" placeholder="#c2410c"
+        <Input type="text" aria-label={i18n.t(M["planner.copy.brand_colour_hex_bc6362"])} placeholder={syntax.exampleColor}
           autocomplete="off" spellcheck="false" value={hex} aria-invalid={invalid}
           oninput={(event) => {
             hex = event.currentTarget.value;
@@ -195,18 +217,18 @@ const cssPending = $derived.by(() => {
       </div>
     </div>
     <div class="smrt-theme-section__field smrt-theme-section__font-field" data-smrt-part="field">
-      <FieldLabel for="theme-brand-font" label="Font" />
+      <FieldLabel for="theme-brand-font" label={i18n.t(M["planner.copy.font_64d0b3"])} />
       <select id="theme-brand-font" value={cookbookStore.theme?.fontFamily ?? custom?.fontFamily ?? ''} onchange={(event) => setFont(event.currentTarget.value)}>
-        <option value="">Theme default</option>
+        <option value="">{i18n.t(M["planner.copy.theme_default_689a15"])}</option>
         {#each Object.keys(THEME_FONTS) as font (font)}<option value={font}>{font}</option>{/each}
       </select>
     </div>
-    {#if custom}<Button variant="secondary" onclick={resetToPreset}>Reset brand colour</Button>{/if}
+    {#if custom}<Button variant="secondary" onclick={resetToPreset}>{i18n.t(M["planner.copy.reset_brand_colour_ad4a0f"])}</Button>{/if}
   </div>
-  {#if invalid}<p class="smrt-theme-section__error" role="alert" data-smrt-part="error">Use a hex colour like #c2410c.</p>{/if}
+  {#if invalid}<p class="smrt-theme-section__error" role="alert" data-smrt-part="error">{i18n.t(M["planner.copy.use_a_hex_colour_like_c2410c_d46945"])}</p>{/if}
   <a class="smrt-theme-section__advanced" href={advancedStylesHref} data-smrt-part="item">
     <span class="smrt-theme-section__advanced-icon" aria-hidden="true" data-smrt-part="icon">{'{}'}</span>
-    <span><strong>Advanced Styles</strong><small>{cssPending ? 'This cookbook has custom CSS waiting for your approval' : 'Edit custom CSS for your app'}</small></span>
+    <span><strong>{i18n.t(M["planner.copy.advanced_styles_9b53f0"])}</strong><small>{cssPending ? i18n.t(M["planner.copy.this_cookbook_has_custom_css_waiting_for_your_approval_723ba0"]) : i18n.t(M["planner.copy.edit_custom_css_for_your_app_5cf181"])}</small></span>
     <span class="smrt-theme-section__arrow" aria-hidden="true" data-smrt-part="icon">→</span>
   </a>
 </section>
@@ -215,6 +237,7 @@ const cssPending = $derived.by(() => {
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
   .smrt-theme-section__root {
+    min-inline-size: 0;
     display: grid;
     gap: 1.25rem;
     max-inline-size: 72rem;
@@ -225,6 +248,9 @@ const cssPending = $derived.by(() => {
     gap: .75rem;
   }
   .smrt-theme-section__choice {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
     display: grid;
     align-content: start;
     gap: .8rem;
@@ -298,8 +324,15 @@ const cssPending = $derived.by(() => {
     min-inline-size: min(10rem, 100%);
   }
   .smrt-theme-section__field {
+    min-inline-size: 0;
+    max-inline-size: 100%;
     display: grid;
     gap: .4rem;
+  }
+  .smrt-theme-section__field select {
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: 100%;
   }
   .smrt-theme-section__pick {
     display: flex;

@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import { Button } from '@happyvertical/smrt-ui';
 import type { ChangeCardView } from '#lib/ui/types.js';
 
@@ -44,23 +50,23 @@ async function send(event: SubmitEvent) {
 </script>
 
 {#if card.comments.length || card.revising}
-  <div class="smrt-change-extras__thread" data-testid="comment-thread" aria-label="Comments on this change">
+  <div class="smrt-change-extras__thread" data-testid="comment-thread" aria-label={shellT(ShellM["app_shell.change_card_extras.comments_on_this_change"])}>
     {#each card.comments as c, i (i)}
-      <p class="smrt-change-extras__msg" data-role={c.role}><span class="smrt-change-extras__who">{c.role === 'owner' ? 'You' : 'Assistant'}</span> {c.text}</p>
+      <p class="smrt-change-extras__msg" data-role={c.role}><span class="smrt-change-extras__who">{c.role === 'owner' ? shellT(ShellM["app_shell.change_card_extras.you"]) : shellT(ShellM["app_shell.change_card_extras.assistant"])}</span> {c.text}</p>
     {/each}
     {#if card.revising}
-      <p class="smrt-change-extras__msg smrt-change-extras__wait" role="status" data-testid="revising">Changing this…</p>
+      <p class="smrt-change-extras__msg smrt-change-extras__wait" role="status" data-testid="revising">{shellT(ShellM["app_shell.change_card_extras.changing_this"])}</p>
     {/if}
   </div>
 {/if}
 
 {#if composing && !card.revising}
   <form class="smrt-change-extras__form" onsubmit={send}>
-    <label class="smrt-change-extras__label" for="{uid}-comment">Tell the assistant what to change</label>
+    <label class="smrt-change-extras__label" for="{uid}-comment">{shellT(ShellM["app_shell.change_card_extras.tell_the_assistant_what_to_change"])}</label>
     <textarea id="{uid}-comment" class="smrt-change-extras__text" rows="2" maxlength="2000" bind:value={text} disabled={sending || busy}></textarea>
     <div class="smrt-change-extras__row">
-      <Button variant="ghost" size="sm" type="button" disabled={sending} onclick={oncancel}>Cancel</Button>
-      <Button size="sm" type="submit" disabled={sending || busy || !text.trim()}>Send</Button>
+      <Button variant="ghost" size="sm" type="button" disabled={sending} onclick={oncancel}>{shellT(ShellM["app_shell.change_card_extras.cancel"])}</Button>
+      <Button size="sm" type="submit" disabled={sending || busy || !text.trim()}>{shellT(ShellM["app_shell.change_card_extras.send"])}</Button>
     </div>
   </form>
 {/if}
@@ -73,12 +79,12 @@ async function send(event: SubmitEvent) {
         {#each q.choices as c, i (i)}
           <span class="smrt-change-extras__choice">
             <Button size="sm" variant="secondary" disabled={busy} onclick={() => onanswer(q.id, i)}>{c.label}</Button>
-            {#if c.adds && c.summary}<span class="smrt-change-extras__adds" data-testid="choice-adds">Adds: {c.summary}</span>{/if}
+            {#if c.adds && c.summary}<span class="smrt-change-extras__adds" data-testid="choice-adds">{shellT(ShellM["app_shell.change_card_extras.adds"])} {c.summary}</span>{/if}
           </span>
         {/each}
       </div>
     {:else}
-      <p class="smrt-change-extras__done">You chose: {q.choices[q.answered ?? -1]?.label ?? 'an option'}</p>
+      <p class="smrt-change-extras__done">{shellT(ShellM["app_shell.change_card_extras.you_chose"])} {q.choices[q.answered ?? -1]?.label ?? shellT(ShellM["app_shell.change_card_extras.an_option"])}</p>
     {/if}
   </div>
 {/each}

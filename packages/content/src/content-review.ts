@@ -35,36 +35,62 @@ export class ContentReview extends SmrtObject {
     requiredFor: 'identity',
     onDelete: 'CASCADE',
   })
-  @field({ description: 'The piece that was reviewed.' })
+  @field({
+    description: 'The piece that was reviewed.',
+    descriptionKey: 'content.schema.ContentReview.contentId.description',
+    labelKey: 'content.schema.ContentReview.contentId.label',
+  })
   contentId = '';
 
+  @field({ labelKey: 'content.schema.ContentReview.contentVersionId.label' })
   @foreignKey('ContentVersion', { onDelete: 'CASCADE' })
   contentVersionId = '';
   @field({
     description: 'What the review checked: facts, safety or a custom policy.',
+    descriptionKey: 'content.schema.ContentReview.kind.description',
+    labelKey: 'content.schema.ContentReview.kind.label',
   })
   kind: ContentReviewKind = 'custom';
 
-  @field({ description: 'The policy the piece was checked against.' })
+  @field({
+    description: 'The policy the piece was checked against.',
+    descriptionKey: 'content.schema.ContentReview.policyKey.description',
+    labelKey: 'content.schema.ContentReview.policyKey.label',
+  })
   policyKey = '';
 
   @field({
     description: 'The outcome: pending, passed, flagged, failed or waived.',
+    descriptionKey: 'content.schema.ContentReview.status.description',
+    labelKey: 'content.schema.ContentReview.status.label',
   })
   status: ContentReviewStatus = 'pending';
 
-  @field({ description: 'A short account of what the review found.' })
+  @field({
+    description: 'A short account of what the review found.',
+    descriptionKey: 'content.schema.ContentReview.summary.description',
+    labelKey: 'content.schema.ContentReview.summary.label',
+  })
   summary = '';
+  @field({ labelKey: 'content.schema.ContentReview.findings.label' })
   findings = '[]';
 
-  @field({ description: 'Who or what carried out the review.' })
+  @field({
+    description: 'Who or what carried out the review.',
+    descriptionKey: 'content.schema.ContentReview.reviewer.description',
+    labelKey: 'content.schema.ContentReview.reviewer.label',
+  })
   reviewer = 'system';
+  @field({ labelKey: 'content.schema.ContentReview.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  @field({ description: 'When the review was done.' })
+  @field({
+    description: 'When the review was done.',
+    descriptionKey: 'content.schema.ContentReview.createdAt.description',
+  })
   createdAt = new Date();
   updatedAt = new Date();
 

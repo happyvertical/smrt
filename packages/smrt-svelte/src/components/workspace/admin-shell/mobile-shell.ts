@@ -245,7 +245,13 @@ export function shellPageTrailFor<
  */
 export type PhoneTopBarModel =
   | { kind: 'home'; title: string }
-  | { kind: 'detail'; title: string; backHref: string; backLabel: string };
+  | {
+      kind: 'detail';
+      title: string;
+      backHref: string;
+      backLabel: string;
+      backLabelKey?: string;
+    };
 
 /** Input for {@link phoneTopBarFor}. */
 export interface PhoneTopBarInput<
@@ -282,7 +288,15 @@ export function phoneTopBarFor<T extends ShellNavPathItem & { label: string }>(
   const backHref = input.backHref ?? parent.href;
   const backLabel = input.backHref ? (input.backLabel ?? 'Back') : parent.label;
   const title = input.pageTitle?.trim() || trail.current?.label || parent.label;
-  return { kind: 'detail', title, backHref, backLabel };
+  return {
+    kind: 'detail',
+    title,
+    backHref,
+    backLabel,
+    ...(input.backHref && input.backLabel === undefined
+      ? { backLabelKey: 'ui.phone_top_bar.default_back' }
+      : {}),
+  };
 }
 
 // ---- Phone bottom bar -----------------------------------------------------

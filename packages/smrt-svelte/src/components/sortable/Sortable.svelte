@@ -25,7 +25,8 @@ let {
   oncontainermove,
 }: SortableProps<Item, Container> = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const itemLiveId = `${instanceId}-item-live`;
 const containerLiveId = `${instanceId}-container-live`;
@@ -161,7 +162,7 @@ function containerRank(id: string): number {
   <div
     class="smrt-sortable__items"
     role="list"
-    aria-label={t(M['ui.sortable.group'], { label: container.label, count })}
+    aria-label={t(M[new Intl.PluralRules(i18n.locale).select(count) === 'one' ? 'ui.sortable.group_one' : 'ui.sortable.group_other'], { label: container.label, count: new Intl.NumberFormat(i18n.locale).format(count) })}
     data-smrt-part="list"
   >
     {#each list as entry, index (entry.id)}

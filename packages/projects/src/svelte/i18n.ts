@@ -45,7 +45,7 @@ export const M = defineMessages({
   'projects.interview.remaining_title': 'Almost there',
   'projects.interview.remaining_description':
     '{count} skipped and still waiting for an answer.',
-  'projects.interview.review_skipped': 'Answer skipped questions',
+  'projects.interview.review_skipped': 'Review skipped items',
 
   'projects.development_request.type': 'Request type',
   'projects.development_request.feature': 'Feature',
@@ -61,6 +61,9 @@ export const M = defineMessages({
   'projects.development_board.empty': 'No visible development work',
   'projects.project_board.aria': 'Project board',
   'projects.project_board.unassigned': 'Unassigned',
+  'projects.project_board.item_issue': 'Issue',
+  'projects.project_board.item_draft_issue': 'Draft issue',
+  'projects.project_board.item_pull_request': 'Pull request',
   'projects.development_request.detail_aria': 'Development request details',
   'projects.development_request.status': 'Status',
   'projects.development_request.visibility': 'Visibility',
@@ -70,6 +73,7 @@ export const M = defineMessages({
   'projects.preview.open': 'Open preview',
   'projects.preview.reject': 'Reject',
   'projects.preview.approve': 'Approve preview',
+  'projects.preview.status_stale': 'Stale',
   'projects.assistance.title': 'Help & requests',
   'projects.assistance.description':
     'Ask for support, report a defect, or propose a change in one place.',

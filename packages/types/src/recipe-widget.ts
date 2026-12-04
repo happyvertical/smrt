@@ -27,6 +27,7 @@ export interface RecipeWidgetOptionChoice {
   value: string;
   /** Label text or an i18n key. */
   label: string;
+  labelKey?: string;
 }
 
 /** One option of a widget: plain JSON, mirrors smrt-svelte's `WidgetOptionField`. */
@@ -36,8 +37,10 @@ export interface RecipeWidgetOption {
   type: RecipeWidgetOptionType;
   /** Label text or an i18n key. */
   label: string;
+  labelKey?: string;
   /** Help text or an i18n key. */
   help?: string;
+  helpKey?: string;
   required?: boolean;
   /** A JSON primitive that passes the field's own type. */
   default?: string | number | boolean;
@@ -74,8 +77,10 @@ export interface RecipeWidgetSurface {
   export: RecipeExportRef;
   /** Title text or an i18n key. */
   label: string;
+  labelKey?: string;
   /** Short description or an i18n key, shown in the add list. */
   description?: string;
+  descriptionKey?: string;
   /** A shell icon name drawn in the add list. */
   icon?: string;
   /** Option-schema version, a positive integer; omitted means 1. */

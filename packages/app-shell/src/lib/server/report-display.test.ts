@@ -3,7 +3,7 @@ import {
   RuntimeReportError,
 } from '@happyvertical/smrt-reports';
 import { expect, it } from 'vitest';
-import { reportFailure, reportFailureForOwner } from './report-display.ts';
+import { reportFailure } from './report-display.ts';
 
 it('uses the typed report code, never message text, to classify invalid results', () => {
   const changed =
@@ -78,10 +78,9 @@ it('returns the parser path and reason for an invalid sort, with a plain-languag
 
 it('gives the owner a fixed plain sentence for each invalid part of a report (#5172)', () => {
   const owner = (path: string) =>
-    reportFailureForOwner(
-      reportFailure(new RuntimeReportError('invalid_spec', path, 'must be x'))
-        .message,
-    );
+    reportFailure(
+      new RuntimeReportError('invalid_spec', path, 'must be x'),
+    ).ownerSummary();
   expect(owner('spec.filters[0].op')).toBe(
     'A filter in that report used a comparison the app cannot do, so nothing was run.',
   );
@@ -96,8 +95,4 @@ it('gives the owner a fixed plain sentence for each invalid part of a report (#5
   );
   for (const path of ['spec.filters[0].op', 'spec.sort[0].by'])
     expect(owner(path)).not.toMatch(/[[\]{}]|spec\./);
-  // Messages that are already plain pass through unchanged.
-  expect(reportFailureForOwner('This report took too long.')).toBe(
-    'This report took too long.',
-  );
 });

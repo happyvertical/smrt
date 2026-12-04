@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import {
@@ -9,9 +10,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { moduleImports } from '../../../scripts/verify-packed-planner.mjs';
 import { chromeExecutable } from './chrome.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,7 +37,104 @@ if (!existsSync(tarball)) {
   process.exit(2);
 }
 
+const appContents = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
+  .trim()
+  .split('\n')
+  .filter((entry) => entry.startsWith('package/app/_app/immutable/'))
+  .map((entry) => entry.slice('package/app/'.length));
+const sharedRuntimes = appContents.filter((entry) =>
+  /^_app\/immutable\/vendor\/web-llm-[a-f0-9]{64}\.js$/.test(entry),
+);
+const [runtimePath] = sharedRuntimes;
+if (sharedRuntimes.length !== 1) {
+  throw new Error(`expected one shared hosted WebLLM runtime, found ${sharedRuntimes.length}`);
+}
+const [workerPath] = appContents.filter((entry) =>
+  /^_app\/immutable\/workers\/llm\.worker-[\w-]+\.js$/.test(entry),
+);
+if (!workerPath) throw new Error('the packed hosted WebLLM worker is missing');
+const workerImport = posix.relative(posix.dirname(workerPath), runtimePath);
+const worker = execFileSync('tar', ['-xzOf', tarball, `package/app/${workerPath}`], {
+  encoding: 'utf8',
+});
+if (!moduleImports(worker).includes(workerImport)) {
+  throw new Error('the module worker does not import the shared WebLLM runtime');
+}
+const licensePaths = appContents.filter((entry) =>
+  /^_app\/immutable\/vendor\/web-llm-LICENSE-[a-f0-9]{64}\.txt$/.test(entry),
+);
+const [licensePath] = licensePaths;
+if (licensePaths.length !== 1) {
+  throw new Error('expected one content-addressed packaged WebLLM license');
+}
+
 const consumer = mkdtempSync(resolve(tmpdir(), 'smrt-planner-consumer-'));
+
+function checkHostedRuntime(site) {
+  const source = readFileSync(resolve(site, runtimePath));
+  const hash = createHash('sha256').update(source).digest('hex');
+  if (basename(runtimePath) !== `web-llm-${hash}.js`) {
+    throw new Error('the packaged WebLLM filename does not match its content');
+  }
+  const license = readFileSync(resolve(site, licensePath));
+  const licenseHash = createHash('sha256').update(license).digest('hex');
+  if (
+    basename(licensePath) !== `web-llm-LICENSE-${licenseHash}.txt` ||
+    !license.toString('utf8').includes('Apache License')
+  ) {
+    throw new Error('the packaged WebLLM license does not match its content');
+  }
+  const clientReferencesRuntime = appContents.some((entry) => {
+    if (posix.dirname(entry) !== '_app/immutable/chunks' || !entry.endsWith('.js')) {
+      return false;
+    }
+    const reference = posix.relative(posix.dirname(entry), runtimePath);
+    return readFileSync(resolve(site, entry), 'utf8').includes(reference);
+  });
+  if (!clientReferencesRuntime) {
+    throw new Error('the Planner page does not import the shared WebLLM runtime');
+  }
+}
+
+async function probeHostedRuntime(page, origin, prefix) {
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  await page.goto(`${origin}${prefix}/web-llm-probe.html`);
+  await page.evaluate(
+    async ({ vendor, worker }) => {
+      const module = await import(vendor);
+      for (const name of [
+        'CreateMLCEngine',
+        'CreateWebWorkerMLCEngine',
+        'WebWorkerMLCEngineHandler',
+      ]) {
+        if (typeof module[name] !== 'function') {
+          throw new Error(`shared WebLLM export is missing: ${name}`);
+        }
+      }
+      const endpoint = new Worker(worker, { type: 'module' });
+      try {
+        const client = new module.WebWorkerMLCEngine(endpoint);
+        await Promise.race([
+          client.unload(),
+          new Promise((_, reject) => {
+            setTimeout(() => reject(new Error('WebLLM worker did not reply')), 10_000);
+          }),
+        ]);
+      } finally {
+        endpoint.terminate();
+      }
+    },
+    {
+      vendor: `${prefix}/${runtimePath}`,
+      worker: `${prefix}/${workerPath}`,
+    },
+  );
+}
+
 
 
 const contentType = (file) =>
@@ -51,7 +150,10 @@ const contentType = (file) =>
             ? 'application/wasm'
             : 'application/octet-stream';
 
-async function browserContract(site) {
+const runtimeCsp =
+  "default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'";
+
+async function browserContract(rootSite, site) {
   const executablePath = chromeExecutable('test:package');
   const providerRequests = [];
   const server = createServer(async (request, response) => {
@@ -67,15 +169,24 @@ async function browserContract(site) {
       response.end(JSON.stringify({ error: 'credential rejected' }));
       return;
     }
-    if (!url.pathname.startsWith('/plan')) {
+    const prefix = url.pathname.startsWith('/plan/') ? '/plan' : '';
+    const path = url.pathname.slice(prefix.length);
+    if (path === '/web-llm-probe.html') {
+      response.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': runtimeCsp,
+      });
+      response.end('<!doctype html><title>Packaged WebLLM</title>');
+      return;
+    }
+    if (!prefix && !path.startsWith('/_app/')) {
       response.writeHead(404).end();
       return;
     }
-    const relativePath = url.pathname
-      .slice('/plan'.length)
-      .replace(/^\/+/, '');
+    const directory = prefix ? site : rootSite;
+    const relativePath = path.replace(/^\/+/, '');
     let file = resolve(
-      site,
+      directory,
       !relativePath
         ? 'index.html'
         : relativePath.endsWith('/')
@@ -83,13 +194,16 @@ async function browserContract(site) {
           : relativePath,
     );
     if (!existsSync(file) && !basename(relativePath).includes('.')) {
-      file = resolve(site, '404.html');
+      file = resolve(directory, '404.html');
     }
     if (!existsSync(file)) {
       response.writeHead(404).end();
       return;
     }
-    response.writeHead(200, { 'content-type': contentType(file) });
+    response.writeHead(200, {
+      'content-type': contentType(file),
+      ...(relativePath === workerPath && { 'content-security-policy': runtimeCsp }),
+    });
     response.end(readFileSync(file));
   });
   await new Promise((accept) => server.listen(Number(process.env.PLANNER_TEST_PORT ?? 0), '127.0.0.1', accept));
@@ -144,6 +258,14 @@ async function browserContract(site) {
     if ((await mode.inputValue()) !== 'browser') throw new Error('WebLLM selection failed');
     if (requests.some((url) => /huggingface|mlc\.ai|wasm\/model/i.test(url))) {
       throw new Error('selecting WebLLM started a model download');
+    }
+    if (
+      requests.some((url) => {
+        const { pathname } = new URL(url);
+        return pathname.endsWith(runtimePath) || pathname.endsWith(workerPath);
+      })
+    ) {
+      throw new Error('selecting WebLLM fetched the vendor or worker before consent');
     }
     await mode.selectOption('byo');
     await page.getByLabel('Model provider').selectOption('custom');
@@ -254,6 +376,9 @@ async function browserContract(site) {
     if (liveBinding !== null || (await page.getByText('Kitchen live preview').count())) {
       throw new Error('production app accepted a development Kitchen preview link');
     }
+    await probeHostedRuntime(await browser.newPage(), origin, '');
+    await probeHostedRuntime(await browser.newPage(), origin, '/plan');
+    console.log('Hosted WebLLM page and worker share one same-origin runtime at root and /plan');
   } finally {
     await browser.close();
     await new Promise((accept, reject) =>
@@ -359,7 +484,11 @@ try {
     env,
     stdio: 'inherit',
   });
-  await browserContract(resolve(consumer, 'site'));
+  const rootSite = resolve(consumer, 'node_modules/@happyvertical/smrt-planner/app');
+  const site = resolve(consumer, 'site');
+  checkHostedRuntime(rootSite);
+  checkHostedRuntime(site);
+  await browserContract(rootSite, site);
 } finally {
   rmSync(consumer, { recursive: true, force: true });
 }

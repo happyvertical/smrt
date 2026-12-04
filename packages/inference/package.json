@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-inference",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "description": "Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for SMRT inference tiers",
   "type": "module",
   "main": "./dist/index.js",
@@ -50,6 +50,11 @@
     "./i18n/catalog": {
       "types": "./dist/i18n/catalog.d.ts",
       "import": "./dist/i18n/catalog.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "scripts": {

@@ -7,14 +7,18 @@ import { ProfileType } from './models/ProfileType.js';
 export class ProfileIdentityRecipe extends SmrtRecipe {
   static id = 'profiles.identity';
   static label = 'People and organizations';
+  static labelKey = 'profiles.recipes.identity.label';
   static summary =
     'Name and classify the people and organizations you work with.';
+  static summaryKey = 'profiles.recipes.identity.summary';
   static help = './help/identity.md';
   static section = {
     id: 'people',
     label: 'People',
+    labelKey: 'profiles.recipes.identity.section.label',
     icon: 'users',
     description: 'The people and organizations your business works with.',
+    descriptionKey: 'profiles.recipes.identity.section.description',
   };
   static models = [Profile, ProfileType];
   static nav = [];
@@ -24,18 +28,24 @@ export class ProfileIdentityRecipe extends SmrtRecipe {
 export class AuditLogRecipe extends SmrtRecipe {
   static id = 'profiles.audit-log';
   static label = 'Activity log';
+  static labelKey = 'profiles.recipes.audit_log.label';
   static summary = 'Review who changed a record and when.';
+  static summaryKey = 'profiles.recipes.audit_log.summary';
   static synonyms = ['audit trail', 'record history', 'activity'];
   static group = {
     id: 'activity',
     label: 'Activity',
+    labelKey: 'profiles.recipes.audit_log.group.label',
     summary: 'Review authorized record history independently of messaging.',
+    summaryKey: 'profiles.recipes.audit_log.group.summary',
   };
   static section = {
     id: 'activity',
     label: 'Activity',
+    labelKey: 'profiles.recipes.audit_log.section.label',
     icon: 'book',
     description: 'See who changed records and why.',
+    descriptionKey: 'profiles.recipes.audit_log.section.description',
   };
   static models = [AuditLog];
   static runtime = 'both' as const;
@@ -45,6 +55,7 @@ export class AuditLogRecipe extends SmrtRecipe {
       path: '/activity',
       export: '@happyvertical/smrt-svelte#ActivityList',
       label: 'Activity log',
+      labelKey: 'profiles.recipes.audit_log.surfaces.0.label',
     },
   ] as const;
   static providers = [

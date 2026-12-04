@@ -23,18 +23,16 @@ export default {
   // the scaffolder injects the entries below at generation time, so this file is
   // the single source of truth for dependency versions.
   dependencies: {
-    '@happyvertical/smrt-core': '^0.74.7',
-    '@happyvertical/smrt-config': '^0.74.7',
-    '@happyvertical/smrt-ui': '^0.74.7',
-    '@happyvertical/smrt-content': '^0.74.7',
-    '@happyvertical/smrt-events': '^0.74.7',
-    '@happyvertical/smrt-places': '^0.74.7',
-    '@happyvertical/smrt-profiles': '^0.74.7',
-    '@happyvertical/caelus': '^0.1.385',
+    '@happyvertical/smrt-core': '^0.75.1',
+    '@happyvertical/smrt-config': '^0.75.1',
+    '@happyvertical/smrt-ui': '^0.75.1',
+    '@happyvertical/smrt-content': '^0.75.1',
+    '@happyvertical/smrt-events': '^0.75.1',
+    '@happyvertical/smrt-places': '^0.75.1',
+    '@happyvertical/smrt-profiles': '^0.75.1',
   },
 
   devDependencies: {
-    '@happyvertical/praeco': '^0.2.398',
     '@sveltejs/adapter-static': '^4.0.1',
     '@sveltejs/kit': '^3.4.1',
     '@sveltejs/vite-plugin-svelte': '^7.3.0',

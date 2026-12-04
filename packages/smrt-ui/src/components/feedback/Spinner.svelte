@@ -1,4 +1,8 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
 export interface Props {
   /** Accessibility label for screen readers. */
   label?: string;
@@ -7,7 +11,13 @@ export interface Props {
   /** CSS class to apply to the spinner container. */
   class?: string;
 }
-let { label = 'Loading', size = 'md', class: className = '' }: Props = $props();
+let {
+  label: providedLabel,
+  size = 'md',
+  class: className = '',
+}: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.spinner.label'));
 </script>
 <span class="smrt-spinner__root smrt-spinner__{size} {className}" role="status" data-smrt-component="Spinner"><span class="smrt-spinner__ring" data-smrt-part="indicator" aria-hidden="true"></span><span class="smrt-spinner__visually-hidden" data-smrt-part="label">{label}</span></span>
 <style>

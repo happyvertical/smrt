@@ -1,4 +1,15 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../i18n/messages.js';
+import {
+  type SupportAlertKey,
+  supportCategoryKey,
+  supportErrorKey,
+} from './localization.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type {
   SupportCategory,
   SupportSubmitResponse,
@@ -6,7 +17,6 @@ import type {
 import { untrack } from 'svelte';
 import {
   createSupportApi,
-  SUPPORT_CATEGORY_LABELS,
   SUPPORT_CATEGORY_VALUES,
   type SupportApi,
   type SupportMedia,
@@ -40,7 +50,7 @@ let {
   fetch: fetchImpl,
   categories = SUPPORT_CATEGORY_VALUES,
   defaultCategory = 'bug',
-  heading = 'Report a problem',
+  heading,
   clientInfo,
   diagnosticsExtra,
   onsubmitted,
@@ -56,7 +66,7 @@ let includeDiagnostics = $state(true);
 let screenshot = $state<File | null>(null);
 let diagnostics = $state<Record<string, unknown>>({});
 let sending = $state(false);
-let error = $state('');
+let alertKey = $state<SupportAlertKey | null>(null);
 let sent = $state<SupportSubmitResponse | null>(null);
 
 function refreshDiagnostics() {
@@ -70,15 +80,19 @@ $effect(() => {
 function pickScreenshot(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const file = input.files?.[0] ?? null;
-  error = '';
+  alertKey = null;
   if (file && !ACCEPTED_IMAGES.includes(file.type)) {
-    error = 'The screenshot must be a PNG, JPEG or WebP image.';
+    alertKey =
+      ShellM[
+        'product_kit.report_problem.the_screenshot_must_be_a_png_jpeg_or_webp_image'
+      ];
     input.value = '';
     screenshot = null;
     return;
   }
   if (file && file.size > MAX_SCREENSHOT_BYTES) {
-    error = 'The screenshot is larger than 8 MiB.';
+    alertKey =
+      ShellM['product_kit.report_problem.the_screenshot_is_larger_than_8_mib'];
     input.value = '';
     screenshot = null;
     return;
@@ -91,11 +105,11 @@ async function submit(event: SubmitEvent) {
   if (sending) return;
   const text = description.trim();
   if (!text) {
-    error = 'Tell us what happened.';
+    alertKey = ShellM['product_kit.report_problem.tell_us_what_happened'];
     return;
   }
   sending = true;
-  error = '';
+  alertKey = null;
   try {
     let media: SupportMedia | undefined;
     if (screenshot) {
@@ -115,10 +129,10 @@ async function submit(event: SubmitEvent) {
     sent = result;
     onsubmitted?.(result);
   } catch (caught) {
-    error =
-      caught instanceof Error && caught.message
-        ? caught.message
-        : 'Could not send your report. Try again.';
+    alertKey = supportErrorKey(
+      caught,
+      ShellM['product_kit.report_problem.could_not_send_your_report_try_again'],
+    );
   } finally {
     sending = false;
   }
@@ -130,32 +144,34 @@ function startOver() {
   screenshot = null;
   category = defaultCategory;
 }
+const translatedheading = $derived(
+  heading ?? shellT(ShellM['product_kit.report_problem.report_a_problem']),
+);
 </script>
 
 <section
-  aria-label={heading}
+  aria-label={translatedheading}
   class="smrt-support-report__root"
   data-smrt-component="ReportProblem"
 >
-  <h2>{heading}</h2>
+  <h2>{translatedheading}</h2>
   {#if sent}
     <p role="status" data-smrt-part="confirmation">
-      Thanks. Your report is {sent.caseNumber}. You can follow it under My
-      requests.
+      {shellT(ShellM['product_kit.report.confirmation'], {caseNumber: sent.caseNumber})}
     </p>
-    <button type="button" onclick={startOver}>Report another problem</button>
+    <button type="button" onclick={startOver}>{shellT(ShellM["product_kit.report_problem.report_another_problem"])}</button>
   {:else}
     <form onsubmit={submit}>
       <label>
-        What is this about?
+        {shellT(ShellM["product_kit.report_problem.what_is_this_about"])}
         <select bind:value={category}>
           {#each categories as value (value)}
-            <option {value}>{SUPPORT_CATEGORY_LABELS[value]}</option>
+            <option {value}>{shellT(supportCategoryKey(value))}</option>
           {/each}
         </select>
       </label>
       <label>
-        What happened?
+        {shellT(ShellM["product_kit.report_problem.what_happened"])}
         <textarea
           bind:value={description}
           rows="5"
@@ -164,20 +180,20 @@ function startOver() {
         ></textarea>
       </label>
       <label>
-        Screenshot (optional)
-        <input
-          type="file"
-          accept={ACCEPTED_IMAGES.join(',')}
-          onchange={pickScreenshot}
-        />
+        {shellT(ShellM["product_kit.report_problem.screenshot_optional"])}
+        <span class="smrt-support-report__file">
+          <span>{shellT(ShellM['product_kit.screenshot.choose'])}</span>
+          <span>{screenshot?.name ?? shellT(ShellM['product_kit.screenshot.none'])}</span>
+          <input type="file" aria-label={shellT(ShellM['product_kit.report_problem.screenshot_optional'])} accept={ACCEPTED_IMAGES.join(',')} onchange={pickScreenshot} />
+        </span>
       </label>
       <label class="smrt-support-report__check">
         <input type="checkbox" bind:checked={includeDiagnostics} />
-        Include diagnostics
+        {shellT(ShellM["product_kit.report_problem.include_diagnostics"])}
       </label>
       {#if includeDiagnostics}
         <details>
-          <summary>What would be sent</summary>
+          <summary>{shellT(ShellM["product_kit.report_problem.what_would_be_sent"])}</summary>
           <pre data-smrt-part="diagnostics">{JSON.stringify(
               diagnostics,
               null,
@@ -185,9 +201,9 @@ function startOver() {
             )}</pre>
         </details>
       {/if}
-      {#if error}<p role="alert">{error}</p>{/if}
+      {#if alertKey}<p role="alert">{shellT(alertKey)}</p>{/if}
       <button type="submit" disabled={sending}>
-        {sending ? 'Sending...' : 'Send report'}
+        {sending ? shellT(ShellM["product_kit.report_problem.sending"]) : shellT(ShellM["product_kit.report_problem.send_report"])}
       </button>
     </form>
   {/if}
@@ -196,6 +212,10 @@ function startOver() {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+ .smrt-support-report__file { position:relative; display:flex; flex-wrap:wrap; gap:.5rem; padding:.5rem; }
+ .smrt-support-report__file span { overflow-wrap:anywhere; min-inline-size:0; }
+ .smrt-support-report__file input { position:absolute; inset:0; opacity:0; inline-size:100%; block-size:100%; cursor:pointer; }
+
   .smrt-support-report__root {
     display: grid;
     gap: 0.75rem;
@@ -220,6 +240,11 @@ function startOver() {
   }
 }
 @layer smrt.theme {
+  .smrt-support-report__file { border: var(--smrt-hairline); }
+  .smrt-support-report__file:focus-within {
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
+  }
   pre {
     font-size: 0.8em;
   }

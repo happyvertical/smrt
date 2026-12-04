@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * Avatar — user/entity image with initials fallback and optional presence dot.
  *
@@ -49,12 +54,12 @@ function initialsOf(value: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-const statusLabels: Record<AvatarStatus, string> = {
-  online: 'Online',
-  offline: 'Offline',
-  away: 'Away',
-  busy: 'Busy',
-};
+const statusLabels = $derived<Record<AvatarStatus, string>>({
+  online: t('ui.avatar.online'),
+  offline: t('ui.avatar.offline'),
+  away: t('ui.avatar.away'),
+  busy: t('ui.avatar.busy'),
+});
 </script>
 
 <span class="smrt-avatar__root smrt-avatar__{size} {className}" {...rest} data-smrt-component="Avatar">

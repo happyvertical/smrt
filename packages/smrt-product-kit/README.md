@@ -86,6 +86,16 @@ is no separate consent flag. **The product's privacy terms must match this.**
 You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
 `@sentry/browser`), so the kit adds no dependency.
 
+`initServerErrorReporting` initialises at most once per process: a second call
+(for example after `@happyvertical/smrt-app-shell` already did it from
+`GLITCHTIP_DSN`) returns the first reporter and does not touch the SDK again.
+`reporter.flush(timeoutMs = 2000)` sends queued reports, bounded, never rejects.
+`installFatalErrorFlush(reporter)` answers an uncaught exception by reporting
+it, flushing for at most 2 s, then exiting 1 like Node; call it only where you
+own the process exit; it exits 1 even when the SDK's own crash handler is
+present. `excludeIntegrations: ['OnUncaughtException', 'OnUnhandledRejection']`
+leaves the SDK's crash handlers out when the host owns the crash path.
+
 For Kit 3, declare the optional variables once in `src/env.ts`. The public
 flag is explicit; the private DSN and server analytics variables stay server-only.
 Returning `undefined` keeps the existing disabled-when-unset behavior:
@@ -248,3 +258,9 @@ Still open (not decided by the kit): how a build obtains the error DSN and
 where the sink delivers; the relay `HostedApp` and its `support` binding
 (operator); the update source; and each product's privacy terms must say that
 reports are sent only after opt-in.
+
+The Svelte support forms consume the active `smrt-ui` i18n context. Compose
+`@happyvertical/smrt-product-kit/i18n/catalog` into the request inventory to ship
+English and Spanish for loading, empty, validation and support status states.
+User report text and case numbers remain unchanged. `MyRequests.timeZone`
+explicitly controls timeline formatting (UTC by default).

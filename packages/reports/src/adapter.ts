@@ -25,6 +25,7 @@ import {
   type ReportLifecycleSnapshot,
 } from './lifecycle.js';
 import { fieldPolicy } from './registry-columns.js';
+import { registryReportCaption } from './registry-presentation.js';
 import type {
   ReportAggregateFn,
   ReportDefinition,
@@ -70,6 +71,7 @@ export interface ReportColumnDescriptor
   id: string;
   fieldName: string;
   label: string;
+  labelKey?: string | null;
   kind: ReportColumnKind;
   filterScope: ReportFilterScope;
   /** Capabilities available from this adapter revision. */
@@ -259,6 +261,7 @@ export type ReportDataTableColumnRole = 'data' | 'status' | 'action';
 export interface ReportDataTableColumn {
   id: string;
   label: string;
+  labelKey?: string | null;
   accessor: string;
   sortable: boolean;
   searchable: false;
@@ -398,6 +401,9 @@ type RegistryField = {
   type?: string;
   transient?: boolean;
   description?: string;
+  descriptionKey?: string | null;
+  label?: string;
+  labelKey?: string | null;
   sensitive?: boolean;
   readPermission?: string;
   format?: unknown;
@@ -527,6 +533,7 @@ function reportColumn(
   registryField: RegistryField | undefined,
   joins: readonly ReportJoinDefinition[] = [],
   nullableColumns: ReadonlySet<string> = new Set(),
+  objectRef?: string,
 ): ReportColumnDescriptor | undefined {
   const policy = fieldPolicy(registryField);
   // A descriptor is an exposure boundary. Without a principal/permission
@@ -557,7 +564,12 @@ function reportColumn(
   const base: ReportColumnDescriptor = {
     id,
     fieldName: field.fieldName,
-    label: registryField?.description || labelFor(field.fieldName),
+    ...registryReportCaption(
+      objectRef,
+      field.fieldName,
+      registryField,
+      labelFor(field.fieldName),
+    ),
     kind: report.kind,
     filterScope: report.kind === 'aggregate' ? 'having' : 'where',
     type,
@@ -883,6 +895,9 @@ function dataTableColumn(
   return {
     id: column.id,
     label: override?.label ?? column.label,
+    ...(override?.label === undefined && column.labelKey !== undefined
+      ? { labelKey: column.labelKey }
+      : {}),
     accessor: column.id,
     sortable: column.sortable === true,
     searchable: false,
@@ -1026,6 +1041,7 @@ export async function buildReportAdapterDescriptor(
           fields.get(field.fieldName),
           definition.joins,
           nullableColumns,
+          registered?.qualifiedName,
         ),
       )
       .filter((field): field is ReportColumnDescriptor => Boolean(field)),

@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * PageHeader - one header per page: an ancestors-only breadcrumb row, the
  * page title (`<h1>`), and the page's own actions, right-aligned.
@@ -74,14 +79,19 @@ const {
   crumbs,
   parents = [],
   shortTitle,
-  crumbsLabel = 'Breadcrumb',
+  crumbsLabel: providedCrumbsLabel,
   backHref,
-  backLabel = 'Back',
+  backLabel: providedBackLabel,
   titleField,
   actions,
   meta,
   children,
 }: Props = $props();
+
+const crumbsLabel = $derived(
+  providedCrumbsLabel ?? t('ui.page_header.crumbs_label'),
+);
+const backLabel = $derived(providedBackLabel ?? t('ui.page_header.back_label'));
 
 const shell = getPageHeaderContext();
 const trail = $derived<readonly PageHeaderCrumb[]>(

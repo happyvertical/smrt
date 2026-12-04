@@ -73,6 +73,7 @@ export class Sku extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The product this item is a version of.',
+    descriptionKey: 'products.fields.sku.productid.description',
   })
   productId: string = '';
 
@@ -87,6 +88,7 @@ export class Sku extends SmrtObject {
     requiredFor: 'identity',
     description:
       'The short code that identifies this exact item, such as a UPC or part number.',
+    descriptionKey: 'products.fields.sku.code.description',
   })
   code: string = '';
 
@@ -107,6 +109,7 @@ export class Sku extends SmrtObject {
   @field({
     description:
       'Which attribute values, such as size and color, this item has, stored as JSON.',
+    descriptionKey: 'products.fields.sku.attributes.description',
   })
   attributes: string = '{}';
 

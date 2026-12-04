@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * OpportunityBoard — pipeline board with one column per stage (#1924).
  *
@@ -43,7 +49,7 @@ function stageNameOf(stageId: string | null): string {
 
 <div class="smrt-opportunity-board__root" data-smrt-component="OpportunityBoard">
   {#if columns.length === 0}
-    <p class="smrt-opportunity-board__empty" data-smrt-part="empty">No pipeline stages configured.</p>
+    <p class="smrt-opportunity-board__empty" data-smrt-part="empty">{t(B["sales.opportunity_board.no_pipeline_stages_configured"])}</p>
   {:else}
     <div class="smrt-opportunity-board__columns" data-smrt-part="group">
       {#each columns as column (column.stage.id)}
@@ -68,11 +74,11 @@ function stageNameOf(stageId: string | null): string {
                   <span class="smrt-opportunity-board__owner" data-smrt-part="author">{opportunity.ownerName}</span>
                 {/if}
                 <span class="smrt-opportunity-board__value" data-smrt-part="value">
-                  {formatCents(opportunity.expectedValueCents, opportunity.currency, locale)}
+                  {formatCents(opportunity.expectedValueCents, opportunity.currency, locale ?? i18n.locale)}
                 </span>
                 <span class="smrt-opportunity-board__meta" data-smrt-part="meta">
                   <Badge size="sm" variant="default">
-                    {formatPercent(opportunity.probability, locale)}
+                    {formatPercent(opportunity.probability, locale ?? i18n.locale)}
                   </Badge>
                   {#if movable}
                     <span class="smrt-opportunity-board__actions" data-smrt-part="actions">
@@ -81,7 +87,7 @@ function stageNameOf(stageId: string | null): string {
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          aria-label={`Move ${opportunity.name} to ${stageNameOf(neighbors.prevStageId)}`}
+                          aria-label={t(B["sales.opportunity_board.move_name_to_stage"], {name: opportunity.name, stage: stageNameOf(neighbors.prevStageId)})}
                           onclick={() => {
                             if (neighbors.prevStageId) {
                               onMoveStage?.(opportunity.id, neighbors.prevStageId);
@@ -96,7 +102,7 @@ function stageNameOf(stageId: string | null): string {
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          aria-label={`Move ${opportunity.name} to ${stageNameOf(neighbors.nextStageId)}`}
+                          aria-label={t(B["sales.opportunity_board.move_name_to_stage"], {name: opportunity.name, stage: stageNameOf(neighbors.nextStageId)})}
                           onclick={() => {
                             if (neighbors.nextStageId) {
                               onMoveStage?.(opportunity.id, neighbors.nextStageId);

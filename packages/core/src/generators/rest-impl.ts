@@ -22,7 +22,7 @@ import { resolveDispatchTenantId } from '../dispatch';
 import { ConfigurationError } from '../errors';
 import { resolveGetStringFilter } from '../interceptors';
 import type { PublicJsonOptions, SmrtObject } from '../object';
-import { publicSerializerOf } from '../public-json';
+import { publicSerializerOf, toPublicJSONProjection } from '../public-json';
 import { assertQueryAccess, parseRestListWhere } from '../query-access';
 import {
   buildDefaultListOrderBy,
@@ -88,6 +88,7 @@ import {
 } from '../sync/apply';
 import {
   DISPLAY_LABEL_FIELD,
+  getDisplayLabelProjectionOrigin,
   resolveDisplayLabelProjection,
 } from '../ui-metadata';
 import { computeWebManifestHash } from '../vite-plugin/web-collections';
@@ -241,6 +242,13 @@ function principalFromSnapshot(
   };
 }
 
+function requestsDisplayLabelPresentation(req: Request): boolean {
+  return (
+    req.method === 'GET' &&
+    new URL(req.url).searchParams.get('smrt[presentation]') === 'displayLabel'
+  );
+}
+
 /**
  * The answer to an operation the tenant gate (or the tenancy interceptor)
  * refused for want of a tenant: 403 for a signed-in caller, 401 for an
@@ -331,13 +339,30 @@ export class APIGeneratorImpl {
     req: http.IncomingMessage,
     res: http.ServerResponse,
   ): Promise<void> {
+    // Watch for the client going away from the start, not only once the
+    // response exists: a route may await (the `_events` start waits behind
+    // an open embedded transaction) and the socket can close meanwhile. The
+    // request's signal reports it to the route.
+    const clientClosed = new AbortController();
+    const onEarlyClose = () => {
+      if (!res.writableFinished) clientClosed.abort();
+    };
+    res.once('close', onEarlyClose);
+    // The first request awaits this module's load, and the client may already
+    // have gone by then: its 'close' will not fire again.
+    if (res.destroyed || res.closed) onEarlyClose();
     try {
-      const request = await this.nodeRequestToWebRequest(req);
+      const request = await this.nodeRequestToWebRequest(
+        req,
+        clientClosed.signal,
+      );
       const response = await this.handleRequest(request);
       await this.webResponseToNodeResponse(response, res);
     } catch (_error) {
       res.statusCode = 500;
       res.end('Internal Server Error');
+    } finally {
+      res.off('close', onEarlyClose);
     }
   }
 
@@ -377,6 +402,7 @@ export class APIGeneratorImpl {
    */
   private async nodeRequestToWebRequest(
     req: http.IncomingMessage,
+    signal?: AbortSignal,
   ): Promise<Request> {
     const url = `http://${this.config.hostname}:${this.config.port}${req.url}`;
     const method = req.method || 'GET';
@@ -397,6 +423,7 @@ export class APIGeneratorImpl {
       method,
       headers,
       body,
+      signal,
     });
   }
 
@@ -430,9 +457,14 @@ export class APIGeneratorImpl {
         void reader.cancel().catch(() => {});
       };
       res.on('close', onClose);
+      // The client may already be gone: its 'close' fired while the route was
+      // still producing this response, so `onClose` will never run. Writing to
+      // the destroyed socket would wait forever for 'drain', and the stream
+      // would never be cancelled.
+      if (res.destroyed || res.closed) onClose();
 
       try {
-        while (true) {
+        while (!clientGone) {
           const { done, value } = await reader.read();
           if (done || clientGone) break;
           if (!res.write(value)) {
@@ -2286,11 +2318,15 @@ export class APIGeneratorImpl {
       if (!object) {
         return this.createErrorResponse(404, 'Object not found');
       }
+      const presentation =
+        requestsDisplayLabelPresentation(req) &&
+        getDisplayLabelProjectionOrigin(object) !== undefined;
       return conditionalJsonResponse(
         req,
-        this.toPublicData(object, req),
+        this.toPublicData(object, req, presentation),
         cacheControl,
         objectName ? etagDiscriminator(this.tenancyOf(req)) : undefined,
+        presentation,
       );
     }
 
@@ -2368,7 +2404,8 @@ export class APIGeneratorImpl {
         ObjectRegistry.getConfig(objectName).display?.label,
       )
     );
-    const buildPayload = async () => {
+    const wantsPresentation = requestsDisplayLabelPresentation(req);
+    const readRows = async () => {
       // #2367: the default ordering carries a primary-key tiebreak. Rows sharing
       // a `created_at` tick tie under `created_at DESC` alone, and a tie leaves
       // the order unspecified — so successive LIMIT/OFFSET pages could repeat
@@ -2381,7 +2418,7 @@ export class APIGeneratorImpl {
       // read of a tenant-scoped model with no active tenant context.
       const scopedWhere = this.applyTenantReadScope(objectName, where, req);
 
-      const objects = await collection.list({
+      return collection.list({
         ...(displayLabel ? { displayLabel: true } : {}),
         where:
           scopedWhere && Object.keys(scopedWhere).length > 0
@@ -2391,10 +2428,6 @@ export class APIGeneratorImpl {
         offset,
         orderBy,
       });
-
-      return objects.map((object: SmrtObject) =>
-        this.toPublicData(object, req),
-      );
     };
 
     if (
@@ -2405,11 +2438,21 @@ export class APIGeneratorImpl {
     ) {
       // Hash the public payload: permissions and linked-table writes can
       // change it without advancing the parent table version.
+      const objects = await readRows();
+      let presentation = wantsPresentation && displayLabel;
+      const payload = objects.map((object) => {
+        const projected =
+          wantsPresentation &&
+          getDisplayLabelProjectionOrigin(object) !== undefined;
+        presentation &&= projected;
+        return this.toPublicData(object, req, projected);
+      });
       return conditionalJsonResponse(
         req,
-        await buildPayload(),
+        payload,
         cacheControl,
         objectName ? etagDiscriminator(this.tenancyOf(req)) : undefined,
+        presentation,
       );
     }
 
@@ -2418,7 +2461,9 @@ export class APIGeneratorImpl {
     // matching If-None-Match it returns a 304 and the thunk — the collection
     // query — never runs, so an unchanged table revalidates with no table scan.
     const etag = await this.computeReadEtag(collection, req, objectName);
-    return versionConditionalResponse(req, etag, cacheControl, buildPayload);
+    return versionConditionalResponse(req, etag, cacheControl, async () =>
+      (await readRows()).map((object) => this.toPublicData(object, req)),
+    );
   }
 
   /**
@@ -2902,7 +2947,13 @@ export class APIGeneratorImpl {
    * The serialiser is the one the object's class provides
    * (`publicSerializerOf`), never a property read from the instance.
    */
-  private toPublicData(object: unknown, req: Request): unknown {
+  private toPublicData(
+    object: unknown,
+    req: Request,
+    presentation = false,
+  ): unknown {
+    if (presentation)
+      return toPublicJSONProjection(object, this.getPublicJsonOptions(req));
     const serialize = publicSerializerOf(object);
     return serialize ? serialize(this.getPublicJsonOptions(req)) : object;
   }

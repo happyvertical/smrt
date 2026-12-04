@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../svelte/strings.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+const suggestedCommand = 'Mark order 2 shipped';
+const orderInstruction = $derived(
+  t(L['chat.preview.order_instruction'], { command: '\uFFFC' }).split('\uFFFC'),
+);
+
 /**
  * AssistantDock demo (#2904).
  *
@@ -79,17 +89,25 @@ registry.register({
     version: 1,
     identity,
     schemaVersion: 1,
-    label: 'Orders',
+    label: t(L['chat.page.orders']),
     rowKey: 'id',
     columns: [
       {
         id: 'id',
-        label: 'Order',
+        label: t(L['chat.page.order']),
         capabilities: ['read', 'project'],
         role: 'row-key',
       },
-      { id: 'customer', label: 'Customer', capabilities: ['read', 'project'] },
-      { id: 'status', label: 'Status', capabilities: ['read', 'project'] },
+      {
+        id: 'customer',
+        label: t(L['chat.page.customer']),
+        capabilities: ['read', 'project'],
+      },
+      {
+        id: 'status',
+        label: t(L['chat.page.status']),
+        capabilities: ['read', 'project'],
+      },
     ],
     query: {
       modes: ['rows'],
@@ -101,12 +119,17 @@ registry.register({
     actions: [
       {
         id: 'set-status',
-        label: 'Set status',
+        label: t(L['chat.page.set_status']),
         selectionScopes: ['explicit-ids'],
         requiresConfirmation: true,
       },
     ],
-    controls: [{ id: 'data-surface.action.set-status', label: 'Set status' }],
+    controls: [
+      {
+        id: 'data-surface.action.set-status',
+        label: t(L['chat.page.set_status']),
+      },
+    ],
     limits: { maxQueryRows: 50, maxQueryBytes: 100_000, maxSelectionSize: 10 },
   },
   getSnapshot: () => ({
@@ -220,7 +243,7 @@ $effect(() => {
       await controller.loadThreads();
       const thread =
         controller.threads[0] ??
-        (await controller.createThread('Order support'));
+        (await controller.createThread(t(L['chat.page.order_support'])));
       await controller.openThread(thread.id);
     } catch {
       // Already recorded on controller.error.
@@ -280,36 +303,36 @@ async function handleConfirmAction(requestId: string) {
 // rendered anywhere in this demo either.
 function formatAttachmentSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024)
+    return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }
 </script>
 
 <svelte:head>
-  <title>AssistantDock Demo</title>
+  <title>{t(L['chat.page.assistantdock_demo'])}</title>
 </svelte:head>
 
 <ThemeProvider colorScheme="system" persist={true}>
   <div class="smrt-assistant-dock-preview__root" data-smrt-part="body">
     <header class="smrt-assistant-dock-preview__topbar" data-smrt-part="header">
       <div class="smrt-assistant-dock-preview__title-block" data-smrt-part="header">
-        <h1>AssistantDock demo</h1>
+        <h1>{t(L['chat.page.assistantdock_demo_2'])}</h1>
         <p>
-          Type <code>mark order 2 shipped</code> and confirm the proposed
-          action to see the orders table below update.
+          {#each orderInstruction as part, index}{part}{#if index < orderInstruction.length - 1}<code>{suggestedCommand}</code>{/if}{/each}
         </p>
       </div>
     </header>
 
     <main class="smrt-assistant-dock-preview__workspace" data-smrt-part="body">
       <section class="smrt-assistant-dock-preview__orders" data-smrt-part="panel">
-        <h2>Demo orders surface (revision {revision})</h2>
+        <h2>{t(L['chat.page.demo_orders_surface_revision'], { revision: revision })}</h2>
         <table>
           <thead>
             <tr>
-              <th>Order</th>
-              <th>Customer</th>
-              <th>Status</th>
+              <th>{t(L['chat.page.order'])}</th>
+              <th>{t(L['chat.page.customer'])}</th>
+              <th>{t(L['chat.page.status'])}</th>
             </tr>
           </thead>
           <tbody>
@@ -338,7 +361,7 @@ function formatAttachmentSize(bytes: number): string {
               // fix).
               try {
                 const thread =
-                  await controller.createThread('New conversation');
+                  await controller.createThread(t(L['chat.page.new_conversation']));
                 await controller.openThread(thread.id);
               } catch {
                 // Already recorded on controller.error.
@@ -347,7 +370,7 @@ function formatAttachmentSize(bytes: number): string {
           />
 
           {#if controller.surfaces.length === 0}
-            <p>No data surfaces mounted.</p>
+            <p>{t(L['chat.page.no_data_surfaces_mounted'])}</p>
           {/if}
 
           <div class="smrt-assistant-dock-preview__scroll" data-smrt-part="body">
@@ -365,7 +388,7 @@ function formatAttachmentSize(bytes: number): string {
                     {#snippet children()}
                       <p class="smrt-assistant-dock-preview__message" data-smrt-part="message">{message.content}</p>
                       {#if message.attachments && message.attachments.length > 0}
-                        <ul class="smrt-assistant-dock-preview__attachments" data-smrt-part="list" aria-label="Attachments">
+                        <ul class="smrt-assistant-dock-preview__attachments" data-smrt-part="list" aria-label={t(L['chat.page.attachments'])}>
                           {#each message.attachments as attachment (attachment.id)}
                             {@const href = safeAttachmentHref(attachment.url)}
                             <li class="smrt-assistant-dock-preview__attachment" data-smrt-part="item">
@@ -418,7 +441,7 @@ function formatAttachmentSize(bytes: number): string {
             disabled={!controller.activeThreadId}
           />
         {:else}
-          <p>Loading…</p>
+          <p>{t(L['chat.page.loading'])}</p>
         {/if}
       </section>
     </main>

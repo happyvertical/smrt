@@ -66,8 +66,10 @@ let {
 }: Props = $props();
 
 const { t } = useI18n();
-const text = $derived<DocumentViewerLabels>({
-  region: t(M['ui.document_viewer.region']),
+const regionName = $derived(
+  labels?.region ?? label ?? t(M['ui.document_viewer.region']),
+);
+const text = $derived<Omit<DocumentViewerLabels, 'region'>>({
   pages: t(M['ui.document_viewer.pages']),
   zoom: t(M['ui.document_viewer.zoom']),
   previousPage: t(M['ui.document_viewer.previous_page']),
@@ -238,7 +240,7 @@ function pointerUp(event: PointerEvent): void {
   id={id}
   class="smrt-document-viewer__root {className}"
   role="group"
-  aria-label={label}
+  aria-label={regionName}
   data-state={status}
   data-kind={kind ?? undefined}
   data-smrt-component="DocumentViewer"

@@ -23,13 +23,19 @@ export class ContentReference extends SmrtObject {
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
+  @field({ labelKey: 'content.schema.ContentReference.sourceId.label' })
   @foreignKey('Content', { required: true, requiredFor: 'identity' })
   sourceId = '';
 
+  @field({ labelKey: 'content.schema.ContentReference.targetId.label' })
   @foreignKey('Content', { required: true, requiredFor: 'identity' })
   targetId = '';
 
-  @field({ type: 'integer', nullable: true })
+  @field({
+    type: 'integer',
+    nullable: true,
+    labelKey: 'content.schema.ContentReference.targetVersion.label',
+  })
   targetVersion: number | null = null;
 
   @field()

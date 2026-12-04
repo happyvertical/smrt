@@ -1,8 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * AttachmentChip - File chip with icon, name, and size
  */
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { L } from '../strings.js';
 import type { AttachmentData } from '../types.js';
 
 export interface Props {
@@ -31,7 +37,7 @@ const _formattedSize = $derived.by(() => {
     size /= 1024;
     unitIndex++;
   }
-  return `${size.toFixed(1)} ${units[unitIndex]}`;
+  return `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(size)} ${units[unitIndex]}`;
 });
 </script>
 

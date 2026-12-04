@@ -13,6 +13,7 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import type { HTMLFormAttributes } from 'svelte/elements';
+import { M as B } from '../../i18n/component-messages.js';
 import type { MoneyHeaderDisplay } from '../invoices/money-editor.js';
 import { Q } from '../quote-i18n.js';
 import {
@@ -144,7 +145,7 @@ function calculatedTaxError(
   return normalizedMoneyText(enteredTax) ===
     normalizedMoneyText(calculatedTax ?? '')
     ? undefined
-    : 'Tax must match calculated line tax.';
+    : t(B['commerce.labels.tax_must_match_calculated_line_tax']);
 }
 const moneyTaxError = $derived.by(() =>
   calculatedTaxError(

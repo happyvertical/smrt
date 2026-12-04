@@ -119,6 +119,10 @@ let {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-job-dashboard__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-job-dashboard__root :global(input), .smrt-job-dashboard__root :global(select), .smrt-job-dashboard__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-job-dashboard__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-job-dashboard__root {
     width: 100%;
     display: flex;

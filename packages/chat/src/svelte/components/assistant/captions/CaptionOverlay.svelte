@@ -3,6 +3,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { type Snippet, setContext } from 'svelte';
 import { M } from '../../../i18n.js';
+import { L } from '../../../strings.js';
 import { CAPTION_OVERLAY } from './caption-overlay-context.js';
 
 export interface Props {
@@ -12,8 +13,9 @@ export interface Props {
   label?: string;
 }
 
-let { children, label = 'Captions' }: Props = $props();
-const { t } = useI18n();
+let { children, label }: Props = $props();
+const i18n = useI18n();
+const { t } = i18n;
 setContext(CAPTION_OVERLAY, true);
 let group: HTMLElement;
 let viewport: HTMLDivElement;
@@ -51,7 +53,7 @@ $effect(() => {
 });
 </script>
 
-<section bind:this={group} class="smrt-caption-overlay__root" aria-label={label} data-smrt-component="CaptionOverlay">
+<section bind:this={group} class="smrt-caption-overlay__root" aria-label={label ?? t(L['chat.captionoverlay.captions'])} data-smrt-component="CaptionOverlay">
   <div bind:this={viewport} class="smrt-caption-overlay__viewport" data-smrt-part="body" onscroll={updatePosition}>
     <div bind:this={content} class="smrt-caption-overlay__list" data-smrt-part="list">
       {@render children()}

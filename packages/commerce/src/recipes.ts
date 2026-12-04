@@ -33,27 +33,44 @@ export class CustomersRecipe extends SmrtRecipe {
   static id = 'commerce.customers';
   static help = './customers.recipe.md';
   static label = 'Customers';
+  static labelKey = 'commerce.recipes.customers';
   static summary = 'Keep a list of the people and companies you sell to.';
+  static summaryKey =
+    'commerce.recipes.keep_a_list_of_the_people_and_companies_you_sell_to';
   static synonyms = ['clients', 'buyers', 'accounts'];
   static section = {
     id: 'sales',
     label: 'Sales',
+    labelKey: 'commerce.recipes.sales',
     icon: 'shoppingBag',
     description: 'Customers, orders and quotes: everything you sell.',
+    descriptionKey:
+      'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [Customer];
   static requires = ['profiles.identity'];
   static nav = [
     {
       label: 'Customers',
+      labelKey: 'commerce.recipes.customers',
       model: Customer,
       icon: 'users',
       description:
         'The people and companies you sell to, with how to reach them.',
+      descriptionKey:
+        'commerce.recipes.the_people_and_companies_you_sell_to_with_how_to_reach_them',
     },
   ];
   static options = {
-    Customer: { fields: { profileId: { label: 'Name', order: -1 } } },
+    Customer: {
+      fields: {
+        profileId: {
+          label: 'Name',
+          labelKey: 'commerce.recipes.name',
+          order: -1,
+        },
+      },
+    },
   } as const;
 }
 
@@ -62,22 +79,31 @@ export class PurchasesRecipe extends SmrtRecipe {
   static id = 'commerce.purchases';
   static help = './purchases.recipe.md';
   static label = 'Purchases';
+  static labelKey = 'commerce.recipes.purchases';
   static summary = 'Order from your vendors and track what you have bought.';
+  static summaryKey =
+    'commerce.recipes.order_from_your_vendors_and_track_what_you_have_bought';
   static synonyms = ['purchase orders', 'buying', 'procurement'];
   static section = {
     id: 'purchasing',
     label: 'Purchasing',
+    labelKey: 'commerce.recipes.purchasing',
     icon: 'truck',
     description: 'Vendors and purchase orders: everything you buy.',
+    descriptionKey:
+      'commerce.recipes.vendors_and_purchase_orders_everything_you_buy',
   };
   static models = [PurchaseOrder, ContractLineItem];
   static nav = [
     {
       label: 'Purchase orders',
+      labelKey: 'commerce.recipes.purchase_orders',
       model: PurchaseOrder,
       icon: 'truck',
       description:
         'What you have ordered from your suppliers and when it arrives.',
+      descriptionKey:
+        'commerce.recipes.what_you_have_ordered_from_your_suppliers_and_when_it_arrives',
     },
   ];
   static requires = ['commerce.vendors'];
@@ -89,7 +115,11 @@ export class PurchasesRecipe extends SmrtRecipe {
           visibility: 'hidden',
           locked: true,
         },
-        vendorId: { label: 'Vendor', order: 1 },
+        vendorId: {
+          label: 'Vendor',
+          labelKey: 'commerce.recipes.vendor',
+          order: 1,
+        },
         channelId: { visibility: 'hidden' },
         expiryDate: { visibility: 'hidden' },
       },
@@ -113,21 +143,29 @@ export class SalesRecipe extends SmrtRecipe {
   static id = 'commerce.sales';
   static help = './sales.recipe.md';
   static label = 'Sales';
+  static labelKey = 'commerce.recipes.sales';
   static summary = 'Take customer orders and track them.';
+  static summaryKey = 'commerce.recipes.take_customer_orders_and_track_them';
   static synonyms = ['sales orders', 'orders', 'customer orders'];
   static section = {
     id: 'sales',
     label: 'Sales',
+    labelKey: 'commerce.recipes.sales',
     icon: 'shoppingBag',
     description: 'Customers, orders and quotes: everything you sell.',
+    descriptionKey:
+      'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [Order, ContractLineItem];
   static nav = [
     {
       label: 'Sales orders',
+      labelKey: 'commerce.recipes.sales_orders',
       model: Order,
       icon: 'shoppingBag',
       description: 'Orders from your customers, from placed to delivered.',
+      descriptionKey:
+        'commerce.recipes.orders_from_your_customers_from_placed_to_delivered',
     },
   ];
   static requires = ['commerce.customers'];
@@ -135,7 +173,11 @@ export class SalesRecipe extends SmrtRecipe {
     Order: {
       fields: {
         contractType: { default: 'order', visibility: 'hidden', locked: true },
-        customerId: { label: 'Customer', order: 1 },
+        customerId: {
+          label: 'Customer',
+          labelKey: 'commerce.recipes.customer',
+          order: 1,
+        },
         channelId: { visibility: 'hidden' },
         expiryDate: { visibility: 'hidden' },
       },
@@ -159,26 +201,43 @@ export class VendorsRecipe extends SmrtRecipe {
   static id = 'commerce.vendors';
   static help = './vendors.recipe.md';
   static label = 'Vendors';
+  static labelKey = 'commerce.recipes.vendors';
   static summary = 'Keep a list of the suppliers you buy from.';
+  static summaryKey =
+    'commerce.recipes.keep_a_list_of_the_suppliers_you_buy_from';
   static synonyms = ['suppliers', 'sellers'];
   static section = {
     id: 'purchasing',
     label: 'Purchasing',
+    labelKey: 'commerce.recipes.purchasing',
     icon: 'truck',
     description: 'Vendors and purchase orders: everything you buy.',
+    descriptionKey:
+      'commerce.recipes.vendors_and_purchase_orders_everything_you_buy',
   };
   static models = [Vendor];
   static requires = ['profiles.identity'];
   static nav = [
     {
       label: 'Vendors',
+      labelKey: 'commerce.recipes.vendors',
       model: Vendor,
       icon: 'briefcase',
       description: 'The suppliers you buy from, with terms and contacts.',
+      descriptionKey:
+        'commerce.recipes.the_suppliers_you_buy_from_with_terms_and_contacts',
     },
   ];
   static options = {
-    Vendor: { fields: { profileId: { label: 'Name', order: -1 } } },
+    Vendor: {
+      fields: {
+        profileId: {
+          label: 'Name',
+          labelKey: 'commerce.recipes.name',
+          order: -1,
+        },
+      },
+    },
   } as const;
 }
 
@@ -187,21 +246,30 @@ export class EstimatesRecipe extends SmrtRecipe {
   static id = 'commerce.estimates';
   static help = './estimates.recipe.md';
   static label = 'Estimates';
+  static labelKey = 'commerce.recipes.estimates';
   static summary = 'Send customers a price quote before they commit.';
+  static summaryKey =
+    'commerce.recipes.send_customers_a_price_quote_before_they_commit';
   static synonyms = ['quotes', 'quotations', 'proposals', 'bids'];
   static section = {
     id: 'sales',
     label: 'Sales',
+    labelKey: 'commerce.recipes.sales',
     icon: 'shoppingBag',
     description: 'Customers, orders and quotes: everything you sell.',
+    descriptionKey:
+      'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [Estimate, ContractLineItem];
   static nav = [
     {
       label: 'Estimates',
+      labelKey: 'commerce.recipes.estimates',
       model: Estimate,
       icon: 'fileText',
       description: 'Price quotes you have sent to customers.',
+      descriptionKey:
+        'commerce.recipes.price_quotes_you_have_sent_to_customers',
     },
   ];
   static requires = ['commerce.customers'];
@@ -213,7 +281,11 @@ export class EstimatesRecipe extends SmrtRecipe {
           visibility: 'hidden',
           locked: true,
         },
-        customerId: { label: 'Customer', order: 1 },
+        customerId: {
+          label: 'Customer',
+          labelKey: 'commerce.recipes.customer',
+          order: 1,
+        },
         channelId: { visibility: 'hidden' },
       },
     },
@@ -236,21 +308,29 @@ export class WholesaleRecipe extends SmrtRecipe {
   static id = 'commerce.wholesale';
   static help = './wholesale.recipe.md';
   static label = 'Wholesale orders';
+  static labelKey = 'commerce.recipes.wholesale_orders';
   static summary = 'Take bulk orders from trade customers.';
+  static summaryKey = 'commerce.recipes.take_bulk_orders_from_trade_customers';
   static synonyms = ['bulk orders', 'trade orders', 'b2b'];
   static section = {
     id: 'sales',
     label: 'Sales',
+    labelKey: 'commerce.recipes.sales',
     icon: 'shoppingBag',
     description: 'Customers, orders and quotes: everything you sell.',
+    descriptionKey:
+      'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [WholesaleOrder, ContractLineItem];
   static nav = [
     {
       label: 'Wholesale orders',
+      labelKey: 'commerce.recipes.wholesale_orders',
       model: WholesaleOrder,
       icon: 'shoppingBag',
       description: 'Bulk orders from cafes, shops and other businesses.',
+      descriptionKey:
+        'commerce.recipes.bulk_orders_from_cafes_shops_and_other_businesses',
     },
   ];
   static requires = ['commerce.customers'];
@@ -262,7 +342,11 @@ export class WholesaleRecipe extends SmrtRecipe {
           visibility: 'hidden',
           locked: true,
         },
-        customerId: { label: 'Customer', order: 1 },
+        customerId: {
+          label: 'Customer',
+          labelKey: 'commerce.recipes.customer',
+          order: 1,
+        },
         channelId: { visibility: 'hidden' },
         expiryDate: { visibility: 'hidden' },
       },
@@ -286,34 +370,48 @@ export class InvoicingRecipe extends SmrtRecipe {
   static id = 'commerce.invoicing';
   static help = './invoicing.recipe.md';
   static label = 'Invoicing';
+  static labelKey = 'commerce.recipes.invoicing';
   static summary = 'Bill customers and record the payments that come in.';
+  static summaryKey =
+    'commerce.recipes.bill_customers_and_record_the_payments_that_come_in';
   static synonyms = ['invoices', 'billing', 'payments', 'receivables'];
   static group = {
     id: 'billing',
     label: 'Billing & shipping',
+    labelKey: 'commerce.recipes.billing_shipping',
     summary:
       'Invoice your customers, record what they pay and ship what they ordered.',
+    summaryKey:
+      'commerce.recipes.invoice_your_customers_record_what_they_pay_and_ship_what_they_ordered',
   };
   static section = {
     id: 'billing',
     label: 'Billing',
+    labelKey: 'commerce.recipes.billing',
     icon: 'receipt',
     description: 'Invoices and the payments against them.',
+    descriptionKey: 'commerce.recipes.invoices_and_the_payments_against_them',
   };
   static models = [Invoice, InvoiceLineItem, Payment, PaymentAllocation];
   static nav = [
     {
       label: 'Invoices',
+      labelKey: 'commerce.recipes.invoices',
       model: Invoice,
       icon: 'receipt',
       description:
         'Bills you have sent and which ones are still waiting to be paid.',
+      descriptionKey:
+        'commerce.recipes.bills_you_have_sent_and_which_ones_are_still_waiting_to_be_paid',
     },
     {
       label: 'Payments',
+      labelKey: 'commerce.recipes.payments',
       model: Payment,
       icon: 'creditCard',
       description: 'Money received, matched to the invoices it paid.',
+      descriptionKey:
+        'commerce.recipes.money_received_matched_to_the_invoices_it_paid',
     },
   ];
   static requires = ['commerce.customers'];
@@ -381,27 +479,39 @@ export class FulfillmentRecipe extends SmrtRecipe {
   static id = 'commerce.fulfillment';
   static help = './fulfillment.recipe.md';
   static label = 'Shipping';
+  static labelKey = 'commerce.recipes.shipping';
   static summary = 'Pack, ship and deliver orders, with tracking.';
+  static summaryKey =
+    'commerce.recipes.pack_ship_and_deliver_orders_with_tracking';
   static synonyms = ['fulfillment', 'delivery', 'shipments', 'tracking'];
   static group = {
     id: 'billing',
     label: 'Billing & shipping',
+    labelKey: 'commerce.recipes.billing_shipping',
     summary:
       'Invoice your customers, record what they pay and ship what they ordered.',
+    summaryKey:
+      'commerce.recipes.invoice_your_customers_record_what_they_pay_and_ship_what_they_ordered',
   };
   static section = {
     id: 'operations',
     label: 'Operations',
+    labelKey: 'commerce.recipes.operations',
     icon: 'wrench',
     description: 'Fulfillment and the day-to-day work behind an order.',
+    descriptionKey:
+      'commerce.recipes.fulfillment_and_the_day_to_day_work_behind_an_order',
   };
   static models = [Fulfillment, FulfillmentLineItem];
   static nav = [
     {
       label: 'Shipments',
+      labelKey: 'commerce.recipes.shipments',
       model: Fulfillment,
       icon: 'truck',
       description: 'What has gone out the door and where it is now.',
+      descriptionKey:
+        'commerce.recipes.what_has_gone_out_the_door_and_where_it_is_now',
     },
   ];
   static requiresAny = [['commerce.sales', 'commerce.wholesale']];
@@ -421,20 +531,29 @@ export class AgreementsRecipe extends SmrtRecipe {
   static id = 'commerce.agreements';
   static help = './agreements.recipe.md';
   static label = 'General agreements';
+  static labelKey = 'commerce.recipes.general_agreements';
   static summary =
     'Keep signed agreements with customers, and see every contract in one list.';
+  static summaryKey =
+    'commerce.recipes.keep_signed_agreements_with_customers_and_see_every_contract_in_one_list';
   static synonyms = ['contracts', 'terms', 'deals'];
   static group = {
     id: 'agreements',
     label: 'Agreements',
+    labelKey: 'commerce.recipes.agreements',
     summary:
       'Contracts with customers: general agreements, leases and licence sales.',
+    summaryKey:
+      'commerce.recipes.contracts_with_customers_general_agreements_leases_and_licence_sales',
   };
   static section = {
     id: 'agreements',
     label: 'Agreements',
+    labelKey: 'commerce.recipes.agreements',
     icon: 'fileText',
     description: 'Contracts, leases and licenses with customers.',
+    descriptionKey:
+      'commerce.recipes.contracts_leases_and_licenses_with_customers',
   };
   static models = [Agreement, Contract, ContractLineItem];
   static nav = [
@@ -442,15 +561,21 @@ export class AgreementsRecipe extends SmrtRecipe {
       // Not "Agreements": that is the section, and an entry repeating it
       // reads as a duplicate once the section is expanded.
       label: 'General agreements',
+      labelKey: 'commerce.recipes.general_agreements',
       model: Agreement,
       icon: 'fileText',
       description: 'Signed deals and terms with your customers, in one place.',
+      descriptionKey:
+        'commerce.recipes.signed_deals_and_terms_with_your_customers_in_one_place',
     },
     {
       label: 'All contracts',
+      labelKey: 'commerce.recipes.all_contracts',
       model: Contract,
       icon: 'fileText',
       description: 'Every contract you hold, whoever it is with.',
+      descriptionKey:
+        'commerce.recipes.every_contract_you_hold_whoever_it_is_with',
     },
   ];
   static requires = ['commerce.customers'];
@@ -462,7 +587,11 @@ export class AgreementsRecipe extends SmrtRecipe {
           visibility: 'hidden',
           locked: true,
         },
-        customerId: { label: 'Customer', order: 1 },
+        customerId: {
+          label: 'Customer',
+          labelKey: 'commerce.recipes.customer',
+          order: 1,
+        },
         subtotal: { visibility: 'hidden' },
         taxAmount: { visibility: 'hidden' },
         channelId: { visibility: 'hidden' },
@@ -488,27 +617,39 @@ export class LeasesRecipe extends SmrtRecipe {
   static id = 'commerce.leases';
   static help = './leases.recipe.md';
   static label = 'Leases';
+  static labelKey = 'commerce.recipes.leases';
   static summary = 'Rent things out and track the term and the payments due.';
+  static summaryKey =
+    'commerce.recipes.rent_things_out_and_track_the_term_and_the_payments_due';
   static synonyms = ['rentals', 'renting', 'hire'];
   static group = {
     id: 'agreements',
     label: 'Agreements',
+    labelKey: 'commerce.recipes.agreements',
     summary:
       'Contracts with customers: general agreements, leases and licence sales.',
+    summaryKey:
+      'commerce.recipes.contracts_with_customers_general_agreements_leases_and_licence_sales',
   };
   static section = {
     id: 'agreements',
     label: 'Agreements',
+    labelKey: 'commerce.recipes.agreements',
     icon: 'fileText',
     description: 'Contracts, leases and licenses with customers.',
+    descriptionKey:
+      'commerce.recipes.contracts_leases_and_licenses_with_customers',
   };
   static models = [Lease, ContractLineItem];
   static nav = [
     {
       label: 'Leases',
+      labelKey: 'commerce.recipes.leases',
       model: Lease,
       icon: 'home',
       description: 'Rentals you give or take, with terms and dates.',
+      descriptionKey:
+        'commerce.recipes.rentals_you_give_or_take_with_terms_and_dates',
     },
   ];
   static requires = ['commerce.customers'];
@@ -516,7 +657,11 @@ export class LeasesRecipe extends SmrtRecipe {
     Lease: {
       fields: {
         contractType: { default: 'lease', visibility: 'hidden', locked: true },
-        customerId: { label: 'Customer', order: 1 },
+        customerId: {
+          label: 'Customer',
+          labelKey: 'commerce.recipes.customer',
+          order: 1,
+        },
         subtotal: { visibility: 'hidden' },
         taxAmount: { visibility: 'hidden' },
         channelId: { visibility: 'hidden' },
@@ -541,27 +686,39 @@ export class LicensesRecipe extends SmrtRecipe {
   static id = 'commerce.licenses';
   static help = './licenses.recipe.md';
   static label = 'Licence sales';
+  static labelKey = 'commerce.recipes.licence_sales';
   static summary = 'Sell licences to software, content or other rights.';
+  static summaryKey =
+    'commerce.recipes.sell_licences_to_software_content_or_other_rights';
   static synonyms = ['licenses', 'licensing', 'subscriptions'];
   static group = {
     id: 'agreements',
     label: 'Agreements',
+    labelKey: 'commerce.recipes.agreements',
     summary:
       'Contracts with customers: general agreements, leases and licence sales.',
+    summaryKey:
+      'commerce.recipes.contracts_with_customers_general_agreements_leases_and_licence_sales',
   };
   static section = {
     id: 'agreements',
     label: 'Agreements',
+    labelKey: 'commerce.recipes.agreements',
     icon: 'fileText',
     description: 'Contracts, leases and licenses with customers.',
+    descriptionKey:
+      'commerce.recipes.contracts_leases_and_licenses_with_customers',
   };
   static models = [LicenseSale, ContractLineItem];
   static nav = [
     {
       label: 'Licence sales',
+      labelKey: 'commerce.recipes.licence_sales',
       model: LicenseSale,
       icon: 'shoppingBag',
       description: 'Licences you have sold and who holds them.',
+      descriptionKey:
+        'commerce.recipes.licences_you_have_sold_and_who_holds_them',
     },
   ];
   static requires = ['commerce.customers'];
@@ -573,7 +730,11 @@ export class LicensesRecipe extends SmrtRecipe {
           visibility: 'hidden',
           locked: true,
         },
-        customerId: { label: 'Customer', order: 1 },
+        customerId: {
+          label: 'Customer',
+          labelKey: 'commerce.recipes.customer',
+          order: 1,
+        },
         subtotal: { visibility: 'hidden' },
         taxAmount: { visibility: 'hidden' },
         channelId: { visibility: 'hidden' },

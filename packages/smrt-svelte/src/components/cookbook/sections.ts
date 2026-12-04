@@ -3,6 +3,10 @@
  * `recipes/sections.ts` so a generated app and the planner derive the same
  * ids: a saved layout names them, so they must stay stable.
  */
+import {
+  modelDescriptionMessageKey,
+  modelLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 import type { RecipeSection } from '@happyvertical/smrt-types';
 import type { CookbookRecipe } from './types.js';
 
@@ -115,12 +119,45 @@ function humanizeName(name: string): string {
  * then the model's description, then a plain fallback.
  */
 export function entryDescription(
-  own: string | undefined,
-  model: { description?: string; name: string },
+  own: string | null | undefined,
+  model: {
+    id?: string;
+    description?: string | null;
+    descriptionKey?: string;
+    labelKey?: string;
+    name: string;
+  },
+  translate?: (key: string, variables?: Record<string, unknown>) => string,
+  hasMessage?: (key: string) => boolean,
+  fallbackName?: string,
 ): string {
-  return (
-    own?.trim() ||
-    model.description?.trim() ||
-    `Your ${humanizeName(model.name)} records, all in one place.`
-  );
+  // An explicit recipe value wins, including an empty or cleared description.
+  if (own !== undefined) return own ?? '';
+  if (model.description !== undefined) {
+    if (model.description === null) return '';
+    if (
+      model.descriptionKey &&
+      typeof model.id === 'string' &&
+      model.descriptionKey === modelDescriptionMessageKey(model.id) &&
+      hasMessage?.(model.descriptionKey)
+    )
+      return translate?.(model.descriptionKey) ?? model.description;
+    return model.description;
+  }
+  const labelKey =
+    typeof model.id === 'string' ? modelLabelMessageKey(model.id) : undefined;
+  const name =
+    fallbackName !== undefined
+      ? fallbackName.toLowerCase()
+      : labelKey &&
+          model.labelKey === labelKey &&
+          translate &&
+          hasMessage?.(labelKey)
+        ? translate(labelKey).toLowerCase()
+        : humanizeName(model.name);
+  const key = 'ui.cookbook.entry_records_description';
+  const translated = translate?.(key, { model: name });
+  return translated && translated !== key
+    ? translated
+    : `Your ${name} records, all in one place.`;
 }

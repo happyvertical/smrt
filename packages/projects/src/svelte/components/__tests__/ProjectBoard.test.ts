@@ -122,9 +122,9 @@ describe('ProjectBoard', () => {
       container.querySelectorAll<HTMLElement>('.smrt-board__lane'),
     );
     expect(lanes.map((lane) => lane.getAttribute('aria-label'))).toEqual([
-      'Todo, 1 cards',
+      'Todo, 1 card',
       'Done, 0 cards',
-      'Unassigned, 1 cards',
+      'Unassigned, 1 card',
     ]);
     expect(screen.getByText('Stale provider status')).toBeVisible();
 

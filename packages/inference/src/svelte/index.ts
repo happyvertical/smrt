@@ -18,6 +18,12 @@ export type InferenceSettingsPanelProps = ComponentProps<
   typeof InferenceSettingsPanel
 >;
 
+export type {
+  InferenceCompareRequestView,
+  InferenceComparisonView,
+  InferenceHistoryRequestView,
+  InferenceHistoryView,
+} from './types.js';
 export {
   candidateViewLabel,
   defaultTierRevertPreview,

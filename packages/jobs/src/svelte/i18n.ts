@@ -1,5 +1,4 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
-
 export const M = defineMessages({
   'jobs.job_dashboard.recent_jobs': 'Recent Jobs',
   'jobs.job_dashboard.view_all': 'View All',
@@ -18,6 +17,77 @@ export const M = defineMessages({
   'jobs.job_list.select_all_jobs': 'Select all jobs',
   'jobs.job_list.select_job': 'Select job',
   'jobs.job_stats.total_jobs': 'Total Jobs',
+  'jobs.job_stats.completed_total': 'Completed',
   'jobs.job_stats.success_rate': 'Success Rate',
   'jobs.job_stats.avg_duration': 'Avg Duration',
+  'jobs.interface.retry': 'Retry',
+  'jobs.interface.cancel': 'Cancel',
+  'jobs.interface.delete': 'Delete',
+  'jobs.interface.id': 'ID',
+  'jobs.interface.queue': 'Queue',
+  'jobs.interface.priority': 'Priority',
+  'jobs.interface.method': 'Method',
+  'jobs.interface.timing': 'Timing',
+  'jobs.interface.created': 'Created',
+  'jobs.interface.started': 'Started',
+  'jobs.interface.completed': 'Completed',
+  'jobs.interface.duration': 'Duration',
+  'jobs.interface.timeout': 'Timeout',
+  'jobs.interface.execution': 'Execution',
+  'jobs.interface.attempts': 'Attempts',
+  'jobs.interface.worker': 'Worker',
+  'jobs.interface.result': 'Result',
+  'jobs.interface.arguments': 'Arguments',
+  'jobs.interface.actions': 'Actions',
+  'jobs.interface.status': 'Status',
+  'jobs.interface.pending': 'pending',
+  'jobs.interface.running': 'running',
+  'jobs.interface.failed': 'Failed',
+  'jobs.interface.queues': 'Queues',
+  'jobs.interface.completed_24h': 'completed/24h',
+  'jobs.interface.failed_24h': 'failed/24h',
+  'jobs.interface.avg': 'avg',
+  'jobs.interface.status_pending': 'Pending',
+  'jobs.interface.status_ready': 'Ready',
+  'jobs.interface.status_running': 'Running',
+  'jobs.interface.status_completed': 'Completed',
+  'jobs.interface.status_failed': 'Failed',
+  'jobs.interface.status_cancelled': 'Cancelled',
+  'jobs.interface.status_other': 'Unknown',
+  'jobs.interface.object': 'Object',
+  'jobs.interface.priority_critical': 'Critical',
+  'jobs.interface.priority_high': 'High',
+  'jobs.interface.priority_normal': 'Normal',
+  'jobs.interface.priority_low': 'Low',
+  'jobs.metadata.job_dashboard': 'Job Dashboard',
+  'jobs.metadata.combined_overview_panel_for_background_jobs':
+    'Combined overview panel for background jobs',
+  'jobs.metadata.job_list': 'Job List',
+  'jobs.metadata.filterable_sortable_list_of_background_jobs':
+    'Filterable, sortable list of background jobs',
+  'jobs.metadata.job_detail': 'Job Detail',
+  'jobs.metadata.detailed_view_of_a_single_job':
+    'Detailed view of a single job',
+  'jobs.metadata.job_stats': 'Job Stats',
+  'jobs.metadata.statistics_dashboard_for_job_queues':
+    'Statistics dashboard for job queues',
+  'jobs.metadata.job_actions': 'Job Actions',
+  'jobs.metadata.action_buttons_for_job_operations':
+    'Action buttons for job operations',
+  'jobs.metadata.job_status_badge': 'Job Status Badge',
+  'jobs.metadata.status_indicator_for_job_states':
+    'Status indicator for job states',
+  'jobs.metadata.jobs': 'Jobs',
+  'jobs.metadata.background_job_processing_with_persistence_and_scheduling':
+    'Background job processing with persistence and scheduling',
+  'jobs.metadata.operational_overview_for_background_job_queues_with_recent_and_failed_work.':
+    'Operational overview for background job queues with recent and failed work.',
+  'jobs.metadata.mock': 'Mock',
+  'jobs.metadata.detailed_execution_view_for_a_single_background_job_with_retry_and_cancellation_actions.':
+    'Detailed execution view for a single background job with retry and cancellation actions.',
+  'jobs.metadata.compact_status_treatment_used_throughout_the_jobs_surface.':
+    'Compact status treatment used throughout the jobs surface.',
+  'jobs.interface.timeout_fail': 'fail',
+  'jobs.interface.timeout_kill': 'kill',
+  'jobs.interface.timeout_warn': 'warn',
 });

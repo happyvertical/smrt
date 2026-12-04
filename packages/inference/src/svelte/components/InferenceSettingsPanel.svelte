@@ -1,4 +1,11 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { AUTO_TIER } from '../../tier-request.js';
+import { M } from '../i18n.js';
+import { tierLabel } from '../labels.js';
+
+const { t } = useI18n();
+
 /**
  * InferenceSettingsPanel — the shared inference settings surface (#4754).
  *
@@ -18,6 +25,8 @@ import type {
   InferenceAssistantSettingsChange,
   InferenceAssistantSettingsView,
   InferenceCandidateView,
+  InferenceCompareRequestView,
+  InferenceComparisonView,
   InferenceConnectionRequest,
   InferenceDefaultsChange,
   InferenceDefaultsView,
@@ -26,6 +35,8 @@ import type {
   InferenceDiscoveryView,
   InferenceFusionChange,
   InferenceFusionView,
+  InferenceHistoryRequestView,
+  InferenceHistoryView,
   InferenceKeyChange,
   InferenceProviderView,
   InferenceSettingsScope,
@@ -42,13 +53,13 @@ import type {
 import {
   defaultTierRevertPreview,
   INFERENCE_SETTINGS_TIERS,
-  inferenceLevelLabel,
   isRefAllowed,
 } from '../types.js';
 import InferenceAliasEditor from './InferenceAliasEditor.svelte';
 import InferenceAssistantSettings from './InferenceAssistantSettings.svelte';
 import InferenceDefaultView from './InferenceDefaultView.svelte';
 import InferenceFusionList from './InferenceFusionList.svelte';
+import InferencePromptHistory from './InferencePromptHistory.svelte';
 import InferenceTierRow from './InferenceTierRow.svelte';
 import InferenceTranscriptSettings from './InferenceTranscriptSettings.svelte';
 import InferenceUsageTable from './InferenceUsageTable.svelte';
@@ -70,6 +81,14 @@ export interface InferenceSettingsPanelProps {
   fusions?: InferenceFusionView[];
   /** Usage report (`usage()`); the Usage tab shows when this or `onUsageGroupBy` is set. */
   usage?: InferenceUsageView | null;
+  /** Stock hosts opt in to a localized display caption; recorded result data is unchanged. */
+  historyCostBasisCaption?: string;
+  onHistory?: (
+    request: InferenceHistoryRequestView,
+  ) => Promise<InferenceHistoryView>;
+  onCompare?: (
+    request: InferenceCompareRequestView,
+  ) => Promise<InferenceComparisonView>;
   /**
    * The app's transcript setting (`getTranscriptSettings()`, #4781), shown
    * in Advanced and, when off, as a status line in the Usage tab.
@@ -143,6 +162,9 @@ const {
   aliases = [],
   fusions = [],
   usage = null,
+  onHistory,
+  onCompare,
+  historyCostBasisCaption,
   transcripts = null,
   appEditable = false,
   transcriptHref,
@@ -172,11 +194,14 @@ let tab = $state<'settings' | 'usage'>('settings');
 // svelte-ignore state_referenced_locally
 let advanced = $state(advancedOpen);
 
-const showUsage = $derived(usage !== null || onUsageGroupBy !== undefined);
+const showUsage = $derived(
+  usage !== null || onUsageGroupBy !== undefined || !!onHistory || !!onCompare,
+);
 const definitionsEditable = $derived(scope === 'app');
 // Remount on a context change so unsaved edits never cross tenants/users.
 const defaultsKey = $derived(contextKey ?? defaults);
 const advancedKey = $derived(contextKey ?? tiers);
+const historyContextKey = $derived(contextKey ?? [defaults, tiers]);
 
 function saveDefaultTier(event: SubmitEvent): void {
   event.preventDefault();
@@ -196,6 +221,15 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
     isRefAllowed(`tier:${tier}`, defaultTier?.tenantAllowList)
   );
 }
+function localizedLevel(level: string | undefined): string {
+  const levels: Record<string, string> = {
+    tenant: M['inference.interface.level_tenant'],
+    app: M['inference.interface.level_app'],
+    config: M['inference.interface.level_config'],
+    default: M['inference.interface.level_default'],
+  };
+  return t(levels[level ?? 'default'] ?? levels.default);
+}
 </script>
 
 <section class="smrt-inference-settings-panel__root" data-testid="inference-settings-panel" data-smrt-component="InferenceSettingsPanel">
@@ -210,7 +244,7 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
         aria-selected={tab === 'settings'}
         onclick={() => (tab = 'settings')}
       >
-        Settings
+        {t(M["inference.interface.settings"])}
       </button>
       <button
         type="button"
@@ -218,13 +252,16 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
         aria-selected={tab === 'usage'}
         onclick={() => (tab = 'usage')}
       >
-        Usage
+        {t(M["inference.interface.usage"])}
       </button>
     </div>
   {/if}
 
   {#if tab === 'usage' && showUsage}
     <div role="tabpanel">
+      {#if onHistory || onCompare}
+        <InferencePromptHistory {onHistory} {onCompare} {transcriptHref} {busy} contextKey={historyContextKey} costBasisCaption={historyCostBasisCaption} />
+      {/if}
       <InferenceUsageTable
         {usage}
         {busy}
@@ -250,7 +287,7 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
 
       {#if assistant}
         <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-          <h3>Assistant</h3>
+          <h3>{t(M["inference.interface.assistant"])}</h3>
           <InferenceAssistantSettings view={assistant} {busy} {onSaveAssistant} {onResetAssistant} />
         </section>
       {/if}
@@ -262,14 +299,14 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
         aria-controls="isp-advanced"
         onclick={() => (advanced = !advanced)}
       >
-        Advanced
+        {t(M["inference.interface.advanced"])}
       </button>
 
       {#if advanced}
         <div id="isp-advanced" class="smrt-inference-settings-panel__advanced" data-smrt-part="panel" data-testid="inference-advanced">
           {#key advancedKey}
             <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-              <h3>Tier ladder</h3>
+              <h3>{t(M["inference.interface.tier_ladder"])}</h3>
               {#each tiers as row (row.tier)}
                 <InferenceTierRow
                   {row}
@@ -281,37 +318,37 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
                   {onSaveTier}
                 />
               {:else}
-                <p class="smrt-inference-settings-panel__hint" data-smrt-part="description">No tier rows were provided.</p>
+                <p class="smrt-inference-settings-panel__hint" data-smrt-part="description">{t(M["inference.interface.no_tier_rows_were_provided"])}</p>
               {/each}
             </section>
 
             {#if defaultTier}
               <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-                <h3><code>auto</code> default tier</h3>
+                <h3><code>{AUTO_TIER}</code> {t(M["inference.interface.default_tier"])}</h3>
                 <form class="smrt-inference-settings-panel__auto" data-smrt-part="field" onsubmit={saveDefaultTier} data-testid="inference-auto-tier">
                   <span>
-                    Now {defaultTier.effectiveTier} ({inferenceLevelLabel(defaultTier.supplyingLevel)})
+                    {t(M["inference.interface.now"])} {tierLabel(defaultTier.effectiveTier, t)} ({localizedLevel(defaultTier.supplyingLevel)})
                   </span>
                   <label>
-                    <span class="smrt-inference-settings-panel__hint" data-smrt-part="description">auto resolves to</span>
+                    <span class="smrt-inference-settings-panel__hint" data-smrt-part="description">{t(M["inference.interface.auto_resolves_to"])}</span>
                     <select
                       name="autoTier"
                       disabled={busy}
                       value={(scope === 'app' ? defaultTier.appTier : defaultTier.tenantTier) ?? ''}
                     >
-                      <option value="">Inherit ({defaultTierRevertPreview(defaultTier, scope)})</option>
+                      <option value="">{t(M["inference.interface.inherit"], { tier: tierLabel(defaultTierRevertPreview(defaultTier, scope), t) })}</option>
                       {#each INFERENCE_SETTINGS_TIERS as tier (tier)}
-                        <option value={tier} disabled={!tierAllowed(tier)}>{tier}</option>
+                        <option value={tier} disabled={!tierAllowed(tier)}>{tierLabel(tier, t)}</option>
                       {/each}
                     </select>
                   </label>
-                  <button type="submit" disabled={busy || !onSaveDefaultTier}>Save</button>
+                  <button type="submit" disabled={busy || !onSaveDefaultTier}>{t(M["inference.interface.save"])}</button>
                 </form>
               </section>
             {/if}
 
             <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-              <h3>Aliases</h3>
+              <h3>{t(M["inference.interface.aliases"])}</h3>
               {#each aliases as alias (alias.name)}
                 <InferenceAliasEditor
                   {alias}
@@ -321,7 +358,7 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
                   {onTestCandidate}
                 />
               {:else}
-                <p class="smrt-inference-settings-panel__hint" data-smrt-part="description">No aliases are defined.</p>
+                <p class="smrt-inference-settings-panel__hint" data-smrt-part="description">{t(M["inference.interface.no_aliases_are_defined"])}</p>
               {/each}
               {#if definitionsEditable && onSaveAlias}
                 <InferenceAliasEditor
@@ -336,7 +373,7 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
             </section>
 
             <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-              <h3>Fusions</h3>
+              <h3>{t(M["inference.interface.fusions"])}</h3>
               <InferenceFusionList
                 {fusions}
                 editable={definitionsEditable}
@@ -347,7 +384,7 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
 
             {#if transcripts}
               <section class="smrt-inference-settings-panel__section" data-smrt-part="group">
-                <h3>Transcripts</h3>
+                <h3>{t(M["inference.interface.transcripts"])}</h3>
                 <InferenceTranscriptSettings
                   settings={transcripts}
                   editable={appEditable && !!onSaveTranscripts}
@@ -366,6 +403,10 @@ function tierAllowed(tier: InferenceSettingsTier): boolean {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-inference-settings-panel__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-inference-settings-panel__root :global(input), .smrt-inference-settings-panel__root :global(select), .smrt-inference-settings-panel__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-inference-settings-panel__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-inference-settings-panel__root,
   .smrt-inference-settings-panel__settings,
   .smrt-inference-settings-panel__advanced {

@@ -58,6 +58,8 @@ export interface ScreenFieldUIHints {
 
 /** Browser-safe subset of one generated web field definition. */
 export interface ScreenFieldDefinition {
+  labelKey?: string | null;
+  descriptionKey?: string | null;
   /** Link edited by this virtual input; omitted when selecting a different existing record. */
   writeThrough?: string;
   /** Contextual label supplied by the cookbook. Resolved policy labels win. */
@@ -78,6 +80,8 @@ export interface ScreenFieldDefinition {
   role?: FieldRole | readonly FieldRole[];
   /** Allowed values; a text field with an enum edits as a select. */
   enum?: readonly string[];
+  enumLabels?: Readonly<Record<string, string>>;
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
   /** Presentation format; wins over `ui.format`. */
   format?: ScreenFieldFormat;
   /** This field is the record's display label (the `title` role). */
@@ -128,7 +132,12 @@ export interface ScreenCollectionDefinition {
   listFields?: readonly string[];
   displayLabelField?: string;
   /** Validated one-hop projection resolved by the server, never by a screen. */
-  displayLabelProjection?: { via: string; field: string; fallback: string };
+  displayLabelProjection?: {
+    via: string;
+    field: string;
+    fallback: string;
+    fallbackKey?: string;
+  };
   fields: Readonly<Record<string, ScreenFieldDefinition>>;
   /** Manifest-derived relationship edges; the source of `deriveScreenRelations`. */
   relationships?: readonly ScreenRelationshipDefinition[];
@@ -141,6 +150,8 @@ export type ScreenFieldVisibility = 'basic' | 'advanced' | 'hidden';
  * `ResolvedFieldPolicy`, so a resolved policy can be passed unchanged.
  */
 export interface ScreenFieldPolicy {
+  labelKey?: string;
+  helpKey?: string;
   visibility: ScreenFieldVisibility;
   label?: string | null;
   help?: string | null;
@@ -211,6 +222,16 @@ export type ScreenFieldErrorCode =
 /** A row from the backing collection. */
 export type ScreenRecord = Readonly<Record<string, unknown>>;
 
+/** Authorized presentation sidecar, separate from mutable/persisted domain values. */
+export interface ScreenRecordPresentation {
+  readonly displayLabel: { readonly isFallback: boolean };
+}
+/** Serializable server-prefetched view; carry both fields across hydration. */
+export interface ScreenRecordView {
+  data: ScreenRecord;
+  presentation?: ScreenRecordPresentation;
+}
+
 /** Draft value held by an edit form: booleans stay booleans, the rest text. */
 export type ScreenDraftValue = string | boolean;
 export type ScreenDraft = Record<string, ScreenDraftValue>;
@@ -267,6 +288,8 @@ export interface ListScreenProps {
   policy?: ScreenPolicy | null;
   /** Rows to show. */
   rows: readonly ScreenRecord[];
+  /** Request-local per-id sidecars for server-prefetched rows; never domain fields. */
+  recordPresentations?: Readonly<Record<string, ScreenRecordPresentation>>;
   /** Page title. Defaults to the pluralized class name. */
   title?: string;
   /** Subtitle under the title. */
@@ -304,6 +327,8 @@ export interface DetailScreenProps {
   /** Resolved field policy for the same object; omit for the code seed. */
   policy?: ScreenPolicy | null;
   record: ScreenRecord;
+  /** Preserve authorized fallback provenance when a prefetched record crosses JSON/SSR. */
+  recordPresentation?: ScreenRecordPresentation;
   /** Page title. Defaults to the first basic text field, else the class name. */
   title?: string;
   /** Explicit field names, in order (overrides the derived set). */
@@ -403,6 +428,8 @@ export interface RecordScreenProps {
   /** Resolved field policy for the same object; omit for the code seed. */
   policy?: ScreenPolicy | null;
   record: ScreenRecord;
+  /** Preserve authorized fallback provenance when a prefetched record crosses JSON/SSR. */
+  recordPresentation?: ScreenRecordPresentation;
   /** Relations of this model (`deriveScreenRelations`). */
   relations?: readonly ScreenRelation[];
   mode: RecordScreenMode;

@@ -3,6 +3,10 @@
  * declare and the models they point at. Pure, so a server load, a test and the
  * browser all read manifests the same way.
  */
+import {
+  modelDescriptionMessageKey,
+  modelLabelMessageKey,
+} from '@happyvertical/smrt-core/ui-metadata';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
 import type {
   CookbookCatalog,
@@ -19,6 +23,7 @@ export interface CookbookManifest {
 
 interface RawManifestObject {
   className?: string;
+  collection?: string;
   qualifiedName?: string;
   description?: string;
   fields?: Record<string, { type?: string }>;
@@ -71,6 +76,7 @@ function trimRecipe(recipe: RecipeDefinition | CookbookRecipe): CookbookRecipe {
   const {
     id,
     label,
+    labelKey,
     nav,
     models,
     group,
@@ -82,6 +88,7 @@ function trimRecipe(recipe: RecipeDefinition | CookbookRecipe): CookbookRecipe {
   return {
     id,
     label,
+    ...(labelKey ? { labelKey } : {}),
     nav,
     models,
     ...(group ? { group } : {}),
@@ -109,12 +116,25 @@ export function catalogFromManifests(
     for (const raw of Object.values(manifest.objects ?? {})) {
       if (!raw.qualifiedName || !raw.className || !isModel(raw)) continue;
       const description = raw.description?.trim();
+      const exposed = isExposed(raw.decoratorConfig);
+      const labelKey = exposed
+        ? modelLabelMessageKey(raw.qualifiedName)
+        : undefined;
+      const descriptionKey =
+        exposed && description
+          ? modelDescriptionMessageKey(raw.qualifiedName)
+          : undefined;
       models.push({
         id: raw.qualifiedName,
         name: raw.className,
+        ...(typeof raw.collection === 'string'
+          ? { collection: raw.collection }
+          : {}),
         packageId,
-        exposed: isExposed(raw.decoratorConfig),
+        exposed,
+        ...(labelKey ? { labelKey } : {}),
         ...(description ? { description } : {}),
+        ...(descriptionKey ? { descriptionKey } : {}),
       });
     }
     if (Array.isArray(manifest.recipes)) {

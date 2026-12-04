@@ -1,7 +1,12 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../i18n.editor.js';
+import { useI18n } from '../i18n-context.js';
 import {
   type ContentFieldMode,
   type ContentStatusFieldName,
@@ -65,9 +70,9 @@ function updateField(key: string, value: unknown) {
   {#if shown.has('type')}
     <FormGroup label={t(M['content.content_fields.type'])} id="{idPrefix}-type">
       <Select name="type" value={data.type || 'article'} onchange={(event) => updateField('type', event.currentTarget.value)}>
-        <option value="article">Article</option>
-        <option value="document">Document</option>
-        <option value="mirror">Mirror</option>
+        <option value="article">{uiText(L["content.content_status_fields.copy_1"])}</option>
+        <option value="document">{uiText(L["content.content_status_fields.copy_2"])}</option>
+        <option value="mirror">{uiText(L["content.content_status_fields.copy_3"])}</option>
         <option value="video-segment">{t(M['content.content_status_fields.video_segment'])}</option>
       </Select>
     </FormGroup>
@@ -75,9 +80,9 @@ function updateField(key: string, value: unknown) {
   {#if shown.has('state')}
     <FormGroup label={t(M['content.content_fields.state'])} id="{idPrefix}-state">
       <Select name="state" value={data.state || 'active'} onchange={(event) => updateField('state', event.currentTarget.value)}>
-        <option value="active">Active</option>
-        <option value="highlighted">Highlighted</option>
-        <option value="deprecated">Deprecated</option>
+        <option value="active">{uiText(L["content.content_status_fields.copy_4"])}</option>
+        <option value="highlighted">{uiText(L["content.content_status_fields.copy_5"])}</option>
+        <option value="deprecated">{uiText(L["content.content_status_fields.copy_6"])}</option>
       </Select>
     </FormGroup>
   {/if}

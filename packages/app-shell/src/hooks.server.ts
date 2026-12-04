@@ -10,6 +10,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { appsRestHandle } from '#lib/server/apps-rest.js';
 import { installChangeReview } from '#lib/server/change-review.js';
 import { registerEmbeddedDrain } from '#lib/server/embed-slot.js';
+import { installErrorReporting } from '#lib/server/error-reporting.js';
 import { closeAllStreams } from '#lib/server/events.js';
 import { drainShell, shellProfile } from '#lib/server/host.js';
 import { installHostedInferenceGate } from '#lib/server/hosted-inference.js';
@@ -38,6 +39,7 @@ import { createDrain } from '#lib/server/shutdown.js';
 import { runtime } from '#lib/server/smrt.js';
 import { storageMeteringHandle } from '#lib/server/storage-metering-handle.js';
 import { building, dev } from '$app/env';
+import { documentLocale } from './i18n/document.js';
 
 export const init = async () => {
   // `smrt-app-shell migrate-schema` (#5767, `build/migrate.js`): the one place
@@ -57,6 +59,10 @@ export const init = async () => {
     );
     return;
   }
+  // `GLITCHTIP_DSN` set: server error reporting starts with no app code
+  // (#5912). Unset: nothing runs and the SDK is never imported. Before the
+  // gate, so a startup failure is reported too.
+  if (!building) await installErrorReporting();
   await runtime.ready();
   // The ordered drain (end streams, wait for imports, close every open app),
   // handed to whoever owns the listener through the build's entries: `./start`
@@ -132,4 +138,11 @@ export const handle = sequence(
   runtime.handle,
   storageMeteringHandle,
   appsRestHandle,
+  async ({ event, resolve }) =>
+    resolve(event, {
+      transformPageChunk: documentLocale(() => ({
+        locale: event.locals.i18n?.locale ?? 'en',
+        direction: event.locals.direction ?? 'ltr',
+      })),
+    }),
 );

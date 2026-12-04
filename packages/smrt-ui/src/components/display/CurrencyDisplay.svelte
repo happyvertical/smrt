@@ -16,10 +16,8 @@ function normalizeCurrencyCode(value: unknown): NormalizedCurrency | null {
   return minorUnitDigits === undefined ? null : { code, minorUnitDigits };
 }
 
-function invalidCurrencyCode(value: unknown): string {
-  if (typeof value !== 'string') return '(non-string)';
+function invalidCurrencyCode(value: string): string {
   const characters = Array.from(value.trim());
-  if (characters.length === 0) return '(empty)';
 
   let diagnostic = '';
   let consumed = 0;
@@ -116,17 +114,22 @@ const { t } = i18n;
 
 interface FormattedCurrency {
   text: string;
-  invalidCode: string | null;
+  invalid: boolean;
 }
 
 // Format amount using the platform's canonical currency formatter.
 const formatted = $derived.by((): FormattedCurrency => {
   const normalizedCurrency = normalizeCurrencyCode(currency);
   if (!normalizedCurrency) {
-    const invalidCode = invalidCurrencyCode(currency);
+    if (typeof currency !== 'string')
+      return { text: t(M['ui.currency_display.non_string_code']), invalid: true };
+    if (!currency.trim())
+      return { text: t(M['ui.currency_display.empty_code']), invalid: true };
     return {
-      text: t(M['ui.currency_display.invalid_code'], { code: invalidCode }),
-      invalidCode,
+      text: t(M['ui.currency_display.invalid_code'], {
+        code: invalidCurrencyCode(currency),
+      }),
+      invalid: true,
     };
   }
 
@@ -150,7 +153,7 @@ const formatted = $derived.by((): FormattedCurrency => {
     formatter = new Intl.NumberFormat(locale ?? i18n.locale, formatOptions);
   } catch {
     // Locale/settings errors must not misreport a valid currency as invalid.
-    return { text: '–', invalidCode: null };
+    return { text: '–', invalid: false };
   }
 
   let majorAmount: number | bigint | Intl.StringNumericLiteral =
@@ -161,7 +164,7 @@ const formatted = $derived.by((): FormattedCurrency => {
         text: t(M['ui.currency_display.no_minor_unit'], {
           code: normalizedCurrency.code,
         }),
-        invalidCode: normalizedCurrency.code,
+        invalid: true,
       };
     }
     const exactAmount = exactMajorUnitValue(
@@ -171,7 +174,7 @@ const formatted = $derived.by((): FormattedCurrency => {
     if (exactAmount === null) {
       return {
         text: t(M['ui.currency_display.invalid_minor_unit_amount']),
-        invalidCode: normalizedCurrency.code,
+        invalid: true,
       };
     }
     majorAmount = exactAmount;
@@ -186,7 +189,7 @@ const formatted = $derived.by((): FormattedCurrency => {
     display = `-${display}`;
   }
 
-  return { text: display, invalidCode: null };
+  return { text: display, invalid: false };
 });
 
 // Determine color class
@@ -203,7 +206,7 @@ const colorClass = $derived.by(() => {
   class:smrt-currency-display__lg={size === 'lg'}
   class:smrt-currency-display__negative={colorClass === 'negative'}
   class:smrt-currency-display__positive={colorClass === 'positive'}
-  class:smrt-currency-display__invalid={formatted.invalidCode !== null} data-smrt-component="CurrencyDisplay"
+  class:smrt-currency-display__invalid={formatted.invalid} data-smrt-component="CurrencyDisplay"
 >
   {formatted.text}
 </span>

@@ -53,35 +53,64 @@ export class ContentVersion extends SmrtObject {
     requiredFor: 'identity',
     onDelete: 'CASCADE',
   })
-  @field({ description: 'The piece this version belongs to.' })
+  @field({
+    description: 'The piece this version belongs to.',
+    descriptionKey: 'content.schema.ContentVersion.contentId.description',
+    labelKey: 'content.schema.ContentVersion.contentId.label',
+  })
   contentId = '';
 
-  @field({ description: 'The number of this version, counting up from one.' })
+  @field({
+    description: 'The number of this version, counting up from one.',
+    descriptionKey: 'content.schema.ContentVersion.version.description',
+    labelKey: 'content.schema.ContentVersion.version.label',
+  })
   version = 1;
 
   @field({
     description:
       'Why the version was saved: a draft, a review, a publication or a correction.',
+    descriptionKey: 'content.schema.ContentVersion.kind.description',
+    labelKey: 'content.schema.ContentVersion.kind.label',
   })
   kind: ContentVersionKind = 'manual';
 
-  @field({ description: 'The headline as it was in this version.' })
+  @field({
+    description: 'The headline as it was in this version.',
+    descriptionKey: 'content.schema.ContentVersion.title.description',
+    labelKey: 'content.schema.ContentVersion.title.label',
+  })
   title = '';
+  @field({ labelKey: 'content.schema.ContentVersion.description.label' })
   description = '';
+  @field({ labelKey: 'content.schema.ContentVersion.body.label' })
   body = '';
 
-  @field({ description: 'Where the piece stood when this version was saved.' })
+  @field({
+    description: 'Where the piece stood when this version was saved.',
+    descriptionKey: 'content.schema.ContentVersion.status.description',
+    labelKey: 'content.schema.ContentVersion.status.label',
+  })
   status = 'draft';
 
-  @field({ description: 'A short note on what changed in this version.' })
+  @field({
+    description: 'A short note on what changed in this version.',
+    descriptionKey: 'content.schema.ContentVersion.summary.description',
+    labelKey: 'content.schema.ContentVersion.summary.label',
+  })
   summary = '';
+  @field({ labelKey: 'content.schema.ContentVersion.snapshot.label' })
   snapshot = '{}';
+  @field({ labelKey: 'content.schema.ContentVersion.metadata.label' })
   metadata = '';
 
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  @field({ description: 'When this version was saved.' })
+  @field({
+    description: 'When this version was saved.',
+    descriptionKey: 'content.schema.ContentVersion.createdAt.description',
+  })
   createdAt = new Date();
   updatedAt = new Date();
 

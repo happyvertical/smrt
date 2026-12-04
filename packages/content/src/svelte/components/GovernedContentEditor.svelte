@@ -1,4 +1,10 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+import '../i18n.readiness.js';
+
+const { t: uiText } = useUIText();
+
 import { untrack } from 'svelte';
 import type {
   ContentEditorAssistantContextChange,
@@ -68,7 +74,7 @@ let {
   contentId = 'new',
   defaultRelationship = 'supports',
   reviewProfileKey = 'publication',
-  customReviewLabel = 'Custom Review',
+  customReviewLabel: customReviewLabelProp,
   customReviewInstructions = '',
   customReviewPolicyKey = 'custom',
   enforcePublishReadiness = false,
@@ -84,6 +90,11 @@ let {
   onSave,
   onCancel,
 }: Props = $props();
+
+const customReviewLabel = $derived(
+  customReviewLabelProp ??
+    uiText(L['content.governed_content_editor.dynamic_1']),
+);
 
 function getInitialSelectedFactIds(nextContent?: ContentData) {
   return Array.isArray(nextContent?.factIds)
@@ -157,6 +168,7 @@ const activeEnforcePublishReadiness = $derived(
 );
 const publishReadinessState = $derived(
   evaluateContentPublishReadiness({
+    translate: uiText,
     status: draftContent?.status || governedContent?.status,
     contentId:
       typeof resolvedContentId === 'string' && resolvedContentId !== 'new'

@@ -25,7 +25,8 @@ import JobStatusBadge from './JobStatusBadge.svelte';
 import type { JobData, JobFilter, JobSort } from './types.js';
 import { formatRelativeTime, getPriorityLabel } from './types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Jobs to display */
@@ -171,14 +172,14 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
 
 // Sortable header columns (labels routed through i18n where keyed).
 const sortColumns = $derived([
-  { id: 'status', label: 'Status' },
-  { id: 'queue', label: 'Queue' },
-  { id: 'objectType', label: 'Object' },
-  { id: 'method', label: 'Method' },
-  { id: 'priority', label: 'Priority' },
-  { id: 'attempts', label: 'Attempts' },
-  { id: 'createdAt', label: 'Created' },
-  { id: 'runAt', label: t(M['jobs.job_list.run_at']) },
+  { id: 'status', label: M['jobs.interface.status'] },
+  { id: 'queue', label: M['jobs.interface.queue'] },
+  { id: 'objectType', label: M['jobs.interface.object'] },
+  { id: 'method', label: M['jobs.interface.method'] },
+  { id: 'priority', label: M['jobs.interface.priority'] },
+  { id: 'attempts', label: M['jobs.interface.attempts'] },
+  { id: 'createdAt', label: M['jobs.interface.created'] },
+  { id: 'runAt', label: M['jobs.job_list.run_at'] },
 ]);
 </script>
 
@@ -202,14 +203,14 @@ const sortColumns = $derived([
           <SortableHeader
             class="smrt-job-list__cell smrt-job-list__cell-sortable"
             columnId={column.id}
-            label={column.label}
+            label={t(column.label)}
             {sort}
             spec={JOB_LIST_SORT}
             onSort={handleSort}
           />
         {/each}
         {#if showActions}
-          <th class="smrt-job-list__cell" data-smrt-part="cell">Actions</th>
+          <th class="smrt-job-list__cell" data-smrt-part="cell">{t(M["jobs.interface.actions"])}</th>
         {/if}
       </tr>
     </thead>
@@ -276,16 +277,16 @@ const sortColumns = $derived([
               <code>{job.method}</code>
             </td>
             <td class="smrt-job-list__cell smrt-job-list__cell-priority" data-smrt-part="cell">
-              {getPriorityLabel(job.priority)}
+              {t(M[`jobs.interface.priority_${getPriorityLabel(job.priority).toLowerCase() as "critical" | "high" | "normal" | "low"}`])}
             </td>
             <td class="smrt-job-list__cell smrt-job-list__cell-attempts" data-smrt-part="cell">
-              {job.attempts}/{job.maxAttempts}
+              {new Intl.NumberFormat(i18n.locale).format(job.attempts)}/{new Intl.NumberFormat(i18n.locale).format(job.maxAttempts)}
             </td>
             <td class="smrt-job-list__cell smrt-job-list__cell-date" data-smrt-part="cell">
-              {formatRelativeTime(job.createdAt)}
+              {formatRelativeTime(job.createdAt, i18n.locale)}
             </td>
             <td class="smrt-job-list__cell smrt-job-list__cell-date" data-smrt-part="cell">
-              {formatRelativeTime(job.runAt)}
+              {formatRelativeTime(job.runAt, i18n.locale)}
             </td>
             {#if showActions}
               <td class="smrt-job-list__cell smrt-job-list__cell-actions" data-smrt-part="cell">
@@ -308,6 +309,10 @@ const sortColumns = $derived([
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-job-list__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-job-list__root :global(input), .smrt-job-list__root :global(select), .smrt-job-list__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-job-list__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-job-list__root {
     width: 100%;
     overflow-x: auto;
@@ -340,7 +345,7 @@ const sortColumns = $derived([
     max-width: 200px;
   }
   .smrt-job-list__object-id {
-    margin-left: var(--smrt-spacing-xs, 0.25rem);
+    margin-inline-start: var(--smrt-spacing-xs, 0.25rem);
   }
   .smrt-job-list__cell-method code {
     padding: 0.125rem 0.375rem;
@@ -391,7 +396,7 @@ const sortColumns = $derived([
   control carries the padding. */
   .smrt-job-list__head :global(th) {
     font-weight: var(--smrt-typography-weight-semibold, 600);
-    text-align: left;
+    text-align: start;
     border-bottom: var(--smrt-hairline);
   }
   .smrt-job-list__body tr {

@@ -16,6 +16,7 @@
 import { Alert, Badge, Button } from '@happyvertical/smrt-ui';
 import { Form, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber } from '@happyvertical/smrt-ui/i18n/format';
 import { M } from '../i18n.js';
 import {
   type BomComponentOption,
@@ -27,7 +28,8 @@ import {
 } from '../types.js';
 import BomStructureTree from './BomStructureTree.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** What a host handler returns: `false` keeps the editor's draft. */
 // biome-ignore lint/suspicious/noConfusingVoidType: a handler may return nothing.
@@ -217,6 +219,12 @@ function errorText(field: BomLineDraftField): string {
 
 const showActions = $derived(Boolean(onupdate || onremove));
 const ancestors = $derived(bomId ? [bomId] : []);
+function displayQuantity(value: number): string {
+  return formatLocalizedNumber(value, {
+    locale: i18n.locale,
+    options: { maximumFractionDigits: 6 },
+  });
+}
 </script>
 
 <div class="smrt-bom-editor__root" data-smrt-component="BomEditor">
@@ -331,9 +339,9 @@ const ancestors = $derived(bomId ? [bomId] : []);
                   />
                 </td>
               {:else}
-                <td class="smrt-bom-editor__number" data-smrt-part="cell">{line.qtyPerUnit}</td>
+                <td class="smrt-bom-editor__number" data-smrt-part="cell">{displayQuantity(line.qtyPerUnit)}</td>
                 <td>{line.uom}</td>
-                <td class="smrt-bom-editor__number" data-smrt-part="cell">{line.wastePercent}</td>
+                <td class="smrt-bom-editor__number" data-smrt-part="cell">{displayQuantity(line.wastePercent)}</td>
               {/if}
               {#if showActions}
                 <td>
@@ -511,11 +519,11 @@ const ancestors = $derived(bomId ? [bomId] : []);
     margin: 0;
   }
   .smrt-bom-editor__sub-bill {
-    padding-left: 1rem;
+    padding-inline-start: 1rem;
   }
   .smrt-bom-editor__errors {
     margin: 0.25rem 0 0;
-    padding-left: 1rem;
+    padding-inline-start: 1rem;
   }
   .smrt-bom-editor__add-heading {
     margin: 0 0 0.5rem;
@@ -542,7 +550,7 @@ const ancestors = $derived(bomId ? [bomId] : []);
   }
   .smrt-bom-editor__table th,
   .smrt-bom-editor__table td {
-    text-align: left;
+    text-align: start;
     vertical-align: top;
     border-bottom: var(--smrt-hairline);
   }
@@ -562,7 +570,7 @@ const ancestors = $derived(bomId ? [bomId] : []);
     color: var(--smrt-color-on-surface-variant, inherit);
   }
   .smrt-bom-editor__sub-bill {
-    border-left: 2px solid var(--smrt-color-outline-variant, transparent);
+    border-inline-start: 2px solid var(--smrt-color-outline-variant, transparent);
   }
   .smrt-bom-editor__errors {
     color: var(--smrt-color-error, inherit);

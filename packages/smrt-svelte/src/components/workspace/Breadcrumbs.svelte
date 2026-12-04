@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * Breadcrumbs — generic breadcrumb trail primitive.
  *
@@ -27,7 +33,7 @@ interface Props {
   pathname?: string;
   /** Optional leading crumb (e.g. site name). Auto mode only. */
   rootCrumb?: BreadcrumbItem;
-  /** Capitalize fallback labels for unknown segments. Default: true. */
+  /** Capitalize fallback labels for unknown segments. Defaultue. */
   capitalize?: boolean;
   /** Skip pathname segments through this path (e.g. `'sites/foo'`). */
   startAfter?: string;
@@ -42,7 +48,7 @@ const {
   rootCrumb,
   capitalize = true,
   startAfter,
-  'aria-label': ariaLabel = 'Breadcrumb',
+  'aria-label': ariaLabel,
 }: Props = $props();
 
 const crumbs = $derived.by((): BreadcrumbItem[] => {
@@ -58,9 +64,13 @@ const crumbs = $derived.by((): BreadcrumbItem[] => {
 });
 
 const lastIndex = $derived(crumbs.length - 1);
+
+const localizedAriaLabel = $derived(
+  ariaLabel ?? t(L['ui.localized.breadcrumbs.breadcrumb']),
+);
 </script>
 
-<nav class="smrt-breadcrumbs" aria-label={ariaLabel} data-smrt-component="Breadcrumbs">
+<nav class="smrt-breadcrumbs" aria-label={localizedAriaLabel} data-smrt-component="Breadcrumbs">
   <ol class="smrt-breadcrumbs__crumb-list" data-smrt-part="list">
     {#each crumbs as crumb, i (`${i}:${crumb.href ?? crumb.label}`)}
       <li class="smrt-breadcrumbs__crumb-item" data-smrt-part="item">

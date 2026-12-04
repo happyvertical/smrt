@@ -83,6 +83,7 @@ export interface ImageAdjustVariant {
   label: string;
   /** One plain sentence, or omitted. */
   description?: string;
+  descriptionKey?: string;
   adjustments: ImageAdjustments;
 }
 
@@ -90,21 +91,64 @@ export interface ImageAdjustVariant {
 export const IMAGE_ADJUST_OPERATIONS: ReadonlyArray<{
   id: ImageAdjustOperation;
   description: string;
+  descriptionKey?: string;
 }> = Object.freeze([
-  { id: 'brighter', description: 'Lighten the picture.' },
-  { id: 'darker', description: 'Darken the picture.' },
-  { id: 'more-contrast', description: 'Stronger lights and darks.' },
-  { id: 'less-contrast', description: 'Softer, flatter lights and darks.' },
-  { id: 'more-color', description: 'Richer colour.' },
-  { id: 'less-color', description: 'Muted colour.' },
-  { id: 'black-and-white', description: 'No colour.' },
-  { id: 'rotate', description: 'Turn the picture a quarter or half turn.' },
-  { id: 'flip', description: 'Mirror the picture.' },
+  {
+    id: 'brighter',
+    description: 'Lighten the picture.',
+    descriptionKey: 'images.adjustment.lighten_the_picture',
+  },
+  {
+    id: 'darker',
+    description: 'Darken the picture.',
+    descriptionKey: 'images.adjustment.darken_the_picture',
+  },
+  {
+    id: 'more-contrast',
+    description: 'Stronger lights and darks.',
+    descriptionKey: 'images.adjustment.stronger_lights_and_darks',
+  },
+  {
+    id: 'less-contrast',
+    description: 'Softer, flatter lights and darks.',
+    descriptionKey: 'images.adjustment.softer__flatter_lights_and_darks',
+  },
+  {
+    id: 'more-color',
+    description: 'Richer colour.',
+    descriptionKey: 'images.adjustment.richer_colour',
+  },
+  {
+    id: 'less-color',
+    description: 'Muted colour.',
+    descriptionKey: 'images.adjustment.muted_colour',
+  },
+  {
+    id: 'black-and-white',
+    description: 'No colour.',
+    descriptionKey: 'images.adjustment.no_colour',
+  },
+  {
+    id: 'rotate',
+    description: 'Turn the picture a quarter or half turn.',
+    descriptionKey: 'images.adjustment.turn_the_picture_a_quarter_or_half_turn',
+  },
+  {
+    id: 'flip',
+    description: 'Mirror the picture.',
+    descriptionKey: 'images.adjustment.mirror_the_picture',
+  },
   {
     id: 'zoom',
     description: 'Zoom in on one part of the picture (a closer crop).',
+    descriptionKey:
+      'images.adjustment.zoom_in_on_one_part_of_the_picture__a_closer_crop',
   },
-  { id: 'resize', description: 'Make the picture smaller.' },
+  {
+    id: 'resize',
+    description: 'Make the picture smaller.',
+    descriptionKey: 'images.adjustment.make_the_picture_smaller',
+  },
 ]);
 
 const OPERATION_IDS = new Set<string>(
@@ -312,7 +356,7 @@ const PERCENT_STEPS = [10, 20, 30] as const;
  * Two to four versions for one operation, mildest first. `focus` is where a
  * zoom centres (default the middle).
  */
-export function imageAdjustVariants(
+function buildImageAdjustVariants(
   operation: ImageAdjustOperation,
   options: { focus?: ImageFocus } = {},
 ): ImageAdjustVariant[] {
@@ -364,6 +408,8 @@ export function imageAdjustVariants(
           id: 'bw-contrast',
           label: 'Black and white, stronger',
           description: 'More contrast, like a newspaper photo.',
+          descriptionKey:
+            'images.adjustment.more_contrast__like_a_newspaper_photo',
           adjustments: { grayscale: true, contrast: 1.25 },
         },
         {
@@ -431,7 +477,7 @@ export function imageAdjustVariants(
 }
 
 /** A plain sentence for adjustments ("20% brighter, black and white"). */
-export function describeImageAdjustments(input: ImageAdjustments): string {
+function buildImageAdjustmentDescription(input: ImageAdjustments): string {
   const a = normalizeImageAdjustments(input);
   const percent = (value: number) => Math.round(Math.abs(value - 1) * 100);
   const parts: string[] = [];
@@ -576,4 +622,146 @@ export async function applyImageAdjustments(
     width: out.info.width,
     height: out.info.height,
   };
+}
+
+/** Optional presentation context. No locale, registry, database or browser state is cached. */
+export interface ImageAdjustmentLocaleOptions {
+  locale?: string;
+  translate?: (
+    key: string,
+    variables?: Record<string, string | number>,
+  ) => string;
+}
+/** Localized variants retain the exact original adjustment payload and stable IDs. */
+export function imageAdjustVariants(
+  operation: ImageAdjustOperation,
+  options: { focus?: ImageFocus } & ImageAdjustmentLocaleOptions = {},
+): ImageAdjustVariant[] {
+  const variants = buildImageAdjustVariants(operation, options);
+  if (!options.translate) return variants;
+  const translate = (key: string, vars?: Record<string, string | number>) =>
+    options.translate?.(key, vars) ?? key;
+  const labelKeys: Record<string, string> = {
+    'Black and white': 'images.adjustment.black_and_white',
+    'Black and white, stronger': 'images.adjustment.black_and_white__stronger',
+    'Black and white, softer': 'images.adjustment.black_and_white__softer',
+    'Turn right': 'images.adjustment.turn_right',
+    'Turn left': 'images.adjustment.turn_left',
+    'Upside down': 'images.adjustment.upside_down',
+    'Mirror left to right': 'images.adjustment.mirror_left_to_right',
+    'Mirror top to bottom': 'images.adjustment.mirror_top_to_bottom',
+    'A little closer': 'images.adjustment.a_little_closer',
+    Closer: 'images.adjustment.closer',
+    'Much closer': 'images.adjustment.much_closer',
+    'Large (1600 wide)': 'images.adjustment.large__1600_wide',
+    'Medium (1200 wide)': 'images.adjustment.medium__1200_wide',
+    'Small (800 wide)': 'images.adjustment.small__800_wide',
+    'More contrast, like a newspaper photo.':
+      'images.adjustment.more_contrast__like_a_newspaper_photo',
+  };
+  const percentKeys: Record<string, string> = {
+    brighter: 'images.adjustment.percent__brighter',
+    darker: 'images.adjustment.percent__darker',
+    'more contrast': 'images.adjustment.percent__more_contrast',
+    'less contrast': 'images.adjustment.percent__less_contrast',
+    'more colour': 'images.adjustment.percent__more_colour',
+    'less colour': 'images.adjustment.percent__less_colour',
+  };
+  return variants.map((variant) => {
+    const match = /^(\d+)% (.+)$/.exec(variant.label);
+    const label =
+      match && percentKeys[match[2]]
+        ? translate(percentKeys[match[2]], {
+            percent: new Intl.NumberFormat(options.locale ?? 'en', {
+              style: 'percent',
+            }).format(Number(match[1]) / 100),
+          })
+        : translate(labelKeys[variant.label]);
+    return {
+      ...variant,
+      label:
+        label === (match ? percentKeys[match[2]] : labelKeys[variant.label])
+          ? variant.label
+          : label,
+      ...(variant.description
+        ? {
+            description:
+              translate(labelKeys[variant.description]) ===
+              labelKeys[variant.description]
+                ? variant.description
+                : translate(labelKeys[variant.description]),
+          }
+        : {}),
+    };
+  });
+}
+/** Localized plain summary of adjustments, with complete messages and locale-aware list grammar. */
+export function describeImageAdjustments(
+  input: ImageAdjustments,
+  options: ImageAdjustmentLocaleOptions = {},
+): string {
+  if (!options.translate) return buildImageAdjustmentDescription(input);
+  const a = normalizeImageAdjustments(input),
+    t = options.translate,
+    parts: string[] = [];
+  const key = (text: string) => keys[text];
+  const keys: Record<string, string> = {
+    'turned right': 'images.adjustment.turned_right',
+    'turned left': 'images.adjustment.turned_left',
+    'turned upside down': 'images.adjustment.turned_upside_down',
+    'mirrored left to right': 'images.adjustment.mirrored_left_to_right',
+    'mirrored top to bottom': 'images.adjustment.mirrored_top_to_bottom',
+    'zoomed in': 'images.adjustment.zoomed_in',
+    'black and white': 'images.adjustment.black_and_white',
+    smaller: 'images.adjustment.smaller',
+    unchanged: 'images.adjustment.unchanged',
+    '{percent} brighter': 'images.adjustment.percent__brighter',
+    '{percent} darker': 'images.adjustment.percent__darker',
+    '{percent} more contrast': 'images.adjustment.percent__more_contrast',
+    '{percent} less contrast': 'images.adjustment.percent__less_contrast',
+    '{percent} more colour': 'images.adjustment.percent__more_colour',
+    '{percent} less colour': 'images.adjustment.percent__less_colour',
+  };
+  const render = (text: string, vars: Record<string, string> = {}) => {
+    const result = t(key(text), vars);
+    return result === key(text)
+      ? text.replace(/\{([^}]+)\}/g, (_, name) => vars[name] ?? '')
+      : result;
+  };
+  const add = (text: string) => parts.push(render(text));
+  if (a.rotate)
+    add(
+      a.rotate === 90
+        ? 'turned right'
+        : a.rotate === 270
+          ? 'turned left'
+          : 'turned upside down',
+    );
+  if (a.flipHorizontal) add('mirrored left to right');
+  if (a.flipVertical) add('mirrored top to bottom');
+  if (a.region) add('zoomed in');
+  const percent = (value: number) =>
+    new Intl.NumberFormat(options.locale ?? 'en', { style: 'percent' }).format(
+      Math.abs(value - 1),
+    );
+  for (const [value, up, down] of [
+    [a.brightness, 'brighter', 'darker'],
+    [a.contrast, 'more contrast', 'less contrast'],
+    [a.saturation, 'more colour', 'less colour'],
+  ] as const) {
+    if (value != null)
+      parts.push(
+        render('{percent} ' + (value > 1 ? up : down), {
+          percent: percent(value),
+        }),
+      );
+  }
+  if (a.grayscale) add('black and white');
+  if (a.maxWidth != null || a.maxHeight != null) add('smaller');
+  return parts.length
+    ? new Intl.ListFormat(options.locale ?? 'en', {
+        style: 'long',
+        type: 'conjunction',
+      }).format(parts)
+    : render('unchanged');
 }

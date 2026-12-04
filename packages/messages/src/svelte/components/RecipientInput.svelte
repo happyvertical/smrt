@@ -20,14 +20,18 @@ export interface Props {
 </script>
 
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+const i18n = useI18n();
+const { t } = i18n;
+import { L } from '../strings.js';
   import { Input } from '@happyvertical/smrt-ui/forms';
   import { Button } from '@happyvertical/smrt-ui/ui';
 
   let {
-    label = 'To',
+    label,
     recipients = [],
     onchange,
-    placeholder = 'Add recipient...',
+    placeholder,
     suggest,
   }: Props = $props();
 
@@ -59,9 +63,7 @@ export interface Props {
     inputValue = '';
     onchange?.([...recipients, { ...entry, isValid: true }]);
   }
-  const inputId = $derived(
-    `recipient-input-${label.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}`,
-  );
+  const inputId = $props.id();
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -97,7 +99,7 @@ export interface Props {
 </script>
 
 <div class="smrt-recipient-input__root" data-smrt-component="RecipientInput">
-  <label class="smrt-recipient-input__label" data-smrt-part="label" for={inputId}>{label}</label>
+  <label class="smrt-recipient-input__label" data-smrt-part="label" for={inputId}>{label ?? t(L['messages.recipientinput.to'])}</label>
   <div class="smrt-recipient-input__body" data-smrt-part="body">
     {#each recipients as recipient, i}
       <span class="smrt-recipient-input__chip" class:smrt-recipient-input__invalid={!recipient.isValid} data-smrt-part="badge">
@@ -105,7 +107,7 @@ export interface Props {
         <Button
           variant="ghost"
           size="sm"
-          class="chip-remove"
+          class="chip-remove" aria-label={t(L['messages.recipient_input.remove'], { name: recipient.name || recipient.address })}
           onclick={() => removeRecipient(i)}
         >×</Button>
       </span>
@@ -115,12 +117,12 @@ export interface Props {
       type="text"
       class="recipient-field"
       bind:value={inputValue}
-      {placeholder}
+      placeholder={placeholder ?? t(L['messages.recipientinput.add_recipient'])}
       onkeydown={handleKeydown}
       onblur={addRecipient}
     />
     {#if suggestions.length}
-      <ul class="smrt-recipient-input__suggestions" data-smrt-part="suggestions" role="listbox" aria-label={label}>
+      <ul class="smrt-recipient-input__suggestions" data-smrt-part="suggestions" role="listbox" aria-label={label ?? t(L['messages.recipientinput.to'])}>
         {#each suggestions as entry}
           <li role="option" aria-selected="false">
             <Button

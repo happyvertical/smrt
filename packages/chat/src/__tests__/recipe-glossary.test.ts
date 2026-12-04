@@ -132,6 +132,7 @@ for (const [pkg, ids] of [
             path: '/chat/rooms',
             export: '@happyvertical/smrt-chat/svelte#ChatLayout',
             label: 'Team chat',
+            labelKey: 'chat.recipe.team_chat_2',
           },
         ]);
         const entry = readFileSync(

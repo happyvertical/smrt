@@ -1,6 +1,8 @@
-import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 
 export const M = defineMessages({
+  'ui.screens.policy_mismatch':
+    "Field policy is for '{policyObject}', not '{screenObject}'.",
   'ui.screens.create_title': 'New {name}',
   'ui.screens.edit_title': 'Edit {name}',
   'ui.screens.create_action': 'New {name}',

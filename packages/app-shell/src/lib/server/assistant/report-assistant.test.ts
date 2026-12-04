@@ -80,3 +80,39 @@ it('an ad-hoc run has a result but no saved-report link', async () => {
   );
   expect(result?.type === 'tool_result' && result.report?.href).toBeUndefined();
 });
+
+it('tags actual report filter errors for the chip and retains the model diagnostic', async () => {
+  const report = {
+    version: 1,
+    title: 'One time',
+    source: 'Sale',
+    measures: [{ fn: 'count', as: 'total' }],
+    filters: [{ field: 'amount', op: 'invalid-comparison', value: 2 }],
+  };
+  const diagnostic = await callTool(h.owner, 'app_runreport', { report });
+  expect(diagnostic).toMatchObject({
+    isError: true,
+    reportFailure: 'filter_comparison',
+    structuredContent: {
+      error: expect.stringContaining(
+        'The report definition is invalid at spec.filters[0].op:',
+      ),
+    },
+  });
+  const { model } = scripted([
+    () => say('', call('app_runreport', { report })),
+    () => say('The filter failed.'),
+  ]);
+  const out = await drive({ principal: h.owner, model });
+  expect(out.events.find((e) => e.type === 'tool_result')).toMatchObject({
+    ok: false,
+    reportFailure: 'filter_comparison',
+    summary:
+      'A filter in that report used a comparison the app cannot do, so nothing was run.',
+  });
+  expect(
+    (await viewMessages(out.threadId)).find((m) => m.tool)?.tool,
+  ).toMatchObject({
+    reportFailure: 'filter_comparison',
+  });
+});

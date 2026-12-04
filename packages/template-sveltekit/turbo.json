@@ -3,6 +3,9 @@
   "tasks": {
     "build": {
       "inputs": ["$TURBO_DEFAULT$"]
+    },
+    "test": {
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     }
   }
 }

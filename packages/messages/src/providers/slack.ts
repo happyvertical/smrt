@@ -31,6 +31,7 @@ export function ensureSlackMessagingProvider(): void {
   registerMessagingProvider({
     id: 'slack',
     label: 'Slack',
+    labelKey: 'messages.provider.slack',
     channel: 'slack',
     available: true,
     configurationFields: [],
@@ -38,6 +39,7 @@ export function ensureSlackMessagingProvider(): void {
       {
         id: 'botToken',
         label: 'Bot token',
+        labelKey: 'messages.provider.bot_token',
         type: 'password',
         required: true,
       },
@@ -46,6 +48,7 @@ export function ensureSlackMessagingProvider(): void {
       {
         id: 'channelId',
         label: 'Channel ID',
+        labelKey: 'messages.provider.channel_id',
         type: 'string',
         required: true,
       },

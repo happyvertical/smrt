@@ -1,0 +1,67 @@
+/** Registered English defaults for recorded prompt history and comparison. */
+import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+
+export const M = defineMessages({
+  'inference.prompt_history.recorded_cost_basis':
+    'Estimated costs use the provider:model rates in USD per 1K tokens recorded at call time, including configured cost rates. Calls without matching rates are counted as uncosted, not priced at zero.',
+  'inference.prompt_history.blocked': 'Blocked',
+  'inference.prompt_history.calls': 'Calls',
+  'inference.prompt_history.compare': 'Compare',
+  'inference.prompt_history.comparison_summary':
+    'Cost basis: {costBasis}. Rows: {rows}; unmatched: {unmatched}; in both sides: {inBoth}; external-agent rows excluded: {externalAgent}.',
+  'inference.prompt_history.comparison_title': 'Comparison: {promptKey}',
+  'inference.prompt_history.empty_history':
+    'No recorded templates for this prompt and window.',
+  'inference.prompt_history.empty_transcripts':
+    'No stored transcripts for this side.',
+  'inference.prompt_history.first_seen': 'First seen',
+  'inference.prompt_history.hash': 'Template hash',
+  'inference.prompt_history.heading': 'Prompt history and comparison',
+  'inference.prompt_history.history_title': 'Template history: {promptKey}',
+  'inference.prompt_history.intro':
+    'Explore recorded usage. These views never run prompts.',
+  'inference.prompt_history.last_seen': 'Last seen',
+  'inference.prompt_history.layers': 'Layers',
+  'inference.prompt_history.load_error':
+    'Recorded prompt history could not be loaded. Try again.',
+  'inference.prompt_history.load_history': 'Load template history',
+  'inference.prompt_history.loading': 'Loading recorded usage…',
+  'inference.prompt_history.metric': 'Metric',
+  'inference.prompt_history.metric_blocked': 'Blocked',
+  'inference.prompt_history.metric_calls': 'Calls',
+  'inference.prompt_history.metric_completionTokens': 'Completion tokens',
+  'inference.prompt_history.metric_degradedRate': 'Degraded rate',
+  'inference.prompt_history.metric_estimatedCost': 'Estimated cost (USD)',
+  'inference.prompt_history.metric_fallbackRate': 'Fallback rate',
+  'inference.prompt_history.metric_meanCost': 'Mean cost (costed calls)',
+  'inference.prompt_history.metric_meanScore': 'Mean score',
+  'inference.prompt_history.metric_p50': 'Latency p50 (ms)',
+  'inference.prompt_history.metric_p90': 'Latency p90 (ms)',
+  'inference.prompt_history.metric_p95': 'Latency p95 (ms)',
+  'inference.prompt_history.metric_p99': 'Latency p99 (ms)',
+  'inference.prompt_history.metric_promptTokens': 'Prompt tokens',
+  'inference.prompt_history.metric_totalTokens': 'Total tokens',
+  'inference.prompt_history.metric_transcriptCount': 'Stored transcripts',
+  'inference.prompt_history.metric_uncostedCalls': 'Uncosted calls',
+  'inference.prompt_history.model': 'Model (provider:model)',
+  'inference.prompt_history.models': 'Models',
+  'inference.prompt_history.outcomes': 'Outcome distribution',
+  'inference.prompt_history.prompt_key': 'Prompt key',
+  'inference.prompt_history.run_compare': 'Compare recorded runs',
+  'inference.prompt_history.selector_a': 'A: {selector}',
+  'inference.prompt_history.selector_b': 'B: {selector}',
+  'inference.prompt_history.side_a': 'Side A',
+  'inference.prompt_history.side_a_value': 'Side A value',
+  'inference.prompt_history.side_b': 'Side B',
+  'inference.prompt_history.side_b_value': 'Side B value',
+  'inference.prompt_history.since': 'Since',
+  'inference.prompt_history.tier': 'Tier',
+  'inference.prompt_history.transcript_summary': '{labels}; score {score}',
+  'inference.prompt_history.transcripts_title':
+    'Side {side} transcripts (worst-labelled first)',
+  'inference.prompt_history.unattributed': '(unattributed)',
+  'inference.prompt_history.unlabelled': 'Unlabelled',
+  'inference.prompt_history.until': 'Until',
+  'inference.prompt_history.use_a': 'Use as A',
+  'inference.prompt_history.use_b': 'Use as B',
+});

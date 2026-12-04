@@ -131,3 +131,34 @@ control of fetching and mutations.
 
 See [AGENTS.md](./AGENTS.md) for lifecycle, evidence, and package-boundary
 invariants.
+
+## Localization
+
+The server-safe `@happyvertical/smrt-marketing/i18n/catalog` export provides
+`messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including
+component and package-owned discovery text. Load this inventory when building
+the request snapshot, before importing lazy components. Components read the
+active `smrt-ui` i18n context and react to snapshot changes after mounting.
+Caller-supplied names, identifiers, custom labels and unknown domain values stay
+verbatim. Explicit formatting locales control numeric and date formatting, and
+the interface locale controls message grammar. Schedule dates display in UTC.
+Pass a `Date`, epoch milliseconds, or an ISO 8601 string. An ISO timestamp
+without an offset is interpreted as UTC, and invalid dates display as an em dash.
+Stock spend, budget, and channel-share phrases are complete catalog templates
+with named placeholders for the formatted amounts or percentages.
+
+Stock generated-field labels are cataloged by stable model and field identity,
+including inherited appearances. Custom host labels and stored record values
+retain their original text; localized help preserves the canonical schema
+description as its fallback.
+
+
+### Localization regression checks
+
+The package test command covers the mounted formatting, locale switching, and
+accessibility regressions. Run
+`pnpm --filter @happyvertical/smrt-marketing exec vitest run --config vitest.localization.config.ts`
+to verify that campaign objectives stay verbatim when the interface language
+changes. After building the package, run
+`node --test packages/marketing/agents/public-catalog.test.mjs` from the repository
+root to check the Node catalog exports.

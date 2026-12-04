@@ -35,7 +35,8 @@ let {
   children,
   onsubmit,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const instanceId = $props.id();
 const formId = $derived(id ?? `attachment-upload-${instanceId}`);
 const busy = $derived(

@@ -642,7 +642,10 @@ export const AGENTS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'agent-dashboard': {
     id: 'agent-dashboard',
     label: 'Agent Dashboard',
+    labelKey: 'agents.metadata.agent_dashboard',
     description: 'Combined overview panel for agent schedules',
+    descriptionKey:
+      'agents.metadata.combined_overview_panel_for_agent_schedules',
     icon: 'activity',
     category: 'admin',
     order: 1,
@@ -651,7 +654,9 @@ export const AGENTS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'agent-schedule-list': {
     id: 'agent-schedule-list',
     label: 'Agent Schedule List',
+    labelKey: 'agents.metadata.agent_schedule_list',
     description: 'List of scheduled agents',
+    descriptionKey: 'agents.metadata.list_of_scheduled_agents',
     icon: 'calendar',
     category: 'list',
     order: 2,
@@ -660,7 +665,10 @@ export const AGENTS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'agent-schedule-form': {
     id: 'agent-schedule-form',
     label: 'Agent Schedule Form',
+    labelKey: 'agents.metadata.agent_schedule_form',
     description: 'Form for creating or editing agent schedules',
+    descriptionKey:
+      'agents.metadata.form_for_creating_or_editing_agent_schedules',
     icon: 'edit',
     category: 'form',
     order: 3,
@@ -669,7 +677,9 @@ export const AGENTS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'agent-run-history': {
     id: 'agent-run-history',
     label: 'Agent Run History',
+    labelKey: 'agents.metadata.agent_run_history',
     description: 'History of agent runs',
+    descriptionKey: 'agents.metadata.history_of_agent_runs',
     icon: 'clock',
     category: 'list',
     order: 4,
@@ -678,7 +688,9 @@ export const AGENTS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'schedule-status-badge': {
     id: 'schedule-status-badge',
     label: 'Schedule Status Badge',
+    labelKey: 'agents.metadata.schedule_status_badge',
     description: 'Status indicator for schedule states',
+    descriptionKey: 'agents.metadata.status_indicator_for_schedule_states',
     icon: 'tag',
     category: 'display',
     order: 5,
@@ -692,7 +704,10 @@ export const AGENTS_UI_SLOTS: Record<string, ModuleUISlot> = {
 export const AGENTS_MODULE_META: SmrtModuleMeta = {
   name: '@happyvertical/smrt-agents',
   displayName: 'Agents',
+  displayNameKey: 'agents.metadata.agents',
   description: 'Agent framework for building autonomous actors',
+  descriptionKey:
+    'agents.metadata.agent_framework_for_building_autonomous_actors',
   uiSlots: AGENTS_UI_SLOTS,
   models: ['Agent', 'AgentConfig', 'AgentSchedule', 'TenantAgent'],
   collections: [

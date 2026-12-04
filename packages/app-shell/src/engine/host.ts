@@ -103,6 +103,7 @@ import {
   EngineError,
   NoPrincipalError,
   PermissionDeniedError,
+  ReportTimeoutError,
   StaleFenceError,
 } from './errors.ts';
 import type { ExtractPreview } from './extract-model.ts';
@@ -430,6 +431,8 @@ export interface RequestCapRefusal {
   used: number;
   /** ISO time the period ends and the count renews; null for a rolling one. */
   resetsAt: string | null;
+  /** Stock plan evaluation supplies typed provenance for the owner notice. */
+  window?: 'day' | 'week' | 'month' | 'year' | 'rolling';
 }
 
 /** An idempotent period-cap reservation held while a REST request runs (#5198). */
@@ -449,10 +452,20 @@ export interface RequestCapReservation {
  * engine cap named (`maxRows`, `maxModels`, `maxMethodRuns`, ...) or
  * `maxRequests` for the period request cap; absent for a route limit.
  */
+export type LimitNoticeDetail =
+  | { reason: 'guest_rate' }
+  | {
+      reason: 'plan_requests';
+      used: number;
+      limit: number;
+      resetsAt: string | null;
+    };
+
 export interface LimitNotice {
   kind: 'cap' | 'route' | 'period';
   message: string;
   cap?: string;
+  detail?: LimitNoticeDetail;
 }
 
 /** One request as core's request meter reported it (#5199). */
@@ -4106,10 +4119,7 @@ export class AppHost extends EventEmitter {
           }),
           new Promise<never>((_, reject) => {
             timer = setTimeout(
-              () =>
-                reject(
-                  new EngineError('report time limit exceeded', 'refused'),
-                ),
+              () => reject(new ReportTimeoutError()),
               timeoutMs,
             );
           }),
@@ -4329,6 +4339,16 @@ export class AppHost extends EventEmitter {
           kind: 'period',
           cap: 'maxRequests',
           message: capped.message,
+          ...(capped.window
+            ? {
+                detail: {
+                  reason: 'plan_requests',
+                  used: capped.used,
+                  limit: capped.limit,
+                  resetsAt: capped.resetsAt,
+                },
+              }
+            : {}),
         });
         return {
           status: 429,

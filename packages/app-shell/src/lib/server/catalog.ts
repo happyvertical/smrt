@@ -8,6 +8,11 @@ import {
   type McpAppServer,
 } from '@happyvertical/smrt-app-mcp';
 import {
+  createInferenceTranscriptMcpTool,
+  INFERENCE_HISTORY_TOOLS,
+  inferenceHistoryInputSchema,
+} from '@happyvertical/smrt-inference/server';
+import {
   EngineError,
   FIELD_NAME_PATTERN,
   FIELD_TYPES,
@@ -16,15 +21,22 @@ import {
 } from '../../engine/index.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
+import type { ReportFailureReason } from '../ui/report-failure.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
 import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
 import { getShellDb, hostFor, shellDbSync } from './host.ts';
 import { HttpError } from './http.ts';
-import { principalFor, runAs, staffPrincipalFor } from './owner.ts';
+import { ownerSession, shellInferenceController } from './inference.ts';
+import {
+  principalFor,
+  requireOwner,
+  runAs,
+  staffPrincipalFor,
+} from './owner.ts';
 import { ownerSafe } from './owner-text.ts';
-import { reportFailureForOwner } from './report-display.ts';
+import { ReportFailure } from './report-display.ts';
 import {
   type CallScope,
   LIVE_SCOPE,
@@ -52,6 +64,8 @@ export interface CatalogResponse {
   content: unknown;
   isError?: boolean;
   structuredContent?: unknown;
+  /** Stock report presentation derived from the report adapter, never result text. */
+  reportFailure?: ReportFailureReason;
   /**
    * Set by `dispatchTool` only, never derived from content: this call was
    * turned into an Approval (by `requestApproval`). The assistant holds its
@@ -229,6 +243,32 @@ export async function listShellTools(
     }));
   return [
     ...generated,
+    ...[createInferenceTranscriptMcpTool(getShellDb)].map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      side: 'shell' as const,
+      risky: false,
+    })),
+    ...INFERENCE_HISTORY_TOOLS.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: inferenceHistoryInputSchema(tool.operation === 'compare'),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      side: 'shell' as const,
+      risky: false,
+    })),
     ...ENGINE_TOOLS.map((t) => ({
       name: t.name,
       description: t.description,
@@ -356,6 +396,31 @@ async function dispatchInner(
     // The builder methods read the copy from the scope entered here.
     return runAs({ id: principal.id, tenantId: principal.tenantId ?? '' }, () =>
       withScope(scope, async () => {
+        if (tool.name === 'inference_prompt_transcripts') {
+          await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          const { execute: readTranscripts } =
+            createInferenceTranscriptMcpTool(getShellDb);
+          return readTranscripts({
+            arguments: args,
+            principal: { ...principal, scopes: ['inference.customize'] },
+          });
+        }
+        const historyTool = INFERENCE_HISTORY_TOOLS.find(
+          (entry) => entry.name === tool.name,
+        );
+        if (historyTool) {
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          const output = await shellInferenceController()[
+            historyTool.operation
+          ](ownerSession(owner), args);
+          return { content: asText(output), structuredContent: output };
+        }
         if (tool.name === CHANGE_REVISE_TOOL.name) {
           // Only the card this turn was scoped to, whatever the model asks for.
           const cardId = scope.reviseCardId;
@@ -381,11 +446,17 @@ async function dispatchInner(
             // Both assistant engines retain it as an error, not a report result.
             const value = {
               kind: 'report_failure',
-              summary: reportFailureForOwner(error.message),
+              summary:
+                error instanceof ReportFailure
+                  ? error.ownerSummary()
+                  : error.message,
               error: error.message,
             };
             return {
               isError: true,
+              ...(error instanceof ReportFailure && error.reason
+                ? { reportFailure: error.reason }
+                : {}),
               content: asText(value),
               structuredContent: value,
             };

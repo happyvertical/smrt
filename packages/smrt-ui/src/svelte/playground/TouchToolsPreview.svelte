@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import DocumentViewer from '../../components/display/DocumentViewer.svelte';
 import NumericKeypad from '../../components/forms/NumericKeypad.svelte';
 import type { NumericKeypadDetail } from '../../components/forms/numeric-keypad-logic.js';
@@ -15,22 +20,22 @@ const previewFetch: typeof fetch = async () =>
 
 <div class="smrt-touch-tools-preview__root" data-smrt-component="TouchToolsPreview">
   <header>
-    <p class="smrt-touch-tools-preview__eyebrow" data-smrt-part="label">Touch density</p>
-    <h4>Keypad and document viewer</h4>
-    <p>Every key and control is at least 4rem. Money is carried as integer minor units; the viewer reads through an injected fetch and never points an element at the API.</p>
+    <p class="smrt-touch-tools-preview__eyebrow" data-smrt-part="label">{t(P['ui.playground.touch_density'])}</p>
+    <h4>{t(P['ui.playground.keypad_and_document_viewer'])}</h4>
+    <p>{t(P['ui.playground.every_key_and_control_is_at_least_4rem_money_is_carried_as_integer_minor_units_the_viewer_reads_thro'])}</p>
   </header>
   <section>
-    <h5>Quantity</h5>
-    <NumericKeypad bind:value={quantity} min={1} max={500} unit="pcs" />
+    <h5>{t(P['ui.playground.quantity'])}</h5>
+    <NumericKeypad bind:value={quantity} min={1} max={500} unit={t(P['ui.playground.pcs'])} />
   </section>
   <section>
-    <h5>Money (USD)</h5>
+    <h5>{t(P['ui.playground.money_usd'])}</h5>
     <NumericKeypad bind:value={amount} mode="money" currency="USD" prefix="$" onChange={(detail) => (lastMoney = detail)} onSubmit={(detail) => (lastMoney = detail)} />
-    <p class="smrt-touch-tools-preview__posted" data-smrt-part="status" role="status">{lastMoney?.minorUnits == null ? 'Type an amount.' : `${lastMoney.minorUnits} minor units`}</p>
+    <p class="smrt-touch-tools-preview__posted" data-smrt-part="status" role="status">{lastMoney?.minorUnits == null ? t(P['ui.playground.type_an_amount']) : t(P['ui.playground.count_minor_units'], { count: lastMoney.minorUnits })}</p>
   </section>
   <section>
-    <h5>Document</h5>
-    <DocumentViewer src="/preview/sheet.svg" mimeType="image/svg+xml" label="Sample shop print" fetch={previewFetch} />
+    <h5>{t(P['ui.playground.document'])}</h5>
+    <DocumentViewer src="/preview/sheet.svg" mimeType="image/svg+xml" label={t(P['ui.playground.sample_shop_print'])} fetch={previewFetch} />
   </section>
 </div>
 

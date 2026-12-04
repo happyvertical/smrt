@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import type {
   SmrtPlaygroundEntry,
   SmrtPlaygroundModule,
@@ -14,8 +20,13 @@ import {
   ThemeSwitcher,
 } from '@happyvertical/smrt-ui/themes';
 import type { Component } from 'svelte';
-import { onMount } from 'svelte';
-import { findWorkbenchRouteByHash, mergeWorkbenchModules } from '../runtime.js';
+import { onMount, untrack } from 'svelte';
+import {
+  findWorkbenchRouteByHash,
+  localizeWorkbenchModules,
+  localizeWorkbenchProject,
+  mergeWorkbenchModules,
+} from '../runtime.js';
 import type {
   ResolvedWorkbenchRouteEntry,
   SmrtWorkbenchModule,
@@ -62,38 +73,74 @@ interface WorkbenchPlaygroundNavEntry extends SmrtPlaygroundEntry {
 }
 
 let {
-  project,
+  project: sourceProject,
   modules = [],
   playgroundModules = [],
-  title = 'Workbench',
+  title,
 }: Props = $props();
 
-const tabs: Array<{ id: WorkbenchTab; label: string }> = [
-  { id: 'packages', label: 'Packages' },
-  { id: 'playground', label: 'Playground' },
-  { id: 'routes', label: 'Routes' },
+const project = $derived(
+  localizeWorkbenchProject(sourceProject, shellT, shellI18n.locale),
+);
+const tabs: Array<{ id: WorkbenchTab; label: string }> = $derived([
+  {
+    id: 'packages',
+    label: shellT(ShellM['workbench.workbench_host.packages']),
+  },
+  {
+    id: 'playground',
+    label: shellT(ShellM['workbench.workbench_host.playground']),
+  },
+  {
+    id: 'routes',
+    label: shellT(ShellM['workbench.workbench_host.routes_label']),
+  },
   { id: 'api', label: 'API' },
-  { id: 'knowledge', label: 'Knowledge' },
-  { id: 'specialist', label: 'Specialist' },
-  { id: 'scripts', label: 'Tests/Scripts' },
-  { id: 'dependencies', label: 'Dependencies' },
-  { id: 'migrations', label: 'Migrations' },
-  { id: 'examples', label: 'Examples' },
-];
+  {
+    id: 'knowledge',
+    label: shellT(ShellM['workbench.workbench_host.knowledge']),
+  },
+  {
+    id: 'specialist',
+    label: shellT(ShellM['workbench.workbench_host.specialist']),
+  },
+  {
+    id: 'scripts',
+    label: shellT(ShellM['workbench.workbench_host.testsscripts']),
+  },
+  {
+    id: 'dependencies',
+    label: shellT(ShellM['workbench.workbench_host.dependencies']),
+  },
+  {
+    id: 'migrations',
+    label: shellT(ShellM['workbench.workbench_host.migrations']),
+  },
+  {
+    id: 'examples',
+    label: shellT(ShellM['workbench.workbench_host.examples']),
+  },
+]);
 
-const apiTabs: Array<{ id: WorkbenchApiTab; label: string }> = [
-  { id: 'objects', label: 'Objects' },
+const apiTabs: Array<{ id: WorkbenchApiTab; label: string }> = $derived([
+  { id: 'objects', label: shellT(ShellM['workbench.workbench_host.objects']) },
   { id: 'rest', label: 'REST' },
   { id: 'mcp', label: 'MCP' },
   { id: 'cli', label: 'CLI' },
-];
+]);
 
-const normalizedModules = $derived(mergeWorkbenchModules(modules));
+const normalizedModules = $derived(
+  mergeWorkbenchModules(
+    localizeWorkbenchModules(modules, shellT, shellI18n.locale),
+  ),
+);
 const scopedPackageName = $derived(project.scope.packageName || null);
 const isPackageScoped = $derived(Boolean(scopedPackageName));
 const sectionTabs = $derived(tabs.filter((tab) => tab.id !== 'packages'));
 const rootNavLabel = $derived(
-  project.scope.mode === 'consumer' ? 'Project Packages' : 'Workspace Packages',
+  project.scope.mode === 'consumer'
+    ? shellT(ShellM['workbench.workbench_host.project_packages'])
+    : shellT(ShellM['workbench.workbench_host.workspace_packages']),
 );
 const visiblePackages = $derived(
   project.packages.filter((packageSummary) => {
@@ -128,12 +175,14 @@ const shellState = createShellState({
   config: {
     top: {
       label: 'Workbench',
+      labelKey: ShellM['workbench.workbench_host.workbench'],
       initial: 'collapsed',
       collapsedSize: '3.25rem',
       expandedSize: '13rem',
     },
     left: {
       label: 'Packages',
+      labelKey: ShellM['workbench.workbench_host.packages'],
       initial: 'expanded',
       collapsedSize: '4rem',
       expandedSize: '22rem',
@@ -141,6 +190,7 @@ const shellState = createShellState({
     right: false,
     bottom: {
       label: 'System',
+      labelKey: ShellM['workbench.workbench_host.system'],
       initial: 'collapsed',
       collapsedSize: '3.25rem',
       expandedSize: '14rem',
@@ -237,6 +287,7 @@ const selectedPackage = $derived.by(() => {
 
   return {
     ...selectedBasePackage,
+    description: selectedModule.description ?? selectedBasePackage.description,
     docs: [...selectedBasePackage.docs, ...(selectedModule.docs || [])],
     examples: [
       ...selectedBasePackage.examples,
@@ -333,10 +384,32 @@ $effect(() => {
   }
 });
 
+// Presentation may produce a new route object when only its captions change.
+const moduleSources = $derived(mergeWorkbenchModules(modules));
+const routeSourceId = $derived(selectedRoute?.qualifiedId);
+const routeSource = $derived(
+  moduleSources
+    .find((module) => module.packageName === selectedBasePackage?.name)
+    ?.routes.find((route) => route.qualifiedId === routeSourceId) ?? null,
+);
+const routeRequest = $derived(
+  routeSource && {
+    route: routeSource,
+    projectRoot: sourceProject.scope.projectRoot,
+  },
+);
+
 let RouteComponent = $state<Component<Record<string, unknown>> | null>(null);
-let routeComponentId = $state<string | null>(null);
-let routeLoadError = $state<string | null>(null);
+let renderedRoute = $state.raw<typeof routeRequest>(null);
+let routeLoadError = $state<{ message: string } | { key: string } | null>(null);
 let routeIsLoading = $state(false);
+
+const routeLoadMessage = $derived(
+  routeLoadError &&
+    ('message' in routeLoadError
+      ? routeLoadError.message
+      : shellT(routeLoadError.key)),
+);
 
 function resolveComponent(
   loaded:
@@ -356,54 +429,47 @@ function resolveComponent(
 }
 
 $effect(() => {
-  const route = selectedRoute;
+  const request = routeRequest;
+  const route = request ? untrack(() => selectedRoute) : null;
   let cancelled = false;
   routeLoadError = null;
+  renderedRoute = null;
+  routeIsLoading = false;
 
-  if (!route) {
+  if (!route || !request) {
     RouteComponent = null;
-    routeComponentId = null;
-    routeIsLoading = false;
     return;
   }
 
   if (route.component) {
-    RouteComponent = route.component as Component<Record<string, unknown>>;
-    routeComponentId = route.qualifiedId;
-    routeIsLoading = false;
-    return;
-  }
-
-  if (!route.loadComponent) {
-    RouteComponent = null;
-    routeComponentId = null;
-    routeIsLoading = false;
-    routeLoadError = 'Route has no renderable component.';
+    RouteComponent = route.component;
+    renderedRoute = request;
     return;
   }
 
   RouteComponent = null;
-  routeComponentId = null;
-  routeIsLoading = true;
+  const load = route.loadComponent;
+  if (!load) {
+    routeLoadError = {
+      key: ShellM['workbench.workbench_host.route_has_no_renderable_component'],
+    };
+    return;
+  }
 
-  void route
-    .loadComponent()
+  routeIsLoading = true;
+  void untrack(() => load.call(route))
     .then((loaded) => {
-      if (cancelled) {
-        return;
-      }
+      if (cancelled) return;
       RouteComponent = resolveComponent(loaded);
-      routeComponentId = route.qualifiedId;
+      renderedRoute = request;
       routeIsLoading = false;
     })
     .catch((error) => {
-      if (cancelled) {
-        return;
-      }
-      RouteComponent = null;
-      routeComponentId = null;
+      if (cancelled) return;
       routeLoadError =
-        error instanceof Error ? error.message : 'Failed to load route.';
+        error instanceof Error
+          ? { message: error.message }
+          : { key: ShellM['workbench.workbench_host.failed_to_load_route'] };
       routeIsLoading = false;
     });
 
@@ -607,9 +673,21 @@ function parameterMeta(parameter: WorkbenchApiParameterSummary) {
   if (parameter.type) {
     parts.push(parameter.type);
   }
-  parts.push(parameter.required ? 'required' : 'optional');
+  parts.push(
+    shellT(
+      ShellM[
+        parameter.required
+          ? 'workbench.parameter.required'
+          : 'workbench.parameter.optional'
+      ],
+    ),
+  );
   if (parameter.defaultValue !== undefined) {
-    parts.push(`default ${parameter.defaultValue}`);
+    parts.push(
+      shellT(ShellM['workbench.workbenchhost.default_88ab25'], {
+        value1: parameter.defaultValue,
+      }),
+    );
   }
   return parts.join(' · ');
 }
@@ -632,6 +710,9 @@ function apiTabCount(
       return cliCommands.length;
   }
 }
+const translatedtitle = $derived(
+  title ?? shellT(ShellM['workbench.workbench_host.workbench']),
+);
 </script>
 
 <ThemeProvider colorScheme="dark" persist={true} storageKey="smrt-workbench-theme">
@@ -641,13 +722,13 @@ function apiTabCount(
   >
     <AdminShell
       edgeToggles
-      title={title}
+      title={translatedtitle}
       subtitle={rootNavLabel}
       state={shellState}
     >
       {#snippet topLeftCorner()}
-        <div class="smrt-workbench-host__shell-mark" data-smrt-part="label" aria-label="SMRT">
-          <svg viewBox="0 0 32 32" role="img" aria-label="SMRT">
+        <div class="smrt-workbench-host__shell-mark" data-smrt-part="label" aria-label={shellT(ShellM["workbench.brand.accessible_name"])}>
+          <svg viewBox="0 0 32 32" role="img" aria-label={shellT(ShellM["workbench.brand.accessible_name"])}>
             <path
               d="M19.7 3.4c1.2 4.1-.3 6.9-2.2 9 2.8-1.1 5-3 6.6-5.5 2.7 4.8 3.1 9.1 1.1 12.9-1.9 3.5-5.3 5.7-9.2 5.7-4 0-7.4-2.2-9.3-5.7-2.1-4-.9-8.5 3.7-13.5-.1 2.8.8 5.1 2.5 6.9 2.5-2.7 4.6-5.8 6.8-9.8Z"
               fill="var(--smrt-color-primary)"
@@ -675,21 +756,21 @@ function apiTabCount(
       {/snippet}
 
       {#snippet appPanel()}
-        <section class="smrt-workbench-host__app-panel" data-smrt-part="body" aria-label="Workbench scope">
+        <section class="smrt-workbench-host__app-panel" data-smrt-part="body" aria-label={shellT(ShellM["workbench.workbench_host.workbench_scope"])}>
           <div>
             <p class="smrt-workbench-host__eyebrow" data-smrt-part="label">{project.scope.projectRoot}</p>
             <h2>{rootNavLabel}</h2>
             <p>
               {project.scope.mode === 'consumer'
-                ? 'Installed SMRT packages and local project surfaces discovered for this project.'
-                : 'Workspace packages and package-owned surfaces discovered for this repository.'}
+                ? shellT(ShellM["workbench.workbench_host.installed_smrt_packages_and_local_project_surfaces_discovered_for_this_proj"])
+                : shellT(ShellM["workbench.workbench_host.workspace_packages_and_packageowned_surfaces_discovered_for_this_repository"])}
             </p>
           </div>
           <dl class="smrt-workbench-host__scope-metrics" data-smrt-part="group">
-            <div><dt>Packages</dt><dd>{totals.packages}</dd></div>
-            <div><dt>Routes</dt><dd>{totals.routes}</dd></div>
-            <div><dt>Previews</dt><dd>{totals.playground}</dd></div>
-            <div><dt>Objects</dt><dd>{totals.objects}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.packages"])}</dt><dd>{totals.packages}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.routes_label"])}</dt><dd>{totals.routes}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.previews_label"])}</dt><dd>{totals.playground}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.objects"])}</dt><dd>{totals.objects}</dd></div>
           </dl>
         </section>
       {/snippet}
@@ -702,7 +783,7 @@ function apiTabCount(
                 <svg
                   viewBox="0 0 32 32"
                   role="img"
-                  aria-label="SMRT"
+                  aria-label={shellT(ShellM["workbench.brand.accessible_name"])}
                   class="smrt-workbench-host__brand-mark" data-smrt-part="icon"
                 >
                   <path
@@ -728,17 +809,17 @@ function apiTabCount(
                     stroke-width="2"
                   />
                 </svg>
-                <span>s-m-r-t</span>
+                <span>{shellT(ShellM["workbench.brand.wordmark"])}</span>
               </p>
-              <h1>{title}</h1>
+              <h1>{translatedtitle}</h1>
               <p>{rootNavLabel}</p>
             </div>
             <button
               type="button"
               class="smrt-workbench-host__nav-toggle" data-smrt-part="trigger"
-              aria-label="Close navigation"
+              aria-label={shellT(ShellM["workbench.workbench_host.close_navigation"])}
               aria-expanded={shellState.panels.left === 'expanded'}
-              title="Close navigation"
+              title={shellT(ShellM["workbench.workbench_host.close_navigation"])}
               onclick={() => shellState.togglePanel('left')}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -770,7 +851,7 @@ function apiTabCount(
             </button>
           </header>
 
-          <nav class="smrt-workbench-host__nav-tree" data-smrt-part="list" aria-label="Workbench navigation">
+          <nav class="smrt-workbench-host__nav-tree" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbench_host.workbench_navigation"])}>
             {#if !isPackageScoped}
               <button
                 type="button"
@@ -779,20 +860,20 @@ function apiTabCount(
                 onclick={() => selectSection('packages')}
               >
                 <strong>{rootNavLabel}</strong>
-                <span>{totals.packages} cataloged · {totals.routes} routes · {totals.playground} previews</span>
+                <span>{totals.packages} {shellT(ShellM["workbench.workbench_host.cataloged"])} {totals.routes} {shellT(ShellM["workbench.workbench_host.routes_summary"])} {totals.playground} {shellT(ShellM["workbench.workbench_host.previews"])}</span>
               </button>
 
               <label class="smrt-workbench-host__search" data-smrt-part="search">
-                <span>Filter packages</span>
-                <input bind:value={searchTerm} placeholder="Package name or description" />
+                <span>{shellT(ShellM["workbench.workbench_host.filter_packages"])}</span>
+                <input bind:value={searchTerm} placeholder={shellT(ShellM["workbench.workbench_host.package_name_or_description"])} />
               </label>
             {/if}
 
             <div class="smrt-workbench-host__package-list" data-smrt-part="list" data-testid="workbench-package-list">
               {#if visiblePackages.length === 0}
                 <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty">
-                  <strong>No packages</strong>
-                  <p>No package metadata matched the current filter.</p>
+                  <strong>{shellT(ShellM["workbench.workbench_host.no_packages"])}</strong>
+                  <p>{shellT(ShellM["workbench.workbench_host.no_package_metadata_matched_the_current_filter"])}</p>
                 </div>
               {:else}
                 {#each visiblePackages as packageSummary (packageSummary.name)}
@@ -812,11 +893,11 @@ function apiTabCount(
                       onclick={() => selectPackage(packageSummary)} data-smrt-part="trigger"
                     >
                       <strong>{packageSummary.name}</strong>
-                      <span>{stats?.routes || 0} routes · {stats?.playground || 0} previews</span>
+                      <span>{stats?.routes || 0} {shellT(ShellM["workbench.workbench_host.routes_summary"])} {stats?.playground || 0} {shellT(ShellM["workbench.workbench_host.previews"])}</span>
                     </button>
 
                     {#if packageIsSelected && packageIsExpanded}
-                      <div class="smrt-workbench-host__section-list" data-smrt-part="list" aria-label={`${packageSummary.name} sections`}>
+                      <div class="smrt-workbench-host__section-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.sections_16135b"], { value1: packageSummary.name })}>
                         {#if packageSummary.docs.length > 0}
                           <div
                             class="smrt-workbench-host__document-entry-list" data-smrt-part="list"
@@ -894,16 +975,16 @@ function apiTabCount(
       {/snippet}
 
       {#snippet systemPanel()}
-        <section class="smrt-workbench-host__system-panel" data-smrt-part="panel" aria-label="Workbench system">
+        <section class="smrt-workbench-host__system-panel" data-smrt-part="panel" aria-label={shellT(ShellM["workbench.workbench_host.workbench_system"])}>
           <div class="smrt-workbench-host__theme-controls" data-smrt-part="actions">
-            <ThemeSwitcher variant="select" label="Theme" />
+            <ThemeSwitcher variant="select" label={shellT(ShellM["workbench.workbench_host.theme"])} />
             <ColorSchemeToggle />
           </div>
           <dl class="smrt-workbench-host__system-summary" data-smrt-part="summary">
-            <div><dt>Scope</dt><dd>{project.scope.mode}</dd></div>
-            <div><dt>Packages</dt><dd>{totals.packages}</dd></div>
-            <div><dt>Routes</dt><dd>{totals.routes}</dd></div>
-            <div><dt>Previews</dt><dd>{totals.playground}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.scope"])}</dt><dd>{project.scope.mode}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.packages"])}</dt><dd>{totals.packages}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.routes_label"])}</dt><dd>{totals.routes}</dd></div>
+            <div><dt>{shellT(ShellM["workbench.workbench_host.previews_label"])}</dt><dd>{totals.playground}</dd></div>
           </dl>
         </section>
       {/snippet}
@@ -912,9 +993,9 @@ function apiTabCount(
       <header class="smrt-workbench-host__main-header" data-smrt-part="header">
         <div>
           <p class="smrt-workbench-host__eyebrow" data-smrt-part="label" data-testid="workbench-scope">{project.scope.projectRoot}</p>
-          <h2>{activeTab === 'packages' && !isPackageScoped ? rootNavLabel : selectedPackage?.name || 'No package selected'}</h2>
+          <h2>{activeTab === 'packages' && !isPackageScoped ? rootNavLabel : selectedPackage?.name || shellT(ShellM["workbench.workbench_host.no_package_selected"])}</h2>
           {#if activeTab === 'packages' && !isPackageScoped}
-            <p>{project.scope.mode === 'consumer' ? 'Installed SMRT packages and local project surfaces discovered for this project.' : 'Workspace packages and package-owned surfaces discovered for this repository.'}</p>
+            <p>{project.scope.mode === 'consumer' ? shellT(ShellM["workbench.workbench_host.installed_smrt_packages_and_local_project_surfaces_discovered_for_this_proj"]) : shellT(ShellM["workbench.workbench_host.workspace_packages_and_packageowned_surfaces_discovered_for_this_repository"])}</p>
           {:else if selectedPackage?.description}
             <p>{selectedPackage.description}</p>
           {/if}
@@ -922,7 +1003,7 @@ function apiTabCount(
         <div class="smrt-workbench-host__scope-pills" data-smrt-part="meta">
           <span>{project.scope.mode}</span>
           {#if scopedPackageName}
-            <span>focused</span>
+            <span>{shellT(ShellM["workbench.workbench_host.focused"])}</span>
           {/if}
         </div>
       </header>
@@ -940,12 +1021,12 @@ function apiTabCount(
               >
                 <span class="smrt-workbench-host__index-copy" data-smrt-part="body">
                   <strong>{packageSummary.name}</strong>
-                  <span>{packageSummary.description || 'No package description published.'}</span>
+                  <span>{packageSummary.description || shellT(ShellM["workbench.workbench_host.no_package_description_published"])}</span>
                 </span>
                 <span class="smrt-workbench-host__index-meta" data-smrt-part="meta">
-                  <span>{stats?.routes || 0} routes</span>
-                  <span>{stats?.playground || 0} previews</span>
-                  <span>{packageSummary.version || 'unversioned'}</span>
+                  <span>{stats?.routes || 0} {shellT(ShellM["workbench.workbench_host.routes"])}</span>
+                  <span>{stats?.playground || 0} {shellT(ShellM["workbench.workbench_host.previews"])}</span>
+                  <span>{packageSummary.version || shellT(ShellM['workbench.workbench_host.unversioned'])}</span>
                 </span>
               </button>
             {/each}
@@ -956,20 +1037,20 @@ function apiTabCount(
               embedded={true}
               hideEntryList={true}
               selectedEntryId={selectedPlaygroundEntryId}
-              title={selectedPackage?.name || 'SMRT Playground'}
-              subtitle="Package previews inside the workbench"
+              title={selectedPackage?.name || shellT(ShellM["workbench.workbench_host.smrt_playground"])}
+              subtitle={shellT(ShellM['workbench.preview.subtitle'])}
               modules={filteredPlaygroundModules}
             />
           </div>
         {:else if activeTab === 'routes'}
           {#if selectedRoutes.length === 0}
             <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty">
-              <strong>No inline routes</strong>
-              <p>This package has no workbench route module.</p>
+              <strong>{shellT(ShellM["workbench.workbench_host.no_inline_routes"])}</strong>
+              <p>{shellT(ShellM["workbench.workbench_host.this_package_has_no_workbench_route_module"])}</p>
             </div>
           {:else}
             <div class="smrt-workbench-host__route-stage" data-smrt-part="panel" data-testid="workbench-route-stage">
-              {#if selectedRoute && RouteComponent && routeComponentId === selectedRoute.qualifiedId}
+              {#if selectedRoute && RouteComponent && renderedRoute === routeRequest}
                 <div class="smrt-workbench-host__route-meta" data-smrt-part="meta">
                   <div>
                     <p class="smrt-workbench-host__eyebrow" data-smrt-part="label">{selectedRoute.packageName}</p>
@@ -981,14 +1062,16 @@ function apiTabCount(
                   <code>{selectedRoute.defaultPath}</code>
                 </div>
                 <div class="smrt-workbench-host__route-render" data-smrt-part="body">
-                  <RouteComponent {...routeProps(selectedRoute)} />
+                  {#key renderedRoute}
+                    <RouteComponent {...routeProps(selectedRoute)} />
+                  {/key}
                 </div>
               {:else if routeIsLoading}
-                <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty"><strong>Loading route</strong></div>
+                <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty"><strong>{shellT(ShellM["workbench.workbench_host.loading_route"])}</strong></div>
               {:else}
                 <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty">
-                  <strong>Route unavailable</strong>
-                  <p>{routeLoadError || 'The selected route could not be rendered.'}</p>
+                  <strong>{shellT(ShellM["workbench.workbench_host.route_unavailable"])}</strong>
+                  <p>{routeLoadMessage || shellT(ShellM["workbench.workbench_host.the_selected_route_could_not_be_rendered"])}</p>
                 </div>
               {/if}
             </div>
@@ -1002,7 +1085,7 @@ function apiTabCount(
             <div
               class="smrt-workbench-host__api-tabs" data-smrt-part="list"
               role="tablist"
-              aria-label={`${selectedPackage.name} API surfaces`}
+              aria-label={shellT(ShellM["workbench.workbenchhost.api_surfaces_963244"], { value1: selectedPackage.name })}
               data-testid="workbench-api-tabs"
             >
               {#each apiTabs as apiTab (apiTab.id)}
@@ -1022,9 +1105,9 @@ function apiTabCount(
 
             {#if activeApiTab === 'objects'}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-objects">
-                <h3>Objects <span>{objects.length}</span></h3>
+                <h3>{shellT(ShellM["workbench.workbench_host.objects"])} <span>{objects.length}</span></h3>
                 {#if objects.length === 0}
-                  <p class="smrt-workbench-host__muted" data-smrt-part="description">No object metadata found.</p>
+                  <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_object_metadata_found"])}</p>
                 {:else}
                   <div class="smrt-workbench-host__api-object-list" data-smrt-part="list">
                     {#each objects as object (object.qualifiedName || object.name)}
@@ -1043,23 +1126,23 @@ function apiTabCount(
                         {#if object.description}
                           <MarkdownDocument content={object.description} />
                         {:else}
-                          <p class="smrt-workbench-host__muted" data-smrt-part="description">No TypeDoc summary found for this object.</p>
+                          <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_typedoc_summary_found_for_this_object"])}</p>
                         {/if}
                         {#if object.typedocPath}
-                          <p class="smrt-workbench-host__muted" data-smrt-part="description">TypeDoc: {relativePath(object.typedocPath)}</p>
+                          <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.api.typedoc_path"], { path: relativePath(object.typedocPath) })}</p>
                         {/if}
                         {#if object.sourcePath}
                           <p class="smrt-workbench-host__muted" data-smrt-part="description">{relativePath(object.sourcePath)}</p>
                         {/if}
                         {#if object.fields.length > 0}
                           <details>
-                            <summary>{object.fields.length} fields</summary>
+                            <summary>{object.fields.length} {shellT(ShellM["workbench.workbench_host.fields"])}</summary>
                             <div class="smrt-workbench-host__field-table" data-smrt-part="table">
                               {#each object.fields as field (field.name)}
                                 <div>
                                   <strong>{field.name}</strong>
-                                  <code>{field.type || 'unknown'}</code>
-                                  <span>{field.required ? 'required' : 'optional'}</span>
+                                  <code>{field.type || shellT(ShellM['workbench.workbench_host.unknown_field_type'])}</code>
+                                  <span>{shellT(ShellM[field.required?'workbench.parameter.required':'workbench.parameter.optional'])}</span>
                                   {#if field.related}
                                     <span>{field.related}</span>
                                   {/if}
@@ -1078,9 +1161,9 @@ function apiTabCount(
               </section>
             {:else if activeApiTab === 'rest'}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-rest">
-                <h3>REST <span>{restEndpoints.length}</span></h3>
+                <h3>{apiTabs.find((tab) => tab.id === 'rest')?.label} <span>{restEndpoints.length}</span></h3>
                 {#if restEndpoints.length === 0}
-                  <p class="smrt-workbench-host__muted" data-smrt-part="description">No REST endpoints exposed.</p>
+                  <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_rest_endpoints_exposed"])}</p>
                 {:else}
                   <div class="smrt-workbench-host__api-surface-list" data-smrt-part="list">
                     {#each restEndpoints as endpoint, index (`rest:${index}:${endpoint.method}:${endpoint.path}:${endpoint.action}`)}
@@ -1090,7 +1173,7 @@ function apiTabCount(
                         <span>{endpoint.path}</span>
                         <p>{endpoint.description}</p>
                         {#if endpoint.parameters.length > 0}
-                          <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={`${endpoint.method} ${endpoint.path} parameters`}>
+                          <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.parameters_b42f00"], { value1: endpoint.method, value2: endpoint.path })}>
                             {#each endpoint.parameters as parameter (`${endpoint.method}:${endpoint.path}:${parameter.location}:${parameter.name}`)}
                               <div>
                                 <code>{parameter.name}</code>
@@ -1103,7 +1186,7 @@ function apiTabCount(
                           </div>
                         {/if}
                         <button type="button" onclick={() => copyValue(copyText)}>
-                          {copiedValue === copyText ? 'Copied' : 'Copy'}
+                          {copiedValue === copyText ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                         </button>
                       </div>
                     {/each}
@@ -1112,9 +1195,9 @@ function apiTabCount(
               </section>
             {:else if activeApiTab === 'mcp'}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-mcp">
-                <h3>MCP <span>{mcpTools.length}</span></h3>
+                <h3>{apiTabs.find((tab) => tab.id === 'mcp')?.label} <span>{mcpTools.length}</span></h3>
                 {#if mcpTools.length === 0}
-                  <p class="smrt-workbench-host__muted" data-smrt-part="description">No MCP tools exposed.</p>
+                  <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_mcp_tools_exposed"])}</p>
                 {:else}
                   <div class="smrt-workbench-host__api-surface-list" data-smrt-part="list">
                     {#each mcpTools as tool, index (`mcp:${index}:${tool.toolName}:${tool.action}`)}
@@ -1122,7 +1205,7 @@ function apiTabCount(
                         <code>{tool.toolName}</code>
                         <span>{tool.description}</span>
                         {#if tool.parameters.length > 0}
-                          <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={`${tool.toolName} parameters`}>
+                          <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.parameters_1e293f"], { value1: tool.toolName })}>
                             {#each tool.parameters as parameter (`${tool.toolName}:${parameter.location}:${parameter.name}`)}
                               <div>
                                 <code>{parameter.name}</code>
@@ -1135,7 +1218,7 @@ function apiTabCount(
                           </div>
                         {/if}
                         <button type="button" onclick={() => copyValue(tool.toolName)}>
-                          {copiedValue === tool.toolName ? 'Copied' : 'Copy'}
+                          {copiedValue === tool.toolName ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                         </button>
                       </div>
                     {/each}
@@ -1144,9 +1227,9 @@ function apiTabCount(
               </section>
             {:else}
               <section class="smrt-workbench-host__api-panel" data-smrt-part="panel" data-testid="workbench-api-cli">
-                <h3>CLI <span>{cliCommands.length}</span></h3>
+                <h3>{apiTabs.find((tab) => tab.id === 'cli')?.label} <span>{cliCommands.length}</span></h3>
                 {#if cliCommands.length === 0}
-                  <p class="smrt-workbench-host__muted" data-smrt-part="description">No CLI commands exposed.</p>
+                  <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_cli_commands_exposed"])}</p>
                 {:else}
                   <div class="smrt-workbench-host__api-surface-list" data-smrt-part="list">
                     {#each cliCommands as command, index (`cli:${index}:${command.command}:${command.action}`)}
@@ -1154,7 +1237,7 @@ function apiTabCount(
                         <code>{command.command}</code>
                         <span>{command.description}</span>
                         {#if command.parameters.length > 0}
-                          <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={`${command.command} parameters`}>
+                          <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.parameters_1e293f"], { value1: command.command })}>
                             {#each command.parameters as parameter (`${command.command}:${parameter.location}:${parameter.name}`)}
                               <div>
                                 <code>{parameter.name}</code>
@@ -1167,7 +1250,7 @@ function apiTabCount(
                           </div>
                         {/if}
                         <button type="button" onclick={() => copyValue(command.command)}>
-                          {copiedValue === command.command ? 'Copied' : 'Copy'}
+                          {copiedValue === command.command ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                         </button>
                       </div>
                     {/each}
@@ -1183,53 +1266,53 @@ function apiTabCount(
                 <header>
                   <h3>{selectedDocument.title}</h3>
                   <button type="button" onclick={() => copyValue(selectedDocument.content || '')}>
-                    {copiedValue === (selectedDocument.content || '') ? 'Copied' : 'Copy'}
+                    {copiedValue === (selectedDocument.content || '') ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                   </button>
                 </header>
                 <p class="smrt-workbench-host__muted" data-smrt-part="description">{relativePath(selectedDocument.path)}</p>
                 <MarkdownDocument content={selectedDocument.content || ''} />
                 {#if selectedDocument.truncated}
-                  <p class="smrt-workbench-host__muted" data-smrt-part="description">Document truncated for workbench display.</p>
+                  <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.document_truncated_for_workbench_display"])}</p>
                 {/if}
               </article>
             {:else}
               <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty">
-                <strong>No documents</strong>
-                <p>This package has no README, AGENTS, CHANGELOG, or generated docs entry.</p>
+                <strong>{shellT(ShellM["workbench.workbench_host.no_documents"])}</strong>
+                <p>{shellT(ShellM["workbench.workbench_host.this_package_has_no_readme_agents_changelog_or_generated_docs_entry"])}</p>
               </div>
             {/if}
           </div>
         {:else if activeTab === 'knowledge' && selectedPackage}
           <div class="smrt-workbench-host__surface-grid" data-smrt-part="grid">
             <section>
-              <h3>Knowledge Summary</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.knowledge_summary"])}</h3>
               <dl class="smrt-workbench-host__definition-list" data-smrt-part="group">
-                <div><dt>Objects</dt><dd>{selectedPackage.knowledge.objectCount}</dd></div>
-                <div><dt>Relationships</dt><dd>{selectedPackage.knowledge.relationshipCount}</dd></div>
-                <div><dt>Prompts</dt><dd>{selectedPackage.knowledge.promptCount}</dd></div>
-                <div><dt>MCP tools</dt><dd>{selectedPackage.knowledge.mcpToolCount}</dd></div>
-                <div><dt>Surfaces</dt><dd>{selectedPackage.knowledge.surfaceCount}</dd></div>
+                <div><dt>{shellT(ShellM["workbench.workbench_host.objects"])}</dt><dd>{selectedPackage.knowledge.objectCount}</dd></div>
+                <div><dt>{shellT(ShellM["workbench.workbench_host.relationships"])}</dt><dd>{selectedPackage.knowledge.relationshipCount}</dd></div>
+                <div><dt>{shellT(ShellM["workbench.workbench_host.prompts"])}</dt><dd>{selectedPackage.knowledge.promptCount}</dd></div>
+                <div><dt>{shellT(ShellM["workbench.workbench_host.mcp_tools"])}</dt><dd>{selectedPackage.knowledge.mcpToolCount}</dd></div>
+                <div><dt>{shellT(ShellM["workbench.workbench_host.surfaces"])}</dt><dd>{selectedPackage.knowledge.surfaceCount}</dd></div>
               </dl>
             </section>
             <section>
-              <h3>Sources</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.sources"])}</h3>
               <ul class="smrt-workbench-host__file-list" data-smrt-part="list">
-                <li>{selectedPackage.knowledge.knowledgePath ? relativePath(selectedPackage.knowledge.knowledgePath) : 'smrt-knowledge.json missing'}</li>
-                <li>{selectedPackage.knowledge.manifestPath ? relativePath(selectedPackage.knowledge.manifestPath) : 'manifest missing'}</li>
+                <li>{selectedPackage.knowledge.knowledgePath ? relativePath(selectedPackage.knowledge.knowledgePath) : shellT(ShellM["workbench.workbench_host.smrtknowledgejson_missing"])}</li>
+                <li>{selectedPackage.knowledge.manifestPath ? relativePath(selectedPackage.knowledge.manifestPath) : shellT(ShellM["workbench.workbench_host.manifest_missing"])}</li>
               </ul>
             </section>
           </div>
         {:else if activeTab === 'specialist' && selectedPackage}
           <div class="smrt-workbench-host__specialist-panel" data-smrt-part="panel">
             <section>
-              <h3>Package Specialist Context</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.package_specialist_context"])}</h3>
               <p class="smrt-workbench-host__muted" data-smrt-part="description">{specialistUri(selectedPackage.name)}</p>
               <button type="button" onclick={() => copyValue(specialistUri(selectedPackage.name))}>
-                {copiedValue === specialistUri(selectedPackage.name) ? 'Copied' : 'Copy resource URI'}
+                {copiedValue === specialistUri(selectedPackage.name) ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy_resource_uri"])}
               </button>
             </section>
             <section>
-              <h3>Source List</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.source_list"])}</h3>
               <ul class="smrt-workbench-host__file-list" data-smrt-part="list">
                 {#each selectedPackage.docs as doc}
                   <li>{relativePath(doc.path)}</li>
@@ -1253,7 +1336,7 @@ function apiTabCount(
                   <code>{script}</code>
                 </div>
                 <button type="button" onclick={() => copyValue(command)}>
-                  {copiedValue === command ? 'Copied' : 'Copy'}
+                  {copiedValue === command ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                 </button>
               </div>
             {/each}
@@ -1266,7 +1349,7 @@ function apiTabCount(
                   <code>{command}</code>
                 </div>
                 <button type="button" onclick={() => copyValue(command)}>
-                  {copiedValue === command ? 'Copied' : 'Copy'}
+                  {copiedValue === command ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                 </button>
               </div>
             {/each}
@@ -1274,7 +1357,7 @@ function apiTabCount(
         {:else if activeTab === 'dependencies' && selectedPackage}
           <div class="smrt-workbench-host__surface-grid" data-smrt-part="grid">
             <section>
-              <h3>SMRT Dependencies</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.smrt_dependencies"])}</h3>
               <div class="smrt-workbench-host__chip-list" data-smrt-part="list">
                 {#each selectedPackage.smrtDependencies as dependency}
                   <code>{dependency}</code>
@@ -1282,7 +1365,7 @@ function apiTabCount(
               </div>
             </section>
             <section>
-              <h3>SDK Dependencies</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.sdk_dependencies"])}</h3>
               <div class="smrt-workbench-host__chip-list" data-smrt-part="list">
                 {#each selectedPackage.sdkDependencies as dependency}
                   <code>{dependency}</code>
@@ -1290,7 +1373,7 @@ function apiTabCount(
               </div>
             </section>
             <section>
-              <h3>All Dependencies</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.all_dependencies"])}</h3>
               <div class="smrt-workbench-host__dependency-list" data-smrt-part="list">
                 {#each dependencyEntries(selectedPackage) as [dependency, version]}
                   <div><span>{dependency}</span><code>{version}</code></div>
@@ -1301,9 +1384,9 @@ function apiTabCount(
         {:else if activeTab === 'migrations' && selectedPackage}
           <div class="smrt-workbench-host__document-list" data-smrt-part="list">
             <article>
-              <h3>Migrations</h3>
+              <h3>{shellT(ShellM["workbench.workbench_host.migrations"])}</h3>
               {#if selectedPackage.migrations.length === 0}
-                <p class="smrt-workbench-host__muted" data-smrt-part="description">No migration files found.</p>
+                <p class="smrt-workbench-host__muted" data-smrt-part="description">{shellT(ShellM["workbench.workbench_host.no_migration_files_found"])}</p>
               {:else}
                 <ul class="smrt-workbench-host__file-list" data-smrt-part="list">
                   {#each selectedPackage.migrations as file}
@@ -1317,8 +1400,8 @@ function apiTabCount(
           <div class="smrt-workbench-host__document-list" data-smrt-part="list">
             {#if selectedPackage.examples.length === 0}
               <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty">
-                <strong>No examples found</strong>
-                <p>No examples or README code blocks were discovered.</p>
+                <strong>{shellT(ShellM["workbench.workbench_host.no_examples_found"])}</strong>
+                <p>{shellT(ShellM["workbench.workbench_host.no_examples_or_readme_code_blocks_were_discovered"])}</p>
               </div>
             {:else}
               {#each selectedPackage.examples as example}
@@ -1327,7 +1410,7 @@ function apiTabCount(
                     <h3>{example.title}</h3>
                     {#if example.code}
                       <button type="button" onclick={() => copyValue(example.code || '')}>
-                        {copiedValue === (example.code || '') ? 'Copied' : 'Copy'}
+                        {copiedValue === (example.code || '') ? shellT(ShellM["workbench.workbench_host.copied"]) : shellT(ShellM["workbench.workbench_host.copy"])}
                       </button>
                     {/if}
                   </header>
@@ -1461,7 +1544,7 @@ function apiTabCount(
     gap: 0.75rem;
     min-height: 0;
     overflow: auto;
-    padding-right: 0.15rem;
+    padding-inline-end: 0.15rem;
   }
   .smrt-workbench-host__search input {
     width: 100%;
@@ -1481,8 +1564,8 @@ function apiTabCount(
     gap: 0.45rem;
   }
   .smrt-workbench-host__section-list {
-    padding-left: 0.65rem;
-    margin-left: 0.65rem;
+    padding-inline-start: 0.65rem;
+    margin-inline-start: 0.65rem;
   }
   .smrt-workbench-host__section-node,
   .smrt-workbench-host__playground-entry-list,
@@ -1499,7 +1582,7 @@ function apiTabCount(
   }
   .smrt-workbench-host__playground-entry-list,
   .smrt-workbench-host__route-entry-list {
-    padding-left: 0.65rem;
+    padding-inline-start: 0.65rem;
   }
   .smrt-workbench-host__playground-entry-list button,
   .smrt-workbench-host__route-entry-list button,
@@ -1558,7 +1641,7 @@ function apiTabCount(
   .smrt-workbench-host__surface-grid ul,
   .smrt-workbench-host__file-list {
     margin: 0.75rem 0 0;
-    padding-left: 1.1rem;
+    padding-inline-start: 1.1rem;
   }
   .smrt-workbench-host__package-index,
   .smrt-workbench-host__script-list,
@@ -1638,7 +1721,7 @@ function apiTabCount(
     scroll-margin-top: 1rem;
   }
   .smrt-workbench-host__api-layout h3 span {
-    margin-left: 0.35rem;
+    margin-inline-start: 0.35rem;
   }
   .smrt-workbench-host__api-object-list {
     gap: 0.75rem;
@@ -1863,7 +1946,7 @@ function apiTabCount(
   }
   .smrt-workbench-host__root-nav,
   .smrt-workbench-host__package-node > button {
-    text-align: left;
+    text-align: start;
     border-radius: 6px;
     border: 1px solid transparent;
   }
@@ -1885,14 +1968,14 @@ function apiTabCount(
     font-size: 0.82rem;
   }
   .smrt-workbench-host__section-list {
-    border-left: var(--smrt-hairline);
+    border-inline-start: var(--smrt-hairline);
   }
   .smrt-workbench-host__section-list button {
     border: 0;
     border-radius: 6px;
     background: transparent;
     color: var(--smrt-color-on-surface-variant);
-    text-align: left;
+    text-align: start;
   }
   .smrt-workbench-host__playground-entry-list button,
   .smrt-workbench-host__route-entry-list button,
@@ -1933,7 +2016,7 @@ function apiTabCount(
     border-radius: 8px;
     background: var(--smrt-color-surface);
     color: inherit;
-    text-align: left;
+    text-align: start;
   }
   .smrt-workbench-host__index-item.smrt-workbench-host__selected,
   .smrt-workbench-host__index-item:hover {
@@ -2011,7 +2094,7 @@ function apiTabCount(
     color: var(--smrt-color-on-surface);
   }
   .smrt-workbench-host__api-parameter-list {
-    border-left: 2px solid var(--smrt-color-outline-variant);
+    border-inline-start: 2px solid var(--smrt-color-outline-variant);
   }
   .smrt-workbench-host__api-parameter-list span {
     color: var(--smrt-color-on-surface-variant);

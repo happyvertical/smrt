@@ -1,5 +1,40 @@
 # @happyvertical/smrt-core
 
+## 0.75.1
+
+### Patch Changes
+
+- ### Features
+  
+  - _events streams start from a fixed head (#5941) (core)
+  
+  ### Bug Fixes
+  
+  - resolve the _events client signal before reserving a slot (#5947) (core)
+- @happyvertical/smrt-config@0.75.1
+  - @happyvertical/smrt-scanner@0.75.1
+  - @happyvertical/smrt-types@0.75.1
+
+## 0.75.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - migrate all consumers to SvelteKit 3 (#5840)
+  
+  ### Features
+  
+  - compare recorded prompts and template history (#5918) (inference)
+  - start error reporting from GLITCHTIP_DSN, flush on crash (#5915) (app-shell)
+  - add scoped bilingual app management (#5855) (i18n)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.75.0
+  - @happyvertical/smrt-scanner@0.75.0
+  - @happyvertical/smrt-types@0.75.0
+
 ## 0.74.7
 
 ### Patch Changes

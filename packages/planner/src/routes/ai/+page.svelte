@@ -1,10 +1,15 @@
 <script lang="ts">
+import { M } from '#lib/i18n/strings.js';
+import { usePlannerI18n } from '#lib/i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import AiModelsPage from '#lib/components/AiModelsPage.svelte';
 import { appHref } from '#lib/planner/app.svelte.ts';
 </script>
 
 <svelte:head>
-  <title>AI models · smrt planner</title>
+  <title>{i18n.t(M["planner.copy.ai_models_smrt_planner_f599d3"])}</title>
 </svelte:head>
 
 <main>

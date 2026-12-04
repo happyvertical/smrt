@@ -823,7 +823,9 @@ describe('intake triage workspace edge cases', () => {
       throw new Error('Denied');
     });
     render(IntakeWorkspace, { host, itemId: 'b', pollMs: 5 });
-    await waitFor(() => expect(statusText('b')).toBe('Failed: timeout'));
+    await waitFor(() =>
+      expect(statusText('b')).toBe('Failed: The operation timed out'),
+    );
     await fireEvent.click(
       await screen.findByRole('button', { name: 'Approve' }),
     );
@@ -1697,7 +1699,9 @@ describe('triage workspace paging failures', () => {
       throw new Error('Denied');
     });
     render(IntakeWorkspace, { host, itemId: 'b' });
-    await waitFor(() => expect(statusText('b')).toBe('Failed: timeout'));
+    await waitFor(() =>
+      expect(statusText('b')).toBe('Failed: The operation timed out'),
+    );
     await fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await screen.findByText('Item C');
     await fireEvent.click(screen.getByRole('button', { name: 'Approve' }));

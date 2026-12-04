@@ -1,3 +1,4 @@
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import { removalBlockers } from './resolve.ts';
 import type { Recipe } from './types.ts';
 
@@ -118,11 +119,21 @@ export function cardLocks(
 }
 
 /** The note under a locked main switch, in words. */
-export function mainLockNote(card: PlannerCard, needers: string[]): string {
+export function mainLockNote(
+  card: PlannerCard,
+  needers: string[],
+  t: PlannerTranslate = english,
+): string {
   const by = needers.join(', ');
   return card.hasSubSwitches
-    ? `${card.label} stays on while ${by} needs at least one ${card.label} recipe.`
-    : `${card.label} stays on while ${by} needs it.`;
+    ? t(
+        'planner.copy.name_stays_on_while_by_needs_at_least_one_name_recipe_ee26e5',
+        { name: card.label, by },
+      )
+    : t('planner.copy.name_stays_on_while_by_needs_it_8d6e2f', {
+        name: card.label,
+        by,
+      });
 }
 
 /** The note under a locked sub-switch: it is the last one the needers can use. */
@@ -130,6 +141,10 @@ export function subLockNote(
   card: PlannerCard,
   recipeLabel: string,
   needers: string[],
+  t: PlannerTranslate = english,
 ): string {
-  return `${recipeLabel} is the last ${card.label} recipe on, and ${needers.join(', ')} needs one.`;
+  return t(
+    'planner.copy.recipe_is_the_last_group_recipe_on_and_by_needs_one_59f6bf',
+    { recipe: recipeLabel, group: card.label, by: needers.join(', ') },
+  );
 }

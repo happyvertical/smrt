@@ -10,7 +10,8 @@ import type { AgentRunHistoryEntry, AgentScheduleData } from '../types.js';
 import AgentRunHistory from './AgentRunHistory.svelte';
 import AgentScheduleList from './AgentScheduleList.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** All schedules */
@@ -76,8 +77,8 @@ const stats = $derived.by(() => {
 
       <Card padding="sm">
         <div class="smrt-agent-dashboard__card smrt-agent-dashboard__card-active" data-smrt-part="item">
-          <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">{stats.active}</div>
-          <div class="smrt-agent-dashboard__stat-label" data-smrt-part="label">Active</div>
+          <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">{new Intl.NumberFormat(i18n.locale).format(stats.active)}</div>
+          <div class="smrt-agent-dashboard__stat-label" data-smrt-part="label">{t(M["agents.interface.active"])}</div>
         </div>
       </Card>
 
@@ -90,7 +91,7 @@ const stats = $derived.by(() => {
 
       <Card padding="sm">
         <div class="smrt-agent-dashboard__card" data-smrt-part="item">
-          <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">{stats.totalRuns.toLocaleString()}</div>
+          <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">{stats.totalRuns.toLocaleString(i18n.locale)}</div>
           <div class="smrt-agent-dashboard__stat-label" data-smrt-part="label">{t(M['agents.dashboard.total_runs'])}</div>
         </div>
       </Card>
@@ -99,7 +100,7 @@ const stats = $derived.by(() => {
         <div class="smrt-agent-dashboard__card" data-smrt-part="item">
           <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">
             {stats.successRate !== null
-              ? `${(stats.successRate * 100).toFixed(1)}%`
+              ? new Intl.NumberFormat(i18n.locale, { style: "percent", maximumFractionDigits: 1 }).format(stats.successRate)
               : '-'}
           </div>
           <div class="smrt-agent-dashboard__stat-label" data-smrt-part="label">{t(M['agents.dashboard.success_rate'])}</div>
@@ -109,8 +110,8 @@ const stats = $derived.by(() => {
       {#if stats.error > 0}
         <Card padding="sm">
           <div class="smrt-agent-dashboard__card smrt-agent-dashboard__card-error" data-smrt-part="item">
-            <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">{stats.error}</div>
-            <div class="smrt-agent-dashboard__stat-label" data-smrt-part="label">Errors</div>
+            <div class="smrt-agent-dashboard__stat-value" data-smrt-part="value">{new Intl.NumberFormat(i18n.locale).format(stats.error)}</div>
+            <div class="smrt-agent-dashboard__stat-label" data-smrt-part="label">{t(M["agents.interface.errors"])}</div>
           </div>
         </Card>
       {/if}
@@ -176,6 +177,10 @@ const stats = $derived.by(() => {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-agent-dashboard__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-agent-dashboard__root :global(input), .smrt-agent-dashboard__root :global(select), .smrt-agent-dashboard__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-agent-dashboard__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-agent-dashboard__root {
     width: 100%;
     display: flex;

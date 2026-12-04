@@ -98,6 +98,8 @@ export interface FieldMeta {
   unique?: boolean;
   /** Column description carried into generated schema. */
   description?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   /** Static per-field UI hints authored via `@field({ ui })` (#2046). */
   ui?: FieldUIHints;
   /** Opt-in column/JSON-path indexing flag. */
@@ -183,6 +185,8 @@ export interface FieldDefinition {
   enum?: ReadonlyArray<string | number>;
   related?: string; // For foreignKey, crossPackageRef, oneToMany, manyToMany
   description?: string;
+  descriptionKey?: string | null;
+  labelKey?: string | null;
   _meta?: FieldMeta;
   transient?: boolean; // Field not persisted to database
   /**

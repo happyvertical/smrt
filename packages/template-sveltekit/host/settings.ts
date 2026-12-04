@@ -2,26 +2,53 @@
 
 import type { SmrtRuntimeLocals } from '@happyvertical/smrt-app-runtime/sveltekit';
 import type {
+  InferenceControllerSession,
   InferenceSettingsController,
   InferenceSettingsOutcome,
+} from '@happyvertical/smrt-inference/server';
+import {
+  inferenceHistoryResponse,
+  inferenceTranscriptResponse,
 } from '@happyvertical/smrt-inference/server';
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { error, fail } from '@sveltejs/kit';
 import type { createCookbookHost } from './server.js';
+import type { SettingErrorPresentation } from './sveltekit-client.js';
 
 export interface SettingsSession {
   tenantId: string;
   userId: string;
   can(permission: string): boolean;
+  translate?: InferenceControllerSession['translate'];
 }
 export const requireSettingsSession = (input: unknown): SettingsSession => {
   const locals = input as SmrtRuntimeLocals;
   if (!locals.user?.id || !locals.tenantId) error(401, 'Sign in required');
   const permissions = new Set(locals.permissions ?? []);
+  const messages = (
+    locals as SmrtRuntimeLocals & {
+      i18n?: { messages: Record<string, string> };
+    }
+  ).i18n?.messages;
   return {
     tenantId: locals.tenantId,
     userId: locals.user.id,
     can: (permission) => permissions.has(permission),
+    ...(messages
+      ? {
+          translate: (
+            key: string,
+            variables: Record<string, string | number> = {},
+          ) =>
+            (messages[key] ?? key).replace(
+              /\{([A-Za-z_][\w]*)\}/g,
+              (token, name) =>
+                Object.hasOwn(variables, name)
+                  ? String(variables[name])
+                  : token,
+            ),
+        }
+      : {}),
   };
 };
 export async function readPayload<T>(request: Request): Promise<T> {
@@ -48,9 +75,13 @@ export function createInferenceSettingsPage(
   /** An outcome from the controller as the page's action result. */
   function result<T extends Record<string, unknown>>(
     outcome: InferenceSettingsOutcome<T>,
+    errorPresentation?: SettingErrorPresentation,
   ) {
     if (outcome.ok) return outcome;
-    return fail(outcome.status, { error: outcome.error });
+    return fail(outcome.status, {
+      error: outcome.error,
+      ...(errorPresentation ? { errorPresentation } : {}),
+    });
   }
 
   const load = (async ({ locals, url, depends }) => {
@@ -73,6 +104,23 @@ export function createInferenceSettingsPage(
     };
   }) satisfies ServerLoad;
 
+  function customizeRefusal(session: SettingsSession) {
+    if (controller.canCustomize(session)) return null;
+    const key = 'inference.presentation.not_allowed';
+    const translated = session.translate?.(key);
+    return fail(403, {
+      error:
+        translated === undefined || translated === key
+          ? 'You are not allowed to change this setting.'
+          : translated,
+    });
+  }
+
+  const assistantConflictPresentation = {
+    key: 'template_sveltekit.inference_settings_page.the_change_was_refused',
+    variables: {},
+  } satisfies SettingErrorPresentation;
+
   const actions: Actions = {
     saveAssistant: async (event) => {
       if (!assistantSettings) error(404, 'Unavailable');
@@ -84,6 +132,9 @@ export function createInferenceSettingsPage(
         ? outcome
         : fail(outcome.reason === 'conflict' ? 409 : 400, {
             error: 'The change was refused.',
+            ...(outcome.reason === 'conflict'
+              ? { errorPresentation: assistantConflictPresentation }
+              : {}),
           });
     },
     resetAssistant: async (event) => {
@@ -96,14 +147,30 @@ export function createInferenceSettingsPage(
         ? outcome
         : fail(outcome.reason === 'conflict' ? 409 : 400, {
             error: 'The change was refused.',
+            ...(outcome.reason === 'conflict'
+              ? { errorPresentation: assistantConflictPresentation }
+              : {}),
           });
     },
     saveDefaults: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
       const change = await readPayload<Payload<'saveDefaults'>>(request);
-      return result(
-        await inferenceSettingsController().saveDefaults(session, change),
+      let presentation: SettingErrorPresentation | undefined;
+      const translate = session.translate;
+      // The controller calls this only for producer-owned prose. Capture its
+      // selected key at the UI boundary; custom exceptions never acquire hints.
+      const outcome = await inferenceSettingsController().saveDefaults(
+        {
+          ...session,
+          translate: (key, variables = {}) => {
+            const text = translate?.(key, variables) ?? key;
+            presentation = { key, variables };
+            return text;
+          },
+        },
+        change,
       );
+      return result(outcome, presentation);
     },
 
     // Owner only: refused before the body is read; the key is stored through
@@ -112,17 +179,16 @@ export function createInferenceSettingsPage(
     saveKey: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
       const controller = inferenceSettingsController();
-      if (!controller.canCustomize(session)) {
-        return fail(403, {
-          error: 'You are not allowed to change this setting.',
-        });
-      }
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const change = await readPayload<Payload<'saveKey'>>(request);
       return result(await controller.saveKey(session, change));
     },
 
     saveTier: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const change = await readPayload<Payload<'saveTier'>>(request);
       return result(
         await inferenceSettingsController().saveTier(session, change),
@@ -131,6 +197,8 @@ export function createInferenceSettingsPage(
 
     saveDefaultTier: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const change = await readPayload<Payload<'saveDefaultTier'>>(request);
       return result(
         await inferenceSettingsController().saveDefaultTier(session, change),
@@ -139,6 +207,8 @@ export function createInferenceSettingsPage(
 
     saveAlias: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const change = await readPayload<Payload<'saveAlias'>>(request);
       return result(
         await inferenceSettingsController().saveAlias(session, change),
@@ -147,6 +217,8 @@ export function createInferenceSettingsPage(
 
     saveFusion: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const change = await readPayload<Payload<'saveFusion'>>(request);
       return result(
         await inferenceSettingsController().saveFusion(session, change),
@@ -155,6 +227,8 @@ export function createInferenceSettingsPage(
 
     saveTranscripts: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const change = await readPayload<Payload<'saveTranscripts'>>(request);
       return result(
         await inferenceSettingsController().saveTranscripts(session, change),
@@ -185,4 +259,31 @@ export function createInferenceSettingsPage(
   };
 
   return { load, actions };
+}
+
+/** Both scaffold and cookbook host mount the same session-bound reads. */
+export function createInferenceHistoryRoutes(
+  controller: InferenceSettingsController,
+  database: () => Promise<import('@happyvertical/sql').DatabaseInterface>,
+) {
+  return {
+    // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method name.
+    POST: (event: { locals: unknown; request: Request }) =>
+      inferenceHistoryResponse(
+        controller,
+        requireSettingsSession(event.locals),
+        event.request,
+      ),
+    // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method name.
+    GET: async (event: { locals: unknown; request: Request }) => {
+      const session = requireSettingsSession(event.locals);
+      if (!session.can('inference.customize')) error(403, 'Not allowed');
+      return inferenceTranscriptResponse(
+        await database(),
+        session,
+        session.userId,
+        event.request,
+      );
+    },
+  };
 }

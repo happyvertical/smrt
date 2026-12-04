@@ -2,12 +2,15 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../i18n.js';
 import { AssetManager } from '../index.js';
+import { L } from '../strings.js';
 import type { PersistedAsset } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let selectedAssets = $state<PersistedAsset[]>([]);
 let lastActionMessage = $state<string | null>(null);
+let queuedCount = $state(0);
 
 function handleSelect(assets: PersistedAsset[]) {
   selectedAssets = assets;
@@ -15,21 +18,24 @@ function handleSelect(assets: PersistedAsset[]) {
 
 function queueReview(assets: PersistedAsset[]) {
   if (assets.length === 0) {
-    lastActionMessage = 'Select one or more assets to queue them for review.';
+    lastActionMessage =
+      L['assets.ui.select_one_or_more_assets_to_queue_them_for_review'];
     return;
   }
 
-  lastActionMessage = `Queued ${assets.length} asset${
-    assets.length === 1 ? '' : 's'
-  } for follow-up review.`;
+  queuedCount = assets.length;
+  lastActionMessage =
+    assets.length === 1
+      ? L['assets.ui.queued_one']
+      : L['assets.ui.queued_other'];
 }
 
-const customActions = [
+const customActions = $derived([
   {
-    label: 'Queue Review',
+    label: t(L['assets.ui.queue_review']),
     action: queueReview,
   },
-];
+]);
 </script>
 
 <div class="smrt-asset-manager-route__root" data-smrt-component="AssetManagerRoute">
@@ -58,16 +64,13 @@ const customActions = [
           <p class="smrt-asset-manager-route__empty" data-smrt-part="empty">{t(M['assets.asset_manager_route.no_assets_selected'])}</p>
         {:else}
           <p>
-            <strong>{selectedAssets.length}</strong> {t(
-              M['assets.asset_manager_route.assets_selected'],
-              { plural: selectedAssets.length === 1 ? '' : 's' },
-            )}
+            {t(L[selectedAssets.length === 1 ? "assets.ui.selected_one" : "assets.ui.selected_other"], { count: selectedAssets.length.toLocaleString(i18n.locale) })}
           </p>
           <ul class="smrt-asset-manager-route__selection-list" data-smrt-part="list">
             {#each selectedAssets as asset}
               <li>
                 <code>{asset.id || 'new-asset'}</code>
-                <span>{asset.name || 'Untitled'}</span>
+                <span>{asset.name || t(L["assets.ui.untitled"])}</span>
               </li>
             {/each}
           </ul>
@@ -78,10 +81,10 @@ const customActions = [
         <h2>{t(M['assets.asset_manager_route.custom_action_example'])}</h2>
         <p>{t(M['assets.asset_manager_route.custom_action_description'])}</p>
         {#if lastActionMessage}
-          <p class="smrt-asset-manager-route__message" data-smrt-part="status">{lastActionMessage}</p>
+          <p class="smrt-asset-manager-route__message" data-smrt-part="status">{t(lastActionMessage, { count: queuedCount.toLocaleString(i18n.locale) })}</p>
         {:else}
           <p class="smrt-asset-manager-route__empty" data-smrt-part="empty">
-            Trigger <em>{t(M['assets.asset_manager_route.queue_review'])}</em> {t(M['assets.asset_manager_route.queue_review_hint'])}
+            {t(L["assets.ui.queue_hint"])}
           </p>
         {/if}
       </div>

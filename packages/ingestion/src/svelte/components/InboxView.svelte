@@ -15,7 +15,7 @@ import type {
 } from '../../review-dto.js';
 import { M } from '../i18n.js';
 import { uploadRefusalMessage } from '../upload-refusal.js';
-import { entryStatus, evidenceUrl } from '../view-utils.js';
+import { entryStatus, evidenceUrl, intakeLabel } from '../view-utils.js';
 export interface Props {
   host: IntakeReviewHost;
   onselect?: (itemId: string) => void;
@@ -147,6 +147,9 @@ export function patch(entry: InboxEntry, keep = false): InboxEntry[] {
     items[index] = {
       item: entry.item,
       label: previous.label,
+      ...(previous.labelFallback
+        ? { labelFallback: previous.labelFallback }
+        : {}),
       state: entry.state,
       assignment: $state.snapshot(assignment),
       ...(evidence ? { evidence } : {}),
@@ -397,17 +400,17 @@ onMount(() => {
 {#if error}<p role="alert">{t(M['ingestion.error'])}</p>{/if}
 {#if pending}<p role="status">{t(M['ingestion.loading'])}</p>{/if}
 {#if !pending && !error && !items.length}<p>{t(M['ingestion.empty'])}</p>{/if}
-<ul>{#each items as entry (entry.item.id)}<li data-item-id={entry.item.id} aria-current={entry.item.id === selectedId ? 'true' : undefined} class:smrt-inbox-view__selected={entry.item.id === selectedId} data-smrt-part="item">
-<h2>{entry.label}</h2><p data-testid="row-status">{status?.(entry) ?? t(M[`ingestion.${entry.state}`])}</p>
+<ul>{#each items as entry (entry.item.id)}{@const label = intakeLabel(entry, t)}<li data-item-id={entry.item.id} aria-current={entry.item.id === selectedId ? 'true' : undefined} class:smrt-inbox-view__selected={entry.item.id === selectedId} data-smrt-part="item">
+<h2>{label}</h2><p data-testid="row-status">{status?.(entry) ?? t(M[`ingestion.${entry.state}`])}</p>
 {#if rowAside}<div class="smrt-inbox-view__row-aside" data-smrt-part="group">{@render rowAside(entry)}</div>{:else if entry.evidence}{@const original = evidenceUrl(entry.evidence.viewUrl)}{@const thumbnail = evidenceUrl(entry.evidence.thumbnailUrl)}{#if thumbnail || original}<div class="smrt-inbox-view__row-aside" data-smrt-part="group">
 {#if thumbnail}<img src={thumbnail} alt={entry.evidence.label} loading="lazy" />{/if}
-{#if original}<a href={original} target="_blank" rel="noopener noreferrer" aria-label={`${t(M['ingestion.original'])}: ${entry.label}`}>{t(M['ingestion.original'])}</a>{/if}
+{#if original}<a href={original} target="_blank" rel="noopener noreferrer" aria-label={`${t(M['ingestion.original'])}: ${label}`}>{t(M['ingestion.original'])}</a>{/if}
 </div>{/if}{/if}
 <Button onclick={() => onselect?.(entry.item.id)} disabled={pending}>{t(M['ingestion.open'])}</Button>
-{#if host.assignees}<Combobox label={`${t(M['ingestion.assigneeName'])}: ${entry.label}`} options={pickerOptions(t(M['ingestion.unassigned']))} bind:value={assignments[entry.item.id]} valueLabel={assigneeLabels[assignments[entry.item.id]] ?? assignments[entry.item.id]} filter={false} busy={assigneeSearching} status={assigneeSearching ? t(M['ingestion.searching']) : undefined} onquery={findAssignees} disabled={pending} />{:else}<Input aria-label={`${t(M['ingestion.assignee'])}: ${entry.label}`} bind:value={assignments[entry.item.id]} disabled={pending} />{/if}
+{#if host.assignees}<Combobox label={`${t(M['ingestion.assigneeName'])}: ${label}`} options={pickerOptions(t(M['ingestion.unassigned']))} bind:value={assignments[entry.item.id]} valueLabel={assigneeLabels[assignments[entry.item.id]] ?? assignments[entry.item.id]} filter={false} busy={assigneeSearching} status={assigneeSearching ? t(M['ingestion.searching']) : undefined} onquery={findAssignees} disabled={pending} />{:else}<Input aria-label={`${t(M['ingestion.assignee'])}: ${label}`} bind:value={assignments[entry.item.id]} disabled={pending} />{/if}
 <Button disabled={pending} onclick={() => mutate(() => host.assign({itemId:entry.item.id,expectedVersion:entry.assignment.version,assigneeId:assignments[entry.item.id] || null,requestId:crypto.randomUUID()}))}>{t(M['ingestion.assign'])}</Button>
 {#if resolveInRow && host.resolve && !entry.item.disposition}
-<Input aria-label={`${t(M['ingestion.resolveReason'])}: ${entry.label}`} bind:value={reasons[entry.item.id]} disabled={pending} />
+<Input aria-label={`${t(M['ingestion.resolveReason'])}: ${label}`} bind:value={reasons[entry.item.id]} disabled={pending} />
 <Button disabled={pending} onclick={() => { const close = host.resolve; const reason = reasons[entry.item.id]; if (close) void mutate(() => close({itemId:entry.item.id,disposition:'resolve_no_action',requestId:crypto.randomUUID(),...(reason ? { reason } : {})})); }}>{t(M['ingestion.resolveNoAction'])}</Button>
 {/if}
 </li>{/each}</ul>

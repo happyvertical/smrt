@@ -1,7 +1,9 @@
+import type { Handle } from '@sveltejs/kit/hooks';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   ready: vi.fn(),
+  handle: vi.fn<Handle>(),
   imports: vi.fn(),
   profile: vi.fn(),
   handoff: vi.fn(),
@@ -17,7 +19,12 @@ const mocks = vi.hoisted(() => ({
   settleProvisioning: vi.fn(),
   methodCode: vi.fn(),
   requestCap: vi.fn(),
+  errorReporting: vi.fn(),
   env: { dev: false, building: false },
+}));
+// Isolate the actual owning final hook; external auth/metering hooks retain their own suites.
+vi.mock('@sveltejs/kit/hooks', () => ({
+  sequence: (...handlers: Handle[]) => handlers[handlers.length - 1],
 }));
 vi.mock('$app/env', () => mocks.env);
 vi.mock('#lib/server/shutdown.js', () => ({ createDrain: mocks.createDrain }));
@@ -51,7 +58,7 @@ vi.mock('#lib/server/owner-handoff.js', () => ({
   keepOwnerHandoffFresh: mocks.fresh,
 }));
 vi.mock('#lib/server/smrt.js', () => ({
-  runtime: { ready: mocks.ready, handle: vi.fn() },
+  runtime: { ready: mocks.ready, handle: mocks.handle },
 }));
 vi.mock('#lib/server/import-runtime.js', () => ({
   shellImports: mocks.imports,
@@ -60,12 +67,20 @@ vi.mock('#lib/server/import-runtime.js', () => ({
 vi.mock('#lib/server/events.js', () => ({
   closeAllStreams: mocks.closeStreams,
 }));
-vi.mock('#lib/server/apps-rest.js', () => ({ appsRestHandle: vi.fn() }));
+vi.mock('#lib/server/error-reporting.js', () => ({
+  installErrorReporting: mocks.errorReporting,
+}));
+vi.mock('#lib/server/apps-rest.js', () => ({ appsRestHandle: mocks.handle }));
 
-import { init } from './hooks.server.ts';
+vi.mock('#lib/server/storage-metering-handle.js', () => ({
+  storageMeteringHandle: mocks.handle,
+}));
+
+import { handle, init } from './hooks.server.ts';
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.handle.mockImplementation(({ event, resolve }) => resolve(event));
   mocks.env.dev = false;
   mocks.env.building = false;
   mocks.profile.mockResolvedValue('local');
@@ -196,5 +211,101 @@ it('migrate-schema mode skips the startup gate and every start-up step, and only
   expect(mocks.imports).toHaveBeenCalledTimes(1);
   expect(mocks.install).toHaveBeenCalledWith(undefined, {
     run: expect.any(Function),
+  });
+});
+it('starts error reporting before the runtime gate, and not during the build analysis', async () => {
+  const order: string[] = [];
+  mocks.errorReporting.mockImplementation(
+    async () => void order.push('errors'),
+  );
+  mocks.ready.mockImplementation(async () => void order.push('ready'));
+  mocks.imports.mockResolvedValue({});
+  await init();
+  expect(order).toEqual(['errors', 'ready']);
+  mocks.errorReporting.mockClear();
+  mocks.env.building = true;
+  await init();
+  expect(mocks.errorReporting).not.toHaveBeenCalled();
+});
+
+it('transforms only document root attribute slots across concurrent locales and split chunks', async () => {
+  const document = `<!doctype html><!-- %smrt.locale% --><html data-record="%smrt.locale% >" lang="%smrt.locale%" dir='%smrt.direction%'><body><p>%smrt.locale% %smrt.direction%</p><script type="application/json">{"label":"%smrt.locale%","dir":"%smrt.direction%"}</script></body></html>`;
+  await Promise.all(
+    ['en', 'es', 'ar'].map(async (locale) => {
+      const direction = locale === 'ar' ? 'rtl' : 'ltr';
+      const expected = document
+        .replace('lang="%smrt.locale%"', `lang="${locale}"`)
+        .replace("dir='%smrt.direction%'", `dir='${direction}'`);
+      for (const chunks of [[document], [...document]]) {
+        await handle({
+          event: { locals: { i18n: { locale }, direction } } as never,
+          resolve: async (_event, options) => {
+            let output = '';
+            for (let i = 0; i < chunks.length; i++)
+              output += await options!.transformPageChunk!({
+                html: chunks[i],
+                done: i === chunks.length - 1,
+              });
+            expect(output).toBe(expected);
+            return new Response(output);
+          },
+        });
+      }
+    }),
+  );
+});
+it('flushes non-document chunks unchanged and bounds an incomplete prefix', async () => {
+  for (const chunks of [
+    ['<body>%smrt.locale%</body>'],
+    ['<!--unfinished %smrt.locale%'],
+    [' '.repeat(65537), '<html lang="%smrt.locale%">body</html>'],
+  ]) {
+    await handle({
+      event: { locals: { i18n: { locale: 'es' }, direction: 'ltr' } } as never,
+      resolve: async (_event, options) => {
+        let output = '';
+        for (let i = 0; i < chunks.length; i++)
+          output += await options!.transformPageChunk!({
+            html: chunks[i],
+            done: i === chunks.length - 1,
+          });
+        expect(output).toBe(chunks.join(''));
+        return new Response(output);
+      },
+    });
+  }
+});
+
+it('reads request presentation when rendering, after resolve populates locale', async () => {
+  const locals: { i18n?: { locale: string }; direction?: string } = {};
+  await handle({
+    event: { locals } as never,
+    resolve: async (_event, options) => {
+      locals.i18n = { locale: 'es' };
+      locals.direction = 'rtl';
+      expect(
+        await options!.transformPageChunk!({
+          html: '<html lang="%smrt.locale%" dir="%smrt.direction%">',
+          done: true,
+        }),
+      ).toBe('<html lang="es" dir="rtl">');
+      return new Response('');
+    },
+  });
+});
+
+it('transforms a small root in a large full SSR chunk without searching body bytes', async () => {
+  const body = 'User %smrt.locale% %smrt.direction%'.repeat(4096);
+  await handle({
+    event: { locals: { i18n: { locale: 'es' }, direction: 'ltr' } } as never,
+    resolve: async (_event, options) => {
+      expect(
+        await options!.transformPageChunk!({
+          html: `<html lang=%smrt.locale% dir=%smrt.direction%><body>${body}</body></html>`,
+          done: true,
+        }),
+      ).toBe(`<html lang=es dir=ltr><body>${body}</body></html>`);
+      return new Response('');
+    },
   });
 });

@@ -1,5 +1,29 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../../i18n/messages.js';
+import { localizeStoredMessage } from '../../../i18n/stored.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import { untrack } from 'svelte';
+import type {
+  GuestFieldRestriction,
+  GuestModelRestriction,
+} from '#lib/objects/GuestModelConfig.ts';
+
+const modelReasonMessages = {
+  unknown: ShellM['app_shell.access.guest_model_unknown'],
+  shared_table: ShellM['app_shell.access.guest_model_shared_table'],
+  profile: ShellM['app_shell.access.guest_model_profile'],
+} satisfies Record<GuestModelRestriction, string>;
+
+const fieldReasonMessages = {
+  system: ShellM['app_shell.access.guest_field_system'],
+  calculated: ShellM['app_shell.access.guest_field_calculated'],
+  reference: ShellM['app_shell.access.guest_field_reference'],
+} satisfies Record<GuestFieldRestriction, string>;
+
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -11,11 +35,11 @@ let message = $state('');
 let busy = $state(false);
 
 type Action = 'read' | 'create' | 'update';
-const columns: { action: Action; label: string }[] = [
-  { action: 'read', label: 'See' },
-  { action: 'create', label: 'Add' },
-  { action: 'update', label: 'Change' },
-];
+const columns: { action: Action; label: string }[] = $derived([
+  { action: 'read', label: shellT(ShellM['app_shell.page.see']) },
+  { action: 'create', label: shellT(ShellM['app_shell.page.add']) },
+  { action: 'update', label: shellT(ShellM['app_shell.page.change']) },
+]);
 
 async function sendAccessPut(payload: Record<string, unknown>) {
   const response = await fetch('/api/shell/access', {
@@ -24,7 +48,10 @@ async function sendAccessPut(payload: Record<string, unknown>) {
     body: JSON.stringify(payload),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? 'The change was not saved.');
+  if (!response.ok)
+    throw new Error(
+      body.error ?? shellT(ShellM['app_shell.page.the_change_was_not_saved']),
+    );
   rows = body.models;
   if (typeof body.guestHosted === 'boolean') guestHosted = body.guestHosted;
   if (Array.isArray(body.allowedOrigins)) allowedOrigins = body.allowedOrigins;
@@ -57,9 +84,12 @@ async function toggle(
     if (allowed && action !== 'read' && row && !row.read)
       await put(model, 'read', true);
     await put(model, action, allowed);
-    message = 'Saved.';
+    message = ShellM['app_shell.page.saved'];
   } catch (e) {
-    message = e instanceof Error ? e.message : 'The change was not saved.';
+    message =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_change_was_not_saved'];
     // The box must show what the server holds, not what was clicked.
     box.checked = !allowed;
     await reload().catch(() => {});
@@ -77,9 +107,12 @@ async function toggleGuestRead(
   message = '';
   try {
     await sendAccessPut({ audience: 'guest', model, action: 'read', allowed });
-    message = 'Saved.';
+    message = ShellM['app_shell.page.saved'];
   } catch (e) {
-    message = e instanceof Error ? e.message : 'The change was not saved.';
+    message =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_change_was_not_saved'];
     box.checked = !allowed;
     await reload().catch(() => {});
   } finally {
@@ -113,9 +146,12 @@ async function toggleGuestCreate(
           }
         : { audience: 'guest', model, action: 'create', allowed: false },
     );
-    message = 'Saved.';
+    message = ShellM['app_shell.page.saved'];
   } catch (e) {
-    message = e instanceof Error ? e.message : 'The change was not saved.';
+    message =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_change_was_not_saved'];
     box.checked = !allowed;
     await reload().catch(() => {});
   } finally {
@@ -144,9 +180,12 @@ async function toggleGuestField(
       allowed: true,
       allowedFields: [...current],
     });
-    message = 'Saved.';
+    message = ShellM['app_shell.page.saved'];
   } catch (e) {
-    message = e instanceof Error ? e.message : 'The change was not saved.';
+    message =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_change_was_not_saved'];
     box.checked = !checked;
     await reload().catch(() => {});
   } finally {
@@ -163,9 +202,12 @@ async function addOrigin(event: SubmitEvent) {
   try {
     await sendAccessPut({ allowedOrigins: [...allowedOrigins, trimmed] });
     originDraft = '';
-    message = 'Saved.';
+    message = ShellM['app_shell.page.saved'];
   } catch (e) {
-    message = e instanceof Error ? e.message : 'The origin was not saved.';
+    message =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_origin_was_not_saved'];
     await reload().catch(() => {});
   } finally {
     busy = false;
@@ -179,32 +221,35 @@ async function removeOrigin(origin: string) {
     await sendAccessPut({
       allowedOrigins: allowedOrigins.filter((item) => item !== origin),
     });
-    message = 'Saved.';
+    message = ShellM['app_shell.page.saved'];
   } catch (e) {
-    message = e instanceof Error ? e.message : 'The origin was not removed.';
+    message =
+      e instanceof Error
+        ? e.message
+        : ShellM['app_shell.page.the_origin_was_not_removed'];
     await reload().catch(() => {});
   } finally {
     busy = false;
   }
 }
 </script>
-<svelte:head><title>Staff & public access</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.staff_public_access"])}</title></svelte:head>
 <div class="smrt-app-shell__page" data-smrt-component="AppShellAccessSettings">
   <header class="smrt-app-shell__head" data-smrt-part="header">
     <div>
-      <h1>Staff access</h1>
-      <p class="smrt-app-shell__sub">Choose what the people you have added and visitors without an account may do with each kind of record. Everything starts closed. Deleting always waits for you.</p>
+      <h1>{shellT(ShellM["app_shell.page.staff_access"])}</h1>
+      <p class="smrt-app-shell__sub">{shellT(ShellM["app_shell.page.choose_what_the_people_you_have_added_and_visitors_without_an_account_may_d"])}</p>
     </div>
   </header>
 
   {#if rows.length === 0}
-    <p class="smrt-app-shell__muted">Your app has nothing to share yet.</p>
+    <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.your_app_has_nothing_to_share_yet"])}</p>
   {:else}
     <div class="smrt-app-shell__card" data-smrt-part="panel">
       <table class="smrt-app-shell__table">
         <thead>
           <tr>
-            <th scope="col">Records</th>
+            <th scope="col">{shellT(ShellM["app_shell.page.records"])}</th>
             {#each columns as col (col.action)}<th scope="col">{col.label}</th>{/each}
           </tr>
         </thead>
@@ -225,7 +270,7 @@ async function removeOrigin(origin: string) {
                   </td>
                 {/each}
               {:else}
-                <td colspan="3" class="smrt-app-shell__muted">Shares its table with another kind of record, so it cannot be shared.</td>
+                <td colspan="3" class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.shares_its_table_with_another_kind_of_record_so_it_cannot_be_shared"])}</td>
               {/if}
             </tr>
           {/each}
@@ -234,21 +279,21 @@ async function removeOrigin(origin: string) {
     </div>
 
     <section class="smrt-app-shell__card" data-smrt-part="guest-panel" aria-labelledby="public-access-heading">
-      <h2 id="public-access-heading">Public (guest) access</h2>
+      <h2 id="public-access-heading">{shellT(ShellM["app_shell.page.public_guest_access"])}</h2>
       <p class="smrt-app-shell__sub">
-        Visitors without an account can never edit or delete records. Public submissions only write the fields you pick and never return existing records.
+        {shellT(ShellM["app_shell.page.visitors_without_an_account_can_never_edit_or_delete_records_public_submiss"])}
       </p>
       {#if !guestHosted}
         <p class="smrt-app-shell__muted" role="note" data-smrt-part="guest-hosting-note">
-          Public guest access runs only on a hosted cloud workspace with PostgreSQL row-level security and a workspace domain. On this workspace, anonymous requests stay closed.
+          {shellT(ShellM["app_shell.page.public_guest_access_runs_only_on_a_hosted_cloud_workspace_with_postgresql_r"])}
         </p>
       {/if}
       <table class="smrt-app-shell__table">
         <thead>
           <tr>
-            <th scope="col">Records</th>
-            <th scope="col">Visible to the public</th>
-            <th scope="col">Accept public submissions</th>
+            <th scope="col">{shellT(ShellM["app_shell.page.records"])}</th>
+            <th scope="col">{shellT(ShellM["app_shell.page.visible_to_the_public"])}</th>
+            <th scope="col">{shellT(ShellM["app_shell.page.accept_public_submissions"])}</th>
           </tr>
         </thead>
         <tbody>
@@ -259,7 +304,7 @@ async function removeOrigin(origin: string) {
                 <td>
                   <input
                     type="checkbox"
-                    aria-label="Visible to the public: {row.label}"
+                    aria-label={shellT(ShellM["app_shell.page.visible_to_the_public_721f7e"], { value1: row.label })}
                     checked={row.guest.read}
                     disabled={busy}
                     onchange={(e) => toggleGuestRead(e.currentTarget, row.model, e.currentTarget.checked)}
@@ -269,12 +314,12 @@ async function removeOrigin(origin: string) {
                   <label>
                     <input
                       type="checkbox"
-                      aria-label="Accept public submissions: {row.label}"
+                      aria-label={shellT(ShellM["app_shell.page.accept_public_submissions_dc895b"], { value1: row.label })}
                       checked={row.guest.create}
                       disabled={busy || row.guest.fields.every((f) => !f.eligible)}
                       onchange={(e) => toggleGuestCreate(e.currentTarget, row.model, e.currentTarget.checked)}
                     />
-                    Allow submissions
+                    {shellT(ShellM["app_shell.page.allow_submissions"])}
                   </label>
                   {#if row.guest.create}
                     <div data-smrt-part="guest-fields">
@@ -282,19 +327,19 @@ async function removeOrigin(origin: string) {
                         <label>
                           <input
                             type="checkbox"
-                            aria-label="Allow public field {field.label} on {row.label}"
+                            aria-label={shellT(ShellM["app_shell.page.allow_public_field_on_f1b9d6"], { value1: field.label, value2: row.label })}
                             checked={row.guest.allowedFields.includes(field.name)}
                             disabled={busy || !field.eligible || field.required}
                             onchange={(e) => toggleGuestField(e.currentTarget, row.model, field.name, e.currentTarget.checked)}
                           />
-                          {field.label}{#if field.required} (required){:else if field.reason} ({field.reason}){/if}
+                          {field.label}{#if field.required} {shellT(ShellM["app_shell.page.required"])}{:else if field.reasonCode || field.reason}{` (${field.reasonCode ? shellT(fieldReasonMessages[field.reasonCode]) : field.reason})`}{/if}
                         </label>
                       {/each}
                     </div>
                   {/if}
                 </td>
               {:else}
-                <td colspan="2" class="smrt-app-shell__muted">{row.guest.reason ?? 'Cannot be shared publicly.'}</td>
+                <td colspan="2" class="smrt-app-shell__muted">{row.guest.reasonCode ? shellT(modelReasonMessages[row.guest.reasonCode]) : row.guest.reason ?? shellT(ShellM["app_shell.page.cannot_be_shared_publicly"])}</td>
               {/if}
             </tr>
           {/each}
@@ -304,22 +349,22 @@ async function removeOrigin(origin: string) {
   {/if}
 
   <section class="smrt-app-shell__card" data-smrt-part="origins-panel" aria-labelledby="allowed-origins-heading">
-    <h2 id="allowed-origins-heading">Allowed cross-site origins</h2>
+    <h2 id="allowed-origins-heading">{shellT(ShellM["app_shell.page.allowed_crosssite_origins"])}</h2>
     <p class="smrt-app-shell__sub">
-      Exact website origins (such as <code>https://example.com</code>) allowed to read public records or submit public forms without a session cookie. Leave empty for same-origin only.
+      {shellT(ShellM["app_shell.page.exact_website_origins_such_as"])} <code>{shellT(ShellM["app_shell.access.origin_example"])}</code>{shellT(ShellM["app_shell.page.allowed_to_read_public_records_or_submit_public_forms_without_a_session_coo"])}
     </p>
     <form onsubmit={addOrigin}>
       <input
         type="text"
-        aria-label="Add allowed origin"
-        placeholder="https://example.com"
+        aria-label={shellT(ShellM["app_shell.page.add_allowed_origin"])}
+        placeholder={shellT(ShellM["app_shell.access.origin_example"])}
         bind:value={originDraft}
         disabled={busy}
       />
-      <button type="submit" disabled={busy || !originDraft.trim()}>Add origin</button>
+      <button type="submit" disabled={busy || !originDraft.trim()}>{shellT(ShellM["app_shell.page.add_origin"])}</button>
     </form>
     {#if allowedOrigins.length === 0}
-      <p class="smrt-app-shell__muted">No external origins allowed (same-origin only).</p>
+      <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.no_external_origins_allowed_sameorigin_only"])}</p>
     {:else}
       <ul>
         {#each allowedOrigins as origin (origin)}
@@ -327,11 +372,11 @@ async function removeOrigin(origin: string) {
             <code>{origin}</code>
             <button
               type="button"
-              aria-label="Remove origin {origin}"
+              aria-label={shellT(ShellM["app_shell.page.remove_origin_93f8bc"], { origin: origin })}
               disabled={busy}
               onclick={() => removeOrigin(origin)}
             >
-              Remove
+              {shellT(ShellM["app_shell.page.remove"])}
             </button>
           </li>
         {/each}
@@ -339,5 +384,5 @@ async function removeOrigin(origin: string) {
     {/if}
   </section>
 
-  <p role="status" aria-live="polite">{message}</p>
+  <p role="status" aria-live="polite">{localizeStoredMessage(message,shellT)}</p>
 </div>
