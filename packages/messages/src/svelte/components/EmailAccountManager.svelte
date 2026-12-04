@@ -8,7 +8,7 @@
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { messagingFeedback } from '../feedback.js';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { M } from '../i18n.js';
 import { L } from '../strings.js';
 import type { EmailAccountData } from '../types.js';
@@ -44,7 +44,7 @@ let editingId = $state<string | null>(null);
 let saving = $state(false);
 let testingId = $state<string | null>(null);
 let testResult = $state<{ success: boolean; error?: string } | null>(null);
-let actionError = $state<string | null>(null);
+let actionError = $state<Error | string | null>(null);
 
 // Form state
 let maName = $state('');
@@ -126,7 +126,7 @@ async function save() {
     await onsave(data, editingId ?? undefined);
     resetForm();
   } catch (e) {
-    actionError = e instanceof Error ? e.message : String(e);
+    actionError = captureMessagingFeedback(e);
   } finally {
     saving = false;
   }
@@ -139,7 +139,7 @@ async function remove(acct: EmailAccountData) {
     await ondelete(acct);
     if (editingId === acct.id) resetForm();
   } catch (e) {
-    actionError = e instanceof Error ? e.message : String(e);
+    actionError = captureMessagingFeedback(e);
   }
 }
 
@@ -262,7 +262,7 @@ function getProviderLabel(type: string): string {
         </div>
         <div class="smrt-email-account-manager__field" data-smrt-part="field" style="flex: 1;">
           <label class="smrt-email-account-manager__label" data-smrt-part="label" for="ea-password">{t(L['messages.emailaccountmanager.password'])}</label>
-          <Input id="ea-password" class="form-input" type="password" bind:value={maPassword} placeholder={editingId ? '(unchanged)' : ''} />
+          <Input id="ea-password" class="form-input" type="password" bind:value={maPassword} placeholder={editingId ? t(L['messages.emailaccountmanager.password_unchanged']) : ''} />
         </div>
         <div class="smrt-email-account-manager__field smrt-email-account-manager__checkbox-field" data-smrt-part="field">
           <label class="smrt-email-account-manager__label smrt-email-account-manager__checkbox-label" data-smrt-part="label">
@@ -284,7 +284,7 @@ function getProviderLabel(type: string): string {
 
   {#if actionError}
     <div class="smrt-email-account-manager__test-result smrt-email-account-manager__failure" data-smrt-part="message" role="alert" aria-live="assertive">
-      {t(L['messages.emailaccountmanager.could_not_update_mail_account'], { message: messagingFeedback(actionError, t) })}
+      {t(L['messages.emailaccountmanager.could_not_update_mail_account'], { message: messagingFeedback(actionError, t, i18n.hasMessage) })}
       <Button
         variant="ghost"
         size="sm"

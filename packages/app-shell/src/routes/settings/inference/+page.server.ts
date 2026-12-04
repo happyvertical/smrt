@@ -5,7 +5,11 @@
 import type { InferenceSettingsOutcome } from '@happyvertical/smrt-inference/server';
 import { error, fail } from '@sveltejs/kit';
 import { shellProfile } from '#lib/server/host.js';
-import { loadError, type NativePresentationEvent } from '#lib/server/http.js';
+import {
+  loadError,
+  type NativePresentationEvent,
+  nativeSnapshot,
+} from '#lib/server/http.js';
 import { asOwner, shellInferenceController } from '#lib/server/inference.js';
 import { hideDeploymentRows } from '#lib/server/inference-hosted-view.js';
 import { PolicyError } from '#lib/server/owner.js';
@@ -27,7 +31,18 @@ async function owned<T>(
   event: NativePresentationEvent,
 ): Promise<T> {
   try {
-    return await asOwner(locals, run);
+    return await asOwner(locals, async (owner, session) => {
+      const { messages } = await nativeSnapshot(event);
+      return run(owner, {
+        ...session,
+        translate: (key, variables = {}) =>
+          (messages[key] ?? key).replace(
+            /\{([A-Za-z_][\w]*)\}/g,
+            (token, name) =>
+              Object.hasOwn(variables, name) ? String(variables[name]) : token,
+          ),
+      });
+    });
   } catch (cause) {
     if (cause instanceof PolicyError) return loadError(cause, event);
     throw cause;

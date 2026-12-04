@@ -52,7 +52,6 @@ export const L = defineMessages({
   'messages.messagedetail.cc': 'Cc',
   'messages.messagedetail.date': 'Date',
   'messages.messagedetail.account': 'Account',
-  'messages.messagedetail.attachments': 'Attachments ({length})',
   'messages.messagedetail.reply': '↩ Reply',
   'messages.messagedetail.forward': '↪ Forward',
   'messages.messagedetail.delete': '🗑 Delete',
@@ -60,7 +59,6 @@ export const L = defineMessages({
   'messages.messagefilters.read_unread': 'Read & unread',
   'messages.messagefilters.flagged': 'Flagged',
   'messages.messagetoolbar.clear': 'Clear',
-  'messages.messagetoolbar.messages': '{totalCount} messages',
   'messages.messagetoolbar.flag': 'Flag',
   'messages.messagetoolbar.unflag': 'Unflag',
   'messages.messagetoolbar.delete': 'Delete',
@@ -280,6 +278,19 @@ export const L = defineMessages({
   'messages.provider.access_token_secret': 'Access token secret',
   'messages.feedback.messaging_account_belongs_to_another_tenant':
     'Messaging account belongs to another tenant.',
+  'messages.emailaccountmanager.password_unchanged': '(unchanged)',
+  'messages.feedback.provider_unavailable':
+    "Provider '{provider}' is not available.",
+  'messages.feedback.unknown_provider':
+    "Unknown messaging provider '{provider}'.",
+  'messages.feedback.unknown_configuration_field':
+    "Unknown configuration field '{field}'.",
+  'messages.feedback.unknown_credential_field':
+    "Unknown credentials field '{field}'.",
+  'messages.feedback.unknown_destination_field':
+    "Unknown endpoint field '{field}'.",
+  'messages.feedback.new_account_credentials_required':
+    'Credentials are required for new {provider} accounts.',
   'messages.feedback.a_messaging_account_provider_cannot_be_changed_in_place':
     'A messaging account provider cannot be changed in place.',
   'messages.feedback.change_a_mail_account_owner_with_mailaccessservice_setowner':

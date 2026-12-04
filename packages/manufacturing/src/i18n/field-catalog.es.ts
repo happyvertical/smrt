@@ -58,7 +58,7 @@ export const fieldSpanishMessages = {
     'Cualificación requerida',
   'manufacturing.fields.ProductionRun.bomId.label': 'Lista de materiales',
   'manufacturing.fields.ProductionRun.bomId.description':
-    'La lista de materiales que utiliza esta orden de producción.',
+    'La lista de materiales que utiliza este lote de producción.',
   'manufacturing.fields.ProductionRun.targetQty.label': 'Cantidad prevista',
   'manufacturing.fields.ProductionRun.targetQty.description':
     'Cuántas unidades se prevé fabricar.',
@@ -68,18 +68,18 @@ export const fieldSpanishMessages = {
     'Cuántas unidades se han terminado hasta ahora.',
   'manufacturing.fields.ProductionRun.status.label': 'Estado',
   'manufacturing.fields.ProductionRun.status.description':
-    'Si la orden está planificada, en curso, terminada o cancelada.',
+    'Si el lote está planificado, en curso, terminado o cancelado.',
   'manufacturing.fields.ProductionRunCompletion.runId.label':
-    'Orden de producción',
+    'Lote de producción',
   'manufacturing.fields.ProductionRunCompletion.runId.description':
-    'La orden de producción a la que pertenece este lote.',
+    'El lote de producción al que pertenece este registro.',
   'manufacturing.fields.ProductionRunCompletion.qty.label': 'Cantidad',
   'manufacturing.fields.ProductionRunCompletion.qty.description':
-    'Cuántas unidades se terminaron en este lote.',
+    'Cuántas unidades se terminaron según este registro.',
   'manufacturing.fields.ProductionRunCompletion.completedAt.label':
     'Fecha de finalización',
   'manufacturing.fields.ProductionRunCompletion.completedAt.description':
-    'Cuándo se terminó este lote.',
+    'Cuándo se terminaron las unidades de este registro.',
   'manufacturing.fields.RoutingStep.bomId.label': 'Lista de materiales',
   'manufacturing.fields.RoutingStep.bomId.description':
     'La lista de materiales a la que pertenece este paso.',

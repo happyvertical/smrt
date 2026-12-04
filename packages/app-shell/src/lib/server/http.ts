@@ -317,13 +317,10 @@ export interface NativePresentationEvent {
     i18n?: { messages: Record<string, string> };
   };
 }
-export async function nativeText(
-  event: NativePresentationEvent,
-  key: keyof typeof M,
-): Promise<string> {
-  const snapshot =
+export async function nativeSnapshot(event: NativePresentationEvent) {
+  return (
     event.locals.i18n ??
-    (await buildI18nSnapshot({
+    buildI18nSnapshot({
       locale: resolveRequestLocale({
         explicit: event.url.searchParams.get('lang'),
         cookie: event.cookies.get(languageCookie),
@@ -332,6 +329,14 @@ export async function nativeText(
       defaultLocale: 'en',
       tenantId: event.locals.tenantId ?? null,
       catalog: applicationCatalog,
-    }));
+    })
+  );
+}
+
+export async function nativeText(
+  event: NativePresentationEvent,
+  key: keyof typeof M,
+): Promise<string> {
+  const snapshot = await nativeSnapshot(event);
   return snapshot.messages[M[key]] ?? getRegisteredDefault(M[key]) ?? key;
 }

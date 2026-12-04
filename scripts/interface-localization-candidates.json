@@ -13931,6 +13931,13 @@
       "owner": "integration"
     },
     {
+      "path": "packages/cli/src/commands/kitchen/mcp/bridge.ts",
+      "owner": "integration",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/cli/src/commands/kitchen/mcp/ui.ts",
       "package": "cli",
       "sourceTags": [
@@ -22510,6 +22517,13 @@
       ],
       "baseSourceSha256": "4f23549593dc15c305ec671bc68321473a3c4ed36e95f31c39d3505b1e4fea8b",
       "owner": "chat"
+    },
+    {
+      "path": "packages/messages/src/svelte/feedback-provenance.ts",
+      "owner": "chat",
+      "sourceTags": [
+        "ts-helper"
+      ]
     },
     {
       "path": "packages/messages/src/svelte/feedback.ts",

@@ -54,6 +54,12 @@ function save(event: SubmitEvent, existing?: string): void {
   );
   if (definition) onSaveFusion({ name, definition });
 }
+
+function sourceLabel(source: string): string {
+  return source === 'registry' || source === 'config' || source === 'app'
+    ? t(M[`inference.interface.source_${source}`])
+    : source;
+}
 </script>
 
 <div class="smrt-inference-fusion-list__root" data-testid="inference-fusions" data-smrt-component="InferenceFusionList">
@@ -61,8 +67,8 @@ function save(event: SubmitEvent, existing?: string): void {
     <div class="smrt-inference-fusion-list__item" data-smrt-part="row">
       <div class="smrt-inference-fusion-list__header" data-smrt-part="header">
         <strong>{fusion.name}</strong>
-        <span class="smrt-inference-fusion-list__label" data-smrt-part="label">{t(M[`inference.interface.source_${fusion.source}`])}</span>
-        {#if fusion.shadows?.length}<span class="smrt-inference-fusion-list__label" data-smrt-part="label">{t(M["inference.interface.replaces"])} {fusion.shadows.join(', ')}</span>{/if}
+        <span class="smrt-inference-fusion-list__label" data-smrt-part="label">{sourceLabel(fusion.source)}</span>
+        {#if fusion.shadows?.length}<span class="smrt-inference-fusion-list__label" data-smrt-part="label">{t(M["inference.interface.replaces"])} {fusion.shadows.map(sourceLabel).join(', ')}</span>{/if}
         {#if fusion.description}<span class="smrt-inference-fusion-list__label" data-smrt-part="label">{fusion.description}</span>{/if}
       </div>
       {#if fusion.issues?.length}

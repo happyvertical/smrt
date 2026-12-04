@@ -4,15 +4,18 @@ import {
   type InferenceConfig,
 } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearFusions, defineFusion } from '../fusion.js';
+import { messageCatalog } from '../i18n/catalog.js';
 import {
   APP_INFERENCE_SCOPE_ID,
+  createInferenceSettingsController,
   InferenceBindingInUseError,
   InferenceBindingValueError,
   InferenceOverrideAuthorizationError,
   type InferenceOverrideWriteRequest,
   InferenceSettingsConfigError,
+  type InferenceSettingsHost,
   InferenceSettingsService,
   InferenceTenantTargetNotAllowedError,
   type InferenceTenantTargetPolicy,
@@ -81,6 +84,154 @@ describe('InferenceSettingsService', () => {
 
   afterEach(async () => {
     await (db as { close?: () => Promise<void> }).close?.();
+  });
+
+  const esMessages = Object.fromEntries(
+    messageCatalog.messages
+      .filter(({ locale }) => locale === 'es')
+      .map(({ key, template }) => [key, template]),
+  );
+  const translate = (key: string, vars: Record<string, string | number> = {}) =>
+    (esMessages[key] ?? key).replace(/\{([A-Za-z]\w*)\}/g, (token, name) =>
+      Object.hasOwn(vars, name) ? String(vars[name]) : token,
+    );
+  const controllerFor = (settings: InferenceSettingsService) =>
+    createInferenceSettingsController({
+      host: {
+        settingsService: async () => settings,
+        userResolver: () => ({ resolveBindings: async () => ({ tiers: {} }) }),
+      } as unknown as InferenceSettingsHost,
+      preferenceStore: async () => ({
+        load: async () => ({
+          tenant: { payload: {}, revision: null },
+          user: null,
+          issues: [],
+          canCustomize: { tenant: true, user: true },
+        }),
+        save: async () => ({ ok: true }),
+        reset: async () => ({ ok: true }),
+      }),
+    });
+
+  it('localizes the actual tenant allow-list and policy refusals without writing', async () => {
+    const admin = await service({ authorize: true });
+    const session = { tenantId, can: () => true, translate };
+    await admin.setTenantAllowList({
+      binding: 'tier:good',
+      allowList: ['alias:frontier'],
+    });
+    const requested = {
+      tier: 'good' as const,
+      scope: 'tenant' as const,
+      target: { alias: 'local' },
+    };
+    const denied = {
+      ok: false,
+      status: 403,
+      error:
+        'Los inquilinos no pueden vincular tier:good a alias:local: no está en la lista de permitidos del inquilino',
+    };
+    expect(await controllerFor(admin).saveTier(session, requested)).toEqual(
+      denied,
+    );
+    expect(
+      (await admin.listInferenceSettings({ tenantId })).find(
+        ({ tier }) => tier === 'good',
+      )?.tenantTarget,
+    ).toBeNull();
+
+    await admin.setTenantAllowList({
+      binding: 'tier:good',
+      allowList: ['alias:local'],
+    });
+    const policyRefuses = await service({
+      authorize: true,
+      policy: () => false,
+    });
+    expect(
+      await controllerFor(policyRefuses).saveTier(session, requested),
+    ).toEqual(denied);
+    expect(
+      (await admin.listInferenceSettings({ tenantId })).find(
+        ({ tier }) => tier === 'good',
+      )?.tenantTarget,
+    ).toBeNull();
+    expect((await controllerFor(admin).saveTier(session, requested)).ok).toBe(
+      true,
+    );
+    expect(
+      (await admin.listInferenceSettings({ tenantId })).find(
+        ({ tier }) => tier === 'good',
+      )?.tenantTarget,
+    ).toEqual(requested.target);
+  });
+
+  it('localizes owned settings diagnostics and typed captions before they cross the page boundary', async () => {
+    config = {
+      ...config,
+      tiers: { great: { provider: 'openai', model: 'default model' } },
+      fusions: { broken: { mode: 'single', seats: [] } },
+    };
+    const settings = await service({ authorize: true });
+    await settings.setTierOverride({
+      tier: 'great',
+      scopeType: 'app',
+      scopeId: APP,
+      target: { alias: 'frontier' },
+    });
+    const controller = controllerFor(settings);
+    const session = { tenantId, can: () => true, translate };
+    const original = await settings.listInferenceFusions();
+    const issue = original[0]?.issues?.[0];
+    if (!issue) throw new Error('Missing producer-owned fusion issue');
+
+    const input = { provider: 'openai', baseUrl: 'https://probe.example.test' };
+    const owned = await settings.testConnection(input, {
+      fetch: async () => new Response('{}', { status: 200 }),
+    });
+    const literal = JSON.parse(JSON.stringify(owned));
+    const testConnection = vi
+      .spyOn(settings, 'testConnection')
+      .mockResolvedValueOnce(owned)
+      .mockResolvedValueOnce(literal);
+    try {
+      const probe = JSON.parse(
+        JSON.stringify(await controller.testConnection(session, input)),
+      );
+      expect(probe).toMatchObject({
+        ok: true,
+        result: {
+          reachable: true,
+          status: 200,
+          detail: 'https://probe.example.test respondió 200',
+        },
+      });
+      const unmarked = JSON.parse(
+        JSON.stringify(await controller.testConnection(session, input)),
+      );
+      expect(unmarked.result.detail).toBe(owned.detail);
+      expect(unmarked.result.detail).toBe(
+        'https://probe.example.test answered 200',
+      );
+
+      const page = JSON.parse(JSON.stringify(await controller.load(session)));
+      expect(page.fusions[0].issues[0].message).toContain('debe');
+      expect(page.fusions[0].issues[0].message).not.toBe(issue.message);
+      const row = page.tiers.find(
+        ({ tier }: { tier: string }) => tier === 'great',
+      );
+      expect(row).toMatchObject({
+        effectiveLabel: 'Alias frontier',
+        appRevertLabel: 'openai/default model',
+        inheritedLabel: 'Alias frontier',
+        appRevertTarget: { provider: 'openai', model: 'default model' },
+      });
+      expect(page.tiers[0].effectiveLabel).toBe(
+        'Igual que el valor predeterminado (cliente configurado)',
+      );
+    } finally {
+      testConnection.mockRestore();
+    }
   });
 
   it('lists one row per tier with config, app and tenant layers', async () => {

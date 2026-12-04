@@ -18,7 +18,7 @@ export interface Props {
 </script>
 
 <script lang="ts">
-import { messagingFeedback } from '../feedback.js';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { L } from '../strings.js';
 
   import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -40,7 +40,7 @@ const { t } = i18n;
 
   let body = $state('');
   let isSending = $state(false);
-  let sendError = $state<string | null>(null);
+  let sendError = $state<Error | string | null>(null);
 
   const quotedBody = $derived.by(() => {
     const dateStr = originalMessage.date
@@ -63,7 +63,7 @@ const { t } = i18n;
       // latches in the "Sending…" state on failure.
       await onsend?.(body);
     } catch (e) {
-      sendError = e instanceof Error ? e.message : String(e);
+      sendError = captureMessagingFeedback(e);
     } finally {
       isSending = false;
     }
@@ -87,7 +87,7 @@ const { t } = i18n;
 
   {#if sendError}
     <div class="smrt-reply-form__message" role="alert" aria-live="assertive" data-smrt-part="message">
-      {t(L['messages.replyform.could_not_send_reply'], { message: messagingFeedback(sendError, t) })}
+      {t(L['messages.replyform.could_not_send_reply'], { message: messagingFeedback(sendError, t, i18n.hasMessage) })}
     </div>
   {/if}
 

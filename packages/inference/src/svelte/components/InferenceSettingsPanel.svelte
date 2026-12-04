@@ -201,6 +201,7 @@ const definitionsEditable = $derived(scope === 'app');
 // Remount on a context change so unsaved edits never cross tenants/users.
 const defaultsKey = $derived(contextKey ?? defaults);
 const advancedKey = $derived(contextKey ?? tiers);
+const historyContextKey = $derived(contextKey ?? [defaults, tiers]);
 
 function saveDefaultTier(event: SubmitEvent): void {
   event.preventDefault();
@@ -259,7 +260,7 @@ function localizedLevel(level: string | undefined): string {
   {#if tab === 'usage' && showUsage}
     <div role="tabpanel">
       {#if onHistory || onCompare}
-        <InferencePromptHistory {onHistory} {onCompare} {transcriptHref} {busy} {contextKey} costBasisCaption={historyCostBasisCaption} />
+        <InferencePromptHistory {onHistory} {onCompare} {transcriptHref} {busy} contextKey={historyContextKey} costBasisCaption={historyCostBasisCaption} />
       {/if}
       <InferenceUsageTable
         {usage}

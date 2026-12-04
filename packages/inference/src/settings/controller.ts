@@ -18,6 +18,7 @@ import type {
 import {
   type InferenceTranslate,
   knownInferenceText,
+  translateInferenceText,
 } from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
 import {
@@ -37,7 +38,10 @@ import {
   type InferencePreferenceStoreLike,
   PERSONALIZE_INFERENCE_PERMISSION,
 } from './preferences.js';
-import type { InferenceUsageReportDimension } from './settings-service.js';
+import type {
+  InferenceConnectionResult,
+  InferenceUsageReportDimension,
+} from './settings-service.js';
 import type { InferenceMode } from './targets.js';
 
 const USAGE_DIMENSIONS: readonly InferenceUsageReportDimension[] = [
@@ -59,7 +63,7 @@ async function loadPage(
     session,
     CUSTOMIZE_INFERENCE_PERMISSION,
   );
-  const tenantId = session.tenantId;
+  const { tenantId, translate } = session;
   const requested = (by ?? '')
     .split(',')
     .filter((value): value is InferenceUsageReportDimension =>
@@ -82,10 +86,47 @@ async function loadPage(
       keySet: await inferenceKeyIsSet(host.userResolver()),
     },
     providers: settings.listProviderOptions(),
-    tiers: await settings.listInferenceSettings({ tenantId }),
+    tiers: (await settings.listInferenceSettings({ tenantId })).map((row) =>
+      translate
+        ? {
+            ...row,
+            effectiveLabel: translateInferenceText(
+              row.effectiveLabel,
+              translate,
+              row,
+              'effectiveLabel',
+            ),
+            appRevertLabel: translateInferenceText(
+              row.appRevertLabel,
+              translate,
+              row,
+              'appRevertLabel',
+            ),
+            inheritedLabel:
+              row.inheritedLabel === null
+                ? null
+                : translateInferenceText(
+                    row.inheritedLabel,
+                    translate,
+                    row,
+                    'inheritedLabel',
+                  ),
+          }
+        : row,
+    ),
     defaultTier: await settings.getDefaultTierSetting({ tenantId }),
     aliases: await settings.listInferenceAliases(),
-    fusions: await settings.listInferenceFusions(),
+    fusions: (await settings.listInferenceFusions()).map((fusion) =>
+      translate && fusion.issues
+        ? {
+            ...fusion,
+            issues: fusion.issues.map((issue) => ({
+              ...issue,
+              message: translateInferenceText(issue.message, translate, issue),
+            })),
+          }
+        : fusion,
+    ),
     transcripts: await settings.getTranscriptSettings(),
     usage,
   };
@@ -238,10 +279,26 @@ export function createInferenceSettingsController(
 
   const probe = async (
     session: InferenceControllerSession,
-    run: (settings: Awaited<ReturnType<typeof service>>) => Promise<unknown>,
+    run: (
+      settings: Awaited<ReturnType<typeof service>>,
+    ) => Promise<InferenceConnectionResult>,
   ): Promise<InferenceSettingsOutcome<{ result: unknown }>> => {
     try {
-      return { ok: true, result: await run(await service(session)) };
+      const result = await run(await service(session));
+      return {
+        ok: true,
+        result: session.translate
+          ? {
+              ...result,
+              detail: translateInferenceText(
+                result.detail,
+                session.translate,
+                result,
+                'detail',
+              ),
+            }
+          : result,
+      };
     } catch (cause) {
       return {
         ok: false,

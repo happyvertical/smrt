@@ -1,10 +1,10 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { translateInferenceText } from '../../i18n/presentation.js';
 import { M } from '../i18n.js';
-import { targetLabel, tierLabel } from '../labels.js';
+import { tierLabel } from '../labels.js';
 
-const i18n = useI18n();
-const { t } = i18n;
+const { t } = useI18n();
 
 /**
  * One rung of the tier ladder: "same as default", a model, an alias or a
@@ -21,7 +21,7 @@ import type {
   InferenceTierChange,
   InferenceTierView,
 } from '../types.js';
-import { isRefAllowed, targetViewRef, tierRevertPreview } from '../types.js';
+import { isRefAllowed, targetViewRef } from '../types.js';
 
 interface InferenceTierRowProps {
   row: InferenceTierView;
@@ -101,12 +101,22 @@ function localizedLevel(level: string | undefined): string {
   };
   return t(levels[level ?? 'default'] ?? levels.default);
 }
+
+function revertLabel(): string {
+  if (scope === 'tenant' && row.inheritedLabel != null) {
+    return translateInferenceText(row.inheritedLabel, t, row, 'inheritedLabel');
+  }
+  if (row.appRevertLabel != null) {
+    return translateInferenceText(row.appRevertLabel, t, row, 'appRevertLabel');
+  }
+  return translateInferenceText(row.effectiveLabel, t, row, 'effectiveLabel');
+}
 </script>
 
 <form class="smrt-inference-tier-row__root" onsubmit={submit} data-testid={`inference-tier-${row.tier}`} data-smrt-component="InferenceTierRow">
   <div class="smrt-inference-tier-row__header" data-smrt-part="header">
     <strong class="smrt-inference-tier-row__tier" data-smrt-part="title">{tierLabel(row.tier, t)}</strong>
-    <span class="smrt-inference-tier-row__effective" data-smrt-part="value">{targetLabel(row.effectiveLabel, t, i18n.locale)}</span>
+    <span class="smrt-inference-tier-row__effective" data-smrt-part="value">{translateInferenceText(row.effectiveLabel, t, row, 'effectiveLabel')}</span>
     <span class="smrt-inference-tier-row__level" data-smrt-part="progress">{localizedLevel(row.supplyingLevel)}</span>
   </div>
   {#if restricted && row.tenantBlocked}
@@ -163,7 +173,7 @@ function localizedLevel(level: string | undefined): string {
     {/if}
     <button type="submit" disabled={busy || !onSaveTier}>{t(M["inference.interface.save"])}</button>
   </div>
-  <p class="smrt-inference-tier-row__hint" data-smrt-part="description">{t(M["inference.interface.same_as_default_reverts_to"])} {targetLabel(tierRevertPreview(row, scope), t, i18n.locale)}</p>
+  <p class="smrt-inference-tier-row__hint" data-smrt-part="description">{t(M["inference.interface.same_as_default_reverts_to"])} {revertLabel()}</p>
 </form>
 
 <style>

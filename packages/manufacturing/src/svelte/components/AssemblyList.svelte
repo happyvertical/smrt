@@ -44,9 +44,8 @@ const {
   emptyMessage,
 }: AssemblyListProps = $props();
 
-// Columns that map to Assembly fields follow the policy; SKU and bill are
-// computed from neighbours and always show. When the policy hides the name,
-// the row header falls back to the SKU codes, then the part reference.
+// Columns follow the host's field policy when it names them. When the policy
+// hides the name, the row header uses the first visible identifier.
 const POLICY_COLUMNS = [
   { id: 'name' },
   { id: 'partReference' },
@@ -72,7 +71,8 @@ const visible = $derived(
 /** The row header: the name, or a visible identifier when the name is hidden. */
 function rowLabel(assembly: AssemblyView): string {
   if (visible.has('name')) return assembly.name;
-  if (assembly.skuCodes.length > 0) return assembly.skuCodes.join(', ');
+  if (visible.has('sku') && assembly.skuCodes.length > 0)
+    return assembly.skuCodes.join(', ');
   if (visible.has('partReference') && assembly.partReference)
     return assembly.partReference;
   return t(M['manufacturing.assembly_list.unnamed']);

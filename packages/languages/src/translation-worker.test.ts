@@ -355,6 +355,33 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
           expected: null,
         },
         {
+          suffix: 'empty-ambient',
+          read: (resolve: () => Promise<unknown>) =>
+            withTenant({ tenantId: A }, resolve),
+          tenantId: '',
+          expected: null,
+        },
+        {
+          suffix: 'empty-operator',
+          read: (resolve: () => Promise<unknown>) =>
+            withTenant({ tenantId: A }, () => withSuperAdminBypass(resolve)),
+          tenantId: '',
+          expected: null,
+        },
+        {
+          suffix: 'empty-no-context',
+          read: (resolve: () => Promise<unknown>) => resolve(),
+          tenantId: '',
+          expected: null,
+        },
+        {
+          suffix: 'explicit-tenant',
+          read: (resolve: () => Promise<unknown>) =>
+            withTenant({ tenantId: A }, resolve),
+          tenantId: A,
+          expected: { type: 'tenant', tenantId: A },
+        },
+        {
           suffix: 'ambient',
           read: (resolve: () => Promise<unknown>) =>
             withTenant({ tenantId: A }, resolve),
@@ -435,7 +462,34 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
       expect(ai.message).not.toHaveBeenCalled();
     });
 
-    const partialNativeRevisions = [
+    it('rejects explicitly empty direct enqueue scope before preparation', async () => {
+      for (const caller of ['app', 'tenant'] as const) {
+        const key = `native.empty.${caller}`;
+        defineLanguageString({ key, locale: 'en', template: 'APP source' });
+        const enqueue = () =>
+          enqueueTranslationJob({ db, key, targetLocale: 'es', tenantId: '' });
+        const result = await Promise.allSettled([
+          caller === 'app' ? enqueue() : withTenant({ tenantId: A }, enqueue),
+        ]);
+        expect
+          .soft(result)
+          .toMatchObject([
+            { status: 'rejected', reason: expect.any(TypeError) },
+          ]);
+      }
+      for (const table of [
+        '_smrt_jobs',
+        '_smrt_job_dedupe_slots',
+        '_smrt_language_mutation_revisions',
+      ]) {
+        expect
+          .soft((await db.query(`SELECT id FROM ${table}`)).rows)
+          .toEqual([]);
+      }
+      expect(ai.message).not.toHaveBeenCalled();
+    });
+
+    const nativeRevisionCases = [
       {
         label: 'APP owned',
         owner: null,
@@ -456,7 +510,7 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
       },
     ] as const;
     it.each(
-      partialNativeRevisions,
+      nativeRevisionCases,
     )('rejects a persisted native job missing its $label revision after RESET', async ({
       owner,
       token,
@@ -535,6 +589,104 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
         .toBeUndefined();
       expect((await readRevisions()).rows).toEqual(revisionsAfterReset.rows);
     });
+
+    for (const timing of ['before dispatch', 'during provider'] as const) {
+      it.each(
+        nativeRevisionCases,
+      )(`preserves a native $label RESET ${timing} with intact revisions`, async ({
+        owner,
+        token,
+        reset,
+      }) => {
+        const key = `native.intact.${token}`;
+        defineLanguageString({ key, locale: 'en', template: 'Hello {name}' });
+        const enqueue = () =>
+          withSystemContext(() =>
+            enqueueTranslationJob({
+              db,
+              key,
+              targetLocale: 'es',
+              tenantId: owner,
+            }),
+          );
+        const enqueued = await enqueue();
+        const jobs = await SmrtJobCollection.create({ db });
+        const original = await withSystemContext(() =>
+          jobs.get({ id: enqueued.id }, { cache: false }),
+        );
+        if (!original) throw new Error('Missing queued translation');
+
+        const service = await LanguageSettingsService.create(
+          { db },
+          {
+            scope: reset,
+            authorize: () => true,
+            catalogs: [
+              {
+                packageName: 'test',
+                messages: [{ key, locale: 'en', template: 'Hello {name}' }],
+              },
+            ],
+          },
+        );
+        const readRevisions = async () =>
+          (
+            await db.query(
+              'SELECT context, revision FROM _smrt_language_mutation_revisions WHERE key = ? AND locale = ? ORDER BY context',
+              key,
+              'es',
+            )
+          ).rows.map(({ context, revision }) => ({ context, revision }));
+        const resetContext = reset.type === 'app' ? '__app__' : reset.tenantId;
+        const beforeReset = await readRevisions();
+        expect(original.args[token]).toBe(
+          beforeReset.find(({ context }) => context === resetContext)?.revision,
+        );
+        if (owner) expect(original.args.expectedAppRevision).toBeTruthy();
+        let revisionsAfterReset:
+          | Awaited<ReturnType<typeof readRevisions>>
+          | undefined;
+        const resetTarget = async () => {
+          await withSystemContext(() => service.resetOverride(key, 'es'));
+          revisionsAfterReset = await readRevisions();
+        };
+        if (timing === 'before dispatch') await resetTarget();
+        else {
+          ai.message.mockImplementationOnce(async () => {
+            await resetTarget();
+            return '{"translation":"Hola {name}"}';
+          });
+        }
+
+        await runLegacyWorker();
+        const terminal = await status(enqueued.id, 'completed');
+        expect(terminal.args).toEqual(original.args);
+        expect(revisionsAfterReset).toBeDefined();
+        expect(
+          revisionsAfterReset?.find(({ context }) => context === resetContext)
+            ?.revision,
+        ).not.toBe(original.args[token]);
+        expect
+          .soft(ai.message)
+          .toHaveBeenCalledTimes(timing === 'before dispatch' ? 0 : 1);
+        const overrides = await LanguageOverrideCollection.create({ db });
+        expect(await overrides.getAppOverride(key, 'es')).toBeNull();
+        expect(await overrides.getTenantOverride(key, 'es', A)).toBeNull();
+        expect(await readRevisions()).toEqual(revisionsAfterReset);
+
+        ai.message.mockClear();
+        const fresh = await enqueue();
+        expect(fresh.status).toBe('enqueued');
+        expect(fresh.id).not.toBe(enqueued.id);
+        const translated = await status(fresh.id, 'completed');
+        expect(translated.args[token]).not.toBe(original.args[token]);
+        expect(ai.message).toHaveBeenCalledOnce();
+        const app = await overrides.getAppOverride(key, 'es');
+        const tenant = await overrides.getTenantOverride(key, 'es', A);
+        expect(app?.template).toBe(owner ? undefined : 'Hola {name}');
+        expect(tenant?.template).toBe(owner ? 'Hola {name}' : undefined);
+      });
+    }
 
     it('executes real baseline APP/null and tenantA/B rows without rewriting their old identity', async () => {
       const jobs = [];

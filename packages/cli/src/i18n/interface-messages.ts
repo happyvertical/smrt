@@ -1,5 +1,7 @@
-/** Human chrome for the opt-in Kitchen MCP capability probe, not CLI output. */
+/** Stock browser copy for the Kitchen MCP capability probe and Planner widget. */
 export const interfaceEnglishMessages = {
+  'cli.kitchen_planner.reload_failed':
+    'The new Planner UI could not reload. Reopen this app tab to use it.',
   'cli.probe.title': 'SMRT Kitchen capability check',
   'cli.probe.rendered': 'Local MCP App resource rendered.',
   'cli.probe.continue':
@@ -10,6 +12,8 @@ export const interfaceSpanishMessages: Record<
   keyof typeof interfaceEnglishMessages,
   string
 > = {
+  'cli.kitchen_planner.reload_failed':
+    'No se pudo recargar la nueva interfaz de Planner. Vuelve a abrir esta pestaña para usarla.',
   'cli.probe.title': 'Comprobación de capacidad de SMRT Kitchen',
   'cli.probe.rendered': 'Se ha mostrado el recurso local de la aplicación MCP.',
   'cli.probe.continue':

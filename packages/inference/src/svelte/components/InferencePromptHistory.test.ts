@@ -4,6 +4,7 @@ import { messageCatalog } from '../../i18n/catalog.js';
 import type { InferenceComparisonView } from '../types.js';
 import HistoryContextHarness from './__tests__/history-context-harness.svelte';
 import HistoryI18nHarness from './__tests__/history-i18n-harness.svelte';
+import PanelContextHarness from './__tests__/panel-context-harness.svelte';
 import InferenceSettingsPanel from './InferenceSettingsPanel.svelte';
 
 let component: ReturnType<typeof mount> | undefined;
@@ -363,4 +364,165 @@ it.each([
     packageSnapshot('es').messages[captionKey],
   );
   expect(result.costBasis).toBe(costBasis);
+});
+
+function comparison(promptKey: string): InferenceComparisonView {
+  return {
+    promptKey,
+    since: null,
+    until: null,
+    costBasis: 'literal recorded basis',
+    a: side,
+    b: side,
+    rows: 2,
+    unmatched: 0,
+    inBoth: 0,
+    excluded: { externalAgent: 0 },
+  };
+}
+
+it.each([
+  ['defaults', undefined],
+  ['tiers', null],
+  ['explicit', 'tenant-a'],
+] as const)('clears held and delayed history on actual panel %s replacement', async (change, key) => {
+  const target = document.createElement('div');
+  document.body.append(target);
+  let complete: ((value: InferenceComparisonView) => void) | undefined;
+  const onCompare = vi
+    .fn()
+    .mockResolvedValueOnce(comparison('held.private'))
+    .mockImplementationOnce(
+      () =>
+        new Promise<InferenceComparisonView>((resolve) => {
+          complete = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(comparison('new.public'));
+  const onHistory = vi.fn(async () => ({
+    promptKey: 'held.history',
+    hashes: [],
+  }));
+  const harness = mount(PanelContextHarness, {
+    target,
+    props: { initial: [], contextKey: key, onHistory, onCompare },
+  });
+  component = harness;
+  flushSync();
+  click(target, 'Usage');
+  const submit = (index: number) => {
+    target
+      .querySelectorAll('form')
+      [index].dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      );
+  };
+  const requestComparison = (query: string) => {
+    fill(target, 'input[name="promptKey"]', query);
+    submit(1);
+  };
+  fill(target, 'input[name="promptKey"]', 'held.history');
+  submit(0);
+  await settle();
+  expect(target.textContent).toContain('held.history');
+  requestComparison('held.private');
+  await settle();
+  expect(target.textContent).toContain('held.private');
+  expect(target.textContent).toContain('ref-one');
+
+  if (change === 'explicit') {
+    harness.resetDefaults();
+    harness.setTiers([]);
+    await settle();
+    expect(target.textContent).toContain('held.private');
+  }
+  const reset = () => {
+    if (change === 'defaults') harness.resetDefaults();
+    else if (change === 'tiers') harness.setTiers([]);
+    else harness.setContextKey('tenant-next');
+    flushSync();
+  };
+  reset();
+  expect(target.textContent).not.toContain('held.history');
+  expect(target.textContent).not.toContain('held.private');
+  expect(target.textContent).not.toContain('ref-one');
+  expect(
+    target.querySelector<HTMLInputElement>('input[name="promptKey"]')?.value,
+  ).toBe('');
+  requestComparison('delayed.private');
+  await settle();
+  if (!complete) throw new Error('Previous comparison was not started');
+  reset();
+  if (change === 'explicit') {
+    harness.setContextKey('tenant-latest');
+    flushSync();
+  }
+  complete(comparison('delayed.private'));
+  await settle();
+  expect(target.textContent).not.toContain('delayed.private');
+  expect(target.textContent).not.toContain('ref-one');
+  requestComparison('new.public');
+  await settle();
+  expect(target.textContent).toContain('new.public');
+});
+
+it('formats the same held comparison as locale changes without a new read', async () => {
+  const target = document.createElement('div');
+  document.body.append(target);
+  const numericSide = {
+    ...side,
+    totalTokens: 12345,
+    estimatedCost: 0.125,
+    fallbackRate: 0.125,
+    meanScore: 1.2345678,
+  };
+  const outcome = {
+    ...comparison('literal.prompt'),
+    a: numericSide,
+    b: numericSide,
+  };
+  const onCompare = vi.fn(async () => outcome);
+  const harness = mount(HistoryI18nHarness, {
+    target,
+    props: { locale: 'en-US', messages: {}, onCompare },
+  });
+  component = harness;
+  flushSync();
+  fill(target, 'input[name="promptKey"]', 'literal.prompt');
+  target
+    .querySelectorAll('form')[1]
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await settle();
+  for (const locale of ['en-US', 'es-ES']) {
+    harness.switchLocale({ locale, messages: {} });
+    flushSync();
+    const cells = [...target.querySelectorAll('td')].map(
+      (cell) => cell.textContent,
+    );
+    expect(cells).toContain(
+      new Intl.NumberFormat(locale, {
+        style: 'percent',
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(0.125),
+    );
+    expect(cells).toContain(
+      new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 4,
+        maximumFractionDigits: 4,
+      }).format(0.125),
+    );
+    expect(cells).toContain(new Intl.NumberFormat(locale).format(12345));
+    expect(cells).toContain(
+      new Intl.NumberFormat(locale, { maximumSignificantDigits: 21 }).format(
+        1.2345678,
+      ),
+    );
+    expect(cells).toContain('–');
+    expect(target.textContent).toContain('literal recorded basis');
+  }
+  expect(onCompare).toHaveBeenCalledTimes(1);
+  expect(numericSide.estimatedCost).toBe(0.125);
 });

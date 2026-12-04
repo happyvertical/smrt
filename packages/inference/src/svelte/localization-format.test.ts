@@ -10,7 +10,7 @@ import {
   formatRelativeTime as jobRelative,
 } from '../../../jobs/src/svelte/types.js';
 import { messageCatalog } from '../i18n/catalog.js';
-import { targetLabel, tierLabel } from './labels.js';
+import { tierLabel } from './labels.js';
 
 const es = Object.fromEntries(
   [...messageCatalog.messages, ...agents.messages]
@@ -53,22 +53,7 @@ describe('request locale formatting and generated labels', () => {
     );
     expect(formatCronExpression('0 0 2 3 4', t)).toBe('0 0 2 3 4');
   });
-  it('translates known framework target labels without changing model names or custom host text', () => {
-    expect(targetLabel('Same as default (configured client)', t, 'es')).toBe(
-      'Igual que el valor predeterminado (cliente configurado)',
-    );
-    expect(targetLabel('Fusion user-choice', t, 'es')).toBe(
-      'Fusión user-choice',
-    );
-    expect(targetLabel('2 inline candidate(s)', t, 'es')).toBe(
-      '2 candidatos en línea',
-    );
-    expect(targetLabel('Customer preferred model', t, 'es')).toBe(
-      'Customer preferred model',
-    );
-    expect(targetLabel('openai/default model', t, 'es')).toBe(
-      'openai/modelo predeterminado',
-    );
+  it('translates known tier captions while retaining unknown identifiers', () => {
     expect(tierLabel('good', t)).toBe('bueno');
     expect(tierLabel('custom-tier', t)).toBe('custom-tier');
   });

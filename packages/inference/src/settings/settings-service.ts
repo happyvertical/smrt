@@ -86,6 +86,7 @@ import {
   INFERENCE_BINDING_NAME_PATTERN,
   type InferenceTranscriptSettingsValue,
   normalizeFusionDefinition,
+  presentInferenceTarget,
   stripKeyMembers,
   TRANSCRIPTS_BINDING,
   tierBinding,
@@ -521,7 +522,7 @@ export class InferenceSettingsService {
           : configTarget
             ? 'config'
             : 'default';
-      return {
+      const row: InferenceTierSettingsRow = {
         binding,
         tier,
         effectiveTarget,
@@ -539,6 +540,17 @@ export class InferenceSettingsService {
         tenantAllowList: allowListOf(layers, binding),
         tenantBlocked,
       };
+      withInferencePresentation(row, 'effectiveLabel', (t) =>
+        presentInferenceTarget(effectiveTarget, t),
+      );
+      withInferencePresentation(row, 'appRevertLabel', (t) =>
+        presentInferenceTarget(appRevertTarget, t),
+      );
+      if (tenantId)
+        withInferencePresentation(row, 'inheritedLabel', (t) =>
+          presentInferenceTarget(inheritedTarget, t),
+        );
+      return row;
     });
   }
 

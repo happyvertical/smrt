@@ -330,6 +330,9 @@ async function tryEnqueueTranslation(args: {
     args.options.tenantId !== undefined
       ? args.options.tenantId
       : (ambientTenant ?? null);
+  // The resolver can still show an app fallback for this malformed scope.
+  if (tenantId === '') return;
+
   // An app lookup does not authorize leaving the active tenant for enqueue.
   // Superadmin bypass retains that tenant and the job insert can still stamp
   // it on the row. Stop before preparing revisions for an app-scoped job.

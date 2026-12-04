@@ -1,4 +1,4 @@
-/** Pure MCP probe templates. Never import CLI commands or the bridge here. */
+/** Pure Kitchen MCP interface templates without CLI or bridge dependencies. */
 import {
   interfaceEnglishMessages,
   interfaceSpanishMessages,

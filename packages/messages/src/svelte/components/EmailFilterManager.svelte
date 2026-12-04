@@ -8,7 +8,7 @@
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { messagingFeedback } from '../feedback.js';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { M } from '../i18n.js';
 import { L } from '../strings.js';
 import type { BlacklistEntry, WhitelistEntry } from '../types.js';
@@ -45,11 +45,7 @@ const {
 
 type ActiveSection = 'whitelist' | 'blacklist';
 let activeSection = $state<ActiveSection>('whitelist');
-let filterError = $state<string | null>(null);
-
-function toErrorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
+let filterError = $state<Error | string | null>(null);
 
 // Whitelist form state
 let showWhitelistForm = $state(false);
@@ -96,7 +92,7 @@ async function saveWhitelistEntry() {
     });
     resetWhitelistForm();
   } catch (e) {
-    filterError = toErrorMessage(e);
+    filterError = captureMessagingFeedback(e);
   } finally {
     savingWhitelist = false;
   }
@@ -108,7 +104,7 @@ async function removeWhitelistEntry(entry: WhitelistEntry) {
     filterError = null;
     await onremovewhitelist(entry);
   } catch (e) {
-    filterError = toErrorMessage(e);
+    filterError = captureMessagingFeedback(e);
   }
 }
 
@@ -125,7 +121,7 @@ async function saveBlacklistEntry() {
     });
     resetBlacklistForm();
   } catch (e) {
-    filterError = toErrorMessage(e);
+    filterError = captureMessagingFeedback(e);
   } finally {
     savingBlacklist = false;
   }
@@ -137,7 +133,20 @@ async function removeBlacklistEntry(entry: BlacklistEntry) {
     filterError = null;
     await onremoveblacklist(entry);
   } catch (e) {
-    filterError = toErrorMessage(e);
+    filterError = captureMessagingFeedback(e);
+  }
+}
+
+function typeCaption(type: string): string {
+  switch (type) {
+    case 'email':
+      return t(L['messages.emailfiltermanager.email']);
+    case 'domain':
+      return t(L['messages.emailfiltermanager.domain']);
+    case 'regex':
+      return t(L['messages.emailfiltermanager.regex']);
+    default:
+      return type;
   }
 }
 
@@ -192,7 +201,7 @@ function getPatternPlaceholder(type: string): string {
 
   {#if filterError}
     <div class="smrt-email-filter-manager__error" data-smrt-part="error" role="alert" aria-live="assertive">
-      {t(L['messages.emailfiltermanager.could_not_update_mail_filter'], { message: messagingFeedback(filterError, t) })}
+      {t(L['messages.emailfiltermanager.could_not_update_mail_filter'], { message: messagingFeedback(filterError, t, i18n.hasMessage) })}
       <Button
         variant="ghost"
         size="sm"
@@ -227,9 +236,9 @@ function getPatternPlaceholder(type: string): string {
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 0 0 120px;">
               <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="wl-type">{t(L['messages.emailfiltermanager.type'])}</label>
               <Select id="wl-type" class="form-select" bind:value={wlType}>
-                <option value="email">{t(L['messages.emailfiltermanager.email'])}</option>
-                <option value="domain">{t(L['messages.emailfiltermanager.domain'])}</option>
-                <option value="regex">{t(L['messages.emailfiltermanager.regex'])}</option>
+                <option value="email">{typeCaption('email')}</option>
+                <option value="domain">{typeCaption('domain')}</option>
+                <option value="regex">{typeCaption('regex')}</option>
               </Select>
             </div>
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 1;">
@@ -281,7 +290,7 @@ function getPatternPlaceholder(type: string): string {
           {#each whitelist as entry}
             <div class="smrt-email-filter-manager__entry smrt-email-filter-manager__allow" data-smrt-part="item">
               <div class="smrt-email-filter-manager__body" data-smrt-part="body">
-                <span class="smrt-email-filter-manager__icon" data-smrt-part="icon" title={entry.type}>{getTypeIcon(entry.type)}</span>
+                <span class="smrt-email-filter-manager__icon" data-smrt-part="icon" title={typeCaption(entry.type)}>{getTypeIcon(entry.type)}</span>
                 <div class="smrt-email-filter-manager__meta" data-smrt-part="meta">
                   <span class="smrt-email-filter-manager__pattern" data-smrt-part="value">{entry.pattern}</span>
                   {#if entry.description}
@@ -331,9 +340,9 @@ function getPatternPlaceholder(type: string): string {
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 0 0 120px;">
               <label class="smrt-email-filter-manager__label" data-smrt-part="label" for="bl-type">{t(L['messages.emailfiltermanager.type'])}</label>
               <Select id="bl-type" class="form-select" bind:value={blType}>
-                <option value="email">{t(L['messages.emailfiltermanager.email'])}</option>
-                <option value="domain">{t(L['messages.emailfiltermanager.domain'])}</option>
-                <option value="regex">{t(L['messages.emailfiltermanager.regex'])}</option>
+                <option value="email">{typeCaption('email')}</option>
+                <option value="domain">{typeCaption('domain')}</option>
+                <option value="regex">{typeCaption('regex')}</option>
               </Select>
             </div>
             <div class="smrt-email-filter-manager__field" data-smrt-part="field" style="flex: 1;">
@@ -382,7 +391,7 @@ function getPatternPlaceholder(type: string): string {
           {#each blacklist as entry}
             <div class="smrt-email-filter-manager__entry smrt-email-filter-manager__block" data-smrt-part="item">
               <div class="smrt-email-filter-manager__body" data-smrt-part="body">
-                <span class="smrt-email-filter-manager__icon" data-smrt-part="icon" title={entry.type}>{getTypeIcon(entry.type)}</span>
+                <span class="smrt-email-filter-manager__icon" data-smrt-part="icon" title={typeCaption(entry.type)}>{getTypeIcon(entry.type)}</span>
                 <div class="smrt-email-filter-manager__meta" data-smrt-part="meta">
                   <span class="smrt-email-filter-manager__pattern" data-smrt-part="value">{entry.pattern}</span>
                   {#if entry.reason}

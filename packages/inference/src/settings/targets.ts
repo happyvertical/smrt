@@ -16,6 +16,7 @@ import {
   isInferenceTier,
 } from '@happyvertical/smrt-core';
 import {
+  type InferenceTranslate,
   inferenceMessage,
   withInferencePresentation,
 } from '../i18n/presentation.js';
@@ -484,4 +485,50 @@ export function describeInferenceTarget(
     return `${target.candidates?.length ?? 0} inline candidate(s)`;
   }
   return `${target.provider ?? 'default'}/${target.model ?? 'default model'}`;
+}
+
+/** Presentation for a target selected by the settings service. */
+export function presentInferenceTarget(
+  target: InferenceTarget | null,
+  translate: InferenceTranslate,
+): string {
+  if (!target || Object.keys(target).length === 0) {
+    return inferenceMessage(
+      'inference.interface.target_default',
+      {},
+      translate,
+    );
+  }
+  switch (inferenceTargetKind(target)) {
+    case 'fusion':
+      return inferenceMessage(
+        'inference.interface.target_fusion',
+        { name: target.fusion ?? '?' },
+        translate,
+      );
+    case 'alias':
+      return inferenceMessage(
+        'inference.interface.target_alias',
+        { name: target.alias ?? '?' },
+        translate,
+      );
+    case 'candidates': {
+      const count = target.candidates?.length ?? 0;
+      return inferenceMessage(
+        count === 1
+          ? 'inference.interface.target_candidate_one'
+          : 'inference.interface.target_candidate_other',
+        { count },
+        translate,
+      );
+    }
+    default:
+      return target.model == null
+        ? inferenceMessage(
+            'inference.interface.target_default_model',
+            { provider: target.provider ?? 'default' },
+            translate,
+          )
+        : describeInferenceTarget(target);
+  }
 }

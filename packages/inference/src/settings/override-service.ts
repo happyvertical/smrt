@@ -6,7 +6,10 @@
  * stored list, then the host's `tenantTargetPolicy` hook).
  */
 import type { InferenceTier } from '@happyvertical/smrt-core';
-import { withInferencePresentation } from '../i18n/presentation.js';
+import {
+  inferenceMessage,
+  withInferencePresentation,
+} from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
 import type {
   InferenceOverrideCollection,
@@ -92,6 +95,13 @@ export class InferenceTenantTargetNotAllowedError extends Error {
       `Tenants may not bind ${binding} to ${ref}: not on the tenant allow-list`,
     );
     this.name = 'InferenceTenantTargetNotAllowedError';
+    withInferencePresentation(this, 'message', (t) =>
+      inferenceMessage(
+        'inference.presentation.tenant_target',
+        { binding, ref },
+        t,
+      ),
+    );
   }
 }
 

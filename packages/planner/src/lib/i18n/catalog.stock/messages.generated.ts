@@ -504,6 +504,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.emailaccountmanager.password_unchanged',
+      locale: 'en',
+      template: '(unchanged)',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.emailaccountmanager.port',
       locale: 'en',
       template: 'Port',
@@ -853,6 +859,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.feedback.new_account_credentials_required',
+      locale: 'en',
+      template: 'Credentials are required for new {provider} accounts.',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.feedback.only_an_unsent_draft_can_be_changed',
       locale: 'en',
       template: 'Only an unsent draft can be changed.',
@@ -862,6 +874,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.feedback.only_the_mail_account_owner_can_change_this_account',
       locale: 'en',
       template: 'Only the mail account owner can change this account.',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.provider_unavailable',
+      locale: 'en',
+      template: "Provider '{provider}' is not available.",
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -886,6 +904,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.feedback.this_provider_cannot_check_a_mailbox_sign_in',
       locale: 'en',
       template: 'this provider cannot check a mailbox sign-in',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_configuration_field',
+      locale: 'en',
+      template: "Unknown configuration field '{field}'.",
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_credential_field',
+      locale: 'en',
+      template: "Unknown credentials field '{field}'.",
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_destination_field',
+      locale: 'en',
+      template: "Unknown endpoint field '{field}'.",
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_provider',
+      locale: 'en',
+      template: "Unknown messaging provider '{provider}'.",
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -3948,12 +3990,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
-      key: 'messages.messagedetail.attachments',
-      locale: 'en',
-      template: 'Attachments ({length})',
-      packageName: '@happyvertical/smrt-messages',
-    },
-    {
       key: 'messages.messagedetail.cc',
       locale: 'en',
       template: 'Cc',
@@ -4059,12 +4095,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.messagetoolbar.flag',
       locale: 'en',
       template: 'Flag',
-      packageName: '@happyvertical/smrt-messages',
-    },
-    {
-      key: 'messages.messagetoolbar.messages',
-      locale: 'en',
-      template: '{totalCount} messages',
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -5891,6 +5921,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.emailaccountmanager.password_unchanged',
+      locale: 'es',
+      template: '(sin cambios)',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.emailaccountmanager.port',
       locale: 'es',
       template: 'Puerto',
@@ -6248,6 +6284,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.feedback.new_account_credentials_required',
+      locale: 'es',
+      template: 'Las cuentas nuevas de {provider} requieren credenciales.',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.feedback.only_an_unsent_draft_can_be_changed',
       locale: 'es',
       template: 'Solo se puede modificar un borrador sin enviar.',
@@ -6258,6 +6300,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Solo la persona propietaria de la cuenta de correo puede modificarla.',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.provider_unavailable',
+      locale: 'es',
+      template: 'El proveedor «{provider}» no está disponible.',
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -6283,6 +6331,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'este proveedor no puede comprobar el inicio de sesión de un buzón',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_configuration_field',
+      locale: 'es',
+      template: 'Campo de configuración desconocido: «{field}».',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_credential_field',
+      locale: 'es',
+      template: 'Campo de credenciales desconocido: «{field}».',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_destination_field',
+      locale: 'es',
+      template: 'Campo de destino desconocido: «{field}».',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.feedback.unknown_provider',
+      locale: 'es',
+      template: 'Proveedor de mensajería desconocido: «{provider}».',
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -9361,12 +9433,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
-      key: 'messages.messagedetail.attachments',
-      locale: 'es',
-      template: 'Archivos adjuntos ({length})',
-      packageName: '@happyvertical/smrt-messages',
-    },
-    {
       key: 'messages.messagedetail.cc',
       locale: 'es',
       template: 'Cc',
@@ -9472,12 +9538,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.messagetoolbar.flag',
       locale: 'es',
       template: 'Destacar',
-      packageName: '@happyvertical/smrt-messages',
-    },
-    {
-      key: 'messages.messagetoolbar.messages',
-      locale: 'es',
-      template: '{totalCount} mensajes',
       packageName: '@happyvertical/smrt-messages',
     },
     {

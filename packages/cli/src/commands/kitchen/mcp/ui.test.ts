@@ -72,8 +72,13 @@ function frame(html = KITCHEN_UI_CONTENT.text) {
 }
 
 describe('Kitchen capability probe locale', () => {
-  it('keeps exact three-key English/Spanish parity and canonical default resource', () => {
-    expect(Object.keys(interfaceEnglishMessages)).toHaveLength(3);
+  it('keeps English/Spanish parity and the canonical default probe resource', () => {
+    expect(Object.keys(interfaceEnglishMessages)).toEqual([
+      'cli.kitchen_planner.reload_failed',
+      'cli.probe.title',
+      'cli.probe.rendered',
+      'cli.probe.continue',
+    ]);
     expect(Object.keys(interfaceSpanishMessages)).toEqual(
       Object.keys(interfaceEnglishMessages),
     );
@@ -210,11 +215,15 @@ describe('Kitchen capability probe locale', () => {
       interfaceEnglishMessages: {
         ...interfaceEnglishMessages,
         'cli.probe.title': injected,
+        'cli.kitchen_planner.reload_failed': injected,
       },
       interfaceSpanishMessages,
     }));
     try {
       const { KITCHEN_UI_CONTENT: content } = await import('./ui.js');
+      const { KITCHEN_BRIDGE: bridge } = await import('./bridge.js');
+      expect(bridge).not.toContain(injected);
+      expect(bridge).toContain('\\u003c/script>');
       expect(content.text).toContain(
         '&lt;/script&gt;&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;quoted&#39;',
       );

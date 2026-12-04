@@ -11,7 +11,8 @@ import type {
   InferenceTranscriptLinkFilters,
 } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface InferencePromptHistoryProps {
   contextKey?: unknown;
@@ -48,6 +49,26 @@ let comparison = $state<InferenceComparisonView | null>(null);
 let pending = $state(false);
 let error = $state(false);
 let generation = 0;
+const percent = $derived(
+  new Intl.NumberFormat(i18n.locale, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }),
+);
+const currency = $derived(
+  new Intl.NumberFormat(i18n.locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4,
+  }),
+);
+const decimal = $derived(
+  new Intl.NumberFormat(i18n.locale, {
+    maximumSignificantDigits: 21,
+  }),
+);
 let historyWindow = $state({ since: '', until: '' });
 $effect(() => {
   void contextKey;
@@ -72,6 +93,9 @@ function side(kind: string, value: string): InferenceCompareSelector {
 }
 async function read(compare: boolean) {
   const current = ++generation;
+  const readContext = contextKey;
+  const isCurrent = () =>
+    current === generation && Object.is(readContext, contextKey);
   pending = true;
   error = false;
   comparison = null;
@@ -84,18 +108,18 @@ async function read(compare: boolean) {
         a: side(aKind, aValue),
         b: side(bKind, bValue),
       });
-      if (current === generation) comparison = result;
+      if (isCurrent()) comparison = result;
     } else if (onHistory) {
       const result = await onHistory(request);
-      if (current === generation) {
+      if (isCurrent()) {
         history = result;
         historyWindow = { since, until };
       }
     }
   } catch {
-    if (current === generation) error = true;
+    if (isCurrent()) error = true;
   } finally {
-    if (current === generation) pending = false;
+    if (isCurrent()) pending = false;
   }
 }
 function metric(side: InferenceCompareSideView, key: string): string {
@@ -104,10 +128,10 @@ function metric(side: InferenceCompareSideView, key: string): string {
     : side[key as keyof InferenceCompareSideView];
   if (value === null || value === undefined) return '–';
   if (typeof value !== 'number') return String(value);
-  if (key.endsWith('Rate')) return `${(value * 100).toFixed(1)}%`;
+  if (key.endsWith('Rate')) return percent.format(value);
   if (key === 'estimatedCost' || key === 'meanCost')
-    return `$${value.toFixed(4)}`;
-  return String(value);
+    return currency.format(value);
+  return decimal.format(value);
 }
 const metrics = [
   [M['inference.prompt_history.metric_calls'], 'calls'],

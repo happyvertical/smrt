@@ -38,6 +38,12 @@ import {
   type MessagingProviderField,
   type MessagingProviderFunctionKey,
 } from '../providers.js';
+import {
+  type MessagingFieldGroup,
+  type MessagingFieldIssue,
+  markMessagingFeedback,
+  messagingRefusal,
+} from '../svelte/feedback-provenance.js';
 import type { MessagingChannel } from '../types.js';
 
 export interface MessagingAccountInput {
@@ -240,7 +246,11 @@ export class MessagingSettingsService {
     this.assert(MANAGE_MESSAGE_CREDENTIALS_PERMISSION);
     const provider = this.requireProvider(input.providerId);
     if (!provider.available && !(receiveOnly && provider.channel === 'email'))
-      throw new Error(`Provider '${provider.id}' is not available.`);
+      throw messagingRefusal(
+        'messages.feedback.provider_unavailable',
+        `Provider '${provider.id}' is not available.`,
+        { provider: provider.id },
+      );
     this.validateFields(
       input.configuration,
       provider.configurationFields,
@@ -261,17 +271,22 @@ export class MessagingSettingsService {
       let account = input.id ? await collection.get({ id: input.id }) : null;
       const isNew = !account;
       if (account && account.tenantId !== this.options.tenantId) {
-        throw new Error('Messaging account belongs to another tenant.');
+        throw messagingRefusal(
+          'messages.feedback.messaging_account_belongs_to_another_tenant',
+          'Messaging account belongs to another tenant.',
+        );
       }
       if (account && account.providerType !== provider.id) {
-        throw new Error(
+        throw messagingRefusal(
+          'messages.feedback.a_messaging_account_provider_cannot_be_changed_in_place',
           'A messaging account provider cannot be changed in place.',
         );
       }
       if (account) this.assertMayManage(account);
       if (account && input.ownerUserId !== undefined) {
         if ((input.ownerUserId ?? null) !== (account.ownerUserId ?? null)) {
-          throw new Error(
+          throw messagingRefusal(
+            'messages.feedback.change_a_mail_account_owner_with_mailaccessservice_setowner',
             'Change a mail account owner with MailAccessService.setOwner.',
           );
         }
@@ -281,15 +296,20 @@ export class MessagingSettingsService {
         input.ownerUserId &&
         input.ownerUserId !== this.actingUserId
       ) {
-        throw new Error('A new mail account can only be owned by its creator.');
+        throw messagingRefusal(
+          'messages.feedback.a_new_mail_account_can_only_be_owned_by_its_creator',
+          'A new mail account can only be owned by its creator.',
+        );
       }
       if (
         isNew &&
         !input.credentials &&
         provider.credentialFields.some((field) => field.required)
       ) {
-        throw new Error(
+        throw messagingRefusal(
+          'messages.feedback.new_account_credentials_required',
           `Credentials are required for new ${provider.label} accounts.`,
+          { provider: provider.label },
         );
       }
 
@@ -337,7 +357,10 @@ export class MessagingSettingsService {
     // A connected mailbox always has an owner: without a user to own it the
     // account would silently be readable tenant-wide.
     if (!this.actingUserId) {
-      throw new Error('Connecting a mailbox needs a signed-in user.');
+      throw messagingRefusal(
+        'messages.feedback.connecting_a_mailbox_needs_a_signed_in_user',
+        'Connecting a mailbox needs a signed-in user.',
+      );
     }
     if (input.id) {
       // Reconnect, never create-by-id: fails before any server is contacted.
@@ -440,7 +463,11 @@ export class MessagingSettingsService {
     this.assert(MANAGE_MESSAGE_ROUTES_PERMISSION);
     const provider = this.requireProvider(input.providerId);
     if (!provider.available)
-      throw new Error(`Provider '${provider.id}' is not available.`);
+      throw messagingRefusal(
+        'messages.feedback.provider_unavailable',
+        `Provider '${provider.id}' is not available.`,
+        { provider: provider.id },
+      );
     this.validateFields(input.address, provider.endpointFields, 'endpoint');
 
     return withTenant({ tenantId: this.options.tenantId }, async () => {
@@ -449,7 +476,10 @@ export class MessagingSettingsService {
       });
       let endpoint = input.id ? await collection.get({ id: input.id }) : null;
       if (endpoint && endpoint.tenantId !== this.options.tenantId) {
-        throw new Error('Messaging endpoint belongs to another tenant.');
+        throw messagingRefusal(
+          'messages.feedback.messaging_endpoint_belongs_to_another_tenant',
+          'Messaging endpoint belongs to another tenant.',
+        );
       }
       if (!endpoint) {
         endpoint = new (ObjectRegistry.resolveEffectiveConstructor(
@@ -481,7 +511,10 @@ export class MessagingSettingsService {
       input.personaId,
     );
     if (personaTenantId !== this.options.tenantId) {
-      throw new Error('Messaging persona was not found in this tenant.');
+      throw messagingRefusal(
+        'messages.feedback.messaging_persona_was_not_found_in_this_tenant',
+        'Messaging persona was not found in this tenant.',
+      );
     }
     return withTenant({ tenantId: this.options.tenantId }, async () => {
       const accounts = await AccountCollection.create({ db: this.options.db });
@@ -496,29 +529,40 @@ export class MessagingSettingsService {
         endpoints.get({ id: input.endpointId }),
       ]);
       if (!account || account.tenantId !== this.options.tenantId) {
-        throw new Error('Messaging account was not found in this tenant.');
+        throw messagingRefusal(
+          'messages.feedback.messaging_account_was_not_found_in_this_tenant',
+          'Messaging account was not found in this tenant.',
+        );
       }
       if (!endpoint || endpoint.tenantId !== this.options.tenantId) {
-        throw new Error('Messaging endpoint was not found in this tenant.');
+        throw messagingRefusal(
+          'messages.feedback.messaging_endpoint_was_not_found_in_this_tenant',
+          'Messaging endpoint was not found in this tenant.',
+        );
       }
       const accountProvider = getMessagingProvider(account.providerType);
       if (
         !accountProvider?.available ||
         accountProvider.channel !== account.channelType
       ) {
-        throw new Error(
+        throw messagingRefusal(
+          'messages.feedback.messaging_account_provider_is_not_available_for_outbound_delivery',
           'Messaging account provider is not available for outbound delivery.',
         );
       }
       if (account.channelType !== endpoint.channel) {
-        throw new Error(
+        throw messagingRefusal(
+          'messages.feedback.messaging_account_and_endpoint_channels_do_not_match',
           'Messaging account and endpoint channels do not match.',
         );
       }
 
       let route = input.id ? await routes.get({ id: input.id }) : null;
       if (route && route.tenantId !== this.options.tenantId) {
-        throw new Error('Messaging route belongs to another tenant.');
+        throw messagingRefusal(
+          'messages.feedback.messaging_route_belongs_to_another_tenant',
+          'Messaging route belongs to another tenant.',
+        );
       }
       if (!route) {
         route = new (ObjectRegistry.resolveEffectiveConstructor(
@@ -677,7 +721,10 @@ export class MessagingSettingsService {
     const accounts = await AccountCollection.create({ db: this.options.db });
     const account = await accounts.get({ id: accountId });
     if (!account || account.tenantId !== this.options.tenantId) {
-      throw new Error('Messaging account was not found in this tenant.');
+      throw messagingRefusal(
+        'messages.feedback.messaging_account_was_not_found_in_this_tenant',
+        'Messaging account was not found in this tenant.',
+      );
     }
     return account;
   }
@@ -685,7 +732,10 @@ export class MessagingSettingsService {
   /** An owned mailbox is managed by its owner only; unowned ones by admins. */
   private assertMayManage(account: Account): void {
     if (account.ownerUserId && account.ownerUserId !== this.actingUserId) {
-      throw new Error('Only the mail account owner can change this account.');
+      throw messagingRefusal(
+        'messages.feedback.only_the_mail_account_owner_can_change_this_account',
+        'Only the mail account owner can change this account.',
+      );
     }
   }
 
@@ -719,7 +769,10 @@ export class MessagingSettingsService {
     } catch {
       // Never echo server or network detail: it would let a permission
       // holder map internal hosts, and it can carry the secret.
-      throw new Error('The mail server did not accept this connection.');
+      throw messagingRefusal(
+        'messages.feedback.the_mail_server_did_not_accept_this_connection',
+        'The mail server did not accept this connection.',
+      );
     }
   }
 
@@ -792,26 +845,44 @@ export class MessagingSettingsService {
   private requireProvider(providerId: string): MessagingProviderDefinition {
     const provider = getMessagingProvider(providerId);
     if (!provider)
-      throw new Error(`Unknown messaging provider '${providerId}'.`);
+      throw messagingRefusal(
+        'messages.feedback.unknown_provider',
+        `Unknown messaging provider '${providerId}'.`,
+        { provider: providerId },
+      );
     return provider;
   }
 
   private validateFields(
     values: Record<string, unknown>,
     fields: MessagingProviderField[],
-    kind: string,
+    kind: MessagingFieldGroup,
   ): void {
     const allowed = new Set(fields.map((field) => field.id));
     for (const key of Object.keys(values)) {
       if (!allowed.has(key)) {
-        throw new Error(`Unknown ${kind} field '${key}'.`);
+        throw markMessagingFeedback(
+          new Error(`Unknown ${kind} field '${key}'.`),
+          {
+            kind: 'unknown-field',
+            group: kind,
+            fieldId: key,
+          },
+        );
       }
     }
     for (const field of fields) {
+      const refusal = (issue: MessagingFieldIssue, message: string) =>
+        markMessagingFeedback(new Error(message), {
+          kind: 'field',
+          group: kind,
+          issue,
+          field: { id: field.id, label: field.label, labelKey: field.labelKey },
+        });
       const value = values[field.id];
       const missing = value === undefined || value === '';
       if (field.required && (missing || value === null)) {
-        throw new Error(`${field.label} is required in ${kind}.`);
+        throw refusal('required', `${field.label} is required in ${kind}.`);
       }
       if (missing) continue;
 
@@ -819,24 +890,33 @@ export class MessagingSettingsService {
         field.type === 'number' &&
         (typeof value !== 'number' || !Number.isFinite(value))
       ) {
-        throw new Error(`${field.label} must be a finite number in ${kind}.`);
+        throw refusal(
+          'number',
+          `${field.label} must be a finite number in ${kind}.`,
+        );
       }
       if (field.type === 'boolean' && typeof value !== 'boolean') {
-        throw new Error(`${field.label} must be a boolean in ${kind}.`);
+        throw refusal(
+          'boolean',
+          `${field.label} must be a boolean in ${kind}.`,
+        );
       }
       if (
         field.type !== 'number' &&
         field.type !== 'boolean' &&
         typeof value !== 'string'
       ) {
-        throw new Error(`${field.label} must be a string in ${kind}.`);
+        throw refusal('string', `${field.label} must be a string in ${kind}.`);
       }
       if (
         field.type === 'select' &&
         field.options?.length &&
         !field.options.some((option) => option.value === value)
       ) {
-        throw new Error(`${field.label} has an invalid option in ${kind}.`);
+        throw refusal(
+          'option',
+          `${field.label} has an invalid option in ${kind}.`,
+        );
       }
     }
   }

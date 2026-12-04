@@ -221,6 +221,9 @@ function displayQuantity(value: number): string {
             target: displayQuantity(run.targetQty),
           })}
           {@const errorId = `${uid}-${run.id}-error`}
+          {@const statusKey = productionRunStatusLabelKey(run.status)}
+          {@const literalStatus = statusKey === M['manufacturing.production_run_status.unknown'] &&
+            typeof run.status === 'string' && run.status.trim() ? run.status : undefined}
           <tr>
             <th scope="row">{run.label}</th>
             <td class="smrt-production-run-list__progress" data-smrt-part="progress">
@@ -237,7 +240,8 @@ function displayQuantity(value: number): string {
               <StatusBadge
                 status={run.status}
                 tone={productionRunStatusTone(run.status)}
-                label={t(productionRunStatusLabelKey(run.status))}
+                label={literalStatus ?? t(statusKey)}
+                case={literalStatus === undefined ? 'capitalize' : 'as-is'}
                 size="sm"
               />
             </td>

@@ -4,8 +4,8 @@ export const modelSpanishMessages = {
   'manufacturing.models.BillOfMaterials.label': 'Lista de materiales',
   'manufacturing.models.BomLine.label': 'Línea de lista de materiales',
   'manufacturing.models.Operation.label': 'Operación',
-  'manufacturing.models.ProductionRun.label': 'Orden de fabricación',
+  'manufacturing.models.ProductionRun.label': 'Lote de producción',
   'manufacturing.models.ProductionRunCompletion.label':
-    'Finalización de orden de fabricación',
+    'Registro de producción completada',
   'manufacturing.models.RoutingStep.label': 'Paso de ruta de fabricación',
 } as const;

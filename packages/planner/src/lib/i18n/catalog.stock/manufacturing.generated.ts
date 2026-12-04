@@ -910,7 +910,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.models.BillOfMaterials.plural_label',
       locale: 'en',
-      template: 'Bill of materialses',
+      template: 'Bills of materials',
     },
     {
       key: 'manufacturing.models.BomLine.label',
@@ -2207,7 +2207,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.fields.ProductionRun.bomId.description',
       locale: 'es',
-      template: 'La lista de materiales que utiliza esta orden de producción.',
+      template: 'La lista de materiales que utiliza este lote de producción.',
     },
     {
       key: 'manufacturing.fields.ProductionRun.bomId.label',
@@ -2227,8 +2227,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.fields.ProductionRun.status.description',
       locale: 'es',
-      template:
-        'Si la orden está planificada, en curso, terminada o cancelada.',
+      template: 'Si el lote está planificado, en curso, terminado o cancelado.',
     },
     {
       key: 'manufacturing.fields.ProductionRun.status.label',
@@ -2268,7 +2267,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.fields.ProductionRunCompletion.completedAt.description',
       locale: 'es',
-      template: 'Cuándo se terminó este lote.',
+      template: 'Cuándo se terminaron las unidades de este registro.',
     },
     {
       key: 'manufacturing.fields.ProductionRunCompletion.completedAt.label',
@@ -2278,7 +2277,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.fields.ProductionRunCompletion.qty.description',
       locale: 'es',
-      template: 'Cuántas unidades se terminaron en este lote.',
+      template: 'Cuántas unidades se terminaron según este registro.',
     },
     {
       key: 'manufacturing.fields.ProductionRunCompletion.qty.label',
@@ -2288,12 +2287,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.fields.ProductionRunCompletion.runId.description',
       locale: 'es',
-      template: 'La orden de producción a la que pertenece este lote.',
+      template: 'El lote de producción al que pertenece este registro.',
     },
     {
       key: 'manufacturing.fields.ProductionRunCompletion.runId.label',
       locale: 'es',
-      template: 'Orden de producción',
+      template: 'Lote de producción',
     },
     {
       key: 'manufacturing.fields.RoutingStep.bomId.description',
@@ -2506,12 +2505,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.models.ProductionRun.label',
       locale: 'es',
-      template: 'Orden de fabricación',
+      template: 'Lote de producción',
     },
     {
       key: 'manufacturing.models.ProductionRun.plural_label',
       locale: 'es',
-      template: 'Órdenes de fabricación',
+      template: 'Lotes de producción',
     },
     {
       key: 'manufacturing.models.ProductionRunCompletion.contexts.manufacturing.models.ProductionRun.label',
@@ -2526,12 +2525,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'manufacturing.models.ProductionRunCompletion.label',
       locale: 'es',
-      template: 'Finalización de orden de fabricación',
+      template: 'Registro de producción completada',
     },
     {
       key: 'manufacturing.models.ProductionRunCompletion.plural_label',
       locale: 'es',
-      template: 'Finalizaciones de órdenes de fabricación',
+      template: 'Registros de producción completada',
     },
     {
       key: 'manufacturing.models.RoutingStep.label',

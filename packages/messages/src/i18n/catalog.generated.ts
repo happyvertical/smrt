@@ -421,6 +421,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Password',
     },
     {
+      key: 'messages.emailaccountmanager.password_unchanged',
+      locale: 'en',
+      template: '(unchanged)',
+    },
+    {
       key: 'messages.emailaccountmanager.port',
       locale: 'en',
       template: 'Port',
@@ -712,6 +717,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Messaging route belongs to another tenant.',
     },
     {
+      key: 'messages.feedback.new_account_credentials_required',
+      locale: 'en',
+      template: 'Credentials are required for new {provider} accounts.',
+    },
+    {
       key: 'messages.feedback.only_an_unsent_draft_can_be_changed',
       locale: 'en',
       template: 'Only an unsent draft can be changed.',
@@ -720,6 +730,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.feedback.only_the_mail_account_owner_can_change_this_account',
       locale: 'en',
       template: 'Only the mail account owner can change this account.',
+    },
+    {
+      key: 'messages.feedback.provider_unavailable',
+      locale: 'en',
+      template: "Provider '{provider}' is not available.",
     },
     {
       key: 'messages.feedback.sign_in_before_connecting_a_mailbox',
@@ -740,6 +755,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.feedback.this_provider_cannot_check_a_mailbox_sign_in',
       locale: 'en',
       template: 'this provider cannot check a mailbox sign-in',
+    },
+    {
+      key: 'messages.feedback.unknown_configuration_field',
+      locale: 'en',
+      template: "Unknown configuration field '{field}'.",
+    },
+    {
+      key: 'messages.feedback.unknown_credential_field',
+      locale: 'en',
+      template: "Unknown credentials field '{field}'.",
+    },
+    {
+      key: 'messages.feedback.unknown_destination_field',
+      locale: 'en',
+      template: "Unknown endpoint field '{field}'.",
+    },
+    {
+      key: 'messages.feedback.unknown_provider',
+      locale: 'en',
+      template: "Unknown messaging provider '{provider}'.",
     },
     {
       key: 'messages.folder_nav.folders',
@@ -979,11 +1014,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Account',
     },
     {
-      key: 'messages.messagedetail.attachments',
-      locale: 'en',
-      template: 'Attachments ({length})',
-    },
-    {
       key: 'messages.messagedetail.cc',
       locale: 'en',
       template: 'Cc',
@@ -1072,11 +1102,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.messagetoolbar.flag',
       locale: 'en',
       template: 'Flag',
-    },
-    {
-      key: 'messages.messagetoolbar.messages',
-      locale: 'en',
-      template: '{totalCount} messages',
     },
     {
       key: 'messages.messagetoolbar.unflag',

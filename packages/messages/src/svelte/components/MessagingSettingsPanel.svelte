@@ -11,7 +11,7 @@ import type {
   MessagingEndpointView,
   PersonaMessageRouteInput,
 } from '../../services/MessagingSettingsService.js';
-import { messagingFeedback } from '../feedback.js';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { M } from '../i18n.messages.js';
 import { coerceMessagingProviderValues } from '../messaging-settings.js';
 import { L } from '../strings.js';
@@ -59,7 +59,7 @@ let {
 
 let openForm = $state<'account' | 'endpoint' | 'route' | null>(null);
 let saving = $state(false);
-let error = $state('');
+let error = $state<Error | string | null>(null);
 
 let accountId = $state<string | undefined>();
 let accountName = $state('');
@@ -107,7 +107,7 @@ function selectEndpointProvider(event: Event) {
 
 function reset() {
   openForm = null;
-  error = '';
+  error = null;
   accountId = undefined;
   accountName = '';
   accountProviderId = '';
@@ -169,7 +169,7 @@ function editRoute(route: PersonaMessageRoute) {
 async function saveAccount() {
   if (!onSaveAccount || !activeAccountProvider) return;
   saving = true;
-  error = '';
+  error = null;
   try {
     const credentials = coerceMessagingProviderValues(
       accountCredentials,
@@ -189,7 +189,7 @@ async function saveAccount() {
     });
     reset();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+    error = captureMessagingFeedback(cause);
   } finally {
     saving = false;
   }
@@ -198,7 +198,7 @@ async function saveAccount() {
 async function saveEndpoint() {
   if (!onSaveEndpoint || !activeEndpointProvider) return;
   saving = true;
-  error = '';
+  error = null;
   try {
     await onSaveEndpoint({
       id: endpointId,
@@ -213,7 +213,7 @@ async function saveEndpoint() {
     });
     reset();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+    error = captureMessagingFeedback(cause);
   } finally {
     saving = false;
   }
@@ -222,7 +222,7 @@ async function saveEndpoint() {
 async function saveRoute() {
   if (!onSaveRoute) return;
   saving = true;
-  error = '';
+  error = null;
   try {
     await onSaveRoute({
       id: routeId,
@@ -235,7 +235,7 @@ async function saveRoute() {
     });
     reset();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+    error = captureMessagingFeedback(cause);
   } finally {
     saving = false;
   }
@@ -388,7 +388,7 @@ async function saveRoute() {
     </Form>
   {/if}
 
-  {#if error}<p class="smrt-messaging-settings-panel__error" data-smrt-part="message" role="alert">{t(L['messages.messagingsettingspanel.could_not_save_messaging_settings'], { message: messagingFeedback(error, t, openForm === 'endpoint' ? activeEndpointProvider : activeAccountProvider) })}</p>{/if}
+  {#if error}<p class="smrt-messaging-settings-panel__error" data-smrt-part="message" role="alert">{t(L['messages.messagingsettingspanel.could_not_save_messaging_settings'], { message: messagingFeedback(error, t, i18n.hasMessage) })}</p>{/if}
 </div>
 
 <style>

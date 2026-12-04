@@ -113,7 +113,7 @@ const _hasActiveFilters = $derived(
     >
       <option value="">{t(M['messages.message_filters.all_types'])}</option>
       {#each availableTypes as type}
-        <option value={type}>{type === 'email' ? t(L['messages.messagefilters.email']) : type === 'tweet' ? t(L['messages.messagefilters.tweet']) : type === 'slack' ? t(L['messages.messagefilters.slack']) : t(L['messages.type.other'])}</option>
+        <option value={type}>{type === 'email' ? t(L['messages.messagefilters.email']) : type === 'tweet' ? t(L['messages.messagefilters.tweet']) : type === 'slack' ? t(L['messages.messagefilters.slack']) : type?.trim() ? type : t(L['messages.type.other'])}</option>
       {/each}
     </Select>
 

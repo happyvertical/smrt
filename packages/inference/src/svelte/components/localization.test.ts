@@ -21,7 +21,9 @@ import InferenceAliasEditor from './InferenceAliasEditor.svelte';
 import InferenceDefaultView from './InferenceDefaultView.svelte';
 import InferenceFusionList from './InferenceFusionList.svelte';
 import InferenceSettingsPanel from './InferenceSettingsPanel.svelte';
+import InferenceTierRow from './InferenceTierRow.svelte';
 import InferenceTranscriptSettings from './InferenceTranscriptSettings.svelte';
+import InferenceUsageTable from './InferenceUsageTable.svelte';
 
 const catalogs = [
   inferenceCatalog,
@@ -440,4 +442,120 @@ describe('owned interface localization', () => {
     expect(view.target.textContent).toContain('1 day');
     expect(view.target.textContent).toContain('12.5');
   });
+});
+
+it('localizes known fusion shadow sources and leaves foreign values literal', () => {
+  const view = render(
+    InferenceFusionList,
+    {
+      fusions: [
+        {
+          name: 'literal fusion',
+          source: 'app',
+          shadows: ['registry', 'config', 'inference.interface.save'],
+          description: 'Opaque {description}',
+          definition: {},
+        },
+      ],
+      editable: false,
+      busy: false,
+    },
+    'es',
+  );
+  const messages = snapshot('es').messages;
+  expect(view.target.textContent).toContain(
+    [
+      messages['inference.interface.source_registry'],
+      messages['inference.interface.source_config'],
+      'inference.interface.save',
+    ].join(', '),
+  );
+  expect(view.target.textContent).toContain('Opaque {description}');
+});
+
+it('keeps arbitrary usage dimension keys literal even when they name a message or prototype member', () => {
+  const view = render(
+    InferenceUsageTable,
+    {
+      busy: false,
+      usage: {
+        by: ['model', 'inference.interface.save', 'toString'],
+        buckets: [
+          {
+            key: {
+              model: 'literal-model',
+              'inference.interface.save': 'opaque-value',
+              toString: 'literal-prototype-name',
+            },
+            calls: 1,
+            totalTokens: 10,
+            estimatedCost: 0,
+          },
+          {
+            key: {
+              model: 'second row',
+              'inference.interface.save': 'second value',
+            },
+            calls: 1,
+            totalTokens: 5,
+            estimatedCost: 0,
+          },
+        ],
+      },
+    },
+    'es',
+  );
+  const headings = [...view.target.querySelectorAll('thead th')].map(
+    (th) => th.textContent,
+  );
+  expect(headings.slice(0, 3)).toEqual([
+    snapshot('es').messages['inference.interface.model'],
+    'inference.interface.save',
+    'toString',
+  ]);
+  expect(view.target.textContent).toContain('opaque-value');
+  expect(view.target.textContent).toContain('literal-prototype-name');
+  expect(
+    view.target.querySelector('tbody tr:last-child td:nth-child(3)')
+      ?.textContent,
+  ).toBe(snapshot('es').messages['inference.interface.unattributed']);
+});
+
+it('preserves exact host tier captions and typed persisted model names', () => {
+  const view = render(
+    InferenceTierRow,
+    {
+      row: {
+        tier: 'good',
+        effectiveTarget: { provider: 'openai', model: 'default model' },
+        effectiveLabel: 'openai/default model',
+        appRevertLabel: 'Alias custom host caption',
+        inheritedLabel: 'Fusion custom host caption',
+      },
+      scope: 'tenant',
+      busy: false,
+      aliases: [],
+      fusions: [],
+    },
+    'es',
+  );
+  expect(view.target.textContent).toContain('openai/default model');
+  expect(view.target.textContent).toContain('Fusion custom host caption');
+  const app = render(
+    InferenceTierRow,
+    {
+      row: {
+        tier: 'good',
+        effectiveLabel: 'Fusion author-owned caption',
+        appRevertLabel: 'Alias custom host caption',
+      },
+      scope: 'app',
+      busy: false,
+      aliases: [],
+      fusions: [],
+    },
+    'es',
+  );
+  expect(app.target.textContent).toContain('Fusion author-owned caption');
+  expect(app.target.textContent).toContain('Alias custom host caption');
 });

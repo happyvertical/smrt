@@ -107,7 +107,8 @@ function regroup(event: Event): void {
       <thead data-smrt-part="header">
         <tr>
           {#each columns as column (column)}
-            <th scope="col">{t(DIMENSIONS.find((entry) => entry.id === column)?.label ?? column)}</th>
+            {@const label = DIMENSIONS.find((entry) => entry.id === column)?.label}
+            <th scope="col">{label === undefined ? column : t(label)}</th>
           {/each}
           <th scope="col">{t(M["inference.interface.calls"])}</th>
           <th scope="col">{t(M["inference.interface.tokens"])}</th>
@@ -120,7 +121,8 @@ function regroup(event: Event): void {
         {#each usage.buckets as bucket, index (index)}
           <tr>
             {#each columns as column (column)}
-              <td>{bucket.key[column] ?? t(M["inference.interface.unattributed"])}</td>
+              {@const value = Object.hasOwn(bucket.key, column) ? bucket.key[column] : undefined}
+              <td>{value ?? t(M["inference.interface.unattributed"])}</td>
             {/each}
             <td>{new Intl.NumberFormat(i18n.locale).format(bucket.calls)}</td>
             <td>{new Intl.NumberFormat(i18n.locale).format(bucket.totalTokens)}</td>

@@ -19,6 +19,7 @@ import { invalidateLanguageCache } from '../cache.js';
 import { LanguageOverrideCollection } from '../collections/LanguageOverrideCollection.js';
 import { buildTenantGlossary } from '../glossary.js';
 import {
+  areLanguageRevisionsCurrent,
   captureLanguageRevision,
   capturePristineLanguageRevision,
   commitGeneratedLanguage,
@@ -121,7 +122,7 @@ export class LanguageTranslationTask extends SmrtObject {
     }
     if (args.expectedRevision === '' || args.expectedAppRevision === '')
       throw new TypeError('Invalid translation revision');
-    const scope = await translationScope(args, this.options);
+    const { scope, nativeScoped } = await translationScope(args, this.options);
     const config = getLanguagesConfig();
     const targetLocale = normalizeLocale(args.targetLocale);
     const sourceLocale = normalizeLocale(args.sourceLocale);
@@ -180,6 +181,20 @@ export class LanguageTranslationTask extends SmrtObject {
 
     if (args.sourceHash !== computeSourceHash(args.sourceTemplate))
       throw new TypeError('Translation source fingerprint mismatch');
+
+    // Skip stale persisted work before provider use. Writeback still uses
+    // the transactional fence because a reset can race this read.
+    if (
+      nativeScoped &&
+      !(await areLanguageRevisionsCurrent(this.options, scope, {
+        key: args.key,
+        locale: targetLocale,
+        expectedRevision,
+        expectedAppRevision,
+      }))
+    ) {
+      return { skipped: 'stale' };
+    }
 
     // Per-tenant daily budget.
     if (
@@ -360,6 +375,9 @@ export interface EnqueueTranslationOptions {
 export async function enqueueTranslationJob(
   options: EnqueueTranslationOptions,
 ): Promise<{ id: string; status: 'enqueued' | 'duplicate' | 'skipped' }> {
+  if (options.tenantId === '')
+    throw new TypeError('Invalid translation tenant');
+
   const targetLocale = normalizeLocale(options.targetLocale);
   const sourceLocale = normalizeLocale(options.sourceLocale ?? 'en');
   const scope: LanguageMutationScope = options.tenantId
@@ -564,7 +582,7 @@ export function scopedTranslationJobId(
 async function translationScope(
   args: TranslationJobPayload,
   options: SmrtClassOptions,
-): Promise<LanguageMutationScope> {
+): Promise<{ scope: LanguageMutationScope; nativeScoped: boolean }> {
   const tenantId = args.tenantId ?? null;
   if (
     tenantId !== null &&
@@ -607,9 +625,9 @@ async function translationScope(
   }
   // Native scoped jobs must keep their enqueue-time fence. Only verified
   // legacy jobs and trusted direct calls can capture a missing revision.
+  const nativeScoped = Boolean(native) && scopedIdentity;
   if (
-    native &&
-    scopedIdentity &&
+    nativeScoped &&
     (args.expectedRevision === undefined ||
       (scope.type === 'tenant' && args.expectedAppRevision === undefined))
   ) {
@@ -617,7 +635,7 @@ async function translationScope(
       'Native translation job is missing an enqueue-time revision',
     );
   }
-  return scope;
+  return { scope, nativeScoped };
 }
 
 /**

@@ -4,8 +4,8 @@ export const modelPluralSpanishMessages: Record<string, string> = {
   'manufacturing.models.BomLine.plural_label': 'Líneas de listas de materiales',
   'manufacturing.models.Operation.plural_label': 'Operaciones',
   'manufacturing.models.ProductionRunCompletion.plural_label':
-    'Finalizaciones de órdenes de fabricación',
-  'manufacturing.models.ProductionRun.plural_label': 'Órdenes de fabricación',
+    'Registros de producción completada',
+  'manufacturing.models.ProductionRun.plural_label': 'Lotes de producción',
   'manufacturing.models.Assembly.plural_label': 'Ensamblajes',
   'manufacturing.models.RoutingStep.plural_label':
     'Pasos de rutas de fabricación',

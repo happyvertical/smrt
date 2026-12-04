@@ -323,30 +323,18 @@ describe('request-owned complete component localization', () => {
     expect(screen.getByLabelText('Literal host field')).toBeTruthy();
     expect(JSON.stringify(providers)).toBe(before);
   });
-  it('localizes service validation grammar while preserving unkeyed host field names and diagnostics', () => {
+  it('preserves plain Messages callback diagnostics and localizes the assistant feedback', () => {
     const es = snapshot('es');
     const t = (key: string, variables: Record<string, unknown> = {}) =>
       (es.messages[key] ?? key).replace(/\{([^}]+)\}/g, (_match, name) =>
         String(variables[name] ?? `{${name}}`),
       );
-    const smtp = getMessagingProvider('smtp');
-    expect(
-      messagingFeedback('Port is required in configuration.', t, smtp),
-    ).toBe('Puerto es obligatorio en la configuración de conexión.');
-    const custom = {
-      id: 'custom',
-      label: 'Literal provider',
-      channel: 'email' as const,
-      available: true,
-      configurationFields: [
-        { id: 'port', label: 'Port', type: 'number' as const },
-      ],
-      credentialFields: [],
-      endpointFields: [],
-    };
-    expect(
-      messagingFeedback('Port is required in configuration.', t, custom),
-    ).toBe('Port es obligatorio en la configuración de conexión.');
+    expect(messagingFeedback('Port is required in configuration.', t)).toBe(
+      'Port is required in configuration.',
+    );
+    expect(messagingFeedback(new Error('Draft not found.'), t)).toBe(
+      'Draft not found.',
+    );
     expect(messagingFeedback('Opaque host diagnostics', t)).toBe(
       'Opaque host diagnostics',
     );

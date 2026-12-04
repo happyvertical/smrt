@@ -557,6 +557,41 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Lista de permitidos',
     },
     {
+      key: 'messages.emailaccountmanager.password_unchanged',
+      locale: 'es',
+      template: '(sin cambios)',
+    },
+    {
+      key: 'messages.feedback.provider_unavailable',
+      locale: 'es',
+      template: 'El proveedor «{provider}» no está disponible.',
+    },
+    {
+      key: 'messages.feedback.unknown_provider',
+      locale: 'es',
+      template: 'Proveedor de mensajería desconocido: «{provider}».',
+    },
+    {
+      key: 'messages.feedback.unknown_configuration_field',
+      locale: 'es',
+      template: 'Campo de configuración desconocido: «{field}».',
+    },
+    {
+      key: 'messages.feedback.unknown_credential_field',
+      locale: 'es',
+      template: 'Campo de credenciales desconocido: «{field}».',
+    },
+    {
+      key: 'messages.feedback.unknown_destination_field',
+      locale: 'es',
+      template: 'Campo de destino desconocido: «{field}».',
+    },
+    {
+      key: 'messages.feedback.new_account_credentials_required',
+      locale: 'es',
+      template: 'Las cuentas nuevas de {provider} requieren credenciales.',
+    },
+    {
       key: 'messages.feedback.a_messaging_account_provider_cannot_be_changed_in_place',
       locale: 'es',
       template:
@@ -992,11 +1027,6 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Cuenta',
     },
     {
-      key: 'messages.messagedetail.attachments',
-      locale: 'es',
-      template: 'Archivos adjuntos ({length})',
-    },
-    {
       key: 'messages.messagedetail.cc',
       locale: 'es',
       template: 'Cc',
@@ -1085,11 +1115,6 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       key: 'messages.messagetoolbar.flag',
       locale: 'es',
       template: 'Destacar',
-    },
-    {
-      key: 'messages.messagetoolbar.messages',
-      locale: 'es',
-      template: '{totalCount} mensajes',
     },
     {
       key: 'messages.messagetoolbar.unflag',

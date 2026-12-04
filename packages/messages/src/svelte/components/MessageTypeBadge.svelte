@@ -29,7 +29,7 @@ const _label = $derived.by(() => {
     case 'slack':
       return t(L['messages.messagetypebadge.slack']);
     default:
-      return t(L['messages.type.other']);
+      return type?.trim() ? type : t(L['messages.type.other']);
   }
 });
 

@@ -34,6 +34,7 @@ import {
 import type { Email } from './models/Email.js';
 import type { EmailAccount } from './models/EmailAccount.js';
 import { auditMailAction, stampHandledBy } from './send-approval.js';
+import { markMessagingFeedback } from './svelte/feedback-provenance.js';
 import type { MessageSendResult, SendEmailOptions } from './types.js';
 
 type Recipient = { address: string; name?: string };
@@ -93,7 +94,13 @@ export class MailDraftService {
       ).get({ id: accountId }),
     )) as EmailAccount | null;
     if (!account?.id) {
-      throw new MailDraftError('Mail account not found.', 404);
+      throw markMessagingFeedback(
+        new MailDraftError('Mail account not found.', 404),
+        {
+          kind: 'template',
+          key: 'messages.feedback.mail_account_not_found',
+        },
+      );
     }
     return account;
   }
@@ -127,17 +134,35 @@ export class MailDraftService {
     if (input.draftId) {
       const existing = await this.stored(input.draftId);
       if (!existing || existing.accountId !== account.id) {
-        throw new MailDraftError('Draft not found.', 404);
+        throw markMessagingFeedback(
+          new MailDraftError('Draft not found.', 404),
+          {
+            kind: 'template',
+            key: 'messages.feedback.draft_not_found',
+          },
+        );
       }
       if (!existing.isDraft || existing.sendStatus !== 'draft') {
-        throw new MailDraftError('Only an unsent draft can be changed.', 409);
+        throw markMessagingFeedback(
+          new MailDraftError('Only an unsent draft can be changed.', 409),
+          {
+            kind: 'template',
+            key: 'messages.feedback.only_an_unsent_draft_can_be_changed',
+          },
+        );
       }
       draft = existing;
     } else if (input.inReplyToMessageId) {
       await assertMailAccess(account, 'read');
       const original = await this.stored(input.inReplyToMessageId);
       if (!original || original.accountId !== account.id) {
-        throw new MailDraftError('Message not found.', 404);
+        throw markMessagingFeedback(
+          new MailDraftError('Message not found.', 404),
+          {
+            kind: 'template',
+            key: 'messages.feedback.message_not_found',
+          },
+        );
       }
       draft = original.createReply({ replyAll: input.replyAll === true });
       await draft.initialize();
@@ -193,7 +218,10 @@ export class MailDraftService {
   ): Promise<MessageSendResult> {
     const draft = await this.stored(draftId);
     if (!draft?.accountId || !draft.isDraft) {
-      throw new MailDraftError('Draft not found.', 404);
+      throw markMessagingFeedback(new MailDraftError('Draft not found.', 404), {
+        kind: 'template',
+        key: 'messages.feedback.draft_not_found',
+      });
     }
     const account = await this.account(draft.accountId);
     await assertMailAccess(account, 'draft');

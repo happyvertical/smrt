@@ -23,7 +23,7 @@ export interface Props {
 </script>
 
 <script lang="ts">
-import { messagingFeedback } from '../feedback.js';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { L } from '../strings.js';
 
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -73,7 +73,7 @@ const { t } = i18n;
   let channelId = $state('');
   let isDirty = $state(false);
   let isSending = $state(false);
-  let sendError = $state<string | null>(null);
+  let sendError = $state<Error | string | null>(null);
   let showCc = $state(false);
   let showBcc = $state(false);
   let appliedInitialState: Partial<ComposeState> | undefined;
@@ -138,7 +138,7 @@ const { t } = i18n;
       // rejected promise so the form never latches in the "Sending…" state.
       await onsend?.(getCurrentState());
     } catch (e) {
-      sendError = e instanceof Error ? e.message : String(e);
+      sendError = captureMessagingFeedback(e);
     } finally {
       isSending = false;
     }
@@ -266,7 +266,7 @@ const { t } = i18n;
 
   {#if sendError}
     <div class="smrt-compose-form__message" role="alert" aria-live="assertive" data-smrt-part="message">
-      {t(L['messages.composeform.could_not_send_message'], { message: messagingFeedback(sendError, t) })}
+      {t(L['messages.composeform.could_not_send_message'], { message: messagingFeedback(sendError, t, i18n.hasMessage) })}
     </div>
   {/if}
 
