@@ -6,6 +6,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { applicationCatalogTargets } from './generate-application-catalogs.mjs';
 import { sourceFiles, workspaceRoot } from './message-catalogs.mjs';
 
 const classifications = new Set(['translated', 'host-data', 'protocol', 'docs', 'demo', 'no-copy', 'generated']);
@@ -72,8 +73,9 @@ export function generatedInventorySources(root) {
       else if (/\.generated\.(?:ts|js|mjs)$/.test(entry.name)) result.push(path.relative(root,file).split(path.sep).join('/'));
     }
   }
-  for (const directory of readdirSync(path.join(root,'packages'))) for (const sub of ['src/i18n','src/lib/i18n']) visit(path.join(root,'packages',directory,sub));
-  return result.sort();
+  for (const directory of readdirSync(path.join(root,'packages'))) for (const sub of ['src/i18n','src/lib/i18n','template/src/i18n','template/src/lib/i18n']) visit(path.join(root,'packages',directory,sub));
+  for (const [, output] of applicationCatalogTargets) if (existsSync(path.join(root, output))) result.push(output);
+  return [...new Set(result)].sort();
 }
 
 // The interface inventory owns repository source, not private compiler/test

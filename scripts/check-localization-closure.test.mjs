@@ -27,12 +27,17 @@ test('generated shipped inventories remain mandatory reviewed candidates', async
   const {generatedInventorySources}=await import('./check-localization-closure.mjs');
   const root=mkdtempSync(path.join(tmpdir(),'smrt-generated-closure-'));
   try {
-    for(const name of ['packages/example/src/i18n/catalog.generated.ts','packages/example/src/lib/i18n/catalog.stock/owner.generated.ts','packages/example/src/fixtures/example.generated.ts']) {
+    for(const name of ['packages/example/src/i18n/catalog.generated.ts','packages/example/src/lib/i18n/catalog.stock/owner.generated.ts','packages/example/template/src/i18n/catalog.generated.ts','packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts','packages/example/src/fixtures/example.generated.ts','packages/example/template/src/fixtures/example.generated.ts']) {
       mkdirSync(path.dirname(path.join(root,name)),{recursive:true});writeFileSync(path.join(root,name),'export const value = 1;');
     }
     const current=generatedInventorySources(root);
-    assert.deepEqual(current,['packages/example/src/i18n/catalog.generated.ts','packages/example/src/lib/i18n/catalog.stock/owner.generated.ts']);
+    assert.deepEqual(current,['packages/example/src/i18n/catalog.generated.ts','packages/example/src/lib/i18n/catalog.stock/owner.generated.ts','packages/example/template/src/i18n/catalog.generated.ts','packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts']);
     assert.throws(()=>requireNewCandidateReview([],[],current),/Unreviewed/);
+    const template = 'packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts';
+    assert.throws(()=>requireNewCandidateReview([], current.filter((file)=>file!==template), current), /Unreviewed new.*template\/src\/lib\/i18n\/packages\.generated\.ts/);
+    const disposition = {...row, path: template, classification: 'generated', currentSourceSha256: createHash('sha256').update('export const value = 1;').digest('hex')};
+    assert.equal(validateClosure({schemaVersion:1, files:[disposition]},[template],()=> 'export const value = 1;').files, 1);
+    assert.throws(()=>validateClosure({schemaVersion:1, files:[disposition]},[template],()=> 'export const value = 2;'), /Unreviewed localization source change/);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
 

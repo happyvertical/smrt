@@ -213,17 +213,17 @@ export function desktopPageEvidence(html) {
     if (!tag) {
       const value = decode(token);
       text.push(value);
-      if (stack.at(-1)?.desktop) desktopText.push(value);
+      if (stack.at(-1)?.desktop && !stack.at(-1)?.guidanceHidden) desktopText.push(value);
       continue;
     }
     const name = tag[2].toLowerCase();
     if (blockTags.has(name)) {
       text.push(' ');
-      if (stack.at(-1)?.desktop) desktopText.push(' ');
     }
     if (tag[1]) {
       const index = stack.findLastIndex((entry) => entry.name === name);
       if (index !== -1) {
+        if (blockTags.has(name) && stack[index].desktop && !stack[index].guidanceHidden) desktopText.push(' ');
         if (stack[index].form) stack[index].form.closed = true;
         stack.length = index;
       }
@@ -245,6 +245,10 @@ export function desktopPageEvidence(html) {
     const markedDesktop = attributes.get('data-owner-setup') === 'desktop';
     desktopBranch ||= markedDesktop;
     const desktop = markedDesktop && ['main', 'p'].includes(name);
+    // Required guidance must be rendered. Keep the separate fail-closed
+    // owner-control and terminal-command checks intact, even in inert markup.
+    const guidanceHidden = Boolean(stack.at(-1)?.guidanceHidden || name === 'template' || attributes.has('hidden'));
+    if (blockTags.has(name) && !guidanceHidden && stack.at(-1)?.desktop) desktopText.push(' ');
     const parentForm = stack.findLast((entry) => entry.form)?.form;
     let form;
     if (name === 'form') {
@@ -264,7 +268,7 @@ export function desktopPageEvidence(html) {
       ownerControls ||= overridden;
       parentForm?.controls.push({ name, attributes, overridden });
     }
-    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop, form });
+    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop, guidanceHidden, form });
   }
   // The stock generic scaffold renders one native language form on setup.
   // This exact shape is benign; arbitrary forms or extra controls are not.

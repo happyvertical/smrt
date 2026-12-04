@@ -1,5 +1,8 @@
-/** Production-only pure catalog graph; never follows dev, peer or optional edges. */
-export function requiredCatalogGraph(manifests, roots = [...manifests.keys()].filter((name) => manifests.get(name).exports?.['./i18n/catalog'])) {
+/** Production-only pure catalog graph; never follows dev, peer or optional edges.
+ * Default roots are declared public leaf and aggregate surfaces, including owners
+ * whose only defaults come from required dependencies. Explicit roots stay exact.
+ */
+export function requiredCatalogGraph(manifests, roots = [...manifests.keys()].filter((name) => manifests.get(name).exports?.['./i18n/catalog'] || manifests.get(name).exports?.['./i18n/catalogs'])) {
   const included = new Set(); const visiting = new Set(); const visited = new Map();
   function visit(name) {
     if (visiting.has(name)) throw new Error(`Catalog production dependency cycle at ${name}`);

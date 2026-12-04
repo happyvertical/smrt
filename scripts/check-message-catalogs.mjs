@@ -4,8 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { authoredEnglishMessages, collectPackageMessages, discoverCatalogPackages, messagePlaceholders, workspaceRoot } from './message-catalogs.mjs';
-import { mergeCatalogInventories, requiredCatalogGraph } from './catalog-graph.mjs';
-import { dependencyCatalogs } from './generate-application-catalogs.mjs';
+import { mergeCatalogInventories } from './catalog-graph.mjs';
+import { applicationCatalogGraph, dependencyCatalogs } from './generate-application-catalogs.mjs';
 import { embeddedCatalogOwners } from './planner-stock-catalog.mjs';
 
 export function validateCatalog(catalog, english, packageName) {
@@ -71,7 +71,7 @@ export async function checkAggregatedCatalogs(root = workspaceRoot) {
     const file = path.join(root, 'packages', directory, 'package.json'); if (!existsSync(file)) return [];
     const manifest = JSON.parse(readFileSync(file, 'utf8')); directories.set(manifest.name, directory); return [[manifest.name, manifest]];
   }));
-  const graph = requiredCatalogGraph(manifests);
+  const graph = applicationCatalogGraph(root, manifests);
   const embedded = embeddedCatalogOwners(root);
   for (const name of graph.keys()) {
     const manifest = manifests.get(name); const packageRoot = path.join(root, 'packages', directories.get(name));

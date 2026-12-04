@@ -151455,7 +151455,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "17d5be0587014667cacc332a7d01f309ada7f335cc7f8a20b02554981a7f1c75"
+      "currentSourceSha256": "65096988a803db477fcd7eb05ab39c8f7348fb8e910e15fd7930292cacbc1ebc"
     },
     {
       "path": "scripts/catalog-graph.test.mjs",
@@ -151477,7 +151477,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "381356a1e6f875ec01dca4bb5664e894c29133777a5d0c3d2b961bb67a4ff4d2"
+      "currentSourceSha256": "1f6975fd99eab1a934288dce42386a0d5ece8cf7be2620fe3fb2442216e042cd"
     },
     {
       "path": "scripts/lexical-caption-review.test.mjs",

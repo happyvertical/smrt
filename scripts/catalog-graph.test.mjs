@@ -58,3 +58,79 @@ test('native JavaScript inventories typecheck in strict generated consumers', as
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('default public roots include aggregate-only owners and preserve explicitly selected roots', () => {
+  const manifests = new Map([
+    ['wrapper', { dependencies: { leaf: '*' }, exports: { './i18n/catalogs': './catalogs.js' } }],
+    ['leaf', { exports: { './i18n/catalog': './catalog.js' } }],
+    ['optional-only', { optionalDependencies: { leaf: '*' }, exports: { './i18n/catalogs': './catalogs.js' } }],
+  ]);
+  assert.deepEqual([...requiredCatalogGraph(manifests)], [['leaf', []], ['wrapper', ['leaf']]]);
+  assert.deepEqual([...requiredCatalogGraph(manifests, ['leaf'])], [['leaf', []]]);
+  assert.deepEqual([...requiredCatalogGraph(manifests, [])], []);
+});
+
+async function aggregateOnlyFixture(run) {
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, realpathSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { workspaceRoot } = await import('./message-catalogs.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'smrt-aggregate-owner-'));
+  function write(file, content) {
+    const output = join(root, file); mkdirSync(join(output, '..'), { recursive: true }); writeFileSync(output, content);
+  }
+  const manifests = {
+    leaf: { name: 'leaf', type: 'module', exports: { './i18n/catalog': './src/i18n/catalog.js', './i18n/catalogs': './src/i18n/catalogs.js' } },
+    wrapper: { name: 'wrapper', type: 'module', dependencies: { leaf: '*' }, exports: { './i18n/catalogs': './src/i18n/catalogs.js' } },
+    'app-shell': { name: 'host', dependencies: { wrapper: '*' } },
+  };
+  for (const [directory, manifest] of Object.entries(manifests)) write(`packages/${directory}/package.json`, JSON.stringify(manifest));
+  write('packages/template-sveltekit/template/package.json', JSON.stringify({ name: 'copied-host', dependencies: { wrapper: '*' } }));
+  write('packages/leaf/src/i18n/catalog.js', `export const messageCatalog = { packageName: 'leaf', messages: [{key:'leaf.title',locale:'en',template:'Leaf'}] };`);
+  write('packages/leaf/src/i18n/catalogs.js', `import {messageCatalog} from './catalog.js'; export const packageCatalogs = [messageCatalog];`);
+  write('packages/wrapper/src/i18n/catalogs.js', 'export const packageCatalogs = [];');
+  mkdirSync(join(root, 'packages/wrapper/node_modules'), { recursive: true });
+  symlinkSync(join(root, 'packages/leaf'), join(root, 'packages/wrapper/node_modules/leaf'), 'dir');
+  mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
+  symlinkSync(realpathSync(join(workspaceRoot, 'node_modules/.bin/biome')), join(root, 'node_modules/.bin/biome'));
+  try { await run(root); } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+test('application producer retains required catalogs through a public aggregate-only intermediary', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { generateApplicationCatalogs } = await import('./generate-application-catalogs.mjs');
+  const { checkAggregatedCatalogs } = await import('./check-message-catalogs.mjs');
+  await aggregateOnlyFixture(async root => {
+    generateApplicationCatalogs(false, root);
+    for (const file of ['packages/app-shell/src/i18n/packages.generated.ts', 'packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts']) {
+      assert.match(readFileSync(join(root, file), 'utf8'), /wrapper\/i18n\/catalogs/);
+    }
+    assert.match(readFileSync(join(root, 'packages/wrapper/src/i18n/catalogs.js'), 'utf8'), /leaf\/i18n\/catalogs/);
+    generateApplicationCatalogs(true, root);
+    assert.equal(await checkAggregatedCatalogs(root), 2);
+  });
+});
+
+test('shared aggregate checker rejects a missing required catalog in an aggregate-only intermediary', async () => {
+  const { checkAggregatedCatalogs } = await import('./check-message-catalogs.mjs');
+  await aggregateOnlyFixture(async root => {
+    await assert.rejects(checkAggregatedCatalogs(root), /wrapper: aggregate does not exactly close required production catalog dependencies/);
+  });
+});
+
+
+for (const application of ['packages/app-shell/package.json', 'packages/template-sveltekit/template/package.json'])
+test(`${application} production roots refuse an undeclared intermediary instead of silently dropping it`, async () => {
+  const { writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { generateApplicationCatalogs } = await import('./generate-application-catalogs.mjs');
+  const { checkAggregatedCatalogs } = await import('./check-message-catalogs.mjs');
+  await aggregateOnlyFixture(async root => {
+    writeFileSync(join(root, 'packages/wrapper/package.json'), JSON.stringify({name:'wrapper',type:'module',dependencies:{leaf:'*'}}));
+    for (const file of ['packages/app-shell/package.json', 'packages/template-sveltekit/template/package.json']) writeFileSync(join(root, file), JSON.stringify({name:'host'}));
+    writeFileSync(join(root, application), JSON.stringify({name:'host',dependencies:{wrapper:'*'}}));
+    assert.throws(() => generateApplicationCatalogs(false, root), /wrapper: declare the pure \.\/i18n\/catalogs public export/);
+    await assert.rejects(checkAggregatedCatalogs(root), /wrapper: missing public aggregate catalog/);
+  });
+});

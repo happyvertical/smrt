@@ -176,6 +176,35 @@ test('desktop setup needs real reopen guidance inside its actual desktop branch'
   assert.doesNotThrow(() => assertDesktopPage('<main><h1>My app</h1></main>'));
 });
 
+for (const [kind, html] of [
+  ['hidden branch', '<main hidden data-owner-setup=desktop>Reopen the desktop app.</main>'],
+  ['hidden descendant', '<main data-owner-setup=desktop><p hidden>Reopen the desktop app.</p></main>'],
+  ['hidden ancestor', '<section hidden><main data-owner-setup=desktop>Reopen the desktop app.</main></section>'],
+  ['boolean hidden value', '<main data-owner-setup=desktop hidden="false">Reopen the desktop app.</main>'],
+  ['template descendant', '<main data-owner-setup=desktop><template>Reopen the desktop app.</template></main>'],
+  ['template ancestor', '<template><main data-owner-setup=desktop>Reopen the desktop app.</main></template>'],
+]) {
+  test(`inert ${kind} cannot satisfy rendered desktop reopen guidance`, () => {
+    assert.equal(desktopPageEvidence(html).desktopGuidance, false);
+    assert.throws(() => assertDesktopPage(html, { setup: true }), /desktop page/);
+  });
+}
+
+test('visible reopen guidance remains valid beside hidden and template decoys', () => {
+  assert.doesNotThrow(() => assertDesktopPage('<main data-owner-setup=desktop><span hidden>ignore this</span>Reopen <template>ignore this</template>the desktop app.</main>', { setup: true }));
+});
+
+test('hidden blocks cannot invent a guidance word boundary or interrupt visible text', () => {
+  assert.throws(() => assertDesktopPage('<main data-owner-setup=desktop>Reopen<p hidden>ignored</p>app</main>', { setup: true }), /desktop page/);
+  assert.doesNotThrow(() => assertDesktopPage('<main data-owner-setup=desktop>Re<span hidden>ignored</span>open the app.</main>', { setup: true }));
+});
+
+test('hidden guidance filtering never excuses forbidden owner controls or terminal commands', () => {
+  for (const forbidden of ['<template><input name=password></template>', '<p hidden>pnpm app:setup</p>']) {
+    assert.throws(() => assertDesktopPage(desktop933 + forbidden, { setup: true }), /desktop page/);
+  }
+});
+
 test('the wrapper identifier is the configured one unless a valid override is given', () => {
   const configured = 'placeholder.invalid.smrt-desktop-wrapper';
   assert.equal(wrapperIdentifier(configured, undefined), configured);

@@ -7,6 +7,20 @@ import { packageSourceRoot, workspaceRoot } from './message-catalogs.mjs';
 import { aggregationSource, requiredCatalogGraph } from './catalog-graph.mjs';
 import { plannerPackageName } from './planner-stock-catalog.mjs';
 
+export const applicationCatalogTargets = [
+  ['packages/app-shell/package.json', 'packages/app-shell/src/i18n/packages.generated.ts'],
+  ['packages/template-sveltekit/template/package.json', 'packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts'],
+];
+/** Application production manifests are authoritative even for catalog-free intermediaries. */
+export function applicationCatalogGraph(root, manifests) {
+  const roots = new Set(requiredCatalogGraph(manifests).keys());
+  for (const [manifestFile] of applicationCatalogTargets) {
+    const manifest = JSON.parse(readFileSync(path.join(root, manifestFile), 'utf8'));
+    for (const name of Object.keys(manifest.dependencies ?? {})) roots.add(name);
+  }
+  return requiredCatalogGraph(manifests, [...roots]);
+}
+
 export function dependencyCatalogs(manifest, manifests, embedded = new Map()) {
   const visited = new Set([manifest.name]);
   const catalogs = new Set(embedded.get(manifest.name) ?? []);
@@ -34,11 +48,8 @@ export function generateApplicationCatalogs(check = false, root = workspaceRoot)
     directories.set(manifest.name, directory);
     return [[manifest.name, manifest]];
   }));
-  const graph = requiredCatalogGraph(manifests);
-  const targets = [
-    ['packages/app-shell/package.json', 'packages/app-shell/src/i18n/packages.generated.ts'],
-    ['packages/template-sveltekit/template/package.json', 'packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts'],
-  ];
+  const graph = applicationCatalogGraph(root, manifests);
+
   let stale = false;
   function write(outputFile, content) {
     const formatted = formatCatalogSource(outputFile, content, root);
@@ -56,7 +67,7 @@ export function generateApplicationCatalogs(check = false, root = workspaceRoot)
     const output = native ? path.resolve(packageRoot, exported) : path.join(packageSourceRoot(packageRoot, manifest), 'i18n/catalogs.ts');
     write(path.relative(root, output), aggregationSource(name === plannerPackageName ? [] : children, Boolean(manifest.exports?.['./i18n/catalog']), native, name === plannerPackageName ? [{name: 'stockPackageCatalogs', source: './catalog.stock.generated.js'}] : []));
   }
-  for (const [manifestFile, outputFile] of targets) {
+  for (const [manifestFile, outputFile] of applicationCatalogTargets) {
     const manifest = JSON.parse(readFileSync(path.join(root, manifestFile), 'utf8'));
     const names = Object.keys(manifest.dependencies ?? {}).filter((name) => graph.has(name)).sort();
     const content = applicationInventorySource(names);
