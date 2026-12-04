@@ -154,7 +154,7 @@ function onTabKeys(event: KeyboardEvent) {
       <ul class="smrt-related__empty" data-smrt-part="empty">
         {#each relations as rel (rel.key)}
           <li>
-            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.no"])} {rel.tabLabel.toLowerCase()} {shellT(ShellM["app_shell.related_records.yet"])}</span> ·
+            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel.toLowerCase() })}</span> ·
             <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
           </li>
         {/each}

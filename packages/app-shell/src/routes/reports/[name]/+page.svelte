@@ -10,12 +10,18 @@ const { reportApi, reportCell, reportCellHref, reportWords } = $derived(
 
 import { ReportResult } from '@happyvertical/smrt-reports/svelte';
 import { DEPENDS } from '#lib/ui/events.js';
+import { reportFailureKey } from '#lib/ui/report-failure.js';
 import { createLocalizedReports } from '#lib/ui/reports.js';
 import { targetPath } from '#lib/ui/target.js';
 import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
+const problem = $derived(
+  data.problemReason
+    ? shellT(ShellM[reportFailureKey(data.problemReason)])
+    : data.problem,
+);
 </script>
 <svelte:head><title>{data.report.label ?? data.report.spec.title}</title></svelte:head>
 <div class="smrt-app-shell__page">
@@ -24,6 +30,6 @@ let { data }: PageProps = $props();
   </header>
   {#if data.result?.truncated}<p id="report-csv-sample" class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.the_csv_has_only_the_rows_shown_here_not_every_matching_record"])}</p>{/if}
   <p>{reportWords(data.report, data.description?.models ?? {})}</p>
-  {#if data.problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{data.problem}</p><a href="/reports">{shellT(ShellM["app_shell.page.back_to_reports"])}</a>
+  {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{problem}</p><a href="/reports">{shellT(ShellM["app_shell.page.back_to_reports"])}</a>
   {:else if data.result}<ReportResult result={data.result} spec={data.report.spec} variant="full" formatCell={reportCell} cellHref={reportCellHref} />{/if}
 </div>

@@ -7,12 +7,14 @@ const shellT = shellI18n.t;
 
 import { DEPENDS } from '#lib/ui/events.js';
 import { invalidate } from '$app/navigation';
+import type { LimitNoticeDetail } from '../../engine/index.ts';
 
 /** What a cap or limit refused lately (#5198), as the layout loaded it. */
 interface Notice {
   kind: 'cap' | 'route' | 'period';
   cap?: string;
   message: string;
+  detail?: LimitNoticeDetail;
   count: number;
   lastAt: string;
 }
@@ -33,6 +35,25 @@ const title = (n: Notice) =>
         )
       : shellT(ShellM['app_shell.limit_notices.your_app_reached_a_limit']);
 
+function detail(n: Notice) {
+  if (!n.detail) return n.message;
+  if (n.detail.reason === 'guest_rate')
+    return shellT(ShellM['app_shell.limit.guest_rate_detail']);
+  const { used, limit, resetsAt } = n.detail;
+  const numbers = new Intl.NumberFormat(shellI18n.locale);
+  const counts = { used: numbers.format(used), limit: numbers.format(limit) };
+  if (!resetsAt)
+    return shellT(ShellM['app_shell.limit.period_rolling_detail'], counts);
+  const date = new Intl.DateTimeFormat(shellI18n.locale, {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(new Date(resetsAt));
+  return shellT(ShellM['app_shell.limit.period_renewal_detail'], {
+    ...counts,
+    date,
+  });
+}
+
 async function dismiss() {
   failed = false;
   try {
@@ -50,7 +71,7 @@ async function dismiss() {
     {#each notices as n (n.kind + (n.cap ?? ''))}
       <p class="smrt-limit-notices__item" data-kind={n.kind}>
         <strong>{title(n)}.</strong>
-        {n.message}
+        {detail(n)}
         <span class="smrt-limit-notices__count">{shellT(ShellM[n.count===1?'app_shell.limit.refused_one':'app_shell.limit.refused_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(n.count)})}</span>
       </p>
     {/each}

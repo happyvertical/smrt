@@ -7,6 +7,23 @@ const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
 import { untrack } from 'svelte';
+import type {
+  GuestFieldRestriction,
+  GuestModelRestriction,
+} from '#lib/objects/GuestModelConfig.ts';
+
+const modelReasonMessages = {
+  unknown: ShellM['app_shell.access.guest_model_unknown'],
+  shared_table: ShellM['app_shell.access.guest_model_shared_table'],
+  profile: ShellM['app_shell.access.guest_model_profile'],
+} satisfies Record<GuestModelRestriction, string>;
+
+const fieldReasonMessages = {
+  system: ShellM['app_shell.access.guest_field_system'],
+  calculated: ShellM['app_shell.access.guest_field_calculated'],
+  reference: ShellM['app_shell.access.guest_field_reference'],
+} satisfies Record<GuestFieldRestriction, string>;
+
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -315,14 +332,14 @@ async function removeOrigin(origin: string) {
                             disabled={busy || !field.eligible || field.required}
                             onchange={(e) => toggleGuestField(e.currentTarget, row.model, field.name, e.currentTarget.checked)}
                           />
-                          {field.label}{#if field.required} {shellT(ShellM["app_shell.page.required"])}{:else if field.reason} ({field.reason}){/if}
+                          {field.label}{#if field.required} {shellT(ShellM["app_shell.page.required"])}{:else if field.reasonCode || field.reason}{` (${field.reasonCode ? shellT(fieldReasonMessages[field.reasonCode]) : field.reason})`}{/if}
                         </label>
                       {/each}
                     </div>
                   {/if}
                 </td>
               {:else}
-                <td colspan="2" class="smrt-app-shell__muted">{row.guest.reason ?? shellT(ShellM["app_shell.page.cannot_be_shared_publicly"])}</td>
+                <td colspan="2" class="smrt-app-shell__muted">{row.guest.reasonCode ? shellT(modelReasonMessages[row.guest.reasonCode]) : row.guest.reason ?? shellT(ShellM["app_shell.page.cannot_be_shared_publicly"])}</td>
               {/if}
             </tr>
           {/each}

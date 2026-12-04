@@ -278,11 +278,33 @@ export function guarded<E extends EventLike>(
   };
 }
 
+class InvalidIdentifier extends HttpError {
+  constructor(readonly parameter: string) {
+    super(400, `invalid ${parameter}`);
+  }
+}
+
 /** Segment-safe model / id parameter. */
 export function ident(value: string | undefined, what: string): string {
   if (!value || !/^[A-Za-z0-9_.:-]{1,128}$/.test(value))
-    throw new HttpError(400, `invalid ${what}`);
+    throw new InvalidIdentifier(what);
   return value;
+}
+
+/** Validate the page ID using the same parser and status as the JSON route. */
+export async function assertNativeRecordId(
+  value: string,
+  event: NativePresentationEvent,
+): Promise<void> {
+  try {
+    ident(value, 'id');
+  } catch (cause) {
+    if (!(cause instanceof InvalidIdentifier)) throw cause;
+    kitError(
+      cause.status,
+      await nativeText(event, 'app_shell.native.record.invalid_id'),
+    );
+  }
 }
 
 /** Same locale policy as the owning layout, including actions before a layout load. */

@@ -29,6 +29,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Remaining',
     },
     {
+      key: 'marketing.budget_pacing.spend_amount',
+      locale: 'en',
+      template: '{amount} spent',
+    },
+    {
       key: 'marketing.budget_pacing.spent',
       locale: 'en',
       template: 'spent',
@@ -129,6 +134,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Spend / budget',
     },
     {
+      key: 'marketing.campaign_list.spend_of_budget',
+      locale: 'en',
+      template: '{spent} of {budget}',
+    },
+    {
       key: 'marketing.campaign_list.status',
       locale: 'en',
       template: 'Status',
@@ -164,6 +174,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Leads',
     },
     {
+      key: 'marketing.channel_mix.mix_percentage',
+      locale: 'en',
+      template: '{percentage} of mix',
+    },
+    {
       key: 'marketing.channel_mix.no_channel_performance_yet',
       locale: 'en',
       template: 'No channel performance yet.',
@@ -172,6 +187,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.channel_mix.of_mix',
       locale: 'en',
       template: 'of mix',
+    },
+    {
+      key: 'marketing.channel_mix.spend_amount',
+      locale: 'en',
+      template: '{amount} spent',
     },
     {
       key: 'marketing.channel_mix.spend_share_for_label',
@@ -378,6 +398,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'budget',
     },
     {
+      key: 'marketing.marketing_dashboard.budget_amount',
+      locale: 'en',
+      template: 'of {amount} budget',
+    },
+    {
       key: 'marketing.marketing_dashboard.campaigns',
       locale: 'en',
       template: 'Campaigns',
@@ -418,6 +443,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Reach',
     },
     {
+      key: 'marketing.marketing_dashboard.spend_amount',
+      locale: 'en',
+      template: '{amount} spent',
+    },
+    {
       key: 'marketing.marketing_dashboard.spent',
       locale: 'en',
       template: 'spent',
@@ -426,6 +456,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.marketing_dashboard.total',
       locale: 'en',
       template: 'total',
+    },
+    {
+      key: 'marketing.marketing_dashboard.total_count',
+      locale: 'en',
+      template: '{count} total',
     },
     {
       key: 'marketing.recipes.bring_in_new_customers_and_reward_the_people_who_help',

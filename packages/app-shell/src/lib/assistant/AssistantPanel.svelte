@@ -1,5 +1,10 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  feedbackText,
+  literalFeedback,
+  ownedFeedback,
+} from '../../i18n/feedback.js';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -239,10 +244,13 @@ async function submit(again?: string) {
       send({
         type: 'note',
         tone: 'error',
-        text:
+        text: error instanceof AssistantRequestError ? error.message : '',
+        feedback:
           error instanceof AssistantRequestError
-            ? error.message
-            : shellT(ShellM['app_shell.assistant_panel.something_went_wrong']),
+            ? (error.feedback ?? literalFeedback(error.message))
+            : ownedFeedback(
+                ShellM['app_shell.assistant_panel.something_went_wrong'],
+              ),
       });
   } finally {
     if (mine.signal.aborted)
@@ -397,7 +405,7 @@ onDestroy(() => controller?.abort());
             {#each item.rows as row (row.id)}
               <li class:smrt-assistant-panel__err={row.state === 'error'} title={row.state === 'error' ? row.label : undefined}>
                 {#if !row.narration}<span aria-hidden="true">{row.state === 'running' ? '…' : row.state === 'ok' ? '✓' : '!'}</span>{/if}
-                <span>{row.label}{#if row.failures > 1} {shellT(ShellM["app_shell.assistant_panel.tried"])} {row.failures} {shellT(ShellM["app_shell.assistant_panel.times"])}{/if}</span>
+                <span>{row.failures > 1 ? shellT(ShellM["app_shell.assistant_panel.repeated_step"], { label: row.label, count: row.failures }) : row.label}{#if row.detail !== undefined}<span class="smrt-assistant-panel__step-detail">{row.detail}</span>{/if}</span>
                 {#if !row.narration && row.state !== 'ok'}<span class="smrt-assistant-panel__sr-only">{row.state === 'running' ? shellT(ShellM['app_shell.assistant.running']) : shellT(ShellM["app_shell.assistant_panel.did_not_work"])}</span>{/if}
               </li>
             {/each}
@@ -472,7 +480,7 @@ onDestroy(() => controller?.abort());
           {/if}
         </div>
       {:else}
-        <p class="smrt-app-shell__alert {item.tone === 'error' ? 'smrt-app-shell__alert-error' : ''}" role={item.tone === 'error' ? 'alert' : 'status'}>{localizeStoredMessage(item.text,shellT)}{#if item.action} <a class="smrt-app-shell__link" href={item.action.href}>{localizeStoredMessage(item.action.label,shellT)}</a>{/if}</p>
+        <p class="smrt-app-shell__alert {item.tone === 'error' ? 'smrt-app-shell__alert-error' : ''}" role={item.tone === 'error' ? 'alert' : 'status'}>{item.feedback ? feedbackText(item.feedback, shellT) : localizeStoredMessage(item.text, shellT)}{#if item.action} <a class="smrt-app-shell__link" href={item.action.href}>{localizeStoredMessage(item.action.label,shellT)}</a>{/if}</p>
       {/if}
     {/each}
     {#if dock.running && !turns.some((t) => t.kind === 'steps' && t.live)}
@@ -617,6 +625,10 @@ onDestroy(() => controller?.abort());
     display: flex;
     align-items: baseline;
     gap: 0.45rem;
+  }
+  .smrt-assistant-panel__step-detail {
+    display: block;
+    overflow-wrap: anywhere;
   }
   .smrt-assistant-panel__oops {
     display: flex;

@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../i18n/catalog.js';
 import BudgetPacing from '../components/BudgetPacing.svelte';
 import CampaignDetail from '../components/CampaignDetail.svelte';
 import CampaignList from '../components/CampaignList.svelte';
@@ -11,6 +12,8 @@ import type {
   CampaignDetailView,
   CampaignSummaryView,
 } from '../types.js';
+
+import LocalizationHarness from './LocalizationHarness.svelte';
 
 const campaign: CampaignSummaryView = {
   id: 'campaign-1',
@@ -30,19 +33,21 @@ const campaign: CampaignSummaryView = {
   channelCount: 2,
 };
 
+const socialChannel: CampaignChannelView = {
+  id: 'channel-social',
+  channelKind: 'social',
+  channelRef: 'social:post-1',
+  label: 'Social post',
+  status: 'active',
+  allocatedBudgetCents: 7_500,
+  spendCents: 2_000,
+  impressions: 3_000,
+  clicks: 60,
+  leads: 10,
+};
+
 const channels: CampaignChannelView[] = [
-  {
-    id: 'channel-social',
-    channelKind: 'social',
-    channelRef: 'social:post-1',
-    label: 'Social post',
-    status: 'active',
-    allocatedBudgetCents: 7_500,
-    spendCents: 2_000,
-    impressions: 3_000,
-    clicks: 60,
-    leads: 10,
-  },
+  socialChannel,
   {
     id: 'channel-ad',
     channelKind: 'ads',
@@ -135,5 +140,223 @@ describe('marketing Svelte surfaces', () => {
     expect(screen.getByText('$40.00 spent')).toBeInTheDocument();
     expect(screen.getByText('40%')).toBeInTheDocument();
     expect(screen.getByText('$60.00')).toBeInTheDocument();
+  });
+});
+
+function snapshot(locale: 'en' | 'es', overrides: Record<string, string> = {}) {
+  const messages = Object.fromEntries(
+    messageCatalog.messages
+      .filter((message) => message.locale === locale)
+      .map(({ key, template }) => [key, template]),
+  );
+  return { locale, messages: { ...messages, ...overrides } };
+}
+
+const pacingFixture: BudgetPacingView = {
+  campaignId: campaign.id,
+  currency: 'USD',
+  budgetCents: 10_000,
+  spendCents: 4_000,
+  remainingCents: 6_000,
+  expectedSpendCents: 3_500,
+  varianceCents: 500,
+  budgetFraction: 0.4,
+  elapsedFraction: 0.35,
+  status: 'on_track',
+};
+
+describe('marketing localization contracts', () => {
+  it('selects zero plurals from the live interface locale and formats numbers using the override', async () => {
+    const dashboardCampaigns = [
+      {
+        ...campaign,
+        status: 'draft',
+        clicks: 0,
+        conversions: 0,
+        leads: 12_345,
+      },
+    ];
+    const frenchNumber = new Intl.NumberFormat('fr-FR').format(12_345);
+    const { container } = render(LocalizationHarness, {
+      props: {
+        initial: snapshot('en'),
+        next: snapshot('es', {
+          'marketing.count.clicks_one': 'Un clic ({count})',
+          'marketing.count.clicks_other': '{count} clics',
+        }),
+        dashboardCampaigns,
+        locale: 'fr-FR',
+      },
+    });
+
+    const toggle = screen.getByRole('button', { name: 'Change locale' });
+    for (const [active, conversions, clicks] of [
+      ['0 active', '0 conversions', '0 clicks'],
+      ['0 activas', '0 conversiones', '0 clics'],
+      ['0 active', '0 conversions', '0 clicks'],
+    ]) {
+      for (const text of [active, conversions, clicks]) {
+        expect(screen.getByText(text)).toBeInTheDocument();
+      }
+      const tiles = container.querySelectorAll(
+        '.smrt-marketing-dashboard__tile',
+      );
+      expect(tiles[2]?.querySelector('dd')?.textContent).toBe(frenchNumber);
+      await fireEvent.click(toggle);
+    }
+  });
+
+  it('renders fallbacks for malformed locale settings and nonfinite metrics', () => {
+    const invalid = {
+      ...campaign,
+      startAt: '2026-07-01T00:00:00.000Z',
+      endAt: new Date(Number.NaN),
+      impressions: 12_345,
+      clicks: Number.NaN,
+      conversions: Number.POSITIVE_INFINITY,
+      leads: Number.POSITIVE_INFINITY,
+      channelCount: Number.NaN,
+    };
+    const { container } = render(LocalizationHarness, {
+      props: {
+        initial: { ...snapshot('en'), locale: 'en_US' },
+        campaign: invalid,
+        dashboardCampaigns: [invalid],
+        pacing: { ...pacingFixture, budgetFraction: Number.NaN },
+      },
+    });
+
+    const row = screen.getByRole('row', { name: /Summer launch/ });
+    const cells = within(row).getAllByRole('cell');
+    expect(cells[2]?.textContent?.trim()).toBe('— – —');
+    expect(cells[4]?.textContent?.trim()).toBe('—');
+    const tiles = container.querySelectorAll('.smrt-marketing-dashboard__tile');
+    expect(tiles[2]?.querySelector('dd')?.textContent).toBe('—');
+    expect(tiles[3]?.querySelector('dd')?.textContent).toBe('—');
+    const label = container.querySelector(
+      '.smrt-budget-pacing__progress-label',
+    );
+    expect(label?.lastElementChild?.textContent?.trim()).toBe('—');
+    expect(
+      screen.getByRole('progressbar').getAttribute('aria-valuenow'),
+    ).not.toBe('NaN');
+    expect(container.textContent).not.toMatch(/NaN|∞/);
+  });
+
+  it('renders a UTC schedule for the same offsetless input served to any client', () => {
+    render(LocalizationHarness, {
+      props: {
+        initial: snapshot('en'),
+        campaign: {
+          ...campaign,
+          startAt: '2026-03-18T23:30:00',
+          endAt: '2026-02-30',
+        },
+      },
+    });
+    expect(screen.getAllByText('Mar 18, 2026 – —')).toHaveLength(2);
+  });
+
+  it('uses the localized stock channel term for its visible and accessible names', () => {
+    render(LocalizationHarness, {
+      props: {
+        initial: snapshot('es'),
+        channels: [
+          {
+            ...socialChannel,
+            id: 'stock',
+            channelKind: 'social_post',
+            label: undefined,
+          },
+          {
+            ...socialChannel,
+            id: 'override',
+            channelKind: 'social_post',
+            label: 'Cliente / anuncio',
+          },
+          {
+            ...socialChannel,
+            id: 'custom',
+            channelKind: 'Social_CUSTOM',
+            label: undefined,
+          },
+        ],
+      },
+    });
+    for (const label of [
+      'Publicación social',
+      'Cliente / anuncio',
+      'Social_CUSTOM',
+    ]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(
+        screen.getByRole('progressbar', {
+          name: `Proporción de gasto de ${label}`,
+        }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it('allows hosts to reorder complete spend, budget and mix messages', () => {
+    const { container } = render(LocalizationHarness, {
+      props: {
+        initial: snapshot('es', {
+          'marketing.budget_pacing.spend_amount': 'Gasto del período: {amount}',
+          'marketing.campaign_list.spend_of_budget':
+            'Presupuesto {budget} frente a gasto {spent}',
+          'marketing.channel_mix.spend_amount': 'Gasto del canal: {amount}',
+          'marketing.channel_mix.mix_percentage':
+            'Parte del canal: {percentage}',
+          'marketing.marketing_dashboard.spend_amount': 'Gasto total: {amount}',
+          'marketing.marketing_dashboard.budget_amount':
+            'Presupuesto total: {amount}',
+        }),
+        campaign,
+        dashboardCampaigns: [campaign],
+        channels,
+        pacing: pacingFixture,
+        locale: 'en-US',
+      },
+    });
+
+    for (const text of [
+      'Gasto del período: $40.00',
+      'Presupuesto $100.00 frente a gasto $25.00',
+      'Gasto del canal: $20.00',
+      'Parte del canal: 80%',
+      'Gasto total: $25.00',
+      'Presupuesto total: $100.00',
+    ]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(container.textContent).not.toContain('{amount}');
+  });
+
+  it('formats campaign totals and channel counts in their exact cells and tiles', () => {
+    const withChannels = Object.freeze({ ...campaign, channelCount: 12_345 });
+    const dashboardCampaigns = Array.from({ length: 12_345 }, (_, index) => ({
+      ...campaign,
+      id: String(index),
+      status: 'draft',
+      channelCount: index === 0 ? 12_345 : 0,
+    }));
+    const { container } = render(LocalizationHarness, {
+      props: {
+        initial: snapshot('en'),
+        campaign: withChannels,
+        dashboardCampaigns,
+        locale: 'de-DE',
+      },
+    });
+    const row = screen.getByRole('row', { name: /Summer launch/ });
+    expect(within(row).getAllByRole('cell')[4]?.textContent?.trim()).toBe(
+      '12.345',
+    );
+    const tiles = container.querySelectorAll('.smrt-marketing-dashboard__tile');
+    expect(tiles[0]?.querySelectorAll('dd')[1]?.textContent?.trim()).toBe(
+      '12.345 total',
+    );
+    expect(tiles[1]?.querySelector('dd')?.textContent?.trim()).toBe('12.345');
+    expect(withChannels.channelCount).toBe(12_345);
   });
 });

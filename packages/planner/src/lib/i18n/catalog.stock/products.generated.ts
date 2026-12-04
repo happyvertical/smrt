@@ -201,12 +201,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'products.count.products_one',
       locale: 'en',
-      template: 'product',
+      template: '{count} product',
     },
     {
       key: 'products.count.products_other',
       locale: 'en',
-      template: 'products',
+      template: '{count} products',
     },
     {
       key: 'products.defaults.hello_federation',
@@ -1464,12 +1464,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'products.count.products_one',
       locale: 'es',
-      template: 'producto',
+      template: '{count} producto',
     },
     {
       key: 'products.count.products_other',
       locale: 'es',
-      template: 'productos',
+      template: '{count} productos',
     },
     {
       key: 'products.defaults.hello_federation',

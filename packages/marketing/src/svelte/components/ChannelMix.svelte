@@ -35,10 +35,11 @@ const mix = $derived(calculateChannelMix(channels));
   {:else}
     <div class="smrt-channel-mix__rows" data-smrt-part="list">
       {#each mix as channel (channel.id)}
+        {@const channelLabel = channel.label ?? localizeTerm(channel.channelKind, t)}
         <Card padding="sm">
           <div class="smrt-channel-mix__head" data-smrt-part="header">
             <div>
-              <span class="smrt-channel-mix__name" data-smrt-part="title">{channel.label ?? localizeTerm(channel.channelKind,t)}</span>
+              <span class="smrt-channel-mix__name" data-smrt-part="title">{channelLabel}</span>
               <span class="smrt-channel-mix__secondary" data-smrt-part="meta">{channel.channelRef}</span>
             </div>
             <Badge variant={campaignStatusBadgeVariant(channel.status)} size="sm">
@@ -46,13 +47,17 @@ const mix = $derived(calculateChannelMix(channels));
             </Badge>
           </div>
           <div class="smrt-channel-mix__progress-label" data-smrt-part="label">
-            <span>{formatCents(channel.spendCents, currency, locale ?? i18n.locale)} {t(B["marketing.channel_mix.spent"])}</span>
-            <span>{formatPercent(channel.spendFraction, locale ?? i18n.locale)} {t(B["marketing.channel_mix.of_mix"])}</span>
+            <span>{t(B["marketing.channel_mix.spend_amount"], {
+              amount: formatCents(channel.spendCents, currency, locale ?? i18n.locale),
+            })}</span>
+            <span>{t(B["marketing.channel_mix.mix_percentage"], {
+              percentage: formatPercent(channel.spendFraction, locale ?? i18n.locale),
+            })}</span>
           </div>
           <Progress
-            value={channel.spendFraction}
+            value={Number.isFinite(channel.spendFraction) ? channel.spendFraction : undefined}
             max={1}
-            label={t(B["marketing.channel_mix.spend_share_for_label"], {label: channel.label ?? channel.channelKind})}
+            label={t(B["marketing.channel_mix.spend_share_for_label"], { label: channelLabel })}
           />
           <dl class="smrt-channel-mix__metrics" data-smrt-part="group">
             <div><dt>{t(B["marketing.channel_mix.allocation"])}</dt><dd>{formatCents(channel.allocatedBudgetCents, currency, locale ?? i18n.locale)}</dd></div>

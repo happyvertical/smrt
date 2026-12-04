@@ -1,4 +1,4 @@
-import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 export const metadataMessages = defineMessages({
   'events.metadata.mock': 'Mock',
   'events.metadata.meeting_view': 'Meeting View',

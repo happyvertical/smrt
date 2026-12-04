@@ -13,6 +13,7 @@ export interface ImportState {
   stopReason: string | null;
   draftId: string | null;
   note?: string;
+  noteReason?: 'engine_connection' | 'restart_failed' | 'recovery_failed';
   reason?: 'workbook' | 'plan' | 'engine' | 'budget' | 'paused' | 'app' | null;
   engine?: string;
   progress?: { stage: string; at: number }[];
@@ -31,6 +32,21 @@ export function createLocalizedImport(
   shellTranslate: InterfaceTranslator = englishTranslate,
   locale = 'en',
 ) {
+  function importNote(state: ImportState): string | undefined {
+    switch (state.noteReason) {
+      case 'engine_connection':
+        return shellTranslate('app_shell.import.engine_connection_failure', {
+          engine:
+            state.engine ?? shellTranslate('app_shell.page.your_ai_engine'),
+        });
+      case 'restart_failed':
+        return shellTranslate('app_shell.import.restart_failed');
+      case 'recovery_failed':
+        return shellTranslate('app_shell.import.recovery_failed');
+      default:
+        return state.note;
+    }
+  }
   const importStages: Record<string, string> = {
     reading: shellTranslate('app_shell.import.reading_the_workbook_150216'),
     planning: shellTranslate('app_shell.import.planning_the_import_fc1dbf'),
@@ -180,6 +196,7 @@ export function createLocalizedImport(
   }
   return {
     importStages,
+    importNote,
     findingLabel,
     fieldLabel,
     IMPORT_PREVIEW_ROWS,

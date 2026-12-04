@@ -55,6 +55,7 @@
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-tenancy": "workspace:*",
+    "@happyvertical/smrt-ui": "workspace:*",
     "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/files": "catalog:",
     "@happyvertical/sql": "catalog:",

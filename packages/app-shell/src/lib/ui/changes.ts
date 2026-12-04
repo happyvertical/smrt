@@ -352,8 +352,31 @@ export function createLocalizedChanges(
     }
     return rows;
   }
+  function cardSummary(card: ChangeCardView): string {
+    if (!card.workbookTable) return card.summary;
+    const { label, fields, rows } = card.workbookTable;
+    const plural = new Intl.PluralRules(locale);
+    const fieldForm = plural.select(fields) === 'one' ? 'one' : 'other';
+    const rowForm = plural.select(rows) === 'one' ? 'one' : 'other';
+    const number = new Intl.NumberFormat(locale);
+    return shellTranslate(
+      rows
+        ? `app_shell.changes.workbook_table_${fieldForm}_${rowForm}`
+        : `app_shell.changes.workbook_table_${fieldForm}`,
+      {
+        label,
+        fields: number.format(fields),
+        ...(rows ? { rows: number.format(rows) } : {}),
+      },
+    );
+  }
+  function heldDetail(changes: ChangesState): string | null {
+    return changes.heldReason === 'workbook_import'
+      ? shellTranslate('app_shell.changes.workbook_hold')
+      : changes.held;
+  }
   function applyBlock(changes: ChangesState): string | null {
-    if (changes.held) return changes.held;
+    if (changes.held) return heldDetail(changes);
     if (changes.blockers.length)
       return shellTranslate('app_shell.changes.cant_apply_yet_923996');
     if (changes.checkState === 'stale' || changes.checkState === 'checking')
@@ -381,7 +404,7 @@ export function createLocalizedChanges(
       .slice(0, 4)
       .map((c) =>
         plainStep(
-          c.summary || shellTranslate('app_shell.changes.a_change_207f6b'),
+          cardSummary(c) || shellTranslate('app_shell.changes.a_change_207f6b'),
         ),
       );
     return {
@@ -427,6 +450,8 @@ export function createLocalizedChanges(
     groupTitle,
     groupCards,
     applyBlock,
+    cardSummary,
+    heldDetail,
     undoBlockedNote,
     planReplyBlock,
     openQuestions,

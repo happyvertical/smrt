@@ -1,5 +1,73 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.report.failure.filter_comparison':
+    'Un filtro de ese informe usaba una comparación que la aplicación no admite. No se ejecutó el informe.',
+  'app_shell.report.failure.filter':
+    'Un filtro de ese informe no era válido. No se ejecutó el informe.',
+  'app_shell.report.failure.having':
+    'Una condición sobre los totales de ese informe no era válida. No se ejecutó el informe.',
+  'app_shell.report.failure.sort':
+    'El criterio de ordenación de ese informe no era válido. No se ejecutó el informe.',
+  'app_shell.report.failure.dimension':
+    'Una agrupación de ese informe no era válida. No se ejecutó el informe.',
+  'app_shell.report.failure.measure':
+    'Un total o recuento de ese informe no era válido. No se ejecutó el informe.',
+  'app_shell.report.failure.spec':
+    'Ese informe no se configuró correctamente. No se ejecutó el informe.',
+  'app_shell.report.failure.timeout':
+    'El informe tardó demasiado. Prueba con un período más corto o con menos grupos.',
+  'app_shell.report.failure.changed':
+    'No se pudo ejecutar el informe. Es posible que hayan cambiado sus campos. Pide al asistente que lo actualice.',
+  'app_shell.report.failure.invalid_result':
+    'Un valor del informe es demasiado grande para mostrarlo con exactitud. Comprueba los valores que usa el informe.',
+  'app_shell.report.failure.alias':
+    'Ponle un nombre distinto a cada resultado del informe con palabras en minúscula separadas por guiones bajos, u omite esos nombres. Conserva los nombres de los campos de origen de la aplicación.',
+  'app_shell.report.failure.forbidden': 'No tienes acceso a este informe.',
+  'app_shell.import.restart_failed':
+    'No se pudo reiniciar la importación. Tu libro de trabajo está guardado. Comprueba que el seguimiento del uso de IA esté activado y que el asistente esté conectado. Luego vuelve a intentarlo o descarta la importación.',
+  'app_shell.import.recovery_failed':
+    'No se pudo recuperar la importación guardada. Descarta esta importación y vuelve a elegir el libro de trabajo.',
+  'app_shell.import.engine_connection_failure':
+    '{engine} no pudo planificar esta importación. Comprueba su conexión en los ajustes del Asistente y vuelve a intentarlo. Tu libro de trabajo está guardado.',
+  'app_shell.changes.workbook_hold':
+    'Aún se está comprobando la importación del libro. Vuelve a Importar para terminarla o descartarla.',
+  'app_shell.changes.workbook_table_one':
+    '{label}: tabla nueva con {fields} campo',
+  'app_shell.changes.workbook_table_other':
+    '{label}: tabla nueva con {fields} campos',
+  'app_shell.changes.workbook_table_one_one':
+    '{label}: tabla nueva con {fields} campo y {rows} registro',
+  'app_shell.changes.workbook_table_one_other':
+    '{label}: tabla nueva con {fields} campo y {rows} registros',
+  'app_shell.changes.workbook_table_other_one':
+    '{label}: tabla nueva con {fields} campos y {rows} registro',
+  'app_shell.changes.workbook_table_other_other':
+    '{label}: tabla nueva con {fields} campos y {rows} registros',
+  'app_shell.home.pending_approval_one': 'Tienes {count} cambio pendiente',
+  'app_shell.home.pending_approval_other': 'Tienes {count} cambios pendientes',
+  'app_shell.home.local_setup':
+    'Abre esta app desde la aplicación de escritorio para iniciar sesión. La primera vez, desde este ordenador, {setupLink}.',
+  'app_shell.native.record.invalid_id': 'El ID del registro no es válido.',
+  'app_shell.limit.guest_rate_detail':
+    'Las solicitudes a tu aplicación superaron el límite de frecuencia y algunas se rechazaron. Se pueden volver a intentar en breve.',
+  'app_shell.limit.period_renewal_detail':
+    'Esta aplicación ha usado {used} de las {limit} solicitudes que permite el plan en este período. El contador se restablece el {date}.',
+  'app_shell.limit.period_rolling_detail':
+    'Esta aplicación ha usado {used} de las {limit} solicitudes que permite el plan en cualquier período de 30 días.',
+  'app_shell.access.guest_model_unknown': 'modelo desconocido',
+  'app_shell.access.guest_model_shared_table':
+    'Comparte su tabla con otro tipo de registro, por lo que no se puede compartir públicamente.',
+  'app_shell.access.guest_model_profile':
+    'Los registros de perfil integrados no se pueden compartir públicamente.',
+  'app_shell.access.guest_field_system': 'Campo del sistema',
+  'app_shell.access.guest_field_calculated': 'Campo calculado (solo lectura)',
+  'app_shell.access.guest_field_reference': 'Enlaza con otro registro',
+  'app_shell.assistant_panel.turn_busy':
+    'El asistente ya está procesando una solicitud',
+  'app_shell.record_list.empty': 'Aún no hay {label}.',
+  'app_shell.related_records.empty': 'Aún no hay {label}.',
+  'app_shell.assistant_panel.repeated_step':
+    '{label} (intentado {count} veces)',
   'app_shell.native.policy.sign_in': 'inicia sesión primero',
   'app_shell.native.policy.owner_only': 'solo el propietario puede hacer esto',
   'app_shell.native.policy.not_member': 'no eres miembro de esta aplicación',

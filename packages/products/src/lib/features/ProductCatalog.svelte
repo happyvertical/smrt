@@ -13,6 +13,25 @@ import type { ProductData } from '../types';
 const i18n = useI18n();
 const { t } = i18n;
 
+const formatLocale = $derived.by(() => {
+  try {
+    return Intl.getCanonicalLocales(i18n.locale)[0] ?? 'en';
+  } catch {
+    return 'en';
+  }
+});
+const countFormatter = $derived(new Intl.NumberFormat(formatLocale));
+const productPluralRules = $derived(new Intl.PluralRules(formatLocale));
+const totalValueFormatter = $derived(
+  new Intl.NumberFormat(formatLocale, { style: 'currency', currency: 'USD' }),
+);
+const productCount = $derived(productStore.items.length);
+const productCountKey = $derived(
+  productPluralRules.select(productCount) === 'one'
+    ? B['products.count.products_one']
+    : B['products.count.products_other'],
+);
+
 interface Props {
   readonly?: boolean;
   showCreateForm?: boolean;
@@ -101,13 +120,13 @@ function handleCancelForm() {
     
     <div class="smrt-product-catalog__stats" data-smrt-part="meta">
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
-        <strong>{productStore.items.length}</strong> {t(B[new Intl.PluralRules(i18n.locale).select(productStore.items.length) === 'one' ? 'products.count.products_one' : 'products.count.products_other'])}
+        {t(productCountKey, { count: countFormatter.format(productCount) })}
       </span>
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
         <strong>{productStore.inStockCount}</strong> {t(M['products.product_catalog.in_stock'])}
       </span>
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
-        {t(M['products.product_catalog.total_value'])} <strong>{new Intl.NumberFormat(i18n.locale,{style:'currency',currency:'USD'}).format(productStore.totalValue)}</strong>
+        {t(M['products.product_catalog.total_value'])} <strong>{totalValueFormatter.format(productStore.totalValue)}</strong>
       </span>
     </div>
   </div>

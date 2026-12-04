@@ -7,7 +7,7 @@ const { t } = i18n;
 
 import { Progress } from '@happyvertical/smrt-ui/feedback';
 import { Badge, Card } from '@happyvertical/smrt-ui/ui';
-import { formatCents, formatPercent, humanizeKey } from '../format.js';
+import { formatCents, formatPercent } from '../format.js';
 import type { BudgetPacingView } from '../types.js';
 import { cappedBudgetProgress, pacingStatusBadgeVariant } from '../types.js';
 
@@ -37,7 +37,9 @@ const progress = $derived(pacing ? cappedBudgetProgress(pacing) : 0);
       </header>
 
       <div class="smrt-budget-pacing__progress-label" data-smrt-part="label">
-        <span>{formatCents(pacing.spendCents, pacing.currency, locale ?? i18n.locale)} {t(B["marketing.budget_pacing.spent"])}</span>
+        <span>{t(B["marketing.budget_pacing.spend_amount"], {
+          amount: formatCents(pacing.spendCents, pacing.currency, locale ?? i18n.locale),
+        })}</span>
         <span>
           {pacing.budgetFraction === null
             ? t(B["marketing.budget_pacing.no_budget"])

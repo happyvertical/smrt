@@ -218,6 +218,12 @@ export interface PendingApproval {
   preview: unknown;
 }
 
+export interface WorkbookTableSummary {
+  label: string;
+  fields: number;
+  rows: number;
+}
+
 /** One waiting change as `GET /api/shell/changes` sends it (README "Changes waiting"). */
 export interface ChangeCardView {
   id: string;
@@ -226,6 +232,7 @@ export interface ChangeCardView {
   source: 'assistant' | 'import' | 'api' | 'quick';
   /** Plain words for the card's heading. */
   summary: string;
+  workbookTable?: WorkbookTableSummary;
   status: 'active' | 'removed';
   revision: number;
   /** An adopted older draft's change: no commands, no Remove, no Quick edit. */
@@ -291,6 +298,7 @@ export interface ChangesState {
     archivedTables: number;
   } | null;
   held: string | null;
+  heldReason?: 'workbook_import';
   liveVersion: number;
   baseVersion: number;
   cards: ChangeCardView[];

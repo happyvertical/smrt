@@ -89,7 +89,11 @@ export function createShellMcpServer(
         ),
       );
       // The host-only `pending` marker never goes to a client.
-      const { pending: _pending, ...wire } = result;
+      const {
+        pending: _pending,
+        reportFailure: _reportFailure,
+        ...wire
+      } = result;
       return wire as never;
     },
   };

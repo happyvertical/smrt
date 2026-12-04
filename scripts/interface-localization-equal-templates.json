@@ -212,10 +212,10 @@
       "en": "{model}, {field}, {direction}",
       "es": "{model}, {field}, {direction}",
       "classification": "locale-neutral",
-      "rationale": "Accessible table caption consists solely of interpolated model, field and direction values separated by commas. Those values are localized by their owning producers or supplied as host data; no fixed English word remains in this template.",
+      "rationale": "Retained catalog template with named placeholders and punctuation only. The current RecordList builds its accessible caption directly from model and field labels and the localized sort direction. This tuple is defined and currently unused.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-shell/equal-template-dispositions.json",
-        "receiptSha256": "c8444fd9c332582916adb90042bd947a8d99a3e247f339ec838086bf7f702c93",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/provider-resumed-integration/d1-corrections.json",
+        "receiptSha256": "e0ff569afec7b35d1e2c73ca0799f597b9b6513c1aec15eed7a2de9f246d266b",
         "originalRow": {
           "package": "app-shell",
           "key": "app_shell.table.caption",

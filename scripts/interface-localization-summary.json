@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 18966,
-  "spanish": 18966,
+  "english": 19012,
+  "spanish": 19012,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1023,
-      "spanish": 1023
+      "english": 1062,
+      "spanish": 1062
     },
     "approvals": {
       "kind": "interface",
@@ -188,8 +188,8 @@
     },
     "marketing": {
       "kind": "interface",
-      "english": 165,
-      "spanish": 165
+      "english": 172,
+      "spanish": 172
     },
     "mcp-apps": {
       "kind": "framework",

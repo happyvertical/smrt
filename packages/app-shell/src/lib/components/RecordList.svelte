@@ -127,7 +127,7 @@ async function confirmDelete() {
 
 {#if sorted.length === 0}
   <div class="smrt-app-shell__empty" data-smrt-part="empty">
-    <p><strong>{shellT(ShellM["app_shell.record_list.no"])} {info.label.toLowerCase()} {shellT(ShellM["app_shell.record_list.yet"])}</strong></p>
+    <p><strong>{shellT(ShellM["app_shell.record_list.empty"], { label: info.label.toLowerCase() })}</strong></p>
     {#if canCreate}
       <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.record_list.add_the_first_one_to_get_started"])}</p>
       <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{base}/new" data-smrt-part="trigger">{shellT(ShellM["app_shell.record_list.new"])} {singularLabel(info.label).toLowerCase()}</a>

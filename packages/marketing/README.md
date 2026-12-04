@@ -140,8 +140,12 @@ component and package-owned discovery text. Load this inventory when building
 the request snapshot, before importing lazy components. Components read the
 active `smrt-ui` i18n context and react to snapshot changes after mounting.
 Caller-supplied names, identifiers, custom labels and unknown domain values stay
-verbatim. Explicit formatting locales take precedence over the context locale;
-shared date displays use UTC for consistent SSR and hydration.
+verbatim. Explicit formatting locales control numeric and date formatting, and
+the interface locale controls message grammar. Schedule dates display in UTC.
+Pass a `Date`, epoch milliseconds, or an ISO 8601 string. An ISO timestamp
+without an offset is interpreted as UTC, and invalid dates display as an em dash.
+Stock spend, budget, and channel-share phrases are complete catalog templates
+with named placeholders for the formatted amounts or percentages.
 
 Stock generated-field labels are cataloged by stable model and field identity,
 including inherited appearances. Custom host labels and stored record values
@@ -151,4 +155,10 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-marketing exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Campaign objectives are open caller text and remain verbatim in list/detail views, independently of localized framework statuses.
+The package test command covers the mounted formatting, locale switching, and
+accessibility regressions. Run
+`pnpm --filter @happyvertical/smrt-marketing exec vitest run --config vitest.localization.config.ts`
+to verify that campaign objectives stay verbatim when the interface language
+changes. After building the package, run
+`node --test packages/marketing/agents/public-catalog.test.mjs` from the repository
+root to check the Node catalog exports.

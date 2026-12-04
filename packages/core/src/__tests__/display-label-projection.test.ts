@@ -191,6 +191,68 @@ describe('display label projection', () => {
         .isFallback,
     ).toBe(true);
   });
+  it('recomputes fallback provenance after saving a projected row', async () => {
+    const actual = await seed('Unnamed customer');
+    const absent = await seed(' ');
+    const customerId = absent.customer.id;
+    const actualProfileId = actual.profile.id;
+    if (!customerId || !actualProfileId) throw new Error('missing fixture IDs');
+    const loaded = await customers.get(customerId, {
+      displayLabel: true,
+    });
+    if (!loaded) throw new Error('missing projected fixture');
+    expect(toPublicJSONProjection(loaded).presentation).toEqual({
+      displayLabel: { isFallback: true },
+    });
+
+    loaded.profileId = actualProfileId;
+    loaded.presentation = 'updated domain presentation';
+    await loaded.save();
+
+    const ordinary = await customers.get(customerId);
+    expect(ordinary?.toJSON()).toMatchObject({
+      profileId: actual.profile.id,
+      presentation: 'updated domain presentation',
+    });
+    expect(ordinary?.toJSON()).not.toHaveProperty('displayLabel');
+    expect(toPublicJSONProjection(ordinary)).not.toHaveProperty('presentation');
+
+    const projected = await customers.get(customerId, {
+      displayLabel: true,
+    });
+    expect(toPublicJSONProjection(projected)).toEqual({
+      data: expect.objectContaining({
+        displayLabel: 'Unnamed customer',
+        presentation: 'updated domain presentation',
+      }),
+      presentation: { displayLabel: { isFallback: false } },
+    });
+  });
+
+  it('rejects a field whose SQL column collides with the fallback alias', async () => {
+    class ReservedProjectionAlias extends SmrtObject {
+      @crossPackageRef('@happyvertical/smrt-core:DisplayProfile')
+      profileId = '';
+
+      // The schema normalizer strips a single leading underscore.
+      @field()
+      __smrt_display_label_is_fallback = '';
+    }
+    const name = 'ReservedProjectionAlias';
+    smrt({
+      idType: 'uuid',
+      display: {
+        label: { via: 'profileId', field: 'name', fallback: 'Unavailable' },
+      },
+    })(ReservedProjectionAlias);
+    await getTestDatabase({ db, classes: [name] });
+    const collection = await ObjectRegistry.getCollection(name, { db });
+    expect(await collection.list()).toEqual([]);
+    await expect(collection.list({ displayLabel: true })).rejects.toThrow(
+      '_smrt_display_label_is_fallback is reserved for display projection provenance',
+    );
+  });
+
   it('REST opts in to a sidecar without changing legacy or unknown-mode responses', async () => {
     const real = await seed('Unnamed customer', null);
     const absent = await seed(' ', null);
@@ -564,7 +626,7 @@ describe('display label projection', () => {
     await seed('Zulu', TENANT_A);
     const where = { 'displayLabel like': '%maya%' };
     // LIKE is intentionally not a portable ILIKE operator (sdk#1192).
-    const matches = databaseType === 'pglite' ? 0 : 1;
+    const matches = databaseType === 'sqlite' ? 1 : 0;
     expect(await customers.count({ where })).toBe(matches);
     expect(await customers.list({ where })).toHaveLength(matches);
     expect(
@@ -738,22 +800,34 @@ describe('display label projection', () => {
     ).generateHandler();
     let enabled = true;
     setRuntimeExposureGate({ isEnabled: () => enabled });
-    const url = 'http://localhost/api/displaycustomers?orderBy=displayLabel';
-    const first = await handler(new Request(url));
+    const url = 'http://localhost/api/displaycustomers';
+    const mode = 'smrt[presentation]=displayLabel';
+    const list = `${url}?orderBy=displayLabel&${mode}`;
+    const first = await handler(new Request(list));
     expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject([
+      {
+        data: { displayLabel: 'Visible' },
+        presentation: { displayLabel: { isFallback: false } },
+      },
+    ]);
     const sql = vi.spyOn(db, 'query');
     enabled = false;
-    for (const path of [url, `${url.split('?')[0]}/missing`]) {
+    for (const [path, etag] of [
+      [list, first.headers.get('etag')],
+      [`${url}/missing?${mode}`, '*'],
+    ] as const) {
+      if (!etag) throw new Error('missing opt-in validator');
       const response = await handler(
         new Request(path, {
-          headers: { 'if-none-match': first.headers.get('etag') ?? '' },
+          headers: { 'if-none-match': etag },
         }),
       );
       expect(response.status).toBe(404);
     }
     expect(sql).not.toHaveBeenCalled();
     enabled = true;
-    expect((await handler(new Request(url))).status).toBe(200);
+    expect((await handler(new Request(list))).status).toBe(200);
     expect(
       sql.mock.calls.some(([query]) => /LEFT JOIN/.test(String(query))),
     ).toBe(true);

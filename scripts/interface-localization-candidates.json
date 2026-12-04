@@ -11076,6 +11076,13 @@
       "owner": "shell"
     },
     {
+      "path": "packages/app-shell/src/lib/ui/report-failure.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/app-shell/src/lib/ui/reports.ts",
       "package": "app-shell",
       "sourceTags": [
@@ -20614,6 +20621,13 @@
       ],
       "baseSourceSha256": "db533ee790cdd8295fd394929d9a3761b339f68d201813cb3f558a7b3b44eda4",
       "owner": "business"
+    },
+    {
+      "path": "packages/inventory/src/svelte/format.ts",
+      "owner": "business",
+      "sourceTags": [
+        "ts-helper"
+      ]
     },
     {
       "path": "packages/inventory/src/svelte/index.ts",

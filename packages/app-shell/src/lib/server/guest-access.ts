@@ -871,6 +871,7 @@ function tooManyResponse(
   try {
     recordLimitNotice(tenantId, {
       kind: 'route',
+      detail: { reason: 'guest_rate' },
       message:
         'Requests to your app are over the rate limit, so some were refused. They can try again shortly.',
     });
@@ -916,6 +917,16 @@ function periodCapResponse(
       kind: 'period',
       cap: 'maxRequests',
       message: capped.message,
+      ...(capped.window
+        ? {
+            detail: {
+              reason: 'plan_requests',
+              used: capped.used,
+              limit: capped.limit,
+              resetsAt: capped.resetsAt,
+            },
+          }
+        : {}),
     });
   } catch {}
   return withGuestCors(

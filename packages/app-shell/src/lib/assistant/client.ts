@@ -1,6 +1,12 @@
 // Browser calls for the dock. The turn is a streamed POST; Stop aborts the
 // fetch, which the server sees as a disconnect and ends the turn.
 
+import { type Feedback, ownedFeedback } from '../../i18n/feedback.js';
+import { M } from '../../i18n/messages.js';
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
 import { targetPath } from '../ui/target.ts';
 import type { ApprovalView } from '../ui/types.ts';
 import type {
@@ -27,15 +33,12 @@ export class AssistantRequestError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly feedback?: Feedback,
   ) {
     super(message);
   }
 }
 
-import {
-  englishTranslate,
-  type InterfaceTranslator,
-} from '../../i18n/translate.js';
 export function createLocalizedAssistantClient(
   translate: InterfaceTranslator = englishTranslate,
 ) {
@@ -149,13 +152,15 @@ export function createLocalizedAssistantClient(
       });
     } catch (error) {
       if (input.signal.aborted) return;
-      throw new AssistantRequestError(0, translate('app_shell.client.offline'));
+      const key = M['app_shell.client.offline'];
+      throw new AssistantRequestError(0, translate(key), ownedFeedback(key));
     }
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as {
         type?: string;
         code?: string;
         error?: string;
+        uiFeedback?: unknown;
         action?: { label: string; href: string };
       } | null;
       if (response.status === 503 && body?.type === 'unavailable')
@@ -164,12 +169,19 @@ export function createLocalizedAssistantClient(
           body.code ?? 'unavailable',
           body.action,
         );
+      const key = M['app_shell.client.request_failed'];
+      const variables = { status: String(response.status) };
+      const error = body?.error;
+      const feedback =
+        response.status === 409 && body?.uiFeedback === 'turn_busy'
+          ? ownedFeedback(M['app_shell.assistant_panel.turn_busy'])
+          : error == null
+            ? ownedFeedback(key, variables)
+            : undefined;
       throw new AssistantRequestError(
         response.status,
-        body?.error ??
-          translate('app_shell.client.request_failed', {
-            status: response.status,
-          }),
+        error ?? translate(key, variables),
+        feedback,
       );
     }
     if (!response.body) return;
@@ -186,11 +198,10 @@ export function createLocalizedAssistantClient(
           onEvent(event);
       }
     } catch {
-      if (!input.signal.aborted)
-        throw new AssistantRequestError(
-          0,
-          translate('app_shell.client.connection_dropped'),
-        );
+      if (!input.signal.aborted) {
+        const key = M['app_shell.client.connection_dropped'];
+        throw new AssistantRequestError(0, translate(key), ownedFeedback(key));
+      }
     }
   }
 

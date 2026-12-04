@@ -4,6 +4,37 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-app-shell',
   messages: [
     {
+      key: 'app_shell.access.guest_field_calculated',
+      locale: 'en',
+      template: 'Calculated field (read-only)',
+    },
+    {
+      key: 'app_shell.access.guest_field_reference',
+      locale: 'en',
+      template: 'Links to another record',
+    },
+    {
+      key: 'app_shell.access.guest_field_system',
+      locale: 'en',
+      template: 'System field',
+    },
+    {
+      key: 'app_shell.access.guest_model_profile',
+      locale: 'en',
+      template: 'Built-in profile records cannot be shared publicly.',
+    },
+    {
+      key: 'app_shell.access.guest_model_shared_table',
+      locale: 'en',
+      template:
+        'Shares its table with another kind of record, so it cannot be shared publicly.',
+    },
+    {
+      key: 'app_shell.access.guest_model_unknown',
+      locale: 'en',
+      template: 'unknown model',
+    },
+    {
       key: 'app_shell.access.origin_example',
       locale: 'en',
       template: 'https://example.com',
@@ -560,6 +591,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Open report',
     },
     {
+      key: 'app_shell.assistant_panel.repeated_step',
+      locale: 'en',
+      template: '{label} (tried {count} times)',
+    },
+    {
       key: 'app_shell.assistant_panel.review',
       locale: 'en',
       template: 'Review',
@@ -634,6 +670,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.assistant_panel.try_again',
       locale: 'en',
       template: 'Try again',
+    },
+    {
+      key: 'app_shell.assistant_panel.turn_busy',
+      locale: 'en',
+      template: 'the assistant is already working on a turn',
     },
     {
       key: 'app_shell.assistant_panel.waiting',
@@ -889,6 +930,42 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.changes.waiting_2395f7',
       locale: 'en',
       template: '{value1} waiting',
+    },
+    {
+      key: 'app_shell.changes.workbook_hold',
+      locale: 'en',
+      template:
+        'The workbook import is still being checked. Return to Import to finish or discard it.',
+    },
+    {
+      key: 'app_shell.changes.workbook_table_one',
+      locale: 'en',
+      template: '{label}: new table with {fields} field',
+    },
+    {
+      key: 'app_shell.changes.workbook_table_one_one',
+      locale: 'en',
+      template: '{label}: new table with {fields} field and {rows} record',
+    },
+    {
+      key: 'app_shell.changes.workbook_table_one_other',
+      locale: 'en',
+      template: '{label}: new table with {fields} field and {rows} records',
+    },
+    {
+      key: 'app_shell.changes.workbook_table_other',
+      locale: 'en',
+      template: '{label}: new table with {fields} fields',
+    },
+    {
+      key: 'app_shell.changes.workbook_table_other_one',
+      locale: 'en',
+      template: '{label}: new table with {fields} fields and {rows} record',
+    },
+    {
+      key: 'app_shell.changes.workbook_table_other_other',
+      locale: 'en',
+      template: '{label}: new table with {fields} fields and {rows} records',
     },
     {
       key: 'app_shell.client.connection_dropped',
@@ -1798,6 +1875,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'All {count} of these changes will be taken back together. Records you added or edited since stay as they are, and anything the changes set aside comes back.',
     },
     {
+      key: 'app_shell.home.local_setup',
+      locale: 'en',
+      template:
+        'Open this app from your desktop app to sign in. On a first run, {setupLink} from this computer.',
+    },
+    {
+      key: 'app_shell.home.pending_approval_one',
+      locale: 'en',
+      template: '{count} change waits for you',
+    },
+    {
+      key: 'app_shell.home.pending_approval_other',
+      locale: 'en',
+      template: '{count} changes wait for you',
+    },
+    {
       key: 'app_shell.home.records_one',
       locale: 'en',
       template: 'record',
@@ -1908,6 +2001,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Still working · {count} seconds elapsed',
     },
     {
+      key: 'app_shell.import.engine_connection_failure',
+      locale: 'en',
+      template:
+        '{engine} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.',
+    },
+    {
       key: 'app_shell.import.field_f45fc1',
       locale: 'en',
       template: 'Field',
@@ -1981,6 +2080,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.import.reading_the_workbook_150216',
       locale: 'en',
       template: 'Reading the workbook',
+    },
+    {
+      key: 'app_shell.import.recovery_failed',
+      locale: 'en',
+      template:
+        'The saved import could not be recovered. Discard this import and choose the workbook again.',
+    },
+    {
+      key: 'app_shell.import.restart_failed',
+      locale: 'en',
+      template:
+        'The import could not restart. Your workbook is saved. Make sure AI usage tracking is on and your assistant is connected, then try again or discard this import.',
     },
     {
       key: 'app_shell.import.table_16d1c9',
@@ -2248,6 +2359,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Voice mode is not available yet',
     },
     {
+      key: 'app_shell.limit.guest_rate_detail',
+      locale: 'en',
+      template:
+        'Requests to your app are over the rate limit, so some were refused. They can try again shortly.',
+    },
+    {
+      key: 'app_shell.limit.period_renewal_detail',
+      locale: 'en',
+      template:
+        'This app has used {used} of the {limit} requests its plan allows in this period. The count renews on {date}.',
+    },
+    {
+      key: 'app_shell.limit.period_rolling_detail',
+      locale: 'en',
+      template:
+        'This app has used {used} of the {limit} requests its plan allows in any 30 days.',
+    },
+    {
       key: 'app_shell.limit.refused_one',
       locale: 'en',
       template: 'Refused once.',
@@ -2371,6 +2500,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.native.policy.sign_in',
       locale: 'en',
       template: 'sign in first',
+    },
+    {
+      key: 'app_shell.native.record.invalid_id',
+      locale: 'en',
+      template: 'Invalid record ID.',
     },
     {
       key: 'app_shell.native.report.failed',
@@ -4023,6 +4157,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Edit',
     },
     {
+      key: 'app_shell.record_list.empty',
+      locale: 'en',
+      template: 'No {label} yet.',
+    },
+    {
       key: 'app_shell.record_list.from_the_draft_your_live_record_stays_unchanged',
       locale: 'en',
       template: 'from the draft? Your live record stays unchanged.',
@@ -4235,6 +4374,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Add',
     },
     {
+      key: 'app_shell.related_records.empty',
+      locale: 'en',
+      template: 'No {label} yet.',
+    },
+    {
       key: 'app_shell.related_records.for',
       locale: 'en',
       template: 'for',
@@ -4283,6 +4427,73 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.relatedrecords.only_the_newest_were_searched_98cd21',
       locale: 'en',
       template: ' (only the newest {FILTER_SCAN_LIMIT} {lower} were searched)',
+    },
+    {
+      key: 'app_shell.report.failure.alias',
+      locale: 'en',
+      template:
+        'Give each report result a different name using lowercase words separated by underscores, or omit the result names. Keep the app’s source field names unchanged.',
+    },
+    {
+      key: 'app_shell.report.failure.changed',
+      locale: 'en',
+      template:
+        'This report could not run. Its fields may have changed. Ask the assistant to update it.',
+    },
+    {
+      key: 'app_shell.report.failure.dimension',
+      locale: 'en',
+      template: 'A grouping in that report was not valid, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.filter',
+      locale: 'en',
+      template: 'A filter in that report was not valid, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.filter_comparison',
+      locale: 'en',
+      template:
+        'A filter in that report used a comparison the app cannot do, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.forbidden',
+      locale: 'en',
+      template: 'You do not have access to this report.',
+    },
+    {
+      key: 'app_shell.report.failure.having',
+      locale: 'en',
+      template:
+        'A condition on the totals in that report was not valid, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.invalid_result',
+      locale: 'en',
+      template:
+        'A report value is too large to show exactly. Check the values used by this report.',
+    },
+    {
+      key: 'app_shell.report.failure.measure',
+      locale: 'en',
+      template:
+        'A total or count in that report was not valid, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.sort',
+      locale: 'en',
+      template: 'The sorting in that report was not valid, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.spec',
+      locale: 'en',
+      template: 'That report was not set up correctly, so nothing was run.',
+    },
+    {
+      key: 'app_shell.report.failure.timeout',
+      locale: 'en',
+      template:
+        'This report took too long. Try a smaller period or fewer groups.',
     },
     {
       key: 'app_shell.report_problem_placeholder',

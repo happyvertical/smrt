@@ -4,6 +4,12 @@ import { M as ShellM } from '../i18n/messages.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
+const setupLinkMarker = '\uE000';
+const setupParts = $derived(
+  shellT(ShellM['app_shell.home.local_setup'], {
+    setupLink: setupLinkMarker,
+  }).split(setupLinkMarker),
+);
 const { greeting } = $derived(
   createLocalizedGreeting(shellT, shellI18n.locale),
 );
@@ -48,8 +54,8 @@ const hello = $derived(greeting(data.session.user));
         </p>
       {:else}
         <p class="smrt-app-shell__muted">
-          {shellT(ShellM["app_shell.page.open_this_app_from_your_desktop_app_to_sign_in_on_a_first_run"])}
-          <a class="smrt-app-shell__link" href="/setup">{shellT(ShellM["app_shell.page.set_up_the_owner"])}</a> {shellT(ShellM["app_shell.page.from_this_computer"])}
+          {#snippet setupLink()}<a class="smrt-app-shell__link" href="/setup">{shellT(ShellM["app_shell.page.set_up_the_owner"])}</a>{/snippet}
+          {#each setupParts as part, i}{#if i > 0}{@render setupLink()}{/if}{part}{/each}
         </p>
       {/if}
     </div>
@@ -66,8 +72,9 @@ const hello = $derived(greeting(data.session.user));
       </div>
       {#if description.pendingApprovals > 0}
         <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/approvals" data-smrt-part="trigger">
-          {description.pendingApprovals}
-          {description.pendingApprovals === 1 ? shellT(ShellM["app_shell.page.change_waits"]) : shellT(ShellM["app_shell.page.changes_wait"])} {shellT(ShellM["app_shell.page.for_you"])}
+          {shellT(ShellM[description.pendingApprovals === 1 ? 'app_shell.home.pending_approval_one' : 'app_shell.home.pending_approval_other'], {
+            count: new Intl.NumberFormat(shellI18n.locale).format(description.pendingApprovals),
+          })}
         </a>
       {/if}
     </header>

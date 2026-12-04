@@ -5,9 +5,13 @@ import { localizeStoredMessage } from '../../i18n/stored.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
-const { cardKind, dependencyActions, planQuickEdit, quickEditCalls } = $derived(
-  createLocalizedChanges(shellT, shellI18n.locale),
-);
+const {
+  cardKind,
+  cardSummary,
+  dependencyActions,
+  planQuickEdit,
+  quickEditCalls,
+} = $derived(createLocalizedChanges(shellT, shellI18n.locale));
 
 import { Button } from '@happyvertical/smrt-ui';
 import type { Snippet } from 'svelte';
@@ -126,7 +130,7 @@ const dependency = $derived(dependencyActions(card));
       </svg>
     </span>
     <div class="smrt-change-card__main">
-      <h3 id="{uid}-title">{card.summary || shellT(ShellM["app_shell.change_card.a_change_to_your_app"])}</h3>
+      <h3 id="{uid}-title">{cardSummary(card) || shellT(ShellM["app_shell.change_card.a_change_to_your_app"])}</h3>
       <div class="smrt-change-card__chips">
         {#each shownChoices as c (c)}<span class="smrt-change-card__chip">{c}</span>{/each}
         {#if checking}<span class="smrt-change-card__chip" role="status">{shellT(ShellM["app_shell.change_card.checking"])}</span>{/if}
@@ -136,13 +140,13 @@ const dependency = $derived(dependencyActions(card));
     </div>
     <div class="smrt-change-card__tools">
       {#if edit}
-        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.quick_edit_6bf27c"], { value1: card.summary })} aria-expanded={editing} aria-controls="{uid}-edit" disabled={busy} onclick={() => (editing ? (editing = false) : openEdit())}>{shellT(ShellM["app_shell.change_card.quick_edit"])}</Button>
+        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.quick_edit_6bf27c"], { value1: cardSummary(card) })} aria-expanded={editing} aria-controls="{uid}-edit" disabled={busy} onclick={() => (editing ? (editing = false) : openEdit())}>{shellT(ShellM["app_shell.change_card.quick_edit"])}</Button>
       {/if}
       {#if oncomment}
-        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.comment_on_810e6e"], { value1: card.summary })} disabled={busy} onclick={() => oncomment(card)}>{shellT(ShellM["app_shell.change_card.comment"])}</Button>
+        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.comment_on_810e6e"], { value1: cardSummary(card) })} disabled={busy} onclick={() => oncomment(card)}>{shellT(ShellM["app_shell.change_card.comment"])}</Button>
       {/if}
       {#if card.editable}
-        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.remove_this_change_632a47"], { value1: card.summary })} title={shellT(ShellM["app_shell.change_card.remove_this_change"])} disabled={busy} onclick={onremove}>×</Button>
+        <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.changecard.remove_this_change_632a47"], { value1: cardSummary(card) })} title={shellT(ShellM["app_shell.change_card.remove_this_change"])} disabled={busy} onclick={onremove}>×</Button>
       {/if}
     </div>
   </div>

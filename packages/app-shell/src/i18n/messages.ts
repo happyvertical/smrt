@@ -1,5 +1,73 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.report.failure.filter_comparison':
+    'A filter in that report used a comparison the app cannot do, so nothing was run.',
+  'app_shell.report.failure.filter':
+    'A filter in that report was not valid, so nothing was run.',
+  'app_shell.report.failure.having':
+    'A condition on the totals in that report was not valid, so nothing was run.',
+  'app_shell.report.failure.sort':
+    'The sorting in that report was not valid, so nothing was run.',
+  'app_shell.report.failure.dimension':
+    'A grouping in that report was not valid, so nothing was run.',
+  'app_shell.report.failure.measure':
+    'A total or count in that report was not valid, so nothing was run.',
+  'app_shell.report.failure.spec':
+    'That report was not set up correctly, so nothing was run.',
+  'app_shell.report.failure.timeout':
+    'This report took too long. Try a smaller period or fewer groups.',
+  'app_shell.report.failure.changed':
+    'This report could not run. Its fields may have changed. Ask the assistant to update it.',
+  'app_shell.report.failure.invalid_result':
+    'A report value is too large to show exactly. Check the values used by this report.',
+  'app_shell.report.failure.alias':
+    'Give each report result a different name using lowercase words separated by underscores, or omit the result names. Keep the app’s source field names unchanged.',
+  'app_shell.report.failure.forbidden':
+    'You do not have access to this report.',
+  'app_shell.import.restart_failed':
+    'The import could not restart. Your workbook is saved. Make sure AI usage tracking is on and your assistant is connected, then try again or discard this import.',
+  'app_shell.import.recovery_failed':
+    'The saved import could not be recovered. Discard this import and choose the workbook again.',
+  'app_shell.import.engine_connection_failure':
+    '{engine} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.',
+  'app_shell.changes.workbook_hold':
+    'The workbook import is still being checked. Return to Import to finish or discard it.',
+  'app_shell.changes.workbook_table_one':
+    '{label}: new table with {fields} field',
+  'app_shell.changes.workbook_table_other':
+    '{label}: new table with {fields} fields',
+  'app_shell.changes.workbook_table_one_one':
+    '{label}: new table with {fields} field and {rows} record',
+  'app_shell.changes.workbook_table_one_other':
+    '{label}: new table with {fields} field and {rows} records',
+  'app_shell.changes.workbook_table_other_one':
+    '{label}: new table with {fields} fields and {rows} record',
+  'app_shell.changes.workbook_table_other_other':
+    '{label}: new table with {fields} fields and {rows} records',
+  'app_shell.home.pending_approval_one': '{count} change waits for you',
+  'app_shell.home.pending_approval_other': '{count} changes wait for you',
+  'app_shell.home.local_setup':
+    'Open this app from your desktop app to sign in. On a first run, {setupLink} from this computer.',
+  'app_shell.native.record.invalid_id': 'Invalid record ID.',
+  'app_shell.limit.guest_rate_detail':
+    'Requests to your app are over the rate limit, so some were refused. They can try again shortly.',
+  'app_shell.limit.period_renewal_detail':
+    'This app has used {used} of the {limit} requests its plan allows in this period. The count renews on {date}.',
+  'app_shell.limit.period_rolling_detail':
+    'This app has used {used} of the {limit} requests its plan allows in any 30 days.',
+  'app_shell.access.guest_model_unknown': 'unknown model',
+  'app_shell.access.guest_model_shared_table':
+    'Shares its table with another kind of record, so it cannot be shared publicly.',
+  'app_shell.access.guest_model_profile':
+    'Built-in profile records cannot be shared publicly.',
+  'app_shell.access.guest_field_system': 'System field',
+  'app_shell.access.guest_field_calculated': 'Calculated field (read-only)',
+  'app_shell.access.guest_field_reference': 'Links to another record',
+  'app_shell.assistant_panel.turn_busy':
+    'the assistant is already working on a turn',
+  'app_shell.record_list.empty': 'No {label} yet.',
+  'app_shell.related_records.empty': 'No {label} yet.',
+  'app_shell.assistant_panel.repeated_step': '{label} (tried {count} times)',
   'app_shell.native.policy.sign_in': 'sign in first',
   'app_shell.native.policy.owner_only': 'only the owner can do this',
   'app_shell.native.policy.not_member': 'you are not a member of this app',

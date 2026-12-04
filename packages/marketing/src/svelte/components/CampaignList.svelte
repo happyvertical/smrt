@@ -6,7 +6,7 @@ const i18n = useI18n();
 const { t } = i18n;
 
 import { Badge, Button } from '@happyvertical/smrt-ui/ui';
-import { formatCents, formatDateRange } from '../format.js';
+import { formatCents, formatDateRange, formatNumber } from '../format.js';
 import type { CampaignSummaryView } from '../types.js';
 import { campaignStatusBadgeVariant } from '../types.js';
 
@@ -57,13 +57,13 @@ let { campaigns = [], selectedCampaignId, locale, onSelect }: Props = $props();
             <td>{(campaign.startAt == null && campaign.endAt == null ? t(B["marketing.schedule.no_fixed_schedule"]) : formatDateRange(campaign.startAt, campaign.endAt, locale ?? i18n.locale))}</td>
             <td class="smrt-campaign-list__number" data-smrt-part="cell">
               <span class="smrt-campaign-list__name" data-smrt-part="title">
-                {formatCents(campaign.spendCents ?? 0, campaign.currency, locale ?? i18n.locale)}
-              </span>
-              <span class="smrt-campaign-list__secondary" data-smrt-part="meta">
-                {t(B["marketing.campaign_list.of"])} {formatCents(campaign.budgetCents, campaign.currency, locale ?? i18n.locale)}
+                {t(B["marketing.campaign_list.spend_of_budget"], {
+                  spent: formatCents(campaign.spendCents ?? 0, campaign.currency, locale ?? i18n.locale),
+                  budget: formatCents(campaign.budgetCents, campaign.currency, locale ?? i18n.locale),
+                })}
               </span>
             </td>
-            <td class="smrt-campaign-list__number" data-smrt-part="cell">{campaign.channelCount ?? 0}</td>
+            <td class="smrt-campaign-list__number" data-smrt-part="cell">{formatNumber(campaign.channelCount ?? 0, locale ?? i18n.locale)}</td>
             {#if onSelect}
               <td class="smrt-campaign-list__action" data-smrt-part="actions">
                 <Button

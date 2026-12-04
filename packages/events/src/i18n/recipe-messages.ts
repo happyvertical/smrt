@@ -1,4 +1,4 @@
-import { defineMessages } from '@happyvertical/smrt-ui/i18n';
+import { defineMessages } from '@happyvertical/smrt-ui/i18n/registry';
 export const recipeMessages = defineMessages({
   'events.recipe.calendar': 'Calendar',
   'events.recipe.events_and_what_is_scheduled_when':

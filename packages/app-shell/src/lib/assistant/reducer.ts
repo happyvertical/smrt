@@ -1,3 +1,4 @@
+import type { Feedback } from '../../i18n/feedback.js';
 import {
   createLocalizedCommandSummary,
   plainStep,
@@ -9,6 +10,11 @@ import {
   humanize,
   singularLabel,
 } from '../ui/fields.ts';
+import {
+  type ReportFailureReason,
+  reportFailureKey,
+  reportFailureReason,
+} from '../ui/report-failure.ts';
 import type {
   AssistantStatus,
   ThreadMessage,
@@ -40,6 +46,8 @@ export type Item =
       summary: string;
       report?: ReturnType<typeof reportPresentation>;
       reportHref?: string;
+      reportFailure?: ReportFailureReason;
+      cliReportFailure?: true;
     }
   | {
       kind: 'approval';
@@ -60,6 +68,7 @@ export type Item =
       id: string;
       tone: 'error' | 'info';
       text: string;
+      feedback?: Feedback;
       /** A fix for the problem ("Sign in again"), when there is one. */
       action?: { label: string; href: string };
     };
@@ -94,7 +103,12 @@ export type Action =
       state: ApprovalState | null;
       message: string;
     }
-  | { type: 'note'; tone: 'error' | 'info'; text: string }
+  | {
+      type: 'note';
+      tone: 'error' | 'info';
+      text: string;
+      feedback?: Feedback;
+    }
   | {
       type: 'unavailable';
       message: string;
@@ -107,6 +121,7 @@ export interface StepRow {
   id: string;
   /** Plain words: what was done, or why it did not work. */
   label: string;
+  detail?: string;
   state: 'running' | 'ok' | 'error';
   failures: number;
   /** What the assistant said between steps (not a step): no tick, kept in order. */
@@ -250,6 +265,7 @@ export function createLocalizedReducer(
               id: next(state, 'n'),
               tone: action.tone,
               text: action.text,
+              ...(action.feedback ? { feedback: action.feedback } : {}),
             },
           ],
         };
@@ -275,7 +291,17 @@ export function createLocalizedReducer(
               id: `m${seq}`,
               name: m.tool.name,
               state: m.tool.ok ? 'ok' : 'error',
-              summary: shownSummary(m.tool.name, m.tool.summary, m.tool.ok),
+              summary:
+                m.tool.cliReportFailure === true
+                  ? m.tool.summary
+                  : shownSummary(m.tool.name, m.tool.summary, m.tool.ok),
+              ...(m.tool.name === 'app_runreport' && !m.tool.ok
+                ? {
+                    reportFailure: reportFailureReason(m.tool.reportFailure),
+                    cliReportFailure:
+                      m.tool.cliReportFailure === true ? true : undefined,
+                  }
+                : {}),
               ...(reportLink(m.tool.reportHref)
                 ? { reportHref: reportLink(m.tool.reportHref) }
                 : {}),
@@ -413,7 +439,17 @@ export function createLocalizedReducer(
             (i) => ({
               ...(i as Extract<Item, { kind: 'tool' }>),
               state: e.ok ? 'ok' : 'error',
-              summary: shownSummary(e.name, e.summary, e.ok),
+              summary:
+                e.cliReportFailure === true
+                  ? e.summary
+                  : shownSummary(e.name, e.summary, e.ok),
+              ...(e.name === 'app_runreport' && !e.ok
+                ? {
+                    reportFailure: reportFailureReason(e.reportFailure),
+                    cliReportFailure:
+                      e.cliReportFailure === true ? true : undefined,
+                  }
+                : { reportFailure: undefined, cliReportFailure: undefined }),
               ...(e.report && reportPresentation(e.name, e.report.result, e.ok)
                 ? {
                     report: {
@@ -658,15 +694,24 @@ export function createLocalizedReducer(
     const label =
       item.state === 'running'
         ? stepLabel(item.name)
-        : parsed?.kind === 'recognized'
-          ? plainStep(parsed.summary, 'past')
-          : item.summary ||
-            (item.state === 'ok'
-              ? stepLabel(item.name)
-              : shellTranslate('app_shell.reducer.this_did_not_work_001a2b'));
+        : item.reportFailure
+          ? shellTranslate(reportFailureKey(item.reportFailure))
+          : parsed?.kind === 'recognized'
+            ? plainStep(parsed.summary, 'past')
+            : item.summary ||
+              (item.state === 'ok'
+                ? stepLabel(item.name)
+                : shellTranslate('app_shell.reducer.this_did_not_work_001a2b'));
+    const cliReportFailed =
+      item.state === 'error' && item.cliReportFailure === true;
     const row: StepRow = {
       id: item.id,
-      label: literal ? label : upperFirst(label),
+      label: cliReportFailed
+        ? shellTranslate('app_shell.native.report.failed')
+        : literal
+          ? label
+          : upperFirst(label),
+      ...(cliReportFailed ? { detail: item.summary } : {}),
       state: item.state,
       failures,
     };

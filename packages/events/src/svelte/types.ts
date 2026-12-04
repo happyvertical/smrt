@@ -21,7 +21,8 @@ export interface Meeting {
   id: string;
   slug: string;
   name: string;
-  startDate: string; // ISO datetime
+  /** ISO datetime; an omitted UTC offset is interpreted as UTC for stable SSR. */
+  startDate: string;
   status?: string;
   agendaUrl?: string;
   minutesUrl?: string;

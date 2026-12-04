@@ -21,6 +21,7 @@ import {
 } from '../../engine/index.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
+import type { ReportFailureReason } from '../ui/report-failure.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
 import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
@@ -35,7 +36,7 @@ import {
   staffPrincipalFor,
 } from './owner.ts';
 import { ownerSafe } from './owner-text.ts';
-import { reportFailureForOwner } from './report-display.ts';
+import { ReportFailure } from './report-display.ts';
 import {
   type CallScope,
   LIVE_SCOPE,
@@ -63,6 +64,8 @@ export interface CatalogResponse {
   content: unknown;
   isError?: boolean;
   structuredContent?: unknown;
+  /** Stock report presentation derived from the report adapter, never result text. */
+  reportFailure?: ReportFailureReason;
   /**
    * Set by `dispatchTool` only, never derived from content: this call was
    * turned into an Approval (by `requestApproval`). The assistant holds its
@@ -443,11 +446,17 @@ async function dispatchInner(
             // Both assistant engines retain it as an error, not a report result.
             const value = {
               kind: 'report_failure',
-              summary: reportFailureForOwner(error.message),
+              summary:
+                error instanceof ReportFailure
+                  ? error.ownerSummary()
+                  : error.message,
               error: error.message,
             };
             return {
               isError: true,
+              ...(error instanceof ReportFailure && error.reason
+                ? { reportFailure: error.reason }
+                : {}),
               content: asText(value),
               structuredContent: value,
             };

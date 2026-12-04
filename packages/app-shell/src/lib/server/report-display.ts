@@ -1,35 +1,50 @@
 import type { GeneratedExpression } from '@happyvertical/smrt-core';
 import { RuntimeReportError } from '@happyvertical/smrt-reports';
+import { ReportTimeoutError } from '../../engine/errors.ts';
 import type { AppDefinition, ReportDef } from '../../engine/index.ts';
+import { englishTranslate } from '../../i18n/translate.ts';
 import { fieldLabel } from '../ui/fields.ts';
+import {
+  type ReportFailureReason,
+  reportFailureKey,
+} from '../ui/report-failure.ts';
 import { HttpError } from './http.ts';
 
-/**
- * The owner's sentence for a failure `reportFailure` described. That message
- * is written for the model (it names the spec path, which holds brackets the
- * chat chip refuses), so the owner gets a fixed plain sentence instead, with
- * no path, field list or raw reason in it.
- */
-export function reportFailureForOwner(message: string): string {
-  const path = /^The report definition is invalid at (spec[\w.[\]]*):/.exec(
-    message,
-  )?.[1];
-  if (!path) return message;
+/** Separate a known report failure's stock copy from the public diagnostic. */
+export class ReportFailure extends HttpError {
+  constructor(
+    status: number,
+    readonly reason: ReportFailureReason | undefined,
+    message = reason ? englishTranslate(reportFailureKey(reason)) : '',
+  ) {
+    super(status, message);
+  }
+
+  ownerSummary(): string {
+    if (!this.reason) return this.message;
+    return englishTranslate(reportFailureKey(this.reason));
+  }
+}
+
+function specReason(path: string): ReportFailureReason {
   const part = /^spec\.(filters|having|sort|dimensions|measures)\b/.exec(
     path,
   )?.[1];
-  if (part === 'filters' && /\.op$/.test(path))
-    return 'A filter in that report used a comparison the app cannot do, so nothing was run.';
-  const what = {
-    filters: 'A filter',
-    having: 'A condition on the totals',
-    sort: 'The sorting',
-    dimensions: 'A grouping',
-    measures: 'A total or count',
-  }[part ?? ''];
-  return what
-    ? `${what} in that report was not valid, so nothing was run.`
-    : 'That report was not set up correctly, so nothing was run.';
+  if (part === 'filters' && /\.op$/.test(path)) return 'filter_comparison';
+  switch (part) {
+    case 'filters':
+      return 'filter';
+    case 'having':
+      return 'having';
+    case 'sort':
+      return 'sort';
+    case 'dimensions':
+      return 'dimension';
+    case 'measures':
+      return 'measure';
+    default:
+      return 'spec';
+  }
 }
 
 /** Never forward a compiler/driver message: it can contain SQL or file paths. */
@@ -37,16 +52,13 @@ export function reportFailure(
   error: unknown,
   definition?: AppDefinition,
   report?: ReportDef,
-): HttpError {
+): ReportFailure {
   if (
     error instanceof RuntimeReportError &&
     error.code === 'invalid_spec' &&
     /^spec\.(dimensions|measures)\[\d+\]\.as$/.test(error.path)
   )
-    return new HttpError(
-      400,
-      'Give each report result a different name using lowercase words separated by underscores, or omit the result names. Keep the app’s source field names unchanged.',
-    );
+    return new ReportFailure(400, 'alias');
   if (error instanceof RuntimeReportError && error.code === 'invalid_spec') {
     // Parser paths and reasons are fixed grammar text, never SQL or file paths.
     // The model needs them to correct its own spec instead of guessing again.
@@ -65,8 +77,9 @@ export function reportFailure(
       : /^spec\.dimensions\[\d+\]\.bucket$/.test(path)
         ? ' A bucket is only valid on a date or datetime field.'
         : '';
-    return new HttpError(
+    return new ReportFailure(
       400,
+      specReason(path),
       `The report definition is invalid at ${path}: ${reason}.${hint} Correct that part and run the report again.`,
     );
   }
@@ -91,30 +104,18 @@ export function reportFailure(
       const hint = inputs.size
         ? ` One of the ${model.label ?? report?.spec.source} probably has a mistyped ${[...inputs].join(' or ')}.`
         : ' Check the values in this field.';
-      return new HttpError(
+      return new ReportFailure(
         400,
+        undefined,
         `The total of ${fieldLabel(measure.field, field)} is too large to show exactly.${hint}`,
       );
     }
-    return new HttpError(
-      400,
-      'A report value is too large to show exactly. Check the values used by this report.',
-    );
+    return new ReportFailure(400, 'invalid_result');
   }
-  const message = error instanceof Error ? error.message : '';
   // A staff member's report that reaches a model they may not read (#5197).
-  if (
-    (error as { code?: unknown } | null)?.code === 'forbidden' ||
-    /^permission denied/i.test(message)
-  )
-    return new HttpError(403, 'You do not have access to this report.');
-  if (/time limit/i.test(message))
-    return new HttpError(
-      409,
-      'This report took too long. Try a smaller period or fewer groups.',
-    );
-  return new HttpError(
-    400,
-    'This report could not run. Its fields may have changed. Ask the assistant to update it.',
-  );
+  if ((error as { code?: unknown } | null)?.code === 'forbidden')
+    return new ReportFailure(403, 'forbidden');
+  if (error instanceof ReportTimeoutError)
+    return new ReportFailure(409, 'timeout');
+  return new ReportFailure(400, 'changed');
 }

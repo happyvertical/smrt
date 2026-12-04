@@ -62,6 +62,6 @@ export const M = defineMessages({
   'products.live_list.filter_description':
     'Filter the products currently loaded in this browser surface',
   'products.live_list.create_description': 'Create a product from this form',
-  'products.count.products_one': 'product',
-  'products.count.products_other': 'products',
+  'products.count.products_one': '{count} product',
+  'products.count.products_other': '{count} products',
 });

@@ -228,6 +228,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'El código corto que identifica este artículo exacto, como un UPC o número de pieza.',
   'products.fields.sku.attributes.description':
     'Los valores de atributos de este artículo, como talla y color, guardados como JSON.',
-  'products.count.products_one': 'producto',
-  'products.count.products_other': 'productos',
+  'products.count.products_one': '{count} producto',
+  'products.count.products_other': '{count} productos',
 };

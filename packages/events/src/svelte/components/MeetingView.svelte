@@ -13,7 +13,7 @@ const i18n = useI18n();
 const { t } = i18n;
 
 interface Props {
-  /** Time zone used for display; defaults to UTC for stable SSR. */
+  /** Display override; defaults to the council time zone, then UTC. */
   timeZone?: string;
   /** The meeting to display. */
   meeting: Meeting;
@@ -41,9 +41,22 @@ const resolvedTimeZone = $derived(
   displayTimeZone(timeZone, meeting.council?.timezone),
 );
 
+// Offsetless host ISO datetimes represent UTC, independent of the server/browser
+// zone. Qualified instants and Date values retain their original interpretation.
+const offsetlessIsoDateTime =
+  /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const startDate = $derived(
+  new Date(
+    typeof meeting.startDate === 'string' &&
+      offsetlessIsoDateTime.test(meeting.startDate)
+      ? `${meeting.startDate}Z`
+      : meeting.startDate,
+  ),
+);
+
 // Format full date
 const formattedDate = $derived(
-  new Date(meeting.startDate).toLocaleDateString(i18n.locale, {
+  startDate.toLocaleDateString(i18n.locale, {
     timeZone: resolvedTimeZone,
     weekday: 'long',
     year: 'numeric',
@@ -54,7 +67,7 @@ const formattedDate = $derived(
 
 // Format time
 const formattedTime = $derived(
-  new Date(meeting.startDate).toLocaleTimeString(i18n.locale, {
+  startDate.toLocaleTimeString(i18n.locale, {
     timeZone: resolvedTimeZone,
     hour: 'numeric',
     minute: '2-digit',

@@ -8,8 +8,10 @@ const shellT = shellI18n.t;
 const {
   activeCards,
   applyBlock,
+  cardSummary,
   changesApi,
   groupCards,
+  heldDetail,
   isChecking,
   overwriteLines,
   plural,
@@ -232,8 +234,8 @@ async function apply() {
     <ul class="smrt-changes__removed" aria-label={shellT(ShellM["app_shell.page.removed_changes"])}>
       {#each removed as card (card.id)}
         <li>
-          <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.removed"])} {card.summary}</span>
-          <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.page.put_back_857f4d"], { value1: card.summary })} disabled={busy} onclick={() => act(() => changesApi.restoreCard(card.id, gen()), card.id, shellT(ShellM["app_shell.page.put_back_857f4d"], { value1: card.summary }))}>{shellT(ShellM["app_shell.page.put_back"])}</Button>
+          <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.removed"])} {cardSummary(card)}</span>
+          <Button variant="ghost" size="sm" aria-label={shellT(ShellM["app_shell.page.put_back_857f4d"], { value1: cardSummary(card) })} disabled={busy} onclick={() => act(() => changesApi.restoreCard(card.id, gen()), card.id, shellT(ShellM["app_shell.page.put_back_857f4d"], { value1: cardSummary(card) }))}>{shellT(ShellM["app_shell.page.put_back"])}</Button>
           {#if messages[card.id]}<span role="alert">{messages[card.id]}</span>{/if}
         </li>
       {/each}
@@ -289,7 +291,7 @@ async function apply() {
               {checking}
               {busy}
               message={messages[card.id] ?? ''}
-              onremove={() => remove(card.id, card.summary)}
+              onremove={() => remove(card.id, cardSummary(card))}
               onputback={(removedId) => act(() => changesApi.restoreCard(removedId, gen()), card.id, shellT(ShellM["app_shell.page.put_it_back"]))}
               onremovedependents={() => act(() => changesApi.removeDependents(card.id, gen()), card.id, shellT(ShellM["app_shell.page.removed_those_too"]))}
               onedit={(edits) => edit(card.id, edits)}
@@ -318,7 +320,7 @@ async function apply() {
         {#if checking}
           <p class="smrt-changes__check" role="status"><span class="smrt-changes__spin" aria-hidden="true"></span>{shellT(ShellM["app_shell.page.checking"])}</p>
         {:else if changes.held}
-          <p class="smrt-changes__check smrt-changes__check-warn" role="status">{changes.held}</p>
+          <p class="smrt-changes__check smrt-changes__check-warn" role="status">{heldDetail(changes)}</p>
         {:else if changes.blockers.length}
           <div class="smrt-changes__check smrt-changes__check-bad" role="alert">
             <strong>{shellT(ShellM["app_shell.page.cant_apply_yet"])}</strong>

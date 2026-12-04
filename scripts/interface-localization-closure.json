@@ -5920,7 +5920,7 @@
       "path": "packages/app-shell/README.md",
       "owner": "shell",
       "classification": "docs",
-      "rationale": "Documentation explaining catalog composition, explicit locale/time-zone options, and metadata-key authoring; prose is repository documentation. This exact source is byte-equivalent to reviewed terminal endpoint 91cdc0dfa1c748cb0559b5816a94915031f7fb85; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Repository documentation explains catalog composition, locale and time-zone options, metadata-key authoring, and the opt-in Native SSR browser regression. The current source adds the 17-line Native SSR section after the earlier reviewed endpoint, including its invocation and supported evidence scope.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -5940,6 +5940,19 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "0f8bfa51729d5a219bfa33ae40bc8567126e53a5439329ca06a625264261c04f"
+        },
+        {
+          "method": "Immutable documentation endpoint delta and current source binding",
+          "owner": "shell",
+          "sourceSha256": "a482f682aca2f44a06f9c4449211775ebb23f94d5ee32c8b3a7eb43c34c3ade6",
+          "previousSourceSha256": "73487018bc0434a8da97c48732d2e0bfe93fcb9b56e562daf776f6f29befc548",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/provider-resumed-integration/d1-corrections.json",
+            "receiptSha256": "e0ff569afec7b35d1e2c73ca0799f597b9b6513c1aec15eed7a2de9f246d266b",
+            "previousEndpoint": "91cdc0dfa1c748cb0559b5816a94915031f7fb85",
+            "section": "Native SSR browser regression",
+            "addedLines": 17
+          }
         }
       ],
       "sourceTags": [
@@ -6161,7 +6174,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "e7471e084996250b420de2af60a77cdd77bb393d061275896a83a05a0a8ccd85"
+      "currentSourceSha256": "a5c33d2e7ae9950880faf2b21e1c05fafb1a88784a042d911fb6d29cd1599345"
     },
     {
       "path": "packages/app-shell/src/engine/import-target.ts",
@@ -6403,7 +6416,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "e449c24c018e27ac0b1d6b34fc1dd0e93acfd1313e2723f6e1286ee1883974c5"
+      "currentSourceSha256": "1555e99babe00c36436fae196c299943b3ed85f9b13f5388ae2b217efe4f46bb"
     },
     {
       "path": "packages/app-shell/src/i18n/catalog.test.ts",
@@ -6676,7 +6689,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "d573e395a541679ce2bdb66c7d5f47368e72333ba0d05a0ac464cb2c7fb1b448"
+      "currentSourceSha256": "679b4888253686492b14fca95a98565e97d8a189fc5ab6a4a69aaaabbaded905"
     },
     {
       "path": "packages/app-shell/src/i18n/packages.generated.ts",
@@ -6777,7 +6790,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "3f3e1f95cc19802bdba6e78bb994968556cab2c2ef3622c0df519105e2dc35a0"
+      "currentSourceSha256": "b297e88dfdc26c89cd4d26edca21ed7dbf14a3d6199294b7a9a9b331dfc5d614"
     },
     {
       "path": "packages/app-shell/src/i18n/stored.ts",
@@ -7195,7 +7208,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "47ade098563e96fba645365068081bc9a9009f84f857132f633d1571926bfac1"
+      "currentSourceSha256": "a90a0adb699db6842873b85ce653170e8fba5a4902f8515b70511793429f27a6"
     },
     {
       "path": "packages/app-shell/src/lib/assistant/client.ts",
@@ -7223,7 +7236,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "f5c54668dda493eab11e992358ba2ba2a31fe6bca829a24c2a112b3d5d424876"
+      "currentSourceSha256": "7d67050898347447af932955eedc0cbbe7746b1b5f7c2dc4bfd3184d88699123"
     },
     {
       "path": "packages/app-shell/src/lib/assistant/events.ts",
@@ -7255,7 +7268,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "b9b9c44d21dcc8d8db82c47a972d33a275cf1f3ae70fc29e20a88b2a4f827e6f"
+      "currentSourceSha256": "603b72d02b09b9dd2d9595f0e6a94ae39781e96f24e54bc8d2a82b6bcb229c13"
     },
     {
       "path": "packages/app-shell/src/lib/assistant/reducer.ts",
@@ -7295,7 +7308,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "52996256fc697efebc2dc4b37986d28ed436f260d0806c01fbcef41d13c34297"
+      "currentSourceSha256": "578d0691f1bf51ba59a5b3c0519ccffcac9ec6ca208138c5796a44d3c7e15be6"
     },
     {
       "path": "packages/app-shell/src/lib/assistant/stream.ts",
@@ -7579,7 +7592,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "ea9c95b316faaedd5c87b59e61187d6d4ef238dd0ec436919fb47212949386bd"
+      "currentSourceSha256": "44838fa507f5b4d14dc6165bd9b4d266754f8e87c580c8cce8ddec587c89a80b"
     },
     {
       "path": "packages/app-shell/src/lib/components/ChangeCardExtras.svelte",
@@ -8077,7 +8090,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "2770d4afdbadab6145dfdfa73260c4d2f4b27ecc95ed0f0d7ed1409a885186ee"
+      "currentSourceSha256": "bbcaec8e8bb62cd297bae1f21a79e23e178a8bbe7ceeca4cc85c5b0d3f9d95d2"
     },
     {
       "path": "packages/app-shell/src/lib/components/MethodRunner.svelte",
@@ -8509,7 +8522,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f79b1ba63d166923746c72dce43934c9ffaddbe1191b67bc724e087461a9dbd4"
+      "currentSourceSha256": "eed08d21a7d4ff96fe9c7bc112ba4d99b4ec302e0de9aae96ca39433e0e03947"
     },
     {
       "path": "packages/app-shell/src/lib/components/RelatedRecords.svelte",
@@ -8643,7 +8656,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "a79b234f8438e0c515dda4f04e0aeb8d7594fcc7bf0212cb4a85db5cfdb5eb31"
+      "currentSourceSha256": "a0a48424224ade428571f2f43d5123af7759ff51ab5b6b3ca11985eacba5465e"
     },
     {
       "path": "packages/app-shell/src/lib/import-limits.ts",
@@ -9380,7 +9393,7 @@
         "ts-helper",
         "visible-model-fields"
       ],
-      "currentSourceSha256": "5948bba08015fabd5837e6f421a4144da8fd51e020a5da2c2616e30b515efa51"
+      "currentSourceSha256": "ae9b40bb435b4306971bb599d6f22c684408567c976e81e09647c2cca93a9353"
     },
     {
       "path": "packages/app-shell/src/lib/objects/ModelAccessGrant.ts",
@@ -9580,7 +9593,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "b2a80782bc696444c6ac0b751a6dfd36b332ceebd58cf7bbd19a661f97332378"
+      "currentSourceSha256": "9c2ffc885be97812f2623236efa1a87130c4f432e77d65bd0fe146d90f7e0013"
     },
     {
       "path": "packages/app-shell/src/lib/server/accounts.ts",
@@ -10117,7 +10130,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "4c8beb3c796f031be52ef408465268f328d85d2453244e1428dd6f9af4cb49cb"
+      "currentSourceSha256": "754dbf4a3fae3d91ab34938de6867c920decbb2ea618b7cde144931c380e4523"
     },
     {
       "path": "packages/app-shell/src/lib/server/assistant/config.ts",
@@ -10344,7 +10357,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "d33a579eed0f889d3f9192da833cd9fc8259a076722cd3cb9b8cbe1fbcee5626"
+      "currentSourceSha256": "99f27bfff4fc20e864c442e50a20c66784a877c86f22ba0671f7e45162fb45eb"
     },
     {
       "path": "packages/app-shell/src/lib/server/assistant/scope.ts",
@@ -10462,7 +10475,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "92f993cee9107b5518e4a99237f0d22d3b8e1f4393225158a45fafabea137a1a"
+      "currentSourceSha256": "be4d0810603a77ea866d0d7a72c0f5a09bb7346e05fb3484c7c77d95610110d8"
     },
     {
       "path": "packages/app-shell/src/lib/server/assistant/turn.ts",
@@ -10492,7 +10505,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "821f9ca00526e176fcc073f9a6e5ac95e7a83bdc9456c222a87b884885bf612b"
+      "currentSourceSha256": "b146ec4e93da76808d19364ba57d5899ac010a740a5e7ccab96a3fd0aae0d610"
     },
     {
       "path": "packages/app-shell/src/lib/server/builder.ts",
@@ -10564,7 +10577,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "e9b780bc93def48b211a01d787332b6e2d5985bf0e4aa2250e64cff881bda906"
+      "currentSourceSha256": "73b8dbc5ddeef6888853ba1d976568bf7c121b6e774c420ffbfdbb4b78c84249"
     },
     {
       "path": "packages/app-shell/src/lib/server/change-feed.ts",
@@ -10654,7 +10667,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2199f7be579271600f07bb78f6cc5aab262112c16ee2f0c702788ff67dfbffe1"
+      "currentSourceSha256": "3551d59734e4c771385a8d3d4ed96dabd0bfa075a28ea4e060a71cf4a0fde55b"
     },
     {
       "path": "packages/app-shell/src/lib/server/chatgpt.ts",
@@ -10827,7 +10840,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "83b4b2bc28e248ad3fb4010fe342386903db056a23b1e4bb3109ef39b32989e5"
+      "currentSourceSha256": "dce9e0aa07bf5bc10b054d96b26fe5d72c18fb3c51fe90fef762471b7d752bd9"
     },
     {
       "path": "packages/app-shell/src/lib/server/embed-slot.ts",
@@ -10994,7 +11007,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "089b5d43947684d469e8d908c72203060f935ddcce9bd8f1fd0fbaf1b4696194"
+      "currentSourceSha256": "ded470b3f913ce746e827445ca699ebbf4a4f0345d246d53eff0c20526bfacbb"
     },
     {
       "path": "packages/app-shell/src/lib/server/host-lifecycle.ts",
@@ -11058,7 +11071,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c6be1c98d59f25871ace00fd4244fc312b08ef4f66d76d666eeb4dd04a07d8b4"
+      "currentSourceSha256": "909616679be2ec1f16317c6fa80ffc4a89a13b4d92bbeed914056f46a2af68d5"
     },
     {
       "path": "packages/app-shell/src/lib/server/hosted-inference.ts",
@@ -11175,7 +11188,7 @@
         "ts-helper",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "045862ffa0bd45d25e740269b3180ca9d711e286e56a9fd2e9c8af151f184d22"
+      "currentSourceSha256": "01b7719f27b0f255c62304d462dcb1f37b9ae8bc722e2702b4742fb3fa7bf36e"
     },
     {
       "path": "packages/app-shell/src/lib/server/import-assistant.ts",
@@ -11287,7 +11300,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "4eaa43821b7f7d22a6e12b19676ca0af6d25ba16b32397d82e1c2acff6df7f80"
+      "currentSourceSha256": "fda2cab73120660651551725cf6e780d5a3a3fd6545209c23b584c0c76aa722e"
     },
     {
       "path": "packages/app-shell/src/lib/server/inference-hosted-view.ts",
@@ -11403,7 +11416,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "65e2828b785d1025074abc17aca5b6871930d25b086dbfe760f4652a4046282e"
+      "currentSourceSha256": "ff46bd2204e427ad9d2e124a9da065324601e926479e154da78edcefb79ca72d"
     },
     {
       "path": "packages/app-shell/src/lib/server/mcp-server.ts",
@@ -11429,7 +11442,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "e3460d15f1aa07ef946ebdad587cdc5961a030e31e4159a24705c9648ef6129e"
+      "currentSourceSha256": "b45a94bca8fac3ef4139448bb5959b1e9412c24f4f88a2af63272afdd8caa3f6"
     },
     {
       "path": "packages/app-shell/src/lib/server/method-code.ts",
@@ -11880,7 +11893,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "a421fb8d0b3f1e02d92d4b758f819cf8bfdbaf3fe2e0ba72a5761f513863db76"
+      "currentSourceSha256": "fe5ab983155efcd818f516abefcb3d88f8605d6b695dce0ab53472606972a5c0"
     },
     {
       "path": "packages/app-shell/src/lib/server/request-cap.ts",
@@ -11912,7 +11925,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "8668d39666507ceee46667eacadc90cc86a077fe1e16437004de0844af48f212"
+      "currentSourceSha256": "4fb9510c2f6d781bbbd141a6ffc2afca98474193cf77e0bd208abd3931fb7913"
     },
     {
       "path": "packages/app-shell/src/lib/server/request-metering.ts",
@@ -12583,7 +12596,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "634575489403d87a2dc2a80cc8a747b33764392b1d8502426f960856a9293cd8"
+      "currentSourceSha256": "cea35a9062a0dbe7b6b2439b17cb5c4a668822be31d7d22f43fa7fd347e8f342"
     },
     {
       "path": "packages/app-shell/src/lib/ui/columns.ts",
@@ -12821,7 +12834,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "cfcbae6753054c71a66544938d0f970f8be88c999ee9c6f7a7e1b5dd55cf43e8"
+      "currentSourceSha256": "670af44b14074f8c9fc1f9bbc3aca7592f8e029240c8d32ef4b7ef27d7f79fff"
     },
     {
       "path": "packages/app-shell/src/lib/ui/layout.ts",
@@ -13099,6 +13112,30 @@
       "currentSourceSha256": "0391d799e30f90d13b5c7caaa68f1d0b128ef23778f3a41a3e73a08e34fdc0dc"
     },
     {
+      "path": "packages/app-shell/src/lib/ui/report-failure.ts",
+      "owner": "shell",
+      "classification": "protocol",
+      "rationale": "The saved-report transport declares a closed set of failure reasons and a private presentation header. The report view projects an accepted reason to an owned catalog key. Messages supplied through other paths keep their own provenance.",
+      "evidence": [
+        {
+          "method": "Owning report error provenance and mounted localization regression",
+          "owner": "shell",
+          "sourceSha256": "afc0371d565f62fcbc2646075f46c0ccc514de5f7b30d3035cb773e051703734",
+          "checks": [
+            "packages/app-shell/src/lib/server/r14-native.test.ts",
+            "packages/app-shell/src/i18n/r14-presentation.dom.test.ts"
+          ],
+          "details": {
+            "acceptedFinding": "R14 saved reports inline failure projection"
+          }
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "afc0371d565f62fcbc2646075f46c0ccc514de5f7b30d3035cb773e051703734"
+    },
+    {
       "path": "packages/app-shell/src/lib/ui/reports.ts",
       "owner": "shell",
       "classification": "translated",
@@ -13241,7 +13278,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "6d025732ba9e2fa0e2701e56b85a6d0f38e0f60e78d5c5fda568758be904e345"
+      "currentSourceSha256": "23c5b6e3d3cf759604a4223f0a63093d81e6d6130b1124aa509ad598624dcf3e"
     },
     {
       "path": "packages/app-shell/src/params.ts",
@@ -13623,7 +13660,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "d357de4f6a9aa79212875e17883911a1aa9342a8899a7f1c281f40f9acc4ce3f"
+      "currentSourceSha256": "9c88b6cb5f6172d5f484e77a0d88c62ee2dbe9ddcf389e5a6788755f5069acec"
     },
     {
       "path": "packages/app-shell/src/routes/api/_changes/+server.ts",
@@ -16723,7 +16760,7 @@
         "ts-helper",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "e40c939d8d3f9650b12cbd003cefbd3b99330d70b3f20f84f91e28678145928a"
+      "currentSourceSha256": "0d031396b1b1acd48645a9ad73dc11ae1b490e03fbe3bf268330e70ecb08692b"
     },
     {
       "path": "packages/app-shell/src/routes/api/shell/reports/[name]/csv/+server.ts",
@@ -17552,7 +17589,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "20b46800ffe8234e5d261f8e63a186490125c9fe571751ba1f4dfab3ae113200"
+      "currentSourceSha256": "5ae82e2e86a144cb3b9047b73bbc41ce0f6d161f5493fce7686af9e9d85a6edd"
     },
     {
       "path": "packages/app-shell/src/routes/history/+page.server.ts",
@@ -18151,7 +18188,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c7f74b10fd15855daa323c48ea8547870e7f198e23b80b146ef783d8d1408ad0"
+      "currentSourceSha256": "409c57cfad5839cb9c86275b43fa0f1c741d84138fc7d2d1626aaaa76c8dfb0c"
     },
     {
       "path": "packages/app-shell/src/routes/m/[model]/+page.server.ts",
@@ -18378,7 +18415,7 @@
         "ts-helper",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "44ec5ede2ddef53152d357935227a268728d84223587c619442f9e422a83284f"
+      "currentSourceSha256": "6cbf7faa0c60e209c298e9c9ee062143b62ab4529cef45836065f70d4a170e00"
     },
     {
       "path": "packages/app-shell/src/routes/m/[model]/[id]/+page.svelte",
@@ -18863,7 +18900,7 @@
         "ts-helper",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "4f1588c4e82fe3e7a32ee218fb9cc67c9b373b4605da64b564174494babf0bce"
+      "currentSourceSha256": "30d9175e17b6a73af20d940130ffe9a8c6970aef6cad478506a908cfe3178b62"
     },
     {
       "path": "packages/app-shell/src/routes/reports/[name]/+page.svelte",
@@ -18922,7 +18959,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "9ce10bfc86d37cf8132a66d937231ca52ecadd349e3fd3ebfc69788a61c28304"
+      "currentSourceSha256": "18880ba20703ee2b8fcd2f88e80665ef93a631eed1b9e6e07af05c96035e8dd5"
     },
     {
       "path": "packages/app-shell/src/routes/settings/+page.svelte",
@@ -19091,7 +19128,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "331966d4052644f90b9603aa54774100ade6e69f25d843ecd394cc2bf3ac22a9"
+      "currentSourceSha256": "1f2466b325c146100499bcc20cb6eb31f1f212f2f8c611e26e1d0c7782a8e0a8"
     },
     {
       "path": "packages/app-shell/src/routes/settings/assistant/+page.server.ts",
@@ -42727,7 +42764,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "e301ea382a4b36388f9e3201e61ea71b1041b14782761b437d94ae5c8daeaa47"
+      "currentSourceSha256": "db8a5624207291d0872f8e009e3094c34e8fde9a77bb5d09974d2100420ee891"
     },
     {
       "path": "packages/education/src/i18n/catalogs.ts",
@@ -42747,7 +42784,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "2c647875e432b0b5a65ca1ebf66eac3be199a454f9ac606a90e8b9645d6a0cb2"
+      "currentSourceSha256": "0080d753cefedb3e91b54de7ebce86e77528048a4a0fddc38911931113d81ec8"
     },
     {
       "path": "packages/education/src/i18n/enum-catalog.es.ts",
@@ -44064,7 +44101,7 @@
         "current-added-interface-or-metadata",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "bbddeb157c505e3dacebae024c42befe79a5c5ce88e49d644f9c267915d2f98c"
+      "currentSourceSha256": "7d6468960f912101da235b33bebee2f34b49d2b89e0c4ece13c987f34817320f"
     },
     {
       "path": "packages/events/src/i18n/catalogs.ts",
@@ -44259,7 +44296,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "3502687e4f8a6c6c538ba3cc2ddcefe332ba0619ae1fbfebf89e47626cbd1648"
+      "currentSourceSha256": "62ad9602a55ec8279092c011d5bc278a57fee1bc1b1a5c9abf0b92fd86bb252d"
     },
     {
       "path": "packages/events/src/i18n/model-catalog.es.ts",
@@ -44462,7 +44499,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "240139cca952aaef4842c7822f4780646aff6ffdde9c40fe2e0b8c9e01ec45ef"
+      "currentSourceSha256": "2ba9ad59491c072a91a512e96fd1b51eb7a6cc13f6af39a506dba008aa44550f"
     },
     {
       "path": "packages/events/src/i18n/screen-field-catalog.es.ts",
@@ -44935,7 +44972,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8c1edd8d75d7a8f9b65fd15b9ecd2528ba61f22a1c615a7626b49be5d2bcee0c"
+      "currentSourceSha256": "186bcd30d6912f68e7c74f5a45c25888e3571442dea096fc90850574dbfaeb0f"
     },
     {
       "path": "packages/events/src/svelte/i18n.ts",
@@ -45114,7 +45151,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "784fc85686cb4e8e893c4ffe4b89b1a07161f13e15bf3a4e287eb15fa0bdcf8d"
+      "currentSourceSha256": "4024ef4d272779b27a568e8e05495c4d4fe420a66ca11d26585341f21df37ef5"
     },
     {
       "path": "packages/events/src/svelte/types.ts",
@@ -45156,7 +45193,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "2d97c09ed313eab91b5daa9dd11846abab7e0d7e1988f291858d0dd2c0bf277e"
+      "currentSourceSha256": "6bb9f8f8371d9b815b9124b5af0e0ab5dbc9772a2368b8b7bbd1d01e9f7d9a2b"
     },
     {
       "path": "packages/events/src/ui.ts",
@@ -56611,7 +56648,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "33f4c93d33c4d30db06e2c681d6f08daec8bc74d0acd9fcffebe86cffbf751a2"
+      "currentSourceSha256": "3c3ef08c197e9fbc5e8a4fcb486a682230456581d4bfa9a79cc80ae8aee2358c"
     },
     {
       "path": "packages/inventory/src/svelte/StockLevels.svelte",
@@ -56652,7 +56689,31 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "7a4ddfd54a54c62478e51cd3bef1a6aa748739dea701ee5da7c6930839a59711"
+      "currentSourceSha256": "7347bbc12645049d0783054f36b64d6b6a268b325f4b6171bf12160efcbaffb1"
+    },
+    {
+      "path": "packages/inventory/src/svelte/format.ts",
+      "owner": "business",
+      "classification": "no-copy",
+      "rationale": "The helper creates an Intl number formatter for caller-owned quantities and uses a deterministic English fallback for invalid locale tags. It emits no fixed interface prose.",
+      "evidence": [
+        {
+          "method": "Owning source freeze and mounted locale and fallback regression",
+          "owner": "business",
+          "sourceSha256": "a2fa9102f13faa9709f388542f74959c6fb4156d244e66124d6feb1358087cb8",
+          "checks": [
+            "packages/inventory/src/i18n/__tests__/round12.spec.ts"
+          ],
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round12-inventory-products/source-freeze.json",
+            "logSha256": "dd07c248680c67cc83e1ce25ccd3d299ce53a287114e705ac857b6118749a571"
+          }
+        }
+      ],
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "currentSourceSha256": "a2fa9102f13faa9709f388542f74959c6fb4156d244e66124d6feb1358087cb8"
     },
     {
       "path": "packages/inventory/src/svelte/index.ts",
@@ -60169,7 +60230,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "706d030d2faeb105c70cea271fd6e8efbb7ccee85dbb03eb87fde01acfbec107"
+      "currentSourceSha256": "d587e99aa9ee8e1ca6e1c7cdb55dd8b9d6206993c9948498aee4894c90b883cd"
     },
     {
       "path": "packages/marketing/package.json",
@@ -60327,7 +60388,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "818504ab4c6d79ce3f22c5d06c7dfbfcf1823123a3538b7222449a467680b408"
+      "currentSourceSha256": "dba68143ddfa57609288f3db554c2ec0044cdd52ebb8b53e0454ba97b4c7c84c"
     },
     {
       "path": "packages/marketing/src/i18n/catalog.test.ts",
@@ -60401,7 +60462,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "b916a24196b4329ab054323adfca95467f7a5136b2d4182cb91b3612b5bf7160"
+      "currentSourceSha256": "1bb61db7eff2fe9aadee72435f0e355a900fca28bb39d7f06b1bf26d2e2e7919"
     },
     {
       "path": "packages/marketing/src/i18n/catalogs.ts",
@@ -60454,7 +60515,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "f3947c712e748218f3456f3eff74c08681ee704a0246f85fcd10c6a60971419f"
+      "currentSourceSha256": "15db6fccf13e3258d8cba1d7eef056dd15c2f623e15a0f0dba12790d434db792"
     },
     {
       "path": "packages/marketing/src/i18n/field-catalog.es.ts",
@@ -60779,7 +60840,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "e18654638754d1a7350fbaab3d595a3207c0e31ab529204978ad3dab511d5ed2"
+      "currentSourceSha256": "aacafc53a84a63827e65de06a9b91c5f87a20fee280af464b6f4c1e7a50a80a1"
     },
     {
       "path": "packages/marketing/src/models/Campaign.ts",
@@ -60947,7 +61008,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "714ae237473f98055d9a12d5ce791b1a8dffa9dea8545a4a34a6a4ee5d61cff8"
+      "currentSourceSha256": "1d5ff7c26be8ef508ce27f450e2ba8436e21999fbfa2b82f83127bab63ad6e0a"
     },
     {
       "path": "packages/marketing/src/svelte/components/CampaignDetail.svelte",
@@ -61029,7 +61090,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b0a815cfc3c95a3a545acccf6530356c2112c27d9cec44a6d431017a93943a9f"
+      "currentSourceSha256": "eb737a870de62b60a667e89c51dc2b8eba2e389852916b5ad5a073c81220929f"
     },
     {
       "path": "packages/marketing/src/svelte/components/ChannelMix.svelte",
@@ -61062,7 +61123,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c971c31f46a08afd1b192c430f982c81a437897e5a20cf8e1ebb0e4d17c360c6"
+      "currentSourceSha256": "62f7688d7848b3bf6c2febd964bf21c5bc32583ecc7a377c0f97198ec0bd0419"
     },
     {
       "path": "packages/marketing/src/svelte/components/MarketingDashboard.svelte",
@@ -61095,7 +61156,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "299d3383e37f0007cd3cc03816f137b01e7ff65aad55fbc516b953df877cc264"
+      "currentSourceSha256": "c6715da13069a13a305c96f675ce478440bbaf69212e89f92ac660a81a46da88"
     },
     {
       "path": "packages/marketing/src/svelte/format.ts",
@@ -61124,7 +61185,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "7a18b7b4f004cf9ced2b8713b62e8e7fbc10b68d41909936722681b25a346eea"
+      "currentSourceSha256": "a32818a0d4cf2e71cf32d172cc82c2656f3f25f9c6f22fed75cb6a24e9379b22"
     },
     {
       "path": "packages/marketing/src/svelte/index.ts",
@@ -61178,7 +61239,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "49ca4c34fb0a55a436933dea838e8898e63ef67ed6be1f44b9df3f677c85be44"
+      "currentSourceSha256": "106172a42ad7f72cc45fb5a1e4f9e50bb8b99f46d8c38331d06b74df9b5656bd"
     },
     {
       "path": "packages/marketing/vite.config.ts",
@@ -68584,7 +68645,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "869c60d9457715f63f3d12c599d8d73ae11214732121e41392aa464c5702e54e"
+      "currentSourceSha256": "bc3b623610cc1e06d25a5f8dcd259a2f44308a28569fa2325acb812d9ef0893e"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -68694,7 +68755,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "58efd19ce6cbc4badec891ae8236891342e38804913e19e3323fe1d82a227c57"
+      "currentSourceSha256": "23435dc6a0bbf0f478efc2b177fbe8c9fcf6ae50f1e1163c30f739a42f9ac9cb"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -69309,7 +69370,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "beb4c9dc0e153e2b56c261ecd7968041b94d67d817aaf8795fdf8776d495b705"
+      "currentSourceSha256": "875780d6beb05ea64c7e113f5d13011fb8c2ec6fdb47bc695df496d8b11884f3"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/messages.generated.ts",
@@ -69448,7 +69509,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "3106030983a47d4b754832ac83f70ab13a532c83d3e27d450faa18644f1fb109"
+      "currentSourceSha256": "6e975ef5d3e209bca594c4cd9c9d4eaf22d1266c0b3b9f4ecdff948b1902189a"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/profiles.generated.ts",
@@ -75581,7 +75642,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "17b8466b08825277f737fb7a7ea6e47a5f6b71553b840e69df79206701bd20fa"
+      "currentSourceSha256": "b7f435ceb8360b03554dc4af70f292464fa25a8a3a98b9231ebe3a814a413046"
     },
     {
       "path": "packages/products/src/i18n/catalog.test.ts",
@@ -76120,7 +76181,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "6f77ac15bf652083570ee18f4a4035fab7fb118e08b8d7015e9f3569041790ed"
+      "currentSourceSha256": "d4f9d0d8928c7891aed781211f41539620e11d922acb569d251ec34c72bfeabd"
     },
     {
       "path": "packages/products/src/lib/component-messages.ts",
@@ -76153,7 +76214,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "c34aa4564e10d37be86001915e6767819ae9399edd893dd04ba989a7d81e9b6f"
+      "currentSourceSha256": "c80ea0a8509d2f50de8b37c136fc397fb2606c96b3911d60c2854c3ffdf151b9"
     },
     {
       "path": "packages/products/src/lib/components/LiveProductList.svelte",
@@ -76417,7 +76478,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "360739e5fb01ed6a7ad48dbf8dcd1a2d997baac9eed58e94e3fb6fbd42523ce7"
+      "currentSourceSha256": "43bfb38887d782a762afb7f6dcf2d528c376fd141434bf350cff000d07b6ed9e"
     },
     {
       "path": "packages/products/src/lib/models/Category.ts",

@@ -1,5 +1,5 @@
 /** Pure inventory: safe for lazy discovery and request-local SSR snapshots. */
-import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
+import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import { spanishMessages } from './catalog.es.js';
 import { enumSpanishMessages } from './enum-catalog.es.js';
 import { enumEnglishMessages } from './enum-messages.js';

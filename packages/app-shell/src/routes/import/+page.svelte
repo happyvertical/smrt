@@ -8,7 +8,7 @@ const shellT = shellI18n.t;
 const { applyBlock, changesApi, plural } = $derived(
   createLocalizedChanges(shellT, shellI18n.locale),
 );
-const { importStages } = $derived(
+const { importStages, importNote } = $derived(
   createLocalizedImport(shellT, shellI18n.locale),
 );
 
@@ -25,6 +25,7 @@ import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
 let current = $state<ImportState | null>(untrack(() => data.current));
+const currentNote = $derived(current ? importNote(current) : undefined);
 let error = $state('');
 let busy = $state(false);
 let reading = $state(false);
@@ -219,9 +220,9 @@ async function action(name: string) {
     {/if}
     {#if current}
       <p role="status">{importStages[current.status] ?? shellT(ShellM["app_shell.page.the_import_could_not_finish"])}</p>
-      {#if current.note}<p>{current.note}</p>{/if}
+      {#if currentNote !== undefined}<p role="status">{currentNote}</p>{/if}
       {#if current.status === 'failed' && (current.reason === 'engine' || current.reason === 'plan')}
-        {#if !current.note}<p>{current.reason === 'plan' ? shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"]) : shellT(ShellM["app_shell.page.could_not_plan_this_import_your_workbook_is_saved_64e250"], { value1: current.engine ?? shellT(ShellM["app_shell.page.your_ai_engine"]) })}</p>{/if}
+        {#if currentNote === undefined}<p>{current.reason === 'plan' ? shellT(ShellM["app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_"]) : shellT(ShellM["app_shell.page.could_not_plan_this_import_your_workbook_is_saved_64e250"], { value1: current.engine ?? shellT(ShellM["app_shell.page.your_ai_engine"]) })}</p>{/if}
         {#if current.reason === 'engine'}<a href="/settings/assistant">{shellT(ShellM["app_shell.page.assistant_settings_label"])}</a>{/if}
         <button class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => action('retry')}>{shellT(ShellM["app_shell.page.try_again"])}</button>
         <button class="smrt-app-shell__btn" disabled={busy} onclick={() => action('discard')}>{shellT(ShellM["app_shell.page.discard_import"])}</button>

@@ -1,3 +1,4 @@
+import { assembleApplicationCatalog } from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import { enumSpanishMessages } from './enum-catalog.es.js';
 import { enumEnglishMessages } from './enum-messages.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
@@ -249,7 +250,7 @@ const enumBaseMessageCatalog = {
 };
 
 /** Pure qualified presentation defaults join the owning inventory once. */
-export const messageCatalog = {
+const completeMessageCatalog = {
   packageName: enumBaseMessageCatalog.packageName,
   messages: [
     ...enumBaseMessageCatalog.messages,
@@ -265,3 +266,8 @@ export const messageCatalog = {
     })),
   ],
 };
+
+export const messageCatalog = assembleApplicationCatalog(
+  [completeMessageCatalog],
+  completeMessageCatalog.packageName,
+);
