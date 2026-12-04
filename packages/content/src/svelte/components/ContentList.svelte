@@ -1520,13 +1520,21 @@ function predicateValue(columnId: string, value: unknown): string {
     : caption;
 }
 
+function filterPredicateList(columnId: string, values: readonly unknown[]): string {
+  const captions = values.map((value) => predicateValue(columnId, value));
+  try {
+    return new Intl.ListFormat(localeStore.locale).format(captions);
+  } catch {
+    return captions.join(', ');
+  }
+}
+
 function filterPredicateCaption(columnId: string): string {
-  const listFormat = new Intl.ListFormat(localeStore.locale);
   return tableState.filters
     .filter((filter) => filter.columnId === columnId)
     .map((filter) => {
       const value = Array.isArray(filter.value)
-        ? listFormat.format(filter.value.map((item) => predicateValue(columnId, item)))
+        ? filterPredicateList(columnId, filter.value)
         : filter.value === undefined
           ? ''
           : predicateValue(columnId, filter.value);

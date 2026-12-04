@@ -26,6 +26,7 @@ import {
   humanizeFieldName,
   screenActionName,
   screenPolicyErrorText,
+  screenSourceError,
   screenTitles,
 } from './fields.js';
 import { screenPresentationValue } from './record-presentation.js';
@@ -83,7 +84,7 @@ const locale = $derived(localeProp ?? screenI18n.locale);
 const titles = $derived(
   screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
 );
-const sourceError = $derived(screenPolicyErrorText(definition, policy, t));
+const sourceError = $derived(screenSourceError(definition, policy));
 
 const allFields = $derived(
   sourceError
@@ -275,7 +276,7 @@ async function confirmDelete(): Promise<void> {
   data-smrt-component="DetailScreen"
 >
   {#if sourceError}
-    <Alert variant="error">{sourceError}</Alert>
+    <Alert variant="error">{screenPolicyErrorText(definition, policy, t)}</Alert>
   {:else}
     {#if deleteError}
       <Alert variant="error" dismissible ondismiss={() => (deleteError = false)}>

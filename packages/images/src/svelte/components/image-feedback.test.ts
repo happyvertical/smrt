@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { errorFeedback } from '../feedback.js';
 import type { ImageLike } from '../image-clients.js';
 import { mountLocalized } from './__tests__/localized-mount.js';
 import AssetsGallery from './AssetsGallery.svelte';
@@ -58,16 +59,40 @@ describe.each([
   'editor',
   'uploader',
 ] as const)('%s diagnostics', (surface) => {
+  const [fallbackKey, fallbackEn, fallbackEs] = {
+    gallery: [
+      'images.ui.failed_to_load_images',
+      'Failed to load images',
+      'No se pudieron cargar las imágenes',
+    ],
+    editor: [
+      'images.ui.failed_to_convert_image',
+      'Failed to convert image',
+      'No se pudo convertir la imagen',
+    ],
+    uploader: [
+      'images.ui.failed_to_generate_variation',
+      'Failed to generate variation',
+      'No se pudo generar la variación',
+    ],
+  }[surface];
+
   it.each([
-    ['client key-like', 'images.ui.cancel', false, false],
-    ['client matching English', 'Failed to load images', false, false],
-    ['HTTP key-like', 'images.ui.cancel', true, false],
-    ['HTTP marked up', '<html>Unexpected server output</html>', true, true],
-  ] as const)('renders %s with its original ownership', async (_case, diagnostic, http, serverFallback) => {
+    ['client key-like', 'images.ui.cancel', false, 'raw'],
+    ['client matching English', fallbackEn, false, 'raw'],
+    ['client explicit empty message', '', false, 'raw'],
+    ['HTTP key-like', 'images.ui.cancel', true, 'raw'],
+    ['HTTP matching English', fallbackEn, true, 'raw'],
+    ['HTTP whitespace', ' \t ', true, 'raw'],
+    ['HTTP marked up', '<html>Unexpected server output</html>', true, 'server'],
+    ['HTTP bodyless', '', true, 'operation'],
+  ] as const)('renders %s with its original ownership', async (_case, diagnostic, http, presentation) => {
     const clientCall = vi.fn().mockRejectedValue(new Error(diagnostic));
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(diagnostic, { status: 500 }));
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(presentation === 'operation' ? null : diagnostic, {
+        status: 500,
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const onSelect = vi.fn();
     const onSave = vi.fn();
@@ -128,15 +153,21 @@ describe.each([
       button('Generate Variation').click();
     }
 
-    const english = serverFallback
-      ? 'The image service could not complete the request. Please try again.'
-      : diagnostic;
-    const spanish = serverFallback
-      ? 'El servicio de imágenes no pudo completar la solicitud. Inténtalo de nuevo.'
-      : diagnostic;
+    const [english, spanish] = {
+      raw: [diagnostic, diagnostic],
+      server: [
+        'The image service could not complete the request. Please try again.',
+        'El servicio de imágenes no pudo completar la solicitud. Inténtalo de nuevo.',
+      ],
+      operation: [fallbackEn, fallbackEs],
+    }[presentation];
     await vi.waitFor(() => expect(errorText()).toBe(english));
     changeLocale('es');
     expect(errorText()).toBe(spanish);
+    if (presentation === 'operation') {
+      changeLocale('es', { [fallbackKey]: 'Host message {literal}' });
+      expect(errorText()).toBe('Host message {literal}');
+    }
     changeLocale('en');
     expect(errorText()).toBe(english);
     const operation = http ? fetchMock : clientCall;
@@ -167,6 +198,13 @@ describe.each([
     expect(onSelect).not.toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
   });
+});
+
+it('keeps an explicit empty string or authored message as raw feedback', () => {
+  const fallback = 'images.ui.failed_to_load_images';
+  for (const text of ['', 'images.ui.cancel', 'Failed to load images']) {
+    expect(errorFeedback(text, fallback)).toEqual({ kind: 'raw', text });
+  }
 });
 
 it('reports the submitted format with its current label while preserving a pending draft change', async () => {

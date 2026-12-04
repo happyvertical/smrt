@@ -55,6 +55,8 @@ import {
   presentFieldLabel,
   presentViewField,
 } from '../i18n/fields.js';
+import { M } from '../i18n/strings.js';
+import { english } from '../i18n/translate.js';
 import { filteredListPath, modelPath, recordPath } from '../planner/routes.ts';
 import { recipes } from '../recipes/index.ts';
 import { isPlumbing } from '../recipes/plumbing.ts';
@@ -597,20 +599,20 @@ async function loadChart(
     });
   }
 
-  // Group: each bucket keeps the count and the sum, so `avg` is sum / count.
-  const groups = new Map<
-    string,
-    { key: number | string; sum: number; n: number }
-  >();
-  const add = (label: string, key: number | string, row: ModelRecord) => {
-    const group = groups.get(label) ?? { key, sum: 0, n: 0 };
+  // A missing field and a category whose own label is the same are distinct.
+  const missing = Symbol('missing chart category');
+  type GroupId = string | typeof missing;
+  // Each bucket keeps the count and the sum, so `avg` is sum / count.
+  const groups = new Map<GroupId, { time: number; sum: number; n: number }>();
+  const add = (id: GroupId, row: ModelRecord, time = 0) => {
+    const group = groups.get(id) ?? { time, sum: 0, n: 0 };
     if (valueField) {
       const value = row[valueField.name];
       if (!numeric(value)) return;
       group.sum += value;
     }
     group.n += 1;
-    groups.set(label, group);
+    groups.set(id, group);
   };
   const bucket = bucketOf(period);
   if (byDate) {
@@ -627,22 +629,22 @@ async function loadChart(
       at <= EPOCH;
       at = nextBucket(at, bucket)
     ) {
-      groups.set(bucketLabel(at, bucket), { key: at, sum: 0, n: 0 });
+      groups.set(bucketLabel(at, bucket), { time: at, sum: 0, n: 0 });
     }
     for (const row of rows) {
       const at = dateOf(row[groupField.name]);
       if (at === undefined) continue;
       const startOfBucket = bucketStart(at, bucket);
-      add(bucketLabel(startOfBucket, bucket), startOfBucket, row);
+      add(bucketLabel(startOfBucket, bucket), row, startOfBucket);
     }
   } else {
     for (const row of rows) {
       const value = row[groupField.name];
-      const label =
+      const id =
         value === null || value === undefined || value === ''
-          ? '(none)'
+          ? missing
           : String(value);
-      add(label, label, row);
+      add(id, row);
     }
   }
 
@@ -653,18 +655,28 @@ async function loadChart(
       measure === 'avg' && group.n ? group.sum / group.n : group.sum;
     return money ? Math.round(value) : value;
   };
-  let points = [...groups.entries()].map(([label, group]) => ({
-    label,
+  const missingKey = M['planner.copy.none_552e42'];
+  const defaultMissing = english(missingKey);
+  const points = [...groups.entries()].map(([id, group]) => ({
+    id,
+    label: id === missing ? defaultMissing : id,
     value: measureOf(group),
-    key: group.key,
+    time: group.time,
   }));
-  points = byDate
-    ? points.sort((a, b) => Number(a.key) - Number(b.key))
-    : points.sort(
-        (a, b) => b.value - a.value || a.label.localeCompare(b.label),
-      );
+  points.sort(
+    byDate
+      ? (a, b) => a.time - b.time
+      : (a, b) => b.value - a.value || a.label.localeCompare(b.label),
+  );
+  const { presentation } = ctx as Partial<PlannerWidgetContext>;
+  const missingLabel = presentation?.hasMessage(missingKey)
+    ? presentation.t(missingKey)
+    : defaultMissing;
   return {
-    points: points.map(({ label, value }) => ({ label, value })),
+    points: points.map(({ id, label, value }) => ({
+      label: id === missing ? missingLabel : label,
+      value,
+    })),
     format: !valueField
       ? 'integer'
       : money

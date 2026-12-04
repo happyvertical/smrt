@@ -31,6 +31,7 @@ export function createConnectAiClient(options: {
     }
     const response = await doFetch(endpoint, {
       method: body ? 'POST' : 'GET',
+      mode: 'same-origin',
       credentials: 'same-origin',
       cache: 'no-store',
       signal,

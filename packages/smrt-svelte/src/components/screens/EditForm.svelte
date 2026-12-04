@@ -42,6 +42,7 @@ import {
   screenActionName,
   screenEnumLabel,
   screenPolicyErrorText,
+  screenSourceError,
   screenTitles,
 } from './fields.js';
 import ReferencePicker from './ReferencePicker.svelte';
@@ -121,7 +122,7 @@ const formatContext = $derived({
   translate: t,
   hasMessage: screenI18n.hasMessage,
 });
-const sourceError = $derived(screenPolicyErrorText(definition, policy, t));
+const sourceError = $derived(screenSourceError(definition, policy));
 const heading = $derived(
   title ??
     t(M[isNew ? 'ui.screens.create_title' : 'ui.screens.edit_title'], {
@@ -369,7 +370,7 @@ const formError = $derived(error ?? failed);
 
 <section class="smrt-edit-form__root" aria-label={heading} data-smrt-component="EditForm">
   {#if sourceError}
-    <Alert variant="error">{sourceError}</Alert>
+    <Alert variant="error">{screenPolicyErrorText(definition, policy, t)}</Alert>
   {:else if allFields.length === 0}
     <Alert variant="info">{t(M['ui.screens.no_editable_fields'])}</Alert>
     {#if oncancel}<Button type="button" variant="ghost" onclick={oncancel}>{t(M['ui.screens.cancel'])}</Button>{/if}

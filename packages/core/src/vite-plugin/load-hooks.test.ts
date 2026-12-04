@@ -218,7 +218,7 @@ export class Gizmo extends SmrtObject {
     const code = await load('\0smrt:ui');
     expect(typeof code).toBe('string');
     expect(code).toContain('function renderDashboard');
-    expect(code).not.toContain('Template file not found');
+    expect(code).not.toContain("smrtDevelopmentUiHtml('template_failure')");
     expect(transformSync('default-ui.js', code as string).errors).toEqual([]);
   });
 

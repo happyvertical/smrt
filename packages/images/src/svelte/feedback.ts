@@ -17,13 +17,17 @@ export class ImageFeedbackError extends Error {
   }
 }
 
+/** An unsuccessful HTTP response supplied no diagnostic of its own. */
+class EmptyImageHttpError extends Error {}
+
 export function errorFeedback(
   cause: unknown,
   fallback?: FeedbackKey,
 ): ImageFeedback {
   if (cause instanceof ImageFeedbackError)
     return { kind: 'owned', key: cause.key };
-  if (cause instanceof Error) return { kind: 'raw', text: cause.message };
+  if (cause instanceof Error && !(cause instanceof EmptyImageHttpError))
+    return { kind: 'raw', text: cause.message };
   if (typeof cause === 'string') return { kind: 'raw', text: cause };
   return fallback
     ? { kind: 'owned', key: fallback }
@@ -32,6 +36,7 @@ export function errorFeedback(
 
 export async function imageHttpError(response: Response): Promise<Error> {
   const text = await response.text();
+  if (text === '') return new EmptyImageHttpError();
   return text.trim().startsWith('<')
     ? new ImageFeedbackError(L['images.ui.server_error'])
     : new Error(text);

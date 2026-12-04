@@ -195,6 +195,65 @@ it('resolves attested labels in the existing picker and formats read-only fields
   expect(save.mock.calls[0][0]).toEqual({ personId: 'authored' });
 });
 
+it.each([
+  'detail',
+  'list',
+  'edit',
+] as const)('keeps the %s policy guard closed with a blank mismatch caption', async (surface) => {
+  const definition: ScreenCollectionDefinition = {
+    objectRef: '@fixture/catalog:Report',
+    className: 'Report',
+    fields: { note: { type: 'text' } },
+    displayLabelField: 'note',
+  };
+  const value = 'Authored record note';
+  const record = { id: 'record-1', note: value };
+  const fields = { note: { visibility: 'basic' as const } };
+  const policy = { objectRef: '@fixture/catalog:Other', fields };
+  const onsubmit = vi.fn();
+  const viewProps = {
+    definition,
+    policy,
+    ...{
+      detail: { record },
+      list: { rows: [record] },
+      edit: { record, onsubmit },
+    }[surface],
+  };
+  const view = render(Harness, {
+    snapshot: spanish,
+    [surface]: viewProps,
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Política @fixture/catalog:Other distinta de @fixture/catalog:Report',
+  );
+
+  await view.rerender({
+    snapshot: {
+      ...spanish,
+      messages: { ...spanish.messages, 'ui.screens.policy_mismatch': '' },
+    },
+  });
+  expect.soft(screen.queryByRole('alert')).toHaveTextContent(/^$/);
+  expect.soft(screen.queryByText(value)).toBeNull();
+  expect.soft(screen.queryByDisplayValue(value)).toBeNull();
+  expect.soft(view.container.querySelector('form, table')).toBeNull();
+  expect.soft(onsubmit).not.toHaveBeenCalled();
+
+  await view.rerender({
+    [surface]: {
+      ...viewProps,
+      policy: { objectRef: definition.objectRef, fields },
+    },
+  });
+  expect(screen.queryByRole('alert')).toBeNull();
+  if (surface === 'edit') {
+    expect(screen.getByDisplayValue(value)).toBeInTheDocument();
+  } else {
+    expect(screen.getAllByText(value).length).toBeGreaterThan(0);
+  }
+});
+
 it('renders the current owned mismatch text and retains literal list action names', async () => {
   const view = render(Harness, {
     snapshot: spanish,

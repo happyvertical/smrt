@@ -7,7 +7,7 @@ import {
   tryGetThemeContext,
 } from '@happyvertical/smrt-ui/themes';
 import type { Component } from 'svelte';
-import { onMount } from 'svelte';
+import { onMount, untrack } from 'svelte';
 import { M } from './i18n.js';
 import {
   localizePlaygroundModules,
@@ -265,6 +265,13 @@ const selectedProps = $derived(
     : {},
 );
 
+// Locale changes can rebuild the entry's captions without changing its preview.
+const selectedPreviewEntryId = $derived(selectedEntry?.qualifiedId ?? null);
+const selectedEagerComponent = $derived(selectedEntry?.component);
+const selectedLazyLoader = $derived(
+  selectedEagerComponent ? undefined : selectedEntry?.loadComponent,
+);
+
 let PreviewComponent = $state<Component<Record<string, unknown>> | null>(null);
 let previewComponentEntryId = $state<string | null>(null);
 let previewLoadError = $state<string | null>(null);
@@ -286,25 +293,27 @@ function resolvePreviewComponent(
 }
 
 $effect(() => {
-  const entry = selectedEntry;
+  const entryId = selectedPreviewEntryId;
+  const component = selectedEagerComponent;
+  const load = selectedLazyLoader;
   let cancelled = false;
 
   previewLoadError = null;
-  if (!entry) {
+  if (entryId === null) {
     PreviewComponent = null;
     previewComponentEntryId = null;
     previewIsLoading = false;
     return;
   }
 
-  if (entry.component) {
-    PreviewComponent = entry.component as Component<Record<string, unknown>>;
-    previewComponentEntryId = entry.qualifiedId;
+  if (component) {
+    PreviewComponent = component as Component<Record<string, unknown>>;
+    previewComponentEntryId = entryId;
     previewIsLoading = false;
     return;
   }
 
-  if (!entry.loadComponent) {
+  if (!load) {
     PreviewComponent = null;
     previewComponentEntryId = null;
     previewIsLoading = false;
@@ -316,14 +325,14 @@ $effect(() => {
   previewComponentEntryId = null;
   previewIsLoading = true;
 
-  void entry
-    .loadComponent()
+  void load
+    .call(untrack(() => selectedEntry))
     .then((loaded) => {
       if (cancelled) {
         return;
       }
       PreviewComponent = resolvePreviewComponent(loaded);
-      previewComponentEntryId = entry.qualifiedId;
+      previewComponentEntryId = entryId;
       previewIsLoading = false;
     })
     .catch(() => {

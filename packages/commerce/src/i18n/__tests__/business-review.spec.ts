@@ -1,6 +1,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { expect, it, vi } from 'vitest';
 import type { InvoiceRecordScreenData } from '../../invoice-record-screen.js';
+import playground from '../../playground.js';
 import type { InvoiceRecordScreenProps } from '../../svelte/index.js';
 import type { MoneyEditorProps } from '../../svelte/invoices/money-editor.js';
 import { messageCatalog } from '../catalog.js';
@@ -343,3 +344,235 @@ it.each([
     target.remove();
   }
 });
+
+async function withEntry(
+  id: string,
+  run: (target: HTMLElement) => Promise<void>,
+  overrides: Record<string, unknown> = {},
+) {
+  const entry = playground.entries.find((candidate) => candidate.id === id);
+  if (!entry?.loadComponent)
+    throw new Error(`Missing public playground entry ${id}`);
+  const { default: View } = await entry.loadComponent();
+  const target = document.createElement('div');
+  document.body.append(target);
+  const app = mount(Harness, {
+    target,
+    props: { playground: { View, props: { ...entry.props, ...overrides } } },
+  });
+  try {
+    flushSync();
+    await run(target);
+  } finally {
+    await unmount(app);
+    target.remove();
+  }
+}
+
+function namedControl<T extends HTMLInputElement | HTMLTextAreaElement>(
+  target: HTMLElement,
+  name: string,
+): T {
+  const input = target.querySelector<T>(`[name="${name}"]`);
+  if (!input) throw new Error(`Missing native control ${name}`);
+  return input;
+}
+
+async function nativeIntent(target: HTMLElement, value: string) {
+  const button = [
+    ...target.querySelectorAll<HTMLButtonElement>('button[type=submit]'),
+  ].findLast((candidate) => candidate.value === value);
+  if (!button?.form) throw new Error(`Missing native submit intent ${value}`);
+  button.form.dispatchEvent(
+    new SubmitEvent('submit', {
+      bubbles: true,
+      cancelable: true,
+      submitter: button,
+    }),
+  );
+  await tick();
+}
+
+function copyFor(target: HTMLElement, locale: 'en' | 'es', key: string) {
+  const expected = message(locale, key);
+  expect(expected, key).toBeTruthy();
+  expect(target.textContent).toContain(expected);
+}
+
+it('localizes stock unbilled badges without changing draft data or selected IDs', async () => {
+  const onselectionchange = vi.fn();
+  const oncreate = vi.fn();
+  const entry = playground.entries.find(({ id }) => id === 'unbilled-items');
+  const sampleItems = entry?.props.items;
+  if (!sampleItems?.every((item) => 'type' in item)) {
+    throw new Error('Missing unbilled samples');
+  }
+  const items = [
+    ...sampleItems,
+    {
+      id: 'opaque',
+      type: 'provider-kind',
+      description: 'commerce.invoice_line_items.source_time',
+      date: '2026-03-14T00:00:00.000Z',
+      amount: 9.75,
+      category: 'Caller-category',
+    },
+  ];
+  await withEntry(
+    'unbilled-items',
+    async (target) => {
+      const badges = () => [
+        ...target.querySelectorAll('[data-smrt-part=badge]'),
+      ];
+      const original = badges();
+      expect(original.map((badge) => badge.textContent)).toEqual([
+        'Time',
+        'Expense',
+        'Time',
+        'provider-kind',
+      ]);
+      const before = structuredClone(items);
+      const expense = original[1]?.closest('label')?.querySelector('input');
+      if (!expense) throw new Error('Missing expense row checkbox');
+      expense.click();
+      await tick();
+      expect(onselectionchange).toHaveBeenLastCalledWith([
+        'unbilled-time-1',
+        'unbilled-expense-1',
+      ]);
+      await switchLocale();
+      expect(badges().map((badge) => badge.textContent)).toEqual([
+        'Tiempo',
+        'Gasto',
+        'Tiempo',
+        'provider-kind',
+      ]);
+      for (const [index, badge] of badges().entries()) {
+        expect(badge).toBe(original[index]);
+        expect(
+          badge.classList.contains(
+            `smrt-unbilled-items__type-${items[index]?.type}`,
+          ),
+        ).toBe(true);
+      }
+      expect(expense.checked).toBe(true);
+      expect(target.textContent).toContain(
+        'commerce.invoice_line_items.source_time',
+      );
+      expect(target.textContent).toContain('Caller-category');
+      target
+        .querySelector<HTMLButtonElement>('[data-smrt-part=footer] button')
+        ?.click();
+      expect(oncreate).toHaveBeenCalledExactlyOnceWith([
+        'unbilled-time-1',
+        'unbilled-expense-1',
+      ]);
+      await switchLocale();
+      expect(badges().map((badge) => badge.textContent)).toEqual([
+        'Time',
+        'Expense',
+        'Time',
+        'provider-kind',
+      ]);
+      expect(items).toEqual(before);
+    },
+    { items, onselectionchange, oncreate },
+  );
+});
+
+it.each([
+  'purchase-order-editor',
+  'purchase-reduction',
+])('updates purchasing feedback and the current review notice in %s', (id) =>
+  withEntry(id, async (target) => {
+    const scope = namedControl<HTMLTextAreaElement>(target, 'scope');
+    scope.value = 'Authored scope EN';
+    await nativeIntent(target, 'addAllocation');
+    copyFor(target, 'en', 'commerce.purchase.demo_added');
+    await switchLocale();
+    copyFor(target, 'es', 'commerce.purchase.demo_added');
+    expect(namedControl(target, 'scope')).toBe(scope);
+    expect(scope.value).toBe('Authored scope EN');
+    expect(target.textContent).toContain('Additional allocation 2');
+    expect(namedControl(target, 'sourceId').value).toBe('source-1');
+
+    const extra = [
+      ...target.querySelectorAll<HTMLInputElement>('[name=allocationAmount]'),
+    ].at(-1);
+    if (!extra) throw new Error('Missing added allocation');
+    extra.value = '25.00';
+    await nativeIntent(target, 'review');
+    copyFor(target, 'es', 'commerce.purchase.demo_review');
+    copyFor(target, 'es', 'commerce.purchase.demo_authority');
+    expect(namedControl(target, 'reviewFingerprint').value).toBe('demo-review');
+    const allocationIds = () =>
+      [...target.querySelectorAll<HTMLInputElement>('[name=allocationId]')].map(
+        ({ value }) => value,
+      );
+    expect(allocationIds()).toEqual(['allocation-a', 'new-2']);
+    await switchLocale();
+    copyFor(target, 'en', 'commerce.purchase.demo_review');
+    copyFor(target, 'en', 'commerce.purchase.demo_authority');
+    expect(namedControl(target, 'scope')).toBe(scope);
+    expect(scope.value).toBe('Authored scope EN');
+    expect(extra.value).toBe('25.00');
+    expect(allocationIds()).toEqual(['allocation-a', 'new-2']);
+    expect(namedControl(target, 'requestId').value).toBe(
+      'demo-purchase-request',
+    );
+  }));
+
+it.each([
+  'quote-editor',
+  'customer-estimate-editor',
+])('updates quote rejection and retains the total error and draft in %s', (id) =>
+  withEntry(id, async (target) => {
+    const total = namedControl(target, 'total');
+    const reference = namedControl(target, 'reference');
+    total.value = 'bad 1,25';
+    reference.value = 'RAW-QUOTE';
+    await nativeIntent(target, 'save');
+    copyFor(target, 'en', 'commerce.quote.demo_rejected');
+    copyFor(target, 'en', 'commerce.quote.demo_error');
+    await switchLocale();
+    copyFor(target, 'es', 'commerce.quote.demo_rejected');
+    copyFor(target, 'es', 'commerce.quote.demo_error');
+    expect(namedControl(target, 'total')).toBe(total);
+    expect(total.value).toBe('bad 1,25');
+    expect(reference.value).toBe('RAW-QUOTE');
+    expect(namedControl(target, 'requestId').value).toBe('demo-request-1');
+    expect(namedControl(target, 'lineId').value).toBe('line-1');
+    await nativeIntent(target, 'addLine');
+    copyFor(target, 'es', 'commerce.quote.demo_added');
+    copyFor(target, 'es', 'commerce.quote.demo_error');
+    await switchLocale();
+    copyFor(target, 'en', 'commerce.quote.demo_added');
+    copyFor(target, 'en', 'commerce.quote.demo_error');
+    expect(namedControl(target, 'total')).toBe(total);
+    expect(total.value).toBe('bad 1,25');
+  }));
+
+it.each([
+  ['customer-form', 'creditLimit', 'contact-avery'],
+  ['vendor-form', 'minimumOrder', 'contact-morgan'],
+])('updates party feedback and retains exact field and contact data in %s', (id, field, contactId) =>
+  withEntry(id, async (target) => {
+    await nativeIntent(target, 'addContact');
+    copyFor(target, 'en', 'commerce.party.demo_contact_added');
+    await switchLocale();
+    copyFor(target, 'es', 'commerce.party.demo_contact_added');
+    const amount = namedControl(target, field);
+    const contact = namedControl(target, 'contactName');
+    amount.value = 'caller amount 1,25';
+    contact.value = 'Caller-provided contact';
+    await nativeIntent(target, 'save');
+    copyFor(target, 'es', 'commerce.party.demo_rejected');
+    copyFor(target, 'es', 'commerce.party.demo_invalid_amount');
+    await switchLocale();
+    copyFor(target, 'en', 'commerce.party.demo_rejected');
+    copyFor(target, 'en', 'commerce.party.demo_invalid_amount');
+    expect(namedControl(target, field)).toBe(amount);
+    expect(amount.value).toBe('caller amount 1,25');
+    expect(contact.value).toBe('Caller-provided contact');
+    expect(namedControl(target, 'contactId').value).toBe(contactId);
+  }));

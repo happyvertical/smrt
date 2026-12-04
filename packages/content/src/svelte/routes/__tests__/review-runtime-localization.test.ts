@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import assert from 'node:assert/strict';
 import { fireEvent, within } from '@happyvertical/smrt-vitest/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import type {
   ContentEditorAssistantContextChange,
   ContentEditorAssistantRegistration,
 } from '../../../content-editor-assistant.js';
+import { messageCatalog } from '../../../i18n/catalog.js';
 import { createFakeContentListQuery } from '../../components/__tests__/content-list-query-fixture.svelte.js';
 import ContentAgentChat from '../../components/ContentAgentChat.svelte';
 import ContentClaimAuditTool from '../../components/ContentClaimAuditTool.svelte';
@@ -367,6 +369,88 @@ it('formats the restored predicate in both list captions without changing the qu
   expect(JSON.stringify(filter)).toContain('"ne"');
   await view.setLocale('en');
   caption('Does not equal Draft');
+});
+
+it.each([
+  {
+    name: 'a scalar exclusion',
+    params: 'status.notEquals=draft',
+    operator: 'ne',
+    value: 'draft',
+    englishCaption: 'Does not equal Draft',
+    spanishCaption: 'No es igual a Borrador',
+    malformedCaption: 'No es igual a Borrador',
+  },
+  {
+    name: 'a list containing a custom status',
+    params: 'status.in=draft,custom-status',
+    operator: 'in',
+    value: ['draft', 'custom-status'],
+    englishCaption: 'Is one of Draft and custom-status',
+    spanishCaption: 'Es uno de estos valores: Borrador y custom-status',
+    malformedCaption: 'Es uno de estos valores: Borrador, custom-status',
+  },
+  {
+    name: 'a valueless comparison',
+    params: 'status.isNull=1',
+    operator: 'eq',
+    value: null,
+    englishCaption: 'Is null',
+    spanishCaption: 'Es nulo',
+    malformedCaption: 'Es nulo',
+  },
+])('keeps $name visible with a malformed host locale', async (testCase) => {
+  const query = createFakeContentListQuery();
+  const view = renderLocalized(ContentList, {
+    query: { bind: () => query.binding },
+    urlState: { params: testCase.params },
+  });
+  const assertCaption = (text: string) => {
+    const select = view.container.querySelector<HTMLSelectElement>(
+      'select:has(option:checked:disabled)',
+    );
+    expect(select?.selectedOptions[0]?.textContent?.trim()).toBe(text);
+    expect(
+      view.container.querySelector('.smrt-content-list__state-notice')
+        ?.textContent,
+    ).toContain(text);
+  };
+  assertCaption(testCase.englishCaption);
+  await view.setLocale('es');
+  assertCaption(testCase.spanishCaption);
+
+  const predicate = {
+    kind: 'condition',
+    field: 'status',
+    operator: testCase.operator,
+    value: testCase.value,
+  };
+  expect(query.requests.at(-1)?.filter).toEqual(predicate);
+  const requestCount = query.requests.length;
+  const messages = Object.fromEntries(
+    messageCatalog.messages
+      .filter((message) => message.locale === 'es')
+      .map(({ key, template }) => [key, template]),
+  );
+  flushSync(() => {
+    view.store.snapshot = { locale: 'zz-ZZ', messages };
+  });
+  const unknownCaption = Array.isArray(testCase.value)
+    ? view.store.t('content.content_list.filter_operator_in', {
+        value: new Intl.ListFormat('zz-ZZ').format([
+          'Borrador',
+          'custom-status',
+        ]),
+      })
+    : testCase.spanishCaption;
+  assertCaption(unknownCaption);
+
+  flushSync(() => {
+    view.store.snapshot = { locale: 'es_ES', messages };
+  });
+  assertCaption(testCase.malformedCaption);
+  expect(query.requests).toHaveLength(requestCount);
+  expect(query.requests.at(-1)?.filter).toEqual(predicate);
 });
 
 it('keeps host list errors literal', async () => {

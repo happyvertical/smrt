@@ -414,7 +414,11 @@ async function mapPool<I, O>(
   return results;
 }
 
-function rowTitle(model: PaletteModel, row: PaletteRecordRow): string {
+function rowTitle(
+  model: PaletteModel,
+  row: PaletteRecordRow,
+  id: string | number,
+): string {
   const fields = [model.titleField, ...TITLE_FIELDS];
   for (const name of fields) {
     if (
@@ -435,7 +439,7 @@ function rowTitle(model: PaletteModel, row: PaletteRecordRow): string {
     if (typeof value === 'string' && value.trim()) return value.trim();
     if (typeof value === 'number') return String(value);
   }
-  return typeof row.id === 'string' ? row.id : model.singular;
+  return String(id);
 }
 
 /**
@@ -542,12 +546,7 @@ export function createModelProviders(
     .sort((a, b) =>
       a.qualifier < b.qualifier ? -1 : a.qualifier === b.qualifier ? 0 : 1,
     )
-    .slice(0, options.maxModels ?? 20)
-    .sort(
-      (a, b) =>
-        a.label.localeCompare(b.label) ||
-        a.qualifier.localeCompare(b.qualifier),
-    );
+    .slice(0, options.maxModels ?? 20);
 
   const records: PaletteProvider = {
     id: 'models.records',
@@ -599,7 +598,7 @@ export function createModelProviders(
           if (!href) continue;
           list.push({
             id: key,
-            title: rowTitle(model, row),
+            title: rowTitle(model, row, id),
             get subtitle() {
               return model.singular;
             },
@@ -609,19 +608,26 @@ export function createModelProviders(
         }
         perModelItems.set(model, list);
       });
-      const lists = [...perModelItems.values()].map((list) =>
-        list.slice(0, perModel),
-      );
+      const lists = [...perModelItems].map(([model, items]) => ({
+        model,
+        items: items.slice(0, perModel),
+      }));
       const merged: PaletteItem[] = [];
       for (let round = 0; merged.length < limit; round += 1) {
-        let added = false;
-        for (const list of lists) {
-          if (round < list.length && merged.length < limit) {
-            merged.push(list[round]);
-            added = true;
-          }
+        // Admit in canonical model order, then arrange the admitted round for display.
+        const selected: Array<{ model: PaletteModel; item: PaletteItem }> = [];
+        for (const { model, items } of lists) {
+          if (merged.length + selected.length >= limit) break;
+          const item = items[round];
+          if (item) selected.push({ model, item });
         }
-        if (!added) break;
+        if (selected.length === 0) break;
+        selected.sort(
+          (a, b) =>
+            a.model.label.localeCompare(b.model.label) ||
+            a.model.qualifier.localeCompare(b.model.qualifier),
+        );
+        for (const { item } of selected) merged.push(item);
       }
       return merged;
     },

@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 19256,
-  "spanish": 19256,
+  "english": 19283,
+  "spanish": 19283,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -103,8 +103,8 @@
     },
     "core": {
       "kind": "interface",
-      "english": 9,
-      "spanish": 9
+      "english": 36,
+      "spanish": 36
     },
     "education": {
       "kind": "interface",

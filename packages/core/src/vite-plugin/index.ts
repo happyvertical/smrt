@@ -42,6 +42,8 @@ import {
   type SmrtGenerationSnapshotOptions,
 } from '../generation-snapshot.js';
 import { CRUD_OPERATIONS } from '../generators/custom-action.js';
+import { developmentUiSpanishMessages } from '../i18n/development-ui-messages.es.js';
+import { interfaceEnglishMessages as developmentUiEnglishMessages } from '../i18n/development-ui-messages.js';
 import { buildDomainKnowledgeManifest } from '../knowledge.js';
 import {
   mergeKnowledgeConfig,
@@ -1537,11 +1539,15 @@ export function smrtPlugin(
 
             // Otherwise, serve default SMRT UI
             console.log('[smrt] Serving default UI (no index.html found)');
-            let html = getDefaultHTML();
+            const locale = defaultDevelopmentUiLocale(
+              req.headers['accept-language'],
+            );
+            let html = getDefaultHTML(locale, true);
 
             // Apply Vite's HTML transformation to process module imports
             html = await devServer.transformIndexHtml('/', html);
 
+            res.appendHeader('Vary', 'Accept-Language');
             res.setHeader('Content-Type', 'text/html');
             res.end(html);
             return;
@@ -1572,7 +1578,12 @@ export function smrtPlugin(
       }
 
       // Resolve virtual index.html for dev UI (only in dev mode)
-      if (id === '/index.html' && server) {
+      if (
+        id === '/index.html' &&
+        server &&
+        !svelteKit.enabled &&
+        !existsSync(join(server.config.root, 'index.html'))
+      ) {
         return `\0smrt:index-html`;
       }
 
@@ -1636,7 +1647,7 @@ export function smrtPlugin(
       order: 'pre',
       handler: async (html, _ctx) => {
         // Only provide default HTML if no index.html exists in project
-        if (!server) return html;
+        if (!server || svelteKit.enabled) return html;
 
         try {
           const { existsSync } = await import('node:fs');
@@ -1650,7 +1661,13 @@ export function smrtPlugin(
             return html;
           }
 
-          // Otherwise, provide default SMRT UI
+          if (
+            html.startsWith(
+              DEFAULT_DEVELOPMENT_UI_DOCTYPE + DEFAULT_DEVELOPMENT_UI_MARKER,
+            )
+          ) {
+            return html.replace(DEFAULT_DEVELOPMENT_UI_MARKER, '');
+          }
           return await loadDefaultHTML();
         } catch (error) {
           console.error('[smrt] Error checking for index.html:', error);
@@ -2901,20 +2918,93 @@ function mapJsonSchemaType(tsType: string): string {
   return typeMap[tsType] || 'string';
 }
 
-/**
- * Get default HTML template with inlined JavaScript (inlined for distribution)
- */
-function getDefaultHTML(): string {
+const DEFAULT_DEVELOPMENT_UI_DOCTYPE = '<!DOCTYPE html>\n';
+const DEFAULT_DEVELOPMENT_UI_MARKER = '<!--smrt:negotiated-development-ui-->\n';
+const DEVELOPMENT_UI_MESSAGES = {
+  en: developmentUiEnglishMessages,
+  es: developmentUiSpanishMessages,
+};
+type DevelopmentUiLocale = keyof typeof DEVELOPMENT_UI_MESSAGES;
+
+function defaultDevelopmentUiLocale(header?: string): DevelopmentUiLocale {
+  let locale: DevelopmentUiLocale = 'en';
+  let bestWeight = 0;
+  for (const preference of header?.split(',') ?? []) {
+    const [tag, ...parameters] = preference.trim().split(';');
+    const lang = /^(en|es)(?:-[a-z0-9]{1,8})*$/i
+      .exec(tag.trim())?.[1]
+      .toLowerCase();
+    if (lang !== 'en' && lang !== 'es') continue;
+    const quality =
+      parameters.length === 1
+        ? /^q=(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)$/i.exec(parameters[0].trim())
+        : undefined;
+    const weight = parameters.length === 0 ? 1 : Number(quality?.[1]);
+    if (weight > bestWeight) {
+      locale = lang;
+      bestWeight = weight;
+    }
+  }
+  return locale;
+}
+
+const developmentUiBrowserCopy = JSON.stringify(DEVELOPMENT_UI_MESSAGES)
+  .replace(/</g, '\\u003c')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
+
+// Vite may reuse its inline proxy module across document requests. Both the
+// dashboard and fallback read the document language from this shared prelude.
+const DEVELOPMENT_UI_BROWSER_PRELUDE = `
+const smrtDevelopmentUiMessages = ${developmentUiBrowserCopy};
+const smrtDevelopmentUiLanguage = [document.documentElement.lang, navigator.language]
+  .map((locale) => /^(en|es)(?:-[a-z0-9]{1,8})*$/i.exec(locale?.trim())?.[1]?.toLowerCase())
+  .find(Boolean) ?? 'en';
+const smrtDevelopmentUiText = (key, values = {}) =>
+  smrtDevelopmentUiMessages[smrtDevelopmentUiLanguage]['core.vite.default_ui.' + key]
+    .replace(/\\{([a-z]+)\\}/g, (match, name) =>
+      Object.hasOwn(values, name) ? String(values[name]) : match);
+const smrtDevelopmentUiEscape = (value) => String(value).replace(/[&<>"']/g, (character) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+const smrtDevelopmentUiHtml = (key, values) => smrtDevelopmentUiEscape(smrtDevelopmentUiText(key, values));
+`;
+
+function escapeDevelopmentUiHtml(value: string): string {
+  const escapes: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
+  return value.replace(/[&<>"']/g, (character) => escapes[character]);
+}
+
+/** Generate the default HTML document with its inlined browser module. */
+function getDefaultHTML(
+  locale: DevelopmentUiLocale = 'en',
+  negotiated = false,
+): string {
+  const messages = DEVELOPMENT_UI_MESSAGES[locale];
+  const title = escapeDevelopmentUiHtml(messages['core.vite.default_ui.title']);
+  const loading = escapeDevelopmentUiHtml(
+    messages['core.vite.default_ui.shell_loading'],
+  );
   const uiScript = getDefaultUIModule();
 
   // Build HTML without template literals to avoid escaping issues
   return (
-    '<!DOCTYPE html>\n' +
-    '<html lang="en">\n' +
+    DEFAULT_DEVELOPMENT_UI_DOCTYPE +
+    (negotiated ? DEFAULT_DEVELOPMENT_UI_MARKER : '') +
+    '<html lang="' +
+    locale +
+    '">\n' +
     '<head>\n' +
     '  <meta charset="UTF-8">\n' +
     '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
-    '  <title>SMRT Development UI</title>\n' +
+    '  <title>' +
+    title +
+    '</title>\n' +
     '  <style>\n' +
     '    * { margin: 0; padding: 0; box-sizing: border-box; }\n' +
     '    body {\n' +
@@ -3014,7 +3104,9 @@ function getDefaultHTML(): string {
     '</head>\n' +
     '<body>\n' +
     '  <div id="app">\n' +
-    '    <div class="loading">Loading SMRT UI...</div>\n' +
+    '    <div class="loading">' +
+    loading +
+    '</div>\n' +
     '  </div>\n' +
     '  <script type="module">\n' +
     uiScript +
@@ -3046,18 +3138,21 @@ function getDefaultUIModule(): string {
     );
     if (transformed.errors.length)
       throw new Error('Invalid default UI template');
-    return transformed.code.trim();
+    return DEVELOPMENT_UI_BROWSER_PRELUDE + transformed.code.trim();
   } catch (error) {
     console.error('[smrt] Error loading UI template:', error);
     // Fallback to minimal UI
-    return `
+    return (
+      DEVELOPMENT_UI_BROWSER_PRELUDE +
+      `
 async function createUI() {
   const app = document.getElementById('app');
   if (!app) return;
-  app.innerHTML = '<div class="container" style="padding:40px;text-align:center;"><h1>🎯 SMRT Development UI</h1><p>Template file not found. UI code could not be loaded.</p></div>';
+  app.innerHTML = '<div class="container" style="padding:40px;text-align:center;"><h1>🎯 ' + smrtDevelopmentUiHtml('title') + '</h1><p>' + smrtDevelopmentUiHtml('template_failure') + '</p></div>';
 }
 createUI();
-`;
+`
+    );
   }
 }
 

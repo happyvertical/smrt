@@ -2491,6 +2491,58 @@
       }
     },
     {
+      "package": "core",
+      "key": "core.vite.default_ui.error",
+      "en": "Error",
+      "es": "Error",
+      "classification": "valid-same-word",
+      "rationale": "Error is the stock failure title in both English and Spanish. The same word is valid presentation in both versions of the Core Vite development UI.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-thirteen-integration/core-catalog-delta-receipt.json",
+        "receiptSha256": "c3e33d673efc6839d2f1f8676fd7c5153045b3cb0114fbb7b28fd59cf3591405",
+        "sourceAnchors": [
+          {
+            "path": "packages/core/src/i18n/development-ui-messages.es.ts",
+            "line": 23,
+            "source": "  'core.vite.default_ui.error': 'Error',",
+            "sourceSha256": "f712091987dfe7070b2e09dfc040112e638a567353c78f030c7eb039028bb892"
+          },
+          {
+            "path": "packages/core/src/i18n/development-ui-messages.ts",
+            "line": 21,
+            "source": "  'core.vite.default_ui.error': 'Error',",
+            "sourceSha256": "f786064bab737c6cdea33293782df1018a417671275fcc85640459ca2b16dee5"
+          }
+        ]
+      }
+    },
+    {
+      "package": "core",
+      "key": "core.vite.default_ui.error_message",
+      "en": "Error: {message}",
+      "es": "Error: {message}",
+      "classification": "valid-same-word",
+      "rationale": "Error is the valid stock failure lead-in in English and Spanish. The unchanged message placeholder carries an already supplied runtime diagnostic through the same punctuation and substitution grammar.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-thirteen-integration/core-catalog-delta-receipt.json",
+        "receiptSha256": "c3e33d673efc6839d2f1f8676fd7c5153045b3cb0114fbb7b28fd59cf3591405",
+        "sourceAnchors": [
+          {
+            "path": "packages/core/src/i18n/development-ui-messages.es.ts",
+            "line": 25,
+            "source": "  'core.vite.default_ui.error_message': 'Error: {message}',",
+            "sourceSha256": "f712091987dfe7070b2e09dfc040112e638a567353c78f030c7eb039028bb892"
+          },
+          {
+            "path": "packages/core/src/i18n/development-ui-messages.ts",
+            "line": 23,
+            "source": "  'core.vite.default_ui.error_message': 'Error: {message}',",
+            "sourceSha256": "f786064bab737c6cdea33293782df1018a417671275fcc85640459ca2b16dee5"
+          }
+        ]
+      }
+    },
+    {
       "package": "education",
       "key": "education.fields.CatalogAcquisition.sha256.label",
       "en": "SHA-256",

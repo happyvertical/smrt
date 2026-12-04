@@ -360,14 +360,28 @@ describe('Connect AI browser transport', () => {
     expect(fetch).toHaveBeenCalledWith(
       '/api/connect-ai',
       expect.objectContaining({
+        method: 'POST',
         signal,
+        mode: 'same-origin',
         credentials: 'same-origin',
         cache: 'no-store',
         body: '{"action":"connect","tool":"codex"}',
       }),
     );
     fetch.mockResolvedValue(new Response('sk-secret', { status: 503 }));
-    await expect(client.state()).rejects.toThrow('Connect AI request failed.');
+    await expect(client.state(signal)).rejects.toThrow(
+      'Connect AI request failed.',
+    );
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/connect-ai',
+      expect.objectContaining({
+        method: 'GET',
+        signal,
+        mode: 'same-origin',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      }),
+    );
     expect(() =>
       createConnectAiClient({ endpoint: 'https://evil.test' }),
     ).toThrow('same-origin');

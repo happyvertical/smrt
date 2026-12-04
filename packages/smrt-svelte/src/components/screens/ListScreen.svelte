@@ -21,6 +21,7 @@ import {
   deriveScreenFields,
   screenActionName,
   screenPolicyErrorText,
+  screenSourceError,
   screenTitles,
 } from './fields.js';
 import { screenPresentationValue } from './record-presentation.js';
@@ -78,7 +79,7 @@ const heading = $derived(title ?? titles.plural);
 const actionHeading = $derived(
   title ?? screenActionName(definition, heading, 'plural'),
 );
-const sourceError = $derived(screenPolicyErrorText(definition, policy, t));
+const sourceError = $derived(screenSourceError(definition, policy));
 const idField = $derived(definition.idField ?? 'id');
 
 const fields = $derived(
@@ -187,7 +188,7 @@ function matches(row: DisplayRow): boolean {
 
 <section class="smrt-list-screen__root" aria-label={heading} data-smrt-component="ListScreen">
   {#if sourceError}
-    <Alert variant="error">{sourceError}</Alert>
+    <Alert variant="error">{screenPolicyErrorText(definition, policy, t)}</Alert>
   {:else}
     {#if searchable}
       <div class="smrt-list-screen__search" data-smrt-part="field">

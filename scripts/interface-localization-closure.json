@@ -33032,7 +33032,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1343291b801e04b6a51e70ee64c8784c57dec396d5967c0c0e0e6c50cd5255c1"
+      "currentSourceSha256": "8bf9e83d8ebb05714d5c0a839942a03b0d69d6c51009da459bc56450c7b8bc12"
     },
     {
       "path": "packages/commerce/src/svelte/components/QuoteEditor.svelte",
@@ -33098,7 +33098,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "f62a1c367c4745fde4fa9dac6edd2edfd339372ab62969a4943649de44f0f5a5"
+      "currentSourceSha256": "e46f43b057f18dfdb60befb0da453fb4e241e4bc7390823fc63e46b23bf598ed"
     },
     {
       "path": "packages/commerce/src/svelte/components/QuoteRevisionComparison.svelte",
@@ -33197,7 +33197,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "5215f693fc41981447876c5f2d0ff1c25d240ca3c18fa702bcbe2fd00a2fef2f"
+      "currentSourceSha256": "b6235cbb4c96218603116647af5b2c4cf391df8d3c11a5a240fd43573e852d1e"
     },
     {
       "path": "packages/commerce/src/svelte/components/VendorDetail.svelte",
@@ -33716,7 +33716,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ab38db84a00db950a4af72361b8a61fc7e9bc1f3d9e8178f09ac11f4ff0043d7"
+      "currentSourceSha256": "d1f0f2eced78629af05974b243a6d9d4b7f1bb4627c22ce57e72f01b3bdebaaf"
     },
     {
       "path": "packages/commerce/src/svelte/playground/PartySelectPreview.svelte",
@@ -37149,7 +37149,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b5f5275690420b762c8dc337b57265bb97a80676d6b6b2bd50a9c75d2c711fcb"
+      "currentSourceSha256": "7f733409a031a9b8fdee5148e7158ce4a6954590ca4ece0df931324aea5a4e0a"
     },
     {
       "path": "packages/content/src/svelte/components/ContentListLifecyclePanel.svelte",
@@ -40147,7 +40147,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "bf0de2b2afacfe1229a80e7d7e2f8813f6bba37697c2925e1ec72ecba0d3cf5d"
+      "currentSourceSha256": "fa01bfb7913f8cc319486c0f49f6e9543027cce4dfbf05c2a213c8fc18049c09"
     },
     {
       "path": "packages/core/src/i18n/catalogs.ts",
@@ -40168,6 +40168,48 @@
         "integration-source-review"
       ],
       "currentSourceSha256": "8d22327384b5385b1dde139c23a257d75bc7566e9bff71f48c71e1372f96691e"
+    },
+    {
+      "path": "packages/core/src/i18n/development-ui-messages.es.ts",
+      "owner": "core",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "The pure authored Spanish map translates the built-in Core Vite development UI captions, failure frames and controls. Inserted values and caller diagnostics retain their authored or runtime representation.",
+      "currentSourceSha256": "f712091987dfe7070b2e09dfc040112e638a567353c78f030c7eb039028bb892",
+      "evidence": [
+        {
+          "method": "Exact owning pure catalog export and declared stock source",
+          "sourceSha256": "f712091987dfe7070b2e09dfc040112e638a567353c78f030c7eb039028bb892",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-thirteen-integration/core-catalog-delta-receipt.json",
+            "receiptSha256": "c3e33d673efc6839d2f1f8676fd7c5153045b3cb0114fbb7b28fd59cf3591405",
+            "registeredPairs": 27
+          }
+        }
+      ]
+    },
+    {
+      "path": "packages/core/src/i18n/development-ui-messages.ts",
+      "owner": "core",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "The pure authored English map provides the stock captions, failure frames and controls of the built-in Core Vite development UI. The scope preserves route, submission and record data identities.",
+      "currentSourceSha256": "f786064bab737c6cdea33293782df1018a417671275fcc85640459ca2b16dee5",
+      "evidence": [
+        {
+          "method": "Exact owning pure catalog export and declared stock source",
+          "sourceSha256": "f786064bab737c6cdea33293782df1018a417671275fcc85640459ca2b16dee5",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-thirteen-integration/core-catalog-delta-receipt.json",
+            "receiptSha256": "c3e33d673efc6839d2f1f8676fd7c5153045b3cb0114fbb7b28fd59cf3591405",
+            "registeredPairs": 27
+          }
+        }
+      ]
     },
     {
       "path": "packages/core/src/i18n/field-catalog.es.ts",
@@ -41514,7 +41556,7 @@
       "sourceTags": [
         "5931-recipe-producer-repair"
       ],
-      "currentSourceSha256": "61f5347c5688ab224c75d96c0ee9ecb1c6bc8a67c376fb381292846c5c336d6c"
+      "currentSourceSha256": "bba02b59b8af1134440c57c377338ab9652a013acf450f9ac781309b5f71f5b3"
     },
     {
       "path": "packages/core/src/vite-plugin/resources-route.ts",
@@ -52852,7 +52894,7 @@
           }
         }
       ],
-      "currentSourceSha256": "cbcf37303e25af19d447a2f517178b38b47ab6f6a500a5b776e48e0a56136c27"
+      "currentSourceSha256": "dd894068e99138b2dd9f14b14c03e024bc4987f5441d4a66f32a1f3221d3bca7"
     },
     {
       "path": "packages/images/src/svelte/strings.ts",
@@ -70516,7 +70558,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "aad053aee267e1f623f56f41f0b5e2b182a1eceb4a9cbdd967266db75d12be81"
+      "currentSourceSha256": "76064955eb874c495d1bae7e6d9ddf64d743d6df8df03da11e77933074f2a62d"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70626,7 +70668,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "fa419add986a787863af43c274e17edfdb3ecd649d5210e203230dfcd0dd8d87"
+      "currentSourceSha256": "ab64d65d121c5b457d0241e003f099d69cbe48419c3332c296b7b3196f60ef23"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -70895,7 +70937,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "df6eba32fa335cd6b984147347ef7a2beabe64f63de7d2e2e2ebad768ac78293"
+      "currentSourceSha256": "0d9a4c3851cbfde3d1dd96e203124bfbae76f8b92dc4e0e61793c2f03783b468"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/events.generated.ts",
@@ -73132,7 +73174,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "8f048a1bb403ee868d70d79da59ad7165f66dbe96e5e74a21a604b2f5b125dd8"
+      "currentSourceSha256": "5e71b5317db2aa09d8aa3d1bb62a5513a040f721e6af65165acc9fc384679a34"
     },
     {
       "path": "packages/planner/src/lib/overviews/validate.ts",
@@ -92063,7 +92105,7 @@
         "svelte-script",
         "nonshipped-host-explicit-exclusion-except-central-consumer"
       ],
-      "currentSourceSha256": "a99c2be106a9cfad51998efd879d6ac8f5067a3c8ebcc322047e4aa009c9779b"
+      "currentSourceSha256": "4b418f50fc95d5a0c2d221e30aef4348d875b59f51ccb8e6d81dea664a605ea1"
     },
     {
       "path": "packages/smrt-playground/src/svelte/i18n.ts",
@@ -99645,7 +99687,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "4ddc20d66ecb904fccdb8f055f81bf755d65f13ab5a52ff47cda753b07eab1a0"
+      "currentSourceSha256": "ccf49843bb044a85beb4f0e1003868382d716e40f7abeaf03ce7cfaf9af7c11b"
     },
     {
       "path": "packages/smrt-svelte/src/components/command-palette/rank.ts",
@@ -100094,7 +100136,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "26785242c52620e7316e256e560acaa3166dc2edce764443b7a625ab8bc102ca"
+      "currentSourceSha256": "6b18064d44c86fbe6518dd55485447a6c2bee7470670be3a457f87429ccd351a"
     },
     {
       "path": "packages/smrt-svelte/src/components/connect-ai/index.ts",
@@ -109351,7 +109393,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1cd80b6d837a365547ea78aedfeec2bd094662212d13076c81fc9ea5adac1223"
+      "currentSourceSha256": "4e0c463ad0dbc1f00f68dbb98b55f0549dbe6b9df7cc6c51847ad549462ada7f"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/EditForm.svelte",
@@ -109450,7 +109492,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "201d5876273c8c89a7a7ddcfd30b95ea6559baccbb61aa1e447782d82fc7be49"
+      "currentSourceSha256": "1d8ba039e77a1096da6792a44a24d3363aa26cf7ba4de98cd3721ad03b89beac"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/ListScreen.svelte",
@@ -109547,7 +109589,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "4cf3dfdf9a50ef59e7507bd25eb530bf23ca9b4a5a968e066e847a60f3973485"
+      "currentSourceSha256": "91d3b00baa0a751e452e812cd8c3a9a8b59e0504daa1937f4a37b524f26d9a56"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/RecipeScreens.svelte",

@@ -16911,6 +16911,20 @@
       ]
     },
     {
+      "path": "packages/core/src/i18n/development-ui-messages.es.ts",
+      "owner": "core",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
+      "path": "packages/core/src/i18n/development-ui-messages.ts",
+      "owner": "core",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/core/src/i18n/field-catalog.es.ts",
       "owner": "integration-catalog-composition",
       "sourceTags": [

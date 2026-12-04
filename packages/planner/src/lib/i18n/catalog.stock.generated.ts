@@ -649,12 +649,16 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/core/dist/i18n/catalog.js',
     publicSha256:
-      'f3d7a4b6a41fafd18533479ef586732de5bd2bd3d3092db75065e897e1e500c8',
+      'c6cc19917246182fe65ac033b3bb01f9a2043f8420e90a206ba9fd9d6eecda2d',
     payloadSha256:
-      'fb8878af2dab587462c8bf0a2aac87b6c5ef357307d56d881af2edc6bdd3f7d9',
+      '0a1258afbac290d11e1b2d60e61269b1ddfbbe6016b61061f3577520ef902ff3',
     sourceFiles: {
       'packages/core/src/i18n/catalog.ts':
-        'bf0de2b2afacfe1229a80e7d7e2f8813f6bba37697c2925e1ec72ecba0d3cf5d',
+        'fa01bfb7913f8cc319486c0f49f6e9543027cce4dfbf05c2a213c8fc18049c09',
+      'packages/core/src/i18n/development-ui-messages.es.ts':
+        'f712091987dfe7070b2e09dfc040112e638a567353c78f030c7eb039028bb892',
+      'packages/core/src/i18n/development-ui-messages.ts':
+        'f786064bab737c6cdea33293782df1018a417671275fcc85640459ca2b16dee5',
       'packages/core/src/i18n/field-catalog.es.ts':
         'c108c9218597353fb2c1e30431d6935e2920c6b7be59a0118266a03b9dabdcc0',
       'packages/core/src/i18n/field-messages.ts':

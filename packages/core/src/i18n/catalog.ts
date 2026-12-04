@@ -1,3 +1,5 @@
+import { developmentUiSpanishMessages } from './development-ui-messages.es.js';
+import { interfaceEnglishMessages as developmentUiEnglishMessages } from './development-ui-messages.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
 /** Pure stock field inventory; no runtime registration or UI dependencies. */
 import { fieldEnglishMessages } from './field-messages.js';
@@ -31,6 +33,16 @@ export const messageCatalog = {
       template,
     })),
     ...Object.entries(modelSpanishMessages).map(([key, template]) => ({
+      key,
+      locale: 'es',
+      template,
+    })),
+    ...Object.entries(developmentUiEnglishMessages).map(([key, template]) => ({
+      key,
+      locale: 'en',
+      template,
+    })),
+    ...Object.entries(developmentUiSpanishMessages).map(([key, template]) => ({
       key,
       locale: 'es',
       template,

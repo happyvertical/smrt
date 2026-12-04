@@ -3,6 +3,7 @@ import {
   createModelProviders,
   createNavigationProvider,
   type PaletteManifestLike,
+  type PaletteRecordSearch,
   paletteModelsFromManifest,
 } from '../providers.js';
 import type { PaletteItem, PaletteProvider } from '../types.js';
@@ -420,6 +421,7 @@ it('uses only eligible manifest fields for blank record title fallback', async (
         },
       },
     },
+    perModelLimit: 4,
     searchRows: async () => [
       {
         id: 'no-title',
@@ -428,6 +430,8 @@ it('uses only eligible manifest fields for blank record title fallback', async (
         headline: 'Transient label',
         email: 'Sensitive label',
       },
+      { id: 0, title: ' ', email: 'Sensitive label' },
+      { id: 27, title: '', label: 'Undeclared label' },
       {
         id: 'known-title',
         title: '',
@@ -440,6 +444,8 @@ it('uses only eligible manifest fields for blank record title fallback', async (
     (await search(records, 'acme')).map(({ title, href }) => [title, href]),
   ).toEqual([
     ['no-title', '/customers/no-title'],
+    ['0', '/customers/0'],
+    ['27', '/customers/27'],
     ['Visible name', '/customers/known-title'],
   ]);
 });
@@ -484,4 +490,49 @@ it('keeps the canonical capped collection when stock labels reverse across local
     await search(records, 'same query');
   }
   expect(calls).toEqual(['alpha', 'alpha']);
+});
+
+it.each([
+  false,
+  true,
+])('caps final record membership before ordering translated captions (reverse=%s)', async (reverse) => {
+  const entries = ['Alpha', 'Zulu'].map((name) => {
+    const qualifier = `@happyvertical/smrt-catalog:${name}`;
+    return [
+      qualifier,
+      {
+        className: name,
+        qualifiedName: qualifier,
+        collection: name.toLowerCase(),
+        fields: { title: text() },
+        decoratorConfig: {},
+      },
+    ] as const;
+  });
+  const searchRows = vi.fn(async ({ model }: PaletteRecordSearch) => [
+    { id: 'first', title: model.collection },
+    { id: 'second', title: model.collection },
+  ]);
+  const [, records] = createModelProviders({
+    manifest: { objects: Object.fromEntries(entries) },
+    maxModels: 2,
+    perModelLimit: 2,
+    hasMessage: () => true,
+    translate: (key) => (key.includes('Alpha') === reverse ? 'Zebra' : 'Anvil'),
+    searchRows,
+  });
+  const request = async (limit: number) =>
+    (await records.search?.('same query', { ...ctx(), limit }))?.map(
+      ({ id, href }) => [id, href],
+    );
+  const alpha = ['@happyvertical/smrt-catalog:Alpha:first', '/alpha/first'];
+  const zulu = ['@happyvertical/smrt-catalog:Zulu:first', '/zulu/first'];
+  expect.soft(await request(1)).toEqual([alpha]);
+  expect(
+    searchRows.mock.calls.map(([{ model }]) => model.collection).sort(),
+  ).toEqual(['alpha', 'zulu']);
+  expect(await request(3)).toEqual([
+    ...(reverse ? [zulu, alpha] : [alpha, zulu]),
+    ['@happyvertical/smrt-catalog:Alpha:second', '/alpha/second'],
+  ]);
 });

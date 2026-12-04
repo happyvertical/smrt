@@ -13,6 +13,14 @@ import type { UnbilledItem } from '../types.js';
 
 const i18n = useI18n();
 const { t } = i18n;
+const itemTypeLabels = {
+  expense: B['commerce.invoice_line_items.source_expense'],
+  time: B['commerce.invoice_line_items.source_time'],
+} satisfies Record<UnbilledItem['type'], string>;
+
+function itemTypeLabel(type: UnbilledItem['type']): string {
+  return Object.hasOwn(itemTypeLabels, type) ? t(itemTypeLabels[type]) : type;
+}
 
 /** Props for UnbilledItems component */
 export interface Props {
@@ -134,7 +142,7 @@ const someSelected = $derived(
           />
           <div class="smrt-unbilled-items__content" data-smrt-part="body">
             <div class="smrt-unbilled-items__main" data-smrt-part="row">
-              <span class="smrt-unbilled-items__type smrt-unbilled-items__type-{item.type}" data-smrt-part="badge">{item.type}</span>
+              <span class="smrt-unbilled-items__type smrt-unbilled-items__type-{item.type}" data-smrt-part="badge">{itemTypeLabel(item.type)}</span>
               <span class="smrt-unbilled-items__description" data-smrt-part="title">{item.description}</span>
             </div>
             <div class="smrt-unbilled-items__meta" data-smrt-part="meta">

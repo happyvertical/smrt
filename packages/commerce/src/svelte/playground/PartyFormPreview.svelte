@@ -19,7 +19,32 @@ interface Props {
 
 let { kind }: Props = $props();
 const { t } = useI18n();
-let errors = $state<PartyFormErrors>({});
+type Feedback =
+  | {
+      key:
+        | 'commerce.party.demo_contact_added'
+        | 'commerce.party.demo_contact_removed';
+    }
+  | {
+      key: 'commerce.party.demo_rejected';
+      field: 'creditLimit' | 'minimumOrder';
+    };
+
+let feedback = $state<Feedback>();
+const errors = $derived<PartyFormErrors>(
+  feedback
+    ? {
+        form: t(feedback.key),
+        ...(feedback.key === 'commerce.party.demo_rejected'
+          ? {
+              fields: {
+                [feedback.field]: t(M['commerce.party.demo_invalid_amount']),
+              },
+            }
+          : {}),
+      }
+    : {},
+);
 let customerValues = $state<CustomerFormValues>({
   profileId: 'profile-riverstone',
   identityKind: 'business',
@@ -154,7 +179,7 @@ function applyIntent(intent: string): void {
     if (kind === 'customer')
       customerValues = { ...customerValues, contacts: next };
     else vendorValues = { ...vendorValues, contacts: next };
-    errors = { form: t(M['commerce.party.demo_contact_added']) };
+    feedback = { key: M['commerce.party.demo_contact_added'] };
     return;
   }
   if (intent.startsWith('removeContact:')) {
@@ -163,16 +188,12 @@ function applyIntent(intent: string): void {
     if (kind === 'customer')
       customerValues = { ...customerValues, contacts: next };
     else vendorValues = { ...vendorValues, contacts: next };
-    errors = { form: t(M['commerce.party.demo_contact_removed']) };
+    feedback = { key: M['commerce.party.demo_contact_removed'] };
     return;
   }
-  errors = {
-    form: t(M['commerce.party.demo_rejected']),
-    fields: {
-      [kind === 'customer' ? 'creditLimit' : 'minimumOrder']: t(
-        M['commerce.party.demo_invalid_amount'],
-      ),
-    },
+  feedback = {
+    key: M['commerce.party.demo_rejected'],
+    field: kind === 'customer' ? 'creditLimit' : 'minimumOrder',
   };
 }
 

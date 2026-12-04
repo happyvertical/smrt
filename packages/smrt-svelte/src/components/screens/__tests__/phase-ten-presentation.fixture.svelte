@@ -9,6 +9,7 @@ import CommandPalette from '../../command-palette/CommandPalette.svelte';
 import { createCommandPalette } from '../../command-palette/controller.svelte.js';
 import { createModelProviders } from '../../command-palette/providers.js';
 import ImportExport from '../../import-export/ImportExport.svelte';
+import DetailScreen from '../DetailScreen.svelte';
 import EditForm from '../EditForm.svelte';
 import ListScreen from '../ListScreen.svelte';
 
@@ -16,12 +17,14 @@ let {
   snapshot,
   navigate,
   io,
+  detail,
   edit,
   list,
 }: {
   snapshot: I18nSnapshot;
   navigate?: (href: string) => void;
   io?: ComponentProps<typeof ImportExport>;
+  detail?: ComponentProps<typeof DetailScreen>;
   edit?: ComponentProps<typeof EditForm>;
   list?: ComponentProps<typeof ListScreen>;
 } = $props();
@@ -67,6 +70,8 @@ const palette = createCommandPalette({
 
 {#if io}
   <ImportExport {...io} />
+{:else if detail}
+  <DetailScreen {...detail} />
 {:else if edit}
   <EditForm {...edit} />
 {:else if list}
