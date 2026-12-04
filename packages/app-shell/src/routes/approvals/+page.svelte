@@ -18,6 +18,7 @@ import ApprovalCard from '#lib/components/ApprovalCard.svelte';
 import { ApiError, decideApproval } from '#lib/ui/api.js';
 import { createLocalizedApprovals } from '#lib/ui/approvals.js';
 import { DEPENDS } from '#lib/ui/events.js';
+import type { ApprovalView } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
@@ -26,9 +27,12 @@ let { data }: PageProps = $props();
 const groups = $derived(splitApprovals(data.approvals));
 let busyId = $state('');
 let messages: Record<string, Feedback | null> = $state({});
-let status = $state<Feedback | null>(null);
+let status = $state<Feedback | (() => Feedback) | null>(null);
 
-async function decide(id: string, summary: string, approve: boolean) {
+async function decide(approval: ApprovalView, approve: boolean) {
+  // Snapshot semantic input: list refreshes must not rename the action just decided.
+  const decidedApproval = structuredClone($state.snapshot(approval));
+  const id = decidedApproval.id;
   busyId = id;
   messages = { ...messages, [id]: null };
   status = null;
@@ -45,10 +49,11 @@ async function decide(id: string, summary: string, approve: boolean) {
               ],
             ),
       };
-      status = ownedFeedback(
-        ShellM['app_shell.page.approved_but_the_outcome_is_unknown_3cd558'],
-        { summary },
-      );
+      status = () =>
+        ownedFeedback(
+          ShellM['app_shell.page.approved_but_the_outcome_is_unknown_3cd558'],
+          { summary: approvalHeading(decidedApproval) },
+        );
     } else if (out.status === 'failed') {
       messages = {
         ...messages,
@@ -60,18 +65,19 @@ async function decide(id: string, summary: string, approve: boolean) {
               ],
             ),
       };
-      status = ownedFeedback(
-        ShellM['app_shell.page.approved_but_it_failed_3dc51b'],
-        { summary },
-      );
+      status = () =>
+        ownedFeedback(ShellM['app_shell.page.approved_but_it_failed_3dc51b'], {
+          summary: approvalHeading(decidedApproval),
+        });
     } else {
-      status = ownedFeedback(
-        approve
-          ? ShellM['app_shell.page.approved']
-          : ShellM['app_shell.page.denied'],
-        undefined,
-        `: ${summary}`,
-      );
+      status = () =>
+        ownedFeedback(
+          approve
+            ? ShellM['app_shell.page.approved']
+            : ShellM['app_shell.page.denied'],
+          undefined,
+          `: ${approvalHeading(decidedApproval)}`,
+        );
     }
   } catch (e) {
     const message =
@@ -109,7 +115,7 @@ async function decide(id: string, summary: string, approve: boolean) {
     </div>
   </header>
 
-  <p class="smrt-app-shell-approvals__sr-only" role="status" aria-live="polite" data-smrt-part="label">{feedbackText(status,shellT)}</p>
+  <p class="smrt-app-shell-approvals__sr-only" role="status" aria-live="polite" data-smrt-part="label">{feedbackText(typeof status === 'function' ? status() : status,shellT)}</p>
 
   <section aria-labelledby="pending-h">
     <h2 id="pending-h">
@@ -124,7 +130,7 @@ async function decide(id: string, summary: string, approve: boolean) {
             {approval}
             busy={busyId === approval.id}
             message={feedbackText(messages[approval.id],shellT)}
-            ondecide={(approve) => decide(approval.id, approvalHeading(approval), approve)}
+            ondecide={(approve) => decide(approval, approve)}
           />
         {/each}
       </div>

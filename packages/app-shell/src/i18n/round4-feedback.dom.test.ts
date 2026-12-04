@@ -204,6 +204,72 @@ for (const mode of [
     }
     expect(fetcher).toHaveBeenCalledOnce();
   });
+// The decided action keeps its identity even when refreshed list data changes.
+for (const mode of ['approved', 'denied', 'unknown', 'failed'] as const)
+  for (const source of ['missing', 'empty', 'authored'] as const)
+    it(`approval semantic heading ${mode} ${source} follows locale without replacing authored text`, async () => {
+      const authored = text('en', 'app_shell.approvals.delete_record_ca3ee2');
+      const approval = {
+        id: 'a1',
+        status: 'pending',
+        summary: '',
+        ...(source === 'authored'
+          ? { humanSummary: authored }
+          : source === 'empty'
+            ? { humanSummary: '' }
+            : {}),
+        preview: {},
+        action: { kind: 'record-delete', model: 'Customer', id: 'c1' },
+        requestedBy: '',
+        decidedBy: '',
+        decidedAt: '',
+        result: null,
+        createdAt: '2026-11-10T00:00:00Z',
+      };
+      const fetcher = vi.fn(
+        async () => new Response(JSON.stringify({ status: mode })),
+      );
+      vi.stubGlobal('fetch', fetcher);
+      const store = await render(Approvals, {
+        data: { approvals: [approval] },
+      });
+      target
+        .querySelectorAll<HTMLButtonElement>(
+          '[data-smrt-component="AssistantApprovalCard"] button',
+        )
+        [mode === 'denied' ? 1 : 0].click();
+      await vi.waitFor(() =>
+        expect(target.querySelector('[role="status"]')?.textContent).not.toBe(
+          '',
+        ),
+      );
+      Object.assign(approval, {
+        humanSummary: 'Changed after decision',
+        preview: { modelLabel: 'Changed after decision' },
+      });
+      for (const locale of ['en', 'es', 'en']) {
+        store.snapshot = { locale, messages: messages(locale) };
+        await tick();
+        const summary =
+          source === 'authored'
+            ? authored
+            : text(locale, 'app_shell.approvals.delete_record_ca3ee2');
+        const expected =
+          mode === 'approved' || mode === 'denied'
+            ? `${text(locale, `app_shell.page.${mode}`)}: ${summary}`
+            : text(
+                locale,
+                mode === 'unknown'
+                  ? 'app_shell.page.approved_but_the_outcome_is_unknown_3cd558'
+                  : 'app_shell.page.approved_but_it_failed_3dc51b',
+                { summary },
+              );
+        expect(target.querySelector('[role="status"]')?.textContent).toBe(
+          expected,
+        );
+      }
+      expect(fetcher).toHaveBeenCalledOnce();
+    });
 for (const mode of ['unknown', 'failed'] as const)
   for (const literal of literals)
     it(`approval ${mode} preserves downstream literal ${literal}`, async () => {

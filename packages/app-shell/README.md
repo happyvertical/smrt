@@ -725,3 +725,20 @@ Assistant engine summaries carry explicit parser provenance in presentation help
 unrecognized summaries stay literal, including text resembling fallback messages.
 Import finding nulls use a localized blank sentinel; supplied values and omitted
 undefined values retain their original meaning.
+
+### Native SSR browser regression
+
+After the normal package build, run this opt-in scenario from the repository
+root (Chrome/Chromium is required; it is not added to ordinary Vitest runs):
+
+```sh
+CHROME_PATH=/path/to/chrome hv-heavy -- node --test packages/app-shell/tests/native-ssr-hydration.browser.mjs
+```
+
+It starts the built native server with its normal local SQLite runtime and
+loopback owner bootstrap, then seeds a record through the public MCP/record
+surfaces. EN/ES root attributes, literal marker values in server-rendered cells
+and serialized hydration data, and post-hydration cells are checked independently.
+Arabic requests currently fall back to EN; this is not a native RTL-locale test.
+Set `SMRT_NATIVE_SSR_EVIDENCE_DIR` to a private directory to retain table-only
+screenshots, credential-free SSR/hydration excerpts, and source/asset hashes.
