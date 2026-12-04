@@ -226,7 +226,10 @@ function attachEventListeners(manifest: SmrtManifest, client: ApiClient) {
           `[data-count="${obj.collection}"]`,
         );
         if (countEl) {
-          countEl.textContent = smrtDevelopmentUiText('item_count', { count });
+          countEl.textContent = smrtDevelopmentUiText(
+            count === 1 ? 'item_count_one' : 'item_count',
+            { count },
+          );
         }
       } catch (error) {
         console.error(`Error loading count for ${obj.collection}:`, error);

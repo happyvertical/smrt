@@ -80,6 +80,8 @@ it('sorts ñ as a distinct Spanish letter while preserving ties and empty-last',
     ).map((row) => row.id);
   expect(ids('en', 'ascending')).toEqual(['a', 'b', 'c', 'empty']);
   expect(ids('es', 'ascending')).toEqual(['b', 'c', 'a', 'empty']);
+  expect(ids('en_US', 'ascending')).toEqual(['a', 'b', 'c', 'empty']);
+  expect(ids('es_ES', 'descending')).toEqual(['b', 'c', 'a', 'empty']);
   expect(ids('es', 'descending')).toEqual(['a', 'b', 'c', 'empty']);
   expect(rows.map((row) => row.id)).toEqual(['a', 'b', 'c', 'empty']);
 });

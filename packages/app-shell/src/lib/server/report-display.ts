@@ -21,7 +21,7 @@ export class ReportFailure extends HttpError {
   }
 
   ownerSummary(): string {
-    if (!this.reason) return this.message;
+    if (!this.reason || this.reason === 'invalid_result') return this.message;
     return englishTranslate(reportFailureKey(this.reason));
   }
 }
@@ -106,7 +106,7 @@ export function reportFailure(
         : ' Check the values in this field.';
       return new ReportFailure(
         400,
-        undefined,
+        'invalid_result',
         `The total of ${fieldLabel(measure.field, field)} is too large to show exactly.${hint}`,
       );
     }

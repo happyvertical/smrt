@@ -298,17 +298,17 @@ it.each([
   const href = link.getAttribute('href');
   expect(href).toContain('/new');
   expect(label.textContent).toBe(
-    list ? 'No my <b>orders</b> yet.' : 'No my <b>orders</b> yet',
+    list ? 'No My <b>Orders</b> yet.' : 'No My <b>Orders</b> yet',
   );
   await setLocale('es');
   expect(label.textContent).toBe(
-    list ? 'Aún no hay my <b>orders</b>.' : 'No hay my <b>orders</b> todavía',
+    list ? 'Aún no hay My <b>Orders</b>.' : 'No hay My <b>Orders</b> todavía',
   );
   await setLocale('es', {
     [list ? 'app_shell.record_list.empty' : 'app_shell.related_records.empty']:
       '{label} (vacío)',
   });
-  expect(label.textContent).toBe('my <b>orders</b> (vacío)');
+  expect(label.textContent).toBe('My <b>Orders</b> (vacío)');
   expect(label.querySelector('b')).toBeNull();
   expect(link.getAttribute('href')).toBe(href);
 });

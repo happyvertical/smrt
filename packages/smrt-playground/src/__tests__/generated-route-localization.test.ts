@@ -39,7 +39,7 @@ beforeAll(async () => {
     writeFileSync(
       join(fixture, 'catalog-module.ts'),
       `
-      export default {
+      export default [{
         packageName: '@happyvertical/smrt-content',
         displayName: ${JSON.stringify(literalModule)},
         description: ${JSON.stringify(literalDescription)},
@@ -57,8 +57,30 @@ beforeAll(async () => {
           } },
           { id: 'stock-modes', title: 'Generic controls', modes: { mock: true, live: true } },
         ],
-      };
+      }, {
+        packageName: '@happyvertical/smrt-zeta-fixture',
+        moduleMeta: {
+          name: 'zeta',
+          displayName: 'Zeta package',
+          displayNameKey: 'fixture.zeta.name',
+          description: 'Zeta stock description',
+          descriptionKey: 'fixture.zeta.description',
+        },
+        entries: [{ id: 'card', title: 'Base card' }, { id: 'base', title: 'Base preview' }],
+      }];
     `,
+    );
+    writeFileSync(
+      join(fixture, 'local-module.ts'),
+      `
+      export default {
+        packageName: '@happyvertical/smrt-zeta-fixture',
+        entries: [
+          { id: 'card', title: 'Local card override' },
+          { id: 'added', title: 'Local preview' },
+        ],
+      };
+      `,
     );
     writeFileSync(
       join(fixture, 'Harness.svelte'),
@@ -97,6 +119,12 @@ beforeAll(async () => {
                 locale === 'es'
                   ? 'Descripción de catálogo'
                   : 'Stock description',
+              'fixture.zeta.name':
+                locale === 'es' ? 'Paquete Zeta' : 'Zeta package',
+              'fixture.zeta.description':
+                locale === 'es'
+                  ? 'Descripción de Zeta'
+                  : 'Zeta stock description',
             },
           },
         ];
@@ -127,7 +155,7 @@ beforeAll(async () => {
         smrtPlaygroundVitePlugin({
           mode: 'workspace',
           workspaceRoot: fixture,
-          packagesPattern: 'catalog-module.ts',
+          packagesPattern: '{catalog-module,local-module}.ts',
         }),
         svelte(),
       ],
@@ -237,5 +265,45 @@ it('preserves module display name and description over reusable stock meta keys'
     expect(
       text('#generated [data-testid="playground-package-landing"] header span'),
     ).toBe(literalDescription);
+  }
+});
+
+it('keeps translated package captions when a discovered local module replaces only entries', () => {
+  const packageId = '@happyvertical/smrt-zeta-fixture';
+  const panel = '#generated [data-testid="playground-package-landing"]';
+  const override = document.querySelector(
+    `#generated [data-playground-entry="${packageId}:card"]`,
+  );
+  const summary = override?.closest('details')?.querySelector('summary');
+  expect(summary).toBeInstanceOf(HTMLElement);
+  summary?.click();
+  fixture().flush();
+
+  for (const locale of ['en', 'es', 'en'] as const) {
+    fixture().switchLocale(locale);
+    const displayName = locale === 'es' ? 'Paquete Zeta' : 'Zeta package';
+    expect
+      .soft(text('#generated [data-testid="playground-selected-module"]'))
+      .toBe(displayName);
+    expect.soft(text(`${panel} h2`)).toBe(displayName);
+    expect(text(`${panel} header span`)).toBe(
+      locale === 'es' ? 'Descripción de Zeta' : 'Zeta stock description',
+    );
+    expect(text(`${panel} [data-testid="playground-selected-package"]`)).toBe(
+      packageId,
+    );
+    expect(
+      Array.from(
+        document.querySelectorAll(`${panel} [data-playground-landing-entry]`),
+        (entry) => [
+          entry.getAttribute('data-playground-landing-entry'),
+          entry.querySelector('strong')?.textContent,
+        ],
+      ),
+    ).toEqual([
+      [`${packageId}:base`, 'Base preview'],
+      [`${packageId}:card`, 'Local card override'],
+      [`${packageId}:added`, 'Local preview'],
+    ]);
   }
 });

@@ -120,3 +120,73 @@ it('keeps explicit module captions, including empty text, through resolution and
     ])[0].displayName,
   ).toBe('');
 });
+
+it.each([
+  {
+    captions: { displayName: 'Addons' },
+    displayName: 'Addons',
+    description: 'Descripción de catálogo',
+  },
+  {
+    captions: { description: 'Raw description' },
+    displayName: 'Nombre de catálogo',
+    description: 'Raw description',
+  },
+  {
+    captions: { displayName: '', description: '' },
+    displayName: '',
+    description: '',
+  },
+  {
+    captions: { displayName: 'base.name', description: 'base.description' },
+    displayName: 'base.name',
+    description: 'base.description',
+  },
+  {
+    captions: {
+      displayNameKey: 'override.name',
+      descriptionKey: 'override.description',
+    },
+    displayName: 'Nombre propio',
+    description: 'Descripción propia',
+  },
+])('preserves explicit overrides through same-package entries-only additions ($displayName)', ({
+  captions,
+  displayName,
+  description,
+}) => {
+  const packageName = '@happyvertical/smrt-addons';
+  const base: SmrtPlaygroundModule = {
+    packageName,
+    displayName: 'Catalog name',
+    displayNameKey: 'base.name',
+    description: 'Catalog description',
+    descriptionKey: 'base.description',
+    entries: [{ id: 'base', title: 'Catalog preview' }],
+  };
+  const literals: Record<string, string> = {
+    'base.name': 'Nombre de catálogo',
+    'base.description': 'Descripción de catálogo',
+    'override.name': 'Nombre propio',
+    'override.description': 'Descripción propia',
+  };
+  const [merged] = mergePlaygroundModules(
+    localizePlaygroundModules(
+      [
+        base,
+        { packageName, ...captions, entries: [] },
+        { packageName, entries: [{ id: 'added', title: 'App preview' }] },
+      ],
+      (key) => literals[key] ?? key,
+    ),
+  );
+  expect(merged).toMatchObject({ packageName, displayName, description });
+  if (captions.displayNameKey) {
+    expect(merged.displayNameKey).toBe(captions.displayNameKey);
+    expect(merged.descriptionKey).toBe(captions.descriptionKey);
+  }
+  expect(merged.entries.map((entry) => entry.qualifiedId)).toEqual([
+    `${packageName}:added`,
+    `${packageName}:base`,
+  ]);
+});

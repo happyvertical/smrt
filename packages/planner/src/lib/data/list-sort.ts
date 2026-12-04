@@ -1,3 +1,5 @@
+import { plannerFormatLocale } from '../i18n/translate.js';
+
 /** Sort state belongs to a rendered list, never to its data source. */
 export interface ListSort {
   key: string;
@@ -42,7 +44,7 @@ export function sortListRows<T>(
   locale = 'en-US',
 ): T[] {
   if (!sort) return [...rows];
-  const collator = new Intl.Collator(locale, {
+  const collator = new Intl.Collator(plannerFormatLocale(locale), {
     numeric: true,
     sensitivity: 'base',
   });

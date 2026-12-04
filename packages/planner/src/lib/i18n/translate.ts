@@ -5,12 +5,50 @@ export type PlannerTranslate = (
   key: string,
   variables?: Record<string, string | number | boolean | null | undefined>,
 ) => string;
-export const english: PlannerTranslate = (key, variables) =>
-  (plannerCodeDefault(key) ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
-    variables && Object.hasOwn(variables, name)
-      ? String(variables[name] ?? '')
-      : token,
-  );
+/** Choose a formatting locale without replacing a host's message snapshot. */
+export function plannerFormatLocale(locale: string): string {
+  try {
+    return Intl.getCanonicalLocales(locale)[0] ?? 'en-US';
+  } catch {
+    return 'en-US';
+  }
+}
+
+const messageMembership = Symbol('Planner message membership');
+type PlannerTranslateWithMembership = PlannerTranslate & {
+  [messageMembership]?: (key: string) => boolean;
+};
+
+type TranslationCallback<Variables> = (
+  key: string,
+  variables?: Variables,
+) => string;
+
+/** Carry the owning view's lookup capability through existing presenter callbacks. */
+export function withPlannerMessageMembership<Variables>(
+  t: TranslationCallback<Variables>,
+  hasMessage: (key: string) => boolean,
+): TranslationCallback<Variables> {
+  const translate: TranslationCallback<Variables> = (key, variables) =>
+    t(key, variables);
+  return Object.assign(translate, { [messageMembership]: hasMessage });
+}
+
+export function hasPlannerMessage(t: PlannerTranslate, key: string): boolean {
+  const lookup = (t as PlannerTranslateWithMembership)[messageMembership];
+  // A bare trusted callback's result is authoritative, including keys and blanks.
+  return lookup?.(key) ?? true;
+}
+
+export const english = withPlannerMessageMembership(
+  (key, variables?: Parameters<PlannerTranslate>[1]) =>
+    (plannerCodeDefault(key) ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
+      variables && Object.hasOwn(variables, name)
+        ? String(variables[name] ?? '')
+        : token,
+    ),
+  (key) => plannerCodeDefault(key) !== undefined,
+);
 
 export interface PlannerMessageReference {
   key: string;

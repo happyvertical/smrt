@@ -19,7 +19,7 @@ import {
 import type { CatalogField, CatalogModel } from '../catalog/types.ts';
 import { isMoneyField } from '../data/fakes.ts';
 import { fieldLabel } from '../data/format.ts';
-import type { PlannerTranslate } from '../i18n/translate.js';
+import { hasPlannerMessage, type PlannerTranslate } from '../i18n/translate.js';
 import { type Recipe, recipeNav } from '../recipes/index.ts';
 
 /** The RuntimeReport model saved reports are rows of. */
@@ -53,9 +53,7 @@ export function reportCaption(
   key: string | null | undefined,
   literal: string,
 ): string {
-  if (!key) return literal;
-  const value = t(key);
-  return value === key ? literal : value;
+  return key && hasPlannerMessage(t, key) ? t(key) : literal;
 }
 
 function columnType(field: CatalogField): RuntimeReportColumnType | null {

@@ -122,7 +122,7 @@ describe('related records', () => {
     await tick();
     const empty = container.querySelector('[data-smrt-part="empty"]');
     expect(empty?.textContent?.replace(/\s+/g, ' ')).toContain(
-      'No orders yet · Add order',
+      'No Orders yet · Add order',
     );
     expect(
       [...container.querySelectorAll('button')].some(
@@ -136,18 +136,18 @@ describe('related records', () => {
 
   it.each([
     {
-      label: 'Orders',
-      enInline: 'No orders yet · Add order',
-      esInline: 'No hay orders todavía · Añadir order',
-      enSentence: 'No orders for Ada Lovelace yet.',
-      esSentence: 'No hay orders para Ada Lovelace todavía.',
+      label: 'VIP Orders',
+      enInline: 'No VIP Orders yet · Add vip order',
+      esInline: 'No hay VIP Orders todavía · Añadir vip order',
+      enSentence: 'No VIP Orders for Ada Lovelace yet.',
+      esSentence: 'No hay VIP Orders para Ada Lovelace todavía.',
     },
     {
       label: 'Pedidos',
-      enInline: 'No pedidos yet · Add pedido',
-      esInline: 'No hay pedidos todavía · Añadir pedido',
-      enSentence: 'No pedidos for Ada Lovelace yet.',
-      esSentence: 'No hay pedidos para Ada Lovelace todavía.',
+      enInline: 'No Pedidos yet · Add pedido',
+      esInline: 'No hay Pedidos todavía · Añadir pedido',
+      enSentence: 'No Pedidos for Ada Lovelace yet.',
+      esSentence: 'No hay Pedidos para Ada Lovelace todavía.',
     },
   ])('keeps inline and sentence punctuation across en/es/en with the host label $label', async (copy) => {
     const info = shop();
@@ -217,6 +217,20 @@ describe('related records', () => {
       ).toBe(locale === 'es' ? copy.esSentence : copy.enSentence);
       expect(info.models.Order.label).toBe(copy.label);
     }
+    const spanish = snapshot('es');
+    store.snapshot = {
+      ...spanish,
+      messages: {
+        ...spanish.messages,
+        'app_shell.related_records.empty_for': '{record} → {label}',
+      },
+    };
+    await tick();
+    expect(
+      container
+        .querySelector('[role="tabpanel"] [data-smrt-part="empty"]')
+        ?.textContent?.trim(),
+    ).toBe(`Ada Lovelace → ${copy.label}`);
   });
 
   it('sorts a model list by its main date, newest first', async () => {

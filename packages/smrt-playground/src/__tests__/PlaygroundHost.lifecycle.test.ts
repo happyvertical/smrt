@@ -136,14 +136,12 @@ function entry(
 function modules(...entries: SmrtPlaygroundEntry[]): SmrtPlaygroundModule[] {
   return [{ packageName, entries }];
 }
-function start(...entries: SmrtPlaygroundEntry[]) {
-  const store = fixture.createI18nContext(english);
+function start(store: I18nStore, ...entries: SmrtPlaygroundEntry[]) {
   harness = fixture.mountHarness(target, {
     store,
     modules: modules(...entries),
     entryId: `${packageName}:draft`,
   });
-  return store;
 }
 function find<T extends HTMLElement>(selector: string): T {
   const element = target.querySelector<T>(selector);
@@ -155,15 +153,20 @@ const input = () =>
 const output = () => find('[data-testid="playground-preview-stage"] output');
 
 it('keeps the lazy preview and its draft through locale, mode, and same-loader props updates', async () => {
-  const load = vi.fn(async () => ({ default: fixture.Draft }));
+  const store = fixture.createI18nContext(english);
+  const loaderLocales: string[] = [];
+  const load = vi.fn(async () => {
+    loaderLocales.push(store.locale);
+    return { default: fixture.Draft };
+  });
   const original = entry(load);
-  const store = start(original);
+  start(store, original);
   await fixture.tick();
   await fixture.tick();
   const draft = input();
   draft.value = 'Unsaved draft';
   draft.dispatchEvent(new Event('input', { bubbles: true }));
-  expect(load).toHaveBeenCalledTimes(1);
+  expect(loaderLocales).toEqual(['en']);
   expect(load.mock.contexts[0]).toMatchObject({ id: 'draft' });
   expect(output().textContent).toBe('Default props');
 
@@ -172,7 +175,9 @@ it('keeps the lazy preview and its draft through locale, mode, and same-loader p
   expect(find('[data-testid="playground-preview-title"]').textContent).toBe(
     'Vista previa del borrador',
   );
-  expect(load).toHaveBeenCalledTimes(1);
+  expect.soft(loaderLocales).toEqual(['en']);
+  await fixture.tick();
+  expect(input().value).toBe('Unsaved draft');
   expect(input()).toBe(draft);
   const live = find<HTMLButtonElement>('[data-playground-mode="live"]');
   expect(live.textContent?.trim()).toBe('En directo');
@@ -209,7 +214,7 @@ it('reloads for a replacement loader or selection and ignores superseded results
     .fn()
     .mockReturnValueOnce(replaced.promise)
     .mockReturnValueOnce(chosen.promise);
-  start(entry(load));
+  start(fixture.createI18nContext(english), entry(load));
   await fixture.tick();
 
   harness.replaceModules(

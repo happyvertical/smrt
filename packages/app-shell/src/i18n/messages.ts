@@ -73,6 +73,7 @@ export const M = defineMessages({
     'You can view records in {model}. Ask the owner if you need to add a record.',
   'app_shell.welcome.progress': 'Step {current} of {total}',
   'app_shell.related_records.empty': 'No {label} yet',
+  'app_shell.related_records.empty_for': 'No {label} for {record} yet.',
   'app_shell.assistant_panel.repeated_step': '{label} (tried {count} times)',
   'app_shell.native.policy.sign_in': 'sign in first',
   'app_shell.native.policy.owner_only': 'only the owner can do this',

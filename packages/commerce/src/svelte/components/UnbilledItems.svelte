@@ -142,7 +142,7 @@ const someSelected = $derived(
           />
           <div class="smrt-unbilled-items__content" data-smrt-part="body">
             <div class="smrt-unbilled-items__main" data-smrt-part="row">
-              <span class="smrt-unbilled-items__type smrt-unbilled-items__type-{item.type}" data-smrt-part="badge">{itemTypeLabel(item.type)}</span>
+              <span class="smrt-unbilled-items__type smrt-unbilled-items__type-{item.type}" data-stock-type={item.type === 'time' || item.type === 'expense' ? item.type : undefined} data-smrt-part="badge">{itemTypeLabel(item.type)}</span>
               <span class="smrt-unbilled-items__description" data-smrt-part="title">{item.description}</span>
             </div>
             <div class="smrt-unbilled-items__meta" data-smrt-part="meta">
@@ -301,9 +301,11 @@ const someSelected = $derived(
   .smrt-unbilled-items__type {
     font: var(--smrt-typography-label-small-font);
     font-weight: var(--smrt-typography-weight-medium, 500);
-    text-transform: uppercase;
     letter-spacing: 0.025em;
     border-radius: var(--smrt-radius-full);
+  }
+  .smrt-unbilled-items__type[data-stock-type] {
+    text-transform: uppercase;
   }
   .smrt-unbilled-items__type-expense {
     background: var(--smrt-color-tertiary-container);

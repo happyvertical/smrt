@@ -264,6 +264,12 @@ it('localizes a held workbook and table counts without replacing workbook labels
 
 const timeout =
   'This report took too long. Try a smaller period or fewer groups.';
+const overflow =
+  'The total of Total API is too large to show exactly. One of the VIP Orders probably has a mistyped VIP Quantity or Price.';
+const overflowEn =
+  'A report value is too large to show exactly. Check the values used by this report.';
+const overflowEs =
+  'Un valor del informe es demasiado grande para mostrarlo con exactitud. Comprueba los valores que usa el informe.';
 it.each([
   [
     'timeout',
@@ -271,12 +277,14 @@ it.each([
     'El informe tardó demasiado. Prueba con un período más corto o con menos grupos.',
   ],
   [undefined, timeout, timeout],
+  ['invalid_result', overflow, overflowEs, overflowEn],
+  [undefined, overflow, overflow],
   [
     undefined,
     'app_shell.report.failure.timeout',
     'app_shell.report.failure.timeout',
   ],
-])('renders saved report alert with provenance %s and raw fallback', async (problemReason, problem, expected) => {
+])('renders saved report alert with provenance %s and raw fallback', async (problemReason, problem, expected, english = problem) => {
   const setLocale = await render(ReportPage, {
     data: {
       name: 'report',
@@ -298,7 +306,7 @@ it.each([
     },
   });
   expect(target.querySelector('[role="alert"]')?.textContent).toContain(
-    problem,
+    english,
   );
   await setLocale();
   expect(target.querySelector('[role="alert"]')?.textContent).toContain(
@@ -312,17 +320,21 @@ const comparison =
 it.each([
   [
     'filter_comparison',
+    comparison,
+    comparison,
     'Un filtro de ese informe usaba una comparación que la aplicación no admite.',
   ],
-  [undefined, comparison],
-])('renders the assistant failure chip after switching locale (%s)', async (reportFailure, expected) => {
+  [undefined, comparison, comparison, comparison],
+  ['invalid_result', overflow, overflowEn, overflowEs],
+  [undefined, overflow, overflow, overflow],
+])('renders the assistant failure chip after switching locale (%s)', async (reportFailure, summary, english, expected) => {
   const events = [
     { type: 'tool_call', id: 'r1', name: 'app_runreport', args: '{}' },
     {
       type: 'tool_result',
       id: 'r1',
       name: 'app_runreport',
-      summary: comparison,
+      summary,
       ok: false,
       reportFailure,
     },
@@ -351,7 +363,7 @@ it.each([
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await vi.waitFor(() =>
     expect(target.querySelector('[role="alert"]')?.textContent).toContain(
-      comparison,
+      english,
     ),
   );
   await setLocale();

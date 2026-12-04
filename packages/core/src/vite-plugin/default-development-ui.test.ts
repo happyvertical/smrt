@@ -3,8 +3,9 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { createServer } from 'vite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { smrtPlugin } from './index.js';
 
 const template = fileURLToPath(
@@ -128,6 +129,58 @@ describe('default Vite development UI', () => {
       const en = await documentAt(origin, '/', 'en');
       expect(await browserModule(origin, en.html)).toBe(esModule);
       expect(esModule).toContain('function renderDashboard');
+    });
+  });
+
+  it('renders zero, one, and two record counts in both document languages', async () => {
+    await withDevelopmentUi('inherited', async (origin) => {
+      const cases = [
+        ['en', ['0 items', '1 item', '2 items']],
+        ['es', ['0 elementos', '1 elemento', '2 elementos']],
+      ] as const;
+      const collections = ['empty', 'single', 'multiple'];
+      const objects = Object.fromEntries(
+        collections.map((collection) => [collection, { collection }]),
+      );
+      const client = Object.fromEntries(
+        collections.map((collection, count) => [
+          collection,
+          { list: async () => Array.from({ length: count }, () => ({})) },
+        ]),
+      );
+      for (const [lang, expected] of cases) {
+        const { html } = await documentAt(origin, '/', lang);
+        expect(html).toContain(`<html lang="${lang}">`);
+        const emittedModule = await browserModule(origin, html);
+        const captions = new Map<string, { textContent: string }>(
+          collections.map((collection) => [
+            `[data-count="${collection}"]`,
+            { textContent: '' },
+          ]),
+        );
+        // Exercise the emitted count handler without loading unrelated dashboard
+        // API modules into the Node test. Vite's empty export has no effect here.
+        const executable = emittedModule.replace(/^export\s*\{\};?$/m, '');
+        runInNewContext(
+          `${executable}\nattachEventListeners({ objects }, client);`,
+          {
+            document: {
+              documentElement: { lang },
+              getElementById: () => null,
+              querySelector: (selector: string) => captions.get(selector),
+              addEventListener: () => {},
+            },
+            navigator: { language: 'fr' },
+            objects,
+            client,
+          },
+        );
+        await vi.waitFor(() => {
+          expect(
+            [...captions.values()].map((caption) => caption.textContent),
+          ).toEqual(expected);
+        });
+      }
     });
   });
 

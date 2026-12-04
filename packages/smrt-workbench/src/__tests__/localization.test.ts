@@ -131,10 +131,21 @@ it('localizes generated API parameter explanations without changing protocol ide
   );
 });
 
-it('passes every declared module interpolation bag without changing raw route metadata', () => {
+it.each([
+  ['en', '10,000', '0.0001', '0.0002', '-0.0001'],
+  ['es', '10.000', '0,0001', '0,0002', '-0,0001'],
+])('preserves interpolation precision and raw route metadata for %s', (locale, grouped, tiny, adjacent, negative) => {
   const loader = async () => {
     throw new Error('Projection must never invoke the loader');
   };
+  const titleVariables = Object.freeze({
+    count: 10000,
+    tiny: 0.0001,
+    adjacent: 0.0002,
+    negative: -0.0001,
+    zero: 0,
+    name: 'SKU 0001',
+  });
   const source: SmrtWorkbenchModule = {
     packageName: '@fixture/widgets',
     description: 'Module fallback',
@@ -149,7 +160,7 @@ it('passes every declared module interpolation bag without changing raw route me
           id: 'main',
           title: 'Route fallback',
           titleKey: 'routeTitle',
-          titleVariables: { count: 10000 },
+          titleVariables,
           descriptionKey: 'routeDescription',
           descriptionVariables: { name: 'Widget' },
           loadComponent: loader,
@@ -189,19 +200,29 @@ it('passes every declared module interpolation bag without changing raw route me
   const original = JSON.stringify(source);
   const translated = localizeWorkbenchModules(
     [source],
-    (key, vars) =>
-      key === 'unknown' ? key : `${key}: ${vars?.count ?? vars?.name}`,
-    'es',
+    (key, vars) => {
+      if (key === 'unknown') return key;
+      if (key === 'routeTitle') {
+        return `${vars?.name} (${vars?.count}, ${vars?.tiny}, ${vars?.adjacent}, ${vars?.negative}, ${vars?.zero})`;
+      }
+      return `${key}: ${vars?.count ?? vars?.name}`;
+    },
+    locale,
   )[0];
-  expect.soft(translated.description).toBe('module: 10.000');
-  expect.soft(translated.routeModule?.description).toBe('routeModule: 10.000');
+  expect.soft(translated.description).toBe(`module: ${grouped}`);
+  expect
+    .soft(translated.routeModule?.description)
+    .toBe(`routeModule: ${grouped}`);
   expect.soft(translated.routeModule?.routes.main).toMatchObject({
     id: 'main',
-    title: 'routeTitle: 10.000',
+    title: `SKU 0001 (${grouped}, ${tiny}, ${adjacent}, ${negative}, 0)`,
     description: 'routeDescription: Widget',
     props: { caller: 'Raw prop' },
   });
   expect(translated.routeModule?.routes.main.loadComponent).toBe(loader);
+  expect(translated.routeModule?.routes.main.titleVariables).toBe(
+    titleVariables,
+  );
   expect(translated.docs?.[0]).toMatchObject({
     title: 'Host document',
     path: 'README.md',

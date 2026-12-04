@@ -1,5 +1,6 @@
 /** Localizes only system feedback, never message bodies or source-owned choice labels. */
 import { AssistantTurnStreamError } from '../assistant-turn-events.js';
+import { stockHttpFailureStatus } from './components/assistant/assistant-http-client.js';
 import { L } from './strings.js';
 
 type Translate = (
@@ -9,6 +10,18 @@ type Translate = (
 export type OwnedFeedback =
   | string
   | { key: string; variables?: Record<string, string | number> };
+
+export function stockHttpFailureFeedback(
+  error: unknown,
+): OwnedFeedback | undefined {
+  const status = stockHttpFailureStatus(error);
+  if (status !== undefined) {
+    return {
+      key: L['chat.route_feedback.request_failed_status'],
+      variables: { status },
+    };
+  }
+}
 
 export function failureFeedback(
   error: unknown,

@@ -184,7 +184,14 @@ const originalModule = {
         id: 'draft',
         title: 'Original route',
         titleKey: 'fixture.route',
-        titleVariables: { count: 10000 },
+        titleVariables: {
+          count: 10000,
+          tiny: 0.0001,
+          adjacent: 0.0002,
+          negative: -0.0001,
+          zero: 0,
+          name: 'SKU 0001',
+        },
         description: 'Original route detail',
         descriptionKey: 'fixture.route_detail',
         descriptionVariables: { name: 'Widget' },
@@ -261,14 +268,14 @@ function replaceProject() {
 }
 const fixtureMessages = {
   en: {
-    'fixture.route': 'Draft route {count}',
+    'fixture.route': 'Draft route {count} ({name}, {tiny}, {adjacent}, {negative}, {zero})',
     'fixture.route_detail': 'Route for {name}',
     'fixture.module': 'Module for {count} widgets',
     'fixture.document': 'Document {count}',
     'fixture.limit': 'Limit {count}',
   },
   es: {
-    'fixture.route': 'Ruta de borrador {count}',
+    'fixture.route': 'Ruta de borrador {count} ({name}, {tiny}, {adjacent}, {negative}, {zero})',
     'fixture.route_detail': 'Ruta para {name}',
     'fixture.module': 'Módulo para {count} componentes',
     'fixture.document': 'Documento {count}',

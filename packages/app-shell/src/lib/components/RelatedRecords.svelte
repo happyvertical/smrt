@@ -102,7 +102,7 @@ function onTabKeys(event: KeyboardEvent) {
     {@const one = singularLabel(relInfo.label).toLowerCase()}
     <div class="smrt-related__panel" data-smrt-part="body">
       {#if rows.length === 0}
-        <p class="smrt-app-shell__muted" data-smrt-part="empty">{shellT(ShellM["app_shell.related_records.no"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel} {shellT(ShellM["app_shell.related_records.yet_sentence"])}</p>
+        <p class="smrt-app-shell__muted" data-smrt-part="empty">{shellT(ShellM["app_shell.related_records.empty_for"], { label: relInfo.label, record: thisLabel })}</p>
       {:else}
         <div class="smrt-app-shell__tablewrap">
           <table class="smrt-app-shell__table" data-smrt-part="table">
@@ -154,7 +154,7 @@ function onTabKeys(event: KeyboardEvent) {
       <ul class="smrt-related__empty" data-smrt-part="empty">
         {#each relations as rel (rel.key)}
           <li>
-            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel.toLowerCase() })}</span> ·
+            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span> ·
             <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
           </li>
         {/each}

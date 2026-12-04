@@ -26,6 +26,7 @@ import { EPOCH } from '../src/lib/data/fakes.ts';
 import { setSamplePack } from '../src/lib/data/packs.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
 import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
+import { withPlannerMessageMembership } from '../src/lib/i18n/translate.ts';
 import { createHostChat } from '../src/lib/inference/host.ts';
 import { applyLibraryCookbook } from '../src/lib/library/apply.ts';
 import { getLibraryCookbook } from '../src/lib/library/index.ts';
@@ -42,6 +43,7 @@ import { openSavedReport } from '../src/lib/reports/planner.ts';
 import {
   REPORTS_RECIPE,
   RUNTIME_REPORT_MODEL,
+  reportCaption,
 } from '../src/lib/reports/sources.ts';
 import { createPlannerReports, reportPath } from '../src/lib/reports/store.ts';
 
@@ -116,12 +118,31 @@ function mechanic(...replies: object[]) {
 }
 
 const es = resolvePlannerSnapshot('es');
-const esText = (key: string, variables?: Record<string, unknown>) =>
-  (es.messages[key] ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
-    variables && Object.hasOwn(variables, name)
-      ? String(variables[name])
-      : token,
+const esText = withPlannerMessageMembership(
+  (key, variables) =>
+    (es.messages[key] ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
+      variables && Object.hasOwn(variables, name)
+        ? String(variables[name])
+        : token,
+    ),
+  (key) => Object.hasOwn(es.messages, key),
+);
+
+it('resolves report captions by membership and preserves a literal fallback', () => {
+  const key = 'commerce.recipes.invoices';
+  const translate = vi.fn().mockReturnValue(key);
+  const available = withPlannerMessageMembership(translate, () => true);
+  expect(reportCaption(available, key, 'Invoices')).toBe(key);
+  translate.mockClear();
+  const missing = withPlannerMessageMembership(translate, () => false);
+  expect(reportCaption(missing, key, 'Invoices')).toBe('Invoices');
+  expect(reportCaption(available, undefined, 'User {label}')).toBe(
+    'User {label}',
   );
+  expect(translate).not.toHaveBeenCalled();
+  expect(reportCaption(() => key, key, 'Invoices')).toBe(key);
+  expect(reportCaption(() => '', key, 'Invoices')).toBe('');
+});
 
 it('keeps explicit report fragment origin across a real pending-follow-up merge', async () => {
   const t = mechanic(
@@ -645,14 +666,15 @@ describe('the assistant builds runtime reports (#4100)', () => {
 it('localizes only the originating report tool message across cloned snapshots, never an imported same-hash proposal', async () => {
   const { createI18nContext } = await import('@happyvertical/smrt-ui/i18n');
   const { messageCatalog } = await import('../src/lib/i18n/catalog.ts');
-  const t = createI18nContext({
+  const i18n = createI18nContext({
     locale: 'es',
     messages: Object.fromEntries(
       messageCatalog.messages
         .filter((m) => m.locale === 'es')
         .map((m) => [m.key, m.template]),
     ),
-  }).t;
+  });
+  const t = withPlannerMessageMembership(i18n.t, i18n.hasMessage);
   const { transport, say, reports } = mechanic({
     reply: 'Here it is.',
     report: {

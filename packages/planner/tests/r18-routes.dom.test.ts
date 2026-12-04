@@ -78,6 +78,19 @@ it.each([
     target.querySelector('[data-smrt-part="meta"]')?.textContent,
   ).toContain(heading);
   expect(document.title).toBe(`${heading} · Planificador SMRT`);
+  if (route === Help) {
+    const breadcrumb = target.querySelector('[data-smrt-part="meta"]');
+    const parent = breadcrumb?.querySelector('a[href="/recipes/billing/"]');
+    expect(parent?.textContent).toBe(`Opciones de ${section?.label}`);
+    expect(
+      breadcrumb?.querySelector('[aria-current="page"]')?.textContent,
+    ).toBe(heading);
+    await locale('es', {
+      'planner.route.recipe_options': 'Options {section} [custom]',
+    });
+    expect(parent?.textContent).toBe(`Options ${section?.label} [custom]`);
+    expect(parent?.getAttribute('href')).toBe('/recipes/billing/');
+  }
   await locale('es', { [key]: '[{section}]' });
   expect(target.querySelector('h1')?.textContent).toBe(`[${section?.label}]`);
 });

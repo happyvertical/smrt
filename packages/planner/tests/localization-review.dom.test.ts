@@ -53,7 +53,7 @@ it.each([
     (provider) => provider.browserOptions.length,
   );
   if (!provider) throw new Error('Actual provider missing');
-  const names = ['WebLLM', 'Transformers.js'].slice(0, count);
+  const names = ['webllm', 'bitgpu'].slice(0, count);
   const card = {
     ...original,
     providers: [{ ...provider, browserOptions: names }],
@@ -66,15 +66,16 @@ it.each([
     props: { store, card, mode: 'feature' },
   });
   try {
-    for (const locale of ['en', 'es', 'en']) {
-      store.snapshot = snapshot(locale);
+    for (const locale of ['en', 'es', 'es_ES', 'en']) {
+      const language = locale.startsWith('es') ? 'es' : 'en';
+      store.snapshot = { ...snapshot(language), locale };
       await settle();
       const text =
         target.querySelector('[data-smrt-component="FeatureCard"]')
           ?.textContent ?? '';
       if (count) {
         expect(text).toContain(
-          locale === 'es'
+          language === 'es'
             ? count === 1
               ? 'se ejecuta'
               : 'se ejecutan'
@@ -83,6 +84,8 @@ it.each([
               : 'run',
         );
         expect(text).toContain('WebLLM');
+        if (count === 2 && locale === 'es_ES')
+          expect(text).toContain('WebLLM and BitGPU');
       } else {
         expect(text).not.toContain('se ejecut');
         expect(text).not.toContain('in the browser with no key');
@@ -693,10 +696,12 @@ it('formats actual child rows and all four generated tool counts with locale dig
       'button[aria-expanded="false"]',
     );
     disclosure?.click();
-    for (const locale of ['en', 'ar-EG', 'en']) {
-      store.snapshot = resolvePlannerSnapshot(locale);
+    for (const locale of ['en', 'ar-EG', 'en_US', 'en']) {
+      const formatLocale = locale === 'en_US' ? 'en-US' : locale;
+      store.snapshot = { ...resolvePlannerSnapshot(formatLocale), locale };
       await settle();
-      const fmt = new Intl.NumberFormat(locale);
+      expect(store.locale).toBe(locale);
+      const fmt = new Intl.NumberFormat(formatLocale);
       expect(
         target.querySelector('[data-smrt-component="ChildRecords"] h3 small')
           ?.textContent,

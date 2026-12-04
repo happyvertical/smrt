@@ -411,7 +411,7 @@ it('localizes stock unbilled badges without changing draft data or selected IDs'
     ...sampleItems,
     {
       id: 'opaque',
-      type: 'provider-kind',
+      type: 'Provider-Mixed',
       description: 'commerce.invoice_line_items.source_time',
       date: '2026-03-14T00:00:00.000Z',
       amount: 9.75,
@@ -429,7 +429,7 @@ it('localizes stock unbilled badges without changing draft data or selected IDs'
         'Time',
         'Expense',
         'Time',
-        'provider-kind',
+        'Provider-Mixed',
       ]);
       const before = structuredClone(items);
       const expense = original[1]?.closest('label')?.querySelector('input');
@@ -445,10 +445,11 @@ it('localizes stock unbilled badges without changing draft data or selected IDs'
         'Tiempo',
         'Gasto',
         'Tiempo',
-        'provider-kind',
+        'Provider-Mixed',
       ]);
       for (const [index, badge] of badges().entries()) {
         expect(badge).toBe(original[index]);
+        expect(badge.hasAttribute('data-stock-type')).toBe(index < 3);
         expect(
           badge.classList.contains(
             `smrt-unbilled-items__type-${items[index]?.type}`,
@@ -472,7 +473,7 @@ it('localizes stock unbilled badges without changing draft data or selected IDs'
         'Time',
         'Expense',
         'Time',
-        'provider-kind',
+        'Provider-Mixed',
       ]);
       expect(items).toEqual(before);
     },

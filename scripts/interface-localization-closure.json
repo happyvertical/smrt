@@ -6436,7 +6436,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "cbf0dfa5d0b0a57305572b632e7d387377ce93eb3b40b4d23633148ba9b5d1af"
+      "currentSourceSha256": "99120ca95738ec6228c7dcd50b9f88b1441ed2be77f0810fef836aabd8ac6ae4"
     },
     {
       "path": "packages/app-shell/src/i18n/catalog.test.ts",
@@ -6655,7 +6655,7 @@
       "path": "packages/app-shell/src/i18n/messages.ts",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "The owning localized inventory composes the complete existing English/Spanish maps through the public canonical assembler, preserving keys/templates while normalizing ordering, validation and message owner metadata. Native fixed copy is paired in exact Spanish; functional demo command literals remain canonical protocol inside Spanish guidance. Current attributed CI repair removes punctuation only from the inline English yet and Spanish todav\u00eda defaults, preserving the separate punctuated sentence defaults and all key/placeholder identities.",
+      "rationale": "The pure App Shell English inventory owns complete templates for stock interface captions. The contextual related-record empty sentence inserts authored label and record placeholders without changing their spelling. The separate inline template retains its existing punctuation convention.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -6709,7 +6709,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "d56d456fb12807ccbdc520d1c851213b9596c2534541c2020066f8fc7d52b018"
+      "currentSourceSha256": "fe03983b2db3c942e5a396763640e909a5bd7290b9970c528860efecbe07e77c"
     },
     {
       "path": "packages/app-shell/src/i18n/packages.generated.ts",
@@ -6756,7 +6756,7 @@
       "path": "packages/app-shell/src/i18n/spanish.ts",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "The owning localized inventory composes the complete existing English/Spanish maps through the public canonical assembler, preserving keys/templates while normalizing ordering, validation and message owner metadata. Native fixed copy is paired in exact Spanish; functional demo command literals remain canonical protocol inside Spanish guidance. Current attributed CI repair removes punctuation only from the inline English yet and Spanish todav\u00eda defaults, preserving the separate punctuated sentence defaults and all key/placeholder identities.",
+      "rationale": "The App Shell Spanish inventory pairs the complete contextual related-record empty sentence with its English key and placeholders. Both caller-supplied labels retain their spelling. The separate inline template remains available for its distinct presentation.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -6810,7 +6810,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "216d3f6ec6f8b88655e24a76bc2bbee169e9e46362bd8b6956dcb09ba6c842fe"
+      "currentSourceSha256": "237ab6df0484419fed717b69519679b00daa1592c8e494ef4f91010d438bed0d"
     },
     {
       "path": "packages/app-shell/src/i18n/stored.ts",
@@ -8404,7 +8404,7 @@
       "path": "packages/app-shell/src/lib/components/RecordList.svelte",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Existing stock component/route captions and accessibility use retained owning translator/caption helpers. Stock component/route remains reachable; resolved delta migrates import/state/navigation APIs, retaining existing translator keys and owned caption helpers. Runtime field/model/user values remain under original provenance.",
+      "rationale": "Stock list and empty-state text use the owning translator. The empty-state template receives the exact caller label, including its case. Existing actions, field values and navigation keep their own provenance.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -8542,13 +8542,13 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "eed08d21a7d4ff96fe9c7bc112ba4d99b4ec302e0de9aae96ca39433e0e03947"
+      "currentSourceSha256": "5c547584538de65e494339fec8179b929284a9b6d6fb0bf6ef82e079f23396d6"
     },
     {
       "path": "packages/app-shell/src/lib/components/RelatedRecords.svelte",
       "owner": "shell",
       "classification": "translated",
-      "rationale": "Existing stock component/route captions and accessibility use retained owning translator/caption helpers. Stock component/route remains reachable; resolved delta migrates import/state/navigation APIs, retaining existing translator keys and owned caption helpers. Runtime field/model/user values remain under original provenance.",
+      "rationale": "Stock related-record empty states use complete owning templates. The contextual sentence permits reordering its label and record placeholders while preserving their authored values. The separate inline message uses the exact tab label.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -8676,7 +8676,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "a0a48424224ade428571f2f43d5123af7759ff51ab5b6b3ca11985eacba5465e"
+      "currentSourceSha256": "63278633c4231471329c2f141d8ebdb40d93f5a668647b7d81764596f62e0be7"
     },
     {
       "path": "packages/app-shell/src/lib/import-limits.ts",
@@ -11902,7 +11902,7 @@
       "path": "packages/app-shell/src/lib/server/report-display.ts",
       "owner": "shell",
       "classification": "protocol",
-      "rationale": "Server-only The owner's sentence for a failure `reportFailure` described. That message is written for the model (it names the spec path, which holds brackets the chat chip refuses), so the owner gets a fixed plain sentence instead, with no path, field list or raw reason in it.. Protocol/permission/provider/migration/transaction metadata and owner-provided errors remain canonical. UI-specific standard unavailable/actions and owner-safe generic failure sentences are translated by the client catalog projection; provider/domain narratives remain literal.",
+      "rationale": "The server owns typed report failures and literal diagnostic data. Sum overflow supplies the existing invalid-result reason to the host presentation path so the UI can use its localized generic copy. Public report and tool diagnostics keep their raw strings, and the public MCP result omits the host-only reason.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -11922,7 +11922,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "fe5ab983155efcd818f516abefcb3d88f8605d6b695dce0ab53472606972a5c0"
+      "currentSourceSha256": "68c1c36d545c76005bc8ff054cbb7d63ba34d60a5ed919f58d5b8bc0326454ca"
     },
     {
       "path": "packages/app-shell/src/lib/server/request-cap.ts",
@@ -25711,7 +25711,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "83288485dde6746bd89759c1a34835b9c1ff87c41ce481c4497171374be9e0e7"
+      "currentSourceSha256": "c74921001263f8386a46540517c00a58809a49daa9175b8d01798799c8fe64a3"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/AssistantDock.svelte",
@@ -25766,7 +25766,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "0f3cfa8bbe25aa1ec0dafddf7d015cc6c5735c4800d629d94e3e4d5454f96bb5"
+      "currentSourceSha256": "b49af94aa34cbbd749c1301a6fed7dc874fcb3a29310a26c006cabb0ef0a7851"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/AssistantQuestionForm.svelte",
@@ -26366,7 +26366,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "3d7d0fd371cf95614432424522ddd68b73ad8ce09f118db6bcc43b71e683ff01"
+      "currentSourceSha256": "c7374e80d6493df8de12baceadbca42df6f08cadeb723509dc3c0dc28cd34992"
     },
     {
       "path": "packages/chat/src/svelte/components/dialogs/RoomCreateDialog.svelte",
@@ -27356,7 +27356,7 @@
       "sourceTags": [
         "new-owned-interface-helper"
       ],
-      "currentSourceSha256": "e29766d2608e7efe53efc7c0a993e0932b3605c2e33d4942431283aad6de242d"
+      "currentSourceSha256": "990227eabb0463fa3c560ca5f7a003d5ff812328ffe3649aa56e8664f648725e"
     },
     {
       "path": "packages/chat/src/svelte/i18n.messages.ts",
@@ -28613,7 +28613,7 @@
       "path": "packages/cli/src/commands/playground.ts",
       "owner": "integration",
       "classification": "protocol",
-      "rationale": "Playground terminal diagnostics are fixed CLI operator output and module entry titles are caller data. The generated graphical route belongs to @happyvertical/smrt-playground. Its current template supplies title and subtitle props before the host locale fallback.",
+      "rationale": "Playground terminal diagnostics are fixed CLI operator output and module titles are caller data. The init command delegates graphical route generation to the owning Playground template, which passes only modules. The host supplies its locale-aware title and subtitle defaults.",
       "evidence": [
         {
           "method": "Integration semantic reachability review",
@@ -28633,13 +28633,27 @@
           "details": {
             "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round33-cli/source-freeze.json",
             "receiptSha256": "bce8b3da42c56b4211408f0e6f45923bb9e2bc2e971610b5831db1b67921aa8b",
-            "verified": "The list command at line 236 prints the discovered entry title as module-supplied text. Init at line 351 delegates to the owning @happyvertical/smrt-playground createAppPlaygroundRouteTemplate. Its template still supplies fixed title and subtitle props, which the host renders before falling back to its existing locale keys. This trace provides no mounted translation credit for the CLI file.",
+            "verified": "The list command at line 236 prints the discovered entry title as module-supplied text. Init at line 351 delegates to the owning createAppPlaygroundRouteTemplate, whose current line 49 passes only modules. The owning PlaygroundHost renders its locale-aware title and subtitle defaults at lines 394 and 395. The historical pre-localization route supplied fixed props. This trace provides no mounted translation credit for the CLI file.",
             "support": [
               {
                 "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/d4-cli-r33/classification.json",
                 "receiptSha256": "4a6a2f597327d915c81146352732e233b1c25ea624542bce416fd49154e6e9c5"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round39-playground/source-freeze.json",
+                "receiptSha256": "92ef1ad6e0313ef5e858f8717f7594e250df48ef574e30a81514a99759d1f362"
               }
-            ]
+            ],
+            "currentPublishedHost": {
+              "path": "packages/smrt-playground/src/svelte/PlaygroundHost.svelte",
+              "sourceSha256": "e49fda1231c0d55770c093b61fa3c1a2b25383df54cbb2e8cd5aec7bdff09096",
+              "lines": [
+                394,
+                395
+              ],
+              "artifact": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase14-application/playground-validation/published-phase14.log",
+              "artifactSha256": "4037b9690db232866e9214ef016cea6d2ffc10cbe12f387b8485eaf129ad185d"
+            }
           }
         }
       ],
@@ -33197,7 +33211,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b6235cbb4c96218603116647af5b2c4cf391df8d3c11a5a240fd43573e852d1e"
+      "currentSourceSha256": "d717c8c700bbb15a1936cb02ddfcf0567cdb49ea67fc8a90ff9e49018025e898"
     },
     {
       "path": "packages/commerce/src/svelte/components/VendorDetail.svelte",
@@ -40177,7 +40191,7 @@
       ],
       "classification": "translated",
       "rationale": "The pure authored Spanish map translates the built-in Core Vite development UI captions, failure frames and controls. Inserted values and caller diagnostics retain their authored or runtime representation.",
-      "currentSourceSha256": "f712091987dfe7070b2e09dfc040112e638a567353c78f030c7eb039028bb892",
+      "currentSourceSha256": "5bcfd948929574a2070f9714b5ab93685ba01d33f6778d1b0d9b002438f82e7a",
       "evidence": [
         {
           "method": "Exact owning pure catalog export and declared stock source",
@@ -40198,7 +40212,7 @@
       ],
       "classification": "translated",
       "rationale": "The pure authored English map provides the stock captions, failure frames and controls of the built-in Core Vite development UI. The scope preserves route, submission and record data identities.",
-      "currentSourceSha256": "f786064bab737c6cdea33293782df1018a417671275fcc85640459ca2b16dee5",
+      "currentSourceSha256": "fe0d0e13dd69ab1839833510600a03968405126c39f9c903a08f60d439107d69",
       "evidence": [
         {
           "method": "Exact owning pure catalog export and declared stock source",
@@ -62625,7 +62639,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "d6870ae023bbcfbe6f9f1f005b9eb8d0b9948dce7c2fbb6466c1f694772aa831"
+      "currentSourceSha256": "0c77dbacdcea8341f75ead21fabaf7568ebb36b58294bfaa7a4ca51c95d4d6d1"
     },
     {
       "path": "packages/marketing/src/svelte/index.ts",
@@ -67741,7 +67755,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "8b42d9bd10003f5fecd70366d70451bfe482e01bb3a638c5b2af0cda1435eb2e"
+      "currentSourceSha256": "5ec796423f4260b822eaa929be4ccfc188c1165a4dddd30f89ea9d17b7510190"
     },
     {
       "path": "packages/planner/src/lib/components/ChildRecords.svelte",
@@ -69915,7 +69929,7 @@
       "path": "packages/planner/src/lib/data/list-sort.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Explicit deterministic English default collation replaces ambient process locale; does not rewrite domain values.",
+      "rationale": "The list collator receives an explicit canonical formatting locale, with deterministic en-US fallback for invalid tags. Sorting changes display order and preserves the input values.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -69934,7 +69948,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "1cee5dcf69d049e905496a325e2fbeba783b71cde2a8e2a1decf1f62aeae63a7"
+      "currentSourceSha256": "64bf6de6e43b4f199d1e9d8d42cddbdfa98289692866091f1b0928ec97349ff3"
     },
     {
       "path": "packages/planner/src/lib/data/money.ts",
@@ -70558,7 +70572,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "76064955eb874c495d1bae7e6d9ddf64d743d6df8df03da11e77933074f2a62d"
+      "currentSourceSha256": "9dc08e07c2c38322ee7d955ffff60ec255fa56ab6f822463377838f176f5e3d9"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70668,7 +70682,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "ab64d65d121c5b457d0241e003f099d69cbe48419c3332c296b7b3196f60ef23"
+      "currentSourceSha256": "8c5a73d8a7c3717b8a47051c3f00a0ff9b5a7475c77171f321d3c7bd64dcadcb"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -70937,7 +70951,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "0d9a4c3851cbfde3d1dd96e203124bfbae76f8b92dc4e0e61793c2f03783b468"
+      "currentSourceSha256": "a0ede750aba2597e4b9200c304859ae1824016e43bda5269b54c3773731c2018"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/events.generated.ts",
@@ -72396,7 +72410,7 @@
       "path": "packages/planner/src/lib/i18n/translate.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "The owning presentation adapter preserves the request-scoped message snapshot and exact placeholder values. Invalid Intl locale tags use a deterministic formatting fallback. Trusted callbacks remain authoritative even for a blank or key-shaped return value.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -72423,13 +72437,13 @@
       "sourceTags": [
         "new-localization"
       ],
-      "currentSourceSha256": "2a3fb9dda1c392f7f3ba45b6d0aa8d8e8557648edb35a8e747e816d85fa410bd"
+      "currentSourceSha256": "b1b1913193f75b80ab006d0f16406a20d832bfeead82c4aeba54c2c4c7a492f0"
     },
     {
       "path": "packages/planner/src/lib/i18n/use-planner-i18n.ts",
       "owner": "planner",
       "classification": "translated",
-      "rationale": "Owning locale catalog/presentation adapter; exact Spanish and English fallback, preserved placeholders and request-scoped translator; verified in localization tests. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "The owning view adapter retains request-scoped message lookup and its exact membership while selecting a safe canonical locale for Intl presentation. The formatting fallback preserves the host message snapshot.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -72456,7 +72470,7 @@
       "sourceTags": [
         "new-localization"
       ],
-      "currentSourceSha256": "313fb8dcfca6708e96bdc22e5a7dc7af24abed16245e1a23093a1709ad3a142b"
+      "currentSourceSha256": "0c30394cf1223004c0ee1d9d6d676cd6af6304225459a1923b9256fba55dbdb9"
     },
     {
       "path": "packages/planner/src/lib/index.ts",
@@ -74579,7 +74593,7 @@
       "path": "packages/planner/src/lib/reports/sources.ts",
       "owner": "planner",
       "classification": "host-data",
-      "rationale": "Canonical report model/field source schema used by model prompts/spec hashes. Rendered source labels project keys in sourceInfo; source IDs/specs remain stable. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Report model and field sources retain canonical source IDs, specs and hashes. Presentation reads owning catalog membership for stock labels and preserves literal fallback for a missing key. A trusted caller translation remains authoritative even when its result matches the key or is blank.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -74606,7 +74620,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "cb2f05efd72a9a89ba0534426a7295c74e3dc8e002807eb1c676cb5cb44accf0"
+      "currentSourceSha256": "b47e61e2f7464004cf961fb681c0c74b40ae6160e0d4f34cbb65e2dc0ae8e551"
     },
     {
       "path": "packages/planner/src/lib/reports/store.ts",
@@ -76509,7 +76523,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "0c0854be0eb5595f3ca48456b33eda1feb0040cf5bc89843440b67c46cfa4d00"
+      "currentSourceSha256": "748eab2bafb277d4e53e1f55aa03a1300efc88fedd65491443d1d93dc4c6798f"
     },
     {
       "path": "packages/planner/src/routes/recipes/[id]/help/+page.ts",
@@ -78587,7 +78601,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "43bfb38887d782a762afb7f6dcf2d528c376fd141434bf350cff000d07b6ed9e"
+      "currentSourceSha256": "70ca1eba8487139507726e967c81d57613053b66cafa2a1fc2476160a1202007"
     },
     {
       "path": "packages/products/src/lib/models/Category.ts",
@@ -92038,7 +92052,7 @@
           }
         }
       ],
-      "currentSourceSha256": "1d77fcb71031229e97a3f448f833acfced955138a12f5285da343862af669355"
+      "currentSourceSha256": "b37a953dfefc5e07fb83ee84a6810211edcb9ffe95d0092e831c852058aae7b3"
     },
     {
       "path": "packages/smrt-playground/src/discovery.ts",
@@ -92105,7 +92119,7 @@
         "svelte-script",
         "nonshipped-host-explicit-exclusion-except-central-consumer"
       ],
-      "currentSourceSha256": "4b418f50fc95d5a0c2d221e30aef4348d875b59f51ccb8e6d81dea664a605ea1"
+      "currentSourceSha256": "e49fda1231c0d55770c093b61fa3c1a2b25383df54cbb2e8cd5aec7bdff09096"
     },
     {
       "path": "packages/smrt-playground/src/svelte/i18n.ts",
@@ -139642,7 +139656,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "18df6a11b5e8f4894599911d5dc4f2dea8e4bd17ebb562b36d12697d46a221d3"
+      "currentSourceSha256": "7dc91a6a347f5abce9569fbf905b80a18f43124a1d076245f8829fc1e0abe5c3"
     },
     {
       "path": "packages/smrt-workbench/src/discovery.ts",
@@ -139894,7 +139908,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "bf67f561176f905557549de4866cbfcfc7cc651344fbbec1875fc804a5ed5ba3"
+      "currentSourceSha256": "62fe62cbeecf5bf166280a22cf2bf4a8930e9d3496248bc45a3e242785e0089c"
     },
     {
       "path": "packages/smrt-workbench/src/svelte/MarkdownDocument.svelte",

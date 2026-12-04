@@ -37,7 +37,7 @@ export function formatPercent(value: number, locale = 'en'): string {
 
 function parseScheduleDate(value: string): Date | undefined {
   const parts =
-    /^(?<day>(?:[+-]\d{6}|\d{4})-\d{2}-\d{2})(?:[T ](?<time>\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?<zone>Z|[+-]\d{2}:?\d{2})?)?$/i.exec(
+    /^(?<day>(?<year>[+-]\d{6}|\d{4})-(?<month>\d{2})-(?<date>\d{2}))(?:[T ](?<time>\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?<zone>Z|[+-]\d{2}:?\d{2})?)?$/i.exec(
       value,
     )?.groups;
   if (!parts) {
@@ -49,11 +49,13 @@ function parseScheduleDate(value: string): Date | undefined {
       return new Date(value);
     return;
   }
-  const { day, time, zone } = parts;
+  const { date, day, month, time, year, zone } = parts;
   const calendarDate = new Date(`${day}T00:00:00.000Z`);
   if (
     !Number.isFinite(calendarDate.getTime()) ||
-    calendarDate.toISOString().split('T')[0] !== day
+    calendarDate.getUTCFullYear() !== Number(year) ||
+    calendarDate.getUTCMonth() + 1 !== Number(month) ||
+    calendarDate.getUTCDate() !== Number(date)
   )
     return;
   return time ? new Date(`${day}T${time}${zone ?? 'Z'}`) : calendarDate;

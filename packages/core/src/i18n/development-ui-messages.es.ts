@@ -20,6 +20,7 @@ export const developmentUiSpanishMessages = {
   'core.vite.default_ui.create_new': 'Crear nuevo',
   'core.vite.default_ui.api_endpoint': 'Endpoint de la API',
   'core.vite.default_ui.item_count': '{count} elementos',
+  'core.vite.default_ui.item_count_one': '{count} elemento',
   'core.vite.default_ui.error': 'Error',
   'core.vite.default_ui.dashboard_error': 'Error al cargar la interfaz de SMRT',
   'core.vite.default_ui.error_message': 'Error: {message}',

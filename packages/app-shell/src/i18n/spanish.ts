@@ -72,6 +72,8 @@ export const spanishMessages = {
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
   'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'No hay {label} todavía',
+  'app_shell.related_records.empty_for':
+    'No hay {label} para {record} todavía.',
   'app_shell.assistant_panel.repeated_step':
     '{label} (intentado {count} veces)',
   'app_shell.native.policy.sign_in': 'inicia sesión primero',

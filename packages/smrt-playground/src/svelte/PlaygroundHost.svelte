@@ -325,8 +325,7 @@ $effect(() => {
   previewComponentEntryId = null;
   previewIsLoading = true;
 
-  void load
-    .call(untrack(() => selectedEntry))
+  void untrack(() => load.call(selectedEntry))
     .then((loaded) => {
       if (cancelled) {
         return;

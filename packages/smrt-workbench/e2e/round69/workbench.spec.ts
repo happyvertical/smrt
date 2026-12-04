@@ -134,8 +134,17 @@ test('keeps the same mounted draft and one load on locale changes', async ({
   await draft.fill('Edited native draft');
   const original = await draft.elementHandle();
   const stage = page.getByTestId('workbench-route-stage');
+  const literalRoute = page.locator(
+    '[data-workbench-route-entry="@fixture/widgets:alternate"]',
+  );
+  await expect.soft(literalRoute).toHaveText('Alternate route');
   await expect
-    .soft(stage.getByRole('heading', { name: 'Draft route 10,000' }))
+    .soft(
+      stage.getByRole('heading', {
+        name: 'Draft route 10,000 (SKU 0001, 0.0001, 0.0002, -0.0001, 0)',
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await expect(page.getByLabel('Bound draft')).toHaveText(
     'Edited native draft',
@@ -143,8 +152,14 @@ test('keeps the same mounted draft and one load on locale changes', async ({
   await expect(page.getByLabel('Draft loads')).toHaveText('1');
 
   await switchLocale(page);
+  await expect.soft(literalRoute).toHaveText('Alternate route');
   await expect
-    .soft(stage.getByRole('heading', { name: 'Ruta de borrador 10.000' }))
+    .soft(
+      stage.getByRole('heading', {
+        name: 'Ruta de borrador 10.000 (SKU 0001, 0,0001, 0,0002, -0,0001, 0)',
+        exact: true,
+      }),
+    )
     .toBeVisible();
   await expect
     .soft(stage.getByText('Ruta para Widget', { exact: true }))

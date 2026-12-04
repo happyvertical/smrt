@@ -6,34 +6,38 @@ import {
   type ProductCollectionDefinition,
   productsCollectionDefinition,
 } from '../../lib/stores/product-collection.js';
+import { productStore } from '../../lib/stores/product-store.svelte.js';
 import { messageCatalog } from '../catalog.js';
 import Harness from './ReadPresentationHarness.svelte';
 
-function snapshot(locale: string) {
+function snapshot(locale: string, overrides: Record<string, string> = {}) {
   return {
     locale,
-    messages: Object.fromEntries(
-      messageCatalog.messages
-        .filter((message) => message.locale === locale)
-        .map((message) => [message.key, message.template]),
-    ),
+    messages: {
+      ...Object.fromEntries(
+        messageCatalog.messages
+          .filter((message) => message.locale === locale)
+          .map((message) => [message.key, message.template]),
+      ),
+      ...overrides,
+    },
   };
 }
 
 let mounted: ReturnType<typeof mount> | undefined;
-function render(definition?: ProductCollectionDefinition) {
+function render(definition?: ProductCollectionDefinition, showCatalog = false) {
   const target = document.createElement('div');
   document.body.append(target);
   const view = mount(Harness, {
     target,
-    props: { initial: snapshot('en'), definition },
+    props: { initial: snapshot('en'), definition, showCatalog },
   });
   mounted = view;
   flushSync();
   return {
     target,
-    switchLocale(locale: string) {
-      view.switchLocale(snapshot(locale));
+    switchLocale(locale: string, overrides: Record<string, string> = {}) {
+      view.switchLocale(snapshot(locale, overrides));
       flushSync();
     },
   };
@@ -45,6 +49,8 @@ afterEach(async () => {
   document.body.innerHTML = '';
   delete document.modelContext;
   vi.unstubAllGlobals();
+  productStore.items.splice(0);
+  vi.restoreAllMocks();
 });
 
 it('localizes only the live DTO price display and keeps filter and insert values raw', async () => {
@@ -153,4 +159,114 @@ it('preserves explicit empty and literal captions while omitted placeholders loc
       'products.labels.enter_json_object',
     );
   }
+});
+
+function seedCatalog(count: number) {
+  const rows = Array.from({ length: count }, (_, index) => ({
+    id: `raw-product-${index}`,
+    name: `Literal product ${index}`,
+    price: 1234.5,
+    inStock: true,
+  }));
+  productStore.items.splice(0, productStore.items.length, ...rows);
+  const load = vi.spyOn(productStore, 'loadProducts').mockResolvedValue();
+  return { rows, load };
+}
+
+function catalogCount(target: HTMLElement): string | undefined {
+  return target
+    .querySelector('.smrt-product-catalog__stat')
+    ?.textContent?.trim();
+}
+
+it.each([
+  {
+    count: 0,
+    key: 'products.count.products_other',
+    en: 'products',
+    es: 'productos',
+  },
+  {
+    count: 1,
+    key: 'products.count.products_one',
+    en: 'product',
+    es: 'producto',
+  },
+  {
+    count: 2,
+    key: 'products.count.products_other',
+    en: 'products',
+    es: 'productos',
+  },
+])('shows the actual $count catalog count in stock and noun-only messages', ({
+  count,
+  key,
+  en,
+  es,
+}) => {
+  const { rows, load } = seedCatalog(count);
+  const view = render(undefined, true);
+
+  for (const [locale, noun] of [
+    ['en', en],
+    ['es', es],
+    ['en', en],
+  ]) {
+    view.switchLocale(locale);
+    expect(catalogCount(view.target)).toBe(`${count} ${noun}`);
+    view.switchLocale(locale, { [key]: 'Custom catalogue noun' });
+    expect(catalogCount(view.target)).toBe(`${count} Custom catalogue noun`);
+    expect(productStore.items).toEqual(rows);
+  }
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it('retains complete templates, key-valued and empty custom nouns, and raw edit inputs', async () => {
+  const { rows, load } = seedCatalog(12);
+  const update = vi
+    .spyOn(productStore, 'updateProduct')
+    .mockResolvedValue({ data: rows[0], success: true });
+  const view = render(undefined, true);
+  const key = 'products.count.products_other';
+
+  const shapedCount = new Intl.NumberFormat('ar-EG').format(12);
+  expect(shapedCount).not.toBe('12');
+  view.switchLocale('ar-EG', { [key]: 'Custom catalogue noun' });
+  expect(catalogCount(view.target)).toBe(
+    `${shapedCount} Custom catalogue noun`,
+  );
+  view.switchLocale('ar-EG', { [key]: 'Catalogue total: {count} entries' });
+  expect(catalogCount(view.target)).toBe(
+    `Catalogue total: ${shapedCount} entries`,
+  );
+
+  view.switchLocale('es', { [key]: 'Total del catálogo ({ count })' });
+  expect(catalogCount(view.target)).toBe('Total del catálogo (12)');
+  view.switchLocale('es', { [key]: key });
+  expect(catalogCount(view.target)).toBe(`12 ${key}`);
+  view.switchLocale('es', { [key]: '' });
+  expect(catalogCount(view.target)).toBe('12');
+  expect(productStore.items).toEqual(rows);
+  expect(update).not.toHaveBeenCalled();
+  expect(load).toHaveBeenCalledTimes(1);
+
+  const button = Array.from(
+    view.target.querySelectorAll<HTMLButtonElement>(
+      '[data-smrt-component="ProductCard"] button',
+    ),
+  ).find((candidate) => candidate.textContent?.trim() === 'Editar');
+  if (!button) throw new Error('Missing catalog edit button');
+  button.click();
+  flushSync();
+  const form = view.target.querySelector<HTMLFormElement>(
+    '[data-smrt-component="ProductForm"] form',
+  );
+  if (!form) throw new Error('Missing catalog edit form');
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await vi.waitFor(() =>
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      rows[0].id,
+      expect.objectContaining(rows[0]),
+    ),
+  );
 });

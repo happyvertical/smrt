@@ -4,6 +4,10 @@ import {
   renderPlannerMessage,
   translatePlannerStock,
 } from './stock.js';
+import {
+  plannerFormatLocale,
+  withPlannerMessageMembership,
+} from './translate.js';
 import './strings.js';
 import './strings.captions.js';
 import './strings.receipts.js';
@@ -11,15 +15,17 @@ import './strings.receipts.js';
 /** The host's reactive request-local store, plus fixed planner metadata. */
 export function usePlannerI18n() {
   const store = useI18n();
+  const t = withPlannerMessageMembership(store.t, store.hasMessage);
+  const formatLocale = () => plannerFormatLocale(store.locale);
   return {
     get locale() {
-      return store.locale;
+      return formatLocale();
     },
-    t: store.t,
-    hasMessage: (key: string) => store.hasMessage(key),
+    t,
+    hasMessage: store.hasMessage,
     message: (message?: PlannerDisplayMessage | null) =>
-      renderPlannerMessage(message ?? '', store.t, store.locale),
+      renderPlannerMessage(message ?? '', t, formatLocale()),
     stock: (template?: PlannerDisplayMessage | null) =>
-      translatePlannerStock(template ?? '', store.t, store.locale),
+      translatePlannerStock(template ?? '', t, formatLocale()),
   };
 }

@@ -13,7 +13,7 @@ const i18n = usePlannerI18n();
 const parentI18n = useI18n();
 const questionI18n = createI18nContext(undefined, parentI18n);
 questionI18n.t = (key, variables) =>
-  presentReportTemplate(parentI18n.t, key, variables);
+  presentReportTemplate(i18n.t, key, variables);
 setI18nContext(questionI18n);
 
 import { AssistantDock } from '@happyvertical/smrt-chat/svelte';

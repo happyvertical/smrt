@@ -32,7 +32,7 @@ import type { AssistantStatus } from '../../../assistant-turn-events.js';
 import type { ChatUnavailableStatus } from '../../../client.js';
 import { isAssistantContentKey } from '../../../interface-messages.js';
 import { describeAssistantTool } from '../../../tool-summary.js';
-import { feedbackText } from '../../feedback.js';
+import { feedbackText, ownedFeedbackText } from '../../feedback.js';
 import { M } from '../../i18n.js';
 import { formatAttachmentSize } from '../../localization.js';
 import { L } from '../../strings.js';
@@ -70,7 +70,7 @@ import {
   type AssistantActionOutcome,
   type AssistantDockController,
   type AssistantRun,
-  createAssistantDockController,
+  createAssistantDockControllerView,
 } from './create-assistant-dock-controller.svelte.js';
 
 // AssistantMessage.role is 'user' | 'assistant' | 'system' | 'tool'.
@@ -351,7 +351,7 @@ function noteUnavailable(error: unknown): boolean {
 // registry instance) is actually observed, rather than only the value
 // captured at the first run of this script — this also silences Svelte's
 // `state_referenced_locally` warning for props read once outside a closure.
-const controller: AssistantDockController = createAssistantDockController({
+const dockView = createAssistantDockControllerView({
   get transport() {
     return transport;
   },
@@ -388,6 +388,7 @@ const controller: AssistantDockController = createAssistantDockController({
     return choiceSources;
   },
 });
+const { controller } = dockView;
 
 function formatToolArgs(args: Record<string, unknown>): string {
   try {
@@ -719,9 +720,7 @@ async function handleUpload(
     return uploaded;
   } catch (error) {
     if (isCurrentUpload()) {
-      controller.setError(
-        error instanceof Error ? error.message : String(error),
-      );
+      dockView.setUploadError(error);
     }
     throw error;
   }
@@ -792,8 +791,13 @@ async function handleConfirmAction(requestId: string) {
         <AiUnavailableNotice status={aiUnavailable} settingsHref={aiSettingsHref} />
       {/if}
       {#if controller.error && !controller.pendingSends.some((p) => p.status === 'failed' && p.error === controller.error)}
+        {@const uploadError = dockView.uploadError}
         <p class="smrt-assistant-dock__error" role="alert">
-          {t(M['chat.assistant_dock.error'], { message: feedbackText(controller.streamError ?? controller.error, t) })}
+          {t(M['chat.assistant_dock.error'], {
+            message: uploadError === undefined
+              ? feedbackText(controller.streamError ?? controller.error, t)
+              : ownedFeedbackText(uploadError, t),
+          })}
           {#if conversations === 'single' && !controller.activeThreadId}
             <Button
               type="button"

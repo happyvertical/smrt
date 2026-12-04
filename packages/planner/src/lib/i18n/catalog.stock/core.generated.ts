@@ -147,6 +147,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} items',
     },
     {
+      key: 'core.vite.default_ui.item_count_one',
+      locale: 'en',
+      template: '{count} item',
+    },
+    {
       key: 'core.vite.default_ui.list_all',
       locale: 'en',
       template: 'List All',
@@ -328,6 +333,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'core.vite.default_ui.item_count',
       locale: 'es',
       template: '{count} elementos',
+    },
+    {
+      key: 'core.vite.default_ui.item_count_one',
+      locale: 'es',
+      template: '{count} elemento',
     },
     {
       key: 'core.vite.default_ui.list_all',

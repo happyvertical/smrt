@@ -55,6 +55,10 @@ import {
   AssistantTurnStreamError,
 } from '../../../assistant-turn-events.js';
 import {
+  type OwnedFeedback,
+  stockHttpFailureFeedback,
+} from '../../feedback.js';
+import {
   type AssistantChoiceSet,
   type AssistantChoiceSourceRegistry,
   AssistantChoices,
@@ -551,6 +555,18 @@ function surfaceKey(identity: DataSurfaceIdentity): string {
 export function createAssistantDockController(
   options: AssistantDockControllerOptions,
 ): AssistantDockController {
+  return createAssistantDockControllerView(options).controller;
+}
+
+interface AttachmentUploadError {
+  message: string;
+  feedback: OwnedFeedback;
+}
+
+// Internal presentation for the dock component. The public controller exposes error text.
+export function createAssistantDockControllerView(
+  options: AssistantDockControllerOptions,
+) {
   const now = options.now ?? (() => Date.now());
   const activePollIntervalMs = options.activePollIntervalMs ?? 3_000;
   const idlePollIntervalMs = options.idlePollIntervalMs ?? 15_000;
@@ -567,7 +583,9 @@ export function createAssistantDockController(
   let surfaces = $state<DataSurfaceIdentity[]>(options.surfaces ?? []);
   let models = $state<ModelOption[]>([]);
   let selectedModel = $state<string | undefined>(undefined);
-  let error = $state<string | AssistantTurnStreamError | null>(null);
+  let error = $state<
+    string | AssistantTurnStreamError | AttachmentUploadError | null
+  >(null);
   let draft = $state<string>(options.initialDraft ?? '');
 
   // ---- streamed turns and browser tools (#2908) ---------------------------
@@ -2535,7 +2553,7 @@ export function createAssistantDockController(
     choices.clear();
   }
 
-  return {
+  const controller: AssistantDockController = {
     get workflowRun() {
       return workflowRun;
     },
@@ -2568,7 +2586,7 @@ export function createAssistantDockController(
       return selectedModel;
     },
     get error() {
-      return error instanceof AssistantTurnStreamError ? error.message : error;
+      return error && typeof error === 'object' ? error.message : error;
     },
     get streamError() {
       return error instanceof AssistantTurnStreamError ? error : undefined;
@@ -2631,5 +2649,19 @@ export function createAssistantDockController(
     syncSurfaces,
     syncTransport,
     dispose,
+  };
+  return {
+    controller,
+    setUploadError(cause: unknown) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      error = { message, feedback: stockHttpFailureFeedback(cause) ?? message };
+    },
+    get uploadError() {
+      return error &&
+        typeof error === 'object' &&
+        !(error instanceof AssistantTurnStreamError)
+        ? error.feedback
+        : undefined;
+    },
   };
 }

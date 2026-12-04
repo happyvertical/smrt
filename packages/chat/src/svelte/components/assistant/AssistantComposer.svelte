@@ -29,6 +29,7 @@ import {
   failureFeedback,
   type OwnedFeedback,
   ownedFeedbackText,
+  stockHttpFailureFeedback,
 } from '../../feedback.js';
 import { M } from '../../i18n.js';
 import { L } from '../../strings.js';
@@ -302,10 +303,9 @@ async function handleFileChange(event: Event) {
     stagedAttachments = [...stagedAttachments, ...uploaded];
   } catch (error) {
     // Already-staged chips are left untouched — only this batch failed.
-    uploadError = failureFeedback(
-      error,
-      M['chat.assistant_composer.upload_failed'],
-    );
+    uploadError =
+      stockHttpFailureFeedback(error) ??
+      failureFeedback(error, M['chat.assistant_composer.upload_failed']);
   } finally {
     uploading = false;
     input.value = '';
@@ -326,10 +326,9 @@ async function handleDrop(event: DragEvent) {
     stagedAttachments = [...stagedAttachments, ...uploaded];
   } catch (error) {
     // Already-staged chips are left untouched — only this batch failed.
-    uploadError = failureFeedback(
-      error,
-      M['chat.assistant_composer.upload_failed'],
-    );
+    uploadError =
+      stockHttpFailureFeedback(error) ??
+      failureFeedback(error, M['chat.assistant_composer.upload_failed']);
   } finally {
     uploading = false;
   }

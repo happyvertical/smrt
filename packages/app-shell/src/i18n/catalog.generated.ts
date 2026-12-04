@@ -4395,6 +4395,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'No {label} yet',
     },
     {
+      key: 'app_shell.related_records.empty_for',
+      locale: 'en',
+      template: 'No {label} for {record} yet.',
+    },
+    {
       key: 'app_shell.related_records.for',
       locale: 'en',
       template: 'for',

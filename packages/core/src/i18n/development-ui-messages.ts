@@ -18,6 +18,7 @@ export const interfaceEnglishMessages = {
   'core.vite.default_ui.create_new': 'Create New',
   'core.vite.default_ui.api_endpoint': 'API Endpoint',
   'core.vite.default_ui.item_count': '{count} items',
+  'core.vite.default_ui.item_count_one': '{count} item',
   'core.vite.default_ui.error': 'Error',
   'core.vite.default_ui.dashboard_error': 'Error loading SMRT UI',
   'core.vite.default_ui.error_message': 'Error: {message}',

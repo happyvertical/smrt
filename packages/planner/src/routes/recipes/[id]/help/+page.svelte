@@ -40,7 +40,8 @@ const connect = $derived.by(() => {
       <div class="smrt-recipe-help-page__bar" data-smrt-part="actions">
         <p class="smrt-recipe-help-page__meta" data-smrt-part="meta">
           <a href={appHref('/')}>{i18n.t(M["planner.copy.planner_38581d"])}</a> /
-          <a href={appHref(`/recipes/${section.id}/`)}>{i18n.t(M["planner.route.recipe_help"], { section: section.label })}</a>
+          <a href={appHref(`/recipes/${section.id}/`)}>{i18n.t(M["planner.route.recipe_options"], { section: section.label })}</a> /
+          <span aria-current="page">{i18n.t(M["planner.route.recipe_help"], { section: section.label })}</span>
         </p>
         <SectionIcons section={section.id} label={section.label} current="help" />
       </div>

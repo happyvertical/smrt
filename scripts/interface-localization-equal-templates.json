@@ -499,18 +499,18 @@
       "en": "mark order 2 shipped",
       "es": "mark order 2 shipped",
       "classification": "domain-data",
-      "rationale": "The entire value is the executable demo command recognized literally by the actual assistant-dock matcher at its two command branches. Spanish guidance must preserve this canonical input so the shipped demo performs the intended action; translating the command makes it fail. Other instructional prose remains Spanish.",
+      "rationale": "The retained lowercase catalog tuple is protocol-shaped demo command data. The preview displays its own suggestedCommand literal inside code within localized guidance. Both active handlers recognize the mark order <number> shipped syntax case-insensitively. Preserve the command values and accepted syntax.",
       "evidence": {
         "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-two-integration/r16-metadata-evidence.json",
         "sha256": "1bdd50f3c52aa54b72506deeb01714fa3f7be572fac6f26107c66c697f650421",
         "originalFixCommit": "7d47043fd04209e8c6b377eb2d5f58b2116db68a",
         "matcherSites": [
-          "packages/chat/src/routes/previews/assistant-dock/+page.svelte:156",
-          "packages/chat/src/routes/previews/assistant-dock/+page.svelte:259"
+          "packages/chat/src/routes/previews/assistant-dock/+page.svelte:160",
+          "packages/chat/src/routes/previews/assistant-dock/+page.svelte:263"
         ],
-        "behavior": "The current demo transport and send handler match the executable command. The same page displays it as code.",
-        "sourceSha256": "83b63dcdc35a4aa1d98cb0aee96f89c39298ba759393363e13ec8ae96551d639",
-        "displaySite": "packages/chat/src/routes/previews/assistant-dock/+page.svelte:318"
+        "behavior": "The displayed literal suggestedCommand is defined at line 7 as Mark order 2 shipped, separate from the retained lowercase catalog tuple. The in-process demo transport and send handler accept that syntax for numeric order IDs without matching case.",
+        "sourceSha256": "7bb8de9ff459efe6737696cc0bd06c70c845b312f5c225078f5414dccfbbda35",
+        "displaySite": "packages/chat/src/routes/previews/assistant-dock/+page.svelte:322"
       }
     },
     {

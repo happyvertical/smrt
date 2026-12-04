@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { getMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
 import { M as B } from '../component-messages.js';
@@ -31,6 +32,17 @@ const productCountKey = $derived(
     ? B['products.count.products_one']
     : B['products.count.products_other'],
 );
+
+const productCountCaption = $derived.by(() => {
+  const count = countFormatter.format(productCount);
+  const template = t(productCountKey);
+  if (getMessagePlaceholders(template).includes('count')) {
+    return t(productCountKey, { count });
+  }
+
+  // Earlier catalog snapshots supply a noun alongside a separate count.
+  return template ? `${count} ${template}` : count;
+});
 
 interface Props {
   readonly?: boolean;
@@ -120,7 +132,7 @@ function handleCancelForm() {
     
     <div class="smrt-product-catalog__stats" data-smrt-part="meta">
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
-        {t(productCountKey, { count: countFormatter.format(productCount) })}
+        {productCountCaption}
       </span>
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
         <strong>{productStore.inStockCount}</strong> {t(M['products.product_catalog.in_stock'])}

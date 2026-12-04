@@ -119,6 +119,12 @@ export function mergePlaygroundModules(
     existing.module = {
       ...existing.module,
       ...module,
+      // Read the supplied name before normalization adds a package fallback.
+      displayName:
+        inputModule.displayName ??
+        inputModule.moduleMeta?.displayName ??
+        existing.module.displayName,
+      description: module.description ?? existing.module.description,
       entries: [],
       moduleMeta: module.moduleMeta || existing.module.moduleMeta,
     };

@@ -2,7 +2,12 @@
 
 import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
 import type { I18nStore } from '@happyvertical/smrt-ui/i18n';
-import { render, screen, userEvent } from '@happyvertical/smrt-vitest/svelte';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@happyvertical/smrt-vitest/svelte';
 import { tick } from 'svelte';
 import { expect, it, vi } from 'vitest';
 import { encodeAssistantTurnEvent } from '../../../../assistant-turn-events.js';
@@ -185,6 +190,113 @@ it.each([
   expect(sent[0]).toMatchObject({ content: 'Keep this HTTP prompt' });
   expect(sent[0].clientRequestId).toBeTruthy();
   expect(sent[1].clientRequestId).toBe(sent[0].clientRequestId);
+});
+
+it.each([
+  ['pick', null, 'La solicitud al asistente falló (503).'],
+  [
+    'pick',
+    'The assistant request failed (503).',
+    'The assistant request failed (503).',
+  ],
+  ['drop', null, 'La solicitud al asistente falló (503).'],
+  [
+    'drop',
+    'The assistant request failed (503).',
+    'The assistant request failed (503).',
+  ],
+] as const)('preserves attachment failure provenance on %s for payload %j', async (interaction, diagnostic, spanish) => {
+  const stock = 'The assistant request failed (503).';
+  const postedFiles: string[] = [];
+  const fetchImpl = vi.fn(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const pathname = new URL(String(input)).pathname;
+      if (init?.method === 'POST' && pathname.endsWith('/attachments')) {
+        const file = (init.body as FormData).get('file') as File;
+        postedFiles.push(file.name);
+        if (postedFiles.length === 1)
+          return Response.json({
+            attachment: { id: 'staged-file', name: file.name },
+          });
+        return diagnostic === null
+          ? new Response('opaque non-JSON status response', { status: 503 })
+          : Response.json({ error: diagnostic }, { status: 503 });
+      }
+      if (pathname.endsWith('/threads'))
+        return Response.json({
+          items: [
+            {
+              id: 'thread',
+              title: 'Thread',
+              isResolved: false,
+              messageCount: 0,
+            },
+          ],
+        });
+      return Response.json({ items: [], approvals: [] });
+    },
+  );
+  const transport = createAssistantHttpTransport({
+    endpoint: 'https://app.test/api/assistant',
+    fetchImpl,
+  });
+  let store!: I18nStore;
+  const { container } = render(Fixture, {
+    props: {
+      view: AssistantDock,
+      viewProps: {
+        transport,
+        registry: createDataSurfaceRegistry(),
+        contextMode: 'server',
+        conversations: 'single',
+      },
+      snapshot: snapshot('es'),
+      onstore: (current) => {
+        store = current;
+      },
+    },
+  });
+  const input = await screen.findByRole('textbox', { name: 'Mensaje' });
+  await vi.waitFor(() => expect(input).toBeEnabled());
+  await userEvent.type(input, 'Keep this upload draft');
+
+  const fileInput =
+    container.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!fileInput) throw new Error('Attachment file input is missing');
+  await userEvent.upload(fileInput, new File(['staged'], stock));
+  const stagedFilename = await screen.findByText(stock);
+  const rejectedFile = new File(['rejected'], 'another-file.txt');
+  if (interaction === 'pick') {
+    await userEvent.upload(fileInput, rejectedFile);
+  } else {
+    const composer = input.closest('[data-smrt-component="AssistantComposer"]');
+    if (!composer) throw new Error('Attachment drop target is missing');
+    await fireEvent.drop(composer, { dataTransfer: { files: [rejectedFile] } });
+  }
+
+  function expectAlerts(locale: string, message: string) {
+    const { messages } = snapshot(locale);
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts.map((alert) => alert.textContent?.trim())).toEqual([
+      messages['chat.assistant_dock.error'].replace('{message}', message),
+      messages['chat.assistant_composer.upload_error'].replace(
+        '{message}',
+        message,
+      ),
+    ]);
+  }
+
+  await vi.waitFor(() => expectAlerts('es', spanish));
+  store.snapshot = snapshot('en');
+  await tick();
+  expectAlerts('en', stock);
+  store.snapshot = snapshot('es');
+  await tick();
+  expectAlerts('es', spanish);
+  expect(stagedFilename).toHaveTextContent(stock);
+  expect(stagedFilename).toBeInTheDocument();
+  expect(input).toHaveValue('Keep this upload draft');
+  expect(postedFiles).toEqual([stock, 'another-file.txt']);
 });
 
 it('uses the existing assistant transcript marker without rewriting an identical literal', async () => {

@@ -171,7 +171,9 @@ function formatMessageVariables(variables: unknown, locale: string) {
     Object.entries(variables).map(([name, value]) => [
       name,
       typeof value === 'number'
-        ? new Intl.NumberFormat(locale).format(value)
+        ? new Intl.NumberFormat(locale, {
+            maximumSignificantDigits: 21,
+          }).format(value)
         : value,
     ]),
   );

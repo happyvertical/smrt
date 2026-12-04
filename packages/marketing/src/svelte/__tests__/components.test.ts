@@ -272,13 +272,16 @@ describe('marketing localization contracts', () => {
     expect(screen.getAllByText('Sin fechas definidas')).toHaveLength(2);
   });
 
-  it('renders a UTC schedule for the same offsetless input served to any client', () => {
+  it.each([
+    '2026-03-18T23:30:00',
+    '+002026-03-18',
+  ])('renders a UTC schedule for %s with the same output in every client time zone', (startAt) => {
     render(LocalizationHarness, {
       props: {
         initial: snapshot('en'),
         campaign: {
           ...campaign,
-          startAt: '2026-03-18T23:30:00',
+          startAt,
           endAt: '2026-02-30',
         },
       },

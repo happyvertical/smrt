@@ -117,6 +117,15 @@ it('presents a real invoice measure form and preview with reactive Spanish capti
   store.snapshot = resolvePlannerSnapshot('es');
   await tick();
   expect(fields()?.querySelector('legend')?.textContent).toContain('Facturas');
+  const sourceKey = 'commerce.recipes.invoices';
+  const beforeOverride = JSON.stringify(transport.conversation());
+  store.snapshot = resolvePlannerSnapshot('es', { [sourceKey]: sourceKey });
+  await tick();
+  expect(fields()?.querySelector('legend')?.textContent).toContain(sourceKey);
+  expect(JSON.stringify(transport.conversation())).toBe(beforeOverride);
+  store.snapshot = resolvePlannerSnapshot('es');
+  await tick();
+  expect(fields()?.querySelector('legend')?.textContent).toContain('Facturas');
   expect(fields()?.textContent).toContain('Importe total');
   expect(
     Array.from(
