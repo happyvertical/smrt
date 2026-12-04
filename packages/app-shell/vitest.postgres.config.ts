@@ -22,6 +22,7 @@ export const POSTGRES_SUITES = [
   'src/lib/server/shell-rls.postgres.test.ts',
   'src/lib/server/guest-rls.postgres.test.ts',
   'src/lib/server/migrate-schema.postgres.test.ts',
+  'src/engine/postgres-feed-stream.test.ts',
 ];
 
 const baseTest = (base as { test?: Record<string, unknown> }).test ?? {};

@@ -6026,7 +6026,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "5255d2485dd3b25ef6b56a1f73bf51602a78c6771f57bcdea534ba74e3f7df2c"
+      "currentSourceSha256": "ff485ae9b5c2d18f6796f49ec796509af99ceec69885dcaa90239c238dd776f7"
     },
     {
       "path": "packages/app-shell/src/app.d.ts",
@@ -21552,13 +21552,22 @@
             "priorSourceSha256": "536cffd988e3d3be1bcd6e5563e415c8551dcf67bea33a82e03e7b7f0d628bf0",
             "packageVersion": "0.75.0"
           }
+        },
+        {
+          "method": "Exact default-branch reconciliation evidence",
+          "sourceSha256": "fb1ee96fb5ff9ad1359d0ce58689812b56c03ab7c7ea1448eabeab99f98f4f00",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/current-main-reconciliation/preflight-registrations.json",
+            "receiptSha256": "4edda8157743c28ea17d5e8b638a95e1a828f81ae623d4ae2b1056e7c4602ca7",
+            "verified": "The existing generated Assets wrapper retains the exact phase-eight recipe/caption structure. Released main contributes only the shared registration packageVersion, 0.75.1."
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "36ead3bfaf7a35a1feec1bc144d0a97d298deca53c3abab9f6caf8a9c610a651"
+      "currentSourceSha256": "fb1ee96fb5ff9ad1359d0ce58689812b56c03ab7c7ea1448eabeab99f98f4f00"
     },
     {
       "path": "packages/assets/src/playground.ts",
@@ -23393,7 +23402,7 @@
         "new-or-explicitly-extended-interface-path",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "cedd1565be183f1f43931ded245f4ce39415e546ee570cb369aa35d2bcf6b269"
+      "currentSourceSha256": "fd91db4651aba04ab4da70854232459617647eae781a7a5cdfd61690c58a9eea"
     },
     {
       "path": "packages/chat/scripts/verify-packed-interface-messages.mjs",
@@ -29272,7 +29281,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f6f3eb47cdff7d50d077ee571d32e929e411d0b2a6a54a3c9bd191039e5724ab"
+      "currentSourceSha256": "3b48ce9564955d7364cac32d24da948fee30c3d2fb4d8db396b5b286005d35b7"
     },
     {
       "path": "packages/commerce/src/__tests__/tax-summary-report.test.ts",
@@ -35028,7 +35037,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "e14b4c0c918ef3294aed0f250b11fd255c3d706caf1814abc3dfa126746ea05a",
-          "consumer": "Registry/bootstrap\u2192public metadata consumers; existing field/model caption provenance stays required.",
+          "consumer": "Registry/bootstrap→public metadata consumers; existing field/model caption provenance stays required.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/115",
@@ -35058,13 +35067,22 @@
             "/tmp/smrt-5813-train/main-reconcile-localization/app-shell-aggregate-phase/terminal-receipt.json",
             "/tmp/smrt-5813-train/main-reconcile-localization/planner-size-affected-phase/terminal-receipt.json"
           ]
+        },
+        {
+          "method": "Exact default-branch reconciliation evidence",
+          "sourceSha256": "2e1ce8367ffe3ac59bf26759de1a8a8ca026185424bcfd4e8a93c0912f61a389",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/current-main-reconciliation/preflight-registrations.json",
+            "receiptSha256": "4edda8157743c28ea17d5e8b638a95e1a828f81ae623d4ae2b1056e7c4602ca7",
+            "verified": "The existing generated Content wrapper retains the exact phase-eight recipe, field label and field description structure. Released main contributes only the shared registration packageVersion, 0.75.1."
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "f909c21c13fc0fe65c0e6fb2efb283d18ff7de1482d3a379c6fcfd3c5210c032"
+      "currentSourceSha256": "2e1ce8367ffe3ac59bf26759de1a8a8ca026185424bcfd4e8a93c0912f61a389"
     },
     {
       "path": "packages/content/src/mock-smrt-client.ts",
@@ -39671,13 +39689,22 @@
             "/tmp/smrt-5813-train/main-knowledge-blocker/execution/02-stale62.log",
             "/tmp/smrt-5813-train/main-knowledge-blocker/execution/final-receipt.json"
           ]
+        },
+        {
+          "method": "Exact default-branch reconciliation evidence",
+          "sourceSha256": "711bd6f4712957fd35713b92b463a39bca748064d2fc357c0d81d9ebc64e678b",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/current-main-reconciliation/core-build.log",
+            "receiptSha256": "dc16da6df4ae19a8610ca7759c3a896ac96f8f3548bd8ae6579ea861acb72ac2",
+            "verified": "The normal Core producer recreated the existing ignored generated manifest. Only the released packageVersion changed; its reverse substitution recovers the exact phase-eight source hash."
+          }
         }
       ],
       "sourceTags": [
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f1d0a1cbd6212ec5e75b9b4f4c1280255234bc3189ca1a1ae87489890cbe2827"
+      "currentSourceSha256": "711bd6f4712957fd35713b92b463a39bca748064d2fc357c0d81d9ebc64e678b"
     },
     {
       "path": "packages/core/src/migrations/tracker.ts",
@@ -40780,12 +40807,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": "core33-provenance-dispositions"
+        },
+        {
+          "method": "Exact default-branch reconciliation evidence",
+          "sourceSha256": "d4cde0103b87d800bf722f1d5aea9833542456a01af5e1d12c1a4aea10d54f0f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/current-main-reconciliation/rest-owning-disjoint-merge.json",
+            "receiptSha256": "0f5ca1fdd50acbd0b3f42701acedce6e57eb2f67b52bc4dec5e57c1b46e2799b",
+            "verified": "The generated SSE adapter propagates the upstream request abort signal; route retry hints and cursors remain protocol, and failed-start diagnostics remain server-side. The independent REST GET/list display-label projection merges without changing this flow."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "65680b50597b0845866c35b4a532a45364ccb6c20af45d84d5fea0174e16546c"
+      "currentSourceSha256": "d4cde0103b87d800bf722f1d5aea9833542456a01af5e1d12c1a4aea10d54f0f"
     },
     {
       "path": "packages/core/src/vite-plugin/generated-route-files.ts",
@@ -45560,7 +45596,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "4644a2161e388ffa16bcd3f202de1f3d0f4a6c90aa289caacaceb728b321bf95"
+      "currentSourceSha256": "466e0d67b3a558fe3cd3c703b37931ff0f3e6e175a2196c61817ddaac50131e0"
     },
     {
       "path": "packages/expenses/src/i18n/catalog.generated.ts",
@@ -51284,7 +51320,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "86dcf88d5f149615d8f5f971fbeea2612f13b63faf724404c0f149671de02513"
+      "currentSourceSha256": "9a23552a7808c557a1193c51daa0dbd741e7904d585bed8d05b84c6b28b1778b"
     },
     {
       "path": "packages/images/src/photo-cutout-setup.ts",
@@ -56180,7 +56216,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "297a00094fbe00b197faf36d50ec6855a0f544c9b9edad292421908b39c575ff"
+      "currentSourceSha256": "793ae9d23519e1de6792e753d52b0270c8ae746d594fc62e495f3e803638f4d2"
     },
     {
       "path": "packages/inventory/src/i18n/__tests__/FallbackHarness.svelte",
@@ -60963,7 +60999,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "ae93308ead9dee4ab0991ea0164cf901441e04ffbf5a96443e21d56e41276a14"
+      "currentSourceSha256": "aac5a80238528d1d8d15a5b49ddd9863b08ac1494765dcf02438043a9a6316ab"
     },
     {
       "path": "packages/marketing/src/collections/CampaignCollection.ts",
@@ -65944,7 +65980,7 @@
         "new-localization-evidence",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "f75f8d0007bdd2e61c2debdf4cae15d10c09b16b85f8354f62a7616d4210144b"
+      "currentSourceSha256": "61f8a6375f44c79fa9f699f08315e3c6dcfa64803d505bf74bdc7a3507b1a102"
     },
     {
       "path": "packages/planner/scripts/test-localization-browser.mjs",
@@ -76298,7 +76334,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "5eed07870b5b4e7798551cf95f776a2b26bbf600033e5a2a545983da51eaccba"
+      "currentSourceSha256": "934473003d379245da406cf61ca2e538001f43cd160e94f8eb5ce9820c7f1837"
     },
     {
       "path": "packages/products/src/app/App.svelte",
@@ -77717,7 +77753,7 @@
           }
         }
       ],
-      "currentSourceSha256": "746342eab941bcb0fd36b6e66055587ba584c38f339a6c16f12a2241bd4e7270"
+      "currentSourceSha256": "16c00376bfe1bd71538dac26344e7b11c98fe2e86f339b4eaeefec50c2940b94"
     },
     {
       "path": "packages/profiles/src/__tests__/recipes.test.ts",
@@ -84924,7 +84960,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "9a33fb5d6561161576520dd21151c06e0abf1c02ac7b25e022e5ee14aa395781"
+      "currentSourceSha256": "6bfe14aa740bba1f52e572c890df0282a214b189d631a7af2049b316baab1c36"
     },
     {
       "path": "packages/sales/src/agreements/models/Agreement.ts",
@@ -91004,7 +91040,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "54eec83dbb7da5d7ec6e188c0e963e6d65531a0b7f1711060a12c8db0107537a"
+      "currentSourceSha256": "a11045b6081009f0c2394310f271d668b006d4013a9102c39efe5c9b2cf16db4"
     },
     {
       "path": "packages/smrt-product-kit/src/analytics/enable.ts",
@@ -137379,7 +137415,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "305a036383d03b6d59afcab7e3fe341b2e12eddd71572235e72d82660a040706"
+      "currentSourceSha256": "6cafc8cdfebd76754b9fa54c19f906a261a6cd0f740eebf867f0a6bdc4672c59"
     },
     {
       "path": "packages/smrt-workbench/src/__tests__/localization.test.ts",
@@ -139310,7 +139346,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "cf47258a6b5fd9c71eb6ad1d7e514075c769932898e675c7229497a1717b7add"
+      "currentSourceSha256": "d1b0a91e57a0d68257267770940adbfc22bdd01cd1b64cc264c57f211e880e98"
     },
     {
       "path": "packages/subscriptions/src/i18n/catalog.generated.ts",
@@ -144781,7 +144817,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "2d6b2a84f5dce6493c24973ab2a771e57a01b18df9990a0a7e0acc45f3b87abf"
+      "currentSourceSha256": "bc01abad165af34a62e21c46fb0498ce216d4abb9038cab06974cef15ead767e"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/catalog.generated.ts",
@@ -147733,7 +147769,7 @@
         "current-owned-change",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "082f8d0b21d8bf7503e71c09c2e990061bd1cd69fb7a32be3a8eacd3e6842c4b"
+      "currentSourceSha256": "a1f03f47c792578199a4df4d8c5cf77507b639fbc0549a13ebe82cca9840e519"
     },
     {
       "path": "packages/timesheets/src/attendance/correction-models.ts",
