@@ -28,7 +28,7 @@ const shellT = shellI18n.t;
     appEditable={data.canEdit}
     appLabel={shellT(ShellM['template_sveltekit.prompts.all_workspaces'])}
     busy={!data.canEdit}
-    formAction={settingsActionUrl('savePrompt', page.url)}
+    formAction={settingsActionUrl('savePrompt', new URL(page.url.href))}
     message={form && 'message' in form ? form.message : null}
     error={form && 'error' in form ? form.error : null}
   />

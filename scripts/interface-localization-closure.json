@@ -146128,12 +146128,31 @@
             "symbols": [],
             "contractExcerpt": ""
           }
+        },
+        {
+          "method": "Generated Cookbook route and prompt form proof",
+          "sourceSha256": "6e1cf42c75f7b2f006c8800f93d1e13076734a214317a45b4b3882d46a141e9a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/source-freeze.json",
+            "receiptSha256": "698dcc7518f0762964792eb85ffde3e0fbb7fedefe547a48a2de87d2db728ccb",
+            "verified": "The copied native Prompts route passes a standard URL created from the exact readonly page href to the existing action builder. Cookbook M5 generated app typecheck and browser proof passed, and the mounted Prompt suite passed nine cases.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/m5-cookbook-retry.log",
+                "receiptSha256": "a0ee2c9f32bb1ec939b8ae32730244a5774d6ff08b1946e7474bd68f22be3032"
+              },
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round58-59-template/prompt-drive-by-dom.log",
+                "receiptSha256": "493916e930d19be6cbcd43a83c8bb9e011f20a489ae03722d660c501689ce0f4"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "f1a85b98d389e4fa3789505e93adabddfa4d6d6d7311de90fd9c52f770d0c2ce"
+      "currentSourceSha256": "6e1cf42c75f7b2f006c8800f93d1e13076734a214317a45b4b3882d46a141e9a"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/setup/+page.server.ts",
