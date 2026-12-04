@@ -482,6 +482,19 @@ describe('_events start that cannot be resolved (#5291)', () => {
     expect(changeSignalSubscriberCount(db)).toBe(0);
   });
 
+  it('serves a request whose signal is not an AbortSignal and releases the slot', async () => {
+    const request = new Request('http://x/api/v1/_events');
+    Object.defineProperty(request, 'signal', { value: {} });
+    const response = await handleEventsRoute(request, {
+      authMiddleware: allowAuth,
+      db,
+    });
+    expect(response.status).toBe(200);
+    expect(changeSignalSubscriberCount(db)).toBe(1);
+    await response.body?.cancel();
+    expect(changeSignalSubscriberCount(db)).toBe(0);
+  });
+
   it('a numeric Last-Event-ID resumes without a resync', async () => {
     const response = await handleEventsRoute(
       new Request('http://x/api/v1/_events', {
