@@ -33,7 +33,7 @@ export function cookbookNavGroups(
           seen.add(id);
           items.push({
             id,
-            href: '#',
+            href: `#${encodeURIComponent(id)}`,
             label: entry.label,
             icon: entry.icon,
             description: entry.description,
@@ -45,7 +45,7 @@ export function cookbookNavGroups(
     .filter((group) => group.items.length > 0);
   const features = featureNavItems(cookbook.features, i18n).map((item) => ({
     id: item.id,
-    href: '#',
+    href: `#${encodeURIComponent(item.id)}`,
     label: item.label,
     icon: item.icon,
     description: item.description,

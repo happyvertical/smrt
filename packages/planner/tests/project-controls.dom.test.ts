@@ -249,3 +249,55 @@ it('projects stock navigation in the public controls’ own Layout editor and pr
     target.remove();
   }
 });
+
+it('renders two loose features with stable distinct links in the inert Layout preview', async () => {
+  const before = cookbookStore.snapshot();
+  const tab = plannerTab.active;
+  const store = createI18nContext(resolvePlannerSnapshot('en'));
+  const target = document.createElement('div');
+  document.body.append(target);
+  cookbookStore.apply({
+    ...before,
+    recipes: [],
+    features: [
+      '@happyvertical/smrt-tags:Tag',
+      '@happyvertical/smrt-video:VideoSequence',
+    ],
+    layout: { version: 1 },
+  });
+  let app: ReturnType<typeof mount> | undefined;
+  try {
+    app = mount(LocalizedControls, {
+      target,
+      props: { store, controls: true },
+    });
+    await settle();
+    const preview = required(
+      target.querySelector('.smrt-shell-layout-editor__preview-frame[inert]'),
+    );
+    const links = () =>
+      [...preview.querySelectorAll('a[href]')].map((link) =>
+        link.getAttribute('href'),
+      );
+    const expected = ['item:tags:Tag', 'item:video:VideoSequence'].map(
+      (id) => `#${encodeURIComponent(id)}`,
+    );
+    expect(links()).toEqual(expected);
+    expect(preview.textContent).toContain('Tag');
+    expect(preview.textContent).toContain('Video Sequence');
+    store.snapshot = resolvePlannerSnapshot('es');
+    await settle();
+    expect(links()).toEqual(expected);
+    expect(preview.textContent).toContain('Etiqueta');
+    expect(preview.textContent).toContain('Secuencia de vídeo');
+    expect(cookbookStore.snapshot().features).toEqual([
+      '@happyvertical/smrt-tags:Tag',
+      '@happyvertical/smrt-video:VideoSequence',
+    ]);
+  } finally {
+    if (app) await unmount(app);
+    cookbookStore.apply(before);
+    plannerTab.active = tab;
+    target.remove();
+  }
+});

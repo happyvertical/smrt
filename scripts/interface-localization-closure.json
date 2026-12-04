@@ -72654,7 +72654,7 @@
       "path": "packages/planner/src/lib/library/menu.ts",
       "owner": "planner",
       "classification": "host-data",
-      "rationale": "The preview selects stock recipe/model and More captions through the owning translator before preserving explicit authored layout replacements. IDs, layout precedence and existing transport values remain independent.",
+      "rationale": "The two existing editor preview branches assign a distinct inert hash per canonical item ID. The real two-feature mounted layout keeps both keys and their visible identity across locale changes. Existing editor clicks, stored IDs and production navigation contracts remain independent.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -72683,12 +72683,27 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning reference and runtime evidence",
+          "sourceSha256": "54a00c18502687264798b66e4d3bbd56bdad7d4cc147a4299210f4250657f4dc",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round83-planner/drive-by-preview/ITEM.md",
+            "receiptSha256": "bf5752b8ad2ea1e0f04a172ef300e5d4a061dbe0b44d97b1cf5c27d170f4c495",
+            "verified": "The two existing editor preview branches assign a distinct inert hash per canonical item ID. The real two-feature mounted layout keeps both keys and their visible identity across locale changes. Existing editor clicks, stored IDs and production navigation contracts remain independent.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round83-planner/drive-by-preview/final-sha256.txt",
+                "receiptSha256": "39c442e2ff5662b98cef8ba2dbdb65f1926ac02f75eb6a1c41b2308c5dbc303d"
+              }
+            ]
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "a72ab8c7b391cc9fe45a0017e77536eed27ee147947e1071b5d997aef302fe7f"
+      "currentSourceSha256": "54a00c18502687264798b66e4d3bbd56bdad7d4cc147a4299210f4250657f4dc"
     },
     {
       "path": "packages/planner/src/lib/library/state.svelte.ts",
