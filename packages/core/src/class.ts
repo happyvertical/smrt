@@ -704,7 +704,7 @@ export class SmrtClass {
         // Handle four db config formats (in implementation order):
         // 1. String URL: 'products.db' (shortcut)
         // 2. DatabaseInterface instance: already initialized db (has 'query' method)
-        // 3. Config with client: { type: 'postgres', client: pgPool } (SvelteKit pattern)
+        // 3. Config with client: { type: 'pglite', client: pglite }
         // 4. Config object: { type: 'sqlite', url: 'products.db' }
         if (typeof this.options.db === 'string') {
           // Format 1: String shortcut - let getDatabase auto-detect type from URL
@@ -725,8 +725,10 @@ export class SmrtClass {
           // Format 2: Already a DatabaseInterface instance - return as-is
           this._db = this.options.db as DatabaseInterface;
         } else if ('client' in this.options.db && this.options.db.client) {
-          // Format 3: Config with pre-created client (e.g., from SvelteKit's $env-based connection)
-          // Pass the client to getDatabase which will use it instead of creating a new connection
+          // Format 3: Config with a pre-created client. Only an adapter that
+          // uses a supplied client (`type: 'pglite'`) accepts one; every other
+          // adapter refuses it with a DatabaseError rather than silently
+          // opening its own connection (@happyvertical/sql 0.119.0, #5960).
           const dbConfig = this.options.db as {
             type?: string;
             client: unknown;
