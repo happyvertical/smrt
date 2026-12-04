@@ -1,0 +1,107 @@
+/**
+ * #5960: since @happyvertical/sql 0.123 the JSON adapter has
+ * `getTableSchema`, the structural marker core used to tell a native DuckDB
+ * root apart (#3737). A wrapper that forwards `engine`, `client` and
+ * `getTableSchema` but hides the JSON-only methods must still be the JSON
+ * adapter to core: a save through it reaches the table file, and the differ
+ * leaves its existing tables uncompared. Core sees the database only through
+ * the wrapper here (Vitest isolates this file's module state).
+ */
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SmrtCollection } from '../collection';
+import { field } from '../decorators/index.js';
+import { SchemaComparer } from '../migrations/differ.js';
+import {
+  isJsonAdapterHandle,
+  isKnownNativeDuckDbHandle,
+} from '../native-duckdb';
+import { SmrtObject } from '../object';
+import { ObjectRegistry, smrt } from '../registry';
+
+const TABLE = 'issue5960_wrapped_items';
+
+@smrt({ tableName: 'issue5960_wrapped_items' })
+class Issue5960WrappedItem extends SmrtObject {
+  @field({ type: 'boolean' })
+  enabled = true;
+}
+
+class Issue5960WrappedItems extends SmrtCollection<Issue5960WrappedItem> {
+  static readonly _itemClass = Issue5960WrappedItem;
+}
+
+const HIDDEN = new Set(['inferSchemaFromJSON', 'getTableLoadErrors']);
+
+/** Forwards everything but the JSON adapter's own methods. */
+function wrap(db: DatabaseInterface): DatabaseInterface {
+  return new Proxy(db, {
+    get(target, prop) {
+      if (typeof prop === 'string' && HIDDEN.has(prop)) return undefined;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+    has(target, prop) {
+      if (typeof prop === 'string' && HIDDEN.has(prop)) return false;
+      return Reflect.has(target, prop);
+    },
+  });
+}
+
+describe('a wrapped JSON adapter is not native DuckDB (#5960)', () => {
+  let dir: string;
+  let raw: DatabaseInterface;
+  let db: DatabaseInterface;
+
+  beforeEach(async () => {
+    ObjectRegistry.registerCollection(
+      'Issue5960WrappedItem',
+      Issue5960WrappedItems,
+    );
+    dir = mkdtempSync(join(tmpdir(), 'issue5960-json-wrapper-'));
+    raw = await getDatabase({ type: 'json', url: dir });
+    db = wrap(raw);
+  });
+
+  afterEach(async () => {
+    await raw?.close?.();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is identified by its engine although it has getTableSchema', () => {
+    expect(typeof db.getTableSchema).toBe('function');
+    expect(isJsonAdapterHandle(db)).toBe(true);
+    expect(isKnownNativeDuckDbHandle(db)).toBe(false);
+  });
+
+  it('writes a save of an existing row to the table file', async () => {
+    const item = new Issue5960WrappedItem({ db, slug: 'item-1' });
+    await item.initialize();
+    await item.save();
+    item.enabled = false;
+    await item.save();
+
+    const rows = JSON.parse(readFileSync(join(dir, `${TABLE}.json`), 'utf8'));
+    expect(
+      rows.find((row: { id: string }) => row.id === item.id)?.enabled,
+    ).toBe(false);
+  });
+
+  it('leaves its existing tables uncompared', async () => {
+    // Declare a column the live table lacks: a compare would plan it.
+    const schemas = ObjectRegistry.getAllSchemasAsDefinitions({
+      tables: [TABLE],
+    });
+    const declared = schemas[TABLE];
+    if (!declared) throw new Error('expected the declared schema');
+    declared.columns = {
+      ...declared.columns,
+      issue5960_extra: { type: 'TEXT' },
+    };
+    const diff = await new SchemaComparer(db).compare(schemas);
+    expect(diff.changes.filter((change) => change.table === TABLE)).toEqual([]);
+  });
+});
