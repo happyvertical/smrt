@@ -2,6 +2,12 @@
 import { Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import {
+  errorFeedback,
+  feedbackText,
+  type ImageFeedback,
+  imageHttpError,
+} from '../feedback.js';
 import { M } from '../i18n.js';
 import type {
   ImageConvertRequest,
@@ -50,9 +56,18 @@ let lastImageId = $state<string | undefined>(undefined);
 let prompt = $state('');
 
 let isProcessing = $state(false);
-let error: string | null = $state(null);
+let error: ImageFeedback | null = $state(null);
 let successMessage: string | null = $state(null);
 let convertedFormat = $state('');
+const formatLabels = new Map([
+  ['webp', M['images.image_editor.format_webp']],
+  ['jpeg', M['images.image_editor.format_jpeg']],
+  ['png', M['images.image_editor.format_png']],
+]);
+const convertedFormatLabel = $derived.by(() => {
+  const key = formatLabels.get(convertedFormat);
+  return key ? t(key) : convertedFormat;
+});
 
 async function postEditorRequest<TPayload extends object>(
   endpoint: string,
@@ -64,11 +79,7 @@ async function postEditorRequest<TPayload extends object>(
     body: JSON.stringify(payload),
   });
 
-  if (!res.ok) {
-    let errText = await res.text();
-    if (errText.trim().startsWith('<')) errText = L['images.ui.server_error'];
-    throw new Error(errText);
-  }
+  if (!res.ok) throw await imageHttpError(res);
 
   return (await res.json()) as { image: ImageLike };
 }
@@ -107,8 +118,7 @@ async function handleResize() {
       L['images.ui.image_resized_successfully_new_derivative_created'];
     if (onSave) onSave(data.image);
   } catch (e) {
-    error =
-      e instanceof Error ? e.message : L['images.ui.failed_to_resize_image'];
+    error = errorFeedback(e, L['images.ui.failed_to_resize_image']);
   } finally {
     isProcessing = false;
   }
@@ -135,8 +145,7 @@ async function handleCrop() {
       L['images.ui.image_cropped_successfully_new_derivative_created'];
     if (onSave) onSave(data.image);
   } catch (e) {
-    error =
-      e instanceof Error ? e.message : L['images.ui.failed_to_crop_image'];
+    error = errorFeedback(e, L['images.ui.failed_to_crop_image']);
   } finally {
     isProcessing = false;
   }
@@ -149,17 +158,17 @@ async function handleConvert() {
   successMessage = null;
 
   try {
-    const payload: ImageConvertRequest = { format };
+    const submittedFormat = format;
+    const payload: ImageConvertRequest = { format: submittedFormat };
     const data = client
       ? await client.convert(image.id, payload)
       : await postEditorRequest('convert', payload);
 
     successMessage = L['images.ui.converted'];
-    convertedFormat = format;
+    convertedFormat = submittedFormat;
     if (onSave) onSave(data.image);
   } catch (e) {
-    error =
-      e instanceof Error ? e.message : L['images.ui.failed_to_convert_image'];
+    error = errorFeedback(e, L['images.ui.failed_to_convert_image']);
   } finally {
     isProcessing = false;
   }
@@ -179,8 +188,7 @@ async function handleAIEdit() {
     successMessage = L['images.ui.ai_edit_complete_new_derivative_created'];
     if (onSave) onSave(data.image);
   } catch (e) {
-    error =
-      e instanceof Error ? e.message : L['images.ui.failed_to_apply_ai_edit'];
+    error = errorFeedback(e, L['images.ui.failed_to_apply_ai_edit']);
   } finally {
     isProcessing = false;
   }
@@ -218,10 +226,10 @@ async function handleAIEdit() {
         </div>
 
         {#if error}
-          <div class="smrt-image-editor__error" data-smrt-part="error">{t(error)}</div>
+          <div class="smrt-image-editor__error" data-smrt-part="error">{feedbackText(t, error)}</div>
         {/if}
         {#if successMessage}
-          <div class="smrt-image-editor__success" data-smrt-part="status">{t(successMessage, { format: convertedFormat })}</div>
+          <div class="smrt-image-editor__success" data-smrt-part="status">{t(successMessage, { format: convertedFormatLabel })}</div>
         {/if}
 
         {#if mode === 'standard'}
@@ -258,9 +266,9 @@ async function handleAIEdit() {
             <h4>{t(M['images.image_editor.convert_format'])}</h4>
             <div class="smrt-image-editor__row" data-smrt-part="row">
               <Select class="smrt-image-editor__format" bind:value={format}>
-                <option value="webp">{t(M['images.image_editor.format_webp'])}</option>
-                <option value="jpeg">{t(M['images.image_editor.format_jpeg'])}</option>
-                <option value="png">{t(M['images.image_editor.format_png'])}</option>
+                {#each formatLabels as [value, label] (value)}
+                  <option value={value}>{t(label)}</option>
+                {/each}
               </Select>
               <Button variant="ghost" class="smrt-image-editor__tonal-button" disabled={isProcessing} onclick={handleConvert}>{t(L["images.ui.convert"])}</Button>
             </div>

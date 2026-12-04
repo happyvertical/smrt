@@ -138,3 +138,25 @@ it('respects explicit null clears over inherited metadata and inferred stock hin
   expect(field.labelKey).toBeUndefined();
   expect(fieldPolicyHelp(field, translate)).toBe('Code help');
 });
+
+it('preserves source text on plain translator misses and malformed lookups', () => {
+  const field = {
+    label: null,
+    labelKey: 'missing.label',
+    help: 'Host help',
+    helpKey: 'missing.help',
+  };
+  expect
+    .soft(fieldPolicyLabel(field, translate, 'Fallback title'))
+    .toBe('Fallback title');
+  expect.soft(fieldPolicyHelp(field, translate)).toBe('Host help');
+  expect.soft(fieldPolicyHelp({ ...field, help: '' }, translate)).toBe('');
+  expect
+    .soft(fieldPolicyHelp({ ...field, helpKey: 'constructor' }, translate))
+    .toBe('Host help');
+
+  const sameText = Object.assign((key: string) => key, {
+    hasMessage: (key: string) => key === field.helpKey,
+  });
+  expect(fieldPolicyHelp(field, sameText)).toBe('missing.help');
+});

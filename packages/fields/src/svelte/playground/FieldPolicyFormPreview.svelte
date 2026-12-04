@@ -42,7 +42,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: undefined,
       visibility: 'basic',
       help: 'The customer-facing product name. Keep it short and unique.',
+      helpKey: E['fields.examples.product_handwritten_name_help'],
       label: 'Product name',
+      labelKey: E['fields.examples.product_name'],
       order: 1,
       group: null,
       locked: false,
@@ -54,7 +56,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: 'SKU-0000',
       visibility: 'basic',
       help: 'Stock-keeping unit. Auto-prefilled from the code default.',
+      helpKey: E['fields.examples.product_handwritten_sku_help'],
       label: 'SKU',
+      labelKey: E['fields.examples.product_sku'],
       order: 2,
       group: null,
       locked: false,
@@ -66,7 +70,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: 0,
       visibility: 'advanced',
       help: 'Per-unit price for wholesale channels. Hidden in basic mode.',
+      helpKey: E['fields.examples.product_wholesale_price_help'],
       label: 'Wholesale price',
+      labelKey: E['fields.examples.product_wholesale_price'],
       order: 3,
       group: 'pricing',
       locked: false,
@@ -78,7 +84,9 @@ const resolvedPolicy: ResolvedObjectFieldPolicy = {
       defaultValue: undefined,
       visibility: 'advanced',
       help: 'Inventory level that triggers a reorder suggestion.',
+      helpKey: E['fields.examples.product_reorder_point_help'],
       label: 'Reorder point',
+      labelKey: E['fields.examples.product_reorder_point'],
       order: 4,
       group: 'inventory',
       locked: false,
@@ -115,7 +123,7 @@ function handleSubmit() {
         {exampleText(E["fields.examples.svelte_playground_fieldpolicyformpreview_svelte_2"])}
       </p>
       <FormHelp
-        objectDescription="A sellable catalog product with wholesale pricing and inventory controls."
+        objectDescription={exampleText(E['fields.examples.product_description'])}
       />
     </header>
 

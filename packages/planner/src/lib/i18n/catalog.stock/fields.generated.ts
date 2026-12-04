@@ -39,6 +39,92 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '(auto)',
     },
     {
+      key: 'fields.examples.product_active',
+      locale: 'en',
+      template: 'Active',
+    },
+    {
+      key: 'fields.examples.product_description',
+      locale: 'en',
+      template:
+        'A sellable catalog product with wholesale pricing and inventory controls.',
+    },
+    {
+      key: 'fields.examples.product_generated_name_help',
+      locale: 'en',
+      template: 'A customer-facing product name.',
+    },
+    {
+      key: 'fields.examples.product_generated_sku_help',
+      locale: 'en',
+      template: 'Uses a custom snippet renderer.',
+    },
+    {
+      key: 'fields.examples.product_handwritten_name_help',
+      locale: 'en',
+      template: 'The customer-facing product name. Keep it short and unique.',
+    },
+    {
+      key: 'fields.examples.product_handwritten_sku_help',
+      locale: 'en',
+      template: 'Stock-keeping unit. Auto-prefilled from the code default.',
+    },
+    {
+      key: 'fields.examples.product_metadata',
+      locale: 'en',
+      template: 'Metadata',
+    },
+    {
+      key: 'fields.examples.product_metadata_help',
+      locale: 'en',
+      template: 'Structured publishing metadata.',
+    },
+    {
+      key: 'fields.examples.product_name',
+      locale: 'en',
+      template: 'Product name',
+    },
+    {
+      key: 'fields.examples.product_price',
+      locale: 'en',
+      template: 'Price',
+    },
+    {
+      key: 'fields.examples.product_pricing_group',
+      locale: 'en',
+      template: 'Pricing',
+    },
+    {
+      key: 'fields.examples.product_publishing_group',
+      locale: 'en',
+      template: 'Publishing',
+    },
+    {
+      key: 'fields.examples.product_reorder_point',
+      locale: 'en',
+      template: 'Reorder point',
+    },
+    {
+      key: 'fields.examples.product_reorder_point_help',
+      locale: 'en',
+      template: 'Inventory level that triggers a reorder suggestion.',
+    },
+    {
+      key: 'fields.examples.product_sku',
+      locale: 'en',
+      template: 'SKU',
+    },
+    {
+      key: 'fields.examples.product_wholesale_price',
+      locale: 'en',
+      template: 'Wholesale price',
+    },
+    {
+      key: 'fields.examples.product_wholesale_price_help',
+      locale: 'en',
+      template: 'Per-unit price for wholesale channels. Hidden in basic mode.',
+    },
+    {
       key: 'fields.examples.saved_product',
       locale: 'en',
       template: 'Saved "{name}" (sku: {sku})',
@@ -1000,6 +1086,95 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'fields.examples.auto',
       locale: 'es',
       template: '(automático)',
+    },
+    {
+      key: 'fields.examples.product_active',
+      locale: 'es',
+      template: 'Activo',
+    },
+    {
+      key: 'fields.examples.product_description',
+      locale: 'es',
+      template:
+        'Un producto de catálogo a la venta con precios mayoristas y controles de inventario.',
+    },
+    {
+      key: 'fields.examples.product_generated_name_help',
+      locale: 'es',
+      template: 'El nombre del producto que ven los clientes.',
+    },
+    {
+      key: 'fields.examples.product_generated_sku_help',
+      locale: 'es',
+      template: 'Usa un fragmento personalizado.',
+    },
+    {
+      key: 'fields.examples.product_handwritten_name_help',
+      locale: 'es',
+      template:
+        'El nombre del producto que ven los clientes. Debe ser breve y único.',
+    },
+    {
+      key: 'fields.examples.product_handwritten_sku_help',
+      locale: 'es',
+      template:
+        'Unidad de mantenimiento de existencias. Se rellena con el valor predeterminado del código.',
+    },
+    {
+      key: 'fields.examples.product_metadata',
+      locale: 'es',
+      template: 'Metadatos',
+    },
+    {
+      key: 'fields.examples.product_metadata_help',
+      locale: 'es',
+      template: 'Metadatos estructurados de publicación.',
+    },
+    {
+      key: 'fields.examples.product_name',
+      locale: 'es',
+      template: 'Nombre del producto',
+    },
+    {
+      key: 'fields.examples.product_price',
+      locale: 'es',
+      template: 'Precio',
+    },
+    {
+      key: 'fields.examples.product_pricing_group',
+      locale: 'es',
+      template: 'Precios',
+    },
+    {
+      key: 'fields.examples.product_publishing_group',
+      locale: 'es',
+      template: 'Publicación',
+    },
+    {
+      key: 'fields.examples.product_reorder_point',
+      locale: 'es',
+      template: 'Punto de reposición',
+    },
+    {
+      key: 'fields.examples.product_reorder_point_help',
+      locale: 'es',
+      template: 'Nivel de inventario que genera una sugerencia de reposición.',
+    },
+    {
+      key: 'fields.examples.product_sku',
+      locale: 'es',
+      template: 'SKU',
+    },
+    {
+      key: 'fields.examples.product_wholesale_price',
+      locale: 'es',
+      template: 'Precio mayorista',
+    },
+    {
+      key: 'fields.examples.product_wholesale_price_help',
+      locale: 'es',
+      template:
+        'Precio por unidad para canales mayoristas. Se oculta en el modo básico.',
     },
     {
       key: 'fields.examples.saved_product',

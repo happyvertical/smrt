@@ -2,14 +2,18 @@
 import { L } from '../i18n.remaining.js';
 
 import { useI18n as useUIText } from '../i18n-context.js';
-import { fieldPolicyInterfaceError } from '../interface-text.js';
+import {
+  type FieldPolicyFeedback,
+  fieldPolicyFeedbackFromCause,
+  fieldPolicyFeedbackText,
+} from '../interface-text.js';
 
 const { t: uiText } = useUIText();
 
 import type { Snippet } from 'svelte';
 import type { FieldPolicyEditorState } from '../../types.js';
 import {
-  editorStateErrorMessage,
+  editorStateFeedback,
   type FieldPolicyEditorAdapter,
   type FieldPolicyOrganizationScope,
   isFieldPolicyEditorState,
@@ -53,7 +57,10 @@ let {
 }: Props = $props();
 
 let editorState = $state<FieldPolicyEditorState | null>(null);
-let error = $state<string | null>(null);
+let error = $state<FieldPolicyFeedback | null>(null);
+const errorText = $derived(
+  error ? fieldPolicyFeedbackText(error, uiText) : null,
+);
 let open = $state(false);
 let loading = $state(false);
 let pendingSuggestionCount = $state(0);
@@ -63,7 +70,7 @@ const controller: FieldPolicyGearController = {
     return editorState;
   },
   get error() {
-    return error ? uiText(error) : null;
+    return errorText || null;
   },
   get open() {
     return open;
@@ -107,9 +114,7 @@ async function reload(generation = ++loadGeneration): Promise<void> {
       editorState = result;
     } else {
       editorState = null;
-      error = isPermissionDenied(result)
-        ? null
-        : editorStateErrorMessage(result);
+      error = isPermissionDenied(result) ? null : editorStateFeedback(result);
       open = false;
     }
   } catch (cause) {
@@ -117,9 +122,10 @@ async function reload(generation = ++loadGeneration): Promise<void> {
     editorState = null;
     error = isPermissionDenied(cause)
       ? null
-      : cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_gear_provider.dynamic_1'];
+      : fieldPolicyFeedbackFromCause(
+          cause,
+          L['fields.field_policy_gear_provider.dynamic_1'],
+        );
     open = false;
   } finally {
     if (generation === loadGeneration) loading = false;
@@ -164,8 +170,8 @@ $effect(() => {
 </script>
 
 {@render children?.()}
-{#if error && !open}
-  <p class="smrt-field-policy-gear-provider__error" role="alert" data-smrt-component="FieldPolicyGearProvider">{uiText(error)}</p>
+{#if errorText && !open}
+  <p class="smrt-field-policy-gear-provider__error" role="alert" data-smrt-component="FieldPolicyGearProvider">{errorText}</p>
 {/if}
 {#if open && editorState}
   <FieldPolicyEditor state={editorState} {adapter} {fields} {inputRegistry} {organizationScope} onclose={() => controller.hide()} onmutated={reload} />

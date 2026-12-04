@@ -132,7 +132,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'inventory.fields.lotstocklevel.state.description':
     'El estado de estas existencias: available, allocated, wip, qc_hold o damaged.',
   'inventory.fields.lotstocklevel.qty.description':
-    'Cuántas unidades hay disponibles.',
+    'Cantidad de unidades en este estado.',
   'inventory.fields.lotusage.consumertype.description':
     'El tipo de registro que utilizó el lote.',
   'inventory.fields.lotusage.consumerid.description':
@@ -153,7 +153,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'inventory.fields.stocklevel.state.description':
     'El estado de estas existencias: available, allocated, wip, qc_hold o damaged.',
   'inventory.fields.stocklevel.qty.description':
-    'Cuántas unidades hay disponibles.',
+    'Cantidad de unidades en este estado.',
   'inventory.fields.stockmovement.skuid.description':
     'El artículo que se movió.',
   'inventory.fields.stockmovement.locationid.description':

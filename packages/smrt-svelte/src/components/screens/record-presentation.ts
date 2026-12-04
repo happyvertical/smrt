@@ -16,11 +16,24 @@ export function getScreenRecordPresentation(
   return presentations.get(record);
 }
 
-/** Validate and retain a sidecar after the screen adapter attests its transport. */
-export function retainScreenRecordPresentation(
+/** Give an attested read its own record identity without marking the caller's DTO. */
+export function withScreenRecordPresentation(
+  record: ScreenRecord,
+  attestedPayload?: unknown,
+): ScreenRecord {
+  const presentation = readPresentation(record, attestedPayload);
+  if (!presentation && !presentations.has(record)) return record;
+
+  // A fetcher can reuse a DTO or a previous view. Keep the earlier view intact.
+  const view = { ...record };
+  if (presentation) presentations.set(view, presentation);
+  return view;
+}
+
+function readPresentation(
   record: ScreenRecord,
   payload: unknown,
-): void {
+): ScreenRecordPresentation | undefined {
   if (
     !payload ||
     typeof payload !== 'object' ||
@@ -51,10 +64,7 @@ export function retainScreenRecordPresentation(
     return;
   const isFallback = (displayLabel as Record<string, unknown>).isFallback;
   if (typeof isFallback === 'boolean')
-    presentations.set(
-      record,
-      Object.freeze({ displayLabel: Object.freeze({ isFallback }) }),
-    );
+    return Object.freeze({ displayLabel: Object.freeze({ isFallback }) });
 }
 
 /** Translate only a proven framework fallback. Equal user-authored text stays literal. */

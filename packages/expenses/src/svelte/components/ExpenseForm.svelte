@@ -9,6 +9,7 @@ import {
 } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { expenseEnumLabel } from '../../i18n/component-messages.js';
 import { expenseMessages as M } from '../messages.js';
 import type { ExpenseDraftValues, ExpenseFormProps } from '../types.js';
 import ExpenseAmountInput from './ExpenseAmountInput.svelte';
@@ -109,7 +110,11 @@ function name(field: keyof ExpenseDraftValues) {
         {#if visible('paidBy')}
         <FormGroup id={`${formId}-paidBy`} label={t(M['expenses.form.paidBy'])} error={errors.paidBy}>
           <Select name={name('paidBy')} value={values.paidBy}>
-            {#if !['company', 'person'].includes(values.paidBy)}<option value={values.paidBy}>{values.paidBy}</option>{/if}
+            {#if !['company', 'person'].includes(values.paidBy)}
+              <option value={values.paidBy}>{values.paidBy === 'third-party'
+                ? expenseEnumLabel(i18n, 'expenses.fields.Expense.paidBy.values.third-party.label')
+                : values.paidBy}</option>
+            {/if}
             <option value="company">{t(M['expenses.form.company'])}</option>
             <option value="person">{t(M['expenses.form.person'])}</option>
           </Select>

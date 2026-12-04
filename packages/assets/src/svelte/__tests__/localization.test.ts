@@ -37,10 +37,8 @@ import { enumEnglishMessages as imagesEnum } from '../../../../images/src/i18n/e
 import { fieldEnglishMessages as imagesField } from '../../../../images/src/i18n/field-messages.js';
 import { inheritedFieldEnglishMessages as imagesInheritedField } from '../../../../images/src/i18n/inherited-field-messages.js';
 import { screenFieldEnglishMessages as imagesScreenField } from '../../../../images/src/i18n/screen-field-messages.js';
-import { parseFaceOutline } from '../../../../images/src/photo-cutout-setup.js';
 import ImageEditor from '../../../../images/src/svelte/components/ImageEditor.svelte';
 import PhotoCutoutSetup from '../../../../images/src/svelte/components/PhotoCutoutSetup.svelte';
-import { photoErrorText } from '../../../../images/src/svelte/strings.js';
 import { messageCatalog as projects } from '../../../../projects/src/i18n/catalog.js';
 import { enumEnglishMessages as projectsEnum } from '../../../../projects/src/i18n/enum-messages.js';
 import { fieldEnglishMessages as projectsField } from '../../../../projects/src/i18n/field-messages.js';
@@ -431,25 +429,6 @@ it('stock feature copy and public label helpers translate without rewriting cust
   ).toBe('Predeterminado (heredado)');
   expect(effectiveStateLabel(false, translate)).toBe('Desactivado');
   expect(defaultOptionLabel(true, (key) => key)).toBe('Default (enabled)');
-});
-
-it('recognized local image diagnostics translate at display time and external diagnostics stay data', () => {
-  let message = '';
-  try {
-    parseFaceOutline({ points: [] });
-  } catch (error) {
-    message = (error as Error).message;
-  }
-  const translate = (key: string) => messages('es')[key] ?? key;
-  expect(photoErrorText(translate, message)).toBe(
-    'el contorno de la cara necesita entre 5 y 64 puntos',
-  );
-  expect(photoErrorText(translate, 'Choose a photo below 16 megapixels.')).toBe(
-    'Elige una foto de menos de 16 megapíxeles.',
-  );
-  expect(photoErrorText(translate, 'Upstream diagnostic text')).toBe(
-    'Upstream diagnostic text',
-  );
 });
 
 it('default severity codes have localized labels while plan-defined severities remain host data', () => {

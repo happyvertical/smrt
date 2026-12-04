@@ -8,7 +8,7 @@ import {
   unwrapItemResult,
   unwrapListResult,
 } from '@happyvertical/smrt-web';
-import { retainScreenRecordPresentation } from './record-presentation.js';
+import { withScreenRecordPresentation } from './record-presentation.js';
 import type {
   RecipeScreensSource,
   ScreenCollectionDefinition,
@@ -48,10 +48,12 @@ export function createRecipeScreensSource(
         (key) => key !== 'data' && key !== 'presentation',
       )
     )
-      return payload;
+      return withScreenRecordPresentation(payload);
     const row = unwrapItemResult(payload, `presentation(${name})`);
-    if (retainPresentation) retainScreenRecordPresentation(row, payload);
-    return row;
+    return withScreenRecordPresentation(
+      row,
+      retainPresentation ? payload : undefined,
+    );
   };
   const readRows = (payload: unknown) => {
     const retainPresentation = canRetainPresentation(payload);
@@ -118,9 +120,12 @@ export function createRecipeScreensSource(
           ? await fetchers.get?.(encodeURIComponent(id), projectionParams)
           : await fetchers.get?.(encodeURIComponent(id));
         const row = unwrapItemResult(payload, `get(${name})`);
-        if (canRetainPresentation(payload))
-          retainScreenRecordPresentation(row, payload);
-        return row && inScope(row) ? row : undefined;
+        return inScope(row)
+          ? withScreenRecordPresentation(
+              row,
+              canRetainPresentation(payload) ? payload : undefined,
+            )
+          : undefined;
       } catch (error) {
         if (error instanceof SmrtWebRequestError && error.status === 404)
           return undefined;

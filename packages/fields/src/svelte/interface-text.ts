@@ -1,21 +1,37 @@
-import { L } from './i18n.remaining.js';
-import { validationMessages } from './i18n.validation.js';
+import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
 
-/** Known package validation failures retain keys until rendering; external errors stay intact. */
-const errorKeys: Record<string, string> = {
-  'Choose a default value before saving this override.':
-    validationMessages['fields.policy.choose_default'],
-  'This default value cannot be saved because it is not JSON-serializable.':
-    validationMessages['fields.policy.unserializable_default'],
-  'This default value cannot be saved.':
-    validationMessages['fields.policy.default_save_failed'],
-  'Unable to load pending field suggestions.':
-    L['fields.field_policy_suggestion_queue.dynamic_2'],
-  'Unable to load field settings.':
-    L['fields.field_policy_control_panel.dynamic_2'],
-};
-export function fieldPolicyInterfaceError(message: string): string {
-  return errorKeys[message] ?? message;
+/** Browser-only feedback carries its origin separately from the displayed text. */
+export type FieldPolicyFeedback =
+  | { kind: 'message'; key: string }
+  | { kind: 'literal'; text: string };
+
+/** Fields validation errors keep their English Error message for direct callers. */
+export class FieldPolicyValidationError extends Error {
+  constructor(
+    readonly key: string,
+    options?: ErrorOptions,
+  ) {
+    super(getRegisteredDefault(key) ?? key, options);
+  }
+}
+
+export function fieldPolicyFeedbackFromCause(
+  cause: unknown,
+  fallbackKey: string,
+): FieldPolicyFeedback {
+  if (cause instanceof FieldPolicyValidationError) {
+    return { kind: 'message', key: cause.key };
+  }
+  return cause instanceof Error
+    ? { kind: 'literal', text: cause.message }
+    : { kind: 'message', key: fallbackKey };
+}
+
+export function fieldPolicyFeedbackText(
+  feedback: FieldPolicyFeedback,
+  translate: (key: string) => string,
+): string {
+  return feedback.kind === 'message' ? translate(feedback.key) : feedback.text;
 }
 
 export { fieldPolicyHelp, fieldPolicyLabel } from '../policy.js';

@@ -9,10 +9,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Correction workflow',
     },
     {
+      key: 'expenses.expense_workflow_preview.duplicate_label',
+      locale: 'en',
+      template: 'Possible matching expense',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.duplicate_reason',
+      locale: 'en',
+      template:
+        'The server found matching receipt evidence. A reviewer must decide.',
+    },
+    {
       key: 'expenses.expense_workflow_preview.example_server_rejection_a_receipt_is_required_by_this_applicatio',
       locale: 'en',
       template:
         'Example server rejection: a receipt is required by this application. Your entries and request token are retained.',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.history_detail',
+      locale: 'en',
+      template: 'Caller-provided correction history',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.history_label',
+      locale: 'en',
+      template: 'Description corrected',
     },
     {
       key: 'expenses.expense_workflow_preview.may_edit_expense',
@@ -916,10 +937,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Flujo de corrección',
     },
     {
+      key: 'expenses.expense_workflow_preview.duplicate_label',
+      locale: 'es',
+      template: 'Posible gasto coincidente',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.duplicate_reason',
+      locale: 'es',
+      template:
+        'El servidor encontró pruebas de que los recibos coinciden. La persona encargada de la revisión debe decidir.',
+    },
+    {
       key: 'expenses.expense_workflow_preview.example_server_rejection_a_receipt_is_required_by_this_applicatio',
       locale: 'es',
       template:
         'Ejemplo de rechazo del servidor: esta aplicación requiere un recibo. Se conservan sus datos y el identificador de solicitud.',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.history_detail',
+      locale: 'es',
+      template: 'Historial de correcciones proporcionado por la aplicación',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.history_label',
+      locale: 'es',
+      template: 'Descripción corregida',
     },
     {
       key: 'expenses.expense_workflow_preview.may_edit_expense',

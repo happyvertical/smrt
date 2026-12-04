@@ -4,8 +4,10 @@ import { validationMessages } from '../i18n.validation.js';
 
 import { useI18n as useUIText } from '../i18n-context.js';
 import {
+  type FieldPolicyFeedback,
+  fieldPolicyFeedbackFromCause,
+  fieldPolicyFeedbackText,
   fieldPolicyHelp,
-  fieldPolicyInterfaceError,
   fieldPolicyLabel,
 } from '../interface-text.js';
 
@@ -29,7 +31,7 @@ import type {
   FieldPolicyEditorState,
 } from '../../types.js';
 import {
-  editorStateErrorMessage,
+  editorStateFeedback,
   isFieldPolicyEditorState,
 } from '../field-policy-editor.js';
 import {
@@ -95,7 +97,10 @@ let editorState = $state<FieldPolicyEditorState | null>(null);
 let editorOpen = $state(false);
 let loadingEditor = $state(false);
 let busy = $state(false);
-let error = $state<string | null>(null);
+let error = $state<FieldPolicyFeedback | null>(null);
+const errorText = $derived(
+  error ? fieldPolicyFeedbackText(error, uiText) : null,
+);
 let generation = 0;
 let auditGeneration = 0;
 
@@ -133,14 +138,14 @@ async function loadEditor(): Promise<void> {
     if (isFieldPolicyEditorState(result, selected.objectRef)) {
       editorState = result;
     } else {
-      error = editorStateErrorMessage(result);
+      error = editorStateFeedback(result);
     }
   } catch (cause) {
     if (token === generation)
-      error =
-        cause instanceof Error
-          ? fieldPolicyInterfaceError(cause.message)
-          : L['fields.field_policy_control_panel.dynamic_2'];
+      error = fieldPolicyFeedbackFromCause(
+        cause,
+        L['fields.field_policy_control_panel.dynamic_2'],
+      );
   } finally {
     if (token === generation) loadingEditor = false;
   }
@@ -156,10 +161,10 @@ async function refreshAudit(): Promise<boolean> {
     return true;
   } catch (cause) {
     if (token !== auditGeneration) return false;
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_control_panel.dynamic_3'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_control_panel.dynamic_3'],
+    );
     return false;
   }
 }
@@ -186,10 +191,10 @@ async function resetOrganization(): Promise<void> {
       changed = true;
     }
   } catch (cause) {
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_control_panel.dynamic_5'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_control_panel.dynamic_5'],
+    );
   } finally {
     const refreshed = await refreshAudit();
     await loadEditor();
@@ -210,10 +215,10 @@ async function prune(id: string): Promise<void> {
     await adapter.delete({ id });
     if (await refreshAudit()) onchanged?.();
   } catch (cause) {
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_control_panel.dynamic_7'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_control_panel.dynamic_7'],
+    );
   } finally {
     busy = false;
   }
@@ -259,7 +264,7 @@ function driftReasonText(reason: string): string {
       <h1>{heading}</h1>
       <p>{uiText(L["fields.field_policy_control_panel.copy_1"])}</p>
     </header>
-    {#if error}<p class="smrt-field-policy-control-panel__error" data-smrt-part="error" role="alert">{uiText(error)}</p>{/if}
+    {#if errorText}<p class="smrt-field-policy-control-panel__error" data-smrt-part="error" role="alert">{errorText}</p>{/if}
     <Catalog page={decoratedPage} {baseUrl} {preservedParams} searchPlaceholder={uiText(L["fields.field_policy_control_panel.copy_2"])}>
       {#snippet detail({ item }: { item: FieldPolicyDetailItem })}
         {@const rollup = fieldPolicyRollup(visibleAudit, item.objectRef, item.fieldName)}

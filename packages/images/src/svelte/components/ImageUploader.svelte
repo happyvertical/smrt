@@ -3,6 +3,12 @@ import { Input, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy } from 'svelte';
+import {
+  errorFeedback,
+  feedbackText,
+  type ImageFeedback,
+  imageHttpError,
+} from '../feedback.js';
 import { M } from '../i18n.js';
 import type {
   ImageEditorClient,
@@ -210,7 +216,7 @@ let selectedImage: ImageLike | null = $state(null);
 let showVariation = $state(false);
 let variationPrompt = $state('');
 let isGenerating = $state(false);
-let variationError: string | null = $state(null);
+let variationError: ImageFeedback | null = $state(null);
 
 function handleGalleryPick(image: ImageLike) {
   selectedImage = image;
@@ -252,22 +258,17 @@ async function handleGenerateVariation() {
             },
           );
 
-          if (!res.ok) {
-            let errText = await res.text();
-            if (errText.trim().startsWith('<'))
-              errText = L['images.ui.server_error'];
-            throw new Error(errText);
-          }
+          if (!res.ok) throw await imageHttpError(res);
 
           return (await res.json()) as { image: ImageLike };
         })();
     onSelect(data.image);
     selectedImage = null;
   } catch (e) {
-    variationError =
-      e instanceof Error
-        ? e.message
-        : L['images.ui.failed_to_generate_variation'];
+    variationError = errorFeedback(
+      e,
+      L['images.ui.failed_to_generate_variation'],
+    );
   } finally {
     isGenerating = false;
   }
@@ -333,7 +334,7 @@ onDestroy(() => {
             disabled={isGenerating}
           />
           {#if variationError}
-            <div class="smrt-image-uploader__variation-error" data-smrt-part="error">{t(variationError)}</div>
+            <div class="smrt-image-uploader__variation-error" data-smrt-part="error">{feedbackText(t, variationError)}</div>
           {/if}
           <Button
             variant="primary"

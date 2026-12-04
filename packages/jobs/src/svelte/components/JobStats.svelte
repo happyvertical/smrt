@@ -65,7 +65,7 @@ const successRateFormatted = $derived(
     <Card padding="sm">
       <div class="smrt-job-stats__card smrt-job-stats__card-completed" data-smrt-part="item">
         <div class="smrt-job-stats__stat-value" data-smrt-part="value">{stats.completed.toLocaleString(i18n.locale)}</div>
-        <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M["jobs.interface.completed"])}</div>
+        <div class="smrt-job-stats__stat-label" data-smrt-part="label">{t(M['jobs.job_stats.completed_total'])}</div>
       </div>
     </Card>
 

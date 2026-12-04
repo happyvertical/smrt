@@ -59,6 +59,7 @@ function calendarDate(value: string): string {
       </thead>
       <tbody data-smrt-part="body">
         {#each employees as employee (employee.id)}
+          {@const statusLabelKey = employmentStatusLabelKey(employee.status)}
           <tr data-smrt-part="row">
             <th scope="row" class="smrt-employee-list__name" data-smrt-part="cell">
               {#if onselect}
@@ -86,7 +87,8 @@ function calendarDate(value: string): string {
             <td>
               <StatusBadge
                 status={employmentStatusBadgeKey(employee.status)}
-                label={t(employmentStatusLabelKey(employee.status))}
+                label={statusLabelKey ? t(statusLabelKey) : (employee.status ?? '')}
+                case={statusLabelKey ? 'capitalize' : 'as-is'}
                 size="sm"
               />
               {#if employee.endsOn}

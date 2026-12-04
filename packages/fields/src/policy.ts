@@ -583,26 +583,41 @@ export interface FieldPolicyTranslator {
   (key: string): string;
   hasMessage?: (key: string) => boolean;
 }
+function translatePolicyText(
+  key: string | undefined,
+  source: string | null,
+  translate: FieldPolicyTranslator,
+): string | null {
+  if (!key) return source;
+  const known = translate.hasMessage?.(key);
+  if (known === false) return source;
+  const text = translate(key);
+  // Plain translators commonly echo unknown keys.
+  return typeof text === 'string' && (known === true || text !== key)
+    ? text
+    : source;
+}
+
 /** Only explicit surviving origin keys authorize translating resolved policy text. */
 export function fieldPolicyLabel(
   field: Pick<ResolvedFieldPolicy, 'label' | 'labelKey'> | undefined,
   translate: FieldPolicyTranslator,
   fallback: string | null = null,
 ): string | null {
-  const source = field?.label ?? fallback;
-  if (!field?.labelKey) return source;
-  return translate.hasMessage && !translate.hasMessage(field.labelKey)
-    ? source
-    : translate(field.labelKey);
+  return translatePolicyText(
+    field?.labelKey,
+    field?.label ?? fallback,
+    translate,
+  );
 }
 export function fieldPolicyHelp(
   field: Pick<ResolvedFieldPolicy, 'help' | 'helpKey'> | undefined,
   translate: FieldPolicyTranslator,
   fallback: string | null = null,
 ): string | null {
-  const source = field?.help ?? fallback;
-  if (!field?.helpKey) return source;
-  return translate.hasMessage && !translate.hasMessage(field.helpKey)
-    ? source
-    : translate(field.helpKey);
+  return translatePolicyText(
+    field?.helpKey,
+    field?.help ?? fallback,
+    translate,
+  );
 }

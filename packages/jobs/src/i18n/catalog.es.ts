@@ -371,6 +371,11 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Duración media',
   },
   {
+    key: 'jobs.job_stats.completed_total',
+    locale: 'es',
+    template: 'Completados',
+  },
+  {
     key: 'jobs.job_stats.success_rate',
     locale: 'es',
     template: 'Tasa de éxito',

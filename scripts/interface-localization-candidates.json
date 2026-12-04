@@ -19619,6 +19619,13 @@
       "owner": "media"
     },
     {
+      "path": "packages/images/src/svelte/feedback.ts",
+      "owner": "media",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/images/src/svelte/strings.ts",
       "owner": "media",
       "sourceTags": [
@@ -20085,6 +20092,13 @@
       "owner": "inference",
       "sourceTags": [
         "reachable-helper-provenance"
+      ]
+    },
+    {
+      "path": "packages/ingestion/src/svelte/__tests__/review-screen.component.test.ts",
+      "owner": "integration",
+      "sourceTags": [
+        "integration-source-review"
       ]
     },
     {

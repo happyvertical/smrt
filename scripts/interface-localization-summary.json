@@ -3,8 +3,8 @@
   "packageCount": 89,
   "catalogCount": 62,
   "aggregateCount": 66,
-  "english": 19036,
-  "spanish": 19036,
+  "english": 19080,
+  "spanish": 19080,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -118,8 +118,8 @@
     },
     "expenses": {
       "kind": "interface",
-      "english": 180,
-      "spanish": 180
+      "english": 184,
+      "spanish": 184
     },
     "facts": {
       "kind": "interface",
@@ -133,8 +133,8 @@
     },
     "fields": {
       "kind": "interface",
-      "english": 189,
-      "spanish": 189
+      "english": 206,
+      "spanish": 206
     },
     "gnode": {
       "kind": "framework",
@@ -148,8 +148,8 @@
     },
     "images": {
       "kind": "interface",
-      "english": 270,
-      "spanish": 270
+      "english": 271,
+      "spanish": 271
     },
     "inference": {
       "kind": "interface",
@@ -158,8 +158,8 @@
     },
     "ingestion": {
       "kind": "interface",
-      "english": 294,
-      "spanish": 294
+      "english": 315,
+      "spanish": 315
     },
     "inventory": {
       "kind": "interface",
@@ -168,8 +168,8 @@
     },
     "jobs": {
       "kind": "interface",
-      "english": 82,
-      "spanish": 82
+      "english": 83,
+      "spanish": 83
     },
     "languages": {
       "kind": "interface",

@@ -17,6 +17,7 @@ import {
   draftArguments,
   evidenceUrl,
   extractedContent,
+  intakeLabel,
   missingArguments,
   missingRequired,
   observedPages,
@@ -880,7 +881,7 @@ onMount(() => {
 {#if view.availability !== 'available'}<p role="alert">{t(M[`ingestion.${view.availability}`])}</p>
 {:else}
 {@const extracted = view.analysis ? extractedContent(view.analysis.result.output) : []}
-<h2>{view.entry.label}</h2><p>{t(M[`ingestion.${view.entry.state}`])}</p>
+<h2>{intakeLabel(view.entry, t)}</h2><p>{t(M[`ingestion.${view.entry.state}`])}</p>
 <div class="smrt-review-view__grid" data-smrt-part="grid" class:smrt-review-view__stacked={layout === 'stacked'}><EvidenceViewer evidence={view.evidence} pages={observedPages(view)} layout={layout === 'stacked' ? 'pager' : 'stack'} bind:chosen={viewerPart} bind:page={viewerPages} /><div class="smrt-review-view__details" data-smrt-part="body">
 {#if view.instruction}
 {@const applied = view.instruction.applied}{@const current = view.instruction.current}
@@ -909,7 +910,10 @@ onMount(() => {
 {@const outcomeKey = messageKey('ingestion.outcome.', generation.outcome)}
 <h2>{t(M['ingestion.proposals'])}</h2><p data-testid="generation-outcome">{outcomeKey ? t(M[outcomeKey]) : generation.outcome}</p>
 {#if typeof view.analysis?.result.confidence === 'number' && Number.isFinite(view.analysis.result.confidence)}<p>{t(M['ingestion.confidence'])}: {view.analysis.result.confidence}</p>{/if}
-{#each generation.warnings as warning}<p>{warning}</p>{/each}
+{#each generation.warnings as warning}
+{@const warningKey = messageKey('ingestion.warning.', warning) ?? messageKey('ingestion.failure.', warning)}
+<p>{warningKey ? t(M[warningKey]) : warning}</p>
+{/each}
 {#each generation.suggestions as suggestion,index}
 <article><h3>{handlerLabel(suggestion.handlerId, suggestion.handlerVersion) ?? suggestion.handlerId}</h3><p>{suggestion.explanation}</p><pre>{JSON.stringify(suggestion.args,null,2)}</pre>
 {#if suggestion.hostReview}<p data-testid="host-review">{t(M['ingestion.hostChecked'], { summary: [suggestion.hostReview.held ? t(M['ingestion.hostHeld']) : '', suggestion.hostReview.prefilled.length ? t(M['ingestion.hostFilled'], { fields: suggestion.hostReview.prefilled.join(', ') }) : '', suggestion.hostReview.reasons.length ? t(M['ingestion.hostReasons'], { reasons: suggestion.hostReview.reasons.join(', ') }) : ''].filter(Boolean).join('; ') })}</p>{/if}
@@ -918,7 +922,7 @@ onMount(() => {
 <ul>{#each suggestion.evidence as reference}{@const url = locationUrl(reference.evidenceId,reference.location)}<li>{#if url}<Button href={url} target="_blank" rel="noopener noreferrer">{locationLabel(reference.location)}</Button>{:else}{locationLabel(reference.location)}{/if}</li>{/each}</ul>
 {#if !view.entry.item.disposition}
 {#if suggestion.disposition === 'needs_review' && previewable(suggestion)}
-{@const handler = offeredHandler(suggestion)}
+{@const handler = offeredHandler(suggestion) && schemaFor(suggestion.handlerId, suggestion.handlerVersion)}
 {@const key = draftKey(index)}
 <p>{t(M['ingestion.completeSuggestion'])}</p>
 <ArgumentFields bind:value={drafts[key]} label={t(M['ingestion.suggestionArgs'])} catalog={handler} candidates={offeredCandidates(suggestion.handlerId, suggestion.handlerVersion)} evidence={evidenceOptions} rows={6} {host} {itemId} {deny} />

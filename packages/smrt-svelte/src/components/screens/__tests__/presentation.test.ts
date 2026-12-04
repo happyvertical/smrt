@@ -10,7 +10,13 @@ import {
 } from '@happyvertical/smrt-core';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
 import { hydrate, tick, unmount } from 'svelte';
 import { createServer } from 'vite';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -65,29 +71,36 @@ it('requests opt-in projection, unwraps list/get/search and translates only stri
     hasDisplayLabelPresentation: (value) =>
       value === listPayload || value === fallbackView,
   });
-  const rows = await source.list();
-  expect(rows).toEqual([fallback, real]);
+  const [fallbackRecord, realRecord] = await source.list();
+  expect([fallbackRecord, realRecord]).toEqual([fallback, real]);
   expect(list).toHaveBeenCalledWith({ presentation: 'displayLabel' });
-  expect(await source.get?.('id/encoded')).toBe(fallback);
+  const detail = await source.get?.('id/encoded');
+  expect(detail).toEqual(fallback);
+  expect(detail).not.toBe(fallbackRecord);
   expect(get).toHaveBeenCalledWith('id%2Fencoded', {
     presentation: 'displayLabel',
   });
   expect(
     (await source.search?.({ query: '', offset: 0, limit: 5 }))?.rows,
   ).toEqual([fallback, real]);
-  expect(getScreenRecordPresentation(fallback)?.displayLabel.isFallback).toBe(
-    true,
-  );
+  expect(
+    getScreenRecordPresentation(fallbackRecord)?.displayLabel.isFallback,
+  ).toBe(true);
   expect(Object.keys(fallback)).toEqual(['id', 'displayLabel']);
   const translate = (key: string) =>
     key === 'app.customer.unnamed' ? 'Contacto sin nombre' : key;
   expect(
-    screenPresentationValue(fallback, definition, 'displayLabel', translate),
+    screenPresentationValue(
+      fallbackRecord,
+      definition,
+      'displayLabel',
+      translate,
+    ),
   ).toBe('Contacto sin nombre');
   expect(
-    screenPresentationValue(real, definition, 'displayLabel', translate),
+    screenPresentationValue(realRecord, definition, 'displayLabel', translate),
   ).toBe('Unnamed contact');
-  render(Harness, { props: { definition, record: fallback } });
+  render(Harness, { props: { definition, record: fallbackRecord } });
   expect(
     screen.getByRole('heading', { level: 1, name: 'Contacto sin nombre' }),
   ).toBeTruthy();
@@ -488,4 +501,80 @@ it('keeps an unmarked custom DTO literal through stock detail, list and search',
     ).toBeTruthy();
     cleanup();
   }
+});
+
+it.each([
+  'get',
+  'list',
+  'search',
+] as const)('keeps presentation local when %s reads reuse immutable row values', async (operation) => {
+  const raw = Object.freeze({
+    id: 'shared',
+    displayLabel: 'Unnamed contact',
+    presentation: Object.freeze({ domainLabel: 'Preserved caller value' }),
+    ordinal: 42,
+  });
+  const presentation = { displayLabel: { isFallback: true } };
+  const attested = { data: raw, presentation };
+  const attestedList = { items: [attested] };
+  const unattested = { data: raw, presentation };
+  let detailPayload: unknown = attested;
+  let listPayload: unknown = attestedList;
+  const source = createRecipeScreensSource(definition, {
+    get: async () => detailPayload,
+    list: async () => listPayload,
+    hasDisplayLabelPresentation: (payload) =>
+      payload === attested || payload === attestedList,
+  });
+  const read = async () => {
+    if (operation === 'get') return source.get?.('shared');
+    if (operation === 'list') return (await source.list())[0];
+    const result = await source.search?.({ query: '', offset: 0, limit: 5 });
+    return result?.rows[0];
+  };
+
+  const first = await read();
+  if (!first) throw new Error('Missing attested record');
+  const firstScreen = render(Harness, { props: { definition, record: first } });
+  detailPayload = unattested;
+  listPayload = { items: [unattested] };
+  const second = await read();
+  if (!second) throw new Error('Missing unattested record');
+  const secondScreen = render(Harness, {
+    props: { definition, record: second },
+  });
+
+  expect(
+    within(firstScreen.container).getByRole('heading', {
+      level: 1,
+      name: 'Contacto sin nombre',
+    }),
+  ).toBeTruthy();
+  expect(
+    within(secondScreen.container).getByRole('heading', {
+      level: 1,
+      name: 'Unnamed contact',
+    }),
+  ).toBeTruthy();
+  expect(JSON.parse(JSON.stringify(getScreenRecordView(first)))).toEqual({
+    data: raw,
+    presentation,
+  });
+  expect(JSON.parse(JSON.stringify(getScreenRecordView(second)))).toEqual({
+    data: raw,
+  });
+  expect(first).toEqual(raw);
+  expect(first).not.toBe(second);
+  expect(second).toBe(raw);
+  expect(getScreenRecordPresentation(raw)).toBeUndefined();
+
+  // A caller may also cache a previously adapted result.
+  detailPayload = first;
+  listPayload = { items: [first] };
+  const cached = await read();
+  if (!cached) throw new Error('Missing unmarked cached result');
+  expect(cached).toEqual(raw);
+  expect(cached).not.toBe(first);
+  expect(getScreenRecordView(cached)).toEqual({ data: raw });
+  expect(getScreenRecordView(first)).toEqual({ data: raw, presentation });
 });

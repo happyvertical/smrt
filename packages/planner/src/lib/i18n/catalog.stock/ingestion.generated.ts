@@ -143,6 +143,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Edit the plan and review its new steps',
     },
     {
+      key: 'ingestion.effect.dependencies',
+      locale: 'en',
+      template: 'Dependencies',
+    },
+    {
+      key: 'ingestion.effect.plan',
+      locale: 'en',
+      template: 'Plan',
+    },
+    {
       key: 'ingestion.effects',
       locale: 'en',
       template: 'Proposed effects',
@@ -177,6 +187,51 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ingestion.failed',
       locale: 'en',
       template: 'Failed',
+    },
+    {
+      key: 'ingestion.failure.authentication',
+      locale: 'en',
+      template: 'Authentication failed',
+    },
+    {
+      key: 'ingestion.failure.cancelled',
+      locale: 'en',
+      template: 'The operation was cancelled',
+    },
+    {
+      key: 'ingestion.failure.integrity',
+      locale: 'en',
+      template: 'The integrity check failed',
+    },
+    {
+      key: 'ingestion.failure.limit',
+      locale: 'en',
+      template: 'The processing limit was reached',
+    },
+    {
+      key: 'ingestion.failure.malformed_output',
+      locale: 'en',
+      template: 'The result was invalid',
+    },
+    {
+      key: 'ingestion.failure.not_started',
+      locale: 'en',
+      template: 'Reinterpretation did not start',
+    },
+    {
+      key: 'ingestion.failure.timeout',
+      locale: 'en',
+      template: 'The operation timed out',
+    },
+    {
+      key: 'ingestion.failure.unavailable',
+      locale: 'en',
+      template: 'The service was unavailable',
+    },
+    {
+      key: 'ingestion.failure.unsupported_type',
+      locale: 'en',
+      template: 'Unsupported source type',
     },
     {
       key: 'ingestion.feedback',
@@ -884,6 +939,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Instructions for the assistant',
     },
     {
+      key: 'ingestion.intakeFallback',
+      locale: 'en',
+      template: 'Intake {id}',
+    },
+    {
       key: 'ingestion.invalid',
       locale: 'en',
       template: 'Enter a valid JSON object or page groups.',
@@ -1486,6 +1546,52 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Waiting',
     },
     {
+      key: 'ingestion.warning.candidate_set_truncated',
+      locale: 'en',
+      template: 'The list of possible destinations was limited.',
+    },
+    {
+      key: 'ingestion.warning.decision_malformed',
+      locale: 'en',
+      template: 'The decision stage returned an invalid result.',
+    },
+    {
+      key: 'ingestion.warning.decision_unavailable',
+      locale: 'en',
+      template: 'The decision stage was unavailable.',
+    },
+    {
+      key: 'ingestion.warning.generation_completion_unknown',
+      locale: 'en',
+      template: 'It is unclear whether the interpretation finished.',
+    },
+    {
+      key: 'ingestion.warning.human_split_not_respected',
+      locale: 'en',
+      template:
+        'The interpretation did not follow the reviewer’s page grouping.',
+    },
+    {
+      key: 'ingestion.warning.no_supported_interpretation',
+      locale: 'en',
+      template: 'No supported interpretation was found.',
+    },
+    {
+      key: 'ingestion.warning.output_limit',
+      locale: 'en',
+      template: 'The result exceeded the output limit.',
+    },
+    {
+      key: 'ingestion.warning.source_completion_unknown',
+      locale: 'en',
+      template: 'It is unclear whether all source material was processed.',
+    },
+    {
+      key: 'ingestion.warning.source_incomplete',
+      locale: 'en',
+      template: 'The source is incomplete.',
+    },
+    {
       key: 'ingestion.workspace',
       locale: 'en',
       template: 'Intake triage',
@@ -1630,6 +1736,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Edita el plan y revisa sus nuevos pasos',
     },
     {
+      key: 'ingestion.effect.dependencies',
+      locale: 'es',
+      template: 'Dependencias',
+    },
+    {
+      key: 'ingestion.effect.plan',
+      locale: 'es',
+      template: 'Plan',
+    },
+    {
       key: 'ingestion.effects',
       locale: 'es',
       template: 'Efectos propuestos',
@@ -1664,6 +1780,51 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ingestion.failed',
       locale: 'es',
       template: 'Fallido',
+    },
+    {
+      key: 'ingestion.failure.authentication',
+      locale: 'es',
+      template: 'Falló la autenticación',
+    },
+    {
+      key: 'ingestion.failure.cancelled',
+      locale: 'es',
+      template: 'Se canceló la operación',
+    },
+    {
+      key: 'ingestion.failure.integrity',
+      locale: 'es',
+      template: 'Falló la comprobación de integridad',
+    },
+    {
+      key: 'ingestion.failure.limit',
+      locale: 'es',
+      template: 'Se alcanzó el límite de procesamiento',
+    },
+    {
+      key: 'ingestion.failure.malformed_output',
+      locale: 'es',
+      template: 'El resultado no era válido',
+    },
+    {
+      key: 'ingestion.failure.not_started',
+      locale: 'es',
+      template: 'No se inició la reinterpretación',
+    },
+    {
+      key: 'ingestion.failure.timeout',
+      locale: 'es',
+      template: 'Se agotó el tiempo de espera',
+    },
+    {
+      key: 'ingestion.failure.unavailable',
+      locale: 'es',
+      template: 'El servicio no estaba disponible',
+    },
+    {
+      key: 'ingestion.failure.unsupported_type',
+      locale: 'es',
+      template: 'Tipo de fuente no compatible',
     },
     {
       key: 'ingestion.feedback',
@@ -2371,6 +2532,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Instrucciones para el asistente',
     },
     {
+      key: 'ingestion.intakeFallback',
+      locale: 'es',
+      template: 'Entrada {id}',
+    },
+    {
       key: 'ingestion.invalid',
       locale: 'es',
       template: 'Introduce un objeto JSON o grupos de páginas válidos.',
@@ -2977,6 +3143,52 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ingestion.waiting',
       locale: 'es',
       template: 'En espera',
+    },
+    {
+      key: 'ingestion.warning.candidate_set_truncated',
+      locale: 'es',
+      template: 'Se limitó la lista de destinos posibles.',
+    },
+    {
+      key: 'ingestion.warning.decision_malformed',
+      locale: 'es',
+      template: 'La etapa de decisión devolvió un resultado no válido.',
+    },
+    {
+      key: 'ingestion.warning.decision_unavailable',
+      locale: 'es',
+      template: 'La etapa de decisión no estaba disponible.',
+    },
+    {
+      key: 'ingestion.warning.generation_completion_unknown',
+      locale: 'es',
+      template: 'No se sabe si terminó la interpretación.',
+    },
+    {
+      key: 'ingestion.warning.human_split_not_respected',
+      locale: 'es',
+      template:
+        'La interpretación no respetó la agrupación de páginas del revisor.',
+    },
+    {
+      key: 'ingestion.warning.no_supported_interpretation',
+      locale: 'es',
+      template: 'No se encontró una interpretación compatible.',
+    },
+    {
+      key: 'ingestion.warning.output_limit',
+      locale: 'es',
+      template: 'El resultado superó el límite de salida.',
+    },
+    {
+      key: 'ingestion.warning.source_completion_unknown',
+      locale: 'es',
+      template: 'No se sabe si se procesó todo el material de origen.',
+    },
+    {
+      key: 'ingestion.warning.source_incomplete',
+      locale: 'es',
+      template: 'La fuente está incompleta.',
     },
     {
       key: 'ingestion.workspace',

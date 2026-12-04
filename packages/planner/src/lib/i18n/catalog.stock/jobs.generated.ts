@@ -358,6 +358,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-jobs',
     },
     {
+      key: 'jobs.job_stats.completed_total',
+      locale: 'en',
+      template: 'Completed',
+      packageName: '@happyvertical/smrt-jobs',
+    },
+    {
       key: 'jobs.job_stats.success_rate',
       locale: 'en',
       template: 'Success Rate',
@@ -849,6 +855,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'jobs.job_stats.avg_duration',
       locale: 'es',
       template: 'Duración media',
+      packageName: '@happyvertical/smrt-jobs',
+    },
+    {
+      key: 'jobs.job_stats.completed_total',
+      locale: 'es',
+      template: 'Completados',
       packageName: '@happyvertical/smrt-jobs',
     },
     {

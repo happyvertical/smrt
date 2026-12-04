@@ -583,6 +583,11 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Imagen de origen del personaje seleccionado',
   },
   {
+    key: 'images.photo_cutout_setup.speech_sample',
+    locale: 'es',
+    template: 'Hola, soy tu asistente de HappyVertical.',
+  },
+  {
     key: 'images.photo_cutout_setup.step_choose',
     locale: 'es',
     template: 'Elegir foto',

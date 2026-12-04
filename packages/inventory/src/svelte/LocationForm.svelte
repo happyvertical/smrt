@@ -54,11 +54,10 @@ async function submit(event: SubmitEvent) {
     });
     saved = true;
   } catch (cause) {
+    const message = cause instanceof Error ? cause.message : undefined;
     error =
-      cause instanceof Error
-        ? cause.message
-          ? { text: cause.message }
-          : null
+      typeof message === 'string' && message.trim() !== ''
+        ? { text: message }
         : { key: B['inventory.location_form.unable_to_save_location'] };
   } finally {
     pending = false;

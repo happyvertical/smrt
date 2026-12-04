@@ -161,7 +161,11 @@ function featureCopy(
   const stock = Object.hasOwn(standardFeatureCopy, feature.featureKey)
     ? standardFeatureCopy[feature.featureKey]
     : undefined;
-  if (stock && feature[field] === stock[field])
+  if (
+    stock &&
+    feature.packageName === '@happyvertical/smrt-features' &&
+    feature[field] === stock[field]
+  )
     return t(stock[field === 'label' ? 'labelKey' : 'descriptionKey']);
   return feature[field] || feature.featureKey;
 }

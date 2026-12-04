@@ -205,8 +205,11 @@ per-field `{defaultValue, visibility, help, label, order, locked}` for any
   visibility, readable/capability state, and operator/query allowlists into
   discovery metadata while retaining unrestricted computed, row-key, selection,
   and action columns. Static or resolved-policy-hidden structural columns are
-  omitted from discovery (the row key remains only as a non-readable identity
-  column), and actions that explicitly depend on hidden columns are removed.
+  omitted from discovery. The row key remains as a non-readable identity
+  column, and actions that explicitly depend on hidden columns are removed
+  even when their dependency is the retained row key. Actions without a
+  declared dependency on a hidden column retain their selection and confirmation
+  metadata.
   Sensitive/secret and `readable: false` columns also fail closed when omitted
   from the resolved policy; a host must pass `authorizedColumnIds` explicitly
   to expose a restricted descriptor column, and authorization sets the
@@ -288,3 +291,10 @@ null suppresses inherited and inferred hints. App, tenant, and user literal
 label/help overrides clear the corresponding key, including values equal to
 the English fallback. Render only keys present in the active request catalog;
 unknown host schemas and custom labels/help keep their supplied text.
+
+The editor preserves existing blank literal label and help values on unrelated
+saves. Clearing either input in the editor sends null to inherit that
+setting. The browser translates package-owned validation feedback using the
+active locale and displays adapter-provided diagnostics verbatim. ObjectForm
+accepts optional `groupLabels` keyed by the original group names so a host can
+localize legends without changing field groups.

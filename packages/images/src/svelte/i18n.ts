@@ -9,6 +9,8 @@ export const M = defineMessages({
   'images.photo_cutout_setup.choose_photo': 'Choose character photo',
   'images.photo_cutout_setup.photo_formats': 'PNG, JPEG, or WebP below 8 MB',
   'images.photo_cutout_setup.preview_speech': 'Preview speech',
+  'images.photo_cutout_setup.speech_sample':
+    'Hello, I am your HappyVertical assistant.',
   'images.photo_cutout_setup.stop_speech': 'Stop speech',
   'images.photo_cutout_setup.transparent_head': 'Step 1: transparent head',
   'images.photo_cutout_setup.isolated_head_alt':

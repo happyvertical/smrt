@@ -1899,7 +1899,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'inventory.fields.lotstocklevel.qty.description',
       locale: 'es',
-      template: 'Cuántas unidades hay disponibles.',
+      template: 'Cantidad de unidades en este estado.',
     },
     {
       key: 'inventory.fields.lotstocklevel.skuid.description',
@@ -1960,7 +1960,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'inventory.fields.stocklevel.qty.description',
       locale: 'es',
-      template: 'Cuántas unidades hay disponibles.',
+      template: 'Cantidad de unidades en este estado.',
     },
     {
       key: 'inventory.fields.stocklevel.skuid.description',

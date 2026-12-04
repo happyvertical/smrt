@@ -1,5 +1,33 @@
 /** Authored Spanish interface messages. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'ingestion.intakeFallback': 'Entrada {id}',
+  'ingestion.effect.dependencies': 'Dependencias',
+  'ingestion.effect.plan': 'Plan',
+  'ingestion.warning.candidate_set_truncated':
+    'Se limitó la lista de destinos posibles.',
+  'ingestion.warning.no_supported_interpretation':
+    'No se encontró una interpretación compatible.',
+  'ingestion.warning.generation_completion_unknown':
+    'No se sabe si terminó la interpretación.',
+  'ingestion.warning.human_split_not_respected':
+    'La interpretación no respetó la agrupación de páginas del revisor.',
+  'ingestion.warning.source_completion_unknown':
+    'No se sabe si se procesó todo el material de origen.',
+  'ingestion.warning.source_incomplete': 'La fuente está incompleta.',
+  'ingestion.warning.output_limit': 'El resultado superó el límite de salida.',
+  'ingestion.warning.decision_unavailable':
+    'La etapa de decisión no estaba disponible.',
+  'ingestion.warning.decision_malformed':
+    'La etapa de decisión devolvió un resultado no válido.',
+  'ingestion.failure.unsupported_type': 'Tipo de fuente no compatible',
+  'ingestion.failure.malformed_output': 'El resultado no era válido',
+  'ingestion.failure.limit': 'Se alcanzó el límite de procesamiento',
+  'ingestion.failure.timeout': 'Se agotó el tiempo de espera',
+  'ingestion.failure.unavailable': 'El servicio no estaba disponible',
+  'ingestion.failure.authentication': 'Falló la autenticación',
+  'ingestion.failure.cancelled': 'Se canceló la operación',
+  'ingestion.failure.integrity': 'Falló la comprobación de integridad',
+  'ingestion.failure.not_started': 'No se inició la reinterpretación',
   'ingestion.planArgs': 'Argumentos del plan (JSON)',
   'ingestion.editPlan': 'Edita el plan y revisa sus nuevos pasos',
   'ingestion.inbox': 'Bandeja de entrada',

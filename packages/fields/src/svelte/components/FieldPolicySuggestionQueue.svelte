@@ -2,7 +2,11 @@
 import { L } from '../i18n.remaining.js';
 
 import { useI18n as useUIText } from '../i18n-context.js';
-import { fieldPolicyInterfaceError } from '../interface-text.js';
+import {
+  type FieldPolicyFeedback,
+  fieldPolicyFeedbackFromCause,
+  fieldPolicyFeedbackText,
+} from '../interface-text.js';
 
 const localeStore = useUIText();
 const { t: uiText } = localeStore;
@@ -42,7 +46,10 @@ let suggestions = $state<FieldPolicySuggestion[]>([]);
 let total = $state(0);
 let loading = $state(false);
 let busyId = $state<string | null>(null);
-let error = $state<string | null>(null);
+let error = $state<FieldPolicyFeedback | null>(null);
+const errorText = $derived(
+  error ? fieldPolicyFeedbackText(error, uiText) : null,
+);
 let generation = 0;
 
 async function load(): Promise<void> {
@@ -62,10 +69,10 @@ async function load(): Promise<void> {
     if (token !== generation) return;
     suggestions = [];
     total = 0;
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_suggestion_queue.dynamic_2'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_suggestion_queue.dynamic_2'],
+    );
   } finally {
     if (token === generation) loading = false;
   }
@@ -87,10 +94,10 @@ async function decide(
     await load();
     onchanged?.();
   } catch (cause) {
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_suggestion_queue.dynamic_3'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_suggestion_queue.dynamic_3'],
+    );
   } finally {
     busyId = null;
   }
@@ -116,8 +123,8 @@ function description(suggestion: FieldPolicySuggestion): string {
   </header>
   {#if loading}
     <p role="status" aria-live="polite">{uiText(L["fields.field_policy_suggestion_queue.copy_1"])}</p>
-  {:else if error}
-    <p role="alert">{uiText(error)}</p>
+  {:else if errorText}
+    <p role="alert">{errorText}</p>
   {:else if suggestions.length === 0}
     <p>{uiText(L["fields.field_policy_suggestion_queue.copy_2"])}</p>
   {:else}

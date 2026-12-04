@@ -9,10 +9,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Correction workflow',
     },
     {
+      key: 'expenses.expense_workflow_preview.duplicate_label',
+      locale: 'en',
+      template: 'Possible matching expense',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.duplicate_reason',
+      locale: 'en',
+      template:
+        'The server found matching receipt evidence. A reviewer must decide.',
+    },
+    {
       key: 'expenses.expense_workflow_preview.example_server_rejection_a_receipt_is_required_by_this_applicatio',
       locale: 'en',
       template:
         'Example server rejection: a receipt is required by this application. Your entries and request token are retained.',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.history_detail',
+      locale: 'en',
+      template: 'Caller-provided correction history',
+    },
+    {
+      key: 'expenses.expense_workflow_preview.history_label',
+      locale: 'en',
+      template: 'Description corrected',
     },
     {
       key: 'expenses.expense_workflow_preview.may_edit_expense',

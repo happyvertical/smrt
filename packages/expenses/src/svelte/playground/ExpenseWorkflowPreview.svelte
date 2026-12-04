@@ -1,10 +1,7 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { M as B } from '../../i18n/component-messages.js';
-
-const { t } = useI18n();
-
 import { Checkbox } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B, expenseEnumLabel } from '../../i18n/component-messages.js';
 import ExpenseForm from '../components/ExpenseForm.svelte';
 import ExpenseList from '../components/ExpenseList.svelte';
 import ExpenseReceiptCapture from '../components/ExpenseReceiptCapture.svelte';
@@ -12,19 +9,37 @@ import ExpenseReviewPanel from '../components/ExpenseReviewPanel.svelte';
 import ExpenseReviewQueue from '../components/ExpenseReviewQueue.svelte';
 import type { ExpenseDraftValues } from '../types.js';
 
+const i18n = useI18n();
+const { t } = i18n;
 const costObject = { type: '@example/jobs:Job', id: 'job-a' };
-const expenses = [
+const expense = $derived({
+  id: 'expense-a',
+  description: 'Supplier materials',
+  amount: 12500,
+  currency: 'CAD',
+  incurredOn: '2026-10-03',
+  statusLabel: expenseEnumLabel(
+    i18n,
+    'expenses.fields.Expense.reviewStatus.values.unreviewed.label',
+  ),
+  costObjectType: costObject.type,
+  costObjectId: costObject.id,
+});
+const expenses = $derived([expense]);
+const duplicates = $derived([
   {
-    id: 'expense-a',
-    description: 'Supplier materials',
-    amount: 12500,
-    currency: 'CAD',
-    incurredOn: '2026-10-03',
-    statusLabel: 'Unreviewed',
-    costObjectType: costObject.type,
-    costObjectId: costObject.id,
+    id: 'expense-other',
+    label: t(B['expenses.expense_workflow_preview.duplicate_label']),
+    reason: t(B['expenses.expense_workflow_preview.duplicate_reason']),
   },
-];
+]);
+const history = $derived([
+  {
+    id: 'correction',
+    label: t(B['expenses.expense_workflow_preview.history_label']),
+    detail: t(B['expenses.expense_workflow_preview.history_detail']),
+  },
+]);
 let canEdit = $state(true);
 let correcting = $state(false);
 let rejected = $state(false);
@@ -65,7 +80,7 @@ function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   <ExpenseList {expenses} costObjectType={costObject.type} costObjectId={costObject.id} />
   <ExpenseReceiptCapture action="" canAttach={canEdit} hiddenFields={[{ name: 'expenseId', value: 'expense-a' }, { name: 'requestId', value: 'demo-receipt-request' }]} onsubmit={(event) => { event.preventDefault(); }} />
   <ExpenseReviewQueue expenses={expenses} />
-  <ExpenseReviewPanel expense={{ description: 'Supplier materials', amount: 12500, currency: 'CAD', incurredOn: '2026-10-03', statusLabel: 'Unreviewed' }} duplicates={[{ id: 'expense-other', label: 'Possible matching expense', reason: 'The server found matching receipt evidence. A reviewer must decide.' }]} history={[{ id: 'correction', label: 'Description corrected', detail: 'Caller-provided correction history' }]} receipts={{ attachments: [{ id: 'receipt', name: 'Receipt.pdf', mimeType: 'application/pdf' }] }} />
+  <ExpenseReviewPanel {expense} {duplicates} {history} receipts={{ attachments: [{ id: 'receipt', name: 'Receipt.pdf', mimeType: 'application/pdf' }] }} />
 </div>
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

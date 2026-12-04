@@ -583,6 +583,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Selected character source',
     },
     {
+      key: 'images.photo_cutout_setup.speech_sample',
+      locale: 'en',
+      template: 'Hello, I am your HappyVertical assistant.',
+    },
+    {
       key: 'images.photo_cutout_setup.step_choose',
       locale: 'en',
       template: 'Choose photo',

@@ -299,6 +299,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Avg Duration',
     },
     {
+      key: 'jobs.job_stats.completed_total',
+      locale: 'en',
+      template: 'Completed',
+    },
+    {
       key: 'jobs.job_stats.success_rate',
       locale: 'en',
       template: 'Success Rate',

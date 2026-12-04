@@ -1,5 +1,12 @@
 /** Exact Spanish defaults; named placeholders match the English catalog. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'expenses.expense_workflow_preview.duplicate_label':
+    'Posible gasto coincidente',
+  'expenses.expense_workflow_preview.duplicate_reason':
+    'El servidor encontró pruebas de que los recibos coinciden. La persona encargada de la revisión debe decidir.',
+  'expenses.expense_workflow_preview.history_label': 'Descripción corregida',
+  'expenses.expense_workflow_preview.history_detail':
+    'Historial de correcciones proporcionado por la aplicación',
   'expenses.expense_workflow_preview.may_edit_expense': 'Permitir editar gasto',
   'expenses.expense_workflow_preview.correction_workflow':
     'Flujo de corrección',

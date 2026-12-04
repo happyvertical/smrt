@@ -69,6 +69,8 @@ export interface ObjectFormProps {
   inputRegistry?: FieldInputRegistry;
   /** Per-field custom widget snippets, keyed by field name. */
   renderers?: Readonly<Record<string, Snippet<[ObjectFormFieldSnippetProps]>>>;
+  /** Optional display captions keyed by the original field group names. */
+  groupLabels?: Readonly<Record<string, string>>;
   /** Optional controls rendered after the policy-ordered fields inside the form. */
   actions?: Snippet;
   /**
@@ -101,6 +103,7 @@ let {
   showPolicyGear = false,
   inputRegistry,
   renderers = {},
+  groupLabels = {},
   actions,
   usageReporter,
   class: className = '',
@@ -401,7 +404,7 @@ function inputFor(field: ObjectFormField): FieldInputComponent {
   {#each groups as [groupName, groupFields] (groupName ?? '__ungrouped__')}
     {#if groupName}
       <fieldset class="smrt-object-form__group" data-smrt-part="group">
-        <legend>{groupName}</legend>
+        <legend>{Object.hasOwn(groupLabels, groupName) ? groupLabels[groupName] : groupName}</legend>
         {#each groupFields as field (field.name)}
           {@render renderField(field)}
         {/each}

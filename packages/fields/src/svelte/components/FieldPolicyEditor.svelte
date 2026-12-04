@@ -4,7 +4,9 @@ import { validationMessages } from '../i18n.validation.js';
 
 import { useI18n as useUIText } from '../i18n-context.js';
 import {
-  fieldPolicyInterfaceError,
+  type FieldPolicyFeedback,
+  fieldPolicyFeedbackFromCause,
+  fieldPolicyFeedbackText,
   fieldPolicyLabel,
 } from '../interface-text.js';
 
@@ -21,7 +23,7 @@ import type {
   FieldPolicyScopeType,
 } from '../../types.js';
 import {
-  defaultValueSerializationError,
+  defaultValueSerializationFeedback,
   draftFromRow,
   type FieldPolicyEditorAdapter,
   type FieldPolicyEditorDraft,
@@ -72,7 +74,10 @@ let tab = $state<FieldPolicyEditorTab>(
 );
 let drafts = $state<Record<string, FieldPolicyEditorDraft>>({});
 let saving = $state<string | null>(null);
-let error = $state<string | null>(null);
+let error = $state<FieldPolicyFeedback | null>(null);
+const errorText = $derived(
+  error ? fieldPolicyFeedbackText(error, uiText) : null,
+);
 let invalidDefaults = $state<Set<string>>(new Set());
 const tabInstanceId = $props.id();
 
@@ -207,14 +212,21 @@ function invalidRequiredDemotion(fieldName: string): boolean {
   );
 }
 
-function defaultSerializationError(fieldName: string): string | null {
+function defaultSerializationError(
+  fieldName: string,
+): FieldPolicyFeedback | null {
   const draft = draftFor(fieldName);
   if (draft.defaultEnabled && invalidDefaults.has(`${scope}:${fieldName}`)) {
-    return uiText(L['fields.field_policy_editor.dynamic_1']);
+    return { kind: 'message', key: L['fields.field_policy_editor.dynamic_1'] };
   }
   return draft.defaultEnabled
-    ? defaultValueSerializationError(draft.defaultValue)
+    ? defaultValueSerializationFeedback(draft.defaultValue)
     : null;
+}
+
+function draftTextFromInput(event: Event): string | null {
+  const value = (event.currentTarget as HTMLInputElement).value;
+  return value.trim() === '' ? null : value;
 }
 
 function setDefaultValidity(
@@ -274,10 +286,10 @@ async function save(fieldName: string): Promise<void> {
     drafts = {};
     await onmutated();
   } catch (cause) {
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_editor.dynamic_2'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_editor.dynamic_2'],
+    );
   } finally {
     saving = null;
   }
@@ -293,10 +305,10 @@ async function reset(fieldName: string): Promise<void> {
     drafts = {};
     await onmutated();
   } catch (cause) {
-    error =
-      cause instanceof Error
-        ? fieldPolicyInterfaceError(cause.message)
-        : L['fields.field_policy_editor.dynamic_3'];
+    error = fieldPolicyFeedbackFromCause(
+      cause,
+      L['fields.field_policy_editor.dynamic_3'],
+    );
   } finally {
     saving = null;
   }
@@ -338,8 +350,8 @@ async function reset(fieldName: string): Promise<void> {
     {/if}
   </div>
 
-  {#if error}
-    <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="alert">{uiText(error)}</p>
+  {#if errorText}
+    <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="alert">{errorText}</p>
   {/if}
 
   <div
@@ -352,6 +364,7 @@ async function reset(fieldName: string): Promise<void> {
       {@const fieldName = policyField.fieldName}
       {@const defaultScope = scope}
       {@const draft = draftFor(fieldName)}
+      {@const serializationError = defaultSerializationError(fieldName)}
       {@const InputComponent = inputFor(fieldName)}
       <fieldset class="smrt-field-policy-editor__field" data-smrt-part="field" disabled={userLocked(fieldName) || saving === fieldName}>
         <legend>{fieldPolicyLabel(policyField, uiText, fieldName)}</legend>
@@ -402,21 +415,21 @@ async function reset(fieldName: string): Promise<void> {
               onvaliditychange={(valid) => setDefaultValidity(defaultScope, fieldName, valid)}
             />
           {/key}
-          {#if defaultSerializationError(fieldName)}
+          {#if serializationError}
             <p class="smrt-field-policy-editor__error" data-smrt-part="error" role="status">
-              {uiText(fieldPolicyInterfaceError(defaultSerializationError(fieldName) ?? ""))}
+              {fieldPolicyFeedbackText(serializationError, uiText)}
             </p>
           {/if}
         {/if}
-        <label>{uiText(L["fields.field_policy_editor.copy_16"])} <Input value={draft.label ?? ''} oninput={(event: Event) => setDraft(fieldName, { label: (event.currentTarget as HTMLInputElement).value })} /></label>
-        <label>{uiText(L["fields.field_policy_editor.copy_17"])} <Input value={draft.help ?? ''} oninput={(event: Event) => setDraft(fieldName, { help: (event.currentTarget as HTMLInputElement).value })} /></label>
+        <label>{uiText(L["fields.field_policy_editor.copy_16"])} <Input value={draft.label ?? ''} oninput={(event: Event) => setDraft(fieldName, { label: draftTextFromInput(event) })} /></label>
+        <label>{uiText(L["fields.field_policy_editor.copy_17"])} <Input value={draft.help ?? ''} oninput={(event: Event) => setDraft(fieldName, { help: draftTextFromInput(event) })} /></label>
         <label>{uiText(L["fields.field_policy_editor.copy_18"])} <Input type="number" value={draft.displayOrder ?? ''} oninput={(event: Event) => { const value = (event.currentTarget as HTMLInputElement).value; setDraft(fieldName, { displayOrder: value === '' ? null : Number(value) }); }} /></label>
         {#if scope !== 'user'}
           <Toggle checked={draft.locked === true} ariaLabel={uiText(validationMessages["fields.policy.lock_label"], {label: fieldPolicyLabel(policyField, uiText, fieldName)})} onchange={(value) => setDraft(fieldName, { locked: value ? true : null })} />
           <span>{uiText(L["fields.field_policy_editor.copy_19"])}</span>
         {/if}
         <div class="smrt-field-policy-editor__actions" data-smrt-part="actions">
-          <Button type="button" onclick={() => save(fieldName)} disabled={invalidRequiredDemotion(fieldName) || !!defaultSerializationError(fieldName)}>{saving === fieldName ? uiText(L["fields.field_policy_editor.dynamic_4"]) : uiText(L["fields.field_policy_editor.dynamic_5"])}</Button>
+          <Button type="button" onclick={() => save(fieldName)} disabled={invalidRequiredDemotion(fieldName) || !!serializationError}>{saving === fieldName ? uiText(L["fields.field_policy_editor.dynamic_4"]) : uiText(L["fields.field_policy_editor.dynamic_5"])}</Button>
           {#if rowForScope(editorState, fieldName, scope)}
             <Button type="button" variant="ghost" onclick={() => reset(fieldName)}>{uiText(L["fields.field_policy_editor.copy_20"])}</Button>
           {/if}

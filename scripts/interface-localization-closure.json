@@ -22265,13 +22265,22 @@
             "historicalSourceSha256": "94fdad058d90973a700efbca195770126468680d778f322abdf805aca79b4b8a",
             "reviewedSourceSha256": "f059e045eab5626f14c358b1818a011849dbc35bbc665131baad1f89e624d57c"
           }
+        },
+        {
+          "method": "Current Assets parity and Images fixture boundary",
+          "sourceSha256": "d42ad6afae219a5b02fd7e30ab3106c608dba7dd9fb9b4e89a7d0ed6fa7d720c",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-images/report.md",
+            "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1",
+            "verified": "The current Assets locale suite exercises shared inventory and current Images ownership behavior. Images package-owned feedback tests now reside with the owning package."
+          }
         }
       ],
       "sourceTags": [
         "current-added-interface-or-metadata",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "db1a0b30fd2a9396716e40c71570549783cc58503d3b7a8a09a42df64a68c523"
+      "currentSourceSha256": "d42ad6afae219a5b02fd7e30ab3106c608dba7dd9fb9b4e89a7d0ed6fa7d720c"
     },
     {
       "path": "packages/assets/src/svelte/__tests__/media-localization-harness.svelte",
@@ -45413,7 +45422,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "cd9e63eb8dc6d0abc0b428d58b60822bfe6607e304ae3b8bc32a2010f468049b"
+      "currentSourceSha256": "433515997f0e010cd627ac7cd45d95828bea35149a167368f154f7809b7f724c"
     },
     {
       "path": "packages/expenses/src/i18n/catalog.test.ts",
@@ -45540,7 +45549,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "4f356d6084fd0d62dec6fd10ec32f505bedc9471c978b369233d4fcc10bcd2d9"
+      "currentSourceSha256": "9b64cbd475fd14735c302b5a0ec8fca646182a3cfaab4ff2e1d961917f5a0fcf"
     },
     {
       "path": "packages/expenses/src/i18n/enum-catalog.es.ts",
@@ -45905,7 +45914,7 @@
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "7d76a6897a2b3a64cdedc1b71ea3c5f3dddb6b5f63911540b234d8d1477a56da"
+      "currentSourceSha256": "d12904d473084d366a4a24ee693cc8a97b6ca65448fd18ec7eb4cadd9945c614"
     },
     {
       "path": "packages/expenses/src/models/Expense.ts",
@@ -46152,12 +46161,21 @@
               "artifact": "/tmp/smrt-5813-business/catalog-tests.log"
             }
           ]
+        },
+        {
+          "method": "Mounted retained payer caption and canonical native request",
+          "sourceSha256": "eda7e16093a75c2334cbe3151d00748d030b7b3f73d828ebe9042dab8844b175",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round23-expenses/result.md",
+            "receiptSha256": "2e7cd8e79341c1d2e36a1c71c11663c650dead4ea75d0271c1deb969ca75299e",
+            "verified": "The owning paidBy third-party caption resolves in the active locale while the native request submits the original canonical payer value."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "d77b7ef393701a7bf3095f733c7bffa71abe4ead66d9b72ab7f45b5ad8b504b6"
+      "currentSourceSha256": "eda7e16093a75c2334cbe3151d00748d030b7b3f73d828ebe9042dab8844b175"
     },
     {
       "path": "packages/expenses/src/svelte/components/ExpenseList.svelte",
@@ -46417,12 +46435,21 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "aefabf77750c0ba58e8e1ec4226d990b2c38fc0fda3f6636a72f32825a1b675c"
+        },
+        {
+          "method": "Mounted three review-status surfaces and owning complete preview captions",
+          "sourceSha256": "7ace5cc8ce7a22be9ea63624bb2905a394f81532643dfc492f5aed6f371654f5",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round23-expenses/result.md",
+            "receiptSha256": "2e7cd8e79341c1d2e36a1c71c11663c650dead4ea75d0271c1deb969ca75299e",
+            "verified": "The canonical unreviewed status and the four preview messages update with locale; caller props, row identity, receipt filenames, and callback contracts remain literal."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b013c16bc5061a9ca471cbe65a22893535aedf4eca38079457f77343a49a1661"
+      "currentSourceSha256": "bb79cad0c9f99a01890206fca07a8c08e5ca0b3af9eba4296f24d16cdec03032"
     },
     {
       "path": "packages/expenses/src/svelte/types.ts",
@@ -47550,13 +47577,22 @@
             }
           ],
           "sourceFloor": "OPEN actual-base joint review"
+        },
+        {
+          "method": "Mounted owning package and host-literal caption provenance",
+          "sourceSha256": "a9676df0e5e35768ee813b15909dbb3102230455365b0ba4fcccae3a1394248a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round23-features/source-freeze.json",
+            "receiptSha256": "fa364b30494463720bb177214a6e786f699371b2ade34524466fa32a1a778951",
+            "verified": "Visible stock title and description resolve under the owning package. Matching key or English text from a host-owned or ownerless row remains literal."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "09809bd7b84dc9a2207a6639f4e4254041c2b82d307abdecc319cbeaa65f8924"
+      "currentSourceSha256": "a9676df0e5e35768ee813b15909dbb3102230455365b0ba4fcccae3a1394248a"
     },
     {
       "path": "packages/features/src/svelte/index.ts",
@@ -47836,12 +47872,21 @@
               "excerpt": "export function policyToDataSurfaceDescriptor("
             }
           ]
+        },
+        {
+          "method": "Separate Fields public descriptor-membership author proof",
+          "sourceSha256": "3767b0160a45a57b59247092581fcd7ad95c73b6564b854fce58808767b46be5",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round26-fields/FINAL.md",
+            "receiptSha256": "5e615df3faa6dcc7c64e881a38f37a3c25f7a270b3a5e34500ecdfd30c3d8172",
+            "verified": "The retained row identity remains usable for selection identity. The effective hidden set excludes dependent actions from public descriptor membership. Server authorization uses the existing permission paths; WebMCP applies its separate visible-column filter. Independent HIGH review remains a separate gate."
+          }
         }
       ],
       "sourceTags": [
         "additional-policy-projection-boundary"
       ],
-      "currentSourceSha256": "e8896bf78bda82b27ff532e044c9d4259193c6d42220a0cc3f04d41f1b5f4dc5"
+      "currentSourceSha256": "3767b0160a45a57b59247092581fcd7ad95c73b6564b854fce58808767b46be5"
     },
     {
       "path": "packages/fields/src/field-definitions.ts",
@@ -47899,7 +47944,7 @@
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "f0eb53e6e80d2355c26fc1745dfc91021f0e7aa9cd19cd9265a42614a4c12802"
+      "currentSourceSha256": "b4b1ad22b2c54065321dd69375c47a112010e7d0870fb0d91bb6f0ae1a09d17e"
     },
     {
       "path": "packages/fields/src/i18n/catalog.ts",
@@ -48177,7 +48222,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "e4a4a69ea2987642630028efa16a5787bc8efa95d2e85b4970e9f7c1bfa36cb4"
+      "currentSourceSha256": "90f576bdc92225fd2ab0af82886e5bc397fe8aff01658494174e07f3e0eb6447"
     },
     {
       "path": "packages/fields/src/models/FieldPolicy.ts",
@@ -48266,12 +48311,21 @@
               "excerpt": "export function sanitizeFieldUIHints(value: unknown): FieldUIHints | undefined {"
             }
           ]
+        },
+        {
+          "method": "Current Fields owning behavior and catalog proof",
+          "sourceSha256": "a09d98d5ba46efea5667d2175543ec25154a6050a923a4d6fa6be350b302534d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round26-fields/FINAL.md",
+            "receiptSha256": "5e615df3faa6dcc7c64e881a38f37a3c25f7a270b3a5e34500ecdfd30c3d8172",
+            "verified": "An unrecognized key echoed by a plain translator preserves source copy and known translations remain available."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "ced8a7c256fbcb5f4c215984e3cbe9951bb8abecb0209a63e10b8230a5283fc3"
+      "currentSourceSha256": "a09d98d5ba46efea5667d2175543ec25154a6050a923a4d6fa6be350b302534d"
     },
     {
       "path": "packages/fields/src/recipes.ts",
@@ -48361,7 +48415,7 @@
         "private-test-fixture",
         "owning-lexical-regression"
       ],
-      "currentSourceSha256": "222fbdda69456156109ca72db590cca4505e10b5bf7685492355c87346426138"
+      "currentSourceSha256": "3235a05be0deffdeaae465fefbb5bd01c8ac6cc88e7f77e42717ecacbc766bf7"
     },
     {
       "path": "packages/fields/src/svelte/__tests__/fixtures/ExamplePlaceholderLocaleFixture.svelte",
@@ -48381,7 +48435,7 @@
         "private-test-fixture",
         "owning-lexical-regression"
       ],
-      "currentSourceSha256": "7159eff225eb1f3c5f4075c18f0fbaee08041d0fe021369b4e468b0e26641d90"
+      "currentSourceSha256": "0697edf97c8540473a3088d6c3339de5d4f63d0cb44252e98d346646c9992cfc"
     },
     {
       "path": "packages/fields/src/svelte/components/AdvancedFields.svelte",
@@ -48472,7 +48526,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "981977171ae052f9212c1c2817474f2a788136563aeab53a0e450ee152efb52e"
+      "currentSourceSha256": "e23b7c05e8f5b134d9fe167b10b7d078428e4160de888d4600107c16f418dc78"
     },
     {
       "path": "packages/fields/src/svelte/components/FieldPolicyEditor.svelte",
@@ -48509,7 +48563,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "e5a0fbaf25130ad9ab24cbb1dda52dce68cf6392243ae171a704a8694560aa31"
+      "currentSourceSha256": "e10a62766ed0e70f6e38be33ddc02c37b727ddf3ca86d5bfad7beff1199c12af"
     },
     {
       "path": "packages/fields/src/svelte/components/FieldPolicyGearButton.svelte",
@@ -48559,7 +48613,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "29d137a2741bbbe9c51d0f28c8bf3da1f9821e957df33a1d3900fe0b337fb8f0"
+      "currentSourceSha256": "b2d9f3274270c5fc5cb550697672e488c2e00d2dfe41b79e1494cf89e64ea264"
     },
     {
       "path": "packages/fields/src/svelte/components/FieldPolicyProvider.svelte",
@@ -48617,7 +48671,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6585fe09e05ae5b0c7bf44bd1cc23770bd7faf4be7f4ee45857e74178648929a"
+      "currentSourceSha256": "1881287209133733817f95bbe7a14e9fa80f9fe8f3f5994077b26d52e56cf177"
     },
     {
       "path": "packages/fields/src/svelte/components/FormHelp.svelte",
@@ -48720,7 +48774,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "50879ee7e11949ec117160cc211bd9cde86c8c143353f344cc9cc5afa4754b58"
+      "currentSourceSha256": "e7726c0f77745a32f19d2c1f01445465e38b6dedbe670f14e38578a6e6f93393"
     },
     {
       "path": "packages/fields/src/svelte/components/ObjectFormSourceProvider.svelte",
@@ -48884,12 +48938,21 @@
               "excerpt": "export function isFieldPolicyEditorState("
             }
           ]
+        },
+        {
+          "method": "Current Fields owning behavior and catalog proof",
+          "sourceSha256": "3e4ad6d29018fbc0280f233ba5db35e47a54cd26b893358c4ae04f3bf690617d",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round26-fields/FINAL.md",
+            "receiptSha256": "5e615df3faa6dcc7c64e881a38f37a3c25f7a270b3a5e34500ecdfd30c3d8172",
+            "verified": "Package-owned failures and adapter literal feedback remain distinct. Unrelated draft writes preserve explicitly empty or whitespace values."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "ff31eda6298d28bffb606cbeb2512454c4f7ec850f5562304345151d5cf4f863"
+      "currentSourceSha256": "3e4ad6d29018fbc0280f233ba5db35e47a54cd26b893358c4ae04f3bf690617d"
     },
     {
       "path": "packages/fields/src/svelte/gear-context.svelte.ts",
@@ -48980,7 +49043,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "8eeb4f02c60f8f330e3643353c507304206dbb69a0b7941f34710ef406fb8c7f"
+      "currentSourceSha256": "c848e06f5355acef8f7a51232356b577e1e687a3f1c1d5828ef1753fa0a3b603"
     },
     {
       "path": "packages/fields/src/svelte/i18n.metadata.ts",
@@ -49233,7 +49296,7 @@
       "sourceTags": [
         "current-owned-interface-or-metadata-addition"
       ],
-      "currentSourceSha256": "aa10263213923097d7b9a75a28bfab117e2e0a7168cedd7c11405fc8d7e4884e"
+      "currentSourceSha256": "5b60ffaaa047099ccdcec5a364b8b90d524304c1c1dbf3ee5e9f6ec139978932"
     },
     {
       "path": "packages/fields/src/svelte/object-form-source-context.svelte.ts",
@@ -49381,12 +49444,21 @@
               "excerpt": "<script lang=\"ts\">"
             }
           ]
+        },
+        {
+          "method": "Current Fields owning behavior and catalog proof",
+          "sourceSha256": "38511d13c3cf288343900666976761a33ab221bfc1286359f820945f955dc790",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round26-fields/FINAL.md",
+            "receiptSha256": "5e615df3faa6dcc7c64e881a38f37a3c25f7a270b3a5e34500ecdfd30c3d8172",
+            "verified": "Owning preview labels and group captions use locale keys independently of original group identity."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "9ae37add853245851864643e8199f8260864c642e781aecd8214d20d9f25c35a"
+      "currentSourceSha256": "38511d13c3cf288343900666976761a33ab221bfc1286359f820945f955dc790"
     },
     {
       "path": "packages/fields/src/svelte/playground/ObjectFormPreview.svelte",
@@ -49406,12 +49478,21 @@
               "excerpt": "<script lang=\"ts\">"
             }
           ]
+        },
+        {
+          "method": "Current Fields owning behavior and catalog proof",
+          "sourceSha256": "2f476e8b4252dd6ec1a247b4f7b4bdcca0d94bb87cbb9b6d6983a4fe83b6cf65",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round26-fields/FINAL.md",
+            "receiptSha256": "5e615df3faa6dcc7c64e881a38f37a3c25f7a270b3a5e34500ecdfd30c3d8172",
+            "verified": "The actual rendered preview localizes owned field labels and headings while retaining group keys."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "cd6e4a5519728c2736017b07aa3b7b3e808b8950eadbcbda40f603d852996a9b"
+      "currentSourceSha256": "2f476e8b4252dd6ec1a247b4f7b4bdcca0d94bb87cbb9b6d6983a4fe83b6cf65"
     },
     {
       "path": "packages/fields/src/svelte/settings-catalog.ts",
@@ -49485,7 +49566,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "8d71ce5e6b9400455c37cead4da4ba85326322c3c4e23ab0a394f0cc0f8fd72f"
+      "currentSourceSha256": "5b3f38a5b69631bc241f8828f8a967533b585e4746016fa8fb194361c7a7ba59"
     },
     {
       "path": "packages/fields/src/svelte/types.ts",
@@ -50098,12 +50179,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Mounted HR canonical and unknown value separation",
+          "sourceSha256": "87bcbf8bd33a1c2c3eb37d7d67ad741b9166be3eed8d43fd2967f18932569a2a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-hr/source-freeze.json",
+            "receiptSha256": "07c6a763d76b5a2a4d259a8ab1c09ad4165fbbda08b73c9e2676c95e0dff4a13",
+            "verified": "Known values resolve owning locale captions. Missing values appear blank, unfamiliar caller strings stay literal and use neutral badge presentation."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "f970910cdaa6b0062e63efac6f9604049bbdea4aab624c28fd75f5c77b5b10a9"
+      "currentSourceSha256": "87bcbf8bd33a1c2c3eb37d7d67ad741b9166be3eed8d43fd2967f18932569a2a"
     },
     {
       "path": "packages/human-resources/src/svelte/components/ExpiringQualificationsList.svelte",
@@ -50146,12 +50236,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Mounted HR canonical and unknown value separation",
+          "sourceSha256": "b2a367744d1f1c920f6ecdcc7012dcc6a59495fd7810776f7c59f9f9eba5644f",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-hr/source-freeze.json",
+            "receiptSha256": "07c6a763d76b5a2a4d259a8ab1c09ad4165fbbda08b73c9e2676c95e0dff4a13",
+            "verified": "Known values resolve owning locale captions. Missing values appear blank, unfamiliar caller strings stay literal and use neutral badge presentation."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "092c48e9e6dfac29833b412521a715a7b107c316b9938dfad8bbef295163653b"
+      "currentSourceSha256": "b2a367744d1f1c920f6ecdcc7012dcc6a59495fd7810776f7c59f9f9eba5644f"
     },
     {
       "path": "packages/human-resources/src/svelte/i18n.ts",
@@ -50234,7 +50333,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "95af417413eb51713ee81d797072920599280bb9f3b54a6d6eded965afee9ebb"
+      "currentSourceSha256": "4525a373a85dc48b7086ea5e43f6cd459e3fc51e0594b7ac014cd4ca6543a539"
     },
     {
       "path": "packages/human-resources/src/ui.ts",
@@ -50421,7 +50520,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "710dc9e5d086a4d431d4449c41ffb2e3cf8931159fc1cbf56693dc52c01d0585"
+      "currentSourceSha256": "385c4ea618a73d902f17423bbdaeee6e28c34a9a4a354141ec94e95551943682"
     },
     {
       "path": "packages/images/src/i18n/catalog.generated.ts",
@@ -50464,7 +50563,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "d3cb5890b18829d3c4b5da3b67618e4cde575bc7d47402c5e44d51e1b6274cb6"
+      "currentSourceSha256": "74d70593264286d1513e5c33c53dd443865f190a804d0fc68cd87d58aaa3a732"
     },
     {
       "path": "packages/images/src/i18n/catalog.ts",
@@ -51246,12 +51345,21 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Current mounted or owning Images presentation evidence",
+          "sourceSha256": "ce1a805c10af494edf5b19da93505da7d0d23173e033c8627c85294f7f1e4b67",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-images/report.md",
+            "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1",
+            "verified": "Package-owned feedback retains a key until render, and caller/provider messages stay literal."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6de39fdd01b0f4848aad9883c3b90ffc2f9ccd4e0af3c44fbf4cbddb2ccc2d10"
+      "currentSourceSha256": "ce1a805c10af494edf5b19da93505da7d0d23173e033c8627c85294f7f1e4b67"
     },
     {
       "path": "packages/images/src/svelte/components/ImageEditor.svelte",
@@ -51302,12 +51410,21 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Current mounted or owning Images presentation evidence",
+          "sourceSha256": "17e4d2b5fae6d1d54b16a791543a83256472157ad51e7b2e336731b1ba837968",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-images/report.md",
+            "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1",
+            "verified": "The completed-action caption uses the submitted format; later editing retains the actual input and outcome."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "913ea49a9a364d3261bad755b19f44f531bfdd34335fbabd8156af449979ccd2"
+      "currentSourceSha256": "17e4d2b5fae6d1d54b16a791543a83256472157ad51e7b2e336731b1ba837968"
     },
     {
       "path": "packages/images/src/svelte/components/ImageUploader.svelte",
@@ -51362,12 +51479,21 @@
               "/tmp/smrt-5813-media/semantic-focused-final.log"
             ]
           }
+        },
+        {
+          "method": "Current mounted or owning Images presentation evidence",
+          "sourceSha256": "f76330130e1cf1324d5e7d55fd3591186eac582a6d5a85af477f802ad8d0b630",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-images/report.md",
+            "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1",
+            "verified": "Known package failures retain their owning key while ordinary HTTP or adapter diagnostics stay literal."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "38724760f6efd5c11a86cbe2d3015cff885068ba8e4e12a2b3adb25ee3c4537c"
+      "currentSourceSha256": "f76330130e1cf1324d5e7d55fd3591186eac582a6d5a85af477f802ad8d0b630"
     },
     {
       "path": "packages/images/src/svelte/components/PhotoCutoutSetup.svelte",
@@ -51446,12 +51572,21 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "acc30d636ddab556798158a4702a2e3c864759d7142a5f5d8b2599fe7f8436d7"
+        },
+        {
+          "method": "Current mounted or owning Images presentation evidence",
+          "sourceSha256": "672d41e65314d3d1c565f558e9361c50a5f83e72ce72201c7de7abd96527be4c",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-images/report.md",
+            "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1",
+            "verified": "Untouched sample text follows the locale and edited sample text remains caller-owned. Malformed current load has owning feedback."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "997bcbffcb46f84b76d0c06e6687c91368ddf28c91c464c60dfada1279a66547"
+      "currentSourceSha256": "672d41e65314d3d1c565f558e9361c50a5f83e72ce72201c7de7abd96527be4c"
     },
     {
       "path": "packages/images/src/svelte/head-isolation.ts",
@@ -51502,7 +51637,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "717cca1378e8d64c57e01054572ebe4c576768726162cf50268fec41c56bc399"
+      "currentSourceSha256": "5004642c717deb68c9996b57654da1f4e49eeb5a0586dc622e29b50234f97e9c"
     },
     {
       "path": "packages/images/src/svelte/i18n.ts",
@@ -51546,7 +51681,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "6130c2c37f1cdd93c9aff2fcccb2c43bef5c188dd25dbd98d5feb2ee53a4c9ba"
+      "currentSourceSha256": "64f02a2f7893f40a2afb75ee8ebe0addb4a2d3fb509203bc55676d479a1ea1fa"
     },
     {
       "path": "packages/images/src/svelte/image-clients.ts",
@@ -51850,6 +51985,26 @@
       "currentSourceSha256": "96e4fa9151d772a43f448a32a2e65241b2a765331cbe1559ad1ef10efe7e158d"
     },
     {
+      "path": "packages/images/src/svelte/feedback.ts",
+      "owner": "media",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "Images feedback carries a package-owned key or exact caller diagnostic. The owning branch resolves its caption with the active locale, and the caller branch renders its literal text.",
+      "evidence": [
+        {
+          "method": "Frozen Images feedback type and mounted producer provenance",
+          "sourceSha256": "cbcf37303e25af19d447a2f517178b38b47ab6f6a500a5b776e48e0a56136c27",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round24-images/report.md",
+            "receiptSha256": "ead203538a76439bb082fbe45d43135f550e22214188166dd16537e0167502e1"
+          }
+        }
+      ],
+      "currentSourceSha256": "cbcf37303e25af19d447a2f517178b38b47ab6f6a500a5b776e48e0a56136c27"
+    },
+    {
       "path": "packages/images/src/svelte/strings.ts",
       "owner": "media",
       "classification": "translated",
@@ -51899,7 +52054,7 @@
       "sourceTags": [
         "current-added-interface-or-metadata"
       ],
-      "currentSourceSha256": "05c568c2c6d7e51ea6f07219d67f145611cfdf508605e8351d0765ca1648e7c6"
+      "currentSourceSha256": "53364226edbcf31892bcade9cb1a8a3a9f1f72fa6a1905e3dac5322c239d4075"
     },
     {
       "path": "packages/images/src/ui.ts",
@@ -54749,6 +54904,26 @@
       "currentSourceSha256": "ea035b9243f8d30c90e7c58ae952730c09da574601c805caf2d3ef7ca8f3e376"
     },
     {
+      "path": "packages/ingestion/src/svelte/__tests__/review-screen.component.test.ts",
+      "owner": "integration",
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "classification": "demo",
+      "rationale": "Private mounted review fixture exercises the framework effect metadata headings and the collision with handler-authored literal fields. This fixture remains distinct from the shipped UI text inventory.",
+      "evidence": [
+        {
+          "method": "Accepted scoped test-source evidence for baseline index 4393",
+          "sourceSha256": "19e7aa1874dc6a574725182c23b8f7e0dc85d0bcb8b4017ba47834b3490632b9",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c"
+          }
+        }
+      ],
+      "currentSourceSha256": "19e7aa1874dc6a574725182c23b8f7e0dc85d0bcb8b4017ba47834b3490632b9"
+    },
+    {
       "path": "packages/ingestion/src/i18n/catalog.es.ts",
       "owner": "integration-catalog-composition",
       "classification": "translated",
@@ -54766,7 +54941,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "ec37fb2b902adc3e8c9cf80fa07caf8c51db5849d710a5637dac89032175392b"
+      "currentSourceSha256": "a47f84df03c725bcdcc66a735c5b0b92b6e9f5f7f9d8988427ce5cce0fb2da93"
     },
     {
       "path": "packages/ingestion/src/i18n/catalog.generated.ts",
@@ -54786,7 +54961,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "bfa979bda26f6459021fc2dd1afb30233f4a810a1981bc03f533568e141bcb14"
+      "currentSourceSha256": "97ab24defed91a57448e2877db9e261c3bd26e6bef524bf16e50f2153971f183"
     },
     {
       "path": "packages/ingestion/src/i18n/catalog.ts",
@@ -55119,6 +55294,15 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Current bounded Ingestion runtime, host, and browser evidence",
+          "sourceSha256": "77a419de68429d7f38a902765566f5a01a21a73701d383dcaf6be12e3c9d355e",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+            "verified": "Raw category identity remains protocol data. Stock ingestion views project known generation warnings and failure categories through owning messages and keep unknown input literal."
+          }
         }
       ],
       "sourceTags": [
@@ -55175,12 +55359,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Current bounded Ingestion runtime, host, and browser evidence",
+          "sourceSha256": "b9ede2b13205b999213fd13718e73fa7f39464986fa3e61ac5e60eb4b66fd359",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+            "verified": "Labels and canonical row identifiers remain compatible while the optional fallback presentation hint travels separately."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "453b0710c4b0d72c1b90b43562d5e39d14569967e1e73629e0c62398ce616b0c"
+      "currentSourceSha256": "b9ede2b13205b999213fd13718e73fa7f39464986fa3e61ac5e60eb4b66fd359"
     },
     {
       "path": "packages/ingestion/src/review-host.ts",
@@ -55203,12 +55396,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Current bounded Ingestion runtime, host, and browser evidence",
+          "sourceSha256": "3fa79e3fa7b3739e227a6cf674ffa00712cb0bc30dadd0cfe7e3690bce920250",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+            "verified": "The optional package fallback hint accompanies the unchanged label; an identical caller label retains literal provenance."
+          }
         }
       ],
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "e83e1b6578510e35331bacb5a502d3b865430d94ba93a762631a0daede794d35"
+      "currentSourceSha256": "3fa79e3fa7b3739e227a6cf674ffa00712cb0bc30dadd0cfe7e3690bce920250"
     },
     {
       "path": "packages/ingestion/src/svelte/argument-fields.ts",
@@ -55259,7 +55461,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "09589bbaadbb9ef955287e49fedd3995a19484faa128cae3a77bf147e552a142"
+      "currentSourceSha256": "2066cf79d554ae3ba93d4e6d2f388e9c2115999add9c835f7227074afa82e22e"
     },
     {
       "path": "packages/ingestion/src/svelte/components/ArgumentFields.svelte",
@@ -55358,7 +55560,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "a9a4c71259a706a127434d912cb7c46432600031483fe11d361b90e4b64bf733"
+      "currentSourceSha256": "60403b026b6b5ac499ba5656349317f43b09211a99d2eb41b3861d87792972b3"
     },
     {
       "path": "packages/ingestion/src/svelte/components/IntakeInbox.svelte",
@@ -55451,12 +55653,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Current bounded Ingestion runtime, host, and browser evidence",
+          "sourceSha256": "9d22ee49c827b23e9430b1eb1d75a8455fc27e9d2c45f103a8f3cd8a0ef48b50",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+            "verified": "Only matching registered reviewer metadata supplies trusted candidate display captions."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6b92f6f84221e6a32a06246b8f217eae3ef08ffe239d94b203a7652252402745"
+      "currentSourceSha256": "9d22ee49c827b23e9430b1eb1d75a8455fc27e9d2c45f103a8f3cd8a0ef48b50"
     },
     {
       "path": "packages/ingestion/src/svelte/components/TriageView.svelte",
@@ -55476,12 +55687,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Current bounded Ingestion runtime, host, and browser evidence",
+          "sourceSha256": "38a24becaa3893df86b10eaae3fb1970b281ccce6483c4df339e50dc432e2efe",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+            "verified": "Structured announcement provenance allows locale changes without repeating reads or actions."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "6d8b692af8d45de7802dcbc8edc500119a7a8b989780d77b5d865eb750831f66"
+      "currentSourceSha256": "38a24becaa3893df86b10eaae3fb1970b281ccce6483c4df339e50dc432e2efe"
     },
     {
       "path": "packages/ingestion/src/svelte/i18n.ts",
@@ -55507,7 +55727,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "a6a27c8aea42f89cc6b18be66637b7dd0813895f437d8833f6086be7152dc0a8"
+      "currentSourceSha256": "ca704dd4becaa04b9cb9e122181f3f705011ce5b637ae17a6674d5f1297c59e3"
     },
     {
       "path": "packages/ingestion/src/svelte/index.ts",
@@ -55602,12 +55822,21 @@
             "scripts/check-model-localization.mjs"
           ],
           "acceptedBoundaryProof": null
+        },
+        {
+          "method": "Current bounded Ingestion runtime, host, and browser evidence",
+          "sourceSha256": "8295b48ce1a4bd3546197ddca06aec27fc86e7524760d0394fd63658e970d7e0",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+            "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+            "verified": "Framework effect headings resolve independently of identically named handler-authored fields; the raw tuple helper remains intact."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "05e2785f7303508c54ba10cfdd0a50410382023399cbd03136b908f5b7cc30e7"
+      "currentSourceSha256": "8295b48ce1a4bd3546197ddca06aec27fc86e7524760d0394fd63658e970d7e0"
     },
     {
       "path": "packages/inventory/README.md",
@@ -56236,12 +56465,21 @@
               "artifact": "/tmp/smrt-5813-business/built-catalog-smoke.log"
             }
           ]
+        },
+        {
+          "method": "Quantity help evidence from actual allocated row metadata",
+          "sourceSha256": "d33232adc2f425ace0675ae8833dfc7cb87adcf231cd21cec6b848771c04e314",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round27-inventory/source-freeze.json",
+            "receiptSha256": "50e3fc4b5679b839553f70e6a4883ffae806b56b6c9108780d44acf3d2c0e85c",
+            "verified": "Both StockLevel and LotStockLevel quantity help refer to the quantity in this state; existing enum and lifecycle identities are retained."
+          }
         }
       ],
       "sourceTags": [
         "current-owned-change"
       ],
-      "currentSourceSha256": "6ebac23bb6a5925332f55fc5de32186abbb7ff416e8e6dfcea0ff46dfa9cc4f2"
+      "currentSourceSha256": "d33232adc2f425ace0675ae8833dfc7cb87adcf231cd21cec6b848771c04e314"
     },
     {
       "path": "packages/inventory/src/models/InventoryLocation.ts",
@@ -56576,12 +56814,21 @@
               "artifact": "/tmp/smrt-5813-business/catalog-tests.log"
             }
           ]
+        },
+        {
+          "method": "Mounted Inventory rejection and literal diagnostic coverage",
+          "sourceSha256": "5fb6e96179dbe6e59e14b79f2021e73876f36797b2314eb0d3409d3ce312096a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round27-inventory/source-freeze.json",
+            "receiptSha256": "50e3fc4b5679b839553f70e6a4883ffae806b56b6c9108780d44acf3d2c0e85c",
+            "verified": "Blank or unusable callback messages receive owning generic feedback while nonblank caller diagnostics stay literal."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c8ef5b68bea97b68add52bd4a97528471117551a9ce4d7589ae2240f152f1a29"
+      "currentSourceSha256": "5fb6e96179dbe6e59e14b79f2021e73876f36797b2314eb0d3409d3ce312096a"
     },
     {
       "path": "packages/inventory/src/svelte/LocationForm.svelte",
@@ -56609,12 +56856,21 @@
               "artifact": "/tmp/smrt-5813-business/catalog-tests.log"
             }
           ]
+        },
+        {
+          "method": "Mounted Inventory rejection and literal diagnostic coverage",
+          "sourceSha256": "660533bc5b43b026619af829a28b66209b6a71c1a1d91c48d95fdefa8cf1e0d9",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round27-inventory/source-freeze.json",
+            "receiptSha256": "50e3fc4b5679b839553f70e6a4883ffae806b56b6c9108780d44acf3d2c0e85c",
+            "verified": "Blank or unusable callback messages receive owning generic feedback while nonblank caller diagnostics stay literal."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c8407cfc60265f907ce35f13e5226ee375ed37118e0a2de581318384976ff624"
+      "currentSourceSha256": "660533bc5b43b026619af829a28b66209b6a71c1a1d91c48d95fdefa8cf1e0d9"
     },
     {
       "path": "packages/inventory/src/svelte/LocationList.svelte",
@@ -56896,7 +57152,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "d3ee515111c4b8f81dec0a16226cc975a96faef5b3c797a8c2971cf07c46cad6"
+      "currentSourceSha256": "9b463b8a3bb770ac4528bc55bb5fc51351c11513df4303d749ad7cf4cc9fd507"
     },
     {
       "path": "packages/jobs/src/i18n/catalog.generated.ts",
@@ -56944,7 +57200,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "7830b71387e3b1f9a47efcd1c104eec3179cc5a13a657e39b756d887c2ee67b1"
+      "currentSourceSha256": "bfc521f6a3d9664c84a0e76ec078aa44e4a70031f37a5acf940b578fb6ff87a9"
     },
     {
       "path": "packages/jobs/src/i18n/catalog.ts",
@@ -57332,12 +57588,21 @@
               "/tmp/smrt-5813-inference/closure-final-tests.log (new inference presentation/SSR/DOM/helper regressions)"
             ]
           }
+        },
+        {
+          "method": "Mounted dashboard count and completion timestamp separation",
+          "sourceSha256": "81b147c209442aa6206eaeb1b735fc2756122eb9380052ff37d46bf25b77bb5a",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round29-jobs/source-freeze.json",
+            "receiptSha256": "70e97bef99b2f745368d21a4b56db496e342841565806af3f4e1772400ee5186",
+            "verified": "The completed count uses the new owning dashboard caption while the existing completion timestamp key remains a separate detail label."
+          }
         }
       ],
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "ecea1a56fb9e37059611162ed47526b1afe351a560f035a0db9333f96b6523a4"
+      "currentSourceSha256": "81b147c209442aa6206eaeb1b735fc2756122eb9380052ff37d46bf25b77bb5a"
     },
     {
       "path": "packages/jobs/src/svelte/components/JobStatusBadge.svelte",
@@ -57466,7 +57731,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "d9792eda80fac58ea49b0cd48235e77bc6006a14f6a104ffc67912fb261e902f"
+      "currentSourceSha256": "9d9205382a0b040a7e92b6f69a80d9fcb6ce4e696c917bea3f6ff293fb2e392c"
     },
     {
       "path": "packages/jobs/src/svelte/index.ts",
@@ -57823,7 +58088,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "c970983ea166728e5c9305f2c6fc6e35cfb53e7a90d1e24cd652c843ca0e83fe",
-          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/148",
@@ -57907,12 +58172,21 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning native translation job enqueue-time revision evidence",
+          "sourceSha256": "7c94376bae002b8003bb1f7d5cc840bea25de52b68e1446b81f739433a220081",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round29-languages/source-freeze.json",
+            "receiptSha256": "31e3c12da243d48117011cf532c558e6393aea5607cc0e98aabb95c6b665cec0",
+            "verified": "Scoped native jobs require the captured revision fences, including inherited application revision for tenant jobs; legacy verified pristine migration and trusted direct-call paths retain their defined behavior."
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c970983ea166728e5c9305f2c6fc6e35cfb53e7a90d1e24cd652c843ca0e83fe"
+      "currentSourceSha256": "7c94376bae002b8003bb1f7d5cc840bea25de52b68e1446b81f739433a220081"
     },
     {
       "path": "packages/languages/src/language-authorization.ts",
@@ -58086,7 +58360,7 @@
           "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit/ledger-dispositions.json",
           "artifactSha256": "4e09a8f29f05fc3caa291c77b0c9ab8171fd325fdf25bdb8494978e1bea6060c",
           "auditedSourceSha256": "576a1b4a5f512fb415f8aef9e784f4a80f9aaa2c7fc40ce9d52e512f20c1e8ef",
-          "consumer": "LanguageSettingsPanel\u2192operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
+          "consumer": "LanguageSettingsPanel→operations/controller, LanguageFillPanel enqueue/job projection; native template denial exceptions separately flagged.",
           "evidenceLocator": {
             "artifact": "/tmp/smrt-5813-train/actual-base-integration/semantic-delta-audit.json",
             "jsonPointer": "/rows/152",
@@ -58140,12 +58414,21 @@
               }
             ]
           }
+        },
+        {
+          "method": "Owning multilingual resolver explicit-null scope and authority evidence",
+          "sourceSha256": "a3d8e5d3e22b14654b7f5530473554662b373b4422fb12396e0d2aed88d89aab",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round29-languages/source-freeze.json",
+            "receiptSha256": "31e3c12da243d48117011cf532c558e6393aea5607cc0e98aabb95c6b665cec0",
+            "verified": "An explicitly app-scoped lookup preserves null through the read and checks authorization before preparing any enqueue or revisions. An ordinary tenant without app authority receives the application fallback."
+          }
         }
       ],
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "576a1b4a5f512fb415f8aef9e784f4a80f9aaa2c7fc40ce9d52e512f20c1e8ef"
+      "currentSourceSha256": "a3d8e5d3e22b14654b7f5530473554662b373b4422fb12396e0d2aed88d89aab"
     },
     {
       "path": "packages/languages/src/language-settings.ts",
@@ -59182,7 +59465,7 @@
       "path": "packages/ledgers/src/models/JournalEntry.ts",
       "owner": "integration-model-review",
       "classification": "translated",
-      "rationale": "Canonical model declarations remain source data; 12 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest\u2192stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "rationale": "Canonical model declarations remain source data; 12 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels. The evidence here covers owning model and field caption metadata. getDescription() remains the legacy no-argument SDK output. The legacy CLI singleton uses that historical formatter. These output contracts retain their own scope, amount semantics, and caller account and memo text.",
       "evidence": [
         {
           "method": "Exact model/field source identity proof",
@@ -59207,6 +59490,15 @@
             "scripts/check-field-localization.mjs",
             "scripts/check-model-localization.mjs"
           ]
+        },
+        {
+          "method": "Ledger field and model catalog scope versus legacy SDK description",
+          "sourceSha256": "e9b27d7761009ddadeb10f5562d7d407431b1697e7734d0255479cad38b5a275",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/d8-jobs-languages-ledgers-r29/classification.json",
+            "receiptSha256": "5f593df66da1dff7923d77a0cf943bd91c16b2d3ee0f9557fecd30b7aa020ba1",
+            "verified": "The verified field and model metadata captions are a distinct surface from the historical no-argument SDK method and legacy CLI singleton output."
+          }
         }
       ],
       "sourceTags": [
@@ -68685,7 +68977,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "4c99c7b7a0154482a192bbcc9f5d36e43ac74d519aec2438eee336d2b7fa57e3"
+      "currentSourceSha256": "fa9ee40ce17a236bc3a9897a8ccf78dc41b15055f5e63efa12a727361f378075"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -68795,7 +69087,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "b42531d85c7e1509c31b1ba9cfa306ea9002b8d55779125c0d0423b554e9a1ae"
+      "currentSourceSha256": "9861c108a988080c3690ef4ac43fc323462802bb2f888f2cffd24b4693b483c9"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -69115,7 +69407,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "2572a13500f3bad641265ade654d28d8b8edb388e3dfbf6dad3027767b80e93d"
+      "currentSourceSha256": "ba249ad2a8b8d80745b958239f382017ee145d855940eadd4d6353f8f17ea54c"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/facts.generated.ts",
@@ -69175,7 +69467,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "39ccb80f417a3723b76a7fb4df8095d4ba216fc329da6cbfdcc5bd4c34fc248f"
+      "currentSourceSha256": "32cf92dcc9dcde094ccb05c51721ea50a92069052a345d8bbcbac7fc4aee8749"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/human-resources.generated.ts",
@@ -69226,7 +69518,7 @@
         "integration-source-review",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "86c1f2a00e7b513c3e54aaf9b1094d6d41f30fa4992c93103f3ad41057b7b417"
+      "currentSourceSha256": "7b53b8a7e9bbd826c96e4299710877b0e5c6b92cabb0c48a227615aafd4e9bfd"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/inference.generated.ts",
@@ -69282,7 +69574,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "538a97a16a99a572d6dc43c8809b4ef43f2745bcfd882e11bb0ad182edb7e8f4"
+      "currentSourceSha256": "fceec8d6ab3bbcc6a844ccad5ef23b43311656062e6cdad06e69651c0930d1b8"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/inventory.generated.ts",
@@ -69302,7 +69594,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "195ddb0428a66bac5d5617d7b665dcf2f63143a4520625054dcba450ecc95b45"
+      "currentSourceSha256": "09f6b9850efb2c9173325fe3b61c631eb931082ca7ad21780ee4973b675daba4"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/jobs.generated.ts",
@@ -69330,7 +69622,7 @@
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "9a9a9dc3e36f8d22ebef3ab3262fd6ef1b775e47780e9770c0f76d604792a0a7"
+      "currentSourceSha256": "a0f74936329310049c948d9e1e106fca4a7f3b4e3d0f37a6e75bd216bea3c8d4"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/languages.generated.ts",
@@ -106989,12 +107281,21 @@
             "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-two-integration/published-projection-receipt.json",
             "receiptSha256": "e8ec5f2708e0eebb08db0b8222dd188867f8280a881cbd9faa37450fe06bbd42"
           }
+        },
+        {
+          "method": "Built detail, list and search presentation lifetime proof",
+          "sourceSha256": "85b4a2e7d561172eefb82c1f0609f404cdf7e6484774a3e6d58efaf3f0796bba",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-three-integration/published-projection-lifetime-receipt.json",
+            "receiptSha256": "e5cccf8809344477868207a658c7a1a684685ae9d2d153edb773b56f45189b22",
+            "verified": "An attested read owns a shallow per-read view and its own sidecar. An unmarked read of the reused original DTO or cached view has no borrowed sidecar; the earlier view retains its presentation."
+          }
         }
       ],
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "e68f440968cb256bfc236e53ae233e7c1baeb7f1f13ac76d0ed1cb6eb0f02779"
+      "currentSourceSha256": "85b4a2e7d561172eefb82c1f0609f404cdf7e6484774a3e6d58efaf3f0796bba"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/reference-labels.svelte.ts",
@@ -107432,12 +107733,21 @@
             "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-two-integration/published-projection-receipt.json",
             "receiptSha256": "e8ec5f2708e0eebb08db0b8222dd188867f8280a881cbd9faa37450fe06bbd42"
           }
+        },
+        {
+          "method": "Built detail, list and search presentation lifetime proof",
+          "sourceSha256": "2c3d1afd6bb4941348277d5ca5bd710731b7215982ad6e34257e630f5e90082e",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-three-integration/published-projection-lifetime-receipt.json",
+            "receiptSha256": "e5cccf8809344477868207a658c7a1a684685ae9d2d153edb773b56f45189b22",
+            "verified": "An attested read owns a shallow per-read view and its own sidecar. An unmarked read of the reused original DTO or cached view has no borrowed sidecar; the earlier view retains its presentation."
+          }
         }
       ],
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "e37beaddbcbc1fa569a5fe96ac53dd5baf56a9c223cbe13d7930ca07b5f8a153"
+      "currentSourceSha256": "2c3d1afd6bb4941348277d5ca5bd710731b7215982ad6e34257e630f5e90082e"
     },
     {
       "path": "packages/smrt-svelte/src/components/screens/types.ts",

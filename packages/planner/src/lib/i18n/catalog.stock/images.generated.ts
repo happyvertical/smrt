@@ -971,6 +971,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-images',
     },
     {
+      key: 'images.photo_cutout_setup.speech_sample',
+      locale: 'en',
+      template: 'Hello, I am your HappyVertical assistant.',
+      packageName: '@happyvertical/smrt-images',
+    },
+    {
       key: 'images.photo_cutout_setup.step_choose',
       locale: 'en',
       template: 'Choose photo',
@@ -2626,6 +2632,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.photo_cutout_setup.source_alt',
       locale: 'es',
       template: 'Imagen de origen del personaje seleccionado',
+      packageName: '@happyvertical/smrt-images',
+    },
+    {
+      key: 'images.photo_cutout_setup.speech_sample',
+      locale: 'es',
+      template: 'Hola, soy tu asistente de HappyVertical.',
       packageName: '@happyvertical/smrt-images',
     },
     {

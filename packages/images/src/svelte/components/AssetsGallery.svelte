@@ -3,6 +3,12 @@ import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
+import {
+  errorFeedback,
+  feedbackText,
+  type ImageFeedback,
+  imageHttpError,
+} from '../feedback.js';
 import { M } from '../i18n.js';
 import type {
   ImageLike,
@@ -28,7 +34,7 @@ let {
 
 let images: ImageLike[] = $state([]);
 let isLoading = $state(false);
-let error: string | null = $state(null);
+let error: ImageFeedback | null = $state(null);
 
 // Filters
 let searchQuery = $state('');
@@ -58,11 +64,7 @@ async function loadImagesFromApi(query: ImagesGalleryQuery) {
   }
 
   const res = await fetch(`${apiBaseUrl}/images?${params.toString()}`);
-  if (!res.ok) {
-    let errText = await res.text();
-    if (errText.trim().startsWith('<')) errText = L['images.ui.server_error'];
-    throw new Error(errText);
-  }
+  if (!res.ok) throw await imageHttpError(res);
 
   return (await res.json()) as { items: ImageLike[] };
 }
@@ -103,8 +105,7 @@ async function loadImages(reset = false) {
     images = [...images, ...data.items];
     offset += data.items.length;
   } catch (e) {
-    error =
-      e instanceof Error ? e.message : L['images.ui.failed_to_load_images'];
+    error = errorFeedback(e, L['images.ui.failed_to_load_images']);
   } finally {
     isLoading = false;
   }
@@ -193,7 +194,7 @@ function handleDragStart(event: DragEvent, image: ImageLike) {
   </div>
   
   {#if error}
-    <div class="smrt-assets-gallery__error" data-smrt-part="error">{t(error)}</div>
+    <div class="smrt-assets-gallery__error" data-smrt-part="error">{feedbackText(t, error)}</div>
   {/if}
   
   <div class="smrt-assets-gallery__grid" data-smrt-part="list">

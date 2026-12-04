@@ -17,6 +17,7 @@ export const M = defineMessages({
   'jobs.job_list.select_all_jobs': 'Select all jobs',
   'jobs.job_list.select_job': 'Select job',
   'jobs.job_stats.total_jobs': 'Total Jobs',
+  'jobs.job_stats.completed_total': 'Completed',
   'jobs.job_stats.success_rate': 'Success Rate',
   'jobs.job_stats.avg_duration': 'Avg Duration',
   'jobs.interface.retry': 'Retry',

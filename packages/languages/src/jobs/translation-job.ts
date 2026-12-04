@@ -605,6 +605,18 @@ async function translationScope(
       'Translation payload scope does not match job identity',
     );
   }
+  // Native scoped jobs must keep their enqueue-time fence. Only verified
+  // legacy jobs and trusted direct calls can capture a missing revision.
+  if (
+    native &&
+    scopedIdentity &&
+    (args.expectedRevision === undefined ||
+      (scope.type === 'tenant' && args.expectedAppRevision === undefined))
+  ) {
+    throw new TypeError(
+      'Native translation job is missing an enqueue-time revision',
+    );
+  }
   return scope;
 }
 

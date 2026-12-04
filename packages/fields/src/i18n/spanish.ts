@@ -174,6 +174,31 @@ export const spanishMessages: Record<string, string> = {
   'fields.examples.saved_product': 'Se guardó «{name}» (SKU: {sku})',
   'fields.examples.unnamed': '(sin nombre)',
   'fields.examples.auto': '(automático)',
+  'fields.examples.product_description':
+    'Un producto de catálogo a la venta con precios mayoristas y controles de inventario.',
+  'fields.examples.product_name': 'Nombre del producto',
+  'fields.examples.product_handwritten_name_help':
+    'El nombre del producto que ven los clientes. Debe ser breve y único.',
+  'fields.examples.product_generated_name_help':
+    'El nombre del producto que ven los clientes.',
+  'fields.examples.product_sku': 'SKU',
+  'fields.examples.product_handwritten_sku_help':
+    'Unidad de mantenimiento de existencias. Se rellena con el valor predeterminado del código.',
+  'fields.examples.product_generated_sku_help':
+    'Usa un fragmento personalizado.',
+  'fields.examples.product_wholesale_price': 'Precio mayorista',
+  'fields.examples.product_wholesale_price_help':
+    'Precio por unidad para canales mayoristas. Se oculta en el modo básico.',
+  'fields.examples.product_reorder_point': 'Punto de reposición',
+  'fields.examples.product_reorder_point_help':
+    'Nivel de inventario que genera una sugerencia de reposición.',
+  'fields.examples.product_price': 'Precio',
+  'fields.examples.product_active': 'Activo',
+  'fields.examples.product_metadata': 'Metadatos',
+  'fields.examples.product_metadata_help':
+    'Metadatos estructurados de publicación.',
+  'fields.examples.product_pricing_group': 'Precios',
+  'fields.examples.product_publishing_group': 'Publicación',
   'fields.schema.FieldPolicy.defaultValue.description':
     'El valor inicial de este campo en un registro nuevo.',
   'fields.schema.FieldPolicy.visibility.description':

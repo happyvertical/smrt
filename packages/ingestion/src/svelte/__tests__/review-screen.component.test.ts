@@ -9,11 +9,14 @@ import {
 } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../i18n/catalog.js';
 import type { ProposalCatalogEntry } from '../../proposal-dto.js';
 import type { ItemReviewView, ReviewAction } from '../../review-dto.js';
 import { argumentFields } from '../argument-fields.js';
 import { IntakeInbox, IntakeReview } from '../index.js';
 import { displayEntries } from '../view-utils.js';
+import InboxLocaleHarness from './locale-harness.svelte';
+import WorkspaceLocaleHarness from './r27-workspace-harness.svelte';
 import { entry, host, view } from './review-fixtures.js';
 import ReviewLocaleHarness from './review-locale-harness.svelte';
 
@@ -536,4 +539,290 @@ it('projects explicit reviewer handler and candidate hints live without rewritin
   expect(rawCandidate.label).toBe(rawLabel);
   expect(rawCandidate.key).toBe('vendor-key');
   expect(rawCandidate.id).toBe('vendor-uuid');
+});
+
+function r27Snapshot(locale: 'en' | 'es') {
+  return {
+    locale,
+    messages: {
+      ...Object.fromEntries(
+        messageCatalog.messages
+          .filter((message) => message.locale === locale)
+          .map(({ key, template }) => [key, template]),
+      ),
+      'fixture.vendor':
+        locale === 'es' ? 'Proveedor autorizado' : 'Authorized vendor',
+      'fixture.untrusted': 'UNTRUSTED GENERATED CAPTION',
+    },
+  };
+}
+
+describe('round 27 localization regressions', () => {
+  it.each([
+    'matching',
+    'mismatched',
+    'absent',
+    'missing-message',
+  ])('projects needs_review field captions with %s reviewer presentation', async (binding) => {
+    const current = reviewView();
+    current.reviews.actions = [];
+    const suggestion = current.generation!.suggestions[0];
+    suggestion.disposition = 'needs_review';
+    suggestion.args = { ...suggestion.args, memo: 'Literal draft' };
+    const handler = current.generation!.offered[0].handler;
+    handler.candidateLabelKey = 'fixture.untrusted';
+    current.catalog =
+      binding === 'absent'
+        ? []
+        : [
+            catalogEntry({
+              version: binding === 'mismatched' ? '2' : '1',
+              candidateLabelKey:
+                binding === 'missing-message'
+                  ? 'fixture.missing'
+                  : 'fixture.vendor',
+            }),
+          ];
+    const store = createI18nContext(r27Snapshot('en'));
+    const candidate = current.generation!.offered[0].candidates[0];
+    const second = {
+      ...candidate,
+      key: 'other-key',
+      id: 'other-uuid',
+      label: 'Other vendor',
+    };
+    const callbacks = host(() => current, {
+      candidates: vi.fn(async () => ({ items: [second], truncated: false })),
+    });
+    render(ReviewLocaleHarness, { store, host: callbacks });
+    const field = await screen.findByRole('combobox', { name: 'vendorId *' });
+    expect(field).toHaveProperty(
+      'value',
+      binding === 'matching' ? 'Authorized vendor' : 'Acme Supply',
+    );
+    store.snapshot = r27Snapshot('es');
+    await tick();
+    expect(field).toHaveProperty(
+      'value',
+      binding === 'matching' ? 'Proveedor autorizado' : 'Acme Supply',
+    );
+    await fireEvent.input(field, { target: { value: 'Other' } });
+    await fireEvent.click(
+      await screen.findByRole('option', {
+        name: binding === 'matching' ? 'Proveedor autorizado' : 'Other vendor',
+      }),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Preparar revisión' }),
+    );
+    expect(callbacks.preview).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attemptId: 'generation-attempt',
+        index: 0,
+        args: { vendorId: 'other-uuid', total: 1250, memo: 'Literal draft' },
+      }),
+    );
+    expect(candidate).toMatchObject({
+      id: 'vendor-uuid',
+      label: 'Acme Supply',
+    });
+    expect(handler.candidateLabelKey).toBe('fixture.untrusted');
+  });
+
+  it('projects a trusted caption through the standalone needs_review picker and keeps its selected ID', async () => {
+    const current = reviewView({ schema: false });
+    current.reviews.actions = [];
+    const suggestion = current.generation!.suggestions[0];
+    suggestion.disposition = 'needs_review';
+    const handler = current.generation!.offered[0].handler;
+    handler.references = { vendorId: { kind: 'candidate', model: 'Vendor' } };
+    current.catalog![0].candidateLabelKey = 'fixture.vendor';
+    const candidate = {
+      ...current.generation!.offered[0].candidates[0],
+      id: 'selected-uuid',
+    };
+    const callbacks = host(() => current, {
+      candidates: vi.fn(async () => ({ items: [candidate], truncated: false })),
+    });
+    const store = createI18nContext(r27Snapshot('en'));
+    render(ReviewLocaleHarness, { store, host: callbacks });
+    await fireEvent.change(
+      await screen.findByRole('combobox', { name: 'Argument field' }),
+      { target: { value: 'vendorId' } },
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Search destinations' }),
+    );
+    await screen.findByText('Authorized vendor');
+    store.snapshot = r27Snapshot('es');
+    await tick();
+    expect(screen.getByText('Proveedor autorizado')).toBeTruthy();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Elegir destino' }),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Preparar revisión' }),
+    );
+    expect(callbacks.preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        args: { vendorId: 'selected-uuid', total: 1250 },
+      }),
+    );
+  });
+
+  it('localizes the owned list and review fallback while preserving identical-looking authored text', async () => {
+    const initial = Object.assign(entry('abcdefgh-item'), {
+      label: 'Intake abcdefgh',
+      labelFallback: { kind: 'intake' as const, shortId: 'abcdefgh' },
+    });
+    const authored = {
+      ...entry('abcdefgh-authored'),
+      label: 'Intake abcdefgh',
+    };
+    const store = createI18nContext(r27Snapshot('es'));
+    const callbacks = host(() => ({ ...view('item'), entry: initial }), {
+      list: vi.fn(async () => ({ items: [initial, authored] })),
+    });
+    render(InboxLocaleHarness, { store, host: callbacks });
+    expect(
+      await screen.findByRole('heading', { name: 'Entrada abcdefgh' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Intake abcdefgh' }),
+    ).toBeTruthy();
+    expect(initial.label).toBe('Intake abcdefgh');
+    cleanup();
+    render(ReviewLocaleHarness, { store, host: callbacks });
+    expect(
+      await screen.findByRole('heading', { name: 'Entrada abcdefgh' }),
+    ).toBeTruthy();
+  });
+
+  it('localizes owned warnings while keeping unknown provider warning text literal', async () => {
+    const current = reviewView();
+    current.generation!.warnings = [
+      'candidate_set_truncated',
+      'source_incomplete',
+      'provider: future-category',
+    ];
+    const store = createI18nContext(r27Snapshot('es'));
+    render(ReviewLocaleHarness, { store, host: host(() => current) });
+    expect(
+      await screen.findByText('Se limitó la lista de destinos posibles.'),
+    ).toBeTruthy();
+    expect(screen.getByText('La fuente está incompleta.')).toBeTruthy();
+    expect(screen.getByText('provider: future-category')).toBeTruthy();
+    expect(current.generation!.warnings[0]).toBe('candidate_set_truncated');
+  });
+
+  it('keeps one settled announcement reactive, with current language and canonical follow counts', async () => {
+    const pending = view('item', 'processing');
+    const settled = view('item', 'unresolved');
+    settled.generation!.outcome = 'provider_error';
+    const second = view('another', 'unresolved');
+    second.instruction = {
+      current: null,
+      applied: null,
+      stale: false,
+      failure: 'timeout',
+    };
+    const loadingSecond = view('another', 'processing');
+    const calls = new Map<string, number>();
+    const callbacks = host(() => pending, {
+      list: vi.fn(async () => ({
+        items: [pending.entry, loadingSecond.entry],
+      })),
+      load: vi.fn(async (id) => {
+        const count = (calls.get(id) ?? 0) + 1;
+        calls.set(id, count);
+        if (id === 'another') return count === 1 ? loadingSecond : second;
+        return count < 3 ? pending : settled;
+      }),
+    });
+    const store = createI18nContext(r27Snapshot('en'));
+    render(WorkspaceLocaleHarness, { store, host: callbacks });
+    const region = await screen.findByTestId('background-update');
+    await waitFor(() =>
+      expect(region.textContent).toBe(
+        'Row item: Failed: Interpretation failed',
+      ),
+    );
+    expect(region.getAttribute('role')).toBe('status');
+    expect(screen.getByText('Failed: The operation timed out')).toBeTruthy();
+    const reads = vi.mocked(callbacks.load).mock.calls.length;
+    store.snapshot = r27Snapshot('es');
+    await tick();
+    expect(region.textContent).toBe(
+      'Row item: Fallido: La interpretación falló',
+    );
+    expect(
+      screen.getByText('Fallido: Se agotó el tiempo de espera'),
+    ).toBeTruthy();
+    expect(callbacks.load).toHaveBeenCalledTimes(reads);
+    expect(callbacks.preview).not.toHaveBeenCalled();
+    expect(callbacks.decide).not.toHaveBeenCalled();
+  });
+
+  it('retranslates a completed follow announcement and its stock label without replaying the read', async () => {
+    const itemId = 'abcdefgh-item';
+    const pending = view(itemId, 'processing');
+    const settled = reviewView();
+    settled.entry = entry(itemId);
+    pending.entry.label = 'Intake abcdefgh';
+    pending.entry.labelFallback = { kind: 'intake', shortId: 'abcdefgh' };
+    settled.entry.label = 'Literal detail caption';
+    settled.reviews.actions = [];
+    let reads = 0;
+    const callbacks = host(() => pending, {
+      load: vi.fn(async () => (++reads === 1 ? pending : settled)),
+    });
+    const store = createI18nContext(r27Snapshot('en'));
+    render(WorkspaceLocaleHarness, { store, host: callbacks });
+    const region = await screen.findByTestId('background-update');
+    await waitFor(() =>
+      expect(region.textContent).toBe('Intake abcdefgh: Ready to review'),
+    );
+    store.snapshot = r27Snapshot('es');
+    await tick();
+    expect(region.textContent).toBe('Entrada abcdefgh: Listo para revisar');
+    expect(
+      screen.getByRole('heading', { name: 'Entrada abcdefgh' }),
+    ).toBeTruthy();
+    expect(callbacks.load).toHaveBeenCalledTimes(2);
+    expect(callbacks.list).toHaveBeenCalledOnce();
+    expect(callbacks.preview).not.toHaveBeenCalled();
+    expect(callbacks.decide).not.toHaveBeenCalled();
+  });
+
+  it('names framework effect headings separately from colliding handler keys', async () => {
+    const current = reviewView();
+    const saved = current.reviews.actions[0];
+    saved.review.display = {
+      step: {
+        preview: { plan: 'Literal plan', dependencies: 'Literal dependencies' },
+        dependencies: [{ field: 'host' }],
+      },
+      plan: { Steps: 2 },
+    };
+    const store = createI18nContext(r27Snapshot('es'));
+    render(ReviewLocaleHarness, { store, host: host(() => current) });
+    const list = await screen.findByTestId('effects');
+    expect(
+      [...list.querySelectorAll('dt')].map((el) => el.textContent),
+    ).toEqual(['plan', 'dependencies', 'Dependencias', 'Plan']);
+    expect(
+      [...list.querySelectorAll('dd')].map((el) => el.textContent),
+    ).toEqual([
+      'Literal plan',
+      'Literal dependencies',
+      '[{"field":"host"}]',
+      '{"Steps":2}',
+    ]);
+    expect(displayEntries(saved.review.display).map(([name]) => name)).toEqual([
+      'plan',
+      'dependencies',
+      'metadata.dependencies',
+      'metadata.plan',
+    ]);
+  });
 });

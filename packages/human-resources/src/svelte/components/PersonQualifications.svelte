@@ -62,6 +62,9 @@ function calendarDate(value: string): string {
   <ul class="smrt-person-qualifications__root" data-smrt-component="PersonQualifications">
     {#each qualifications as qualification (qualification.id)}
       {@const state = qualificationExpiryState(qualification, expiringSoonDays)}
+      <!-- Expiring soon is derived from valid, never read as a stored status. -->
+      {@const stateLabelKey = state === 'expiring-soon' && qualification.status !== 'valid' ? undefined : qualificationStateLabelKey(state)}
+      {@const kindLabelKey = qualificationKindLabelKey(qualification.kind)}
       <li class="smrt-person-qualifications__row" data-state={state} data-smrt-part="row">
         <div class="smrt-person-qualifications__main" data-smrt-part="body">
           {#if onselect}
@@ -77,7 +80,7 @@ function calendarDate(value: string): string {
             <span class="smrt-person-qualifications__name" data-smrt-part="title">{qualification.name}</span>
           {/if}
           <span class="smrt-person-qualifications__detail" data-smrt-part="description">
-            <span>{t(qualificationKindLabelKey(qualification.kind))}</span>
+            <span>{kindLabelKey ? t(kindLabelKey) : (qualification.kind ?? '')}</span>
             {#if qualification.issuingBody}
               <span>{qualification.issuingBody}</span>
             {/if}
@@ -94,14 +97,15 @@ function calendarDate(value: string): string {
             <span>{t(M['human_resources.person_qualifications.no_expiry'])}</span>
           {:else}
             <span>{t(M['human_resources.person_qualifications.expires_on'], { date: calendarDate(qualification.expiresOn) })}</span>
-            {#if qualification.daysUntilExpiry !== null && (state === 'valid' || state === 'expiring-soon' || state === 'expired')}
+            {#if stateLabelKey && qualification.daysUntilExpiry !== null && (state === 'valid' || state === 'expiring-soon' || state === 'expired')}
               <span class="smrt-person-qualifications__distance" data-smrt-part="meta">{distance(qualification.daysUntilExpiry)}</span>
             {/if}
           {/if}
         </div>
         <StatusBadge
-          status={qualificationStateBadgeKey(state)}
-          label={t(qualificationStateLabelKey(state))}
+          status={stateLabelKey ? qualificationStateBadgeKey(state) : 'inactive'}
+          label={stateLabelKey ? t(stateLabelKey) : (qualification.status ?? '')}
+          case={stateLabelKey ? 'capitalize' : 'as-is'}
           size="sm"
         />
       </li>

@@ -4,6 +4,7 @@ import type {
   ProposalCatalogEntry,
 } from '../proposal-dto.js';
 import type { InboxEntry, InboxState, ItemReviewView } from '../review-dto.js';
+import { M } from './i18n.js';
 
 /**
  * Initial arguments for a reviewer-chosen handler: a same-handler suggestion's
@@ -219,6 +220,16 @@ export type TriageStatus =
   | { kind: 'resolved' }
   | { kind: 'state'; state: InboxState };
 
+/** Render the stock label only when the host identified its origin explicitly. */
+export function intakeLabel(
+  entry: Pick<InboxEntry, 'label' | 'labelFallback'>,
+  t: (key: string, values: { id: string }) => string,
+): string {
+  return entry.labelFallback?.kind === 'intake'
+    ? t(M['ingestion.intakeFallback'], { id: entry.labelFallback.shortId })
+    : entry.label;
+}
+
 /** Status from a listed row alone: it carries no generation, so no reasons. */
 export function entryStatus(entry: InboxEntry): TriageStatus {
   if (entry.item.disposition || entry.state === 'resolved')
@@ -347,6 +358,17 @@ export function observedPages(view: ItemReviewView): Record<string, number> {
  * as JSON under its key (`metadata.<key>` when a preview field has that name).
  */
 export function displayEntries(display: unknown): Array<[string, string]> {
+  return displayRows(display).map(({ name, value }) => [name, value]);
+}
+
+interface DisplayRow {
+  name: string;
+  value: string;
+  frameworkHeading?: 'dependencies' | 'plan';
+}
+
+/** Keep framework headings distinct from literal handler field labels. */
+export function displayRows(display: unknown): DisplayRow[] {
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object' && !Array.isArray(value);
   const shown = (value: unknown) =>
@@ -358,24 +380,30 @@ export function displayEntries(display: unknown): Array<[string, string]> {
     (isRecord(value) && !Object.keys(value).length);
   if (!isRecord(display)) return [];
   const source = isRecord(display.step) ? display.step : display;
-  if (!isRecord(source.preview))
-    return Object.entries(source).map(([key, value]) => [key, shown(value)]);
-  const rows: Array<[string, string]> = Object.entries(source.preview).map(
-    ([key, value]) => [key, shown(value)],
-  );
-  for (const [key, value] of [
-    ...Object.entries(source).filter(([key]) => key !== 'preview'),
-    ...(source === display
-      ? []
-      : Object.entries(display).filter(([key]) => key !== 'step')),
-  ])
-    if (!empty(value)) {
-      // A preview field of the same name wins; metadata is then qualified,
-      // so every row name stays unique (it keys the rendered list).
+  const fields = isRecord(source.preview) ? source.preview : source;
+  const rows: DisplayRow[] = Object.entries(fields).map(([name, value]) => ({
+    name,
+    value: shown(value),
+  }));
+  if (fields === source) return rows;
+  for (const owner of source === display ? [source] : [source, display]) {
+    for (const [key, value] of Object.entries(owner)) {
+      if (key === (owner === source ? 'preview' : 'step') || empty(value))
+        continue;
+      // A handler field of the same name keeps its label and unique row key.
       let name = key;
-      while (rows.some(([shownName]) => shownName === name))
-        name = `metadata.${name}`;
-      rows.push([name, shown(value)]);
+      while (rows.some((row) => row.name === name)) name = `metadata.${name}`;
+      const frameworkHeading =
+        (owner === source && key === 'dependencies') ||
+        (owner !== source && key === 'plan')
+          ? key
+          : undefined;
+      rows.push({
+        name,
+        value: shown(value),
+        ...(frameworkHeading ? { frameworkHeading } : {}),
+      });
     }
+  }
   return rows;
 }

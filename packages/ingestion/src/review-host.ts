@@ -140,11 +140,21 @@ export function createIntakeReviewHost(
   service: IngestionService,
   options: IntakeReviewHostOptions,
 ): IntakeReviewHost {
-  const label =
-    options.label ??
-    ((item: IntakeItemDTO, evidence: IntakeEvidenceDTO[]) =>
-      // The primary part's own name only, never another part's (#4214).
-      primaryEvidence(evidence)?.filename ?? `Intake ${item.id.slice(0, 8)}`);
+  const hostLabel = options.label;
+  function labelFields(
+    item: IntakeItemDTO,
+    evidence: IntakeEvidenceDTO[],
+  ): Pick<InboxEntry, 'label' | 'labelFallback'> {
+    if (hostLabel) return { label: hostLabel(item, evidence) };
+    // Use only the primary part's own name (#4214).
+    const filename = primaryEvidence(evidence)?.filename;
+    if (filename != null) return { label: filename };
+    const shortId = item.id.slice(0, 8);
+    return {
+      label: `Intake ${shortId}`,
+      labelFallback: { kind: 'intake', shortId },
+    };
+  }
   /** The item's durable parts with the primary part first, for `label`. */
   const labelled = (
     parts: readonly IntakeEvidenceDTO[],
@@ -176,12 +186,12 @@ export function createIntakeReviewHost(
       if (options.rowEvidence) throw error;
       return entries.map((entry) => ({
         ...entry,
-        label: label(entry.item, []),
+        ...labelFields(entry.item, []),
       }));
     }
     const named = entries.map((entry) => ({
       ...entry,
-      label: label(entry.item, labelled(parts.get(entry.item.id) ?? [])),
+      ...labelFields(entry.item, labelled(parts.get(entry.item.id) ?? [])),
     }));
     if (!options.rowEvidence) return named;
     const rows: RowEvidenceRequest[] = [];
@@ -389,7 +399,7 @@ export function createIntakeReviewHost(
       return {
         entry: {
           item,
-          label: label(item, labelled(evidence.map((view) => view.evidence))),
+          ...labelFields(item, labelled(evidence.map((view) => view.evidence))),
           state: summary.state,
           assignment,
         },

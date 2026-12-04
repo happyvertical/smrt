@@ -2840,6 +2840,20 @@
       }
     },
     {
+      "package": "fields",
+      "key": "fields.examples.product_sku",
+      "en": "SKU",
+      "es": "SKU",
+      "classification": "locale-neutral",
+      "rationale": "SKU is the fixed stock-keeping-unit abbreviation used by the two localized product field preview examples.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round26-fields/FINAL.md",
+        "receiptSha256": "5e615df3faa6dcc7c64e881a38f37a3c25f7a270b3a5e34500ecdfd30c3d8172",
+        "sourcePath": "packages/fields/src/svelte/i18n.examples.ts",
+        "sourceSha256": "c848e06f5355acef8f7a51232356b577e1e687a3f1c1d5828ef1753fa0a3b603"
+      }
+    },
+    {
       "package": "images",
       "key": "images.image_editor.format_jpeg",
       "en": "JPEG",
@@ -3059,6 +3073,20 @@
           ],
           "current_template_status": "matches_observed_definitions"
         }
+      }
+    },
+    {
+      "package": "ingestion",
+      "key": "ingestion.effect.plan",
+      "en": "Plan",
+      "es": "Plan",
+      "classification": "valid-same-word",
+      "rationale": "Plan is the conventional heading in both languages for framework plan metadata in the owning effect preview. Handler-supplied fields retain their own names.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/review-cycles/5876-7338674260/accepted-fix-recovery/round27-ingestion/receipt.md",
+        "receiptSha256": "7bb77d9a83df89dd28c3534bc30dc14588e75bbb8d82041db2cd2922f01df53c",
+        "sourcePath": "packages/ingestion/src/svelte/i18n.ts",
+        "sourceSha256": "ca704dd4becaa04b9cb9e122181f3f705011ce5b637ae17a6674d5f1297c59e3"
       }
     },
     {
