@@ -165,16 +165,99 @@ it.each([
     showHeader: false,
     onsubmit,
   });
+  const quantity =
+    view.target.querySelector<HTMLInputElement>('input[name="qty"]');
+  expect(quantity).toMatchObject({ type: 'text', readOnly: true });
   expect(view.target.textContent).toContain('How many are on hand.');
+  expect(quantity?.value).toBe('7.5');
+
   view.switchLocale('es');
   expect(view.target.textContent).toContain(
     'Cantidad de unidades en este estado.',
   );
-  expect(
-    view.target.querySelector<HTMLInputElement>('input[name="qty"]')?.value,
-  ).toBe('7.5');
-  expect(record).toEqual({ id: 'allocated-row', state: 'allocated', qty: 7.5 });
+  expect(quantity?.value).toBe('7,5');
+
   view.switchLocale('en');
   expect(view.target.textContent).toContain('How many are on hand.');
+  expect(quantity?.value).toBe('7.5');
+  expect(record).toEqual({ id: 'allocated-row', state: 'allocated', qty: 7.5 });
   expect(onsubmit).not.toHaveBeenCalled();
+});
+
+it('localizes typed readonly values and submits only the canonical editable number', async () => {
+  const objectRef = '@fixture/inventory:QuantityPresentation';
+  const record = Object.freeze({
+    id: 'fixture-quantity',
+    literal: '007.50',
+    decimalText: '7.5',
+    rate: 0.0825,
+    editableQuantity: 7.5,
+  });
+  const onsubmit = vi.fn();
+  const view = render(EditForm, {
+    definition: {
+      objectRef,
+      className: 'QuantityPresentation',
+      fields: {
+        literal: { type: 'text' },
+        decimalText: { type: 'decimal' },
+        rate: { type: 'decimal', format: 'percent' },
+        editableQuantity: { type: 'decimal' },
+      },
+    },
+    policy: {
+      objectRef,
+      fields: {
+        literal: { visibility: 'basic', readOnly: true },
+        decimalText: { visibility: 'basic', readOnly: true },
+        rate: { visibility: 'basic', readOnly: true },
+        editableQuantity: { visibility: 'basic' },
+      },
+    },
+    record,
+    showHeader: false,
+    onsubmit,
+  });
+  const input = (name: string) =>
+    view.target.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+
+  const editable = input('editableQuantity');
+  expect(editable).toMatchObject({ type: 'number', readOnly: false });
+  for (const locale of ['en', 'es'] as const) {
+    view.switchLocale(locale);
+    expect(input('literal')?.value).toBe('007.50');
+    expect(input('decimalText')?.value).toBe('7.5');
+    expect(input('rate')?.value).toBe(
+      new Intl.NumberFormat(locale, {
+        style: 'percent',
+        maximumFractionDigits: 4,
+      }).format(0.0825),
+    );
+    expect(editable?.value).toBe('7.5');
+  }
+
+  const submit = view.target.querySelector<HTMLButtonElement>(
+    'button[type="submit"]',
+  );
+  const form = editable?.form;
+  if (!editable || !submit || !form) {
+    throw new Error('Missing editable form controls');
+  }
+  editable.value = '8.25';
+  editable.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+  const submission = new SubmitEvent('submit', {
+    bubbles: true,
+    cancelable: true,
+    submitter: submit,
+  });
+  form.dispatchEvent(submission);
+  expect(submission.defaultPrevented).toBe(true);
+  await vi.waitFor(() =>
+    expect(onsubmit).toHaveBeenCalledExactlyOnceWith(
+      { editableQuantity: 8.25 },
+      { isNew: false },
+    ),
+  );
+  expect(record.editableQuantity).toBe(7.5);
 });
