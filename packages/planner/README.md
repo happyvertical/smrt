@@ -196,7 +196,11 @@ controller.subscribe((snapshot) => render(snapshot));
 
 `commandTools` is every command as `{ name, description, inputSchema }`: pass it
 straight to an LLM or an MCP server as tool definitions. `controller.snapshot()`
-is a compact read-only plan (a few KB) fit for a model prompt. Commands:
+returns the full versioned, read-only plan as plain JSON. See the
+[host wire contract](docs/inference-host.md#host-mode-wire-contract-version-1)
+for the tested snapshot capacity and the model prompt boundary.
+
+The commands are
 `add_recipes`, `remove_recipes`, `add_features`, `remove_features`,
 `add_cookbook`, `remove_cookbook`, `apply_cookbook`, `import_cookbook`,
 `set_settings`, `set_policy`, `set_theme`, `reset_theme`, `rename_section`,

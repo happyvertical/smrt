@@ -66560,7 +66560,7 @@
       "path": "packages/planner/README.md",
       "owner": "planner",
       "classification": "docs",
-      "rationale": "Documents localization API, provenance preservation and validation; prose documentation is outside runtime catalogs. This exact source is byte-equivalent to reviewed terminal endpoint 23c0a135521eb3a8c84ab8aa155deaefa952d04b; its immutable source coverage and accepted-fix chain replace the earlier semantic receipt.",
+      "rationale": "Documents Planner localization, provenance and validation. The version-1 host wire contract preserves the raw snapshot and caption keys. The owning guide documents updated stock snapshot test limits and distinguishes the model prompt projection. This documentation adds no runtime catalog entries.",
       "evidence": [
         {
           "method": "Owning semantic source review",
@@ -66583,12 +66583,22 @@
             "scripts/generate-application-catalogs.mjs --check"
           ],
           "previousSourceSha256": "99133aa43161500c7f2f795dcad94d974d330fa0a882e2ca347699a7413cb3dd"
+        },
+        {
+          "method": "Source-bound documentation delta",
+          "sourceSha256": "4da103df588d33c38188c9d4697cdebd3fcd0faeec3a98c424f02075aa86d903",
+          "previousSourceSha256": "981c36f474fb10c9124bb71cbad3fd90a19b160c089e2a46ffc746d86f795709",
+          "details": {
+            "sourceFreeze": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round83-planner/snapshot-size-triage/authorized-source-sha256.txt",
+            "sourceFreezeSha256": "3ae13e34390d6ea8834a27965db65c3fc3f931c1cc8487123bd8d4e4507ef50d",
+            "verified": "The approved README delta links to the version-1 hosting guide. Runtime, catalog and wire sources are byte-identical across the three authored paths."
+          }
         }
       ],
       "sourceTags": [
         "new-localization-evidence"
       ],
-      "currentSourceSha256": "981c36f474fb10c9124bb71cbad3fd90a19b160c089e2a46ffc746d86f795709"
+      "currentSourceSha256": "4da103df588d33c38188c9d4697cdebd3fcd0faeec3a98c424f02075aa86d903"
     },
     {
       "path": "packages/planner/package.json",
