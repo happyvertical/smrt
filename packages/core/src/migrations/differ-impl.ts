@@ -1105,14 +1105,15 @@ export class SchemaComparerImpl {
   }
 
   /**
-   * Whether this run reads live table schemas. The JSON adapter describes
-   * its tables since @happyvertical/sql 0.123 (sdk#1575), but its tables still
-   * take their shape from their data, so it is never inspected here: the
-   * differ plans nothing for an existing JSON table, as before (#5960).
+   * Whether this run reads live table schemas: only when it compares
+   * existing tables. The JSON adapter describes its tables since
+   * @happyvertical/sql 0.123 (sdk#1575), but they still take their shape from
+   * their data, so the differ plans nothing for an existing JSON table, as
+   * before (#5960).
    */
   private inspectsLiveSchemas(): boolean {
     return (
-      !isJsonAdapterHandle(this.db) &&
+      this.comparesExistingTables() &&
       canInspectTableSchema(this.db, this.engine)
     );
   }

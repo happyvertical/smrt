@@ -734,9 +734,10 @@ export class SmrtClass {
             client: unknown;
             url?: string;
           };
-          // `client` is a runtime-only property the postgres adapter reads
-          // but the public `getDatabase` option union does not model, so the
-          // literal is routed through the function's own parameter type.
+          // `client` is a runtime-only property only the PGlite adapter uses
+          // (others refuse it) and the public `getDatabase` option union does
+          // not model, so the literal is routed through the function's own
+          // parameter type.
           this._db = await getDatabase({
             type: dbConfig.type || 'postgres',
             client: dbConfig.client,

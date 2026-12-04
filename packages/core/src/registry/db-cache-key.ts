@@ -61,8 +61,8 @@ let nextOpaqueFunctionId = 1;
 
 /**
  * Reference-identity registry for opaque non-plain objects (PR #2922
- * review). A pre-created adapter `client` (e.g. a pg `Pool` passed through
- * a config object, `class.ts` Format 3) typically exposes its API on the
+ * review). A pre-created adapter `client` (e.g. a PGlite instance passed
+ * through a config object, `class.ts` Format 3) typically exposes its API on the
  * prototype with few or no own enumerable keys — canonicalizing it as a
  * plain record would reduce two distinct clients to the same `{}` and hand
  * both configs a collection bound to the wrong client. Non-plain objects
