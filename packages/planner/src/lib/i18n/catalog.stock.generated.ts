@@ -1352,14 +1352,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/personas/dist/i18n/catalog.js',
     publicSha256:
-      'b7c08712abe60b05a57c973ca99f18c4a614c790b31ef2085f9e472b7872c9c5',
+      '8133427b6469bc4ced034d735bae80b3d43905688e42f07e0c387ca8c19ed830',
     payloadSha256:
-      '24bda6aab52e174708e559c1dbb31ed2324ddcd94fd457731215fdb4084da48b',
+      '20caf2a8d01978ab323852238bea99e36159dd6e869a64fc3107d082a8d23191',
     sourceFiles: {
       'packages/personas/src/i18n/catalog.es.ts':
-        '1854c6e3be02950eec509451056f4df06614c7a0c47f513bb3b0ab8e296b4c08',
+        '564c8ff2c07eb6178c08f71b41b263e4852b41efab1178818783432a4018dbb2',
       'packages/personas/src/i18n/catalog.generated.ts':
-        'c3adc144c0caa9ebbad6fbc1ae2f6bd0c5d317a8521c468e504486adeaa14951',
+        '4c27c28e190d0f613ecc9f6b1b128077db4f223c23266f4fe346040be7569872',
       'packages/personas/src/i18n/catalog.ts':
         '4675f763e63c9e1d51845c16b65ed619d7a1d41919977e82a82518c44faac5a7',
       'packages/personas/src/i18n/enum-catalog.es.ts':
@@ -1379,7 +1379,7 @@ export const stockCatalogProvenance = [
       'packages/personas/src/i18n/model-plural-messages.ts':
         'ffc211915d645bc08cffdf91d8136b5744db3c822272937e7f4a8ce1a6d2c88e',
       'packages/personas/src/svelte/i18n.ts':
-        '85dde52a8e880eea09421e0339ebd5cbaa3c0b9232812c6b35335ff03e4b0a81',
+        'e34e8962e411d7fef4267df46ba06c8a8948227dfda2c4f3a3db7bd617d4adcb',
     },
   },
   {

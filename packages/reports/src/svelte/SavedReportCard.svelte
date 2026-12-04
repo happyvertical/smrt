@@ -128,6 +128,7 @@ const extra = $derived.by(() => {
     ? measureColumns(result)
         .slice(1, 3)
         .map((column) => ({
+          id: column.id,
           label: presentReportCaption(column, t, i18n.hasMessage),
           value: reportCell(row[column.id], column, locale, currency),
         }))
@@ -200,10 +201,10 @@ const saved = $derived(
         </div>
       {:else if extra.length}
         <dl class="smrt-saved-report-card__extra" data-smrt-part="list">
-          {#each extra as item (item.label)}<div><dt>{item.label}</dt><dd>{item.value}</dd></div>{/each}
+          {#each extra as item (item.id)}<div><dt>{item.label}</dt><dd>{item.value}</dd></div>{/each}
         </dl>
       {:else if groups > 1}
-        <p class="smrt-saved-report-card__muted" data-smrt-part="empty">{t(M['reports.groups_count'], { count: groups })}</p>
+        <p class="smrt-saved-report-card__muted" data-smrt-part="empty">{t(M['reports.groups_count'], { count: new Intl.NumberFormat(locale).format(groups) })}</p>
       {/if}
     {/if}
   </div>

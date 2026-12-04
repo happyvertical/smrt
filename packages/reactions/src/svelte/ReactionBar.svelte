@@ -41,7 +41,7 @@ async function change(kind: ReactionKind, active: boolean) {
 </script>
 <div role="group" aria-label={t(L['reactions.reactionbar.reactions'])} aria-busy={busy} data-smrt-component="ReactionBar">
   {#each reactions as reaction (reaction.kind)}
-    <button type="button" disabled={disabled || busy} aria-pressed={reaction.selected} onclick={() => change(reaction.kind, !reaction.selected)}>{t(reactionLabels[reaction.kind] ?? L['reactions.kind.other'])} <span>{new Intl.NumberFormat(i18n.locale).format(reaction.count)}</span></button>
+    <button type="button" disabled={disabled || busy} aria-pressed={reaction.selected} onclick={() => change(reaction.kind, !reaction.selected)}>{t(Object.hasOwn(reactionLabels, reaction.kind) ? reactionLabels[reaction.kind] : L['reactions.kind.other'])} <span>{new Intl.NumberFormat(i18n.locale).format(reaction.count)}</span></button>
   {/each}
 </div>
 {#if error}<p role="alert" data-smrt-component="ReactionBar">{t(error)}</p>{/if}

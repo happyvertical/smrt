@@ -13,6 +13,7 @@ import {
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { error, fail } from '@sveltejs/kit';
 import type { createCookbookHost } from './server.js';
+import type { SettingErrorPresentation } from './sveltekit-client.js';
 
 export interface SettingsSession {
   tenantId: string;
@@ -74,9 +75,13 @@ export function createInferenceSettingsPage(
   /** An outcome from the controller as the page's action result. */
   function result<T extends Record<string, unknown>>(
     outcome: InferenceSettingsOutcome<T>,
+    errorPresentation?: SettingErrorPresentation,
   ) {
     if (outcome.ok) return outcome;
-    return fail(outcome.status, { error: outcome.error });
+    return fail(outcome.status, {
+      error: outcome.error,
+      ...(errorPresentation ? { errorPresentation } : {}),
+    });
   }
 
   const load = (async ({ locals, url, depends }) => {
@@ -139,9 +144,22 @@ export function createInferenceSettingsPage(
     saveDefaults: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
       const change = await readPayload<Payload<'saveDefaults'>>(request);
-      return result(
-        await inferenceSettingsController().saveDefaults(session, change),
+      let presentation: SettingErrorPresentation | undefined;
+      const translate = session.translate;
+      // The controller calls this only for producer-owned prose. Capture its
+      // selected key at the UI boundary; custom exceptions never acquire hints.
+      const outcome = await inferenceSettingsController().saveDefaults(
+        {
+          ...session,
+          translate: (key, variables = {}) => {
+            const text = translate?.(key, variables) ?? key;
+            presentation = { key, variables };
+            return text;
+          },
+        },
+        change,
       );
+      return result(outcome, presentation);
     },
 
     // Owner only: refused before the body is read; the key is stored through

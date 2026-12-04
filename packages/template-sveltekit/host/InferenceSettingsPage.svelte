@@ -9,7 +9,10 @@ import type { InferenceSettingsPageData } from '@happyvertical/smrt-inference/se
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
 import type { createCookbookHost } from '@happyvertical/smrt-template-sveltekit/host/server';
-import { postSetting } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import {
+  postSetting,
+  type SettingErrorPresentation,
+} from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
@@ -29,6 +32,7 @@ let busy = $state(false);
 let saved = $state(false);
 let refused = $state(false);
 let rawError = $state<string | null>(null);
+let errorPresentation = $state<SettingErrorPresentation | undefined>();
 const message = $derived(
   saved
     ? shellT(ShellM['template_sveltekit.inference_settings_page.saved'])
@@ -41,7 +45,9 @@ const error = $derived(
           'template_sveltekit.inference_settings_page.the_change_was_refused'
         ],
       )
-    : rawError,
+    : errorPresentation && shellI18n.hasMessage(errorPresentation.key)
+      ? shellT(errorPresentation.key, errorPresentation.variables)
+      : rawError,
 );
 let discovered = $state<
   { service: string; baseUrl: string; models: string[] }[]
@@ -52,11 +58,14 @@ async function save(action: string, payload: unknown): Promise<void> {
   busy = true;
   saved = refused = false;
   rawError = null;
+  errorPresentation = undefined;
   const outcome = await postSetting(action, payload);
   busy = false;
   if (outcome.ok) saved = true;
-  else if (outcome.error !== undefined) rawError = outcome.error;
-  else refused = true;
+  else if (outcome.error !== undefined) {
+    rawError = outcome.error;
+    errorPresentation = outcome.errorPresentation;
+  } else refused = true;
 }
 
 // A probe returns a result instead of saving anything.

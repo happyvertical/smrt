@@ -7,6 +7,8 @@ const shellT = shellI18n.t;
   import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
   import { PromptSettingsPanel } from '@happyvertical/smrt-prompts/svelte';
   import type { PageProps } from './$types';
+  import { page } from '$app/state';
+  import { settingsActionUrl } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
 
   let { data, form }: PageProps = $props();
 </script>
@@ -26,7 +28,7 @@ const shellT = shellI18n.t;
     appEditable={data.canEdit}
     appLabel={shellT(ShellM['template_sveltekit.prompts.all_workspaces'])}
     busy={!data.canEdit}
-    formAction="?/savePrompt"
+    formAction={settingsActionUrl('savePrompt', page.url)}
     message={form && 'message' in form ? form.message : null}
     error={form && 'error' in form ? form.error : null}
   />

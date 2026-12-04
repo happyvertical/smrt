@@ -2,6 +2,11 @@
  * Default roots are declared public leaf and aggregate surfaces, including owners
  * whose only defaults come from required dependencies. Explicit roots stay exact.
  */
+/** Optional declarations override overlapping production dependency names. */
+export function requiredProductionDependencies(manifest) {
+  return Object.keys(manifest.dependencies ?? {}).filter((name) => !Object.hasOwn(manifest.optionalDependencies ?? {}, name)).sort();
+}
+
 export function requiredCatalogGraph(manifests, roots = [...manifests.keys()].filter((name) => manifests.get(name).exports?.['./i18n/catalog'] || manifests.get(name).exports?.['./i18n/catalogs'])) {
   const included = new Set(); const visiting = new Set(); const visited = new Map();
   function visit(name) {
@@ -9,7 +14,7 @@ export function requiredCatalogGraph(manifests, roots = [...manifests.keys()].fi
     if (visited.has(name)) return visited.get(name);
     const manifest = manifests.get(name); if (!manifest) return false;
     visiting.add(name);
-    const children = Object.keys(manifest.dependencies ?? {}).filter((child) => manifests.has(child)).sort();
+    const children = requiredProductionDependencies(manifest).filter((child) => manifests.has(child));
     const hasChild = children.map(visit).some(Boolean);
     visiting.delete(name);
     const hasCatalog = Boolean(manifest.exports?.['./i18n/catalog']) || hasChild;
@@ -17,7 +22,7 @@ export function requiredCatalogGraph(manifests, roots = [...manifests.keys()].fi
     return hasCatalog;
   }
   for (const root of roots) visit(root);
-  return new Map([...included].sort().map((name) => [name, Object.keys(manifests.get(name).dependencies ?? {}).filter((child) => included.has(child)).sort()]));
+  return new Map([...included].sort().map((name) => [name, requiredProductionDependencies(manifests.get(name)).filter((child) => included.has(child))]));
 }
 
 /** Dedupe diamonds by stable package identity and reject conflicting defaults. */

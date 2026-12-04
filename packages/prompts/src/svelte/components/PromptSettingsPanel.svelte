@@ -99,6 +99,11 @@ const LEVELS: Record<string, string> = {
   config: M['prompts.interface.level_config'],
   default: M['prompts.interface.level_default'],
 };
+function supplyingLevelKey(level: string | undefined): string {
+  return Object.hasOwn(LEVELS, level ?? 'default')
+    ? LEVELS[level ?? 'default']
+    : LEVELS.default;
+}
 
 const appIsEditable = $derived(showApp && appEditable);
 const canSubmit = $derived(!busy && (onSave != null || formAction != null));
@@ -152,7 +157,7 @@ function submit(event: SubmitEvent, prompt: PromptSettingsView): void {
             <div class="smrt-prompt-settings-panel__title-row" data-smrt-part="header">
               <h3 class="smrt-prompt-settings-panel__title" data-smrt-part="title">{prompt.description || prompt.key}</h3>
               <Badge variant="default" size="sm">
-                {t(LEVELS[prompt.supplyingLevel ?? "default"] ?? LEVELS.default)}
+                {t(supplyingLevelKey(prompt.supplyingLevel))}
               </Badge>
             </div>
             <code class="smrt-prompt-settings-panel__key" data-smrt-part="key">{prompt.key}</code>

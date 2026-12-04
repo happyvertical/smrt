@@ -12,5 +12,6 @@ export const M = defineMessages({
   'personas.interface.status_pending': 'Pending',
   'personas.interface.status_approved': 'Approved',
   'personas.interface.status_rejected': 'Rejected',
+  'personas.interface.status_superseded': 'Superseded',
   'personas.interface.status_other': 'Unknown',
 });

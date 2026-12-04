@@ -254,6 +254,12 @@ Materialized drilldown hosts may additionally supply `selectedMeasure.labelKey`
 and warning `messageKey`/`messageVariables`. The renderer resolves these with the
 active snapshot on every locale change, preserving raw host text as fallback.
 
+Settings submissions retain explicit `lang` query candidates, in their original
+order, for both client saves and native prompt forms. Inference defaults failures
+keep the existing error string and an optional action/client presentation hint
+selected by the controller's request-local translator. The page resolves that
+hint against its active snapshot; custom error strings remain literal.
+
 Cookbook workflow progress adds `step.nameKey` and `noteKey` for its fixed public
 step names and notes. The assistant resolves these hints against its active
 snapshot; canonical names/notes remain fallbacks, while private model, checkpoint

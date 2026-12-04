@@ -189,7 +189,7 @@ export function desktopPageEvidence(html) {
     'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link',
     'meta', 'param', 'source', 'track', 'wbr',
   ]);
-  const blockTags = new Set(['main', 'div', 'p', 'section', 'article', 'header', 'footer', 'nav', 'aside', 'h1', 'h2', 'h3', 'li', 'dt', 'dd', 'tr', 'td', 'br', 'hr']);
+  const blockTags = new Set(['main', 'div', 'p', 'section', 'article', 'header', 'footer', 'nav', 'aside', 'h1', 'h2', 'h3', 'li', 'dt', 'dd', 'tr', 'td', 'br', 'hr', 'details', 'summary']);
   const decode = (value) => value.replace(
     /&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|Tab|NewLine);/gi,
     (entity, name) => {
@@ -213,7 +213,7 @@ export function desktopPageEvidence(html) {
     if (!tag) {
       const value = decode(token);
       text.push(value);
-      if (stack.at(-1)?.desktop && !stack.at(-1)?.guidanceHidden) desktopText.push(value);
+      if (stack.at(-1)?.desktop && !stack.at(-1)?.guidanceHidden && !stack.at(-1)?.closedDetails) desktopText.push(value);
       continue;
     }
     const name = tag[2].toLowerCase();
@@ -247,7 +247,12 @@ export function desktopPageEvidence(html) {
     const desktop = markedDesktop && ['main', 'p'].includes(name);
     // Required guidance must be rendered. Keep the separate fail-closed
     // owner-control and terminal-command checks intact, even in inert markup.
-    const guidanceHidden = Boolean(stack.at(-1)?.guidanceHidden || name === 'template' || attributes.has('hidden'));
+    const parent = stack.at(-1);
+    const firstSummary = name === 'summary' && parent?.name === 'details' && !parent.summarySeen;
+    if (name === 'summary' && parent?.name === 'details') parent.summarySeen = true;
+    // A closed details renders only its first direct summary child. Its body
+    // still participates in the separate fail-closed control/command checks.
+    const guidanceHidden = Boolean(parent?.guidanceHidden || name === 'template' || attributes.has('hidden') || (parent?.closedDetails && !firstSummary));
     if (blockTags.has(name) && !guidanceHidden && stack.at(-1)?.desktop) desktopText.push(' ');
     const parentForm = stack.findLast((entry) => entry.form)?.form;
     let form;
@@ -268,7 +273,7 @@ export function desktopPageEvidence(html) {
       ownerControls ||= overridden;
       parentForm?.controls.push({ name, attributes, overridden });
     }
-    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop, guidanceHidden, form });
+    if (!voidTags.has(name)) stack.push({ name, desktop: desktop || stack.at(-1)?.desktop, guidanceHidden, closedDetails: name === 'details' && !attributes.has('open'), summarySeen: false, form });
   }
   // The stock generic scaffold renders one native language form on setup.
   // This exact shape is benign; arbitrary forms or extra controls are not.

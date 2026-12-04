@@ -205,6 +205,46 @@ test('hidden guidance filtering never excuses forbidden owner controls or termin
   }
 });
 
+for (const [kind, contents] of [
+  ['closed body', '<details><summary>Help</summary>Reopen the desktop app.</details>'],
+  ['closed descendant', '<details><summary>Help</summary><p>Reopen the desktop app.</p></details>'],
+  ['no summary', '<details>Reopen the desktop app.</details>'],
+  ['later summary', '<details><summary>Help</summary><summary>Reopen the desktop app.</summary></details>'],
+  ['non-child summary', '<details><div><summary>Reopen the desktop app.</summary></div></details>'],
+  ['hidden first summary', '<details><summary hidden>Help</summary><summary>Reopen the desktop app.</summary></details>'],
+  ['nested closed disclosure', '<details open><summary>Help</summary><details><summary>More help</summary>Reopen the desktop app.</details></details>'],
+]) {
+  test(`disclosure ${kind} cannot satisfy initially rendered guidance`, () => {
+    const html = `<main data-owner-setup=desktop>${contents}</main>`;
+    assert.equal(desktopPageEvidence(html).desktopGuidance, false);
+    assert.throws(() => assertDesktopPage(html, { setup: true }), /desktop page/);
+  });
+}
+
+test('a closed disclosure ancestor hides marked desktop guidance outside its first summary', () => {
+  assert.throws(() => assertDesktopPage('<details><summary>Help</summary><main data-owner-setup=desktop>Reopen the desktop app.</main></details>', { setup: true }), /desktop page/);
+});
+
+test('only the first direct summary remains visible in a closed disclosure', () => {
+  for (const contents of [
+    '<details><summary>Re<span>open</span> the desktop app.</summary><p>Other help</p></details>',
+    '<details><p>Hidden before summary</p><summary>Reopen the desktop app.</summary></details>',
+    '<details open><summary>Help</summary><p>Reopen the desktop app.</p></details>',
+    '<details open="false"><summary>Help</summary>Reopen the desktop app.</details>',
+    '<DETAILS><SUMMARY>Reopen the desktop app.</SUMMARY></DETAILS>',
+  ]) assert.doesNotThrow(() => assertDesktopPage(`<main data-owner-setup=desktop>${contents}</main>`, { setup: true }));
+  for (const wrapper of ['hidden', 'data-ignored']) {
+    const html = `<main data-owner-setup=desktop><details ${wrapper}><summary hidden>Reopen the desktop app.</summary></details></main>`;
+    assert.throws(() => assertDesktopPage(html, { setup: true }), /desktop page/);
+  }
+});
+
+test('closed disclosure filtering never excuses owner controls or terminal commands', () => {
+  for (const forbidden of ['<input name=password>', 'pnpm app:setup']) {
+    assert.throws(() => assertDesktopPage(desktop933 + `<details><summary>Help</summary>${forbidden}</details>`, { setup: true }), /desktop page/);
+  }
+});
+
 test('the wrapper identifier is the configured one unless a valid override is given', () => {
   const configured = 'placeholder.invalid.smrt-desktop-wrapper';
   assert.equal(wrapperIdentifier(configured, undefined), configured);

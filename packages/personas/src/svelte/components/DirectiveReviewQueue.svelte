@@ -17,7 +17,7 @@ const { t } = i18n;
  */
 import { Textarea } from '@happyvertical/smrt-ui/forms';
 import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
-import type { DirectiveProposalView } from '../types.js';
+import type { DirectiveProposalView, DirectiveReviewStatus } from '../types.js';
 import { statusBadgeVariant } from '../types.js';
 
 export interface Props {
@@ -50,11 +50,11 @@ function approve(proposal: DirectiveProposalView): void {
     edited !== undefined && edited !== proposal.proposedInstructions;
   onApprove?.(proposal.id, changed ? edited : undefined);
 }
-const STATUS: Record<string, string> = {
+const STATUS: Record<DirectiveReviewStatus, string> = {
   pending: M['personas.interface.status_pending'],
   approved: M['personas.interface.status_approved'],
   rejected: M['personas.interface.status_rejected'],
-  other: M['personas.interface.status_other'],
+  superseded: M['personas.interface.status_superseded'],
 };
 </script>
 
@@ -76,7 +76,7 @@ const STATUS: Record<string, string> = {
               </Badge>
             {/if}
             <Badge variant={statusBadgeVariant(proposal.status)} size="sm">
-              {t(STATUS[proposal.status] ?? STATUS.other)}
+              {t(Object.hasOwn(STATUS, proposal.status) ? STATUS[proposal.status] : M['personas.interface.status_other'])}
             </Badge>
           </span>
         </div>

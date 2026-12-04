@@ -63,5 +63,10 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'Rejected',
     },
+    {
+      key: 'personas.interface.status_superseded',
+      locale: 'en',
+      template: 'Superseded',
+    },
   ],
 };

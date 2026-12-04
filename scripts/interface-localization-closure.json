@@ -28863,7 +28863,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "4375a054292cfc1d9bddc13303706ea97b6a662e4412e56a17e4de952dd9cdfd"
+      "currentSourceSha256": "57bc010bc0f1bbdf0090e21e98d8fe0f1bad3806205bd3cf1e1a371c2f441911"
     },
     {
       "path": "packages/comments/src/svelte/RecordComments.svelte",
@@ -64071,7 +64071,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "1854c6e3be02950eec509451056f4df06614c7a0c47f513bb3b0ab8e296b4c08"
+      "currentSourceSha256": "564c8ff2c07eb6178c08f71b41b263e4852b41efab1178818783432a4018dbb2"
     },
     {
       "path": "packages/personas/src/i18n/catalog.generated.ts",
@@ -64119,7 +64119,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "c3adc144c0caa9ebbad6fbc1ae2f6bd0c5d317a8521c468e504486adeaa14951"
+      "currentSourceSha256": "4c27c28e190d0f613ecc9f6b1b128077db4f223c23266f4fe346040be7569872"
     },
     {
       "path": "packages/personas/src/i18n/catalog.ts",
@@ -64471,7 +64471,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "262733dba5c95c55fd24df0b5d744f34394fe0a564880a99a17631b5957effd9"
+      "currentSourceSha256": "fba57b5321b8bcc5f0b23326fc1e3b953c471dacb1f2883cdd95ee2b7a6fe5d3"
     },
     {
       "path": "packages/personas/src/svelte/i18n.ts",
@@ -64519,7 +64519,7 @@
       "sourceTags": [
         "current-interface-path"
       ],
-      "currentSourceSha256": "85dde52a8e880eea09421e0339ebd5cbaa3c0b9232812c6b35335ff03e4b0a81"
+      "currentSourceSha256": "e34e8962e411d7fef4267df46ba06c8a8948227dfda2c4f3a3db7bd617d4adcb"
     },
     {
       "path": "packages/personas/src/svelte/index.ts",
@@ -68584,7 +68584,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "6d23ca94bf4e014fd0f50a179c2a3e5f626f4c23f88bcef5a30bc4f432f18a7d"
+      "currentSourceSha256": "869c60d9457715f63f3d12c599d8d73ae11214732121e41392aa464c5702e54e"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -68694,7 +68694,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "68ae9b685b87a00cadb0a28d1b4f748c3ea9b8d28550f87f9a511511b4a04be5"
+      "currentSourceSha256": "58efd19ce6cbc4badec891ae8236891342e38804913e19e3323fe1d82a227c57"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -69368,7 +69368,7 @@
         "integration-source-review",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "f5a0408af83ed5c8e6acdfa3d8a6f0c00e5b8d65ab8877c077f352756bab18fc"
+      "currentSourceSha256": "fc8cfc682b184f50868f250f9f37de4ecacba54280540e046901df228868a469"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/places.generated.ts",
@@ -81037,7 +81037,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "338245dd68501757d01988dec58d0a8b3b99578a35fedb4cf3ab691daddd0849"
+      "currentSourceSha256": "e79efba1bb46744f801c39f12de865175c6edb577f835f17868153997ed762ae"
     },
     {
       "path": "packages/prompts/src/svelte/components/__tests__/panel-context-harness.svelte",
@@ -82101,7 +82101,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "44f820ad61d530b03ea2ad2a75fb4bb67de5981d411c5217a90b245afac5f3b2"
+      "currentSourceSha256": "67a719bc697888348daadd21d6c718bb17cef53fd8a4f52143e7587dfaad0f6b"
     },
     {
       "path": "packages/reactions/src/svelte/index.ts",
@@ -83194,7 +83194,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "d5d1f7f5b30a117a1316c9dd65fe1feb667ce6856dbd7c8317b787f7054f2910"
+      "currentSourceSha256": "cfae3981ccc2e00985563e934ec94953369e047a7baf444185a2abe7904813c3"
     },
     {
       "path": "packages/reports/src/svelte/SavedReports.svelte",
@@ -139812,7 +139812,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "53ed618ccbefb75a667c53f6f9c0105d5a5f94a4fe0a18ac7205b264954483b4"
+      "currentSourceSha256": "fe42d56ad4a5098b14f02b9c2f4a9ffd489c7e6a5250c6e0f018aed0f377517c"
     },
     {
       "path": "packages/template-sveltekit/__tests__/i18n/DrilldownHarness.svelte",
@@ -140001,7 +140001,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "b3cd27ea0cb1e467fbdde7b75b926bcd97d48ef1dd1a31161d6be04ab4ef64b6"
+      "currentSourceSha256": "8bc1c86dfbdcb8f8670d4ba4e00650fc24b7ec528c8f43556ed3f125d6578099"
     },
     {
       "path": "packages/template-sveltekit/__tests__/i18n/title.dom.test.ts",
@@ -141492,7 +141492,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "fe4895c80b72674658a27f50eb8f1c17cf1308ab00b2c695dc88d6e54e117608"
+      "currentSourceSha256": "bd14211881defa602f3ef02c74908bb12c282d3ea2e9eb40950468a4f72e932f"
     },
     {
       "path": "packages/template-sveltekit/host/i18n.ts",
@@ -144039,7 +144039,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "d597d51c698bf6a7fae4d5f9a76f7fa4036bf46fe34300542b447572c2373bcc"
+      "currentSourceSha256": "f1a85b98d389e4fa3789505e93adabddfa4d6d6d7311de90fd9c52f770d0c2ce"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/setup/+page.server.ts",
@@ -144264,7 +144264,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c49c386e3fe80d9cc6b5717959728dc23ecc2b13a2083b28e04cc928441e3926"
+      "currentSourceSha256": "da770be18c0ddc058dc8a210f483d7ec0eadb8e21ee912ea2deb08106ebf4a9e"
     },
     {
       "path": "packages/tenancy/src/i18n/catalog.generated.ts",
@@ -151455,7 +151455,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "65096988a803db477fcd7eb05ab39c8f7348fb8e910e15fd7930292cacbc1ebc"
+      "currentSourceSha256": "ab1b49507e2e76f40e21574fa6dcb95c2af7254f90325f775ea94b82202941f0"
     },
     {
       "path": "scripts/catalog-graph.test.mjs",
@@ -151477,7 +151477,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "1f6975fd99eab1a934288dce42386a0d5ece8cf7be2620fe3fb2442216e042cd"
+      "currentSourceSha256": "12822f54724b85b818eb6cb2eeeaf7cea11e2659dc743f85a817d70dbf5b11a2"
     },
     {
       "path": "scripts/lexical-caption-review.test.mjs",
@@ -151710,7 +151710,7 @@
       "sourceTags": [
         "accepted-fix-recovery-current-source"
       ],
-      "currentSourceSha256": "ea334c885adf1b52791b5347ddccca97653af780f6a1e3441471966abfabb336"
+      "currentSourceSha256": "68138fa0581a67ef94133f0f388986dca043cdaed2046f05003cd87e2175458b"
     },
     {
       "path": "packages/template-sveltekit/template/src/lib/server/document-locale.ts",

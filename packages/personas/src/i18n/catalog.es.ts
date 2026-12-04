@@ -61,4 +61,9 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'Rechazado',
   },
+  {
+    key: 'personas.interface.status_superseded',
+    locale: 'es',
+    template: 'Sustituida',
+  },
 ];

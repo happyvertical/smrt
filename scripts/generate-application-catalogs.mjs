@@ -4,7 +4,7 @@ import { formatCatalogSource } from './catalog-source-format.mjs';
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { packageSourceRoot, workspaceRoot } from './message-catalogs.mjs';
-import { aggregationSource, requiredCatalogGraph } from './catalog-graph.mjs';
+import { aggregationSource, requiredCatalogGraph, requiredProductionDependencies } from './catalog-graph.mjs';
 import { plannerPackageName } from './planner-stock-catalog.mjs';
 
 export const applicationCatalogTargets = [
@@ -16,7 +16,7 @@ export function applicationCatalogGraph(root, manifests) {
   const roots = new Set(requiredCatalogGraph(manifests).keys());
   for (const [manifestFile] of applicationCatalogTargets) {
     const manifest = JSON.parse(readFileSync(path.join(root, manifestFile), 'utf8'));
-    for (const name of Object.keys(manifest.dependencies ?? {})) roots.add(name);
+    for (const name of requiredProductionDependencies(manifest)) roots.add(name);
   }
   return requiredCatalogGraph(manifests, [...roots]);
 }
@@ -31,9 +31,9 @@ export function dependencyCatalogs(manifest, manifests, embedded = new Map()) {
     if (!dependency) return;
     if (dependency.exports?.['./i18n/catalog']) catalogs.add(name);
     for (const owner of embedded.get(name) ?? []) catalogs.add(owner);
-    for (const child of Object.keys(dependency.dependencies ?? {}).sort()) visit(child);
+    for (const child of requiredProductionDependencies(dependency)) visit(child);
   }
-  for (const name of Object.keys(manifest.dependencies ?? {}).sort()) visit(name);
+  for (const name of requiredProductionDependencies(manifest)) visit(name);
   return [...catalogs].sort();
 }
 export function applicationInventorySource(names) {
@@ -69,7 +69,7 @@ export function generateApplicationCatalogs(check = false, root = workspaceRoot)
   }
   for (const [manifestFile, outputFile] of applicationCatalogTargets) {
     const manifest = JSON.parse(readFileSync(path.join(root, manifestFile), 'utf8'));
-    const names = Object.keys(manifest.dependencies ?? {}).filter((name) => graph.has(name)).sort();
+    const names = requiredProductionDependencies(manifest).filter((name) => graph.has(name)).sort();
     const content = applicationInventorySource(names);
     write(outputFile, content);
     console.log(`${outputFile}: ${names.length} direct production catalog inventories`);

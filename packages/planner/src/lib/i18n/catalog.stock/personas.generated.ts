@@ -406,6 +406,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-personas',
     },
     {
+      key: 'personas.interface.status_superseded',
+      locale: 'en',
+      template: 'Superseded',
+      packageName: '@happyvertical/smrt-personas',
+    },
+    {
       key: 'personas.models.AgentPersona.description',
       locale: 'en',
       template:
@@ -862,6 +868,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'personas.interface.status_rejected',
       locale: 'es',
       template: 'Rechazado',
+      packageName: '@happyvertical/smrt-personas',
+    },
+    {
+      key: 'personas.interface.status_superseded',
+      locale: 'es',
+      template: 'Sustituida',
       packageName: '@happyvertical/smrt-personas',
     },
     {

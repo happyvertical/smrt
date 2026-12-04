@@ -55,7 +55,7 @@ async function moderate(commentId: string, status: ModerationStatus) {
     {#each comments as comment (comment.id)}
       <li data-smrt-part="row">
         <strong>{comment.authorLabel}</strong><p>{comment.body}</p>
-        <small data-smrt-part="meta">{t(statusMessages[comment.status] ?? L['comments.moderation.status_other'])}{#if comment.reportCount} {t(pluralKey('comments.moderation.reports', comment.reportCount, i18n.locale), { count: comment.reportCount })}{/if}</small>
+        <small data-smrt-part="meta">{t(Object.hasOwn(statusMessages, comment.status) ? statusMessages[comment.status] : L['comments.moderation.status_other'])}{#if comment.reportCount} {t(pluralKey('comments.moderation.reports', comment.reportCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(comment.reportCount) })}{/if}</small>
         {#if onmoderate}
           <div data-smrt-part="actions" aria-label={t(L['comments.moderation.moderate_s_comment'], { name: comment.authorLabel })}>
             <button disabled={pendingId !== null} onclick={() => void moderate(comment.id, 'visible')}>{t(L['comments.moderationqueue.approve'])}</button>
