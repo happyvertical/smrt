@@ -6396,6 +6396,84 @@
       }
     },
     {
+      "package": "smrt-svelte",
+      "key": "ui.command_palette.modifier_ctrl",
+      "en": "Ctrl",
+      "es": "Ctrl",
+      "classification": "locale-neutral",
+      "rationale": "The same conventional non-Apple visual key cap, Ctrl, is used in English and Spanish. Canonical shortcut matching, the separate accessibility token, and Apple symbols retain their owning contracts.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/modifier-neutral-proof.json",
+        "receiptSha256": "b8d53a5a5daeb69ff1785eedda1c177ba409a5b8ecd73c55f81cb8e71ec535c4",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-svelte/src/i18n/strings.palette.ts",
+            "line": 4,
+            "source": "  'ui.command_palette.modifier_ctrl': 'Ctrl',",
+            "sourceSha256": "dd9d2447d86051a431dac333e4f50c5adaf0fd5e37379249a96d7e0b1d149858"
+          },
+          {
+            "path": "packages/smrt-svelte/src/i18n/catalog.es.ts",
+            "line": 11,
+            "source": "  'ui.command_palette.modifier_ctrl': 'Ctrl',",
+            "sourceSha256": "9e21dfc11ff2de31c7a6a8ec3a4edc3570e86f5c5686a28f000b67d6a24d80fa"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-svelte",
+      "key": "ui.command_palette.modifier_meta",
+      "en": "Meta",
+      "es": "Meta",
+      "classification": "locale-neutral",
+      "rationale": "The same conventional non-Apple visual key cap, Meta, is used in English and Spanish. Canonical shortcut matching, the separate accessibility token, and Apple symbols retain their owning contracts.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/modifier-neutral-proof.json",
+        "receiptSha256": "b8d53a5a5daeb69ff1785eedda1c177ba409a5b8ecd73c55f81cb8e71ec535c4",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-svelte/src/i18n/strings.palette.ts",
+            "line": 5,
+            "source": "  'ui.command_palette.modifier_meta': 'Meta',",
+            "sourceSha256": "dd9d2447d86051a431dac333e4f50c5adaf0fd5e37379249a96d7e0b1d149858"
+          },
+          {
+            "path": "packages/smrt-svelte/src/i18n/catalog.es.ts",
+            "line": 12,
+            "source": "  'ui.command_palette.modifier_meta': 'Meta',",
+            "sourceSha256": "9e21dfc11ff2de31c7a6a8ec3a4edc3570e86f5c5686a28f000b67d6a24d80fa"
+          }
+        ]
+      }
+    },
+    {
+      "package": "smrt-svelte",
+      "key": "ui.command_palette.modifier_alt",
+      "en": "Alt",
+      "es": "Alt",
+      "classification": "locale-neutral",
+      "rationale": "The same conventional non-Apple visual key cap, Alt, is used in English and Spanish. Canonical shortcut matching, the separate accessibility token, and Apple symbols retain their owning contracts.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-integration/modifier-neutral-proof.json",
+        "receiptSha256": "b8d53a5a5daeb69ff1785eedda1c177ba409a5b8ecd73c55f81cb8e71ec535c4",
+        "sourceAnchors": [
+          {
+            "path": "packages/smrt-svelte/src/i18n/strings.palette.ts",
+            "line": 6,
+            "source": "  'ui.command_palette.modifier_alt': 'Alt',",
+            "sourceSha256": "dd9d2447d86051a431dac333e4f50c5adaf0fd5e37379249a96d7e0b1d149858"
+          },
+          {
+            "path": "packages/smrt-svelte/src/i18n/catalog.es.ts",
+            "line": 13,
+            "source": "  'ui.command_palette.modifier_alt': 'Alt',",
+            "sourceSha256": "9e21dfc11ff2de31c7a6a8ec3a4edc3570e86f5c5686a28f000b67d6a24d80fa"
+          }
+        ]
+      }
+    },
+    {
       "package": "smrt-ui",
       "key": "ui.calendar.more_short",
       "en": "+{count}",

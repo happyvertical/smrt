@@ -94,6 +94,8 @@ interface KeyedEntry extends OverviewWidgetEntry {
   key: string;
 }
 
+export const overviewTitleEdited = Symbol('overview-title-edited');
+
 export class OverviewController {
   readonly #options: OverviewControllerOptions;
   readonly #registry: WidgetRegistry;
@@ -397,7 +399,10 @@ export class OverviewController {
   setOptions(
     id: string,
     options: OverviewOptions,
-    edit: { preserveTitlePresentation?: boolean } = {},
+    edit: {
+      preserveTitlePresentation?: boolean;
+      [overviewTitleEdited]?: boolean;
+    } = {},
   ): OverviewOpResult {
     const denied = this.#gate();
     if (denied) return denied;
@@ -415,8 +420,9 @@ export class OverviewController {
         widgets: this.document.widgets.map((entry) =>
           entry.id === id
             ? {
-                ...(Object.hasOwn(options, 'title') &&
-                !edit.preserveTitlePresentation
+                ...(edit[overviewTitleEdited] ||
+                (Object.hasOwn(options, 'title') &&
+                  !edit.preserveTitlePresentation)
                   ? clearWidgetTitleHints(entry)
                   : entry),
                 options: checked.options,

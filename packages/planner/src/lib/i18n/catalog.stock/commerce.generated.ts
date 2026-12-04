@@ -7673,7 +7673,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.models.HistoricalCustomerFunds.plural_label',
       locale: 'en',
-      template: 'Historical customer fundses',
+      template: 'Historical customer funds',
     },
     {
       key: 'commerce.models.HistoricalCustomerFundsAllocation.contexts.commerce.models.HistoricalCustomerFunds.label',
@@ -8005,7 +8005,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'commerce.models.TaxSettings.plural_label',
       locale: 'en',
-      template: 'Tax settingses',
+      template: 'Tax settings',
     },
     {
       key: 'commerce.models.TaxSummaryReport.label',
@@ -9759,9 +9759,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The current source evidence no longer matches this materialized report cell.',
     },
     {
+      key: 'commerce.tax_summary.warning.expense_source',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the expense source is unavailable.',
+    },
+    {
       key: 'commerce.tax_summary.warning.incomplete',
       locale: 'en',
       template: 'This drilldown is incomplete: {code}.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.ledger_source',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the ledger source is unavailable.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.materialized_incomplete',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the saved report data is incomplete.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.source_provenance_missing',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the source of the underlying data could not be verified.',
     },
     {
       key: 'commerce.unbilled_items.create_invoice',
@@ -19687,9 +19711,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Las pruebas de origen actuales ya no coinciden con esta celda materializada del informe.',
     },
     {
+      key: 'commerce.tax_summary.warning.expense_source',
+      locale: 'es',
+      template:
+        'Este detalle está incompleto porque la fuente de gastos no está disponible.',
+    },
+    {
       key: 'commerce.tax_summary.warning.incomplete',
       locale: 'es',
       template: 'Este detalle está incompleto: {code}.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.ledger_source',
+      locale: 'es',
+      template:
+        'Este detalle está incompleto porque la fuente contable no está disponible.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.materialized_incomplete',
+      locale: 'es',
+      template:
+        'Este detalle está incompleto porque los datos guardados del informe están incompletos.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.source_provenance_missing',
+      locale: 'es',
+      template:
+        'Este detalle está incompleto porque no se pudo verificar el origen de los datos.',
     },
     {
       key: 'commerce.unbilled_items.create_invoice',

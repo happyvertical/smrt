@@ -1,5 +1,5 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Badge, Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../../i18n/strings.workspace.js';
 import { safeActivityHref } from '../../activity/safe-href.js';
@@ -8,6 +8,7 @@ import type {
   ActivityListEntry,
   ActivityStatusTone,
 } from '../../activity/types.js';
+import { activityStatusCaption } from './activity-status.js';
 import type { ShellActivity } from './types.js';
 
 const VALID_TONES = new Set<ActivityStatusTone>([
@@ -137,7 +138,7 @@ const hasActions = $derived(
             <Badge size="sm" variant={statusBadge.tone}>{statusBadge.label}</Badge>
           {/if}
           {#if jobStatus}
-            <span class="smrt-activity-item__job-status" data-smrt-part="status">{jobStatus}</span>
+            <span class="smrt-activity-item__job-status" data-smrt-part="status">{activityStatusCaption(jobStatus, t)}</span>
           {/if}
           {#if metaText}
             <span class="smrt-activity-item__meta-text" data-smrt-part="meta">{metaText}</span>
@@ -171,7 +172,10 @@ const hasActions = $derived(
 
     {#if !entry && typeof activity?.progress === 'number'}
       <progress max="100" value={activity.progress}>
-        {Math.round(activity.progress)}%
+        {formatLocalizedNumber(activity.progress / 100, {
+          locale: i18nLocale,
+          options: { style: 'percent', maximumFractionDigits: 0 },
+        })}
       </progress>
     {/if}
   </div>

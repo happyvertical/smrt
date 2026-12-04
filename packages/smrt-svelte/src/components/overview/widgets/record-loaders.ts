@@ -96,6 +96,7 @@ function toTab(
   relation: ScreenRelation,
   data: unknown,
   href: string | undefined,
+  currentRelation: () => ScreenRelation | undefined,
 ): RelatedWidgetTab {
   const record = isRecord(data) ? data : {};
   const keys = relation.columns?.map((column) => column.key);
@@ -110,10 +111,7 @@ function toTab(
         }
       : row,
   );
-  const declared = [
-    ...(Array.isArray(record.columns) ? record.columns : []),
-    ...(relation.columns ?? []),
-  ];
+  const loaderColumns = Array.isArray(record.columns) ? record.columns : [];
   const summaries: Record<string, number> = {};
   if (isRecord(record.summaries)) {
     for (const [key, value] of Object.entries(record.summaries)) {
@@ -132,11 +130,26 @@ function toTab(
   const dataHref = typeof record.href === 'string' ? record.href : undefined;
   return {
     key: relationKey(relation),
-    label: relation.label,
+    get label() {
+      return currentRelation()?.label ?? relation.label;
+    },
     rows,
     total,
-    columns:
-      keys?.length === 0 ? [] : resolveRecordColumns(keys ?? [], declared),
+    get columns() {
+      const current = currentRelation();
+      if (!current) return [];
+      const currentKeys = current.columns?.map((column) => column.key);
+      const allowed =
+        currentKeys === undefined ? undefined : new Set(currentKeys);
+      const retained =
+        keys?.filter((key) => !allowed || allowed.has(key)) ?? currentKeys;
+      return retained?.length === 0
+        ? []
+        : resolveRecordColumns(retained ?? [], [
+            ...loaderColumns,
+            ...(current.columns ?? []),
+          ]);
+    },
     ...((href ?? dataHref) ? { href: href ?? dataHref } : {}),
     ...(typeof record.currency === 'string'
       ? { currency: record.currency }
@@ -184,10 +197,20 @@ export function createRelatedLoader(
         failure ??= result.reason;
         return;
       }
-      tabs.push(toTab(relation, result.value, options.viewAllHref?.(relation)));
+      const key = relationKey(relation);
+      tabs.push(
+        toTab(relation, result.value, options.viewAllHref?.(relation), () =>
+          options.relations.find((candidate) => relationKey(candidate) === key),
+        ),
+      );
     });
     if (tabs.length === 0 && failure !== undefined) throw failure;
-    return { tabs };
+    return {
+      get tabs() {
+        const present = new Set(options.relations.map(relationKey));
+        return tabs.filter((tab) => present.has(tab.key));
+      },
+    };
   };
 }
 
@@ -249,10 +272,15 @@ export function createLineItemsLoader(
         ? widgetOptions.limit
         : LINE_ITEMS_LIMIT;
     const data = await options.records(lineItemsOptions(relation, limit), ctx);
-    const tab = toTab(relation, data, undefined);
+    const key = relationKey(relation);
+    const tab = toTab(relation, data, undefined, () =>
+      options.relations.find((candidate) => relationKey(candidate) === key),
+    );
     return {
       rows: tab.rows,
-      columns: tab.columns,
+      get columns() {
+        return tab.columns;
+      },
       ...(tab.total !== undefined ? { total: tab.total } : {}),
       ...(totals ? { totals } : {}),
       ...(storedTotals ? { storedTotals } : {}),

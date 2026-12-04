@@ -1,5 +1,5 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { L } from '../../../i18n/strings.localization.js';
 
 const packageI18n = useI18n();
@@ -31,6 +31,6 @@ const localizedLabel = $derived(
     title={localizedLabel}
     aria-label={t(L['ui.activity_badge.count'], {label: localizedLabel, count: new Intl.NumberFormat(packageI18n.locale).format(badge.count)})}
   >
-    {badge.progress !== null ? new Intl.NumberFormat(packageI18n.locale, {style: 'percent',maximumFractionDigits: 0}).format(badge.progress / 100) : badge.count}
+    {badge.progress !== null ? new Intl.NumberFormat(packageI18n.locale, {style: 'percent',maximumFractionDigits: 0}).format(badge.progress / 100) : formatLocalizedNumber(badge.count, { locale: packageI18n.locale })}
   </Badge>
 {/if}

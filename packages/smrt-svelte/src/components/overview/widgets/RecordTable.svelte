@@ -134,7 +134,7 @@ const tableSummaries = $derived.by(() => {
 {#snippet cell({ column, row, value }: { column: DataTableColumn<TableRow>; row: TableRow; value: unknown })}
   {@const meta = byKey.get(column.id)}
   {@const text = meta ? formatRecordCell(meta, value, context) : String(value ?? '')}
-  {@const shown = text === '' && column.id === firstKey ? row.title : text}
+  {@const shown = (value === null || value === undefined) && column.id === firstKey ? row.title : text}
   {#if column.id === firstKey && row.href && shown !== ''}
     <a class="smrt-record-table__link" data-smrt-part="title" href={row.href}>
       {#if meta?.role === 'identifier'}<code>{shown}</code>{:else}{shown}{/if}

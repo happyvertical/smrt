@@ -1,9 +1,13 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectControls from '../src/lib/components/ProjectControls.svelte';
 import { cookbookStore } from '../src/lib/cookbook/store.svelte.ts';
 import { DATA_SOURCE_KEY } from '../src/lib/data/context.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import PlannerControls from '../src/lib/planner/PlannerControls.svelte';
+import { plannerTab } from '../src/lib/planner/tab.svelte.ts';
+import LocalizedControls from './localization-host.fixture.svelte';
 import SettingsPanel from './settings-panel.fixture.svelte';
 
 const workspace = vi.hoisted(() => ({
@@ -170,4 +174,78 @@ describe('project workspace controls', () => {
       'Stale pending terms',
     );
   });
+});
+
+it('projects stock navigation in the public controls’ own Layout editor and preserves actual renames', async () => {
+  const before = cookbookStore.snapshot();
+  const tab = plannerTab.active;
+  const host = createI18nContext(resolvePlannerSnapshot('en'));
+  const target = document.createElement('div');
+  document.body.append(target);
+  cookbookStore.apply({
+    ...before,
+    recipes: [],
+    features: ['@happyvertical/smrt-tags:Tag'],
+    layout: { version: 1 },
+  });
+  const app = mount(LocalizedControls, {
+    target,
+    props: { store: host, controls: true },
+  });
+  const section = () =>
+    required(
+      target.querySelector<HTMLInputElement>(
+        'input[data-section-name="section:more"]',
+      ),
+    );
+  const itemLabels = () =>
+    [...target.querySelectorAll('.smrt-shell-layout-editor__label')].map(
+      (item) => item.textContent,
+    );
+  const sectionName = (label: string) =>
+    host.t('ui.shell_layout_editor.section_name', { label });
+  const canonical = JSON.stringify(cookbookStore.snapshot());
+  try {
+    for (const [locale, title, item] of [
+      ['en', 'More', 'Tag'],
+      ['es', 'Más', 'Etiqueta'],
+      ['en', 'More', 'Tag'],
+    ]) {
+      host.snapshot = resolvePlannerSnapshot(locale);
+      await settle();
+      expect(section().value).toBe(title);
+      expect(section().getAttribute('aria-label')).toBe(sectionName(title));
+      expect(itemLabels()).toEqual([item]);
+      expect(JSON.stringify(cookbookStore.snapshot())).toBe(canonical);
+    }
+    host.snapshot = resolvePlannerSnapshot('es');
+    await settle();
+    section().value = 'More';
+    section().dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(cookbookStore.layout?.sections?.['section:more']?.label).toBe(
+      'More',
+    );
+    expect(section().value).toBe('More');
+    expect(section().getAttribute('aria-label')).toBe(sectionName('More'));
+    expect(itemLabels()).toEqual(['Etiqueta']);
+    cookbookStore.setLayout({
+      ...cookbookStore.layout,
+      version: 1,
+      items: { 'item:tags:Tag': { label: 'My Tags {literal}' } },
+    });
+    await settle();
+    expect(itemLabels()).toEqual(['My Tags {literal}']);
+    const authored = JSON.stringify(cookbookStore.snapshot());
+    host.snapshot = resolvePlannerSnapshot('en');
+    await settle();
+    expect(section().value).toBe('More');
+    expect(itemLabels()).toEqual(['My Tags {literal}']);
+    expect(JSON.stringify(cookbookStore.snapshot())).toBe(authored);
+  } finally {
+    await unmount(app);
+    cookbookStore.apply(before);
+    plannerTab.active = tab;
+    target.remove();
+  }
 });

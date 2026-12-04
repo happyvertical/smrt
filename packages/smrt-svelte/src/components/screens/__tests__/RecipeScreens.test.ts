@@ -285,18 +285,18 @@ describe('cookbook screen context', () => {
     expect(
       screen.getByRole('columnheader', { name: /Customer name/ }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'New customer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }));
     expect(
-      await screen.findByRole('heading', { name: 'New customer', level: 1 }),
+      await screen.findByRole('heading', { name: 'New Customer', level: 1 }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.click(await screen.findByText('Write docs'));
     expect(
-      await screen.findByRole('button', { name: 'Back to customers' }),
+      await screen.findByRole('button', { name: 'Back to Customers' }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(
-      await screen.findByRole('heading', { name: 'Edit customer' }),
+      await screen.findByRole('heading', { name: 'Edit Customer' }),
     ).toBeInTheDocument();
   });
 
@@ -354,7 +354,7 @@ describe('cookbook screen context', () => {
     ]);
     fixture(source);
     await screen.findByText('Write docs');
-    const search = screen.getByRole('searchbox', { name: 'Search customers' });
+    const search = screen.getByRole('searchbox', { name: 'Search Customers' });
     await userEvent.type(search, 'private-search-value');
     await vi.waitFor(() =>
       expect(screen.queryByText('Write docs')).not.toBeInTheDocument(),
@@ -441,7 +441,7 @@ describe('installed recipe end-to-end fixture', () => {
       await screen.findByTestId('installed-recipe-surface'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'New customer' }),
+      screen.getByRole('heading', { name: 'New Customer' }),
     ).toBeInTheDocument();
     const name = screen.getByLabelText(/Customer name/);
     expect(screen.getByLabelText('Currency')).toHaveValue('USD');
@@ -515,7 +515,7 @@ describe('installed recipe end-to-end fixture', () => {
       await screen.findByRole('columnheader', { name: /Client name/ }),
     ).toBeInTheDocument();
     expect(await screen.findByText('Maya Projected')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'New customer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }));
     expect(screen.queryByLabelText(/Client name/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Customer name/), 'New');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -568,7 +568,7 @@ describe('installed recipe end-to-end fixture', () => {
     });
     await screen.findByTestId('installed-recipe-surface');
     expect(
-      screen.getByRole('heading', { name: 'New customer' }),
+      screen.getByRole('heading', { name: 'New Customer' }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Currency')).toHaveValue('USD');
     expect(screen.queryByLabelText('Reference')).not.toBeInTheDocument();

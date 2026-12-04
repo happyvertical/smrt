@@ -231,7 +231,7 @@ export function resolveRecordColumns(
       declared.push({
         key: entry.key,
         label:
-          typeof entry.label === 'string' && entry.label !== ''
+          typeof entry.label === 'string'
             ? entry.label
             : humanizeFieldName(entry.key),
         ...(Array.isArray(entry.enum) &&

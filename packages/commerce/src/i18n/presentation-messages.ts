@@ -12,6 +12,14 @@ export const presentationMessages = defineMessages({
     'The current source evidence no longer matches this materialized report cell.',
   'commerce.tax_summary.warning.incomplete':
     'This drilldown is incomplete: {code}.',
+  'commerce.tax_summary.warning.expense_source':
+    'This drilldown is incomplete because the expense source is unavailable.',
+  'commerce.tax_summary.warning.ledger_source':
+    'This drilldown is incomplete because the ledger source is unavailable.',
+  'commerce.tax_summary.warning.source_provenance_missing':
+    'This drilldown is incomplete because the source of the underlying data could not be verified.',
+  'commerce.tax_summary.warning.materialized_incomplete':
+    'This drilldown is incomplete because the saved report data is incomplete.',
   'commerce.money_error.amount_text':
     'Amounts must be non-negative decimal text.',
   'commerce.money_error.precision':

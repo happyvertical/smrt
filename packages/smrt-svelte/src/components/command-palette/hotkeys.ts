@@ -1,3 +1,5 @@
+import { M } from '../../i18n/strings.palette.js';
+
 /**
  * Hotkey specs for the command palette: `"Mod+K"`, `"Ctrl+Shift+P"`, `"/"`.
  *
@@ -131,6 +133,34 @@ export function formatPaletteHotkey(
   spec: string | PaletteHotkey,
   apple: boolean = isApplePlatform(),
 ): string {
+  return formatHotkey(spec, apple, {
+    ctrl: 'Ctrl',
+    meta: 'Meta',
+    alt: 'Alt',
+    shift: 'Shift',
+  });
+}
+
+/** Internal UI display. Canonical matching and ARIA use the original tokens. */
+export function formatLocalizedPaletteHotkey(
+  spec: string | PaletteHotkey,
+  apple: boolean,
+  translate: (key: string) => string,
+): string {
+  if (apple) return formatPaletteHotkey(spec, true);
+  return formatHotkey(spec, false, {
+    ctrl: translate(M['ui.command_palette.modifier_ctrl']),
+    meta: translate(M['ui.command_palette.modifier_meta']),
+    alt: translate(M['ui.command_palette.modifier_alt']),
+    shift: translate(M['ui.command_palette.modifier_shift']),
+  });
+}
+
+function formatHotkey(
+  spec: string | PaletteHotkey,
+  apple: boolean,
+  modifiers: { ctrl: string; meta: string; alt: string; shift: string },
+): string {
   const hotkey = typeof spec === 'string' ? parsePaletteHotkey(spec) : spec;
   if (!hotkey) return typeof spec === 'string' ? spec : '';
   const key = hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key;
@@ -144,10 +174,10 @@ export function formatPaletteHotkey(
     );
   }
   const parts = [
-    hotkey.mod || hotkey.ctrl ? 'Ctrl' : '',
-    hotkey.meta ? 'Meta' : '',
-    hotkey.alt ? 'Alt' : '',
-    hotkey.shift ? 'Shift' : '',
+    hotkey.mod || hotkey.ctrl ? modifiers.ctrl : '',
+    hotkey.meta ? modifiers.meta : '',
+    hotkey.alt ? modifiers.alt : '',
+    hotkey.shift ? modifiers.shift : '',
     key,
   ].filter(Boolean);
   return parts.join('+');

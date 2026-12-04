@@ -39,8 +39,9 @@ import { statusLabel } from '../overview/widgets/record-table.js';
 import {
   deriveScreenFields,
   groupScreenFields,
+  screenActionName,
   screenEnumLabel,
-  screenSourceError,
+  screenPolicyErrorText,
   screenTitles,
 } from './fields.js';
 import ReferencePicker from './ReferencePicker.svelte';
@@ -112,11 +113,19 @@ const currency = $derived.by(() => {
 const titles = $derived(
   screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
 );
-const sourceError = $derived(screenSourceError(definition, policy));
+const formatContext = $derived({
+  currency,
+  locale: screenI18n.locale,
+  yes: t(M['ui.screens.yes']),
+  no: t(M['ui.screens.no']),
+  translate: t,
+  hasMessage: screenI18n.hasMessage,
+});
+const sourceError = $derived(screenPolicyErrorText(definition, policy, t));
 const heading = $derived(
   title ??
     t(M[isNew ? 'ui.screens.create_title' : 'ui.screens.edit_title'], {
-      name: titles.singular.toLowerCase(),
+      name: screenActionName(definition, titles.singular, 'singular'),
     }),
 );
 
@@ -260,13 +269,15 @@ const formError = $derived(error ?? failed);
       <Input
         name={field.name}
         readonly
-        value={formatScreenValue(field, record ? record[field.name] : policy?.fields[field.name]?.hasDefault ? policy.fields[field.name].defaultValue : field.definition.default, { currency })}
+        value={formatScreenValue(field, record ? record[field.name] : policy?.fields[field.name]?.hasDefault ? policy.fields[field.name].defaultValue : field.definition.default, formatContext)}
       />
     </FormGroup>
   {:else if field.kind === 'reference'}
     {@const target = screenReferenceTarget(definition, field, references)}
     {#key target}
-      <ReferencePicker {field} {target} disabled={busy || isReadOnly(field)} error={messageFor(field)}
+      <ReferencePicker {field} {target}
+        searchName={typeof policy?.fields[field.name]?.label === 'string' || typeof field.definition.label === 'string' ? field.label : field.label.toLowerCase()}
+        disabled={busy || isReadOnly(field)} error={messageFor(field)}
         bind:value={() => text(field.name), (v) => setText(field.name, v)} />
     {/key}
   {:else if field.kind === 'boolean'}

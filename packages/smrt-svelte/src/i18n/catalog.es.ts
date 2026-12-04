@@ -1,5 +1,19 @@
 /** Complete Spanish templates; pure data, safe on the server. */
 export const spanishMessages: Readonly<Record<string, string>> = {
+  'ui.board.role_description': 'tablero',
+  'ui.activity_status.completed': 'Completada',
+  'ui.activity_status.canceled': 'Cancelada',
+  'ui.workspace_shell.mode_active': 'Activo',
+  'ui.workspace_shell.mode_offline': 'Sin conexión',
+  'ui.workspace_shell.mode_local_only': 'Solo local',
+  'ui.workspace_shell.mode_attention': 'Requiere atención',
+  'ui.tools_dock.tool_button': 'Herramienta {label}',
+  'ui.command_palette.modifier_ctrl': 'Ctrl',
+  'ui.command_palette.modifier_meta': 'Meta',
+  'ui.command_palette.modifier_alt': 'Alt',
+  'ui.command_palette.modifier_shift': 'Mayús',
+  'ui.screens.policy_mismatch':
+    'La política de campos corresponde a «{policyObject}», no a «{screenObject}».',
   'ui.list_surface.refresh': 'Actualizar',
   'ui.list_surface.sort': 'Ordenar',
   'ui.list_surface.sort_description':

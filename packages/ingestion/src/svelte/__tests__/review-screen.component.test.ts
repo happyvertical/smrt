@@ -9,6 +9,7 @@ import {
 } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog as educationCatalog } from '../../../../education/src/i18n/catalog.js';
 import { messageCatalog } from '../../i18n/catalog.js';
 import type { ProposalCatalogEntry } from '../../proposal-dto.js';
 import type { ItemReviewView, ReviewAction } from '../../review-dto.js';
@@ -824,5 +825,241 @@ describe('round 27 localization regressions', () => {
       'metadata.dependencies',
       'metadata.plan',
     ]);
+  });
+});
+
+function educationReviewView({
+  handlerId = '@happyvertical/smrt-education:review-submission',
+  version = '1',
+  reviewer = 'stock',
+  title,
+  actionName = 'create',
+  candidateModel = '@happyvertical/smrt-education:Submission',
+}: {
+  handlerId?: string;
+  version?: string;
+  reviewer?: 'stock' | 'absent' | 'different-version' | 'unkeyed';
+  title?: string;
+  actionName?: string;
+  candidateModel?: string;
+} = {}) {
+  const current = reviewView();
+  const handler = catalogEntry({
+    id: handlerId,
+    version,
+    labelKey: 'education.handlers.review_submission.label',
+    candidateLabelKey: 'education.handlers.review_submission.current_attempt',
+    operation: {
+      model: '@happyvertical/smrt-education:Grade',
+      action: actionName,
+      version: '1',
+    },
+    argsSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['submissionId', 'score', 'feedback'],
+      properties: {
+        submissionId: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 64,
+          ...(title === undefined ? {} : { title }),
+        },
+        score: { type: ['number', 'null'], minimum: 0, maximum: 1 },
+        feedback: { type: 'string', maxLength: 10000 },
+      },
+    },
+    references: { submissionId: { kind: 'candidate', model: candidateModel } },
+  });
+  current.reviews.actions = [];
+  const generation = current.generation;
+  if (!generation) throw new Error('Missing review generation fixture');
+  current.catalog =
+    reviewer === 'absent'
+      ? []
+      : [
+          {
+            ...handler,
+            version: reviewer === 'different-version' ? 'other' : version,
+            ...(reviewer === 'unkeyed'
+              ? { labelKey: undefined, candidateLabelKey: undefined }
+              : {}),
+          },
+        ];
+  generation.offered = [
+    {
+      handler,
+      candidates: [
+        {
+          key: 'captured-submission',
+          model: candidateModel,
+          id: 'captured-submission-id',
+          revision: '1',
+          label: 'Original candidate caption',
+        },
+      ],
+    },
+  ];
+  generation.suggestions[0] = {
+    ...generation.suggestions[0],
+    handlerId,
+    handlerVersion: version,
+    disposition: 'needs_review',
+    args: {
+      submissionId: 'captured-submission-id',
+      score: 0.5,
+      feedback: 'Literal feedback',
+    },
+  };
+  return { current, handler, candidate: generation.offered[0].candidates[0] };
+}
+
+function educationSnapshot(locale: 'en' | 'es', includeArgumentLabel = true) {
+  const base = r27Snapshot(locale);
+  return {
+    ...base,
+    messages: {
+      ...base.messages,
+      ...Object.fromEntries(
+        educationCatalog.messages
+          .filter(
+            (message) =>
+              message.locale === locale &&
+              (includeArgumentLabel ||
+                message.key !== 'education.fields.Grade.submissionId.label'),
+          )
+          .map(({ key, template }) => [key, template]),
+      ),
+    },
+  };
+}
+
+describe('Education stock review submission caption', () => {
+  it('names the required stock combobox and submits the exact selected ID across locales', async () => {
+    const { current, handler, candidate } = educationReviewView();
+    const offeredSchema = structuredClone(handler.argsSchema);
+    const picked = {
+      ...candidate,
+      id: 'selected-submission-id',
+      key: 'searched-submission',
+    };
+    const callbacks = host(() => current, {
+      candidates: vi.fn(async () => ({ items: [picked], truncated: false })),
+    });
+    const store = createI18nContext(educationSnapshot('es'));
+    render(ReviewLocaleHarness, { store, host: callbacks });
+    const field = await screen.findByRole('combobox', {
+      name: 'ID de la entrega *',
+    });
+    for (const [locale, caption] of [
+      ['en', 'Submission ID *'],
+      ['es', 'ID de la entrega *'],
+      ['en', 'Submission ID *'],
+      ['es', 'ID de la entrega *'],
+    ] as const) {
+      store.snapshot = educationSnapshot(locale);
+      await tick();
+      expect(screen.getByRole('combobox', { name: caption })).toBe(field);
+      expect(screen.getByText(caption).tagName).toBe('LABEL');
+    }
+    const candidateKey = handler.candidateLabelKey;
+    if (!candidateKey) throw new Error('Missing stock candidate metadata');
+    expect(field).toHaveProperty('value', store.t(candidateKey));
+    await fireEvent.input(field, { target: { value: 'Selected' } });
+    await fireEvent.click(
+      await screen.findByRole('option', { name: store.t(candidateKey) }),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Preparar revisión' }),
+    );
+    expect(callbacks.preview).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attemptId: 'generation-attempt',
+        index: 0,
+        args: {
+          submissionId: 'selected-submission-id',
+          score: 0.5,
+          feedback: 'Literal feedback',
+        },
+      }),
+    );
+    expect(handler.argsSchema).toEqual(offeredSchema);
+    expect(candidate).toMatchObject({
+      id: 'captured-submission-id',
+      label: 'Original candidate caption',
+    });
+  });
+
+  it.each([
+    {
+      name: 'an explicit custom title',
+      inputs: { title: 'Submitted work reference' },
+      caption: 'Submitted work reference *',
+    },
+    {
+      name: 'a title identical to the English default',
+      inputs: { title: 'Submission ID' },
+      caption: 'Submission ID *',
+    },
+    {
+      name: 'a deliberately supplied blank title',
+      inputs: { title: ' ' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a lookalike handler ID',
+      inputs: {
+        handlerId: '@happyvertical/smrt-education:review-submission-copy',
+      },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a different handler version',
+      inputs: { version: '2' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'an absent reviewer catalog entry',
+      inputs: { reviewer: 'absent' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a mismatched reviewer version',
+      inputs: { reviewer: 'different-version' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a reviewer entry without owning keys',
+      inputs: { reviewer: 'unkeyed' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a different operation',
+      inputs: { actionName: 'update' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a different candidate model',
+      inputs: { candidateModel: '@happyvertical/smrt-education:Lesson' },
+      caption: 'submissionId *',
+    },
+    {
+      name: 'a missing locale message',
+      inputs: {},
+      caption: 'submissionId *',
+      missingMessage: true,
+    },
+  ] as const)('preserves the existing field caption for $name', async ({
+    inputs,
+    caption,
+    ...flags
+  }) => {
+    const { current } = educationReviewView(inputs);
+    const store = createI18nContext(
+      educationSnapshot('es', !('missingMessage' in flags)),
+    );
+    render(ReviewLocaleHarness, { store, host: host(() => current) });
+    expect(await screen.findByRole('combobox', { name: caption })).toBeTruthy();
+    expect(screen.getByText(caption).tagName).toBe('LABEL');
   });
 });

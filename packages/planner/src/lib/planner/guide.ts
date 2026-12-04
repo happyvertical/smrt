@@ -189,13 +189,15 @@ export function createPlannerGuide(options: {
       node.addEventListener('click', dismiss, { once: true });
       document.addEventListener('keydown', onKey);
       timer = setTimeout(clear, hold);
-      // Only an explicit code-origin key can opt a section label into presentation.
-      // Resolve on each request through the current store, never the persisted label.
-      const sectionKey = added?.section.labelKey;
-      const sectionLabel =
-        sectionKey && options.hasMessage?.(sectionKey)
-          ? t(sectionKey)
-          : added?.section.label;
+      // Resolve only explicit stock keys through the current request context.
+      const labelFor = ({
+        label,
+        labelKey,
+      }: {
+        label: string;
+        labelKey?: string;
+      }) => (labelKey && options.hasMessage?.(labelKey) ? t(labelKey) : label);
+      const sectionLabel = added ? labelFor(added.section) : undefined;
       return {
         ok: true,
         targetId: node.dataset.smrtTarget ?? targetId,
@@ -203,7 +205,7 @@ export function createPlannerGuide(options: {
         description: added
           ? t(
               'planner.copy.find_item_under_section_in_the_planner_s_main_menu_bca17b',
-              { item: added.item.label, section: sectionLabel },
+              { item: labelFor(added.item), section: sectionLabel },
             )
           : stock(control.description),
       };

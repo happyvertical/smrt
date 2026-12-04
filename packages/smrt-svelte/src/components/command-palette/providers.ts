@@ -489,14 +489,20 @@ export function createModelProviders(
         if (model.creatable) {
           const href = createHref(model);
           if (href) {
+            const authoredTitle = options.createTitle?.(model);
             items.push({
               id: `create:${model.qualifier}`,
-              title:
-                options.createTitle?.(model) ??
-                t(L['ui.command_palette.new_model'], {
-                  model: model.singular.toLowerCase(),
-                }),
-              subtitle: model.label,
+              get title() {
+                return (
+                  authoredTitle ??
+                  t(L['ui.command_palette.new_model'], {
+                    model: model.singular.toLowerCase(),
+                  })
+                );
+              },
+              get subtitle() {
+                return model.label;
+              },
               keywords: ['create', 'add', humanize(model.entry.className)],
               icon: 'add',
               kind: 'create',
@@ -507,9 +513,12 @@ export function createModelProviders(
         if (options.lists) {
           const href = listHref(model);
           if (href) {
+            const authoredTitle = options.listTitle?.(model);
             items.push({
               id: `list:${model.qualifier}`,
-              title: options.listTitle?.(model) ?? model.label,
+              get title() {
+                return authoredTitle ?? model.label;
+              },
               keywords: [humanize(model.entry.className)],
               kind: 'navigation',
               href,
@@ -530,7 +539,15 @@ export function createModelProviders(
         allow.has(model.qualifier) ||
         allow.has(model.entry.className),
     )
-    .slice(0, options.maxModels ?? 20);
+    .sort((a, b) =>
+      a.qualifier < b.qualifier ? -1 : a.qualifier === b.qualifier ? 0 : 1,
+    )
+    .slice(0, options.maxModels ?? 20)
+    .sort(
+      (a, b) =>
+        a.label.localeCompare(b.label) ||
+        a.qualifier.localeCompare(b.qualifier),
+    );
 
   const records: PaletteProvider = {
     id: 'models.records',
@@ -583,7 +600,9 @@ export function createModelProviders(
           list.push({
             id: key,
             title: rowTitle(model, row),
-            subtitle: model.singular,
+            get subtitle() {
+              return model.singular;
+            },
             kind: 'record',
             href,
           });

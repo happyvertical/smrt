@@ -20,7 +20,10 @@ import type {
   SortableItemMove,
 } from '../../sortable/types.js';
 import { useShellLayout } from './layout-context.js';
-import type { ShellLayoutController } from './layout-controller.svelte.js';
+import {
+  createStockSection,
+  type ShellLayoutController,
+} from './layout-controller.svelte.js';
 import ShellIconButton from './ShellIconButton.svelte';
 import ShellSectionIcon from './ShellSectionIcon.svelte';
 import {
@@ -258,7 +261,7 @@ function rename(id: string, input: HTMLInputElement): void {
 }
 
 async function createSection(): Promise<void> {
-  const id = layout.createSection(
+  const id = layout[createStockSection](
     t(M['ui.shell_layout_editor.new_section_label']),
   );
   if (!id) return;

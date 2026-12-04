@@ -170,7 +170,7 @@ const localizedCloseLabel = $derived(closeLabel ?? t(L["ui.localized.tools_dock.
     class={variant === 'rail' ? 'smrt-tools-dock__rail-button' : 'smrt-tools-dock__topbar-button'}
     data-smrt-part="trigger"
     aria-pressed={isActive}
-    aria-label={`${label} tool`}
+    aria-label={t(M['ui.tools_dock.tool_button'], { label })}
     title={label}
     onclick={(event) => handleButtonClick(event, tool.id)}
   >

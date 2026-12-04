@@ -8,9 +8,10 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n/strings.overview.js';
-import type {
-  OverviewAssistant,
-  OverviewAssistantBatch,
+import {
+  type OverviewAssistant,
+  type OverviewAssistantBatch,
+  overviewUndoCopy,
 } from './assistant.svelte.js';
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
 let { assistant, message, class: className = '' }: Props = $props();
 const { t } = useI18n();
 const batch = $derived(assistant.lastBatch);
+const hostCopy = $derived(assistant[overviewUndoCopy]);
 let outcome = $state('');
 
 function undo(): void {
@@ -48,14 +50,14 @@ $effect(() => {
   <!-- The live region stays mounted so each new message is announced. -->
   <span class="smrt-overview-assistant-undo__message" data-smrt-part="status" role="status" aria-live="polite">
     {#if batch}
-      {message ? message(batch) : t(M['ui.overview.assistant_applied'])}
+      {message?.(batch) ?? hostCopy.message?.(batch) ?? t(M['ui.overview.assistant_applied'])}
     {:else}
       {outcome ? t(outcome) : ''}
     {/if}
   </span>
   {#if batch}
     <Button size="sm" variant="secondary" onclick={undo}>
-      {t(M['ui.overview.assistant_undo'])}
+      {hostCopy.undoLabel ?? t(M['ui.overview.assistant_undo'])}
     </Button>
     <Button size="sm" variant="ghost" onclick={() => assistant.dismiss()}>
       {t(M['ui.overview.assistant_dismiss'])}

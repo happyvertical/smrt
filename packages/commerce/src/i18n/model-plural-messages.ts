@@ -15,7 +15,7 @@ export const modelPluralEnglishMessages: Record<string, string> = {
   'commerce.models.HistoricalCustomerFundsAllocation.plural_label':
     'Historical customer funds allocations',
   'commerce.models.HistoricalCustomerFunds.plural_label':
-    'Historical customer fundses',
+    'Historical customer funds',
   'commerce.models.HistoricalSalesLine.plural_label': 'Historical sales lines',
   'commerce.models.InvoiceLineItem.plural_label': 'Invoice line items',
   'commerce.models.Invoice.plural_label': 'Invoices',
@@ -41,6 +41,6 @@ export const modelPluralEnglishMessages: Record<string, string> = {
   'commerce.models.PurchaseOrder.plural_label': 'Purchase orders',
   'commerce.models.SalesContract.plural_label': 'Sales contracts',
   'commerce.models.SupplierQuote.plural_label': 'Supplier quotes',
-  'commerce.models.TaxSettings.plural_label': 'Tax settingses',
+  'commerce.models.TaxSettings.plural_label': 'Tax settings',
   'commerce.models.WholesaleOrder.plural_label': 'Wholesale orders',
 };

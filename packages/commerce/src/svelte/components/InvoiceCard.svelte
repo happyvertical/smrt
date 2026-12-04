@@ -111,6 +111,12 @@ const isOverdue = $derived.by(() => {
       : invoice.dueDate;
   return due < new Date();
 });
+const statusLabel = $derived(
+  retained?.statusLabel ??
+    (isOverdue || invoice.status === 'overdue'
+      ? t(B['commerce.invoice_card.overdue'])
+      : localizeStatus(invoice.status, t)),
+);
 </script>
 
 {#if href}
@@ -118,7 +124,7 @@ const isOverdue = $derived.by(() => {
     <div class="smrt-invoice-card__header" data-smrt-part="header">
       <span class="smrt-invoice-card__title" data-smrt-part="title">{invoice.invoiceNumber}</span>
       <span class="smrt-invoice-card__status {isOverdue ? 'smrt-invoice-card__status-error' : statusClass}" data-smrt-part="status">
-        {isOverdue ? t(B["commerce.invoice_card.overdue"]) : retained?.statusLabel ?? localizeStatus(invoice.status,t)}
+        {statusLabel}
       </span>
     </div>
 
@@ -161,7 +167,7 @@ const isOverdue = $derived.by(() => {
     <div class="smrt-invoice-card__header" data-smrt-part="header">
       <span class="smrt-invoice-card__title" data-smrt-part="title">{invoice.invoiceNumber}</span>
       <span class="smrt-invoice-card__status {isOverdue ? 'smrt-invoice-card__status-error' : statusClass}" data-smrt-part="status">
-        {isOverdue ? t(B["commerce.invoice_card.overdue"]) : localizeStatus(invoice.status,t)}
+        {statusLabel}
       </span>
     </div>
 

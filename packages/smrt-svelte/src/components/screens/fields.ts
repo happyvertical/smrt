@@ -10,11 +10,13 @@
  * `basic` markers anywhere => everything basic; any marker => unmarked fields
  * advanced).
  */
+
 import {
   fieldLabelMessageKey,
   modelLabelMessageKey,
   modelPluralLabelMessageKey,
 } from '@happyvertical/smrt-core/ui-metadata';
+import { M } from '../../i18n/strings.screens.js';
 import { screenReferenceTarget } from './references.js';
 import { deriveFieldRoles, type FieldRole } from './roles.js';
 import type {
@@ -136,6 +138,34 @@ export function screenTitles(
   };
 }
 
+const stockActionTitles = new WeakMap<
+  ScreenCollectionDefinition,
+  { singular: boolean; plural: boolean }
+>();
+
+/** Retain server-generated cookbook caption provenance outside the definition. */
+export function registerStockScreenTitles(
+  definition: ScreenCollectionDefinition,
+  stock: { singular: boolean; plural: boolean },
+): ScreenCollectionDefinition {
+  stockActionTitles.set(definition, stock);
+  return definition;
+}
+
+/** Action templates keep caller captions exact and retain the stock noun forms. */
+export function screenActionName(
+  definition: ScreenCollectionDefinition,
+  caption: string,
+  count: 'singular' | 'plural',
+): string {
+  const authored =
+    typeof definition.label === 'string' ||
+    (count === 'singular' && typeof definition.singularLabel === 'string');
+  return authored && !stockActionTitles.get(definition)?.[count]
+    ? caption
+    : caption.toLowerCase();
+}
+
 /** Only an actual owning enum member may use its supplied presentation hint. */
 export function screenEnumLabel(
   value: string,
@@ -232,6 +262,20 @@ export function screenSourceError(
     return `Field policy is for '${policy.objectRef}', not '${definition.objectRef}'.`;
   }
   return null;
+}
+
+/** Presentation for the existing structural mismatch guard. */
+export function screenPolicyErrorText(
+  definition: ScreenCollectionDefinition,
+  policy: ScreenPolicy | undefined | null,
+  translate: (key: string, variables: Record<string, string>) => string,
+): string | null {
+  return policy && screenSourceError(definition, policy)
+    ? translate(M['ui.screens.policy_mismatch'], {
+        policyObject: policy.objectRef,
+        screenObject: definition.objectRef,
+      })
+    : null;
 }
 
 interface Candidate {

@@ -1,5 +1,5 @@
 import { clearWidgetTitleHints } from './model.js';
-import { widgetText } from './presentation.js';
+import { resolveOverviewWidgetTitle, widgetText } from './presentation.js';
 /**
  * Structured overview operations (#3727 phase 4): the batch an assistant (or
  * any other non-UI caller) applies to an overview, and the description it
@@ -551,12 +551,6 @@ export function describeOverview(
     }
     return out;
   };
-  const titleOf = (widget: OverviewWidget): string => {
-    const title = widget.options.title;
-    if (typeof title === 'string' && title) return title;
-    const def = registry.get(widget.type);
-    return def ? widgetText(t, def.title, def.titleKey) : widget.type;
-  };
   return {
     id: definition.id,
     canCustomize: input.canCustomize,
@@ -576,7 +570,7 @@ export function describeOverview(
     widgets: resolved.document.widgets.map((widget, index) => ({
       ...cloneWidget(widget),
       index,
-      title: titleOf(widget),
+      title: resolveOverviewWidgetTitle(widget, registry.get(widget.type), t),
     })),
   };
 }

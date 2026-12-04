@@ -179,6 +179,31 @@ test('actual factory registrations select known keys and both review variants', 
   );
 });
 
+test('both stock review registrations declare the same required untitled Submission argument', () => {
+  const { standard, workbook } = handlers();
+  for (const handler of [standard, workbook]) {
+    assert.equal(handler.id, '@happyvertical/smrt-education:review-submission');
+    assert.equal(handler.version, '1');
+    assert.equal(handler.labelKey, 'education.handlers.review_submission.label');
+    assert.equal(
+      handler.candidateLabelKey,
+      'education.handlers.review_submission.current_attempt',
+    );
+    assert.equal(handler.operation.model, '@happyvertical/smrt-education:Grade');
+    assert.equal(handler.operation.action, 'create');
+    assert.equal(handler.operation.version, '1');
+    assert.ok(handler.argsSchema.required.includes('submissionId'));
+    const field = handler.argsSchema.properties.submissionId;
+    assert.deepEqual(Object.keys(field).sort(), ['maxLength', 'minLength', 'type']);
+    assert.equal(field.type, 'string');
+    assert.equal(field.minLength, 1);
+    assert.equal(field.maxLength, 64);
+    const reference = handler.discovery.references.submissionId;
+    assert.equal(reference.kind, 'candidate');
+    assert.equal(reference.model, '@happyvertical/smrt-education:Submission');
+  }
+});
+
 test('presentation hints preserve registration data under the same import fixtures', () => {
   for (const [name, handler] of Object.entries(handlers())) {
     assert.equal(canonicalDigest(handler), canonicalHashes[name], name);

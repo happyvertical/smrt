@@ -1,7 +1,6 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { screenPresentationValue } from './record-presentation.js';
 import {
-  screenRecordLabel,
+  presentedReferenceLabel,
   screenReferenceId,
   screenReferenceTarget,
 } from './references.js';
@@ -76,21 +75,7 @@ export function useScreenReferenceLabels(
     label: (field: ScreenField, id: string) => {
       const entry = names[JSON.stringify([field.name, id])];
       if (!entry) return undefined;
-      const labelField = entry.definition.displayLabelField;
-      return screenRecordLabel(
-        entry.definition,
-        labelField
-          ? {
-              ...entry.record,
-              [labelField]: screenPresentationValue(
-                entry.record,
-                entry.definition,
-                labelField,
-                t,
-              ),
-            }
-          : entry.record,
-      );
+      return presentedReferenceLabel(entry.definition, entry.record, t);
     },
   };
 }

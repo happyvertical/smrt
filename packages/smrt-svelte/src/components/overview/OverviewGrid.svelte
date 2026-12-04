@@ -30,8 +30,13 @@ import { flipRow } from '../workspace/admin-shell/motion.js';
 import ShellIconButton from '../workspace/admin-shell/ShellIconButton.svelte';
 import ShellSectionIcon from '../workspace/admin-shell/ShellSectionIcon.svelte';
 import type { OverviewOpResult } from './controller.svelte.js';
+import { overviewTitleEdited } from './controller.svelte.js';
 import type { OverviewGridProps } from './grid-types.js';
-import { widgetText } from './presentation.js';
+import {
+  overviewTitleVariables,
+  resolveOverviewWidgetTitle,
+  widgetText,
+} from './presentation.js';
 import { spanFromKey, spanFromPointer } from './resize.js';
 import { defaultWidgetOptions } from './schema.js';
 import type {
@@ -77,34 +82,14 @@ interface Row {
   def: ReturnType<typeof registry.get>;
 }
 
-function titleVariablesFor(widget: OverviewWidget) {
-  const variables = { ...widget.titleVariables };
-  const key = variables.modelKey;
-  if (typeof key === 'string' && i18n.hasMessage(key)) variables.model = t(key);
-  return variables;
-}
-
 const rows = $derived<Row[]>(
   controller.document.widgets.map((widget) => {
     const def = registry.get(widget.type);
-    const custom =
-      typeof widget.options.title === 'string'
-        ? widget.options.title.trim()
-        : '';
-    const titleVariables = titleVariablesFor(widget);
-    const localizedTitle = widget.titleKey
-      ? t(widget.titleKey, titleVariables)
-      : '';
-    const title =
-      widget.titleKey && localizedTitle !== widget.titleKey
-        ? localizedTitle
-        : custom;
     const entry = controller.entry(widget);
     return {
       widget,
       def,
-      title:
-        title || (def ? widgetText(t, def.title, def.titleKey) : widget.type),
+      title: resolveOverviewWidgetTitle(widget, def, t),
       status: entry.status,
       data: entry.data,
       loadedAt: entry.loadedAt,
@@ -339,6 +324,7 @@ function saveOptions(
       : controller.setOptions(current.id, options, {
           preserveTitlePresentation:
             !!edit && !edit.changedKeys.includes('title'),
+          [overviewTitleEdited]: edit?.changedKeys.includes('title'),
         });
   if (result.ok) {
     say(
@@ -369,7 +355,7 @@ const configureTitlePresentation = $derived(
   configureWidget?.titleKey
     ? {
         key: configureWidget.titleKey,
-        variables: titleVariablesFor(configureWidget),
+        variables: overviewTitleVariables(configureWidget, t),
       }
     : undefined,
 );

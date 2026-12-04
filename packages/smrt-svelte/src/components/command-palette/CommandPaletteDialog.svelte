@@ -31,7 +31,7 @@ import { palettePicker } from './context.js';
 import type { CommandPaletteController } from './controller.svelte.js';
 import {
   DEFAULT_PALETTE_HOTKEYS,
-  formatPaletteHotkey,
+  formatLocalizedPaletteHotkey,
   isApplePlatform,
   isPaletteHotkeyEvent,
   type PaletteHotkey,
@@ -204,7 +204,7 @@ const inputLabel = $derived(label ?? t(M['ui.command_palette.input_label']));
           <div class="smrt-command-palette-dialog__heading" id={`${listId}-g${sectionIndex}`} data-smrt-part="label">{section.label}</div>
           {#each section.results as result (result.key)}
             {@const path = iconPath(result.item.icon)}
-            {@const shortcut = result.item.shortcut ? formatPaletteHotkey(result.item.shortcut, apple) : ''}
+            {@const shortcut = result.item.shortcut ? formatLocalizedPaletteHotkey(result.item.shortcut, apple, t) : ''}
             <!-- The combobox input owns the keyboard (aria-activedescendant); rows are pointer targets. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div

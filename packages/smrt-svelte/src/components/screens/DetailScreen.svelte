@@ -24,7 +24,8 @@ import {
   deriveScreenFields,
   groupScreenFields,
   humanizeFieldName,
-  screenSourceError,
+  screenActionName,
+  screenPolicyErrorText,
   screenTitles,
 } from './fields.js';
 import { screenPresentationValue } from './record-presentation.js';
@@ -82,7 +83,7 @@ const locale = $derived(localeProp ?? screenI18n.locale);
 const titles = $derived(
   screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
 );
-const sourceError = $derived(screenSourceError(definition, policy));
+const sourceError = $derived(screenPolicyErrorText(definition, policy, t));
 
 const allFields = $derived(
   sourceError
@@ -251,7 +252,7 @@ async function confirmDelete(): Promise<void> {
     {#snippet actions()}
       {#if onback}
         <Button variant="ghost" onclick={onback}>
-          {backLabel ?? t(M['ui.screens.back'], { name: titles.plural.toLowerCase() })}
+          {backLabel ?? t(M['ui.screens.back'], { name: screenActionName(definition, titles.plural, 'plural') })}
         </Button>
       {/if}
       {#if extraActions}{@render extraActions()}{/if}
@@ -299,7 +300,7 @@ async function confirmDelete(): Promise<void> {
 {#if ondelete}
   <ConfirmDialog
     open={confirmOpen}
-    title={t(M['ui.screens.delete_title'], { name: titles.singular.toLowerCase() })}
+    title={t(M['ui.screens.delete_title'], { name: screenActionName(definition, titles.singular, 'singular') })}
     message={t(M['ui.screens.delete_message'])}
     confirmLabel={t(M['ui.screens.delete'])}
     cancelLabel={t(M['ui.screens.cancel'])}

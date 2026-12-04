@@ -16,6 +16,7 @@ import type { IntakeReviewHost } from '../../review-dto.js';
 import {
   type ArgumentField,
   argumentFields,
+  argumentFieldTitle,
   localDateTime,
 } from '../argument-fields.js';
 import { M } from '../i18n.js';
@@ -143,7 +144,8 @@ function text(input: unknown): string {
 {#if !parsed}<p role="status">{t(M['ingestion.fieldsUnavailable'])}</p>{/if}
 {#each fields as field (field.name)}
 {@const current = parsed?.[field.name]}
-{@const name = field.required ? `${field.title} *` : field.title}
+{@const title = argumentFieldTitle(field, catalog, i18n)}
+{@const name = field.required ? `${title} *` : title}
 <div class="smrt-argument-fields__field" data-smrt-part="field" data-field={field.name}>
 {#if field.kind === 'candidate'}
 {@const options = (found[field.name] ?? []).map((entry) => ({ value: entry.id, label: proposalCandidateCaption(entry.label, catalog, i18n) }))}

@@ -900,6 +900,14 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Las pruebas de origen actuales ya no coinciden con esta celda materializada del informe.',
   'commerce.tax_summary.warning.incomplete':
     'Este detalle está incompleto: {code}.',
+  'commerce.tax_summary.warning.expense_source':
+    'Este detalle está incompleto porque la fuente de gastos no está disponible.',
+  'commerce.tax_summary.warning.ledger_source':
+    'Este detalle está incompleto porque la fuente contable no está disponible.',
+  'commerce.tax_summary.warning.source_provenance_missing':
+    'Este detalle está incompleto porque no se pudo verificar el origen de los datos.',
+  'commerce.tax_summary.warning.materialized_incomplete':
+    'Este detalle está incompleto porque los datos guardados del informe están incompletos.',
   'commerce.money_error.amount_text':
     'Los importes deben ser texto decimal no negativo.',
   'commerce.money_error.precision':

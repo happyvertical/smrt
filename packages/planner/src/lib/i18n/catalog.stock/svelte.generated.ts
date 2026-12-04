@@ -140,6 +140,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Undo',
     },
     {
+      key: 'ui.activity_status.canceled',
+      locale: 'en',
+      template: 'Canceled',
+    },
+    {
+      key: 'ui.activity_status.completed',
+      locale: 'en',
+      template: 'Completed',
+    },
+    {
       key: 'ui.activity_ticker.empty',
       locale: 'en',
       template: 'No active processes',
@@ -501,6 +511,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{card} position {position} of {count} in {column}.',
     },
     {
+      key: 'ui.board.role_description',
+      locale: 'en',
+      template: 'board',
+    },
+    {
       key: 'ui.board.unavailable_column',
       locale: 'en',
       template: '{column} is unavailable.',
@@ -630,6 +645,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.command_palette.input_label',
       locale: 'en',
       template: 'Search or run a command',
+    },
+    {
+      key: 'ui.command_palette.modifier_alt',
+      locale: 'en',
+      template: 'Alt',
+    },
+    {
+      key: 'ui.command_palette.modifier_ctrl',
+      locale: 'en',
+      template: 'Ctrl',
+    },
+    {
+      key: 'ui.command_palette.modifier_meta',
+      locale: 'en',
+      template: 'Meta',
+    },
+    {
+      key: 'ui.command_palette.modifier_shift',
+      locale: 'en',
+      template: 'Shift',
     },
     {
       key: 'ui.command_palette.new_model',
@@ -3944,6 +3979,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Not set',
     },
     {
+      key: 'ui.screens.policy_mismatch',
+      locale: 'en',
+      template: "Field policy is for '{policyObject}', not '{screenObject}'.",
+    },
+    {
       key: 'ui.screens.reference_clear',
       locale: 'en',
       template: 'Clear {name}',
@@ -4979,6 +5019,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Select a tool to begin.',
     },
     {
+      key: 'ui.tools_dock.tool_button',
+      locale: 'en',
+      template: '{label} tool',
+    },
+    {
       key: 'ui.tools_dock.workspace_tools',
       locale: 'en',
       template: 'Workspace tools',
@@ -5050,6 +5095,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.workspace_shell.inspector_tools',
       locale: 'en',
       template: 'Inspector tools',
+    },
+    {
+      key: 'ui.workspace_shell.mode_active',
+      locale: 'en',
+      template: 'Active',
+    },
+    {
+      key: 'ui.workspace_shell.mode_attention',
+      locale: 'en',
+      template: 'Needs attention',
+    },
+    {
+      key: 'ui.workspace_shell.mode_local_only',
+      locale: 'en',
+      template: 'Local only',
+    },
+    {
+      key: 'ui.workspace_shell.mode_offline',
+      locale: 'en',
+      template: 'Offline',
     },
     {
       key: 'ui.workspace_shell.primary_navigation',
@@ -5196,6 +5261,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.activity_list.undo',
       locale: 'es',
       template: 'Deshacer',
+    },
+    {
+      key: 'ui.activity_status.canceled',
+      locale: 'es',
+      template: 'Cancelada',
+    },
+    {
+      key: 'ui.activity_status.completed',
+      locale: 'es',
+      template: 'Completada',
     },
     {
       key: 'ui.activity_ticker.empty',
@@ -5559,6 +5634,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{card}, posición {position} de {count} en {column}.',
     },
     {
+      key: 'ui.board.role_description',
+      locale: 'es',
+      template: 'tablero',
+    },
+    {
       key: 'ui.board.unavailable_column',
       locale: 'es',
       template: '{column} no está disponible.',
@@ -5689,6 +5769,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.command_palette.input_label',
       locale: 'es',
       template: 'Buscar o ejecutar un comando',
+    },
+    {
+      key: 'ui.command_palette.modifier_alt',
+      locale: 'es',
+      template: 'Alt',
+    },
+    {
+      key: 'ui.command_palette.modifier_ctrl',
+      locale: 'es',
+      template: 'Ctrl',
+    },
+    {
+      key: 'ui.command_palette.modifier_meta',
+      locale: 'es',
+      template: 'Meta',
+    },
+    {
+      key: 'ui.command_palette.modifier_shift',
+      locale: 'es',
+      template: 'Mayús',
     },
     {
       key: 'ui.command_palette.new_model',
@@ -9026,6 +9126,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Sin establecer',
     },
     {
+      key: 'ui.screens.policy_mismatch',
+      locale: 'es',
+      template:
+        'La política de campos corresponde a «{policyObject}», no a «{screenObject}».',
+    },
+    {
       key: 'ui.screens.reference_clear',
       locale: 'es',
       template: 'Borrar {name}',
@@ -10067,6 +10173,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Selecciona una herramienta para comenzar.',
     },
     {
+      key: 'ui.tools_dock.tool_button',
+      locale: 'es',
+      template: 'Herramienta {label}',
+    },
+    {
       key: 'ui.tools_dock.workspace_tools',
       locale: 'es',
       template: 'Herramientas del espacio de trabajo',
@@ -10140,6 +10251,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.workspace_shell.inspector_tools',
       locale: 'es',
       template: 'Herramientas del inspector',
+    },
+    {
+      key: 'ui.workspace_shell.mode_active',
+      locale: 'es',
+      template: 'Activo',
+    },
+    {
+      key: 'ui.workspace_shell.mode_attention',
+      locale: 'es',
+      template: 'Requiere atención',
+    },
+    {
+      key: 'ui.workspace_shell.mode_local_only',
+      locale: 'es',
+      template: 'Solo local',
+    },
+    {
+      key: 'ui.workspace_shell.mode_offline',
+      locale: 'es',
+      template: 'Sin conexión',
     },
     {
       key: 'ui.workspace_shell.primary_navigation',

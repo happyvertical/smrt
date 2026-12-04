@@ -42,6 +42,7 @@ import DetailScreen from './DetailScreen.svelte';
 import EditForm from './EditForm.svelte';
 import {
   deriveScreenFields,
+  screenActionName,
   screenSourceError,
   screenTitles,
 } from './fields.js';
@@ -52,7 +53,7 @@ import {
   totalsFields,
 } from './record-header.js';
 import { screenPresentationValue } from './record-presentation.js';
-import type { ScreenRelation } from './relations.js';
+import { relationKey, type ScreenRelation } from './relations.js';
 import { currencyCodeField, deriveFieldRoles } from './roles.js';
 import type { RecordScreenProps } from './types.js';
 
@@ -125,7 +126,9 @@ const recordId = $derived(
 );
 const editing = $derived(mode === 'edit');
 const editTitle = $derived(
-  t(M['ui.screens.edit_title'], { name: titles.singular.toLowerCase() }),
+  t(M['ui.screens.edit_title'], {
+    name: screenActionName(definition, titles.singular, 'singular'),
+  }),
 );
 
 const roles = $derived(deriveFieldRoles(definition));
@@ -190,8 +193,11 @@ const widgetRegistry = untrack(() => {
   if (records) {
     const recordWidgets = createWidgetRegistry();
     registerRecordWidgets(recordWidgets, {
-      relations,
-      records,
+      get relations() {
+        return relations;
+      },
+      records: (options, ctx) =>
+        loaders?.records?.(options, ctx) ?? { rows: [] },
       viewAllHref: (relation) => viewAllHref?.(relation),
       totals: () => recordTotals(record, roles, viewFields),
       storedTotals: () => lineItemStoredTotals?.(),
@@ -287,16 +293,50 @@ const detailExclude = $derived([
   ...(totalsBlockShown ? totalsFields(roles) : []),
 ]);
 
-// A host-owned override can change outside the controller; a record change
-// means every panel reads a different parent.
-let loadedFor = untrack(() => recordId);
+// A record change reloads its widgets. Only real relation projections or
+// record sources reload related widgets; changing captions keeps the active tab.
+const relationProjection = $derived(
+  JSON.stringify(
+    relations
+      .map((relation) => [
+        relationKey(relation),
+        relation.kind,
+        relation.sort,
+        relation.columns?.map((column) => column.key),
+      ])
+      .sort(([a], [b]) => String(a).localeCompare(String(b))),
+  ),
+);
+let loadedFor = untrack(() => ({
+  id: recordId,
+  objectRef: definition.objectRef,
+  projection: relationProjection,
+  records: loaders?.records,
+}));
 $effect(() => {
-  const id = recordId;
-  if (id === loadedFor) return;
-  loadedFor = id;
+  const next = {
+    id: recordId,
+    objectRef: definition.objectRef,
+    projection: relationProjection,
+    records: loaders?.records,
+  };
+  const parentChanged =
+    next.id !== loadedFor.id || next.objectRef !== loadedFor.objectRef;
+  const relationsChanged =
+    next.projection !== loadedFor.projection ||
+    next.records !== loadedFor.records;
+  if (!parentChanged && !relationsChanged) return;
+  loadedFor = next;
   untrack(() => {
-    for (const widget of controller.document.widgets)
-      controller.reload(widget.id);
+    for (const widget of controller.document.widgets) {
+      if (
+        parentChanged ||
+        widget.type === 'related' ||
+        widget.type === 'line-items'
+      ) {
+        controller.reload(widget.id);
+      }
+    }
   });
 });
 $effect(() => {

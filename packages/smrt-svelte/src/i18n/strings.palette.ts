@@ -1,6 +1,10 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.command_palette.modifier_ctrl': 'Ctrl',
+  'ui.command_palette.modifier_meta': 'Meta',
+  'ui.command_palette.modifier_alt': 'Alt',
+  'ui.command_palette.modifier_shift': 'Shift',
   'ui.command_palette.title': 'Command palette',
   'ui.command_palette.input_label': 'Search or run a command',
   'ui.command_palette.placeholder': 'Search or run a command',

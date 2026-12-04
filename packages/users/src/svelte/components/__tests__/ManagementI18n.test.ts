@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
+import type { I18nStore } from '@happyvertical/smrt-ui/i18n';
 import {
   expectNoA11yViolations,
   fireEvent,
   render,
   screen,
   userEvent,
+  within,
 } from '@happyvertical/smrt-vitest/svelte';
+import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Harness from './ManagementI18nHarness.svelte';
 
@@ -87,6 +90,52 @@ describe('translated user management', () => {
     expect(
       screen.getByRole('button', { name: 'Enviar invitación' }),
     ).toBeInTheDocument();
+  });
+
+  it('updates the shared Modal close button on the same open invitation dialog', async () => {
+    const onclose = vi.fn();
+    const onsubmit = vi.fn();
+    let i18n!: I18nStore;
+    render(Harness, {
+      props: {
+        view: 'invite',
+        onclose,
+        onsubmit,
+        onstore: (store) => {
+          i18n = store;
+        },
+      },
+    });
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', {
+      name: 'Invitar a un usuario a Organización con un nombre muy largo',
+    });
+    const controls = within(dialog);
+    const close = controls.getByRole('button', { name: 'Cerrar ventana' });
+    expect(dialog.open).toBe(true);
+    expect(close).toHaveAttribute('data-smrt-part', 'close');
+    const email = controls.getByLabelText('Correo electrónico');
+    await fireEvent.input(email, { target: { value: 'invite@example.test' } });
+
+    i18n.snapshot = { locale: 'en', messages: {} };
+    await tick();
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Invite User to Organización con un nombre muy largo',
+      }),
+    ).toBe(dialog);
+    expect(dialog.open).toBe(true);
+    expect(controls.getByRole('button', { name: 'Close modal' })).toBe(close);
+    expect(controls.getByLabelText('Email address')).toHaveValue(
+      'invite@example.test',
+    );
+    expect(controls.getByLabelText('Role')).toHaveValue('member');
+    expect(
+      controls.getByRole('option', { name: 'Miembro' }),
+    ).toBeInTheDocument();
+    expect(onclose).not.toHaveBeenCalled();
+    await userEvent.click(close);
+    expect(onclose).toHaveBeenCalledOnce();
+    expect(onsubmit).not.toHaveBeenCalled();
   });
 
   it('translates invitation rejection without exposing transport errors and permits retry', async () => {

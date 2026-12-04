@@ -38,7 +38,11 @@ export async function loadSectionWidget(
     { widgets: [widget] },
     definition,
     registry,
-    { ...context, signal, locale: 'en-US' },
+    {
+      ...context,
+      signal,
+      locale: typeof context.locale === 'string' ? context.locale : 'en-US',
+    },
   );
   const result = loaded.widgets[0];
   if (!result || result.status === 'error') {

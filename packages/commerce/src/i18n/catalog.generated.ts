@@ -3267,9 +3267,33 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The current source evidence no longer matches this materialized report cell.',
     },
     {
+      key: 'commerce.tax_summary.warning.expense_source',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the expense source is unavailable.',
+    },
+    {
       key: 'commerce.tax_summary.warning.incomplete',
       locale: 'en',
       template: 'This drilldown is incomplete: {code}.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.ledger_source',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the ledger source is unavailable.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.materialized_incomplete',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the saved report data is incomplete.',
+    },
+    {
+      key: 'commerce.tax_summary.warning.source_provenance_missing',
+      locale: 'en',
+      template:
+        'This drilldown is incomplete because the source of the underlying data could not be verified.',
     },
     {
       key: 'commerce.unbilled_items.create_invoice',

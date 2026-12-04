@@ -16,7 +16,7 @@ export function findLabelInNav(items: NavItem[], href: string): string | null {
     if (item.href === href) return item.label;
     if (item.children?.length) {
       const label = findLabelInNav(item.children, href);
-      if (label) return label;
+      if (label !== null) return label;
     }
   }
   return null;

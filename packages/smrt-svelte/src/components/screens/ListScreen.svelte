@@ -19,7 +19,8 @@ import { M } from '../../i18n/strings.screens.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import {
   deriveScreenFields,
-  screenSourceError,
+  screenActionName,
+  screenPolicyErrorText,
   screenTitles,
 } from './fields.js';
 import { screenPresentationValue } from './record-presentation.js';
@@ -74,7 +75,10 @@ const titles = $derived(
   screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
 );
 const heading = $derived(title ?? titles.plural);
-const sourceError = $derived(screenSourceError(definition, policy));
+const actionHeading = $derived(
+  title ?? screenActionName(definition, heading, 'plural'),
+);
+const sourceError = $derived(screenPolicyErrorText(definition, policy, t));
 const idField = $derived(definition.idField ?? 'id');
 
 const fields = $derived(
@@ -174,7 +178,7 @@ function matches(row: DisplayRow): boolean {
       {#if extraActions}{@render extraActions()}{/if}
       {#if oncreate}
         <Button variant="primary" onclick={oncreate}>
-          {t(M['ui.screens.create_action'], { name: titles.singular.toLowerCase() })}
+          {t(M['ui.screens.create_action'], { name: screenActionName(definition, titles.singular, 'singular') })}
         </Button>
       {/if}
     {/snippet}
@@ -192,8 +196,8 @@ function matches(row: DisplayRow): boolean {
           onsearch={(next) => {
             query = next;
           }}
-          label={t(M['ui.screens.search'], { name: heading.toLowerCase() })}
-          placeholder={t(M['ui.screens.search'], { name: heading.toLowerCase() })}
+          label={t(M['ui.screens.search'], { name: actionHeading })}
+          placeholder={t(M['ui.screens.search'], { name: actionHeading })}
         />
       </div>
     {/if}
@@ -217,9 +221,9 @@ function matches(row: DisplayRow): boolean {
         <EmptyState
           title={needle
             ? t(M['ui.screens.empty_search'])
-            : t(M['ui.screens.empty_title'], { name: heading.toLowerCase() })}
+            : t(M['ui.screens.empty_title'], { name: actionHeading })}
           actionLabel={!needle && oncreate
-            ? t(M['ui.screens.create_action'], { name: titles.singular.toLowerCase() })
+            ? t(M['ui.screens.create_action'], { name: screenActionName(definition, titles.singular, 'singular') })
             : undefined}
           onaction={!needle ? oncreate : undefined}
         />

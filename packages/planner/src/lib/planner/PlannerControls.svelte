@@ -149,10 +149,13 @@ const ownLayout =
     ? new ShellLayoutController({
         nav: () => [],
         groups: () =>
-          cookbookNavGroups({
-            recipes: recipeState.ids,
-            features: recipeState.features,
-          }),
+          cookbookNavGroups(
+            {
+              recipes: recipeState.ids,
+              features: recipeState.features,
+            },
+            i18n,
+          ),
         panels: () => undefined,
         layout: () => cookbookStore.layout,
         editable: () => true,

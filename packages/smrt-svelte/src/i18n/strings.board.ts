@@ -1,6 +1,7 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.board.role_description': 'board',
   'ui.board.label': 'Board',
   'ui.board.column': '{label}, {count} cards',
   'ui.board.collapse_column': 'Collapse {label}',

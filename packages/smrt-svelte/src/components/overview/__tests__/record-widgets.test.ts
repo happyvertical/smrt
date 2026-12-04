@@ -7,6 +7,7 @@ import { deriveScreenRelations } from '../../screens/relations.js';
 import { createWidgetRegistry } from '../registry.js';
 import type { OverviewOptions, WidgetLoadContext } from '../types.js';
 import LineItemsWidget from '../widgets/LineItemsWidget.svelte';
+import RecordTable from '../widgets/RecordTable.svelte';
 import RelatedWidget from '../widgets/RelatedWidget.svelte';
 import {
   createLineItemsLoader,
@@ -14,6 +15,7 @@ import {
   relatedRelations,
   relatedTabOptions,
 } from '../widgets/record-loaders.js';
+import { resolveRecordColumns } from '../widgets/record-table.js';
 import { registerRecordWidgets } from '../widgets/record-widgets.js';
 
 const relations = deriveScreenRelations(shopDefinitions, '@acme/shop:Customer');
@@ -291,4 +293,22 @@ it('keeps hidden line amounts out of the authorized line-items footer and fallba
   expect(screen.getByText('Part A')).toBeInTheDocument();
   expect(screen.queryByText('Hidden line amount')).not.toBeInTheDocument();
   expect(screen.queryByText('$9,123.00')).not.toBeInTheDocument();
+});
+
+it('preserves an empty column caption and only substitutes a title for an absent raw cell', () => {
+  const columns = resolveRecordColumns(
+    ['state'],
+    [{ key: 'state', label: '', enum: ['active'], enumLabels: { active: '' } }],
+  );
+  expect(columns[0].label).toBe('');
+  render(RecordTable, {
+    locale: 'en-US',
+    columns,
+    rows: [
+      { id: 'present', title: 'Must stay hidden', cells: { state: 'active' } },
+      { id: 'absent', title: 'Fallback title' },
+    ],
+  });
+  expect(screen.queryByText('Must stay hidden')).not.toBeInTheDocument();
+  expect(screen.getByText('Fallback title')).toBeInTheDocument();
 });

@@ -12,8 +12,12 @@ import type {
   SortableItemMove,
 } from '../../sortable/types.js';
 import { useShellLayout } from './layout-context.js';
-import type { ShellLayoutController } from './layout-controller.svelte.js';
+import {
+  createStockSection,
+  type ShellLayoutController,
+} from './layout-controller.svelte.js';
 import ShellIconButton from './ShellIconButton.svelte';
+import { resolveShellPanelLabel } from './settings.js';
 import TenantNav from './TenantNav.svelte';
 
 interface Props {
@@ -81,7 +85,7 @@ function rename(id: string, event: Event): void {
 }
 
 async function createSection(): Promise<void> {
-  const id = layout.createSection(
+  const id = layout[createStockSection](
     t(M['ui.shell_layout_editor.new_section_label']),
   );
   if (!id) return;
@@ -138,7 +142,7 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
           <Switch
             interaction={false}
             checked={panel.visible}
-            label={t(M['ui.shell_layout_editor.show_panel'], { panel: panel.label })}
+            label={t(M['ui.shell_layout_editor.show_panel'], { panel: resolveShellPanelLabel(panel, t) })}
             onchange={(event) =>
               layout.setPanel(panel.edge, { visible: event.currentTarget.checked })}
           />
@@ -146,7 +150,7 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
             interaction={false}
             checked={panel.initial === 'expanded'}
             disabled={!panel.visible}
-            label={t(M['ui.shell_layout_editor.start_expanded'], { panel: panel.label })}
+            label={t(M['ui.shell_layout_editor.start_expanded'], { panel: resolveShellPanelLabel(panel, t) })}
             onchange={(event) =>
               layout.setPanel(panel.edge, {
                 initial: event.currentTarget.checked ? 'expanded' : 'collapsed',
@@ -154,7 +158,7 @@ function oncontainermove(move: SortableContainerMove<NavContainer>): void {
           />
         {:else}
           <span class="smrt-shell-layout-editor__muted" data-smrt-part="description">
-            {t(M['ui.shell_layout_editor.panel_unavailable'], { panel: panel.label })}
+            {t(M['ui.shell_layout_editor.panel_unavailable'], { panel: resolveShellPanelLabel(panel, t) })}
           </span>
         {/if}
       </div>

@@ -108,6 +108,8 @@ function defaultMessage(batch: OverviewAssistantBatch): string {
   return 'The assistant updated this overview.';
 }
 
+export const overviewUndoCopy = Symbol('overview-undo-copy');
+
 export class OverviewAssistant {
   readonly controller: OverviewController;
   readonly #options: OverviewAssistantOptions;
@@ -133,6 +135,16 @@ export class OverviewAssistant {
   /** The last applied batch while it can still be undone. */
   get lastBatch(): OverviewAssistantBatch | null {
     return this.#last;
+  }
+
+  get [overviewUndoCopy](): Pick<
+    OverviewAssistantOptions,
+    'message' | 'undoLabel'
+  > {
+    return {
+      message: this.#options.message,
+      undoLabel: this.#options.undoLabel,
+    };
   }
 
   /** Text for the Undo affordance. */

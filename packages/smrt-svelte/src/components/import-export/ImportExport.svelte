@@ -13,6 +13,7 @@ import { M } from '../../i18n/strings.import-export.js';
 import { L } from '../../i18n/strings.localization.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import { screenTitles } from '../screens/fields.js';
+import { ExportLimitError } from './collection-adapter.js';
 import { CsvParseError, parseTable } from './csv.js';
 import { downloadFile } from './download.js';
 import { buildExportFile, type ExportFormat } from './export.js';
@@ -352,9 +353,27 @@ let format = $state<ExportFormat>('csv');
 let includeHeader = $state(true);
 let headerStyle = $state<'name' | 'label'>('name');
 let exporting = $state(false);
-let exportMessage = $state<{ kind: 'success' | 'error'; text: string } | null>(
-  null,
-);
+let exportOutcome = $state<
+  | { kind: 'success'; rows: number; columns: number; filename: string }
+  | { kind: 'error'; limit: number }
+  | { kind: 'error'; failure: ReturnType<typeof importExportFailure> }
+  | null
+>(null);
+const exportText = $derived.by(() => {
+  if (!exportOutcome) return '';
+  if (exportOutcome.kind === 'success') {
+    const { rows, columns, filename } = exportOutcome;
+    return t(M['ui.importExport.export.done'], { rows, columns, filename });
+  }
+  if ('limit' in exportOutcome)
+    return t(M['ui.importExport.export.limit'], { limit: exportOutcome.limit });
+  const { failure } = exportOutcome;
+  return t(M['ui.importExport.export.failed'], {
+    reason:
+      issueDetail({ code: 'import-failed', line: 0, ...failure }) ??
+      failure.detail,
+  });
+});
 
 // Until the user touches the list, every exportable column is selected, and a
 // fields prop change keeps following that default.
@@ -370,7 +389,7 @@ function toggleColumn(name: string, on: boolean) {
 async function startExport() {
   if (!loadRows || selectedColumns.length === 0) return;
   exporting = true;
-  exportMessage = null;
+  exportOutcome = null;
   try {
     const rows = await loadRows({});
     const file = buildExportFile({
@@ -383,28 +402,17 @@ async function startExport() {
       filename,
     });
     deliver(file);
-    exportMessage = {
+    exportOutcome = {
       kind: 'success',
-      text: t(M['ui.importExport.export.done'], {
-        rows: file.rowCount,
-        columns: file.columnCount,
-        filename: file.filename,
-      }),
+      rows: file.rowCount,
+      columns: file.columnCount,
+      filename: file.filename,
     };
   } catch (error) {
-    const limit = (error as { maxRows?: number } | null)?.maxRows;
-    const failure = importExportFailure(error);
-    exportMessage = {
-      kind: 'error',
-      text:
-        typeof limit === 'number'
-          ? t(M['ui.importExport.export.limit'], { limit })
-          : t(M['ui.importExport.export.failed'], {
-              reason:
-                issueDetail({ code: 'import-failed', line: 0, ...failure }) ??
-                failure.detail,
-            }),
-    };
+    exportOutcome =
+      error instanceof ExportLimitError
+        ? { kind: 'error', limit: error.maxRows }
+        : { kind: 'error', failure: importExportFailure(error) };
   } finally {
     exporting = false;
   }
@@ -721,8 +729,8 @@ async function startExport() {
         {#if exporting}
           <p role="status" data-smrt-part="status">{t(M['ui.importExport.export.loading'])}</p>
         {/if}
-        {#if exportMessage}
-          <Alert variant={exportMessage.kind}>{exportMessage.text}</Alert>
+        {#if exportOutcome}
+          <Alert variant={exportOutcome.kind}>{exportText}</Alert>
         {/if}
       </Card>
     </div>

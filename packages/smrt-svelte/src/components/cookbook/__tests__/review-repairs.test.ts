@@ -131,7 +131,7 @@ it('restores production CookbookApp field vocabulary, existing selectors and qua
   await screen.findByText('Guest type');
   await screen.findByText('Existing guest');
   expect(projected().fields.notes.description).toBe(
-    'Notes for this guest and other people.',
+    'Notes for this customer and other customers.',
   );
   await view.rerender({ snapshot: snapshot('es') });
   await waitFor(() =>
@@ -474,7 +474,7 @@ it('retains contextual owner captions for parent and two FK roles while applying
       expect(screen.getByLabelText(label)).toBeTruthy();
     expect(projected.fields.profileId.label).toBe('Contact');
     expect(projected.fields.literal.label).toBe('Unknown item');
-    expect(projected.fields.sameEnglish.label).toBe('Guest');
+    expect(projected.fields.sameEnglish.label).toBe('Customer');
     expect(JSON.stringify(definition)).toBe(raw);
   }
 });

@@ -199,6 +199,20 @@ function updateValue() {
   onchange?.(newValue);
 }
 
+function matchesAddressOption(
+  text: string,
+  option: { label: string; value: string },
+): boolean {
+  return [option.label, option.value].some((candidate) => {
+    if (!candidate) return false;
+    const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const boundary = '[^\\p{L}\\p{M}\\p{N}_]';
+    return new RegExp(`(^|${boundary})${escaped}(?=$|${boundary})`, 'iu').test(
+      text,
+    );
+  });
+}
+
 // Parse spoken address text
 function parseSpokenAddress(text: string): Partial<AddressValue> {
   const result: Partial<AddressValue> = {};
@@ -212,29 +226,16 @@ function parseSpokenAddress(text: string): Partial<AddressValue> {
     result.postalCode = postalMatch[0].toUpperCase().replace(/\s+/g, ' ');
   }
 
-  // Try to extract province/state
-  for (const prov of provinces) {
-    const regex = new RegExp(
-      `\\b${prov.label.toLowerCase()}\\b|\\b${prov.value.toLowerCase()}\\b`,
-      'i',
-    );
-    if (regex.test(normalized)) {
-      result.province = prov.value;
-      break;
-    }
-  }
+  // Match the configured display labels and codes literally.
+  const provinceMatch = provinces.find((option) =>
+    matchesAddressOption(normalized, option),
+  );
+  if (provinceMatch) result.province = provinceMatch.value;
 
-  // Try to extract a currently configured country by its label or value.
-  for (const option of countries) {
-    const matches = [option.label, option.value].some((candidate) => {
-      const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(^|\\W)${escaped}(?=$|\\W)`, 'i').test(normalized);
-    });
-    if (matches) {
-      result.country = option.value;
-      break;
-    }
-  }
+  const countryMatch = countries.find((option) =>
+    matchesAddressOption(normalized, option),
+  );
+  if (countryMatch) result.country = countryMatch.value;
 
   // Common city extraction patterns
   const cityPatterns = [

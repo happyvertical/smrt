@@ -4,7 +4,12 @@
  * component so tests can render the actual DOM. Accepts a thin shape that
  * lets each test express only the behavior it cares about.
  */
-import { type Component, onMount } from 'svelte';
+import {
+  createI18nContext,
+  type I18nSnapshot,
+  setI18nContext,
+} from '@happyvertical/smrt-ui/i18n';
+import { type Component, onMount, untrack } from 'svelte';
 import { defineToolsDock } from '../tools-dock/define-tools-dock.svelte.js';
 import ToolsDock from '../tools-dock/ToolsDock.svelte';
 import type { AvailableTool, ToolsDockContext } from '../types.js';
@@ -19,6 +24,7 @@ interface ToolProp {
 
 interface Props {
   tools: ToolProp[];
+  snapshot?: I18nSnapshot;
   fetchAvailability?: (
     ctx: ToolsDockContext | null,
   ) => Promise<AvailableTool[]>;
@@ -35,6 +41,8 @@ interface Props {
 }
 
 const props: Props = $props();
+const snapshot = untrack(() => props.snapshot);
+if (snapshot) setI18nContext(createI18nContext(snapshot));
 
 // Use a trivial inline component as the tool body; the renderer only checks
 // that ActiveTool is defined and renders a header — the body is irrelevant

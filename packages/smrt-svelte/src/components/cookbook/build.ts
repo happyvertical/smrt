@@ -25,7 +25,11 @@ import {
   type OverviewDefinition,
   type OverviewWidget,
 } from '../overview/types.js';
-import { humanizeLabel, singularScreenLabel } from '../screens/fields.js';
+import {
+  humanizeLabel,
+  registerStockScreenTitles,
+  singularScreenLabel,
+} from '../screens/fields.js';
 import type { ScreenCollectionDefinition } from '../screens/types.js';
 import type { ShellLayout } from '../workspace/admin-shell/layout.js';
 import type {
@@ -465,6 +469,15 @@ export function cookbookScreenDefinition(
       !definition.replacedQualifiedNames?.includes(entry.model.id))
   )
     return definition;
+  const override = shell.layout?.items?.[entry.id];
+  const stockTitles = {
+    plural: entry.recipeId === null && typeof override?.label !== 'string',
+    singular:
+      entry.recipeId === null &&
+      typeof definition.singularLabel !== 'string' &&
+      typeof override?.label !== 'string' &&
+      typeof override?.singularLabel !== 'string',
+  };
   if (translate && hasMessage) {
     const nounOf = (candidate: CookbookEntry): string => {
       const override = shell.layout?.items?.[candidate.id];
@@ -562,7 +575,8 @@ export function cookbookScreenDefinition(
             : typeof labelKey === 'string' && hasMessage(labelKey)
               ? translate(labelKey)
               : humanizeLabel(name, field);
-        const rewritten = reword(label);
+        const rewritten =
+          typeof field.label === 'string' ? label : reword(label);
         if (rewritten !== label)
           next = { ...next, label: rewritten, labelKey: null };
         const relation = definition.relationships?.find(
@@ -607,7 +621,7 @@ export function cookbookScreenDefinition(
         const description =
           typeof descriptionKey === 'string' && hasMessage(descriptionKey)
             ? translate(descriptionKey)
-            : field.description;
+            : undefined;
         if (description !== undefined) {
           const changed = reword(description);
           if (changed !== description)
@@ -616,9 +630,13 @@ export function cookbookScreenDefinition(
         return [name, next];
       }),
     );
-    return { ...definition, fields, label: plural, singularLabel: singular };
+    return registerStockScreenTitles(
+      { ...definition, fields, label: plural, singularLabel: singular },
+      stockTitles,
+    );
   }
   const singular =
+    definition.singularLabel ??
     shell.layout?.items?.[entry.id]?.singularLabel ??
     (shell.layout?.items?.[entry.id]?.label
       ? singularScreenLabel(entry.label)
@@ -660,12 +678,9 @@ export function cookbookScreenDefinition(
       name,
       {
         ...field,
-        ...(reword(field.label ?? humanizeLabel(name, field)) !==
-        (field.label ?? humanizeLabel(name, field))
-          ? {
-              label: reword(field.label ?? humanizeLabel(name, field)),
-              labelKey: undefined,
-            }
+        ...(typeof field.label !== 'string' &&
+        reword(humanizeLabel(name, field)) !== humanizeLabel(name, field)
+          ? { label: reword(humanizeLabel(name, field)), labelKey: undefined }
           : {}),
         ...(typeof field.label !== 'string' &&
         typeof field.labelKey !== 'string' &&
@@ -687,7 +702,7 @@ export function cookbookScreenDefinition(
           : {}),
         ...(Object.values(definition.fields).some(
           (input) => input.writeThrough === name,
-        ) && !field.label
+        ) && typeof field.label !== 'string'
           ? {
               label:
                 translate?.('ui.cookbook.existing_records', {
@@ -695,21 +710,16 @@ export function cookbookScreenDefinition(
                 }) ?? `Existing ${singular.toLowerCase()}`,
             }
           : {}),
-        ...(field.description
-          ? {
-              description: reword(field.description),
-              ...(reword(field.description) !== field.description
-                ? { descriptionKey: undefined }
-                : {}),
-            }
-          : {}),
       },
     ]),
   );
-  return {
-    ...definition,
-    fields,
-    label: entry.label,
-    singularLabel: singular,
-  };
+  return registerStockScreenTitles(
+    {
+      ...definition,
+      fields,
+      label: entry.label,
+      singularLabel: singular,
+    },
+    stockTitles,
+  );
 }

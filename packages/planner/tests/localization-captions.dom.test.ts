@@ -1,20 +1,24 @@
 import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { mount, tick, unmount } from 'svelte';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   getModelByQualifiedName,
   getPackage,
 } from '../src/lib/catalog/index.ts';
+import { cookbookStore } from '../src/lib/cookbook/store.svelte.ts';
+import { DATA_SOURCE_KEY } from '../src/lib/data/context.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
 import { messageCatalog } from '../src/lib/i18n/catalog.ts';
 import { childCaptionMessageKey } from '../src/lib/i18n/models.ts';
 import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
+import { recordPath } from '../src/lib/planner/routes.ts';
 import { getRecipe } from '../src/lib/recipes/index.ts';
 import {
   captionEnglishMessages,
   captionSpanishMessages,
 } from './caption-fixtures.ts';
 import Fixture from './localization-captions.fixture.svelte';
+import Host from './localization-host.fixture.svelte';
 
 it('updates real workspace/child/package captions en/es/en without changing stored rows or protocol examples', async () => {
   const model = getModelByQualifiedName(
@@ -270,6 +274,95 @@ it('keeps the Video recipe title and relationship captions independent of tenant
     expect(JSON.stringify(recipe)).toBe(serializedRecipe);
   } finally {
     await unmount(app);
+    target.remove();
+  }
+});
+
+it('binds the stock Invoice record route to its keyed and absent-key child heading', async () => {
+  const invoice = getModelByQualifiedName(
+    '@happyvertical/smrt-commerce:Invoice',
+  )?.model;
+  const line = getModelByQualifiedName(
+    '@happyvertical/smrt-commerce:InvoiceLineItem',
+  )?.model;
+  if (!invoice || !line)
+    throw new Error('Stock Invoice and InvoiceLineItem missing');
+  const singular = childCaptionMessageKey(line.id, invoice.id);
+  const plural = childCaptionMessageKey(line.id, invoice.id, true);
+  if (!singular || !plural) throw new Error('Stock Invoice child keys missing');
+  const localized = resolvePlannerSnapshot('es');
+  const messages = { ...localized.messages };
+  delete messages[singular];
+  delete messages[plural];
+  const fallback = { ...localized, messages };
+  const store = createI18nContext(localized);
+  const source = createMemoryDataSource({ empty: [invoice.id, line.id] });
+  const before = cookbookStore.snapshot();
+  const beforeLocation = location.hash;
+  cookbookStore.apply({
+    ...before,
+    recipes: ['commerce.invoicing'],
+    features: [],
+  });
+  const invoiceRow = await source.create(invoice, {
+    invoiceNumber: 'INV-R83',
+    status: 'draft',
+  });
+  const lineRow = await source.create(line, {
+    invoiceId: invoiceRow.id,
+    quantity: 1,
+    unitPrice: 100,
+  });
+  const initialRows = JSON.stringify([
+    await source.list(invoice),
+    await source.list(line),
+  ]);
+  const target = document.createElement('div');
+  document.body.append(target);
+  location.hash = `#${recordPath('commerce', 'Invoice', invoiceRow.id, 'edit')}`;
+  const app = mount(Host, {
+    target,
+    props: { store },
+    context: new Map([[DATA_SOURCE_KEY, source]]),
+  });
+  const visible = () =>
+    target.querySelector(
+      '[data-smrt-component="RecordView"] [data-child-model="InvoiceLineItem"]',
+    );
+  try {
+    for (const [snapshot, heading, noun, present] of [
+      [localized, 'Líneas', 'línea', true],
+      [fallback, 'Line items', 'line item', false],
+      [localized, 'Líneas', 'línea', true],
+    ] as const) {
+      store.snapshot = snapshot;
+      expect(store.hasMessage(singular)).toBe(present);
+      expect(store.hasMessage(plural)).toBe(present);
+      await vi.waitFor(() => {
+        expect(visible()?.querySelector('h3')?.textContent?.trim()).toBe(
+          `${heading} 1`,
+        );
+        expect(
+          visible()?.querySelector('button')?.textContent?.trim(),
+        ).toContain(`Añadir ${noun}`);
+      });
+      expect(
+        target
+          .querySelector('[data-smrt-component="RecordView"]')
+          ?.getAttribute('data-record-view'),
+      ).toBe(invoiceRow.id);
+      expect(
+        (await source.list(line)).find(({ id }) => id === lineRow.id)
+          ?.invoiceId,
+      ).toBe(invoiceRow.id);
+      expect(
+        JSON.stringify([await source.list(invoice), await source.list(line)]),
+      ).toBe(initialRows);
+    }
+  } finally {
+    await unmount(app);
+    cookbookStore.apply(before);
+    location.hash = beforeLocation;
     target.remove();
   }
 });

@@ -22,7 +22,7 @@ import { M } from '../../i18n/strings.screens.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import { parseRecipeExportRef } from '../overview/recipe-widgets.js';
 import EditForm from './EditForm.svelte';
-import { screenTitles } from './fields.js';
+import { screenActionName, screenTitles } from './fields.js';
 import ListScreen from './ListScreen.svelte';
 import RecordScreen from './RecordScreen.svelte';
 import { deriveScreenRelations } from './relations.js';
@@ -365,7 +365,7 @@ async function remove(): Promise<void> {
     {:else if !resolving}
       <Alert variant="warning">{t(M['ui.screens.not_found'])}</Alert>
       <Button variant="ghost" onclick={() => navigate('list')}>
-        {t(M['ui.screens.back'], { name: titles.plural.toLowerCase() })}
+        {t(M['ui.screens.back'], { name: screenActionName(definition, titles.plural, 'plural') })}
       </Button>
     {/if}
   {:else}

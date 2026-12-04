@@ -13,6 +13,13 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.activity_status.completed': 'Completed',
+  'ui.activity_status.canceled': 'Canceled',
+  'ui.workspace_shell.mode_active': 'Active',
+  'ui.workspace_shell.mode_offline': 'Offline',
+  'ui.workspace_shell.mode_local_only': 'Local only',
+  'ui.workspace_shell.mode_attention': 'Needs attention',
+  'ui.tools_dock.tool_button': '{label} tool',
   'ui.phone_top_bar.default_back': 'Back',
   'ui.cookbook.assistant': 'Assistant',
   // browser-ai/svelte/components/STTTest.svelte

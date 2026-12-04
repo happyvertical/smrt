@@ -214,7 +214,7 @@ function toggleColumn(columnId: string): void {
 }
 </script>
 
-<section bind:this={root} class="smrt-board__root" aria-label={label ?? t(M['ui.board.label'])} aria-roledescription="board" style:--smrt-board-lane-width={laneWidth}
+<section bind:this={root} class="smrt-board__root" aria-label={label ?? t(M['ui.board.label'])} aria-roledescription={t(M['ui.board.role_description'])} style:--smrt-board-lane-width={laneWidth}
   data-smrt-component="Board">
   <div class="smrt-board__lanes" data-smrt-part="list">
     {#each columns as column, columnIndex (column.id)}

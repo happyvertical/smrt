@@ -9,6 +9,18 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import { M } from '../../i18n/strings.workspace.js';
 
+const modeCaptionKeys = new Map([
+  ['active', M['ui.workspace_shell.mode_active']],
+  ['offline', M['ui.workspace_shell.mode_offline']],
+  ['local-only', M['ui.workspace_shell.mode_local_only']],
+  ['attention', M['ui.workspace_shell.mode_attention']],
+]);
+
+function modeCaption(status: string): string {
+  const key = modeCaptionKeys.get(status);
+  return key === undefined ? status : t(key);
+}
+
 /**
  * WorkspaceShell — SvelteKit-agnostic, SSR-safe admin shell primitive.
  *
@@ -127,7 +139,7 @@ let {
   title = '',
   subtitle = '',
   eyebrow = '',
-  modeLabel = '',
+  modeLabel,
   modeStatus = '',
   modeDetail = '',
   showInspector = false,
@@ -386,7 +398,7 @@ const localizedInspectorTitle = $derived(
             aria-live="polite" data-smrt-part="badge"
           >
             <span class="smrt-workspace-shell__mode-dot" aria-hidden="true" data-smrt-part="indicator"></span>
-            <span class="smrt-workspace-shell__mode-badge-label" data-smrt-part="label">{modeLabel || modeStatus}</span>
+            <span class="smrt-workspace-shell__mode-badge-label" data-smrt-part="label">{modeLabel ?? (modeStatus ? modeCaption(modeStatus) : undefined)}</span>
           </span>
         {/if}
         {#if modeDetail}

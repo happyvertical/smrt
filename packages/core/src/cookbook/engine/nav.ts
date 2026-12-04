@@ -3,7 +3,7 @@ import type { EngineCatalog, EngineModel } from './types.js';
 
 /** A menu entry after the layout is applied. */
 export interface NavItem {
-  /** Present only for a known model with an explicit factory caption hint. */
+  /** Shipped label provenance for an explicit recipe or factory caption. */
   labelKey?: string;
   defaultLabelKey?: string;
   id: string;
@@ -72,6 +72,9 @@ interface RawSection {
   items: { id: string; label: string; labelKey?: string; icon: string }[];
 }
 
+const authoredLabelKey = (key: unknown): string | undefined =>
+  typeof key === 'string' && key.trim() ? key : undefined;
+
 /** The menu a document generates, before its layout. */
 function generated(
   catalog: EngineCatalog,
@@ -85,11 +88,14 @@ function generated(
     const suggested = recipe.section ?? {
       id: recipe.group?.id ?? recipe.id,
       label: recipe.group?.label ?? recipe.label,
+      labelKey:
+        recipe.group?.label == null ? recipe.labelKey : recipe.group.labelKey,
     };
     const id = `section:${suggested.id}`;
     const section = sections.get(id) ?? {
       id,
       label: suggested.label,
+      labelKey: authoredLabelKey(suggested.labelKey),
       items: [],
     };
     for (const entry of recipe.nav) {
@@ -99,6 +105,7 @@ function generated(
         section.items.push({
           id: itemId,
           label: entry.label,
+          labelKey: authoredLabelKey(entry.labelKey),
           icon: entry.icon ?? 'fileText',
         });
       }

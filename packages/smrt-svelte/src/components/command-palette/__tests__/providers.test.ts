@@ -443,3 +443,45 @@ it('uses only eligible manifest fields for blank record title fallback', async (
     ['Visible name', '/customers/known-title'],
   ]);
 });
+
+it('keeps the canonical capped collection when stock labels reverse across locales', async () => {
+  const entries = ['Aardvark', 'Abacus', 'Alpha', 'Zulu'].map(
+    (name) =>
+      [
+        `@happyvertical/smrt-catalog:${name}`,
+        {
+          className: name,
+          qualifiedName: `@happyvertical/smrt-catalog:${name}`,
+          collection: name.toLowerCase(),
+          fields: { title: text() },
+          decoratorConfig: {},
+        },
+      ] as const,
+  );
+  const calls: string[] = [];
+  for (const reverse of [false, true]) {
+    const options = {
+      manifest: { objects: Object.fromEntries(entries) },
+      permittedResources: entries.slice(1).map(([qualifier]) => qualifier),
+      searchModels: ['Aardvark', 'Alpha', 'Zulu'],
+      hasMessage: () => true,
+      translate: (key: string) =>
+        key.includes('Alpha') === reverse ? 'Zebra' : 'Anvil',
+    };
+    expect(
+      paletteModelsFromManifest(options)
+        .map((model) => model.collection)
+        .filter((collection) => collection !== 'abacus'),
+    ).toEqual(reverse ? ['zulu', 'alpha'] : ['alpha', 'zulu']);
+    const [, records] = createModelProviders({
+      ...options,
+      maxModels: 1,
+      searchRows: async ({ model }) => {
+        calls.push(model.collection);
+        return [];
+      },
+    });
+    await search(records, 'same query');
+  }
+  expect(calls).toEqual(['alpha', 'alpha']);
+});
