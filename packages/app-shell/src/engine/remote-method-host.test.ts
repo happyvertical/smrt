@@ -101,6 +101,9 @@ async function app(methods: RemoteMethodExecutor, tenantId?: string) {
     method: { description: 'x', code: 'return 7;' },
   } as Command);
   const owner = () => hostOwner(host);
+  // Start the app's worker now: the timed parts of a test measure the
+  // executor, not a worker starting (#5956).
+  await host.list(owner(), 'Note');
   return {
     host,
     run,
