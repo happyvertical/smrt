@@ -217,7 +217,7 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     key: 'social.recipe.write_posts_for_your_youtube_x_threads_and_bluesky_accounts_plan_when_they_go_out_and_see_how_each_one_did',
     locale: 'es',
     template:
-      'Escribe publicaciones para tus cuentas de YouTube, X, Threads y Bluesky, programa cuándo se publicarán y consulta sus resultados.',
+      'Escribe publicaciones para tus cuentas de YouTube, X, Threads y Bluesky, planifica cuándo quieres publicarlas y consulta sus resultados.',
   },
   {
     key: 'social.ui.blocked',

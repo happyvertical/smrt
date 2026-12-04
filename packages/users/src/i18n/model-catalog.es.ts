@@ -81,7 +81,7 @@ export const modelSpanishMessages = {
   'users.models.UsersOAuthAuthorization.label':
     'Autorización OAuth de usuarios',
   'users.models.UsersOAuthAuthorization.description':
-    'Una decisión de consentimiento vinculada a una sesión del servidor; nunca expone su token de acceso.',
+    'Esta decisión de consentimiento, vinculada a una sesión del servidor, nunca expone la credencial de portador de esa sesión.',
   'users.models.UsersOAuthAuthorizationCode.label':
     'Código de autorización OAuth de usuarios',
   'users.models.UsersOAuthClient.label': 'Cliente OAuth de usuarios',

@@ -29835,6 +29835,13 @@
       "owner": "shared"
     },
     {
+      "path": "packages/smrt-svelte/src/browser-ai/core/error-message-key.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/smrt-svelte/src/browser-ai/adapters/stt/local-speech-model.ts",
       "package": "smrt-svelte",
       "sourceTags": [
@@ -29860,6 +29867,13 @@
       ],
       "baseSourceSha256": "d2447fb75f6d08dd6e543bf07be790589832bc4560cb674dcfa073b0c21dc054",
       "owner": "shared"
+    },
+    {
+      "path": "packages/smrt-svelte/src/browser-ai/svelte/error-presentation.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
     },
     {
       "path": "packages/smrt-svelte/src/browser-ai/svelte/components/DownloadProgress.svelte",

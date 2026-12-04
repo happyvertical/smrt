@@ -268,8 +268,7 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
   {
     key: 'social.fields.SocialPost.postType.description',
     locale: 'es',
-    template:
-      'El tipo de publicación: text (texto), link (enlace), image (imagen) o video (vídeo).',
+    template: 'El tipo de publicación: texto, enlace, imagen o vídeo.',
   },
   {
     key: 'social.fields.SocialPost.postType.label',
@@ -311,7 +310,7 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'social.fields.SocialPost.status.description',
     locale: 'es',
     template:
-      'El estado de la publicación: draft (borrador), pendiente de publicación, published (publicada) o failed (fallida).',
+      'El estado de la publicación: borrador, pendiente de publicación, publicada o fallida.',
   },
   {
     key: 'social.fields.SocialPost.status.label',

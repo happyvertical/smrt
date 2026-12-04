@@ -12,9 +12,9 @@ await generate({ type: 'local', resolved: source }, config, {
   site: { location: 'Edmonton', latitude: 53.5, longitude: -113.5, timezone: 'America/Edmonton' },
 });
 const files = [
-  'src/lib/i18n/catalog.js', 'src/lib/i18n/site-locale.js',
+  'src/lib/i18n/catalog.js', 'src/lib/i18n/catalogs.js', 'src/lib/i18n/site-locale.js',
   'src/lib/i18n/SiteLocaleProvider.svelte', 'src/lib/components/WeatherHeader.svelte',
-  'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/hooks.server.ts',
+  'src/routes/+layout.server.ts', 'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/hooks.server.ts',
   'src/app.html', 'pnpm-workspace.yaml',
 ];
 const hashes = {};

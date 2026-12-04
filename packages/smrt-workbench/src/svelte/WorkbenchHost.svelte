@@ -20,7 +20,7 @@ import {
   ThemeSwitcher,
 } from '@happyvertical/smrt-ui/themes';
 import type { Component } from 'svelte';
-import { onMount } from 'svelte';
+import { onMount, untrack } from 'svelte';
 import {
   findWorkbenchRouteByHash,
   localizeWorkbenchModules,
@@ -130,7 +130,9 @@ const apiTabs: Array<{ id: WorkbenchApiTab; label: string }> = $derived([
 ]);
 
 const normalizedModules = $derived(
-  mergeWorkbenchModules(localizeWorkbenchModules(modules, shellT)),
+  mergeWorkbenchModules(
+    localizeWorkbenchModules(modules, shellT, shellI18n.locale),
+  ),
 );
 const scopedPackageName = $derived(project.scope.packageName || null);
 const isPackageScoped = $derived(Boolean(scopedPackageName));
@@ -382,10 +384,32 @@ $effect(() => {
   }
 });
 
+// Presentation may produce a new route object when only its captions change.
+const moduleSources = $derived(mergeWorkbenchModules(modules));
+const routeSourceId = $derived(selectedRoute?.qualifiedId);
+const routeSource = $derived(
+  moduleSources
+    .find((module) => module.packageName === selectedBasePackage?.name)
+    ?.routes.find((route) => route.qualifiedId === routeSourceId) ?? null,
+);
+const routeRequest = $derived(
+  routeSource && {
+    route: routeSource,
+    projectRoot: sourceProject.scope.projectRoot,
+  },
+);
+
 let RouteComponent = $state<Component<Record<string, unknown>> | null>(null);
-let routeComponentId = $state<string | null>(null);
-let routeLoadError = $state<string | null>(null);
+let renderedRoute = $state.raw<typeof routeRequest>(null);
+let routeLoadError = $state<{ message: string } | { key: string } | null>(null);
 let routeIsLoading = $state(false);
+
+const routeLoadMessage = $derived(
+  routeLoadError &&
+    ('message' in routeLoadError
+      ? routeLoadError.message
+      : shellT(routeLoadError.key)),
+);
 
 function resolveComponent(
   loaded:
@@ -405,58 +429,47 @@ function resolveComponent(
 }
 
 $effect(() => {
-  const route = selectedRoute;
+  const request = routeRequest;
+  const route = request ? untrack(() => selectedRoute) : null;
   let cancelled = false;
   routeLoadError = null;
+  renderedRoute = null;
+  routeIsLoading = false;
 
-  if (!route) {
+  if (!route || !request) {
     RouteComponent = null;
-    routeComponentId = null;
-    routeIsLoading = false;
     return;
   }
 
   if (route.component) {
-    RouteComponent = route.component as Component<Record<string, unknown>>;
-    routeComponentId = route.qualifiedId;
-    routeIsLoading = false;
-    return;
-  }
-
-  if (!route.loadComponent) {
-    RouteComponent = null;
-    routeComponentId = null;
-    routeIsLoading = false;
-    routeLoadError = shellT(
-      ShellM['workbench.workbench_host.route_has_no_renderable_component'],
-    );
+    RouteComponent = route.component;
+    renderedRoute = request;
     return;
   }
 
   RouteComponent = null;
-  routeComponentId = null;
-  routeIsLoading = true;
+  const load = route.loadComponent;
+  if (!load) {
+    routeLoadError = {
+      key: ShellM['workbench.workbench_host.route_has_no_renderable_component'],
+    };
+    return;
+  }
 
-  void route
-    .loadComponent()
+  routeIsLoading = true;
+  void untrack(() => load.call(route))
     .then((loaded) => {
-      if (cancelled) {
-        return;
-      }
+      if (cancelled) return;
       RouteComponent = resolveComponent(loaded);
-      routeComponentId = route.qualifiedId;
+      renderedRoute = request;
       routeIsLoading = false;
     })
     .catch((error) => {
-      if (cancelled) {
-        return;
-      }
-      RouteComponent = null;
-      routeComponentId = null;
+      if (cancelled) return;
       routeLoadError =
         error instanceof Error
-          ? error.message
-          : shellT(ShellM['workbench.workbench_host.failed_to_load_route']);
+          ? { message: error.message }
+          : { key: ShellM['workbench.workbench_host.failed_to_load_route'] };
       routeIsLoading = false;
     });
 
@@ -700,24 +713,6 @@ function apiTabCount(
 const translatedtitle = $derived(
   title ?? shellT(ShellM['workbench.workbench_host.workbench']),
 );
-function metadataText(value: {
-  description?: string;
-  descriptionKey?: string;
-  descriptionVariables?: Record<string, string | number>;
-}): string {
-  if (!value.descriptionKey) return value.description ?? '';
-  return shellT(
-    value.descriptionKey,
-    Object.fromEntries(
-      Object.entries(value.descriptionVariables ?? {}).map(([key, value]) => [
-        key,
-        typeof value === 'number'
-          ? new Intl.NumberFormat(shellI18n.locale).format(value)
-          : value,
-      ]),
-    ),
-  );
-}
 </script>
 
 <ThemeProvider colorScheme="dark" persist={true} storageKey="smrt-workbench-theme">
@@ -1031,7 +1026,7 @@ function metadataText(value: {
                 <span class="smrt-workbench-host__index-meta" data-smrt-part="meta">
                   <span>{stats?.routes || 0} {shellT(ShellM["workbench.workbench_host.routes"])}</span>
                   <span>{stats?.playground || 0} {shellT(ShellM["workbench.workbench_host.previews"])}</span>
-                  <span>{packageSummary.version || 'unversioned'}</span>
+                  <span>{packageSummary.version || shellT(ShellM['workbench.workbench_host.unversioned'])}</span>
                 </span>
               </button>
             {/each}
@@ -1055,7 +1050,7 @@ function metadataText(value: {
             </div>
           {:else}
             <div class="smrt-workbench-host__route-stage" data-smrt-part="panel" data-testid="workbench-route-stage">
-              {#if selectedRoute && RouteComponent && routeComponentId === selectedRoute.qualifiedId}
+              {#if selectedRoute && RouteComponent && renderedRoute === routeRequest}
                 <div class="smrt-workbench-host__route-meta" data-smrt-part="meta">
                   <div>
                     <p class="smrt-workbench-host__eyebrow" data-smrt-part="label">{selectedRoute.packageName}</p>
@@ -1067,14 +1062,16 @@ function metadataText(value: {
                   <code>{selectedRoute.defaultPath}</code>
                 </div>
                 <div class="smrt-workbench-host__route-render" data-smrt-part="body">
-                  <RouteComponent {...routeProps(selectedRoute)} />
+                  {#key renderedRoute}
+                    <RouteComponent {...routeProps(selectedRoute)} />
+                  {/key}
                 </div>
               {:else if routeIsLoading}
                 <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty"><strong>{shellT(ShellM["workbench.workbench_host.loading_route"])}</strong></div>
               {:else}
                 <div class="smrt-workbench-host__empty-panel" data-smrt-part="empty">
                   <strong>{shellT(ShellM["workbench.workbench_host.route_unavailable"])}</strong>
-                  <p>{routeLoadError || shellT(ShellM["workbench.workbench_host.the_selected_route_could_not_be_rendered"])}</p>
+                  <p>{routeLoadMessage || shellT(ShellM["workbench.workbench_host.the_selected_route_could_not_be_rendered"])}</p>
                 </div>
               {/if}
             </div>
@@ -1144,13 +1141,13 @@ function metadataText(value: {
                               {#each object.fields as field (field.name)}
                                 <div>
                                   <strong>{field.name}</strong>
-                                  <code>{field.type || 'unknown'}</code>
+                                  <code>{field.type || shellT(ShellM['workbench.workbench_host.unknown_field_type'])}</code>
                                   <span>{shellT(ShellM[field.required?'workbench.parameter.required':'workbench.parameter.optional'])}</span>
                                   {#if field.related}
                                     <span>{field.related}</span>
                                   {/if}
                                   {#if field.description}
-                                    <p>{metadataText(field)}</p>
+                                    <p>{field.description}</p>
                                   {/if}
                                 </div>
                               {/each}
@@ -1174,7 +1171,7 @@ function metadataText(value: {
                       <div>
                         <code>{endpoint.method}</code>
                         <span>{endpoint.path}</span>
-                        <p>{metadataText(endpoint)}</p>
+                        <p>{endpoint.description}</p>
                         {#if endpoint.parameters.length > 0}
                           <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.parameters_b42f00"], { value1: endpoint.method, value2: endpoint.path })}>
                             {#each endpoint.parameters as parameter (`${endpoint.method}:${endpoint.path}:${parameter.location}:${parameter.name}`)}
@@ -1182,7 +1179,7 @@ function metadataText(value: {
                                 <code>{parameter.name}</code>
                                 <span>{parameterMeta(parameter)}</span>
                                 {#if parameter.description}
-                                  <p>{metadataText(parameter)}</p>
+                                  <p>{parameter.description}</p>
                                 {/if}
                               </div>
                             {/each}
@@ -1206,7 +1203,7 @@ function metadataText(value: {
                     {#each mcpTools as tool, index (`mcp:${index}:${tool.toolName}:${tool.action}`)}
                       <div>
                         <code>{tool.toolName}</code>
-                        <span>{metadataText(tool)}</span>
+                        <span>{tool.description}</span>
                         {#if tool.parameters.length > 0}
                           <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.parameters_1e293f"], { value1: tool.toolName })}>
                             {#each tool.parameters as parameter (`${tool.toolName}:${parameter.location}:${parameter.name}`)}
@@ -1214,7 +1211,7 @@ function metadataText(value: {
                                 <code>{parameter.name}</code>
                                 <span>{parameterMeta(parameter)}</span>
                                 {#if parameter.description}
-                                  <p>{metadataText(parameter)}</p>
+                                  <p>{parameter.description}</p>
                                 {/if}
                               </div>
                             {/each}
@@ -1238,7 +1235,7 @@ function metadataText(value: {
                     {#each cliCommands as command, index (`cli:${index}:${command.command}:${command.action}`)}
                       <div>
                         <code>{command.command}</code>
-                        <span>{metadataText(command)}</span>
+                        <span>{command.description}</span>
                         {#if command.parameters.length > 0}
                           <div class="smrt-workbench-host__api-parameter-list" data-smrt-part="list" aria-label={shellT(ShellM["workbench.workbenchhost.parameters_1e293f"], { value1: command.command })}>
                             {#each command.parameters as parameter (`${command.command}:${parameter.location}:${parameter.name}`)}
@@ -1246,7 +1243,7 @@ function metadataText(value: {
                                 <code>{parameter.name}</code>
                                 <span>{parameterMeta(parameter)}</span>
                                 {#if parameter.description}
-                                  <p>{metadataText(parameter)}</p>
+                                  <p>{parameter.description}</p>
                                 {/if}
                               </div>
                             {/each}

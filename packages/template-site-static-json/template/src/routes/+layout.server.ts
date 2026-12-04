@@ -14,7 +14,7 @@ import { initSiteConfig } from '../site.config';
 interface ForecastPeriod {
   name: string;
   conditions: string;
-  temperature: number;
+  temperature: number | undefined;
   windSpeed: number;
   windDirection: number;
   humidity: number;
@@ -25,9 +25,14 @@ interface ForecastPeriod {
 interface ForecastDay {
   day: string;
   icon: string;
-  high: number;
-  low: number;
+  high: number | undefined;
+  low: number | undefined;
   periods: ForecastPeriod[];
+}
+
+function displayTemperature(value: unknown): number | undefined {
+  const reading = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof reading === 'number' && Number.isFinite(reading) ? Math.round(reading) : undefined;
 }
 
 function getWeatherIcon(conditions: string): string {
@@ -97,13 +102,12 @@ export const load: LayoutServerLoad = async () => {
       const dailyForecasts = new Map<
         string,
         {
-          high: number;
-          low: number;
+          high: number | undefined;
+          low: number | undefined;
           conditions: string;
           date: Date;
           dayName: string;
           periods: ForecastPeriod[];
-          temps: number[];
         }
       >();
 
@@ -134,7 +138,7 @@ export const load: LayoutServerLoad = async () => {
         forecastDate.setDate(todayInTimezone.getDate() + daysFromToday);
 
         const dateKey = forecastDate.toLocaleDateString('en-CA', { timeZone: timezone });
-        const temp = Math.round(Number(forecast.temperature) || 0);
+        const temp = displayTemperature(forecast.temperature);
 
         const period: ForecastPeriod = {
           name: forecast.name,
@@ -155,15 +159,15 @@ export const load: LayoutServerLoad = async () => {
             date: forecastDate,
             dayName,
             periods: [],
-            temps: [],
           });
         }
 
         const day = dailyForecasts.get(dateKey)!;
         day.periods.push(period);
-        day.temps.push(temp);
-        day.high = Math.max(day.high, temp);
-        day.low = Math.min(day.low, temp);
+        if (temp !== undefined) {
+          day.high = Math.max(day.high ?? temp, temp);
+          day.low = Math.min(day.low ?? temp, temp);
+        }
         if (localHour >= 12 && localHour <= 17) {
           day.conditions = forecast.conditions;
         }

@@ -130,3 +130,88 @@ it('localizes generated API parameter explanations without changing protocol ide
     'Maximum number of items to return.',
   );
 });
+
+it('passes every declared module interpolation bag without changing raw route metadata', () => {
+  const loader = async () => {
+    throw new Error('Projection must never invoke the loader');
+  };
+  const source: SmrtWorkbenchModule = {
+    packageName: '@fixture/widgets',
+    description: 'Module fallback',
+    descriptionKey: 'module',
+    descriptionVariables: { count: 10000 },
+    routeModule: {
+      packageName: '@fixture/widgets',
+      descriptionKey: 'routeModule',
+      descriptionVariables: { count: 10000 },
+      routes: {
+        main: {
+          id: 'main',
+          title: 'Route fallback',
+          titleKey: 'routeTitle',
+          titleVariables: { count: 10000 },
+          descriptionKey: 'routeDescription',
+          descriptionVariables: { name: 'Widget' },
+          loadComponent: loader,
+          props: { caller: 'Raw prop' },
+        },
+      },
+    },
+    docs: [
+      {
+        kind: 'readme',
+        path: 'README.md',
+        title: 'Host document',
+        titleKey: 'unknown',
+        titleVariables: { count: 10000 },
+      },
+    ],
+    examples: [
+      {
+        id: 'example',
+        source: 'readme',
+        title: 'Example fallback',
+        titleKey: 'example',
+        titleVariables: { count: 2 },
+        code: 'const t = "{}";',
+      },
+    ],
+    recommendedCommands: [
+      {
+        id: 'help',
+        label: 'Help',
+        command: 'pnpm help',
+        descriptionKey: 'recommendation',
+        descriptionVariables: { name: 'Widget' },
+      },
+    ],
+  };
+  const original = JSON.stringify(source);
+  const translated = localizeWorkbenchModules(
+    [source],
+    (key, vars) =>
+      key === 'unknown' ? key : `${key}: ${vars?.count ?? vars?.name}`,
+    'es',
+  )[0];
+  expect.soft(translated.description).toBe('module: 10.000');
+  expect.soft(translated.routeModule?.description).toBe('routeModule: 10.000');
+  expect.soft(translated.routeModule?.routes.main).toMatchObject({
+    id: 'main',
+    title: 'routeTitle: 10.000',
+    description: 'routeDescription: Widget',
+    props: { caller: 'Raw prop' },
+  });
+  expect(translated.routeModule?.routes.main.loadComponent).toBe(loader);
+  expect(translated.docs?.[0]).toMatchObject({
+    title: 'Host document',
+    path: 'README.md',
+  });
+  expect
+    .soft(translated.examples?.[0])
+    .toMatchObject({ title: 'example: 2', code: 'const t = "{}";' });
+  expect.soft(translated.recommendedCommands?.[0]).toMatchObject({
+    description: 'recommendation: Widget',
+    command: 'pnpm help',
+  });
+  expect(JSON.stringify(source)).toBe(original);
+});

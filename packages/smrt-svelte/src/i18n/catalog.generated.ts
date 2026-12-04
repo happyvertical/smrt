@@ -506,6 +506,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{column} is unavailable.',
     },
     {
+      key: 'ui.browser_ai.all_adapters_failed',
+      locale: 'en',
+      template: 'All AI adapters failed to load',
+    },
+    {
       key: 'ui.browser_ai.download_cancelled',
       locale: 'en',
       template: 'Download cancelled',

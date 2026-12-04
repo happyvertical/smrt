@@ -506,6 +506,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{column} is unavailable.',
     },
     {
+      key: 'ui.browser_ai.all_adapters_failed',
+      locale: 'en',
+      template: 'All AI adapters failed to load',
+    },
+    {
       key: 'ui.browser_ai.download_cancelled',
       locale: 'en',
       template: 'Download cancelled',
@@ -5497,6 +5502,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.board.unavailable_column',
       locale: 'es',
       template: '{column} no está disponible.',
+    },
+    {
+      key: 'ui.browser_ai.all_adapters_failed',
+      locale: 'es',
+      template: 'No se pudo cargar ningún adaptador de IA',
     },
     {
       key: 'ui.browser_ai.download_cancelled',

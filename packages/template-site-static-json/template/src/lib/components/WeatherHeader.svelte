@@ -29,7 +29,7 @@
 </script>
 
 {#if forecast}
-  <div class="weather-header" aria-label={t('static_site.weather.current')}>
+  <div class="weather-header" role="group" aria-label={t('static_site.weather.current')}>
     {#if forecast.iconUrl}
       <img src={forecast.iconUrl} alt="" class="icon" />
     {/if}
@@ -39,9 +39,9 @@
     {#if forecast.summary}
       <span class="summary">{forecast.summary}</span>
     {/if}
-    {#if typeof forecast.temperatureC === 'number'}
+    {#if typeof forecast.temperatureC === 'number' && Number.isFinite(forecast.temperatureC)}
       <span class="temp">{temperature(forecast.temperatureC)}{t('static_site.weather.celsius')}</span>
-    {:else if typeof forecast.temperatureF === 'number'}
+    {:else if typeof forecast.temperatureF === 'number' && Number.isFinite(forecast.temperatureF)}
       <span class="temp">{temperature(forecast.temperatureF)}{t('static_site.weather.fahrenheit')}</span>
     {/if}
   </div>

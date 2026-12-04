@@ -1154,6 +1154,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.browser_ai.metadata.module.label': 'IA del navegador',
   'ui.browser_ai.metadata.module.description':
     'Capacidades de IA del navegador: reconocimiento de voz, síntesis de voz y modelos de lenguaje mediante adaptadores',
+  'ui.browser_ai.all_adapters_failed':
+    'No se pudo cargar ningún adaptador de IA',
   'ui.browser_ai.download_cancelled': 'Descarga cancelada',
   'ui.browser_ai.speech_not_loaded': 'El modelo de voz no está cargado',
   'ui.browser_ai.speech_dependencies':

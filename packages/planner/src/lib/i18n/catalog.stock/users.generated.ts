@@ -6207,7 +6207,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'users.models.UsersOAuthAuthorization.description',
       locale: 'es',
       template:
-        'Una decisión de consentimiento vinculada a una sesión del servidor; nunca expone su token de acceso.',
+        'Esta decisión de consentimiento, vinculada a una sesión del servidor, nunca expone la credencial de portador de esa sesión.',
       packageName: '@happyvertical/smrt-users',
     },
     {

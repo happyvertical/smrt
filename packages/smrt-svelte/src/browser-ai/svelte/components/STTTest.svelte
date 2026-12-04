@@ -11,6 +11,7 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { useAppState } from '../../../hooks/useAppState.svelte.js';
 import { M } from '../../../i18n/strings.workspace.js';
 import type { GetSTTOptions } from '../../index.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 import DownloadProgress from './DownloadProgress.svelte';
 
 /** Props for STTTest component */
@@ -23,13 +24,23 @@ const { class: className = '' }: Props = $props();
 
 type AdapterType = 'browser-speech' | 'whisper-wasm' | 'whisper-cpp';
 
+type LogKey = keyof typeof L & `ui.localized.s_t_t_test.${string}`;
+
+interface LogEntry {
+  time: number;
+  key: LogKey;
+  args?: Record<string, string>;
+  failure?: Error;
+}
+
 const app = useAppState();
 
 let selectedAdapter: AdapterType = $state('whisper-wasm');
 let isRecording = $state(false);
 let transcript = $state('');
-let error = $state<string | null>(null);
-let logs = $state<string[]>([]);
+let error = $state<Error | null>(null);
+let logs = $state<LogEntry[]>([]);
+const displayedError = $derived(error ? errorMessage(error) : '');
 
 // Reactive state from app
 const sttState = $derived(app.state.ai.stt);
@@ -40,31 +51,40 @@ const currentAdapterType = $derived(
 );
 const downloadProgress = $derived(sttState.downloadProgress);
 
-function log(msg: string) {
-  const timestamp = new Date().toLocaleTimeString(activeLocale);
-  logs = [...logs, `[${timestamp}] ${msg}`];
+function log(key: LogKey, args?: Record<string, string>, failure?: Error) {
+  logs = [...logs, { time: Date.now(), key, args, failure }];
+}
+
+function errorMessage(error: Error): string {
+  return renderBrowserAIMessage(packageI18n, error, error.message);
+}
+
+function formatLog(entry: LogEntry): string {
+  const time = new Date(entry.time).toLocaleTimeString(activeLocale);
+  const args = entry.failure
+    ? { ...entry.args, message: errorMessage(entry.failure) }
+    : entry.args;
+  return `[${time}] ${t(L[entry.key], args)}`;
+}
+
+function logFailure(key: LogKey, cause: unknown) {
+  error = cause instanceof Error ? cause : new Error(String(cause));
+  log(key, undefined, error);
 }
 
 async function initializeAdapter() {
   error = null;
-  log(
-    t(L['ui.localized.s_t_t_test.initializing_adapter'], {
-      adapter: selectedAdapter,
-    }),
-  );
+  const adapter = selectedAdapter;
+  log('ui.localized.s_t_t_test.initializing_adapter', { adapter });
 
   try {
-    const options: GetSTTOptions = { type: selectedAdapter };
+    const options: GetSTTOptions = { type: adapter };
     await app.initializeSTT(options);
-    log(
-      t(L['ui.localized.s_t_t_test.adapter_initialized_successfully'], {
-        adapter: selectedAdapter,
-      }),
-    );
+    log('ui.localized.s_t_t_test.adapter_initialized_successfully', {
+      adapter,
+    });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    error = msg;
-    log(t(L['ui.localized.s_t_t_test.error_message'], { message: msg }));
+    logFailure('ui.localized.s_t_t_test.error_message', err);
   }
 }
 
@@ -73,7 +93,7 @@ async function startRecording() {
 
   error = null;
   transcript = '';
-  log(t(L['ui.localized.s_t_t_test.starting_recording']));
+  log('ui.localized.s_t_t_test.starting_recording');
 
   try {
     // Make sure adapter is initialized
@@ -83,39 +103,31 @@ async function startRecording() {
 
     isRecording = true;
     await app.startListening({ continuous: true, interimResults: false });
-    log(t(L['ui.localized.s_t_t_test.recording_started']));
+    log('ui.localized.s_t_t_test.recording_started');
   } catch (err) {
     isRecording = false;
-    const msg = err instanceof Error ? err.message : String(err);
-    error = msg;
-    log(
-      t(L['ui.localized.s_t_t_test.error_starting_message'], { message: msg }),
-    );
+    logFailure('ui.localized.s_t_t_test.error_starting_message', err);
   }
 }
 
 async function stopRecording() {
   if (!isRecording) return;
 
-  log(t(L['ui.localized.s_t_t_test.stopping_recording']));
+  log('ui.localized.s_t_t_test.stopping_recording');
   isRecording = false;
 
   try {
     await app.stopListening();
-    log(t(L['ui.localized.s_t_t_test.recording_stopped']));
+    log('ui.localized.s_t_t_test.recording_stopped');
 
     // Wait a moment for the result
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     const result = sttState.lastResult || '';
     transcript = result;
-    log(t(L['ui.localized.s_t_t_test.result_result'], { result }));
+    log('ui.localized.s_t_t_test.result_result', { result });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    error = msg;
-    log(
-      t(L['ui.localized.s_t_t_test.error_stopping_message'], { message: msg }),
-    );
+    logFailure('ui.localized.s_t_t_test.error_stopping_message', err);
   }
 }
 
@@ -199,8 +211,8 @@ function clearLogs() {
     </button>
   </div>
 
-  {#if error}
-    <div class="smrt-stt-test__error" data-smrt-part="error">{error}</div>
+  {#if displayedError}
+    <div class="smrt-stt-test__error" data-smrt-part="error">{displayedError}</div>
   {/if}
 
   <div class="smrt-stt-test__result" data-smrt-part="body">
@@ -215,7 +227,7 @@ function clearLogs() {
     </div>
     <div class="smrt-stt-test__log-list" data-smrt-part="list">
       {#each logs as logEntry}
-        <div class="smrt-stt-test__log-entry" data-smrt-part="row">{logEntry}</div>
+        <div class="smrt-stt-test__log-entry" data-smrt-part="row">{formatLog(logEntry)}</div>
       {/each}
     </div>
   </div>

@@ -527,6 +527,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'This package has no workbench route module.',
     },
     {
+      key: 'workbench.workbench_host.unknown_field_type',
+      locale: 'en',
+      template: 'unknown',
+    },
+    {
+      key: 'workbench.workbench_host.unversioned',
+      locale: 'en',
+      template: 'unversioned',
+    },
+    {
       key: 'workbench.workbench_host.workbench',
       locale: 'en',
       template: 'Workbench',

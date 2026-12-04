@@ -1884,8 +1884,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'social.fields.SocialPost.postType.description',
       locale: 'es',
-      template:
-        'El tipo de publicación: text (texto), link (enlace), image (imagen) o video (vídeo).',
+      template: 'El tipo de publicación: texto, enlace, imagen o vídeo.',
       packageName: '@happyvertical/smrt-social',
     },
     {
@@ -1959,7 +1958,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.fields.SocialPost.status.description',
       locale: 'es',
       template:
-        'El estado de la publicación: draft (borrador), pendiente de publicación, published (publicada) o failed (fallida).',
+        'El estado de la publicación: borrador, pendiente de publicación, publicada o fallida.',
       packageName: '@happyvertical/smrt-social',
     },
     {
@@ -2438,7 +2437,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.recipe.write_posts_for_your_youtube_x_threads_and_bluesky_accounts_plan_when_they_go_out_and_see_how_each_one_did',
       locale: 'es',
       template:
-        'Escribe publicaciones para tus cuentas de YouTube, X, Threads y Bluesky, programa cuándo se publicarán y consulta sus resultados.',
+        'Escribe publicaciones para tus cuentas de YouTube, X, Threads y Bluesky, planifica cuándo quieres publicarlas y consulta sus resultados.',
       packageName: '@happyvertical/smrt-social',
     },
     {

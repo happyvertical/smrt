@@ -164,14 +164,32 @@ export function mergeWorkbenchModules(
     .sort((left, right) => left.displayName.localeCompare(right.displayName));
 }
 
+function formatMessageVariables(variables: unknown, locale: string) {
+  if (!variables || typeof variables !== 'object') return undefined;
+
+  return Object.fromEntries(
+    Object.entries(variables).map(([name, value]) => [
+      name,
+      typeof value === 'number'
+        ? new Intl.NumberFormat(locale).format(value)
+        : value,
+    ]),
+  );
+}
+
 /** Translate authored presentation keys on fresh projections, preserving identifiers and copyable code. */
 export function localizeWorkbenchModules(
   modules: readonly SmrtWorkbenchModule[],
-  translate: (key: string) => string,
+  translate: (key: string, variables?: Record<string, unknown>) => string,
+  locale = 'en',
 ): SmrtWorkbenchModule[] {
-  const text = (key: string | undefined, fallback: string | undefined) => {
+  const text = (
+    key: string | undefined,
+    fallback: string | undefined,
+    variables?: Record<string, string | number>,
+  ) => {
     if (!key) return fallback;
-    const value = translate(key);
+    const value = translate(key, formatMessageVariables(variables, locale));
     return value === key ? fallback : value;
   };
   const routeModule = (
@@ -179,14 +197,22 @@ export function localizeWorkbenchModules(
   ): SmrtWorkbenchRouteModule => ({
     ...module,
     displayName: text(module.displayNameKey, module.displayName),
-    description: text(module.descriptionKey, module.description),
+    description: text(
+      module.descriptionKey,
+      module.description,
+      module.descriptionVariables,
+    ),
     routes: Object.fromEntries(
       Object.entries(module.routes).map(([id, route]) => [
         id,
         {
           ...route,
-          title: text(route.titleKey, route.title)!,
-          description: text(route.descriptionKey, route.description),
+          title: text(route.titleKey, route.title, route.titleVariables)!,
+          description: text(
+            route.descriptionKey,
+            route.description,
+            route.descriptionVariables,
+          ),
           nav: route.nav
             ? {
                 ...route.nav,
@@ -204,7 +230,11 @@ export function localizeWorkbenchModules(
   return modules.map((module) => ({
     ...module,
     displayName: text(module.displayNameKey, module.displayName),
-    description: text(module.descriptionKey, module.description),
+    description: text(
+      module.descriptionKey,
+      module.description,
+      module.descriptionVariables,
+    ),
     routeModule: module.routeModule
       ? routeModule(module.routeModule)
       : undefined,
@@ -212,15 +242,19 @@ export function localizeWorkbenchModules(
     recommendedCommands: module.recommendedCommands?.map((command) => ({
       ...command,
       label: text(command.labelKey, command.label)!,
-      description: text(command.descriptionKey, command.description),
+      description: text(
+        command.descriptionKey,
+        command.description,
+        command.descriptionVariables,
+      ),
     })),
     examples: module.examples?.map((example) => ({
       ...example,
-      title: text(example.titleKey, example.title)!,
+      title: text(example.titleKey, example.title, example.titleVariables)!,
     })),
     docs: module.docs?.map((document) => ({
       ...document,
-      title: text(document.titleKey, document.title)!,
+      title: text(document.titleKey, document.title, document.titleVariables)!,
     })),
   }));
 }
@@ -236,19 +270,10 @@ export function localizeWorkbenchProject(
     for (const field of ['label', 'title', 'description']) {
       const key = copy[field + 'Key'];
       if (typeof key !== 'string') continue;
-      const variables = copy[field + 'Variables'];
-      const vars =
-        variables && typeof variables === 'object'
-          ? Object.fromEntries(
-              Object.entries(variables).map(([name, value]) => [
-                name,
-                typeof value === 'number'
-                  ? new Intl.NumberFormat(locale).format(value)
-                  : value,
-              ]),
-            )
-          : undefined;
-      const translated = translate(key, vars);
+      const translated = translate(
+        key,
+        formatMessageVariables(copy[field + 'Variables'], locale),
+      );
       if (translated !== key) copy[field] = translated;
     }
     return copy as T;

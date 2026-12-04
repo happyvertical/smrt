@@ -8684,12 +8684,31 @@
       "en": "°C",
       "es": "°C",
       "classification": "locale-neutral",
-      "rationale": "°C is the Celsius unit symbol on the weather unit control. Preserve the degree sign and uppercase C; the symbol itself has no English wording.",
+      "rationale": "The Celsius display branch appends the international Celsius symbol to a supplied finite Celsius reading. It is a passive suffix in both interface languages.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-train/terminal-source-reconciliation/equal-templates-delta-analysis.json",
-        "receiptSha256": "9d27ed66864365409faf55c632d4a5d78384918c82869a557c7034bd0b0f91f0",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round71-static/neutral-proof.json",
+        "receiptSha256": "6743cf17b4a2bd2298bad66d83ee95641693955f150a7687f95c4521359823be",
         "originalClassification": "neutral-unit-symbol",
-        "sourceAnchors": []
+        "sourceAnchors": [
+          {
+            "path": "packages/template-site-static-json/template/src/lib/i18n/catalog.js",
+            "line": 3,
+            "source": "  'static_site.weather.celsius': '°C',",
+            "sourceSha256": "e6f3523e3d1ea4f8c5a6d665fc8d73646532a554c816c3aa93d70a8d50831711"
+          },
+          {
+            "path": "packages/template-site-static-json/template/src/lib/i18n/catalog.js",
+            "line": 11,
+            "source": "  'static_site.weather.celsius': '°C',",
+            "sourceSha256": "e6f3523e3d1ea4f8c5a6d665fc8d73646532a554c816c3aa93d70a8d50831711"
+          },
+          {
+            "path": "packages/template-site-static-json/template/src/lib/components/WeatherHeader.svelte",
+            "line": 43,
+            "source": "      <span class=\"temp\">{temperature(forecast.temperatureC)}{t('static_site.weather.celsius')}</span>",
+            "sourceSha256": "74a27d6a05d1d2e4a6b427d5adedd329e8bab3d6be1c0a28e79c4334d78a83bd"
+          }
+        ]
       }
     },
     {
@@ -8698,12 +8717,31 @@
       "en": "°F",
       "es": "°F",
       "classification": "locale-neutral",
-      "rationale": "°F is the Fahrenheit unit symbol on the weather unit control. Preserve the degree sign and uppercase F; translating surrounding weather labels does not change this unit symbol.",
+      "rationale": "The Fahrenheit display branch appends the international Fahrenheit symbol to a supplied finite Fahrenheit reading. It is a passive suffix in both interface languages.",
       "evidence": {
-        "receipt": "/tmp/smrt-5813-train/terminal-source-reconciliation/equal-templates-delta-analysis.json",
-        "receiptSha256": "9d27ed66864365409faf55c632d4a5d78384918c82869a557c7034bd0b0f91f0",
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round71-static/neutral-proof.json",
+        "receiptSha256": "6743cf17b4a2bd2298bad66d83ee95641693955f150a7687f95c4521359823be",
         "originalClassification": "neutral-unit-symbol",
-        "sourceAnchors": []
+        "sourceAnchors": [
+          {
+            "path": "packages/template-site-static-json/template/src/lib/i18n/catalog.js",
+            "line": 4,
+            "source": "  'static_site.weather.fahrenheit': '°F',",
+            "sourceSha256": "e6f3523e3d1ea4f8c5a6d665fc8d73646532a554c816c3aa93d70a8d50831711"
+          },
+          {
+            "path": "packages/template-site-static-json/template/src/lib/i18n/catalog.js",
+            "line": 12,
+            "source": "  'static_site.weather.fahrenheit': '°F',",
+            "sourceSha256": "e6f3523e3d1ea4f8c5a6d665fc8d73646532a554c816c3aa93d70a8d50831711"
+          },
+          {
+            "path": "packages/template-site-static-json/template/src/lib/components/WeatherHeader.svelte",
+            "line": 45,
+            "source": "      <span class=\"temp\">{temperature(forecast.temperatureF)}{t('static_site.weather.fahrenheit')}</span>",
+            "sourceSha256": "74a27d6a05d1d2e4a6b427d5adedd329e8bab3d6be1c0a28e79c4334d78a83bd"
+          }
+        ]
       }
     },
     {

@@ -7,6 +7,7 @@ const { t } = packageI18n;
 
 import { untrack } from 'svelte';
 import { useSTT } from '../../../hooks/useSTT.svelte.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 import DownloadProgress from './DownloadProgress.svelte';
 
 export interface Props {
@@ -69,7 +70,7 @@ async function handleToggle() {
   {:else if stt.error}
     <div class="smrt-voice-input__error" data-smrt-part="error">
       <span class="smrt-voice-input__error-icon" data-smrt-part="icon">!</span>
-      <span>{stt.error.message}</span>
+      <span>{renderBrowserAIMessage(packageI18n, stt.error, stt.error.message)}</span>
     </div>
   {:else}
     <!-- raw-primitive-allow: bespoke circular mic toggle with a listening-state pulse animation, the core voice-input control; not a standard action button -->

@@ -15,6 +15,7 @@ const { t } = packageI18n;
 import { LoadingOverlay } from '@happyvertical/smrt-ui/feedback';
 import type { AILoadingState } from '../../../state/app-state.js';
 import { getAppStateContext } from '../../../state/context.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 
 export interface Props {
   /** Custom loading message (overrides auto-detected phase label) */
@@ -68,7 +69,12 @@ function getPhaseLabel(phase: AILoadingState['phase']): string {
 const overlayMessage = $derived(message ?? getPhaseLabel(aiLoading.phase));
 const overlayProgress = $derived(aiLoading.overallProgress);
 const overlayItems = $derived(aiLoading.loaded);
-const overlayError = $derived(aiLoading.error);
+const overlayError = $derived.by(() => {
+  const error = aiLoading.error;
+  return error
+    ? { message: renderBrowserAIMessage(packageI18n, error, error.message) }
+    : null;
+});
 </script>
 
 <LoadingOverlay

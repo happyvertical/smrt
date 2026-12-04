@@ -264,6 +264,7 @@ export const L = defineMessages({
   'ui.browser_ai.metadata.module.label': 'Browser AI',
   'ui.browser_ai.metadata.module.description':
     'Browser AI capabilities: STT, TTS, LLM with adapter pattern',
+  'ui.browser_ai.all_adapters_failed': 'All AI adapters failed to load',
   'ui.browser_ai.download_cancelled': 'Download cancelled',
   'ui.browser_ai.speech_not_loaded': 'The speech model is not loaded',
   'ui.browser_ai.speech_dependencies':

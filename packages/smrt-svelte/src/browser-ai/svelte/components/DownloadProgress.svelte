@@ -15,6 +15,7 @@ const percentFormat = $derived(
 );
 
 import type { DownloadProgressInfo } from '../../index.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 
 export interface Props {
   /** Progress data */
@@ -74,7 +75,7 @@ const localizedLabel = $derived(
   {/if}
 
   {#if progress?.state === 'error'}
-    <div class="smrt-download-progress__error" data-smrt-part="error">{progress.error}</div>
+    <div class="smrt-download-progress__error" data-smrt-part="error">{renderBrowserAIMessage(packageI18n, progress, progress.error ?? '')}</div>
   {/if}
 </div>
 

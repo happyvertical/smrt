@@ -2,10 +2,10 @@
 
 This bounded template exports `./i18n/catalog` as pure JavaScript data. It contains
 six English and six Spanish messages with exact key and named-placeholder parity.
-No Svelte component is imported by inventory. Generated projects already declare
-`@happyvertical/smrt-ui` through `template.config.js`; no extra dependency is needed.
-The release coordinator must synchronize that dependency with the actual release
-containing the i18n catalog and formatting exports before publishing the scaffold.
+The pure `./i18n/catalogs` export contains two owners, the scaffold and smrt-ui,
+which the locale provider installs on every render. The publishing package
+declares the required smrt-ui dependency. Generated projects continue to receive
+their smrt-ui dependency from `template.config.js` through the scaffolder.
 
 ## Host settings
 
@@ -24,8 +24,8 @@ formatted without changing upstream location, summary, icons, or payload units.
 ## Five-file semantic closure
 
 - `WeatherHeader.svelte`: owned accessible label and displayed numeric temperature
-  use the catalog/shared formatter. Celsius and Fahrenheit symbols are exact neutral
-  catalog entries in both languages; the supplied physical unit never changes. `forecast.location`, `summary`, and `iconUrl`
+  use the catalog/shared formatter. The Celsius and Fahrenheit branches display
+  their exact neutral symbols as passive suffixes. `forecast.location`, `summary`, and `iconUrl`
   originate with the host's Caelus workflow; no record translation is performed.
 - `routes/+layout.svelte`: creates a per-layout locale provider. Primary/footer
   `link.label` and `href` come directly from `smrt.config.js` navigation; site
@@ -55,9 +55,10 @@ mutation executor, database dialect, auth or API/MCP action (N/A: display only).
 
 | Invariant / trigger | Positive | Negative / boundary | Level / command |
 | --- | --- | --- | --- |
-| Catalog imported before any component | 6 en + 6 es, same keys/placeholders | isolated snapshots, malformed/unknown locale falls back to en | `node --test tests/catalog.test.js` |
-| SSR/hydration in host language | en/es title, heading and aria label | unknown host locale uses English; no hydration errors | `node tests/runtime.mjs` |
-| Host locale changes after mount | heading, accessible weather label, date update | no stale English aria; original upstream weather/article data preserved | same browser fixture |
+| Catalog imported before any component | 6 en + 6 es in the scaffold leaf with exact keys and placeholders, and exactly scaffold and smrt-ui in the public aggregate | isolated snapshots, malformed/unknown locale falls back to en | `node --test tests/catalog.test.js` |
+| SSR/hydration in host language | rendered head title, heading, named weather groups and empty copy in en/es | unknown host locale uses English, no hydration errors | `node tests/runtime.mjs` |
+| Host locale changes after mount | head title, heading, named weather groups, empty copy and date update | supplied weather summary and article data stay intact | same browser fixture |
+| Stock document and layout load | root language and direction, publisher article/navigation tokens, and genuine zero weather | publisher fragments retain literal tokens and escaping, missing or invalid reading stays absent | stock-layout SSR and `tests/catalog.test.js` |
 | Explicit zone and numeric display | Edmonton date crosses UTC day; rounded temperature | wire `datetime` unchanged; language does not change timezone/unit | same SSR/browser fixture |
 | Weather unit catalog lookup after mount | en→es→en retains °C/°F and rounded readings | missing/non-numeric forecast remains absent; Fahrenheit branch stays Fahrenheit | same SSR/browser fixture |
 | Long localized copy in mobile RTL | expanded heading/empty text wraps | no horizontal overflow at 360px | same browser fixture |
@@ -99,13 +100,15 @@ and #5886 route implementation remain required. `scripts/sync-template-versions.
 already rewrites smrt-* pins in template.config.js during release synchronization;
 no guessed version bump is added here.
 
-The forecast adapter is a separate six-changed-line drive-by: the server wire stays
-ForecastDay[], and the UI reads the first available period's numeric temperature
-and upstream conditions, or renders no forecast when absent. A copied-template
-compiler diagnostic fails before the adapter and passes after it (zero errors).
+The forecast adapter keeps the first period and its upstream conditions. A
+missing, blank, nonnumeric or nonfinite temperature stays absent. Finite numbers
+and numeric strings retain the standard rounding, including genuine zero.
+Daily extrema use the available readings. A missing forecast still omits the
+weather group.
 
-The document shell uses the same explicit locale resolver in its server hook,
-including head language, and the provider updates document language after mount.
+The document shell uses the explicit locale resolver in the opening root tag.
+The server leaves publisher HTML and later chunks intact. The provider updates
+the document language after mount.
 English/Spanish are LTR; RTL expansion is a fixture stress case rather than a
 claim of shipping an RTL language catalog. Final narrow units: six tests passed.
 

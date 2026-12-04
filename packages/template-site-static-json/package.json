@@ -39,6 +39,9 @@
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/template-site-static-json"
   },
+  "dependencies": {
+    "@happyvertical/smrt-ui": "workspace:*"
+  },
   "peerDependencies": {
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*"
