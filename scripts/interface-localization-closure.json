@@ -6436,7 +6436,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "74d8e412f6881318a40839b9270262f5152d63bb784ca75908bd1d866918790e"
+      "currentSourceSha256": "cbf0dfa5d0b0a57305572b632e7d387377ce93eb3b40b4d23633148ba9b5d1af"
     },
     {
       "path": "packages/app-shell/src/i18n/catalog.test.ts",
@@ -6709,7 +6709,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "5309f6e98ceacb3652fb30d2e06c8f8fca0c51c791005a9efd99284e31b8d045"
+      "currentSourceSha256": "d56d456fb12807ccbdc520d1c851213b9596c2534541c2020066f8fc7d52b018"
     },
     {
       "path": "packages/app-shell/src/i18n/packages.generated.ts",
@@ -6810,7 +6810,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "7452801c5584186abcdf3149e710b639d4085a37fe2171c4ffa2138bc614671c"
+      "currentSourceSha256": "216d3f6ec6f8b88655e24a76bc2bbee169e9e46362bd8b6956dcb09ba6c842fe"
     },
     {
       "path": "packages/app-shell/src/i18n/stored.ts",

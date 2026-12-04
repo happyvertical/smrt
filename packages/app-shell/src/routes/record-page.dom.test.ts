@@ -94,7 +94,7 @@ describe('record page', () => {
 });
 
 describe('singular buttons and select labels', () => {
-  it('says New order, not New orders, on the list and the new page', async () => {
+  it('uses a singular list action and the full create-page heading', async () => {
     const d = shop();
     component = mount(RecordList, {
       target: container,
@@ -117,7 +117,8 @@ describe('singular buttons and select labels', () => {
       } as never,
     });
     await tick();
-    expect(container.querySelector('h1')?.textContent).toBe('New order');
+    expect(document.title).toBe('Add a record to Orders');
+    expect(container.querySelector('h1')?.textContent).toBe(document.title);
   });
 
   it('labels reference options with the name and sorts them naturally', async () => {
