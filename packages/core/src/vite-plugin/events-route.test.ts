@@ -145,10 +145,10 @@ describe('generateEventsRoute (#1763)', () => {
       'const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(collection.db)',
     );
     expect(content).toContain(
-      'startCursor = await resolveChangeEventStartCursor(collection.db, cursor);',
+      'startCursor = await resolveChangeEventStartCursor(collection.db, cursor, request.signal);',
     );
     expect(content).toContain(
-      'buildChangeEventStream(collection.db, {\n      cursor: startCursor,\n      tenantScope,\n      manifestHash: MANIFEST_HASH,\n      resyncOnOpen: reconnectsWithoutStart(request),\n      releaseSubscriberSlot,\n      locals,\n      request,\n    })',
+      'buildChangeEventStream(collection.db, {\n      cursor: startCursor,\n      tenantScope,\n      manifestHash: MANIFEST_HASH,\n      releaseSubscriberSlot,\n      locals,\n      request,\n    })',
     );
     // It streams over an event-stream response.
     expect(content).toContain("'Content-Type': 'text/event-stream'");

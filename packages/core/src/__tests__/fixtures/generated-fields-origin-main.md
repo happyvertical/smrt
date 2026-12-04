@@ -217,7 +217,6 @@ suites and real packed production SSR additionally validate the new imports.
 ### Fixed `_events` start (#5291)
 
 The `_events` route of both cases changed on purpose: the handler resolves its
-start with `resolveChangeEventStartCursor` before it responds, answers a start
-it cannot resolve with `eventStreamStartFailedResponse`, and reads
-`Last-Event-ID: resync`. Two digests were replaced by hand; every other digest
+start with `resolveChangeEventStartCursor` before it responds and answers a
+start it cannot resolve with `eventStreamStartFailedResponse`. Two digests were replaced by hand; every other digest
 is unchanged.

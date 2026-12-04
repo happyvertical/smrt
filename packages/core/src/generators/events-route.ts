@@ -42,7 +42,6 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type ChangeFeedPage,
   ensureChangeFeedTable,
-  getChangesSince,
   getChangesSinceUnlessCancelled,
 } from '../change-feed.js';
 import {
@@ -115,16 +114,6 @@ export const DEFAULT_EVENTS_RETRY_AFTER_SECONDS = 5;
 const EVENTS_RECONNECT_MS = 3000;
 
 /**
- * The `id:` an `_events` response sets when it could not give the connection
- * a start. The client's reconnect sends it back as `Last-Event-ID`, and the
- * route then opens live-forward with a `resync` frame first, so the client
- * reloads its state after the new start and misses nothing committed while
- * it was without one. Not a feed sequence: any non-numeric id is otherwise
- * ignored as a cursor.
- */
-const EVENTS_RESYNC_ON_OPEN_ID = 'resync';
-
-/**
  * Chunks the stream buffers ahead of its reader. The connection reads the
  * feed only while the buffer has room, so an unread connection holds at most
  * this many chunks plus one feed page — live writes add nothing to it.
@@ -173,14 +162,6 @@ export interface ChangeEventStreamOptions {
    */
   locals?: unknown;
   request?: Request;
-  /**
-   * Make the opening frame an `event: resync` at the start (one SSE block
-   * with the start's `id:`), so the client reloads its state from after the
-   * start. The generated routes set
-   * it when the client reconnects from a response that gave it no start
-   * (see {@link eventStreamStartFailedResponse}).
-   */
-  resyncOnOpen?: boolean;
 }
 
 /**
@@ -244,20 +225,16 @@ export function eventStreamCapacityExceededResponse(): Response {
 }
 
 /**
- * Retryable response for an `_events` connection whose start could not be
- * resolved (the head sample failed: a statement or pool timeout, or the
- * refusal inside a framework write transaction), or whose client went away
- * while it was resolved. Shared by REST and generated SvelteKit routes.
+ * Response for an `_events` connection whose start could not be resolved (the
+ * head sample failed: a statement or pool timeout, or the refusal inside a
+ * framework write transaction), or whose client went away while it was
+ * resolved. Shared by REST and generated SvelteKit routes.
  *
- * It is a `200 text/event-stream` that carries a `retry:` hint and one
- * `event: unavailable`, then ends, so an `EventSource` reconnects after the
- * hint instead of failing for good (a non-200 response closes an
- * `EventSource` permanently). Its `id:` is not a feed sequence but a marker
- * the reconnect sends back as `Last-Event-ID`: that connection starts at the
- * head it samples and sends `event: resync` first, so a client that loaded
- * its state on this response's `onopen` reloads it after a real start. The
- * event names no detail of the failure; pass the error to have it logged
- * server-side.
+ * It behaves like a stream whose own head read failed: a
+ * `200 text/event-stream` that ends at once, so an `EventSource` reconnects
+ * instead of failing for good (a non-200 response closes an `EventSource`
+ * permanently). It carries no cursor and no detail of the failure; pass the
+ * error to have it logged server-side.
  */
 export function eventStreamStartFailedResponse(error?: unknown): Response {
   if (error !== undefined) {
@@ -265,21 +242,14 @@ export function eventStreamStartFailedResponse(error?: unknown): Response {
       error: error instanceof Error ? error.message : String(error),
     });
   }
-  return new Response(
-    `retry: ${EVENTS_RECONNECT_MS}\nid: ${EVENTS_RESYNC_ON_OPEN_ID}\nevent: unavailable\ndata: ${JSON.stringify(
-      {
-        error: 'Live events temporarily unavailable',
-      },
-    )}\n\n`,
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        'X-Accel-Buffering': 'no',
-      },
+  return new Response(`retry: ${EVENTS_RECONNECT_MS}\n\n`, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
     },
-  );
+  });
 }
 
 /**
@@ -446,12 +416,21 @@ function readFeedPage(
 /**
  * The feed's current head, read outside the caller's write context: on an
  * embedded engine it waits for an open framework write transaction instead
- * of counting that transaction's uncommitted rows.
+ * of counting that transaction's uncommitted rows. `null` when it was
+ * cancelled while it waited: no statement ran.
  */
-async function sampleChangeFeedHead(db: DatabaseInterface): Promise<number> {
+async function sampleChangeFeedHead(
+  db: DatabaseInterface,
+  isCancelled: () => boolean = () => false,
+): Promise<number | null> {
   const head = await runOutsideWriteContext(() =>
-    getChangesSince(db, { since: 0, denyAllTables: true }),
+    getChangesSinceUnlessCancelled(
+      db,
+      { since: 0, denyAllTables: true },
+      isCancelled,
+    ),
   );
+  if (head === null) return null;
   return head.resyncRequired ? (head.resyncCursor ?? 0) : head.cursor;
 }
 
@@ -466,12 +445,18 @@ async function sampleChangeFeedHead(db: DatabaseInterface): Promise<number> {
  * embedded engine the head waits for that transaction, so the response
  * follows its commit. Refused inside such a transaction on the same
  * database, where the head would wait for the caller itself.
+ *
+ * Pass the request's `signal`: when the client goes away the promise rejects
+ * at once, so the route gives back its subscriber slot without waiting for
+ * the transaction or a slow database, and a head read still queued is skipped.
  */
 export async function resolveChangeEventStartCursor(
   db: DatabaseInterface,
   cursor: number | null,
+  signal?: AbortSignal,
 ): Promise<number> {
   if (cursor != null) return cursor;
+  if (signal?.aborted) throw clientGone();
   if (holdsWriteQueue(db)) {
     throw new Error(
       'An _events connection cannot be opened inside a framework write ' +
@@ -479,7 +464,25 @@ export async function resolveChangeEventStartCursor(
         'transaction to finish.',
     );
   }
-  return sampleChangeFeedHead(db);
+  const sample = sampleChangeFeedHead(db, () => signal?.aborted === true);
+  let onAbort: () => void = () => {};
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(clientGone());
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    // The losing promise keeps its handler from the race: a sample that fails
+    // after the client has gone is not an unhandled rejection.
+    const head = await Promise.race([sample, aborted]);
+    if (head === null) throw clientGone();
+    return head;
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+function clientGone(): Error {
+  return new Error('The _events client disconnected while its start resolved.');
 }
 
 /**
@@ -843,9 +846,9 @@ export function buildChangeEventStream(
           // so it waits for an open write transaction instead of seeing its
           // uncommitted rows.
           if (startCursor == null) {
-            startCursor = await sampleChangeFeedHead(db);
+            startCursor = await sampleChangeFeedHead(db, () => closed);
           }
-          if (closed) return;
+          if (closed || startCursor === null) return;
           // (b) Subscribe; see the delivery invariant.
           unsubscribe = subscribeToChangeSignals(db, onSignal);
           if (releaseSubscriberSlot) {
@@ -876,16 +879,10 @@ export function buildChangeEventStream(
         // (d) Reconnection hint and contract advertisement (#1859). The
         // opening frame carries the start as its `id:`, so a client that
         // reconnects before any change frame resumes from where this
-        // connection started instead of a later head. With `resyncOnOpen`
-        // the opening frame IS the resync: one block, so the client takes
-        // the start and the resync together or neither (a drop after a
-        // separate id-only block would leave a numeric resume that never
-        // resyncs).
+        // connection started instead of a later head.
         controller.enqueue(
           encoder.encode(
-            options.resyncOnOpen
-              ? `retry: ${EVENTS_RECONNECT_MS}\nid: ${startCursor}\nevent: resync\ndata: {}\n\n`
-              : `retry: ${EVENTS_RECONNECT_MS}\nid: ${startCursor}\n\n`,
+            `retry: ${EVENTS_RECONNECT_MS}\nid: ${startCursor}\n\n`,
           ),
         );
         if (manifestHash !== undefined) {
@@ -1033,16 +1030,23 @@ export async function handleEventsRoute(
   // Cursor: Last-Event-ID (reconnection) takes precedence over ?since=.
   // Default = live-forward only (no catch-up), from the head sampled now,
   // before the response: see resolveChangeEventStartCursor.
+  const client = authResult.signal
+    ? AbortSignal.any([req.signal, authResult.signal])
+    : req.signal;
   let cursor: number;
   try {
-    cursor = await resolveChangeEventStartCursor(db, parseCursor(authResult));
+    cursor = await resolveChangeEventStartCursor(
+      db,
+      parseCursor(authResult),
+      client,
+    );
   } catch (error) {
     releaseSubscriberSlot();
-    return eventStreamStartFailedResponse(error);
+    return eventStreamStartFailedResponse(client.aborted ? undefined : error);
   }
   // The client may have gone while the start was resolved (it can wait for
   // an open embedded transaction): build nothing it would never cancel.
-  if (req.signal?.aborted || authResult.signal?.aborted) {
+  if (client.aborted) {
     releaseSubscriberSlot();
     return eventStreamStartFailedResponse();
   }
@@ -1052,7 +1056,6 @@ export async function handleEventsRoute(
       cursor,
       tenantScope,
       manifestHash: options.manifestHash,
-      resyncOnOpen: reconnectsWithoutStart(authResult),
       releaseSubscriberSlot,
       // REST has no `locals`; the authorization hooks (#3020) identify the
       // principal from the authMiddleware-processed request instead.
@@ -1077,7 +1080,6 @@ export async function handleEventsRoute(
  * non-negative integer, or `null` for live-forward only.
  */
 function parseCursor(req: Request): number | null {
-  if (reconnectsWithoutStart(req)) return null;
   const lastEventId = req.headers.get('Last-Event-ID');
   if (lastEventId !== null && lastEventId.trim() !== '') {
     const n = Number(lastEventId);
@@ -1091,13 +1093,4 @@ function parseCursor(req: Request): number | null {
   }
 
   return null;
-}
-
-/**
- * Whether the request is the reconnect of a client whose previous response
- * gave it no start ({@link eventStreamStartFailedResponse}): it opens
- * live-forward and resyncs first.
- */
-function reconnectsWithoutStart(req: Request): boolean {
-  return req.headers.get('Last-Event-ID')?.trim() === EVENTS_RESYNC_ON_OPEN_ID;
 }

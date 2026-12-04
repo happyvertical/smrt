@@ -196,17 +196,9 @@ function requireRouteAuth(locals: unknown): void {
   }
 }
 
-// A client whose previous response gave it no start reconnects with this
-// Last-Event-ID (core's eventStreamStartFailedResponse sets it): it opens
-// live-forward and resyncs first, so it reloads its state after the start.
-function reconnectsWithoutStart(request: Request): boolean {
-  return request.headers.get('Last-Event-ID')?.trim() === 'resync';
-}
-
 // Last-Event-ID (auto-reconnect) takes precedence over ?since=; default is
 // live-forward only (no catch-up replay).
 function parseCursor(request: Request, url: URL): number | null {
-  if (reconnectsWithoutStart(request)) return null;
   const lastEventId = request.headers.get('Last-Event-ID');
   if (lastEventId !== null && lastEventId.trim() !== '') {
     const n = Number(lastEventId);
@@ -257,14 +249,15 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
   }
   // The start is fixed before the response (live-forward: the head sampled
   // now), so a client that sees the response misses nothing committed after.
-  // A start that cannot be resolved answers with a retryable stream, so the
+  // A start that cannot be resolved answers with a stream that ends, so the
   // client reconnects instead of giving up on live events.
+  // A client that goes away meanwhile gives its slot back at once.
   let startCursor: number;
   try {
-    startCursor = await resolveChangeEventStartCursor(collection.db, cursor);
+    startCursor = await resolveChangeEventStartCursor(collection.db, cursor, request.signal);
   } catch (startError) {
     releaseSubscriberSlot();
-    return eventStreamStartFailedResponse(startError);
+    return eventStreamStartFailedResponse(request.signal?.aborted ? undefined : startError);
   }
   // The client may have gone while the start was resolved: build nothing it
   // would never cancel.
@@ -277,7 +270,6 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
       cursor: startCursor,
       tenantScope,
       manifestHash: MANIFEST_HASH,
-      resyncOnOpen: reconnectsWithoutStart(request),
       releaseSubscriberSlot,
       locals,
       request,

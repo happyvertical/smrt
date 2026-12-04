@@ -150,9 +150,7 @@ describe('generated SvelteKit _events route: start resolution (#5291)', () => {
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('text/event-stream');
-    expect(await response.text()).toMatch(
-      /^retry: \d+\nid: resync\nevent: unavailable\n/,
-    );
+    expect(await response.text()).toBe('retry: 3000\n\n');
     expect(changeSignalSubscriberCount(db)).toBe(0);
   });
 
@@ -177,23 +175,6 @@ describe('generated SvelteKit _events route: start resolution (#5291)', () => {
     expect(changeSignalSubscriberCount(db)).toBe(0);
   });
 
-  it('the reconnect after a response without a start opens at the head and resyncs first', async () => {
-    const response = await open(loadGeneratedGet(db), {
-      headers: { 'Last-Event-ID': 'resync' },
-    });
-    expect(response.status).toBe(200);
-    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
-    const decoder = new TextDecoder();
-    let text = '';
-    while (!text.includes('event: resync')) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      text += decoder.decode(value, { stream: true });
-    }
-    await reader.cancel();
-    expect(text).toBe('retry: 3000\nid: 1\nevent: resync\ndata: {}\n\n');
-  });
-
   it('releases the slot when the request is aborted while its start waits', async () => {
     const get = loadGeneratedGet(db);
     let releaseTransaction: () => void = () => {};
@@ -214,9 +195,10 @@ describe('generated SvelteKit _events route: start resolution (#5291)', () => {
     const pending = open(get, { signal: client.signal });
     await waitUntil(() => changeSignalSubscriberCount(db) === 1);
     client.abort();
-    releaseTransaction();
-    await transaction;
+    // The slot comes back while the transaction is still open.
     await pending;
     expect(changeSignalSubscriberCount(db)).toBe(0);
+    releaseTransaction();
+    await transaction;
   });
 });

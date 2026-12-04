@@ -465,10 +465,8 @@ describe('_events start that cannot be resolved (#5291)', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('text/event-stream');
     const text = await response.text();
-    expect(text).toMatch(/^retry: \d+\nid: resync\nevent: unavailable\ndata: /);
-    // No feed sequence and no detail of the failure reach the client.
-    expect(text).not.toMatch(/id: \d/);
-    expect(text).not.toContain('statement timeout');
+    // No cursor and no detail of the failure reach the client.
+    expect(text).toBe('retry: 3000\n\n');
     expect(changeSignalSubscriberCount(db)).toBe(0);
   });
 
@@ -480,54 +478,8 @@ describe('_events start that cannot be resolved (#5291)', () => {
       }),
     );
     expect(response.status).toBe(200);
-    expect(await response.text()).toMatch(
-      /^retry: \d+\nid: resync\nevent: unavailable\n/,
-    );
+    expect(await response.text()).toBe('retry: 3000\n\n');
     expect(changeSignalSubscriberCount(db)).toBe(0);
-  });
-
-  it('the reconnect after a response without a start opens at the head and resyncs first', async () => {
-    // Committed while the client had no start: it must not depend on a frame.
-    const missed = (await appendChange(db, {
-      table: TABLE,
-      rowId: 'while-without-start',
-    })) as number;
-    const response = await handleEventsRoute(
-      new Request('http://x/api/v1/_events?since=0', {
-        headers: { 'Last-Event-ID': 'resync' },
-      }),
-      { authMiddleware: allowAuth, db },
-    );
-    expect(response.status).toBe(200);
-    const body = response.body as ReadableStream<Uint8Array>;
-    const opening = await readUntil(
-      body,
-      (t) => t.includes('event: resync'),
-      1000,
-    );
-    const seq = (await appendChange(db, {
-      table: TABLE,
-      rowId: 'after-start',
-    })) as number;
-    publishChangeSignal(db, {
-      table: TABLE,
-      operation: 'update',
-      rowId: 'after-start',
-      tenantId: null,
-      seq,
-    });
-    const text = await readUntil(body, (t) => t.includes('after-start'));
-    await body.cancel().catch(() => {});
-    expect(
-      opening.startsWith(
-        // One block: the start and the resync dispatch together or not at
-        // all, so a drop after it never leaves an un-resynced numeric resume.
-        `retry: 3000\nid: ${missed}\nevent: resync\ndata: {}\n\n`,
-      ),
-      opening,
-    ).toBe(true);
-    expect(opening + text).not.toContain('while-without-start');
-    expect(changeIds(opening + text)).toEqual([seq]);
   });
 
   it('a numeric Last-Event-ID resumes without a resync', async () => {
@@ -569,10 +521,52 @@ describe('_events start that cannot be resolved (#5291)', () => {
       { authMiddleware: allowAuth, db },
     );
     await waitUntil(() => changeSignalSubscriberCount(db) === 1);
+    // Only the abandoned head read could run from here on.
+    const statements: string[] = [];
+    const query = db.query.bind(db);
+    (db as { query: unknown }).query = async (
+      sql: string,
+      ...args: unknown[]
+    ) => {
+      statements.push(sql);
+      return query(sql, ...(args as []));
+    };
     client.abort();
-    await held.release();
+    // The slot comes back while the transaction is still open.
     await pending;
     expect(changeSignalSubscriberCount(db)).toBe(0);
+    statements.length = 0;
+    await held.release();
+    await withEmbeddedWriteTransaction(db, true, async () => {});
+    expect(
+      statements.filter((sql) => /SELECT[\s\S]*_smrt_changes/i.test(sql)),
+    ).toEqual([]);
+  });
+
+  it('releases the slot when a request is aborted while its head statement never answers', async () => {
+    const query = db.query.bind(db);
+    let answer: () => void = () => {};
+    const stalled = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    (db as { query: unknown }).query = async (
+      sql: string,
+      ...args: unknown[]
+    ) => {
+      if (changeSignalSubscriberCount(db) > 0) await stalled;
+      return query(sql, ...(args as []));
+    };
+    const client = new AbortController();
+    const pending = handleEventsRoute(
+      new Request('http://x/api/v1/_events', { signal: client.signal }),
+      { authMiddleware: allowAuth, db },
+    );
+    await waitUntil(() => changeSignalSubscriberCount(db) === 1);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    client.abort();
+    await pending;
+    expect(changeSignalSubscriberCount(db)).toBe(0);
+    answer();
   });
 
   it('a directly built live-forward stream whose head sample fails errors and releases everything', async () => {
@@ -640,10 +634,9 @@ describe('_events over the Node server: a client gone before the response (#5291
       // The route holds its slot and waits for the transaction.
       await waitUntil(() => changeSignalSubscriberCount(db) === 1);
       req.destroy();
-      // Let the server observe the closed socket before the start resolves.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      await held.release();
+      // The slot comes back while the transaction is still open.
       await waitUntil(() => changeSignalSubscriberCount(db) === 0);
+      await held.release();
       // Nothing re-subscribes later.
       await new Promise((resolve) => setTimeout(resolve, 100));
       expect(changeSignalSubscriberCount(db)).toBe(0);
