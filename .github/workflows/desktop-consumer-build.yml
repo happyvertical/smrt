@@ -583,9 +583,11 @@ jobs:
 
       # upload-artifact drops Unix modes, which would break a macOS .app, so
       # the installer directory goes up as one tar archive (modes preserved).
+      # GNU tar treats a Windows drive colon in the archive name as a host.
       - name: Archive the unsigned installer
         if: github.event_name != 'pull_request' && !inputs.release
-        run: tar -C "$RUNNER_TEMP/installer" -cf "$RUNNER_TEMP/installer.tar" .
+        working-directory: ${{ runner.temp }}
+        run: tar -C installer -cf installer.tar .
 
       - name: Upload the unsigned installer
         if: github.event_name != 'pull_request' && !inputs.release

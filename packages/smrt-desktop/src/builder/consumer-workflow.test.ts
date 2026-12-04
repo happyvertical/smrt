@@ -276,6 +276,14 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(code).not.toMatch(/node "[^$"][^"]*\.mjs"/);
   });
 
+  it('archives the unsigned installer without a Windows drive letter in the tar arguments', () => {
+    const step = job('build').steps.find(
+      (candidate) => candidate.name === 'Archive the unsigned installer',
+    );
+    expect(step?.body).toContain('working-directory: ${{ runner.temp }}');
+    expect(step?.body).toContain('run: tar -C installer -cf installer.tar .');
+  });
+
   it('hops the bundle and the unsigned output as directories, never archives', () => {
     const build = job('build');
     const hops = build.steps.filter((s) =>
