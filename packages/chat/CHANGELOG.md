@@ -1,5 +1,26 @@
 # @happyvertical/smrt-chat
 
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.1
+  - @happyvertical/smrt-agents@0.75.1
+  - @happyvertical/smrt-app-runtime@0.75.1
+  - @happyvertical/smrt-assets@0.75.1
+  - @happyvertical/smrt-images@0.75.1
+  - @happyvertical/smrt-inference@0.75.1
+  - @happyvertical/smrt-personas@0.75.1
+  - @happyvertical/smrt-profiles@0.75.1
+  - @happyvertical/smrt-prompts@0.75.1
+  - @happyvertical/smrt-reports@0.75.1
+  - @happyvertical/smrt-tenancy@0.75.1
+  - @happyvertical/smrt-users@0.75.1
+  - @happyvertical/smrt-config@0.75.1
+  - @happyvertical/smrt-ui@0.75.1
+  - @happyvertical/smrt-types@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.75.1
+
+### Patch Changes
+
+- ### Features
+  
+  - _events streams start from a fixed head (#5941) (core)
+  
+  ### Bug Fixes
+  
+  - resolve the _events client signal before reserving a slot (#5947) (core)
+- @happyvertical/smrt-config@0.75.1
+  - @happyvertical/smrt-scanner@0.75.1
+  - @happyvertical/smrt-types@0.75.1
+
 ## 0.75.0
 
 ### Minor Changes
