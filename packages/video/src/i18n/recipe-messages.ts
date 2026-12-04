@@ -53,4 +53,9 @@ export const recipeMessages = defineMessages({
     'Plan each video as sequences and shots, with the characters and scenes that appear in it.',
   'video.recipe.shot': 'shot',
   'video.recipe.character': 'character',
+  'video.recipes.library.label': 'Video',
+  'video.recipes.library.options.VideoSequence.fields.compositionId.label':
+    'Video',
+  'video.recipes.library.options.VideoShot.fields.sceneId.label': 'Scene',
+  'video.recipes.library.options.VideoShot.fields.sequenceId.label': 'Sequence',
 });

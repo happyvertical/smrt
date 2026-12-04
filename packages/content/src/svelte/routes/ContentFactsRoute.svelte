@@ -2,7 +2,12 @@
 const { t } = useI18n();
 
 import { useI18n as useUIText } from '../i18n-context.js';
-import { contentTokenText } from '../interface-text.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceError,
+  contentTokenText,
+  renderContentInterfaceError,
+} from '../interface-text.js';
 
 const localeStore = useUIText();
 
@@ -58,7 +63,7 @@ let includeSuperseded = $state(false);
 let facts = $state<FactData[]>([]);
 let loading = $state(true);
 let refreshing = $state(false);
-let error = $state<string | null>(null);
+let error = $state<string | ContentInterfaceMessage | null>(null);
 
 function formatConfidence(value: number | null | undefined) {
   if (typeof value !== 'number' || Number.isNaN(value)) return '—';
@@ -96,9 +101,10 @@ async function loadFacts() {
     });
     facts = response.data;
   } catch (err) {
-    error =
-      (err instanceof Error ? err.message : '') ||
-      L['content.content_facts_route.dynamic_1'];
+    error = contentInterfaceError(
+      err,
+      L['content.content_facts_route.dynamic_1'],
+    );
   } finally {
     loading = false;
     refreshing = false;
@@ -188,7 +194,7 @@ onMount(() => {
     {#if error}
       <section class="smrt-content-facts-route__panel smrt-content-facts-route__panel--error" data-smrt-part="panel">
         <strong>{uiText(L["content.content_facts_route.copy_2"])}</strong>
-        <p>{uiText(error)}</p>
+        <p>{renderContentInterfaceError(error, uiText)}</p>
       </section>
     {:else if loading}
       <section class="smrt-content-facts-route__panel smrt-content-facts-route__empty-state" data-smrt-part="empty">
@@ -229,7 +235,7 @@ onMount(() => {
 
                 <div class="smrt-content-facts-route__fact-row-stats" data-smrt-part="group">
                   <span>{uiText(L["content.content_facts_route.copy_3"])} {formatConfidence(fact.confidence)}</span>
-                  <span>{uiText(L["content.content_facts_route.copy_4"])} {fact.sourceCount ?? 0}</span>
+                  <span>{uiText(L["content.content_facts_route.copy_4"])} {localeStore.number(fact.sourceCount ?? 0)}</span>
                   <span>{formatDate(fact.updatedAt || fact.createdAt)}</span>
                 </div>
               </div>

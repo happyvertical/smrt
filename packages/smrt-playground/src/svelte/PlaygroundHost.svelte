@@ -68,9 +68,13 @@ onMount(() => {
 
 const i18n = useI18n();
 const { t } = i18n;
-function modeLabel(mode: SmrtPlaygroundMode) {
-  return t(
-    M[mode === 'mock' ? 'playground.host.mock' : 'playground.host.live'],
+function modeLabel(
+  entry: ResolvedSmrtPlaygroundEntry,
+  mode: SmrtPlaygroundMode,
+) {
+  return (
+    entry.modes[mode]?.label ??
+    t(M[mode === 'mock' ? 'playground.host.mock' : 'playground.host.live'])
   );
 }
 function groupLabel(group: (typeof foundationGroupOrder)[number]) {
@@ -474,7 +478,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
                   data-playground-mode={mode}
                   onclick={() => (selectedMode = mode)} data-smrt-part="trigger"
                 >
-                  {modeLabel(mode)}
+                  {modeLabel(selectedEntry, mode)}
                 </button>
               {/each}
             </div>
@@ -533,7 +537,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
                     <strong>{entry.title}</strong>
                     <small>{entry.description ?? entry.id}</small>
                   </span>
-                  <span class="smrt-playground-host__index-modes" data-smrt-part="meta">{entry.availableModes.map(modeLabel).join(' · ')}</span>
+                  <span class="smrt-playground-host__index-modes" data-smrt-part="meta">{entry.availableModes.map((mode) => modeLabel(entry, mode)).join(' · ')}</span>
                   <span class="smrt-playground-host__index-arrow" data-smrt-part="indicator" aria-hidden="true">→</span>
                 </button>
               {/each}

@@ -234,5 +234,25 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template: 'Words in script',
     },
+    {
+      key: 'video.recipes.library.label',
+      locale: 'en',
+      template: 'Video',
+    },
+    {
+      key: 'video.recipes.library.options.VideoSequence.fields.compositionId.label',
+      locale: 'en',
+      template: 'Video',
+    },
+    {
+      key: 'video.recipes.library.options.VideoShot.fields.sceneId.label',
+      locale: 'en',
+      template: 'Scene',
+    },
+    {
+      key: 'video.recipes.library.options.VideoShot.fields.sequenceId.label',
+      locale: 'en',
+      template: 'Sequence',
+    },
   ],
 };

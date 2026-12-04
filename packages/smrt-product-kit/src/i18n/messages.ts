@@ -30,7 +30,6 @@ export const M = defineMessages({
   'product_kit.report_problem.send_report': 'Send report',
   'product_kit.report_problem.sending': 'Sending...',
   'product_kit.report_problem.tell_us_what_happened': 'Tell us what happened.',
-  'product_kit.report_problem.thanks_your_report_is': 'Thanks. Your report is',
   'product_kit.report_problem.the_screenshot_is_larger_than_8_mib':
     'The screenshot is larger than 8 MiB.',
   'product_kit.report_problem.the_screenshot_must_be_a_png_jpeg_or_webp_image':
@@ -38,8 +37,6 @@ export const M = defineMessages({
   'product_kit.report_problem.what_happened': 'What happened?',
   'product_kit.report_problem.what_is_this_about': 'What is this about?',
   'product_kit.report_problem.what_would_be_sent': 'What would be sent',
-  'product_kit.report_problem.you_can_follow_it_under_my_requests':
-    '. You can follow it under My requests.',
   'product_kit.category.bug': 'Bug',
   'product_kit.category.feature_request': 'Suggestion',
   'product_kit.category.question': 'Question',

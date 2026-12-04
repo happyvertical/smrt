@@ -27,7 +27,7 @@ export class VideoLibraryRecipe extends SmrtRecipe {
   static id = 'video.library';
   static help = './library.recipe.md';
   static label = 'Video';
-  static labelKey = 'video.recipe.video';
+  static labelKey = 'video.recipes.library.label';
   static summary =
     'Plan each video as sequences and shots, with the characters and scenes that appear in it.';
   static summaryKey =
@@ -185,7 +185,8 @@ export class VideoLibraryRecipe extends SmrtRecipe {
         name: { order: 1 },
         compositionId: {
           label: 'Video',
-          labelKey: 'video.recipe.video',
+          labelKey:
+            'video.recipes.library.options.VideoSequence.fields.compositionId.label',
           order: 2,
         },
         position: { label: 'Order', labelKey: 'video.recipe.order', order: 3 },
@@ -251,7 +252,8 @@ export class VideoLibraryRecipe extends SmrtRecipe {
         name: { order: 1 },
         sequenceId: {
           label: 'Sequence',
-          labelKey: 'video.recipe.sequence',
+          labelKey:
+            'video.recipes.library.options.VideoShot.fields.sequenceId.label',
           order: 2,
         },
         position: { label: 'Order', labelKey: 'video.recipe.order', order: 3 },
@@ -260,7 +262,12 @@ export class VideoLibraryRecipe extends SmrtRecipe {
           labelKey: 'video.recipe.script',
           order: 4,
         },
-        sceneId: { label: 'Scene', labelKey: 'video.recipe.scene', order: 5 },
+        sceneId: {
+          label: 'Scene',
+          labelKey:
+            'video.recipes.library.options.VideoShot.fields.sceneId.label',
+          order: 5,
+        },
         targetDuration: {
           label: 'Target length in seconds',
           labelKey: 'video.recipe.target_length_in_seconds',

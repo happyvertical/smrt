@@ -916,7 +916,7 @@ function insertImageHtml(html: string) {
 }
 
 export function insertImageAsset(asset: ImageAssetLike | null | undefined) {
-  insertImageHtml(imageAssetToHtml(asset));
+  insertImageHtml(imageAssetToHtml(asset, currentFormat));
 }
 
 /**

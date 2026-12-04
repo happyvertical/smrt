@@ -1,11 +1,11 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../i18n/messages.js';
-import { localizeStoredMessage } from '../i18n/stored.js';
 import {
   formatSupportDate,
+  type SupportAlertKey,
   supportCategoryKey,
-  supportError,
+  supportErrorKey,
 } from './localization.js';
 
 const shellI18n = useShellI18n();
@@ -50,23 +50,19 @@ const client: SupportApi = $derived(
 
 let requests = $state<SupportUserSubmissionSummary[]>([]);
 let loading = $state(true);
-let error = $state('');
+let alertKey = $state<SupportAlertKey | null>(null);
 let openId = $state<string | null>(null);
 let detail = $state<SupportSubmissionView | null>(null);
 let replyText = $state('');
 let sending = $state(false);
 
-function message(caught: unknown, fallback: string): string {
-  return supportError(caught, shellT, fallback);
-}
-
 async function load() {
   loading = true;
-  error = '';
+  alertKey = null;
   try {
     requests = (await client.list()).submissions;
   } catch (caught) {
-    error = message(
+    alertKey = supportErrorKey(
       caught,
       ShellM['product_kit.my_requests.could_not_load_your_requests'],
     );
@@ -83,11 +79,11 @@ async function open(submissionId: string) {
   }
   openId = submissionId;
   detail = null;
-  error = '';
+  alertKey = null;
   try {
     detail = await client.get(submissionId);
   } catch (caught) {
-    error = message(
+    alertKey = supportErrorKey(
       caught,
       ShellM['product_kit.my_requests.could_not_open_this_request'],
     );
@@ -99,14 +95,14 @@ async function sendReply(event: SubmitEvent) {
   const text = replyText.trim();
   if (!openId || !text || sending) return;
   sending = true;
-  error = '';
+  alertKey = null;
   try {
     await client.reply(openId, text);
     replyText = '';
     detail = await client.get(openId);
     await load();
   } catch (caught) {
-    error = message(
+    alertKey = supportErrorKey(
       caught,
       ShellM['product_kit.my_requests.could_not_send_your_reply'],
     );
@@ -131,7 +127,7 @@ const translatedheading = $derived(
   data-smrt-component="MyRequests"
 >
   <h2>{translatedheading}</h2>
-  {#if error}<p role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
+  {#if alertKey}<p role="alert">{shellT(alertKey)}</p>{/if}
   {#if loading}
     <p role="status">{shellT(ShellM["product_kit.my_requests.loading"])}</p>
   {:else if requests.length === 0}

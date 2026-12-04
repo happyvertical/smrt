@@ -1,4 +1,8 @@
 export const spanishMessages: Record<string, string> = {
+  'content.playground.disabled_chat_notice':
+    'La vista previa del editor se ejecuta de forma local. Si necesitas usar el chat del asistente, ejecuta la aplicación del paquete de contenidos.',
+  'content.workspace.disabled_chat_notice':
+    'Inicia el servidor de desarrollo del paquete de contenidos para usar el chat del asistente del editor desde esta ruta.',
   'content.transparency_report.linked_relationship': 'vinculado',
   'content.transparency_report.extracted_relationship': 'Extraído de',
   'content.article_list.aria_label': 'Artículos',
@@ -787,8 +791,6 @@ export const spanishMessages: Record<string, string> = {
   'content.content_versions_tool.copy_1': 'v',
   'content.content_versions_tool.copy_2': 'Restaurar',
   'content.content_contributions_route.copy_1': 'En directo',
-  'content.content_contributions_route.copy_2':
-    '/api/v1/contentcontributions/ingest-email',
   'content.content_contributions_route.copy_3': 'Error',
   'content.content_contributions_route.copy_4':
     'Aún no hay envíos de ese colaborador.',

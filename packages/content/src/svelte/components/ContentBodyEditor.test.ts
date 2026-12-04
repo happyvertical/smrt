@@ -25,6 +25,50 @@ const panel = createRawSnippet(() => ({
     '<div class="test-panel"><button type="button">Upload</button></div>',
 }));
 
+it.each([
+  'html',
+  'markdown',
+] as const)('saves and reloads inserted image alt in %s', (format) => {
+  const target = document.body.appendChild(document.createElement('div'));
+  const onChange = vi.fn();
+  const component = mount(ContentBodyEditor, {
+    target,
+    props: { value: 'Intro', format, onChange },
+  });
+  mounted.push(component);
+  flushSync();
+  component.insertImageAsset({
+    id: 'missing',
+    sourceUri: '/media/missing.png',
+  });
+  component.insertImageAsset({
+    id: 'authored',
+    sourceUri: '/media/authored.png',
+    alt: 'Image',
+  });
+  component.insertImageAsset({
+    id: 'empty',
+    sourceUri: '/media/empty.png',
+    alt: '',
+    name: 'File name',
+  });
+  const saved = onChange.mock.lastCall?.[0];
+  if (!saved) throw new Error('The editor did not emit the saved body');
+  const altOf = (root: ParentNode, id: string) =>
+    root.querySelector(`img[data-smrt-asset-id="${id}"]`)?.getAttribute('alt');
+  const missingAlt = format === 'html' ? null : 'Image';
+  expect.soft(altOf(target, 'missing')).toBe(missingAlt);
+  expect.soft(altOf(target, 'authored')).toBe('Image');
+  expect.soft(altOf(target, 'empty')).toBe('');
+  const reloaded = renderEditor({
+    value: saved.body,
+    format: saved.bodyFormat,
+  });
+  expect.soft(altOf(reloaded, 'missing')).toBe(missingAlt);
+  expect.soft(altOf(reloaded, 'authored')).toBe('Image');
+  expect.soft(altOf(reloaded, 'empty')).toBe('');
+});
+
 afterEach(() => {
   while (mounted.length) {
     const component = mounted.pop();

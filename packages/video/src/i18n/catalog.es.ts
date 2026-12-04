@@ -233,4 +233,24 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     locale: 'es',
     template: 'Palabras del guion',
   },
+  {
+    key: 'video.recipes.library.label',
+    locale: 'es',
+    template: 'Vídeo',
+  },
+  {
+    key: 'video.recipes.library.options.VideoSequence.fields.compositionId.label',
+    locale: 'es',
+    template: 'Vídeo',
+  },
+  {
+    key: 'video.recipes.library.options.VideoShot.fields.sceneId.label',
+    locale: 'es',
+    template: 'Escena',
+  },
+  {
+    key: 'video.recipes.library.options.VideoShot.fields.sequenceId.label',
+    locale: 'es',
+    template: 'Secuencia',
+  },
 ];

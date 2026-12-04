@@ -1,5 +1,6 @@
 <script lang="ts">
-const { t } = useI18n();
+const localeStore = useI18n();
+const { t } = localeStore;
 
 import { L } from '../i18n.remaining.js';
 import { useI18n as useUIText } from '../i18n-context.js';
@@ -15,6 +16,11 @@ import ContentList from '../components/ContentList.svelte';
 import GovernedContentEditor from '../components/GovernedContentEditor.svelte';
 import { M } from '../i18n.routes.js';
 import { useI18n } from '../i18n-context.js';
+import {
+  type ContentInterfaceMessage,
+  contentInterfaceError,
+  renderContentInterfaceError,
+} from '../interface-text.js';
 import {
   buildPublishedArticlePath,
   CONTENT_ROUTE_IDS,
@@ -66,7 +72,7 @@ const governanceHref = $derived(
 
 let contents = $state<ContentData[]>([]);
 let loading = $state(true);
-let error = $state<string | null>(null);
+let error = $state<string | ContentInterfaceMessage | null>(null);
 let showAddForm = $state(false);
 let editingContent = $state<ContentData | null>(null);
 let editorMode = $state<'generic' | 'governed'>('generic');
@@ -88,9 +94,10 @@ async function loadContents() {
     contents = response.data;
     error = null;
   } catch (err) {
-    error =
-      (err instanceof Error ? err.message : '') ||
-      L['content.content_workspace_route.dynamic_1'];
+    error = contentInterfaceError(
+      err,
+      L['content.content_workspace_route.dynamic_1'],
+    );
   } finally {
     loading = false;
   }
@@ -121,9 +128,10 @@ async function handleSaveContent(formData: ContentData) {
 
     closeForms();
   } catch (err) {
-    error =
-      (err instanceof Error ? err.message : '') ||
-      L['content.content_workspace_route.dynamic_2'];
+    error = contentInterfaceError(
+      err,
+      L['content.content_workspace_route.dynamic_2'],
+    );
   }
 }
 
@@ -132,9 +140,10 @@ async function handleDeleteContent(content: ContentData) {
     await apiClient.contents.delete(content.id || '');
     contents = contents.filter((item) => item.id !== content.id);
   } catch (err) {
-    error =
-      (err instanceof Error ? err.message : '') ||
-      L['content.content_workspace_route.dynamic_3'];
+    error = contentInterfaceError(
+      err,
+      L['content.content_workspace_route.dynamic_3'],
+    );
   }
 }
 
@@ -206,11 +215,11 @@ function closeForms() {
   <main class="smrt-content-workspace-route__main" data-smrt-part="body">
     <section class="smrt-content-workspace-route__callout-grid" data-smrt-part="grid">
       <article class="smrt-content-workspace-route__callout-card" data-smrt-part="status">
-        <strong>{stats.total}</strong>
+        <strong>{localeStore.number(stats.total)}</strong>
         <span>{t(M['content.workspace.stat_total'])}</span>
       </article>
       <article class="smrt-content-workspace-route__callout-card" data-smrt-part="status">
-        <strong>{stats.published}</strong>
+        <strong>{localeStore.number(stats.published)}</strong>
         <span>{t(M['content.workspace.stat_published'])}</span>
       </article>
     </section>
@@ -221,7 +230,7 @@ function closeForms() {
       </section>
     {:else if error}
       <section class="smrt-content-workspace-route__panel smrt-content-workspace-route__panel--error" data-smrt-part="panel">
-        <p><strong>{uiText(L["content.content_workspace_route.copy_1"])}</strong> {uiText(error)}</p>
+        <p><strong>{uiText(L["content.content_workspace_route.copy_1"])}</strong> {renderContentInterfaceError(error, uiText)}</p>
         <Button variant="secondary" type="button" onclick={loadContents}>{t(M['content.workspace.try_again'])}</Button>
       </section>
     {:else if showAddForm || editingContent}
@@ -232,7 +241,7 @@ function closeForms() {
             content={editingContent || undefined}
             contentId={editingContent?.id || 'new'}
             agentChatEnabled={!embedded}
-            agentChatNotice="Run the content package dev server to use live editor agent chat from this route."
+            agentChatNotice={t(M['content.workspace.disabled_chat_notice'])}
             showGovernancePanel={!embedded}
             onSave={handleSaveContent}
             onCancel={closeForms}
@@ -243,7 +252,7 @@ function closeForms() {
             content={editingContent || undefined}
             contentId={editingContent?.id || 'new'}
             agentChatEnabled={!embedded}
-            agentChatNotice="Run the content package dev server to use live editor agent chat from this route."
+            agentChatNotice={t(M['content.workspace.disabled_chat_notice'])}
             onSave={handleSaveContent}
             onCancel={closeForms}
           />

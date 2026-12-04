@@ -8,6 +8,7 @@ import {
   defineConfig,
   searchForWorkspaceRoot,
 } from 'vite';
+import { hostedWebLlm } from './scripts/hosted-web-llm.ts';
 
 // Local QA only: preview unreleased shell defaults without changing package dependencies.
 const localPackages = [
@@ -35,14 +36,18 @@ const localAliases = localPackages.flatMap(({ variable, name }) => {
   });
 });
 
+const webLlm = hostedWebLlm();
+
 export default defineConfig({
   plugins: [
+    webLlm.client,
     sveltekit({
       preprocess: vitePreprocess(),
       adapter: adapter({ fallback: '404.html' }),
       paths: { base: process.env.BASE_PATH ?? '' },
     }),
   ],
+  worker: { plugins: webLlm.worker },
   resolve: {
     // ONNX Runtime's own switch for "the WebAssembly is served elsewhere".
     // transformers.js always points it at jsDelivr, so the copies the default

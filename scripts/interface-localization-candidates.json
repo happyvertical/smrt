@@ -16639,6 +16639,13 @@
       ]
     },
     {
+      "path": "packages/content/src/svelte/i18n.playground.ts",
+      "owner": "content",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/content/src/svelte/playground.ts",
       "package": "content",
       "sourceTags": [
@@ -29334,6 +29341,27 @@
       ]
     },
     {
+      "path": "packages/smrt-playground/src/templates.ts",
+      "owner": "integration",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
+      "path": "packages/smrt-playground/src/runtime.ts",
+      "owner": "integration",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
+      "path": "packages/smrt-playground/src/discovery.ts",
+      "owner": "integration",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
       "path": "packages/smrt-playground/src/svelte/PlaygroundHost.svelte",
       "package": "smrt-playground",
       "sourceTags": [
@@ -29438,13 +29466,6 @@
     },
     {
       "path": "packages/smrt-product-kit/src/i18n/spanish.ts",
-      "owner": "shell",
-      "sourceTags": [
-        "new-owned-interface"
-      ]
-    },
-    {
-      "path": "packages/smrt-product-kit/src/i18n/stored.ts",
       "owner": "shell",
       "sourceTags": [
         "new-owned-interface"

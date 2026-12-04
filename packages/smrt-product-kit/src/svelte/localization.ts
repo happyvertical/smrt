@@ -1,25 +1,25 @@
 import type { I18nStore } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n/messages.js';
 import { SupportClientError } from './api.js';
 
-const codes = new Set([
-  'invalid_request',
-  'unauthorized',
-  'forbidden',
-  'not_found',
-  'rate_limited',
-  'support_unavailable',
+export type SupportAlertKey = keyof typeof M;
+
+const errorKeys = new Map<string, SupportAlertKey>([
+  ['invalid_request', M['product_kit.error.invalid_request']],
+  ['unauthorized', M['product_kit.error.unauthorized']],
+  ['forbidden', M['product_kit.error.forbidden']],
+  ['not_found', M['product_kit.error.not_found']],
+  ['rate_limited', M['product_kit.error.rate_limited']],
+  ['support_unavailable', M['product_kit.error.support_unavailable']],
 ]);
-/** Server/driver messages are not interface templates; display a stable localized error class. */
-export function supportError(
+
+/** Keep the owning key until render so catalog edits and locale switches stay live. */
+export function supportErrorKey(
   error: unknown,
-  t: I18nStore['t'],
-  fallback: string,
-) {
+  fallback: SupportAlertKey,
+): SupportAlertKey {
   return error instanceof SupportClientError
-    ? t(
-        'product_kit.error.' +
-          (codes.has(error.code) ? error.code : 'request_failed'),
-      )
+    ? (errorKeys.get(error.code) ?? M['product_kit.error.request_failed'])
     : fallback;
 }
 

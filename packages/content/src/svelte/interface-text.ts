@@ -16,6 +16,7 @@ const tokenKeys: Record<string, string> = {
   promoted: 'content.token.promoted',
   held: 'content.token.held',
   quarantined: 'content.token.quarantined',
+  needs_changes: 'content.token.changes_requested',
   changes_requested: 'content.token.changes_requested',
   pending: 'content.token.pending',
   draft: 'content.token.draft',
@@ -91,6 +92,25 @@ export function renderContentInterfaceMessage(
   for (const [name, key] of Object.entries(value.variableKeys ?? {}))
     variables[name] = translate(key);
   return translate(value.key, variables);
+}
+
+/** Keep an external error literal and translate a route-owned fallback at render time. */
+export function contentInterfaceError(
+  error: unknown,
+  fallbackKey: string,
+): string | ContentInterfaceMessage {
+  return error instanceof Error && error.message
+    ? error.message
+    : contentInterfaceMessage(fallbackKey);
+}
+
+export function renderContentInterfaceError(
+  error: string | ContentInterfaceMessage,
+  translate: Parameters<typeof renderContentInterfaceMessage>[1],
+): string {
+  return typeof error === 'string'
+    ? error
+    : renderContentInterfaceMessage(error, translate);
 }
 
 const defaultKeys: Record<string, string> = {

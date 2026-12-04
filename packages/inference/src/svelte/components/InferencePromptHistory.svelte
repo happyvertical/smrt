@@ -73,6 +73,7 @@ let historyWindow = $state({ since: '', until: '' });
 $effect(() => {
   void contextKey;
   generation += 1;
+  aKind = bKind = 'templateHash';
   promptKey = since = until = aValue = bValue = '';
   history = comparison = null;
   historyWindow = { since: '', until: '' };

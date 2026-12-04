@@ -8,15 +8,42 @@ import { provideDataSource } from '../src/lib/data/context.ts';
 import { catalog } from '../src/lib/catalog/index.ts';
 import { presentChildCaptions } from '../src/lib/i18n/models.ts';
 import ModelWorkspace from '../src/lib/components/ModelWorkspace.svelte';
+import { getRecipe, recipeNav } from '../src/lib/recipes/index.ts';
+import { type FieldPolicyRow, resolveFields, viewFields } from '../src/lib/recipes/policy.ts';
+import RecipeHelp from '../src/lib/components/RecipeHelp.svelte';
 import ChildRecords from '../src/lib/components/ChildRecords.svelte';
 import PackagePage from '../src/lib/components/PackagePage.svelte';
-let {store,source,model,child}: {store:I18nStore;source:DataSource;model:CatalogModel;child:CatalogModel}=$props();
+let {
+  store, source, model, child, video = false, videoPolicy = [],
+}: {
+  store: I18nStore; source: DataSource; model?: CatalogModel; child?: CatalogModel;
+  video?: boolean; videoPolicy?: FieldPolicyRow[];
+} = $props();
 setI18nContext(untrack(()=>store));
 provideDataSource(untrack(()=>source));
-const captions=$derived(presentChildCaptions(catalog,child,model.id,store));
+const captions = $derived(
+  model && child ? presentChildCaptions(catalog, child, model.id, store) : undefined,
+);
+const videoRecipe = $derived(video ? getRecipe('video.library', store.t) : undefined);
+const videoEntries = $derived(
+  videoRecipe ? recipeNav(videoRecipe, store.t, store.hasMessage) : [],
+);
 </script>
 <Provider>
-  <ModelWorkspace {model} fields={[]} />
-  <ChildRecords model={child} fields={[]} fk="invoiceId" parentId="caption-parent" title={captions.title} noun={captions.noun} />
-  <PackagePage id="commerce" />
+  {#if videoRecipe}
+    <RecipeHelp recipe={videoRecipe} titled />
+    {#each videoEntries as { model: videoModel, noun } (videoModel.id)}
+      <div data-model={videoModel.name}>
+        <ModelWorkspace
+          model={videoModel}
+          {noun}
+          fields={viewFields(resolveFields(videoModel, videoRecipe.options?.[videoModel.id], videoPolicy))}
+        />
+      </div>
+    {/each}
+  {:else if model && child && captions}
+    <ModelWorkspace {model} fields={[]} />
+    <ChildRecords model={child} fields={[]} fk="invoiceId" parentId="caption-parent" title={captions.title} noun={captions.noun} />
+    <PackagePage id="commerce" />
+  {/if}
 </Provider>

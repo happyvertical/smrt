@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   localizePlaygroundModules,
+  mergePlaygroundModules,
   playgroundModulesFromExports,
 } from '../runtime.js';
 import type { SmrtPlaygroundModule } from '../types.js';
@@ -57,4 +58,65 @@ describe('request-local playground presentation', () => {
       localizePlaygroundModules(exported, () => 'Changed again')[0].displayName,
     ).toBe('Changed again');
   });
+});
+
+it('keeps explicit module captions, including empty text, through resolution and merge', () => {
+  const moduleMeta = {
+    name: 'catalog',
+    displayName: 'Stock module',
+    displayNameKey: 'stock.module',
+    description: 'Stock description',
+    descriptionKey: 'stock.description',
+  };
+  const modules = [
+    {
+      packageName: 'literal',
+      displayName: '',
+      description: 'Raw {caller} description',
+      moduleMeta,
+      entries: [],
+    },
+    {
+      packageName: 'owned',
+      displayName: 'Owned fallback',
+      displayNameKey: 'owned.module',
+      description: 'Owned description',
+      descriptionKey: 'owned.description',
+      moduleMeta,
+      entries: [],
+    },
+    { packageName: 'stock', moduleMeta, entries: [] },
+  ];
+  const translations: Record<string, string> = {
+    'stock.module': 'Nombre de catálogo',
+    'stock.description': 'Descripción de catálogo',
+    'owned.module': 'Nombre del módulo',
+  };
+  const projected = localizePlaygroundModules(
+    modules,
+    (key) => translations[key] ?? key,
+  );
+  expect(projected[0]).toMatchObject({
+    displayName: '',
+    description: 'Raw {caller} description',
+  });
+  expect(projected[1]).toMatchObject({
+    displayName: 'Nombre del módulo',
+    description: 'Owned description',
+  });
+  expect(projected[2]).toMatchObject({
+    displayName: 'Nombre de catálogo',
+    description: 'Descripción de catálogo',
+  });
+  expect(
+    mergePlaygroundModules(projected).find(
+      (item) => item.packageName === 'literal',
+    )?.displayName,
+  ).toBe('');
+  expect(
+    mergePlaygroundModules([
+      { packageName: 'literal', displayName: 'Earlier package', entries: [] },
+      projected[0],
+    ])[0].displayName,
+  ).toBe('');
 });

@@ -1,6 +1,7 @@
 import type {
   ResolvedSmrtPlaygroundEntry,
   ResolvedSmrtPlaygroundModule,
+  SmrtPlaygroundEntry,
   SmrtPlaygroundMode,
   SmrtPlaygroundModeConfig,
   SmrtPlaygroundModule,
@@ -46,8 +47,8 @@ export function normalizePlaygroundModule(
   module: SmrtPlaygroundModule,
 ): ResolvedSmrtPlaygroundModule {
   const displayName =
-    module.displayName ||
-    module.moduleMeta?.displayName ||
+    module.displayName ??
+    module.moduleMeta?.displayName ??
     displayNameForSmrtPackage(module.packageName);
 
   const entries: ResolvedSmrtPlaygroundEntry[] = [...(module.entries || [])]
@@ -119,7 +120,6 @@ export function mergePlaygroundModules(
       ...existing.module,
       ...module,
       entries: [],
-      displayName: module.displayName || existing.module.displayName,
       moduleMeta: module.moduleMeta || existing.module.moduleMeta,
     };
 
@@ -151,18 +151,31 @@ export function localizePlaygroundModules(
     const translated = t(key);
     return translated === key ? fallback : translated;
   };
+  const moduleText = (
+    key: string | undefined,
+    value: string | undefined,
+    metadataKey: string | undefined,
+    metadataValue: string | undefined,
+  ) =>
+    value !== undefined
+      ? text(key, value)
+      : text(key ?? metadataKey, metadataValue);
   return modules.map((input) => {
     const module = input.localize?.(t) ?? input;
     const moduleMeta = module.moduleMeta;
     return {
       ...module,
-      displayName: text(
-        module.displayNameKey ?? moduleMeta?.displayNameKey,
-        module.displayName ?? moduleMeta?.displayName,
+      displayName: moduleText(
+        module.displayNameKey,
+        module.displayName,
+        moduleMeta?.displayNameKey,
+        moduleMeta?.displayName,
       ),
-      description: text(
-        module.descriptionKey ?? moduleMeta?.descriptionKey,
-        module.description ?? moduleMeta?.description,
+      description: moduleText(
+        module.descriptionKey,
+        module.description,
+        moduleMeta?.descriptionKey,
+        moduleMeta?.description,
       ),
       entries: module.entries.map((entry) => ({
         ...entry,
@@ -190,23 +203,50 @@ export function localizePlaygroundModules(
   });
 }
 
-/** Preserve optional pure localization factories from package namespace exports. */
+function isPlaygroundModule(value: unknown): value is SmrtPlaygroundModule {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'packageName' in value &&
+    typeof value.packageName === 'string' &&
+    'entries' in value &&
+    Array.isArray(value.entries)
+  );
+}
+
+/** Resolve supported namespace exports and retain optional pure localization factories. */
 export function playgroundModulesFromExports(input: {
   default?: SmrtPlaygroundModuleExport;
   playground?: SmrtPlaygroundModuleExport;
+  modules?: SmrtPlaygroundModule[];
+  packageName?: string;
+  entries?: SmrtPlaygroundEntry[];
   getLocalizedPlayground?: (
     t: (key: string) => string,
   ) => SmrtPlaygroundModuleExport;
 }): SmrtPlaygroundModule[] {
-  const modules = coercePlaygroundModules(input.default ?? input.playground);
-  return modules.map((module, index) => ({
-    ...module,
-    ...(input.getLocalizedPlayground
-      ? {
-          localize: (t: (key: string) => string) =>
-            coercePlaygroundModules(input.getLocalizedPlayground?.(t))[index] ??
-            module,
-        }
-      : {}),
-  }));
+  const selected = input.default ?? input.playground ?? input;
+  if (typeof selected !== 'object') return [];
+  const modules = coercePlaygroundModules(
+    selected as SmrtPlaygroundModuleExport,
+  );
+  const localize = input.getLocalizedPlayground;
+  return modules.flatMap((module, index) => {
+    if (!isPlaygroundModule(module)) return [];
+    return [
+      {
+        ...module,
+        ...(typeof localize === 'function'
+          ? {
+              localize: (t: (key: string) => string) => {
+                const localized = coercePlaygroundModules(
+                  localize.call(input, t),
+                )[index];
+                return isPlaygroundModule(localized) ? localized : module;
+              },
+            }
+          : {}),
+      },
+    ];
+  });
 }

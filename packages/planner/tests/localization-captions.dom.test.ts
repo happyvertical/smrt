@@ -9,6 +9,7 @@ import { createMemoryDataSource } from '../src/lib/data/source.ts';
 import { messageCatalog } from '../src/lib/i18n/catalog.ts';
 import { childCaptionMessageKey } from '../src/lib/i18n/models.ts';
 import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
+import { getRecipe } from '../src/lib/recipes/index.ts';
 import {
   captionEnglishMessages,
   captionSpanishMessages,
@@ -172,5 +173,103 @@ it('uses normal Provider snapshots with explicit host precedence and independent
     await unmount(isolated);
     first.remove();
     second.remove();
+  }
+});
+
+it('keeps the Video recipe title and relationship captions independent of tenant navigation nouns', async () => {
+  const recipe = getRecipe('video.library');
+  if (!recipe) throw new Error('Generated Video recipe is missing');
+  const serializedRecipe = JSON.stringify(recipe);
+  const source = createMemoryDataSource({ empty: [...recipe.models] });
+  const captionModels = ['VideoSequence', 'VideoShot'];
+  const stockSnapshot = resolvePlannerSnapshot('en');
+  const store = createI18nContext(stockSnapshot);
+  const target = document.createElement('div');
+  document.body.append(target);
+  const app = mount(Fixture, {
+    target,
+    props: {
+      store,
+      source,
+      video: true,
+      videoPolicy: [
+        {
+          objectRef: '@happyvertical/smrt-video:VideoSequence',
+          fieldName: 'name',
+          scopeType: 'app',
+          label: 'Video {name}',
+        },
+      ],
+    },
+  });
+
+  const workspace = (model: string) =>
+    target.querySelector(`[data-model="${model}"]`);
+  const headerButton = (model: string) =>
+    workspace(model)?.querySelector<HTMLButtonElement>('header button');
+  const title = () =>
+    target.querySelector('#help-video\\.library')?.textContent;
+  const labels = (model: string) =>
+    [...(workspace(model)?.querySelectorAll('form label') ?? [])].map(
+      (label) => label.firstChild?.textContent,
+    );
+
+  async function openCreateForms() {
+    for (const model of captionModels) {
+      if (workspace(model)?.querySelector('form')) continue;
+      const button = headerButton(model);
+      if (!button) throw new Error(`Missing Video workspace for ${model}`);
+      button.click();
+    }
+    await tick();
+  }
+
+  try {
+    await tick();
+    expect(title()).toBe('Video');
+    await openCreateForms();
+    expect(labels('VideoSequence')).toEqual(
+      expect.arrayContaining(['Video', 'Video {name}']),
+    );
+    expect(labels('VideoShot')).toEqual(
+      expect.arrayContaining(['Sequence', 'Scene']),
+    );
+
+    store.snapshot = resolvePlannerSnapshot('es', {
+      'video.recipe.video': 'producción elegida',
+      'video.recipe.sequence': 'bloque elegido',
+      'video.recipe.scene': 'ambiente elegido',
+    });
+    await tick();
+    expect(title()).toBe('Vídeo');
+    await openCreateForms();
+    expect(labels('VideoSequence')).toEqual(
+      expect.arrayContaining(['Vídeo', 'Video {name}']),
+    );
+    expect(labels('VideoShot')).toEqual(
+      expect.arrayContaining(['Secuencia', 'Escena']),
+    );
+    expect(
+      ['VideoComposition', 'VideoSequence', 'Scene'].map((model) =>
+        headerButton(model)?.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Nuevo producción elegida',
+      'Nuevo bloque elegido',
+      'Nuevo ambiente elegido',
+    ]);
+
+    store.snapshot = stockSnapshot;
+    await tick();
+    expect(title()).toBe('Video');
+    await openCreateForms();
+    expect(labels('VideoSequence')).toContain('Video');
+    expect(labels('VideoShot')).toEqual(
+      expect.arrayContaining(['Sequence', 'Scene']),
+    );
+    expect(JSON.stringify(recipe)).toBe(serializedRecipe);
+  } finally {
+    await unmount(app);
+    target.remove();
   }
 });

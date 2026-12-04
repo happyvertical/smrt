@@ -32,9 +32,6 @@ export const spanishMessages = {
   'product_kit.report_problem.what_is_this_about': '¿De qué se trata?',
   'product_kit.report_problem.report_another_problem':
     'Informar de otro problema',
-  'product_kit.report_problem.you_can_follow_it_under_my_requests':
-    '. Puedes seguirlo en Mis solicitudes.',
-  'product_kit.report_problem.thanks_your_report_is': 'Gracias. Tu informe es',
   'product_kit.report_problem.could_not_send_your_report_try_again':
     'No se ha podido enviar tu informe. Vuelve a intentarlo.',
   'product_kit.report_problem.tell_us_what_happened':
@@ -63,6 +60,8 @@ export const spanishMessages = {
     'El soporte no está disponible temporalmente. Vuelve a intentarlo más tarde.',
   'product_kit.error.request_failed':
     'La solicitud de soporte ha fallado. Vuelve a intentarlo.',
+  'product_kit.browser_error.not_found': 'No se encontró la página',
+  'product_kit.browser_error.unexpected': 'Se produjo un error inesperado',
   'product_kit.date.unavailable': 'Fecha no disponible',
   'product_kit.screenshot.choose': 'Elegir captura',
   'product_kit.screenshot.none': 'Ninguna captura seleccionada',

@@ -48,7 +48,12 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   and the MCP widget `app/mcp.html`. Size is guarded (#5707): the package ships no `.wasm`
   (`vite.config.ts` selects ONNX Runtime's extern-wasm build; transformers.js fetches it from
   jsDelivr), the widget bundles no on-device model runtime (`docs/mcp-widget.md`), and
-  `scripts/planner-size-budgets.mjs` holds the tarball and widget byte budgets. `tsconfig.package.json` sets `declarationMap` (it does not
+  `scripts/planner-size-budgets.mjs` holds the tarball and widget byte budgets.
+  The hosted app and its WebLLM module worker import one content-hashed vendor
+  module bundled with its license under `app/_app/immutable/vendor/`. Their
+  relative imports work at the site root and after `materializeApp`; installed
+  Svelte consumers still resolve the worker through their own bundler.
+  `tsconfig.package.json` sets `declarationMap` (it does not
   extend the shared package chain that sets it for other packages), so every `dist/**/*.d.ts` has a
   `.d.ts.map` whose `sources` name its `src/lib` file; consumers such as the docs site (smrt.happyvertical.com) resolve
   component source links through them. Code in `src/lib` imports relatively,

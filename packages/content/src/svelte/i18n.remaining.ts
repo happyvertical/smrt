@@ -167,8 +167,6 @@ export const L = defineMessages({
   'content.content_versions_tool.copy_1': 'v',
   'content.content_versions_tool.copy_2': 'Restore',
   'content.content_contributions_route.copy_1': 'Live',
-  'content.content_contributions_route.copy_2':
-    '/api/v1/contentcontributions/ingest-email',
   'content.content_contributions_route.copy_3': 'Error',
   'content.content_contributions_route.copy_4':
     'No submissions found for that contributor yet.',

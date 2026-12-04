@@ -1,8 +1,11 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../i18n/messages.js';
-import { localizeStoredMessage } from '../i18n/stored.js';
-import { supportCategoryKey, supportError } from './localization.js';
+import {
+  type SupportAlertKey,
+  supportCategoryKey,
+  supportErrorKey,
+} from './localization.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
@@ -63,7 +66,7 @@ let includeDiagnostics = $state(true);
 let screenshot = $state<File | null>(null);
 let diagnostics = $state<Record<string, unknown>>({});
 let sending = $state(false);
-let error = $state('');
+let alertKey = $state<SupportAlertKey | null>(null);
 let sent = $state<SupportSubmitResponse | null>(null);
 
 function refreshDiagnostics() {
@@ -77,9 +80,9 @@ $effect(() => {
 function pickScreenshot(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const file = input.files?.[0] ?? null;
-  error = '';
+  alertKey = null;
   if (file && !ACCEPTED_IMAGES.includes(file.type)) {
-    error =
+    alertKey =
       ShellM[
         'product_kit.report_problem.the_screenshot_must_be_a_png_jpeg_or_webp_image'
       ];
@@ -88,7 +91,7 @@ function pickScreenshot(event: Event) {
     return;
   }
   if (file && file.size > MAX_SCREENSHOT_BYTES) {
-    error =
+    alertKey =
       ShellM['product_kit.report_problem.the_screenshot_is_larger_than_8_mib'];
     input.value = '';
     screenshot = null;
@@ -102,11 +105,11 @@ async function submit(event: SubmitEvent) {
   if (sending) return;
   const text = description.trim();
   if (!text) {
-    error = ShellM['product_kit.report_problem.tell_us_what_happened'];
+    alertKey = ShellM['product_kit.report_problem.tell_us_what_happened'];
     return;
   }
   sending = true;
-  error = '';
+  alertKey = null;
   try {
     let media: SupportMedia | undefined;
     if (screenshot) {
@@ -126,9 +129,8 @@ async function submit(event: SubmitEvent) {
     sent = result;
     onsubmitted?.(result);
   } catch (caught) {
-    error = supportError(
+    alertKey = supportErrorKey(
       caught,
-      shellT,
       ShellM['product_kit.report_problem.could_not_send_your_report_try_again'],
     );
   } finally {
@@ -199,7 +201,7 @@ const translatedheading = $derived(
             )}</pre>
         </details>
       {/if}
-      {#if error}<p role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
+      {#if alertKey}<p role="alert">{shellT(alertKey)}</p>{/if}
       <button type="submit" disabled={sending}>
         {sending ? shellT(ShellM["product_kit.report_problem.sending"]) : shellT(ShellM["product_kit.report_problem.send_report"])}
       </button>

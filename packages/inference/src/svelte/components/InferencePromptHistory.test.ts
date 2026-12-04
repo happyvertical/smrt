@@ -410,23 +410,43 @@ it.each([
   component = harness;
   flushSync();
   click(target, 'Usage');
-  const submit = (index: number) => {
-    target
-      .querySelectorAll('form')
-      [index].dispatchEvent(
-        new Event('submit', { bubbles: true, cancelable: true }),
-      );
+  const [historyForm, compareForm] = target.querySelectorAll<HTMLFormElement>(
+    '[data-testid="inference-prompt-history"] form',
+  );
+  const [leftKind, rightKind] = compareForm.querySelectorAll('select');
+  const kinds = () => [leftKind.value, rightKind.value];
+  const selectKinds = () => {
+    leftKind.value = 'model';
+    leftKind.dispatchEvent(new Event('change', { bubbles: true }));
+    rightKind.value = 'tier';
+    rightKind.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
   };
-  const requestComparison = (query: string) => {
+  const requestComparison = (query: string, a: string, b: string) => {
     fill(target, 'input[name="promptKey"]', query);
-    submit(1);
+    const [leftInput, rightInput] = compareForm.querySelectorAll('input');
+    for (const [input, value] of [
+      [leftInput, a],
+      [rightInput, b],
+    ] as const) {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    flushSync();
+    compareForm.querySelector('button')!.click();
   };
   fill(target, 'input[name="promptKey"]', 'held.history');
-  submit(0);
+  historyForm.querySelector('button')!.click();
   await settle();
   expect(target.textContent).toContain('held.history');
-  requestComparison('held.private');
+  selectKinds();
+  requestComparison('held.private', 'private-model', 'great');
   await settle();
+  expect(onCompare).toHaveBeenNthCalledWith(1, {
+    promptKey: 'held.private',
+    a: { model: 'private-model' },
+    b: { tier: 'great' },
+  });
   expect(target.textContent).toContain('held.private');
   expect(target.textContent).toContain('ref-one');
 
@@ -435,34 +455,39 @@ it.each([
     harness.setTiers([]);
     await settle();
     expect(target.textContent).toContain('held.private');
+    expect(kinds()).toEqual(['model', 'tier']);
   }
-  const reset = () => {
+  const reset = (nextKey: string) => {
     if (change === 'defaults') harness.resetDefaults();
     else if (change === 'tiers') harness.setTiers([]);
-    else harness.setContextKey('tenant-next');
+    else harness.setContextKey(nextKey);
     flushSync();
   };
-  reset();
+  reset('tenant-next');
+  expect.soft(kinds()).toEqual(['templateHash', 'templateHash']);
   expect(target.textContent).not.toContain('held.history');
   expect(target.textContent).not.toContain('held.private');
   expect(target.textContent).not.toContain('ref-one');
   expect(
     target.querySelector<HTMLInputElement>('input[name="promptKey"]')?.value,
   ).toBe('');
-  requestComparison('delayed.private');
+  selectKinds();
+  requestComparison('delayed.private', 'older-model', 'cheap');
   await settle();
   if (!complete) throw new Error('Previous comparison was not started');
-  reset();
-  if (change === 'explicit') {
-    harness.setContextKey('tenant-latest');
-    flushSync();
-  }
+  reset('tenant-latest');
+  expect.soft(kinds()).toEqual(['templateHash', 'templateHash']);
   complete(comparison('delayed.private'));
   await settle();
   expect(target.textContent).not.toContain('delayed.private');
   expect(target.textContent).not.toContain('ref-one');
-  requestComparison('new.public');
+  requestComparison('new.public', 'fresh-hash-a', 'fresh-hash-b');
   await settle();
+  expect(onCompare).toHaveBeenNthCalledWith(3, {
+    promptKey: 'new.public',
+    a: { templateHash: 'fresh-hash-a' },
+    b: { templateHash: 'fresh-hash-b' },
+  });
   expect(target.textContent).toContain('new.public');
 });
 

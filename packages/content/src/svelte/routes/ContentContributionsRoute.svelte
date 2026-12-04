@@ -4,7 +4,9 @@ const { t } = useI18n();
 import { useI18n as useUIText } from '../i18n-context.js';
 import {
   type ContentInterfaceMessage,
+  contentInterfaceError,
   contentInterfaceMessage,
+  renderContentInterfaceError,
   renderContentInterfaceMessage,
 } from '../interface-text.js';
 
@@ -52,6 +54,8 @@ interface ContentContributionsRouteProps {
   embedded?: boolean;
 }
 
+const EMAIL_INGESTION_ENDPOINT = '/api/v1/contentcontributions/ingest-email';
+
 let {
   navigation: navigationProp,
   apiBaseUrl = '/api/v1',
@@ -79,7 +83,7 @@ let portalEmail = $state('');
 let loading = $state(true);
 let refreshingPortal = $state(false);
 let busyMessage = $state<string | null>(null);
-let error = $state<string | null>(null);
+let error = $state<string | ContentInterfaceMessage | null>(null);
 let notice = $state<string | ContentInterfaceMessage | null>(null);
 
 onMount(async () => {
@@ -152,9 +156,10 @@ async function refreshContributionOperations() {
     ]);
     await loadPortal();
   } catch (err) {
-    error =
-      (err instanceof Error ? err.message : '') ||
-      L['content.content_contributions_route.dynamic_1'];
+    error = contentInterfaceError(
+      err,
+      L['content.content_contributions_route.dynamic_1'],
+    );
   } finally {
     loading = false;
   }
@@ -167,9 +172,10 @@ async function refreshPortalOnly() {
   try {
     await loadPortal();
   } catch (err) {
-    error =
-      (err instanceof Error ? err.message : '') ||
-      L['content.content_contributions_route.dynamic_2'];
+    error = contentInterfaceError(
+      err,
+      L['content.content_contributions_route.dynamic_2'],
+    );
   } finally {
     refreshingPortal = false;
   }
@@ -194,7 +200,7 @@ async function runContributionAction(
     await loadInbox();
     await loadPortal();
   } catch (err) {
-    error = (err instanceof Error ? err.message : '') || message;
+    error = contentInterfaceError(err, message);
   } finally {
     busyMessage = null;
   }
@@ -260,10 +266,11 @@ async function handleApprove(
         editorNote: options.note,
         targetStatus: options.targetStatus,
       });
-      notice = contentInterfaceMessage(L['content.interface.approved'], {
-        title: contribution.title || contribution.id,
-        status: options.targetStatus,
-      });
+      notice = contentInterfaceMessage(
+        L['content.interface.approved'],
+        { title: contribution.title || contribution.id },
+        { status: `content.token.${options.targetStatus}` },
+      );
     },
   );
 }
@@ -420,7 +427,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
 
       <p class="smrt-content-contributions-route__callout-note" data-smrt-part="description">
         {t(M['content.contributions.email_note_prefix'])}
-        <code>{uiText(L["content.content_contributions_route.copy_2"])}</code> {t(M['content.contributions.email_note_suffix'])}
+        <code>{EMAIL_INGESTION_ENDPOINT}</code> {t(M['content.contributions.email_note_suffix'])}
       </p>
     </section>
 
@@ -432,7 +439,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
       {#if error}
         <section class="smrt-content-contributions-route__panel smrt-content-contributions-route__panel--error" data-smrt-part="panel">
           <strong>{uiText(L["content.content_contributions_route.copy_3"])}</strong>
-          <p>{uiText(error)}</p>
+          <p>{renderContentInterfaceError(error, uiText)}</p>
         </section>
       {/if}
 
@@ -543,7 +550,7 @@ async function handleDeleteContributor(data: Partial<ContentContributorData>) {
                 {t(M['content.contributions.types_body'])}
               </p>
             </div>
-            <span class="smrt-content-contributions-route__pill" data-smrt-part="badge">{contributionTypes?.effective.length || 0}</span>
+            <span class="smrt-content-contributions-route__pill" data-smrt-part="badge">{localeStore.number(contributionTypes?.effective.length ?? 0)}</span>
           </div>
 
           <ContentContributionTypeManager

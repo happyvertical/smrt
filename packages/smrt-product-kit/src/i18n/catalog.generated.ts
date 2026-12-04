@@ -4,6 +4,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-product-kit',
   messages: [
     {
+      key: 'product_kit.browser_error.not_found',
+      locale: 'en',
+      template: 'Not found',
+    },
+    {
+      key: 'product_kit.browser_error.unexpected',
+      locale: 'en',
+      template: 'An unexpected error occurred',
+    },
+    {
       key: 'product_kit.category.account',
       locale: 'en',
       template: 'Account',
@@ -200,11 +210,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Tell us what happened.',
     },
     {
-      key: 'product_kit.report_problem.thanks_your_report_is',
-      locale: 'en',
-      template: 'Thanks. Your report is',
-    },
-    {
       key: 'product_kit.report_problem.the_screenshot_is_larger_than_8_mib',
       locale: 'en',
       template: 'The screenshot is larger than 8 MiB.',
@@ -228,11 +233,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'product_kit.report_problem.what_would_be_sent',
       locale: 'en',
       template: 'What would be sent',
-    },
-    {
-      key: 'product_kit.report_problem.you_can_follow_it_under_my_requests',
-      locale: 'en',
-      template: '. You can follow it under My requests.',
     },
     {
       key: 'product_kit.screenshot.choose',

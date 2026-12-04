@@ -616,11 +616,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Live',
     },
     {
-      key: 'content.content_contributions_route.copy_2',
-      locale: 'en',
-      template: '/api/v1/contentcontributions/ingest-email',
-    },
-    {
       key: 'content.content_contributions_route.copy_3',
       locale: 'en',
       template: 'Error',
@@ -6346,6 +6341,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Content',
     },
     {
+      key: 'content.playground.disabled_chat_notice',
+      locale: 'en',
+      template:
+        'The shared playground keeps the editor preview local. Run the content package app when you want the live agent chat routes too.',
+    },
+    {
       key: 'content.published_article.empty_copy',
       locale: 'en',
       template:
@@ -8393,6 +8394,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Create governed article',
     },
     {
+      key: 'content.workspace.disabled_chat_notice',
+      locale: 'en',
+      template:
+        'Run the content package dev server to use live editor agent chat from this route.',
+    },
+    {
       key: 'content.workspace.eyebrow',
       locale: 'en',
       template: 'Content operations',
@@ -9052,11 +9059,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.content_contributions_route.copy_1',
       locale: 'es',
       template: 'En directo',
-    },
-    {
-      key: 'content.content_contributions_route.copy_2',
-      locale: 'es',
-      template: '/api/v1/contentcontributions/ingest-email',
     },
     {
       key: 'content.content_contributions_route.copy_3',
@@ -14822,6 +14824,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Contenido',
     },
     {
+      key: 'content.playground.disabled_chat_notice',
+      locale: 'es',
+      template:
+        'La vista previa del editor se ejecuta de forma local. Si necesitas usar el chat del asistente, ejecuta la aplicación del paquete de contenidos.',
+    },
+    {
       key: 'content.published_article.empty_copy',
       locale: 'es',
       template:
@@ -16873,6 +16881,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.workspace.create_governed',
       locale: 'es',
       template: 'Crear artículo gobernado',
+    },
+    {
+      key: 'content.workspace.disabled_chat_notice',
+      locale: 'es',
+      template:
+        'Inicia el servidor de desarrollo del paquete de contenidos para usar el chat del asistente del editor desde esta ruta.',
     },
     {
       key: 'content.workspace.eyebrow',

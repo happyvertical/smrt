@@ -7,6 +7,7 @@ import type {
 } from '../mock-smrt-client';
 import { CONTENT_MODULE_META } from '../ui.js';
 import type { ContentGovernanceManagerClient } from './governance-manager-client';
+import { interfaceEnglishMessages } from './i18n.playground.js';
 
 const DEFAULT_CONTENT_PLAYGROUND_API_BASE_URL = '/api/v1';
 
@@ -375,7 +376,35 @@ const loadContentGovernanceManager = () =>
 const loadMarkdown = () => import('./components/Markdown.svelte');
 const governancePlaygroundClient = createGovernancePlaygroundClient();
 
-export default {
+const disabledChatNoticeKey = 'content.playground.disabled_chat_notice';
+const defaultDisabledChatNotice: string =
+  interfaceEnglishMessages[disabledChatNoticeKey];
+const contentEditorEntry = {
+  id: 'content-editor',
+  title: 'Content Editor',
+  titleKey: 'content.metadata.playground_title_11',
+  description: 'Authoring surface for body copy, references, and media.',
+  descriptionKey: 'content.metadata.playground_description_12',
+  loadComponent: loadContentEditor,
+  order: 4,
+  props: {
+    apiBaseUrl: resolveContentPlaygroundApiBaseUrl(),
+    content: sampleEditorContent,
+    contentId: sampleEditorContent.id,
+    agentChatEnabled: false,
+    agentChatNotice: defaultDisabledChatNotice,
+    onSave: noop,
+    onCancel: noop,
+  },
+  modes: {
+    mock: {
+      label: 'Mock',
+      labelKey: 'content.metadata.playground_label_13',
+    },
+  },
+};
+
+const playground = {
   packageName: '@happyvertical/smrt-content',
   displayName: 'Content',
   displayNameKey: 'content.metadata.playground_displayName_1',
@@ -442,31 +471,7 @@ export default {
         },
       },
     },
-    {
-      id: 'content-editor',
-      title: 'Content Editor',
-      titleKey: 'content.metadata.playground_title_11',
-      description: 'Authoring surface for body copy, references, and media.',
-      descriptionKey: 'content.metadata.playground_description_12',
-      loadComponent: loadContentEditor,
-      order: 4,
-      props: {
-        apiBaseUrl: resolveContentPlaygroundApiBaseUrl(),
-        content: sampleEditorContent,
-        contentId: sampleEditorContent.id,
-        agentChatEnabled: false,
-        agentChatNotice:
-          'The shared playground keeps the editor preview local. Run the content package app when you want the live agent chat routes too.',
-        onSave: noop,
-        onCancel: noop,
-      },
-      modes: {
-        mock: {
-          label: 'Mock',
-          labelKey: 'content.metadata.playground_label_13',
-        },
-      },
-    },
+    contentEditorEntry,
     {
       id: 'contribution-portal',
       title: 'Contribution Portal',
@@ -537,4 +542,27 @@ export default {
       },
     },
   ],
+};
+
+export default {
+  ...playground,
+  localize(t: (key: string) => string): typeof playground {
+    const notice = t(disabledChatNoticeKey);
+    return {
+      ...playground,
+      entries: playground.entries.map((entry) => {
+        if (entry !== contentEditorEntry) return entry;
+        return {
+          ...contentEditorEntry,
+          props: {
+            ...contentEditorEntry.props,
+            agentChatNotice:
+              notice === disabledChatNoticeKey
+                ? defaultDisabledChatNotice
+                : notice,
+          },
+        };
+      }),
+    };
+  },
 };
