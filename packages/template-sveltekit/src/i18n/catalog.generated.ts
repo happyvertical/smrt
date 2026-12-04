@@ -197,6 +197,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Loading the contributors for the selected amount.',
     },
     {
+      key: 'template_sveltekit.page.migration_guidance',
+      locale: 'en',
+      template: 'Run {command} after changing object fields.',
+    },
+    {
       key: 'template_sveltekit.page.my_app',
       locale: 'en',
       template: '· My app',

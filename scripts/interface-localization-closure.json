@@ -1582,6 +1582,13 @@
       "newRows": 2,
       "proof": "/tmp/smrt-5813-train/actual-base-integration/pass5-finalization/closure-pass5-rebind-proof.json",
       "sourceFloor": "OPEN final joint review; author evidence is not independent review"
+    },
+    "acceptedFixRecovery20261203": {
+      "existingRowsRebound": 20,
+      "newExplicitRows": 14,
+      "baselineSourcesUnchanged": 8547,
+      "sourceFloor": "OPEN independent coverage reconciliation; author metadata is not independent review",
+      "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/metadata-exact-diff.json"
     }
   },
   "files": [
@@ -6278,7 +6285,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "eda5f1b0815966ef2699f9d6d052df7a5a4735dcf765228dd0126ec88f5b05e9"
+      "currentSourceSha256": "802e56ae5b20832afc742b6f385902a38cdbc2ba8907bfba34cfc1582c0f6966"
     },
     {
       "path": "packages/app-shell/src/i18n/__tests__/LocalizationHarness.svelte",
@@ -8149,7 +8156,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "feab7a330d2c5fa9a31ca1b934f8b00badf11bf123feb76b6e88c1acd9cdc854"
+      "currentSourceSha256": "d4b531400743ad0f149aa19a425c84290a5f54fcb75d8c2ec3258f4611b96cbe"
     },
     {
       "path": "packages/app-shell/src/lib/components/RecordForm.svelte",
@@ -12164,7 +12171,7 @@
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "a556d8c77052ca83339548a480e09e41c67ef88bf16bb429f6c4035da5cc58bf"
+      "currentSourceSha256": "727178af3848bec0ad9da3c70d1b83e61c38d0f58b5228af4201fcf6e82e8b24"
     },
     {
       "path": "packages/app-shell/src/lib/server/smrt.ts",
@@ -17090,7 +17097,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "09ccdb57662853d53cde4e2c28939544173f6f4a10cc1b6a7e865431b8321d02"
+      "currentSourceSha256": "9fc0b1bf55573dc1f2e9f7e94159739c81331efd26806dc2fd4da9d078a129c5"
     },
     {
       "path": "packages/app-shell/src/routes/auth/[provider]/callback/+server.ts",
@@ -18781,7 +18788,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "534fce527223c72e74fbff861d8fd7edbbc8900e01c8e5d4364e6d362e24c95a"
+      "currentSourceSha256": "6bd9e41b6eea8a4ce550bcfa882d6a29a83788864b75cedde1cb74367c2fd7ec"
     },
     {
       "path": "packages/app-shell/src/routes/reports/[name]/+page.server.ts",
@@ -68577,7 +68584,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "7752719092be2e69dec1340ff293efba34fa6a8c99340436f8a28f7e2d8a370e"
+      "currentSourceSha256": "6d23ca94bf4e014fd0f50a179c2a3e5f626f4c23f88bcef5a30bc4f432f18a7d"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -68687,7 +68694,7 @@
         "actual-base-semantic-reconciliation",
         "actual-full-validation-pass2-repair"
       ],
-      "currentSourceSha256": "13d6f6adcc0ca04a98ed6133c9fb14a8444fb4ed9ff85a1448fab114e33784b3"
+      "currentSourceSha256": "68ae9b685b87a00cadb0a28d1b4f748c3ea9b8d28550f87f9a511511b4a04be5"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -69859,7 +69866,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "bfb78edf715178e0bbc42908f93fb2643098e1c9edc083e667bf36c3c4428e95"
+      "currentSourceSha256": "53a2f7ef273b8269f9ae383ea001e8262e03f363f785bdb05860470e249266db"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/video.generated.ts",
@@ -72766,7 +72773,7 @@
         "integration-source-review",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "672f0fdd7e974c35b758c9b49404b86e7680440ce5763122727229efc6c4d205"
+      "currentSourceSha256": "4a11c8e8c51f7a132a3d665678c23c44328dbf9ab60362e59f6d29e1573e9f3f"
     },
     {
       "path": "packages/planner/src/lib/theme/css-highlight.ts",
@@ -141077,7 +141084,7 @@
         "new-owned-interface",
         "notes-overlay-helper-rename"
       ],
-      "currentSourceSha256": "e8cebc0a7b609dbcb69832fa3562576b99041a6adf524e861271e314edd9f164"
+      "currentSourceSha256": "7152db0980094d022ae80fe134504c76d94d4504badf90d608245ea157fb5291"
     },
     {
       "path": "packages/template-sveltekit/examples/notes/src/routes/notes/+page.server.ts",
@@ -141312,7 +141319,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c9cebee456f5b00972cebf3c0c78f4b126ef562dd9b15dce3556f9a095cc53fc"
+      "currentSourceSha256": "b8a85c19df991104ecd190671581c41aaf9482d251dc116a91589e8bc7455884"
     },
     {
       "path": "packages/template-sveltekit/fixtures/runtime-profile-reference/overlay/src/routes/_test/i18n/+page.svelte",
@@ -141485,7 +141492,7 @@
         "new-owned-interface",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "d012b6e2205b255e9be3f05032f12c38ac8dc4c69cf8ae58cca40675a92dfeac"
+      "currentSourceSha256": "fe4895c80b72674658a27f50eb8f1c17cf1308ab00b2c695dc88d6e54e117608"
     },
     {
       "path": "packages/template-sveltekit/host/i18n.ts",
@@ -141733,7 +141740,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "135f5172650293e05c018c0faf8c895bb5055737a99e0615df80fe5bf56383e0"
+      "currentSourceSha256": "18f0e407b93a3594520e9d17f962b570095c0b1fd997158a0406f84030abf359"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/catalog.ts",
@@ -141803,7 +141810,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "b05cbe9a7f73721a74594c753f5536715e7c19bc2db2121b290fdbad5d900ca9"
+      "currentSourceSha256": "dcf16175818fee3bccc15b12f517d7987eb54fa8ca6dd697e0c9727e534a56da"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/spanish.ts",
@@ -141828,7 +141835,7 @@
       "sourceTags": [
         "new-owned-interface"
       ],
-      "currentSourceSha256": "c589dc6d9150e28c7a69b968050ad4df2cb586fb56acade8e8214b1e0529ca71"
+      "currentSourceSha256": "3850e23930dc008664b4f55f0f92bc3e59913dc255680a77d793199c16800e8e"
     },
     {
       "path": "packages/template-sveltekit/template/src/app.d.ts",
@@ -142584,7 +142591,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "aa03268623a5ca0deb8ad8a9a8ab74a9c535223fc1079a73682209e9a658c0af"
+      "currentSourceSha256": "27c7f12ddb85d27d8de6bb704914fde316c91987f07b051f5d76525984550207"
     },
     {
       "path": "packages/template-sveltekit/template/src/lib/server/language-preference.ts",
@@ -143524,7 +143531,7 @@
         "svelte-script",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "24a40f3c2b2e3eded419a546ed0edabebd01c9179f5bec944479fec408627c6b"
+      "currentSourceSha256": "c3f6ddb8cabe0e5143f7aef17a30153bc51ca21f85c9016d5fb9ddef611c9df4"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/reports/materialized/[id]/drilldown/+server.ts",
@@ -143715,7 +143722,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "d72daea819df8b94efd792fe714ef30c62e21f5a7dd714de0b852a2fbf11035f"
+      "currentSourceSha256": "8bae79800f455f5522d062a28087c62a0d3040b8b153a1ba64eda94c74503fa0"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/settings/inference/+page.svelte",
@@ -144009,7 +144016,7 @@
       "sourceTags": [
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "1c6d9e8dc796fed700e7e702a4719e32d696be6159411da3b07aba28a8f85d32"
+      "currentSourceSha256": "5a75f047469a614503e4a52ada78a9b256b0e78c85a878ee549de87d6da0743b"
     },
     {
       "path": "packages/template-sveltekit/template/src/routes/settings/prompts/+page.svelte",
@@ -146325,7 +146332,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "80b72f3d68b5527098e4e714001b009233add702ac0c8118b455a21d56d3fcfa"
+      "currentSourceSha256": "7e67b486f0db36abc5dcdac9228b065688da9590987d88e3db42ac4c32d2ba32"
     },
     {
       "path": "packages/users/src/i18n/catalogs.ts",
@@ -151491,6 +151498,254 @@
         "owning-lexical-regression"
       ],
       "currentSourceSha256": "8ce61be641447b2f722e29227d03064893f7f02d055fcbebc92bf2d1830e8056"
+    },
+    {
+      "path": "packages/app-shell/src/hooks.server.test.ts",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "db322cef6fd2894426cfa87d956106fb9fd830d43393eaca65e1a3af1fe464a1"
+    },
+    {
+      "path": "packages/app-shell/src/i18n/document.ts",
+      "owner": "shell",
+      "classification": "no-copy",
+      "rationale": "Private owning presentation helper defines no library-authored message templates: document transforms project only request locale/direction into opening root slots while opaque body bytes remain supplied content; feedback values preserve explicit literal/message provenance and translate only caller-selected owned keys at rendering.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ],
+      "currentSourceSha256": "3b332ca30aa45eb6c46356ea433638e9e0b5baba4d11129c2060a29d043acfc0"
+    },
+    {
+      "path": "packages/app-shell/src/i18n/feedback.ts",
+      "owner": "shell",
+      "classification": "no-copy",
+      "rationale": "Private owning presentation helper defines no library-authored message templates: document transforms project only request locale/direction into opening root slots while opaque body bytes remain supplied content; feedback values preserve explicit literal/message provenance and translate only caller-selected owned keys at rendering.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ],
+      "currentSourceSha256": "b64bd1879fd96840bb3ec78a33a79544662f7cd787eb615f2ddd65a82dc34ecc"
+    },
+    {
+      "path": "packages/app-shell/src/i18n/round4-feedback.dom.test.ts",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "a4edd558838b091aa6201281faa5e2fd24708ea83877ae90e0d84b0c501ff014"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/AcceptedFeedbackFrame.svelte",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "4beb08d9d4d56a9990ea1361b2c276ba892d0966b913ac0f51479997a50cbb91"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/AcceptedFeedbackHarness.svelte",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "94a551b5e83da60b3c5191768091ca1780e6ef6e21666a19a819ed16cc8c8707"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/AcceptedFeedbackProbe.svelte",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "b61482732cd78dfe7a9ed65b080c63b742705905819b10f65c73d2cd429b3fde"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/accepted-feedback.dom.test.ts",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "3b031c7d415d8952722b4551c4c9beb611ae84faf226eb363f90a3846190580a"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/inferenceKeyAction.test.ts",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "d2668d4289b70aaec5bacef5b06ecd11fa9a4b7d07d8c58007cc5740dd56bb7e"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/languages-ssr.test.ts",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "3cbf6678250b0944a0f4620512156ea9c8c159a9c89ca681071e9f8224990367"
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/settingsAuthorization.test.ts",
+      "owner": "shell",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "1d96d39be6e174d8f08ee629711f62bb3669df2b82fef5b5550767aa29d6a6fb"
+    },
+    {
+      "path": "packages/template-sveltekit/host/settings.ts",
+      "owner": "shell",
+      "classification": "translated",
+      "rationale": "The shared inference settings host forwards the verified request translator and resolves the canonical inference.presentation.not_allowed refusal before parsing denied writes. Existing authentication and malformed-payload diagnostics retain their protocol meaning; raw downstream errors remain supplied content. This binding records the complete host boundary, not independent review approval.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ],
+      "currentSourceSha256": "ea334c885adf1b52791b5347ddccca97653af780f6a1e3441471966abfabb336"
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/document-locale.ts",
+      "owner": "shell",
+      "classification": "no-copy",
+      "rationale": "Private owning presentation helper defines no library-authored message templates: document transforms project only request locale/direction into opening root slots while opaque body bytes remain supplied content; feedback values preserve explicit literal/message provenance and translate only caller-selected owned keys at rendering.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ],
+      "currentSourceSha256": "985ec90e07f9c4a93065defe0bc6231db9ea83248b858266bd46e7d3baf24378"
+    },
+    {
+      "path": "packages/users/src/i18n/catalog.test.ts",
+      "owner": "identity",
+      "classification": "demo",
+      "rationale": "Private owning regression or Svelte fixture exercises accepted document-slot, feedback provenance, whole-message, catalog-ownership, or authorization behavior using deliberately literal/custom inputs. Complete file audit confirms test assertions and harness copy are not published application message defaults.",
+      "evidence": [
+        {
+          "kind": "current-source-author-audit",
+          "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/source-input-ownership-audit.json",
+          "reviewStatus": "Independent review coverage remains owned by review recovery; this is no review credit."
+        }
+      ],
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ],
+      "currentSourceSha256": "fa0c8d038f0691d7d4d709f96e7225cc07deb9a906223e0ddeee9077d238dc1c"
     }
   ]
 }

@@ -1,5 +1,7 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'template_sveltekit.page.migration_guidance':
+    'Ejecuta {command} después de cambiar los campos del objeto.',
   'template_sveltekit.workflow.step.plan': 'Planificando tus cambios',
   'template_sveltekit.workflow.step.check':
     'Comprobando los cambios propuestos',

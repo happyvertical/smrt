@@ -3,6 +3,8 @@ import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../lib/i18n/notes.js';
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
+// A trusted code node occupies the named placeholder without HTML interpolation.
+const migrationGuidance = $derived(shellT(ShellM['template_sveltekit.page.migration_guidance'], { command: '\uFFFC' }).split('\uFFFC'));
 
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidate } from '$app/navigation';
@@ -55,7 +57,7 @@ const shellT = shellI18n.t;
   {#if data.loadError}
     <Card>
       <p role="alert">{data.loadError}</p>
-      <p>{shellT(ShellM["template_sveltekit.page.run"])} <code>pnpm db:migrate</code> {shellT(ShellM["template_sveltekit.page.after_changing_object_fields"])}</p>
+      <p>{#each migrationGuidance as part, index}{part}{#if index < migrationGuidance.length - 1}<code>pnpm db:migrate</code>{/if}{/each}</p>
     </Card>
   {:else if data.accessMessage}
     <Card>

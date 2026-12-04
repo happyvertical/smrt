@@ -7944,6 +7944,72 @@
           "evidence": "/tmp/smrt-5813-media/neutral-focused.log"
         }
       }
+    },
+    {
+      "package": "inference",
+      "key": "inference.prompt_history.selector_a",
+      "en": "A: {selector}",
+      "es": "A: {selector}",
+      "classification": "locale-neutral",
+      "rationale": "A is the fixed comparison-side marker in the two-column prompt-history table, with a colon separator. Spanish uses the same A/B comparison markers. The selector placeholder is the supplied template hash, model, or tier selector value; it remains literal domain data and carries no authored English connective to translate.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/equal-template-blocker.json",
+        "receiptSha256": "e5791e13daa8f4f9cebb7a41897dcfa6379705d6b82ab8501652c7ac7ca3a02e",
+        "sourceAnchors": [
+          {
+            "path": "packages/inference/src/svelte/history.messages.ts",
+            "line": 51,
+            "source": "  'inference.prompt_history.selector_a': 'A: {selector}',",
+            "sourceSha256": "e07b831d99fed717524b2c5b76feb26263e7d25406684e7fb30de0b13e8b9f89"
+          },
+          {
+            "path": "packages/inference/src/i18n/catalog.es.ts",
+            "line": 188,
+            "source": "    key: 'inference.prompt_history.selector_a',",
+            "sourceSha256": "eb6bea82c4068e04c8a5ef6304e0acf17e5d239e4111fa5c9103769203ad4ff4"
+          },
+          {
+            "path": "packages/inference/src/svelte/components/InferencePromptHistory.svelte",
+            "line": 181,
+            "source": "    <table data-smrt-part=\"table\"><thead><tr><th scope=\"col\">{t(M['inference.prompt_history.metric'])}</th><th scope=\"col\">{t(M['inference.prompt_history.selector_a'], { selector: Object.values(comparison.a.selector)[0] })}</th><th scope=\"col\">{t(M['inference.prompt_history.selector_b'], { selector: Object.values(comparison.b.selector)[0] })}</th></tr></thead><tbody>",
+            "sourceSha256": "8bfde4c740956e236fb25688005a01ec44610fa1b059fcc7d1979ebc317b5ddd"
+          }
+        ],
+        "reviewStatus": "Current author contextual audit only; independent targeted coverage remains pending."
+      }
+    },
+    {
+      "package": "inference",
+      "key": "inference.prompt_history.selector_b",
+      "en": "B: {selector}",
+      "es": "B: {selector}",
+      "classification": "locale-neutral",
+      "rationale": "B is the fixed comparison-side marker in the two-column prompt-history table, with a colon separator. Spanish uses the same A/B comparison markers. The selector placeholder is the supplied template hash, model, or tier selector value; it remains literal domain data and carries no authored English connective to translate.",
+      "evidence": {
+        "receipt": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/equal-template-blocker.json",
+        "receiptSha256": "e5791e13daa8f4f9cebb7a41897dcfa6379705d6b82ab8501652c7ac7ca3a02e",
+        "sourceAnchors": [
+          {
+            "path": "packages/inference/src/svelte/history.messages.ts",
+            "line": 52,
+            "source": "  'inference.prompt_history.selector_b': 'B: {selector}',",
+            "sourceSha256": "e07b831d99fed717524b2c5b76feb26263e7d25406684e7fb30de0b13e8b9f89"
+          },
+          {
+            "path": "packages/inference/src/i18n/catalog.es.ts",
+            "line": 193,
+            "source": "    key: 'inference.prompt_history.selector_b',",
+            "sourceSha256": "eb6bea82c4068e04c8a5ef6304e0acf17e5d239e4111fa5c9103769203ad4ff4"
+          },
+          {
+            "path": "packages/inference/src/svelte/components/InferencePromptHistory.svelte",
+            "line": 181,
+            "source": "    <table data-smrt-part=\"table\"><thead><tr><th scope=\"col\">{t(M['inference.prompt_history.metric'])}</th><th scope=\"col\">{t(M['inference.prompt_history.selector_a'], { selector: Object.values(comparison.a.selector)[0] })}</th><th scope=\"col\">{t(M['inference.prompt_history.selector_b'], { selector: Object.values(comparison.b.selector)[0] })}</th></tr></thead><tbody>",
+            "sourceSha256": "8bfde4c740956e236fb25688005a01ec44610fa1b059fcc7d1979ebc317b5ddd"
+          }
+        ],
+        "reviewStatus": "Current author contextual audit only; independent targeted coverage remains pending."
+      }
     }
   ]
 }

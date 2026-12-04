@@ -39,6 +39,7 @@ import { createDrain } from '#lib/server/shutdown.js';
 import { runtime } from '#lib/server/smrt.js';
 import { storageMeteringHandle } from '#lib/server/storage-metering-handle.js';
 import { building, dev } from '$app/env';
+import { documentLocale } from './i18n/document.js';
 
 export const init = async () => {
   // `smrt-app-shell migrate-schema` (#5767, `build/migrate.js`): the one place
@@ -139,9 +140,9 @@ export const handle = sequence(
   appsRestHandle,
   async ({ event, resolve }) =>
     resolve(event, {
-      transformPageChunk: ({ html }) =>
-        html
-          .replaceAll('%smrt.locale%', event.locals.i18n?.locale ?? 'en')
-          .replaceAll('%smrt.direction%', event.locals.direction ?? 'ltr'),
+      transformPageChunk: documentLocale(() => ({
+        locale: event.locals.i18n?.locale ?? 'en',
+        direction: event.locals.direction ?? 'ltr',
+      })),
     }),
 );

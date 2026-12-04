@@ -33,6 +33,7 @@ function locals(permissions: string[]) {
     user: { id: 'user-1' },
     tenantId: 'tenant-1',
     permissions,
+    i18n: { locale: 'en', messages: {} },
   };
 }
 

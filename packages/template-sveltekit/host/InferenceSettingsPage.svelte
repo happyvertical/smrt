@@ -26,8 +26,23 @@ let {
 } = $props();
 
 let busy = $state(false);
-let message = $state<string | null>(null);
-let error = $state<string | null>(null);
+let saved = $state(false);
+let refused = $state(false);
+let rawError = $state<string | null>(null);
+const message = $derived(
+  saved
+    ? shellT(ShellM['template_sveltekit.inference_settings_page.saved'])
+    : null,
+);
+const error = $derived(
+  refused
+    ? shellT(
+        ShellM[
+          'template_sveltekit.inference_settings_page.the_change_was_refused'
+        ],
+      )
+    : rawError,
+);
 let discovered = $state<
   { service: string; baseUrl: string; models: string[] }[]
 >([]);
@@ -35,21 +50,13 @@ let discovered = $state<
 // Run one save: busy while pending, then the outcome as a flash.
 async function save(action: string, payload: unknown): Promise<void> {
   busy = true;
-  message = error = null;
+  saved = refused = false;
+  rawError = null;
   const outcome = await postSetting(action, payload);
   busy = false;
-  if (outcome.ok)
-    message = shellT(
-      ShellM['template_sveltekit.inference_settings_page.saved'],
-    );
-  else
-    error =
-      outcome.error ??
-      shellT(
-        ShellM[
-          'template_sveltekit.inference_settings_page.the_change_was_refused'
-        ],
-      );
+  if (outcome.ok) saved = true;
+  else if (outcome.error !== undefined) rawError = outcome.error;
+  else refused = true;
 }
 
 // A probe returns a result instead of saving anything.

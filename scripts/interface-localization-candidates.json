@@ -60,6 +60,13 @@
       "baselineUnchanged": 8547,
       "proof": "/tmp/smrt-5813-train/planner-version-provenance-phase/final-receipt.json",
       "sourceFloor": "OPEN independentreview; clean-censusremoteproofpending"
+    },
+    "acceptedFixRecovery20261203": {
+      "existingRowsRebound": 20,
+      "newExplicitRows": 14,
+      "baselineSourcesUnchanged": 8547,
+      "sourceFloor": "OPEN independent coverage reconciliation; author metadata is not independent review",
+      "proof": "/Users/will/.codex/reports/smrt-5813-train/coverage-recovery/metadata-exact-diff.json"
     }
   },
   "baselineSources": [
@@ -38081,6 +38088,114 @@
       "sourceTags": [
         "private-test-fixture",
         "owning-lexical-regression"
+      ]
+    },
+    {
+      "path": "packages/app-shell/src/hooks.server.test.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/app-shell/src/i18n/document.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ]
+    },
+    {
+      "path": "packages/app-shell/src/i18n/feedback.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ]
+    },
+    {
+      "path": "packages/app-shell/src/i18n/round4-feedback.dom.test.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/AcceptedFeedbackFrame.svelte",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/AcceptedFeedbackHarness.svelte",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/AcceptedFeedbackProbe.svelte",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/i18n/accepted-feedback.dom.test.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/inferenceKeyAction.test.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/languages-ssr.test.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/__tests__/settingsAuthorization.test.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/host/settings.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ]
+    },
+    {
+      "path": "packages/template-sveltekit/template/src/lib/server/document-locale.ts",
+      "owner": "shell",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source"
+      ]
+    },
+    {
+      "path": "packages/users/src/i18n/catalog.test.ts",
+      "owner": "identity",
+      "sourceTags": [
+        "accepted-fix-recovery-current-source",
+        "private-test-fixture"
       ]
     }
   ]

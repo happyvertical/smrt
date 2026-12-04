@@ -1,7 +1,12 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  type Feedback,
+  feedbackText,
+  literalFeedback,
+  ownedFeedback,
+} from '../../i18n/feedback.js';
 import { M as ShellM } from '../../i18n/messages.js';
-import { localizeStoredMessage } from '../../i18n/stored.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
@@ -20,71 +25,70 @@ let { data }: PageProps = $props();
 
 const groups = $derived(splitApprovals(data.approvals));
 let busyId = $state('');
-let messages: Record<string, string> = $state({});
-let status = $state('');
+let messages: Record<string, Feedback | null> = $state({});
+let status = $state<Feedback | null>(null);
 
 async function decide(id: string, summary: string, approve: boolean) {
   busyId = id;
-  messages = { ...messages, [id]: '' };
-  status = '';
+  messages = { ...messages, [id]: null };
+  status = null;
   try {
     const { data: out } = await decideApproval(id, approve);
     if (out.status === 'unknown') {
       messages = {
         ...messages,
-        [id]:
-          out.error ||
-          shellT(
-            ShellM[
-              'app_shell.page.whether_the_change_was_applied_is_not_known_yet_reopen_the_app_and_check'
-            ],
-          ),
+        [id]: out.error
+          ? literalFeedback(out.error)
+          : ownedFeedback(
+              ShellM[
+                'app_shell.page.whether_the_change_was_applied_is_not_known_yet_reopen_the_app_and_check'
+              ],
+            ),
       };
-      status = shellT(
+      status = ownedFeedback(
         ShellM['app_shell.page.approved_but_the_outcome_is_unknown_3cd558'],
-        { summary: summary },
+        { summary },
       );
     } else if (out.status === 'failed') {
       messages = {
         ...messages,
-        [id]:
-          out.error ||
-          shellT(
-            ShellM[
-              'app_shell.page.the_change_was_approved_but_could_not_be_applied'
-            ],
-          ),
+        [id]: out.error
+          ? literalFeedback(out.error)
+          : ownedFeedback(
+              ShellM[
+                'app_shell.page.the_change_was_approved_but_could_not_be_applied'
+              ],
+            ),
       };
-      status = shellT(ShellM['app_shell.page.approved_but_it_failed_3dc51b'], {
-        summary: summary,
-      });
+      status = ownedFeedback(
+        ShellM['app_shell.page.approved_but_it_failed_3dc51b'],
+        { summary },
+      );
     } else {
-      status = `${shellT(approve ? ShellM['app_shell.page.approved'] : ShellM['app_shell.page.denied'])}: ${summary}`;
+      status = ownedFeedback(
+        approve
+          ? ShellM['app_shell.page.approved']
+          : ShellM['app_shell.page.denied'],
+        undefined,
+        `: ${summary}`,
+      );
     }
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) {
-      messages = {
-        ...messages,
-        [id]: shellT(ShellM['app_shell.page.this_request_no_longer_exists']),
-      };
-    } else if (e instanceof ApiError && e.status === 409) {
-      messages = {
-        ...messages,
-        [id]: shellT(
-          ShellM['app_shell.page.the_list_has_been_refreshed_eb6c9d'],
-          { value1: e.message },
-        ),
-      };
-    } else {
-      messages = {
-        ...messages,
-        [id]:
-          e instanceof ApiError
-            ? e.message
-            : shellT(ShellM['app_shell.page.could_not_send_your_decision']),
-      };
-    }
-    status = messages[id];
+    const message =
+      e instanceof ApiError && e.status === 404
+        ? ownedFeedback(ShellM['app_shell.page.this_request_no_longer_exists'])
+        : e instanceof ApiError && e.status === 409
+          ? ownedFeedback(
+              ShellM['app_shell.page.the_list_has_been_refreshed_eb6c9d'],
+              { value1: e.message },
+            )
+          : e instanceof ApiError
+            ? literalFeedback(e.message)
+            : ownedFeedback(
+                ShellM['app_shell.page.could_not_send_your_decision'],
+              );
+    messages = { ...messages, [id]: message };
+    status = message;
   } finally {
     busyId = '';
     await Promise.all([
@@ -105,7 +109,7 @@ async function decide(id: string, summary: string, approve: boolean) {
     </div>
   </header>
 
-  <p class="smrt-app-shell-approvals__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(status,shellT)}</p>
+  <p class="smrt-app-shell-approvals__sr-only" role="status" aria-live="polite" data-smrt-part="label">{feedbackText(status,shellT)}</p>
 
   <section aria-labelledby="pending-h">
     <h2 id="pending-h">
@@ -119,7 +123,7 @@ async function decide(id: string, summary: string, approve: boolean) {
           <ApprovalCard owner={data.session?.user}
             {approval}
             busy={busyId === approval.id}
-            message={messages[approval.id]}
+            message={feedbackText(messages[approval.id],shellT)}
             ondecide={(approve) => decide(approval.id, approvalHeading(approval), approve)}
           />
         {/each}

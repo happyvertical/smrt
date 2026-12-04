@@ -1,7 +1,12 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  type Feedback,
+  feedbackText,
+  literalFeedback,
+  ownedFeedback,
+} from '../../i18n/feedback.js';
 import { M as ShellM } from '../../i18n/messages.js';
-import { localizeStoredMessage } from '../../i18n/stored.js';
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
@@ -40,7 +45,7 @@ const specs = $derived(
 let values: FormValues = $state({});
 let errors: Record<string, string> = $state({});
 let busy = $state(false);
-let failure = $state('');
+let failure = $state<Feedback | null>(null);
 let outcome: { text: string; applied?: number } | null = $state(null);
 
 $effect(() => {
@@ -49,7 +54,7 @@ $effect(() => {
 
 async function run(event: SubmitEvent) {
   event.preventDefault();
-  failure = '';
+  failure = null;
   outcome = null;
   const { data, errors: found } = serializeForm(paramDefs, values);
   errors = found;
@@ -61,7 +66,9 @@ async function run(event: SubmitEvent) {
   try {
     const r = await runMethodTool(className, name, args, fetch, target);
     if (r.isError) {
-      failure = r.text || ShellM['app_shell.method_runner.the_method_failed'];
+      failure = r.text
+        ? literalFeedback(r.text)
+        : ownedFeedback(ShellM['app_shell.method_runner.the_method_failed']);
     } else {
       const shown =
         r.result === undefined ? r.text : JSON.stringify(r.result, null, 2);
@@ -71,8 +78,8 @@ async function run(event: SubmitEvent) {
   } catch (e) {
     failure =
       e instanceof ApiError
-        ? e.message
-        : ShellM['app_shell.method_runner.the_method_failed'];
+        ? literalFeedback(e.message)
+        : ownedFeedback(ShellM['app_shell.method_runner.the_method_failed']);
   } finally {
     busy = false;
   }
@@ -95,7 +102,7 @@ async function run(event: SubmitEvent) {
     {busy ? shellT(ShellM["app_shell.method_runner.running"]) : shellT(ShellM["app_shell.methodrunner.run_a7307d"], { value1: humanize(name).toLowerCase() })}
   </button>
   <div aria-live="polite">
-    {#if failure}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" data-smrt-part="status">{localizeStoredMessage(failure,shellT)}</p>{/if}
+    {#if failure}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert" data-smrt-part="status">{feedbackText(failure,shellT)}</p>{/if}
     {#if outcome}
       <p class="smrt-app-shell__alert smrt-app-shell__alert-ok" data-smrt-part="status">
         {outcome.applied ? shellT(ShellM[outcome.applied===1?'app_shell.method.done_one':'app_shell.method.done_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(outcome.applied)}) : shellT(ShellM['app_shell.method_runner.done'])}

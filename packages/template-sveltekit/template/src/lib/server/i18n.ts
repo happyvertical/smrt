@@ -1,3 +1,4 @@
+import { documentLocaleTransform } from './document-locale.js';
 import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
 import type { ServerLoadEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
@@ -33,17 +34,21 @@ export async function loadLanguageState(event: Pick<ServerLoadEvent, 'locals' | 
 export function withLanguageDocument(handle: Handle): Handle {
   return ({ event, resolve }) => handle({
     event,
-    resolve: async (authorizedEvent, options) => resolve(authorizedEvent, {
-      ...options,
-      transformPageChunk: async (chunk) => {
-        const html = options?.transformPageChunk
-          ? (await options.transformPageChunk(chunk)) ?? chunk.html
-          : chunk.html;
-        return html
-          .replaceAll('%smrt.locale%', authorizedEvent.locals.i18n?.locale ?? 'en')
-          .replaceAll('%smrt.direction%', authorizedEvent.locals.direction ?? 'ltr');
-      },
-    }),
+    resolve: async (authorizedEvent, options) => {
+      const transform = documentLocaleTransform(() => ({
+        locale: authorizedEvent.locals.i18n?.locale ?? 'en',
+        direction: authorizedEvent.locals.direction ?? 'ltr',
+      }));
+      return resolve(authorizedEvent, {
+        ...options,
+        transformPageChunk: async (chunk) => {
+          const html = options?.transformPageChunk
+            ? (await options.transformPageChunk(chunk)) ?? chunk.html
+            : chunk.html;
+          return transform({ ...chunk, html });
+        },
+      });
+    },
   });
 }
 

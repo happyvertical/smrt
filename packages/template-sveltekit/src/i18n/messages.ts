@@ -1,5 +1,7 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
+  'template_sveltekit.page.migration_guidance':
+    'Run {command} after changing object fields.',
   'template_sveltekit.workflow.step.plan': 'Planning your changes',
   'template_sveltekit.workflow.step.check': 'Checking the proposed changes',
   'template_sveltekit.workflow.note.running':

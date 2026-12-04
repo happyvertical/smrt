@@ -1,5 +1,8 @@
 /** Server-safe inventory; importing it never imports a Svelte component. */
-import type { ApplicationMessageCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
+import {
+  type ApplicationMessageCatalog,
+  assembleApplicationCatalog,
+} from '@happyvertical/smrt-ui/i18n/catalog';
 import { messageCatalog as englishCatalog } from './catalog.generated.js';
 import { enumSpanishMessages } from './enum-catalog.es.js';
 import { enumEnglishMessages } from './enum-messages.js';
@@ -42,7 +45,7 @@ const baseMessageCatalog: ApplicationMessageCatalog = {
 };
 
 /** Pure qualified presentation defaults join the owning inventory once. */
-export const messageCatalog = {
+const completeMessageCatalog: ApplicationMessageCatalog = {
   packageName: baseMessageCatalog.packageName,
   messages: [
     ...baseMessageCatalog.messages,
@@ -118,3 +121,8 @@ export const messageCatalog = {
     })),
   ],
 };
+
+export const messageCatalog = assembleApplicationCatalog(
+  [completeMessageCatalog],
+  completeMessageCatalog.packageName,
+);

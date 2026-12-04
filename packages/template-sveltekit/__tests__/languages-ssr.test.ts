@@ -1,3 +1,4 @@
+import { documentLocaleTransform } from '../template/src/lib/server/document-locale.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { withLanguageDocument } from '../template/src/lib/server/i18n.js';
@@ -81,4 +82,48 @@ it('composes the actual shared document wrapper after host authorization without
   expect(original.locals).toEqual({ tenantId: 'untrusted-selected-tenant' });
   expect(fakes.snapshot).not.toHaveBeenCalled();
   expect(fakes.preferenceReads).not.toHaveBeenCalled();
+});
+
+
+it('projects only the opening HTML lang/dir attributes at every chunk boundary', () => {
+  const literal = '%smrt.locale% %smrt.direction%';
+  const root = `<!-- ${literal} --><!doctype html><HTML data-raw='lang="%smrt.locale%">' lang='%smrt.locale%' dir=%smrt.direction%>`;
+  const body = `<body><p>${literal}</p><script>const raw=${JSON.stringify(literal)}</script></body></HTML>`;
+  const html = root + body;
+  const expected = root.replace("lang='%smrt.locale%'", "lang='es'").replace('dir=%smrt.direction%', 'dir=rtl') + body;
+  for (let split = 0; split <= html.length; split += 1) {
+    const transform = documentLocaleTransform(() => ({ locale: 'es', direction: 'rtl' }));
+    expect(transform({html: html.slice(0,split),done:false}) + transform({html:html.slice(split),done:true})).toBe(expected);
+  }
+});
+
+it('isolates concurrent document transforms and flushes missing or oversized roots unchanged', () => {
+  const en=documentLocaleTransform(()=>({locale:'en',direction:'ltr'}));
+  const es=documentLocaleTransform(()=>({locale:'es',direction:'rtl'}));
+  expect(en({html:'<html lang="%smrt.',done:false})).toBe('');
+  expect(es({html:'<html lang="%smrt.locale%" dir="%smrt.direction%">',done:true})).toBe('<html lang="es" dir="rtl">');
+  expect(en({html:'locale%">%smrt.locale%',done:true})).toBe('<html lang="en">%smrt.locale%');
+  for (const text of ['literal %smrt.locale%', '<body>%smrt.locale%</body>', '<html lang="%smrt.locale%', '<!--'+ 'x'.repeat(65536)]) {
+    const transform=documentLocaleTransform(()=>({locale:'es',direction:'rtl'}));
+    expect(transform({html:text,done:true})).toBe(text);
+  }
+});
+
+it('reads the authorized locale after layout resolution without changing body or hydration data', async () => {
+  const authorized={locals:{tenantId:'verified',i18n:{locale:'en',messages:{}},direction:'ltr'}};
+  const handle:Handle=({resolve})=>resolve(authorized as never);
+  const body='<body>%smrt.locale%<script>{"raw":"%smrt.direction%"}</script></body>';
+  const response=await withLanguageDocument(handle)({event:authorized,resolve:async(_event:unknown,options:{transformPageChunk:(chunk:{html:string;done:boolean})=>Promise<string>})=>{
+    authorized.locals.i18n.locale='es';authorized.locals.direction='rtl';
+    const first=await options.transformPageChunk({html:'<html lang="%smrt.',done:false});
+    const second=await options.transformPageChunk({html:'locale%" dir="%smrt.direction%">'+body,done:true});
+    return new Response(first+second);
+  }} as never);
+  expect(await response.text()).toBe('<html lang="es" dir="rtl">'+body);
+});
+
+it('projects a small opening root even when one chunk contains a large opaque body', () => {
+  const body='<body>'+ 'x'.repeat(70000) + '%smrt.locale%</body>';
+  const transform=documentLocaleTransform(()=>({locale:'es',direction:'rtl'}));
+  expect(transform({html:'<html lang="%smrt.locale%">'+body,done:true})).toBe('<html lang="es">'+body);
 });

@@ -13,7 +13,7 @@ const shellT = shellI18n.t;
 
   let { data }: PageProps = $props();
   let details = $state<unknown>(undefined);
-  let drilldownError = $state<string | null>(null);
+  let drilldownFailed = $state(false);
   let loading = $state(false);
   let hydrated = $state(false);
   let requestSequence = 0;
@@ -25,7 +25,7 @@ const shellT = shellI18n.t;
   async function drilldown(cell: { id: string; columnId: string }): Promise<void> {
     const request = ++requestSequence;
     loading = true;
-    drilldownError = null;
+    drilldownFailed = false;
     details = undefined;
     try {
       const response = await fetch(`/reports/materialized/${encodeURIComponent(data.hostId)}/drilldown`, {
@@ -33,13 +33,13 @@ const shellT = shellI18n.t;
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(cell),
       });
-      if (!response.ok) throw new Error(shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"]));
+      if (!response.ok) throw new Error('Report drilldown failed');
       const responseDetails = await response.json();
       if (request !== requestSequence) return;
       details = responseDetails;
     } catch {
       if (request !== requestSequence) return;
-      drilldownError = shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"]);
+      drilldownFailed = true;
     } finally {
       if (request === requestSequence) loading = false;
     }
@@ -49,7 +49,7 @@ const shellT = shellI18n.t;
     if (!Number.isSafeInteger(page) || page < 1) return;
     requestSequence += 1;
     details = undefined;
-    drilldownError = null;
+    drilldownFailed = false;
     loading = false;
     const offset = (page - 1) * data.page.limit;
     if (!Number.isSafeInteger(offset)) return;
@@ -79,9 +79,9 @@ const shellT = shellI18n.t;
     <Alert variant="info" title={shellT(ShellM["template_sveltekit.page.loading_report_details"])}>
       {shellT(ShellM["template_sveltekit.page.loading_the_contributors_for_the_selected_amount"])}
     </Alert>
-  {:else if drilldownError}
+  {:else if drilldownFailed}
     <Alert variant="error" title={shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"])}>
-      {drilldownError}
+      {shellT(ShellM["template_sveltekit.page.report_drilldown_unavailable"])}
     </Alert>
   {:else if details}
     <MaterializedReportDrilldown {details} />
