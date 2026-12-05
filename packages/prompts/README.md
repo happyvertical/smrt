@@ -250,11 +250,10 @@ Judging uses core's current `recordAiEvaluation` API (the successor to
 `prompt-arena.preference`. Both evaluations commit on the same transaction
 executor. Duplicate/concurrent votes replay the first decision; conflicting
 votes return 409. A failed second write rolls back the first and permits retry.
-The service requires a **root connection outside caller-owned transactions**;
-registered transaction handles and active embedded root transactions are refused.
-Hosts using raw SDK transactions register bound handles with core's
-`withCallerOwnedDatabaseTransaction`; opaque unregistered handles cannot be
-inspected portably and must never be supplied to the arena.
+The service requires a **root connection outside caller-owned transactions**.
+It refuses SDK transaction handles, registered transaction handles and active
+framework transactions that share an embedded root connection. Hosts using
+opaque transaction wrappers must never supply those wrappers to the arena.
 
 Experiments, outputs, metrics snapshots and idempotency are **process-local**.
 Restarting the host loses them; persisted usage/evaluations remain. This first
@@ -329,3 +328,7 @@ winning scope. `runners` comes from the list API via an authenticated host load.
 Pass a stable user/tenant `contextKey` so the panel clears old drafts and results
 and ignores responses from the previous context. The host chooses promotion
 buttons; server authorization applies independently to every surface.
+The panel reads `prompts.arena.*` messages from the host's i18n context
+and falls back to its registered English defaults. Use
+`@happyvertical/smrt-prompts/i18n/catalog` to include these messages in the
+host's application catalog.

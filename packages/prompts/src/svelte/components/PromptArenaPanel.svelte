@@ -1,10 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../arena.messages.js';
 import type {
   PromptArenaRunnerView,
   PromptArenaRunRequest,
   PromptArenaScoreView,
   PromptArenaView,
 } from '../arena-types.js';
+
+const { t } = useI18n();
 
 let {
   runners = [],
@@ -43,6 +47,12 @@ let winning = $derived(
   metrics.length === 2 && metrics[0].wins !== metrics[1].wins,
 );
 
+function variantLabel(variant: PromptArenaScoreView['variant'] | undefined) {
+  if (variant === 'current') return t(M['prompts.arena.current_variant']);
+  if (variant === 'draft') return t(M['prompts.arena.draft_variant']);
+  return '';
+}
+
 $effect(() => {
   contextKey;
   generation += 1;
@@ -75,7 +85,10 @@ async function perform(work: () => Promise<void>) {
     await work();
   } catch (error) {
     if (current === generation)
-      message = error instanceof Error ? error.message : 'Arena request failed';
+      message =
+        error instanceof Error
+          ? error.message
+          : t(M['prompts.arena.request_failed']);
   } finally {
     if (current === generation) busy = false;
   }
@@ -114,54 +127,58 @@ async function promote(scope: 'app' | 'tenant') {
   await perform(async () => {
     await onPromote!(id, scope);
     if (current === generation)
-      message = `Winning template promoted to ${scope} scope.`;
+      message = t(
+        scope === 'app'
+          ? M['prompts.arena.promoted_app']
+          : M['prompts.arena.promoted_tenant'],
+      );
   });
 }
 </script>
 
-<section class="smrt-prompt-arena__root" aria-label="Prompt arena" data-smrt-component="PromptArenaPanel">
-  <h2>Prompt arena</h2>
-  {#if runners.length === 0}<p>No runnable prompts are available.</p>{/if}
+<section class="smrt-prompt-arena__root" aria-label={t(M['prompts.arena.heading'])} data-smrt-component="PromptArenaPanel">
+  <h2>{t(M['prompts.arena.heading'])}</h2>
+  {#if runners.length === 0}<p>{t(M['prompts.arena.empty'])}</p>{/if}
   <form onsubmit={execute}>
-    <label>Prompt
+    <label>{t(M['prompts.arena.prompt'])}
       <select bind:value={key} onchange={selectRunner} disabled={busy}>
-        <option value="">Choose a prompt</option>
+        <option value="">{t(M['prompts.arena.choose_prompt'])}</option>
         {#each runners as item (item.key)}<option value={item.key}>{item.key}</option>{/each}
       </select>
     </label>
     {#if runner}
-      <label>Alternative template<textarea bind:value={draft} required disabled={busy}></textarea></label>
-      <label>Input
+      <label>{t(M['prompts.arena.alternative_template'])}<textarea bind:value={draft} required disabled={busy}></textarea></label>
+      <label>{t(M['prompts.arena.input'])}
         <select bind:value={fixture} disabled={busy}>
           {#each runner.fixtures as item (item.id)}<option value={item.id}>{item.label}</option>{/each}
-          <option value="">Ad hoc JSON</option>
+          <option value="">{t(M['prompts.arena.ad_hoc_json'])}</option>
         </select>
       </label>
-      {#if !fixture}<label>Application input (JSON)<textarea bind:value={input} required disabled={busy}></textarea></label>{/if}
-      <button type="submit" disabled={busy || !onExecute}>Run comparison</button>
+      {#if !fixture}<label>{t(M['prompts.arena.application_input_json'])}<textarea bind:value={input} required disabled={busy}></textarea></label>{/if}
+      <button type="submit" disabled={busy || !onExecute}>{t(M['prompts.arena.run'])}</button>
     {/if}
   </form>
-  {#if busy}<p role="status">Working…</p>{/if}
+  {#if busy}<p role="status">{t(M['prompts.arena.working'])}</p>{/if}
   {#if message}<p role="status">{message}</p>{/if}
   {#if experiment}
     {#each experiment.pairs as pair (pair.id)}
-      <section aria-label="Output comparison">
-        <details><summary>Application input</summary><pre>{JSON.stringify(pair.input, null, 2)}</pre></details>
+      <section aria-label={t(M['prompts.arena.output_comparison'])}>
+        <details><summary>{t(M['prompts.arena.application_input'])}</summary><pre>{JSON.stringify(pair.input, null, 2)}</pre></details>
         <div class="smrt-prompt-arena__outputs">
           {#each pair.outputs as output (output.side)}
             <article>
-              <h3>Output {output.side}</h3>
-              {#if output.failed}<p>Execution failed. This pair cannot be judged.</p>{:else}<pre>{output.text}</pre>{/if}
-              {#if pair.decision}<p>{pair.variants?.find((variant) => variant.side === output.side)?.variant ?? ''}</p>{/if}
+              <h3>{t(M['prompts.arena.output'], { side: output.side })}</h3>
+              {#if output.failed}<p>{t(M['prompts.arena.execution_failed'])}</p>{:else}<pre>{output.text}</pre>{/if}
+              {#if pair.decision}<p>{variantLabel(pair.variants?.find((variant) => variant.side === output.side)?.variant)}</p>{/if}
             </article>
           {/each}
         </div>
-        {#if pair.decision}<p>Judgement: {pair.decision}</p>
+        {#if pair.decision}<p>{t(M['prompts.arena.judgement'], { decision: pair.decision === 'tie' ? t(M['prompts.arena.tie_result']) : pair.decision })}</p>
         {:else if pair.status === 'complete'}
-          <div aria-label="Judge outputs">
-            <button type="button" disabled={busy || !onJudge} onclick={() => judge(pair.id, 'A')}>Prefer A</button>
-            <button type="button" disabled={busy || !onJudge} onclick={() => judge(pair.id, 'tie')}>Tie</button>
-            <button type="button" disabled={busy || !onJudge} onclick={() => judge(pair.id, 'B')}>Prefer B</button>
+          <div aria-label={t(M['prompts.arena.judge_outputs'])}>
+            <button type="button" disabled={busy || !onJudge} onclick={() => judge(pair.id, 'A')}>{t(M['prompts.arena.prefer'], { side: 'A' })}</button>
+            <button type="button" disabled={busy || !onJudge} onclick={() => judge(pair.id, 'tie')}>{t(M['prompts.arena.tie'])}</button>
+            <button type="button" disabled={busy || !onJudge} onclick={() => judge(pair.id, 'B')}>{t(M['prompts.arena.prefer'], { side: 'B' })}</button>
           </div>
         {/if}
       </section>
@@ -169,17 +186,17 @@ async function promote(scope: 'app' | 'tenant') {
   {/if}
   {#if metrics.length}
     <table>
-      <caption>Experiment scoreboard</caption>
-      <thead><tr><th>Variant</th><th>Wins / judged</th><th>Win rate</th><th>Cost (USD)</th><th>Latency (ms)</th><th>Tokens</th></tr></thead>
+      <caption>{t(M['prompts.arena.scoreboard'])}</caption>
+      <thead><tr><th>{t(M['prompts.arena.variant'])}</th><th>{t(M['prompts.arena.wins_judged'])}</th><th>{t(M['prompts.arena.win_rate'])}</th><th>{t(M['prompts.arena.cost'])}</th><th>{t(M['prompts.arena.latency'])}</th><th>{t(M['prompts.arena.tokens'])}</th></tr></thead>
       <tbody>{#each metrics as row (row.variant)}<tr>
-        <th>{row.variant}</th><td>{row.wins} / {row.judgedPairs}</td>
+        <th>{variantLabel(row.variant)}</th><td>{row.wins} / {row.judgedPairs}</td>
         <td>{row.winRate === null ? '—' : `${(row.winRate * 100).toFixed(1)}%`}</td>
-        <td>{row.cost.toFixed(6)}{row.uncostedCalls ? ` (${row.uncostedCalls} uncosted)` : ''}</td>
+        <td>{row.cost.toFixed(6)}{row.uncostedCalls ? t(M['prompts.arena.uncosted'], { calls: row.uncostedCalls }) : ''}</td>
         <td>{row.latencyMs}</td><td>{row.tokens}</td>
       </tr>{/each}</tbody>
     </table>
     {#each promotionScopes as scope (scope)}
-      <button type="button" disabled={busy || !onPromote || !winning} onclick={() => promote(scope)}>Promote winner to {scope}</button>
+      <button type="button" disabled={busy || !onPromote || !winning} onclick={() => promote(scope)}>{t(scope === 'app' ? M['prompts.arena.promote_app'] : M['prompts.arena.promote_tenant'])}</button>
     {/each}
   {/if}
 </section>

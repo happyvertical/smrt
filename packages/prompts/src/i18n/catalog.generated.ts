@@ -2,5 +2,176 @@
 import type { ApplicationMessageCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
 export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-prompts',
-  messages: [],
+  messages: [
+    {
+      key: 'prompts.arena.ad_hoc_json',
+      locale: 'en',
+      template: 'Ad hoc JSON',
+    },
+    {
+      key: 'prompts.arena.alternative_template',
+      locale: 'en',
+      template: 'Alternative template',
+    },
+    {
+      key: 'prompts.arena.application_input',
+      locale: 'en',
+      template: 'Application input',
+    },
+    {
+      key: 'prompts.arena.application_input_json',
+      locale: 'en',
+      template: 'Application input (JSON)',
+    },
+    {
+      key: 'prompts.arena.choose_prompt',
+      locale: 'en',
+      template: 'Choose a prompt',
+    },
+    {
+      key: 'prompts.arena.cost',
+      locale: 'en',
+      template: 'Cost (USD)',
+    },
+    {
+      key: 'prompts.arena.current_variant',
+      locale: 'en',
+      template: 'current',
+    },
+    {
+      key: 'prompts.arena.draft_variant',
+      locale: 'en',
+      template: 'draft',
+    },
+    {
+      key: 'prompts.arena.empty',
+      locale: 'en',
+      template: 'No runnable prompts are available.',
+    },
+    {
+      key: 'prompts.arena.execution_failed',
+      locale: 'en',
+      template: 'Execution failed. This pair cannot be judged.',
+    },
+    {
+      key: 'prompts.arena.heading',
+      locale: 'en',
+      template: 'Prompt arena',
+    },
+    {
+      key: 'prompts.arena.input',
+      locale: 'en',
+      template: 'Input',
+    },
+    {
+      key: 'prompts.arena.judge_outputs',
+      locale: 'en',
+      template: 'Judge outputs',
+    },
+    {
+      key: 'prompts.arena.judgement',
+      locale: 'en',
+      template: 'Judgement: {decision}',
+    },
+    {
+      key: 'prompts.arena.latency',
+      locale: 'en',
+      template: 'Latency (ms)',
+    },
+    {
+      key: 'prompts.arena.output',
+      locale: 'en',
+      template: 'Output {side}',
+    },
+    {
+      key: 'prompts.arena.output_comparison',
+      locale: 'en',
+      template: 'Output comparison',
+    },
+    {
+      key: 'prompts.arena.prefer',
+      locale: 'en',
+      template: 'Prefer {side}',
+    },
+    {
+      key: 'prompts.arena.promote_app',
+      locale: 'en',
+      template: 'Promote winner to app',
+    },
+    {
+      key: 'prompts.arena.promote_tenant',
+      locale: 'en',
+      template: 'Promote winner to tenant',
+    },
+    {
+      key: 'prompts.arena.promoted_app',
+      locale: 'en',
+      template: 'Winning template promoted to app scope.',
+    },
+    {
+      key: 'prompts.arena.promoted_tenant',
+      locale: 'en',
+      template: 'Winning template promoted to tenant scope.',
+    },
+    {
+      key: 'prompts.arena.prompt',
+      locale: 'en',
+      template: 'Prompt',
+    },
+    {
+      key: 'prompts.arena.request_failed',
+      locale: 'en',
+      template: 'Arena request failed',
+    },
+    {
+      key: 'prompts.arena.run',
+      locale: 'en',
+      template: 'Run comparison',
+    },
+    {
+      key: 'prompts.arena.scoreboard',
+      locale: 'en',
+      template: 'Experiment scoreboard',
+    },
+    {
+      key: 'prompts.arena.tie',
+      locale: 'en',
+      template: 'Tie',
+    },
+    {
+      key: 'prompts.arena.tie_result',
+      locale: 'en',
+      template: 'tie',
+    },
+    {
+      key: 'prompts.arena.tokens',
+      locale: 'en',
+      template: 'Tokens',
+    },
+    {
+      key: 'prompts.arena.uncosted',
+      locale: 'en',
+      template: ' ({calls} uncosted)',
+    },
+    {
+      key: 'prompts.arena.variant',
+      locale: 'en',
+      template: 'Variant',
+    },
+    {
+      key: 'prompts.arena.win_rate',
+      locale: 'en',
+      template: 'Win rate',
+    },
+    {
+      key: 'prompts.arena.wins_judged',
+      locale: 'en',
+      template: 'Wins / judged',
+    },
+    {
+      key: 'prompts.arena.working',
+      locale: 'en',
+      template: 'Working…',
+    },
+  ],
 };

@@ -204,6 +204,39 @@ it('shows failures without judgement controls and disables unavailable callbacks
   expect(render({ runners: [] }).textContent).toContain('No runnable prompts');
 });
 
+it('uses host translations for accessible labels and parameterized arena copy', async () => {
+  const Harness = (await import('./__tests__/arena-context-harness.svelte'))
+    .default;
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  mounted.push(
+    mount(Harness, {
+      target,
+      props: {
+        panel: { runners, onExecute: async () => blind },
+        messages: {
+          'prompts.arena.heading': 'Arène de prompts',
+          'prompts.arena.output': 'Résultat {side}',
+          'prompts.arena.prefer': 'Préférer {side}',
+        },
+      },
+    }),
+  );
+  flushSync();
+  expect(target.querySelector('section')?.getAttribute('aria-label')).toBe(
+    'Arène de prompts',
+  );
+  expect(target.querySelector('h2')?.textContent).toBe('Arène de prompts');
+  expect(target.textContent).toContain('Choose a prompt');
+  select(target);
+  button(target, 'Run comparison').click();
+  await settle();
+  expect(target.textContent).toContain('Résultat A');
+  expect(target.textContent).toContain('Préférer B');
+  expect(target.textContent).toContain('First response');
+  expect(target.textContent).not.toMatch(/current|draft/);
+});
+
 it('clears tenant drafts/results and ignores stale responses when request context changes', async () => {
   const Harness = (await import('./__tests__/arena-context-harness.svelte'))
     .default;

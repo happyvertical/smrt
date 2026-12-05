@@ -479,6 +479,15 @@ describe.each([
       await listAiEvaluations(db, { tenantId: caller.tenantId }),
     ).toHaveLength(0);
   });
+
+  it('refuses a raw SDK transaction handle as an arena database', async () => {
+    const { db, settings } = await setup(engine);
+    await db.transaction(async (tx) => {
+      expect(() => new PromptArenaService({ db: tx, ai, settings })).toThrow(
+        'root database',
+      );
+    });
+  });
 });
 
 it('isolates concurrent scoped executions from ordinary traffic and another experiment sharing hashes', async () => {
