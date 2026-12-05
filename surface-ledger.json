@@ -5060,6 +5060,17 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-jobs:SmrtDeviceScheduleSlot",
+    "issue": 5979,
+    "nearest": [
+      "@happyvertical/smrt-agents:AgentSchedule",
+      "@happyvertical/smrt-jobs:SmrtJobDedupeSlot",
+      "@happyvertical/smrt-jobs:SmrtDeviceExecution"
+    ],
+    "reason": "AgentSchedule owns due time and policy, and the local job slot deduplicates only while a job is in flight. Device occurrence admission needs a durable admission lock and watermark per schedule and enrollment generation that survive pruning of execution receipts. This model supports schema activation with generated API, CLI and MCP disabled."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-jobs:SmrtJob",
     "grandfathered": true
   },
