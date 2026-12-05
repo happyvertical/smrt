@@ -300,7 +300,7 @@ export class ParticipantDevelopmentRequestService {
       // The caller can prove an exact legacy replay by supplying the original
       // spelling of the same native tenant UUID. It is never used for creation.
       const historicalMatch =
-        !canonicalMatch && suppliedTenantId !== tenantId
+        suppliedTenantId !== tenantId
           ? identicalChildren.find((candidate) =>
               isParticipantSplitOccurrence(
                 {
@@ -315,7 +315,7 @@ export class ParticipantDevelopmentRequestService {
               ),
             )
           : undefined;
-      const existingOrigin = canonicalMatch?.origin ?? historicalMatch?.origin;
+      const existingOrigin = historicalMatch?.origin ?? canonicalMatch?.origin;
       if (
         !existingOrigin &&
         hasUnverifiedParticipantSplitOccurrences(current, identicalChildren, {

@@ -1061,6 +1061,102 @@ describe('participant development request intake', () => {
     ).resolves.toMatchObject({ origin });
   });
 
+  it.skipIf(!process.env.SMRT_TEST_POSTGRES_URL)(
+    'prefers the exact historical tenant spelling when canonical and historical splits coexist',
+    async () => {
+      const service = await ParticipantDevelopmentRequestService.create({ db });
+      const tenantId = `a${tenantA.slice(1)}`;
+      const historicalTenantId = `A${tenantId.slice(1)}`;
+      const parent = await service.submit({ ...input, tenantId });
+      const split = {
+        type: 'task' as const,
+        description: 'Work with two historical split identities',
+        reason: 'Canonical reason',
+        actorRef: 'triager',
+        occurrence: 0,
+      };
+      const canonical = await service.splitFrom(parent, split);
+      const origin = `split:${parent.id}`;
+      const reason = 'Original mixed-case reason';
+      const { id, historyId } = participantRequestIds({
+        ...input,
+        tenantId: historicalTenantId,
+        origin,
+        requestKey: participantSplitRequestKey(
+          parent.id!,
+          split.type,
+          split.description,
+          split.occurrence,
+        ),
+      });
+      await db.query(
+        `INSERT INTO development_requests
+         (id, slug, context, tenant_id, project_id, requester_id, participant_id,
+          type, description, evidence, visibility, origin, discussion, status)
+         SELECT ?, ?, context, ?, project_id, requester_id, participant_id,
+                type, description, evidence, visibility, origin, ?, status
+         FROM development_requests WHERE tenant_id = ? AND id = ?`,
+        id,
+        `participant-${id}`,
+        historicalTenantId,
+        reason,
+        tenantId,
+        canonical.id,
+      );
+      await db.query(
+        `INSERT INTO development_request_histories
+         (id, slug, context, tenant_id, request_id, from_status, to_status, actor_type,
+          actor_id, note)
+         VALUES (?, ?, '', ?, ?, '', 'submitted', 'system', ?, ?)`,
+        historyId,
+        `participant-${historyId}`,
+        tenantId,
+        id,
+        split.actorRef,
+        reason,
+      );
+
+      parent.tenantId = historicalTenantId;
+      await expect(
+        withTenant({ tenantId: historicalTenantId }, () =>
+          service.splitFrom(parent, { ...split, reason }),
+        ),
+      ).resolves.toMatchObject({ id, discussion: reason, tenantId });
+      parent.tenantId = tenantId;
+      await expect(service.splitFrom(parent, split)).resolves.toMatchObject({
+        id: canonical.id,
+        discussion: split.reason,
+      });
+
+      const children = await db.query(
+        'SELECT id, discussion FROM development_requests WHERE tenant_id = ? AND origin = ?',
+        tenantId,
+        origin,
+      );
+      expect(children.rows).toHaveLength(2);
+      expect(children.rows).toEqual(
+        expect.arrayContaining([
+          { id, discussion: reason },
+          { id: canonical.id, discussion: split.reason },
+        ]),
+      );
+      const history = await db.query(
+        `SELECT h.request_id, h.note FROM development_request_histories h
+         JOIN development_requests r ON r.id = h.request_id
+         WHERE r.tenant_id = ? AND r.origin = ?`,
+        tenantId,
+        origin,
+      );
+      expect(history.rows).toHaveLength(2);
+      expect(history.rows).toEqual(
+        expect.arrayContaining([
+          { request_id: id, note: reason },
+          { request_id: canonical.id, note: split.reason },
+        ]),
+      );
+    },
+  );
+
   it('replays a verified high occurrence and can insert an adjacent known occurrence', async () => {
     const service = await ParticipantDevelopmentRequestService.create({ db });
     const parent = await service.submit(input);
