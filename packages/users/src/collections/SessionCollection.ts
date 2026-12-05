@@ -24,6 +24,9 @@ import {
 } from '../services/device-enrollment.js';
 import { SessionStatus } from '../types/index.js';
 
+// Only the dedicated enrollment entry point can set this mint option.
+const DEVICE_ENROLLMENT_MINT = Symbol('device enrollment mint');
+
 /**
  * Options for creating a new session
  */
@@ -112,37 +115,21 @@ export class SessionCollection extends SmrtCollection<Session> {
    * a service principal (#5245) is refused: no sign-in method, layered PIN
    * session, terminal approval, tenant switch or host call can mint one.
    */
-  async createSession(options: CreateSessionOptions): Promise<Session> {
-    if (
-      options.authMethod === DEVICE_ENROLLMENT_AUTH_METHOD ||
-      (options.data && Object.hasOwn(options.data, DEVICE_ENROLLMENT_DATA_KEY))
-    ) {
-      throw new Error('Device enrollment requires an approved device code.');
-    }
-    return this.mintSession(options);
-  }
-
-  /** Internal mint for use by the terminal approval transaction. */
-  async createDeviceEnrollment(
-    scope: DeviceEnrollmentBinding,
-    ttl: number,
+  async createSession(
+    options: CreateSessionOptions & { [DEVICE_ENROLLMENT_MINT]?: true },
   ): Promise<Session> {
-    if (!isDeviceEnrollmentBinding(scope))
-      throw new Error('Invalid device enrollment scope.');
-    return this.mintSession({
-      authMethod: DEVICE_ENROLLMENT_AUTH_METHOD,
-      data: { [DEVICE_ENROLLMENT_DATA_KEY]: { ...scope } },
-      tenantId: scope.tenantId,
-      ttl,
-      userId: scope.userId,
-    });
-  }
-
-  private async mintSession(options: CreateSessionOptions): Promise<Session> {
     if (await this.isSessionlessPrincipal(options.userId))
       throw new ServicePrincipalError(
         'A service principal can never hold a session',
       );
+    if (
+      options[DEVICE_ENROLLMENT_MINT] !== true &&
+      (options.authMethod === DEVICE_ENROLLMENT_AUTH_METHOD ||
+        (options.data &&
+          Object.hasOwn(options.data, DEVICE_ENROLLMENT_DATA_KEY)))
+    ) {
+      throw new Error('Device enrollment requires an approved device code.');
+    }
     const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
     const session = await this.create({
       id: generateSessionId(),
@@ -160,6 +147,23 @@ export class SessionCollection extends SmrtCollection<Session> {
     });
     await session.save();
     return session;
+  }
+
+  /** Internal mint for use by the terminal approval transaction. */
+  async createDeviceEnrollment(
+    scope: DeviceEnrollmentBinding,
+    ttl: number,
+  ): Promise<Session> {
+    if (!isDeviceEnrollmentBinding(scope))
+      throw new Error('Invalid device enrollment scope.');
+    return this.createSession({
+      [DEVICE_ENROLLMENT_MINT]: true,
+      authMethod: DEVICE_ENROLLMENT_AUTH_METHOD,
+      data: { [DEVICE_ENROLLMENT_DATA_KEY]: { ...scope } },
+      tenantId: scope.tenantId,
+      ttl,
+      userId: scope.userId,
+    });
   }
 
   /**

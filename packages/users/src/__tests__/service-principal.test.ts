@@ -515,6 +515,18 @@ describe('ServicePrincipalService (#5245)', () => {
         }),
       ).rejects.toThrow('never hold a session');
       await expect(
+        (await SessionCollection.create({ db })).createDeviceEnrollment(
+          {
+            audience: 'example:executor',
+            deviceId: 'desktop',
+            membershipId: created.membershipId,
+            tenantId,
+            userId: created.userId,
+          },
+          60,
+        ),
+      ).rejects.toBeInstanceOf(ServicePrincipalError);
+      await expect(
         (
           await UsersCliAuthRequestCollection.create({ db })
         ).approvePendingRequest({
