@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import {
@@ -37,6 +37,20 @@ const otherTargets: DeviceExecutionTarget[] = [
 ];
 const classes = ['SmrtDeviceExecution', 'SmrtJob'];
 const postgresUrl = process.env.SMRT_TEST_POSTGRES_URL;
+
+it('exports the internal device model for lazy activation', async () => {
+  // Generated activation imports the package root and looks up the model's
+  // named export even when no public surface is generated for that model.
+  const jobs = await import('../index.js');
+  const model = '@happyvertical/smrt-jobs:SmrtDeviceExecution';
+  expect(jobs).toHaveProperty('SmrtDeviceExecution', expect.any(Function));
+  expect(ObjectRegistry.getConfig(model)).toMatchObject({
+    api: false,
+    cli: false,
+    mcp: false,
+    tenantScoped: { mode: 'required' },
+  });
+});
 
 const engines = ['libsql', 'node-sqlite', 'postgres'] as const;
 for (const engine of engines) {

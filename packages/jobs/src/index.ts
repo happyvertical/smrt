@@ -69,6 +69,7 @@ export {
   DeviceExecutionStore,
   type DeviceExecutionTarget,
   type EnqueueDeviceExecutionInput,
+  SmrtDeviceExecution,
 } from './device-execution-lease.js';
 export {
   createHmacDurableJobPayloadSigner,
