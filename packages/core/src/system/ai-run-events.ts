@@ -807,6 +807,10 @@ export interface AiRunEventReadOptions {
   id?: string;
   /** Read only events with this name. */
   name?: string;
+  /** Read only events with one of these names (at least one). */
+  names?: readonly string[];
+  /** `'desc'` reads the newest matching events first. Defaults to `'asc'`. */
+  order?: 'asc' | 'desc';
   /** Defaults to 100, valid up to 1000. */
   limit?: number;
 }
@@ -818,7 +822,7 @@ export async function listAiRunEvents(
   scope: AiRunReadScope,
   options: AiRunEventReadOptions = {},
 ): Promise<AiRunEvent[]> {
-  const { after = 0, id, name, limit = 100 } = options;
+  const { after = 0, id, name, names, order = 'asc', limit = 100 } = options;
   if (!scope || scope.tenantId === undefined) {
     throw new TypeError('listAiRunEvents: a tenant scope is required');
   }
@@ -831,21 +835,90 @@ export async function listAiRunEvents(
   ) {
     throw new RangeError('listAiRunEvents: invalid cursor or page size');
   }
+  if (names !== undefined && names.length === 0) {
+    throw new TypeError('listAiRunEvents: names must not be empty');
+  }
+  if (order !== 'asc' && order !== 'desc') {
+    throw new TypeError('listAiRunEvents: order must be asc or desc');
+  }
   const scoped = aiRunScopeClause(scope, 4);
   const params: unknown[] = [runId, after, limit, ...scoped.params];
   const filters: string[] = [];
   if (id !== undefined) filters.push(` AND e.id = $${params.push(id)}`);
   if (name !== undefined) filters.push(` AND e.name = $${params.push(name)}`);
+  if (names !== undefined) {
+    const marks = names.map((value) => `$${params.push(value)}`).join(', ');
+    filters.push(` AND e.name IN (${marks})`);
+  }
   return getRows(
     await aiRunQuery(
       db,
       `SELECT e.* FROM _smrt_ai_run_events e
         JOIN _smrt_ai_runs r ON r.id = e.run_id
        WHERE e.run_id = $1 AND e.seq > $2${scoped.sql}${filters.join('')}
-       ORDER BY e.seq LIMIT $3`,
+       ORDER BY e.seq${order === 'desc' ? ' DESC' : ''} LIMIT $3`,
       ...params,
     ),
   ).map(toAiRunEvent);
+}
+
+/** Name of the one event {@link recordAiRunHeartbeat} keeps per run. */
+export const AI_RUN_HEARTBEAT_EVENT_NAME = 'smrt.heartbeat';
+
+/**
+ * Record that a run's worker is still there. A run keeps one `observation`
+ * event named {@link AI_RUN_HEARTBEAT_EVENT_NAME}: the first beat inserts it,
+ * later beats only move its `createdAt`, so heartbeats never grow the
+ * trajectory or advance a reader's cursor. A heartbeat is not progress.
+ * The run is locked within `scope` (`AiRunNotFoundError` otherwise, and for a
+ * pruned trajectory). The caller authorizes the worker and checks the run's
+ * status. Returns the recorded time.
+ */
+export async function recordAiRunHeartbeat(
+  db: DatabaseInterface,
+  runId: string,
+  scope: AiRunReadScope,
+  options: AiRunTxOptions = {},
+): Promise<Date> {
+  if (!scope || scope.tenantId === undefined) {
+    throw new TypeError('recordAiRunHeartbeat: a tenant scope is required');
+  }
+  return withAiRunTransaction(
+    db,
+    async (tx) => {
+      const scoped = aiRunScopeClause(scope, 2);
+      const locked = getRows(
+        await aiRunQuery(
+          tx.db,
+          `SELECT r.id FROM _smrt_ai_runs r
+            WHERE r.id = $1 AND r.trajectory_pruned = 0${scoped.sql}${forUpdate(tx)}`,
+          runId,
+          ...scoped.params,
+        ),
+      );
+      if (!locked[0]) throw new AiRunNotFoundError(runId);
+      const id = `${AI_RUN_HEARTBEAT_EVENT_NAME}:${runId}`;
+      const moved = getRows(
+        await aiRunQuery(
+          tx.db,
+          `UPDATE _smrt_ai_run_events SET created_at = $3
+            WHERE run_id = $1 AND id = $2 RETURNING seq`,
+          runId,
+          id,
+          tx.now.toISOString(),
+        ),
+      );
+      if (!moved[0]) {
+        await insertEventRow(tx, runId, {
+          id,
+          type: 'observation',
+          name: AI_RUN_HEARTBEAT_EVENT_NAME,
+        });
+      }
+      return tx.now;
+    },
+    options,
+  );
 }
 
 /** Usage joined to a call event in a trajectory. */
