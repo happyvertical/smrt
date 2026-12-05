@@ -1,7 +1,7 @@
 //! Thin Tauri glue: single instance, tray, window, sidecar launch.
 //!
-//! Everything with real logic lives in the tested modules; this file wires
-//! them to Tauri and is verified by running the app, not by unit tests.
+//! The supervisor owns child-process state. Unit tests cover native lifecycle
+//! decisions here, and installed smoke exercises their Tauri wiring.
 
 use std::ffi::OsString;
 use std::io;
@@ -28,6 +28,9 @@ use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, Sup
 
 pub(crate) const MAIN_WINDOW: &str = "main";
 const CLOUD_WINDOW: &str = "cloud";
+const TRAY_OPEN: &str = "smrt-desktop:show-window";
+const TRAY_RETRY: &str = "smrt-desktop:restart-companion";
+const TRAY_QUIT: &str = "smrt-desktop:quit";
 const LOG_FILE: &str = "supervisor.log";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/32x32.png");
 /// Opt-in debugging switch: log a truncated tail of the child's output when a
@@ -46,6 +49,55 @@ struct Wrapper {
     tray: Mutex<Option<TrayUi>>,
     quitting: AtomicBool,
     shown_once: AtomicBool,
+}
+
+impl Wrapper {
+    fn is_quitting(&self) -> bool {
+        self.quitting.load(Ordering::SeqCst)
+    }
+
+    fn start_quit(&self) -> bool {
+        !self.quitting.swap(true, Ordering::SeqCst)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum TrayAction {
+    ShowWindow,
+    RestartCompanion,
+    Quit,
+}
+
+impl TrayAction {
+    fn from_menu_id(id: &str) -> Option<Self> {
+        match id {
+            TRAY_OPEN => Some(Self::ShowWindow),
+            TRAY_RETRY => Some(Self::RestartCompanion),
+            TRAY_QUIT => Some(Self::Quit),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum CloseAction {
+    Allow,
+    Hide,
+    Quit,
+}
+
+/// Cloud windows stay supervised when closed. Only the legacy local window
+/// honors the native packager's opt-in quit-on-close setting.
+fn close_action(label: &str, quitting: bool, local_quits_on_close: bool) -> CloseAction {
+    if quitting {
+        return CloseAction::Allow;
+    }
+    match label {
+        CLOUD_WINDOW => CloseAction::Hide,
+        MAIN_WINDOW if local_quits_on_close => CloseAction::Quit,
+        MAIN_WINDOW => CloseAction::Hide,
+        _ => CloseAction::Allow,
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -175,6 +227,12 @@ impl ManagedChild for TauriChild {
 }
 
 fn show_product_window(app: &AppHandle) {
+    if app
+        .try_state::<Wrapper>()
+        .is_some_and(|wrapper| wrapper.is_quitting())
+    {
+        return;
+    }
     if let Some(window) = app
         .get_webview_window(MAIN_WINDOW)
         .or_else(|| app.get_webview_window(CLOUD_WINDOW))
@@ -201,6 +259,9 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let wrapper = handle.state::<Wrapper>();
+        if wrapper.is_quitting() {
+            return;
+        }
         if let Some(ui) = locked(&wrapper.tray).as_ref() {
             let _ = ui.status.set_text(&status);
             let _ = ui.retry.set_enabled(retryable);
@@ -264,29 +325,40 @@ fn on_phase(
     publish(app, status_text(&phase.status_line()), retryable, target);
 }
 
-fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
-    let status = MenuItem::with_id(app, "status", "Starting\u{2026}", false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
-    let retry = MenuItem::with_id(app, "retry", "Restart", false, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
+    let status = MenuItem::with_id(
+        app,
+        "smrt-desktop:status",
+        "Starting\u{2026}",
+        false,
+        None::<&str>,
+    )?;
+    let open_label = if cloud_mode { "Show Window" } else { "Open" };
+    let open = MenuItem::with_id(app, TRAY_OPEN, open_label, true, None::<&str>)?;
+    let retry = MenuItem::with_id(app, TRAY_RETRY, "Restart", false, None::<&str>)?;
+    let quit = MenuItem::with_id(app, TRAY_QUIT, "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&status, &open, &retry, &separator, &quit])?;
     let tray = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(TRAY_ICON)?)
         .tooltip("Starting\u{2026}")
         .menu(&menu)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_product_window(app),
-            "retry" => {
-                let wrapper = app.state::<Wrapper>();
-                let supervisor = locked(&wrapper.supervisor);
-                if let Some(supervisor) = supervisor.as_ref() {
-                    supervisor.retry();
+        .on_menu_event(
+            |app, event| match TrayAction::from_menu_id(event.id().as_ref()) {
+                Some(TrayAction::ShowWindow) => show_product_window(app),
+                Some(TrayAction::RestartCompanion) => {
+                    let wrapper = app.state::<Wrapper>();
+                    let supervisor = locked(&wrapper.supervisor);
+                    if !wrapper.is_quitting() {
+                        if let Some(supervisor) = supervisor.as_ref() {
+                            supervisor.retry();
+                        }
+                    }
                 }
-            }
-            "quit" => begin_quit(app),
-            _ => {}
-        })
+                Some(TrayAction::Quit) => begin_quit(app),
+                None => {}
+            },
+        )
         .build(app)?;
     Ok(TrayUi {
         tray,
@@ -298,7 +370,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
 /// Stop the sidecar (blocking) exactly once, then leave the process.
 fn begin_quit(app: &AppHandle) {
     let wrapper = app.state::<Wrapper>();
-    if wrapper.quitting.swap(true, Ordering::SeqCst) {
+    if !wrapper.start_quit() {
         return;
     }
     let handle = app.clone();
@@ -434,8 +506,12 @@ fn setup(
     } else {
         build_local_window(app, &main_config)?;
     }
-    let ui = build_tray(&handle)?;
-    *locked(&handle.state::<Wrapper>().tray) = Some(ui);
+    let ui = build_tray(&handle, cloud_mode)?;
+    let wrapper = handle.state::<Wrapper>();
+    *locked(&wrapper.tray) = Some(ui);
+    // A termination signal during setup must wait until supervisor creation
+    // either installs the handle or returns without a child.
+    let mut supervisor_slot = locked(&wrapper.supervisor);
     spawn_signal_thread(&handle, logger.clone());
 
     let manifest = match read_manifest_file(&resource_dir.join(MANIFEST_FILE_NAME)) {
@@ -495,7 +571,7 @@ fn setup(
             )
         }),
     })?;
-    *locked(&handle.state::<Wrapper>().supervisor) = Some(supervisor);
+    *supervisor_slot = Some(supervisor);
     Ok(())
 }
 
@@ -517,7 +593,7 @@ fn spawn_signal_thread(app: &AppHandle, logger: Arc<Logger>) {
         .name("smrt-signals".into())
         .spawn(move || {
             while let Some(signal) = wait_for_termination_signal() {
-                if app.state::<Wrapper>().quitting.load(Ordering::SeqCst) {
+                if app.state::<Wrapper>().is_quitting() {
                     logger.warn(&format!("signal {signal} during quit; killing the sidecar"));
                     emergency_kill();
                     std::process::exit(1);
@@ -594,20 +670,22 @@ pub fn run() {
         .setup(move |app| setup(app, cloud))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let quitting = window
-                    .app_handle()
+                let handle = window.app_handle();
+                let quitting = handle
                     .try_state::<Wrapper>()
-                    .is_some_and(|wrapper| wrapper.quitting.load(Ordering::SeqCst));
-                if !quitting {
-                    if !matches!(window.label(), MAIN_WINDOW | CLOUD_WINDOW) {
-                        return;
-                    }
-                    api.prevent_close();
-                    if quits_on_close(window.app_handle().config().plugins.0.get("smrt-desktop")) {
-                        begin_quit(window.app_handle());
-                    } else {
+                    .is_some_and(|wrapper| wrapper.is_quitting());
+                let local_quits_on_close =
+                    quits_on_close(handle.config().plugins.0.get("smrt-desktop"));
+                match close_action(window.label(), quitting, local_quits_on_close) {
+                    CloseAction::Hide => {
+                        api.prevent_close();
                         let _ = window.hide();
                     }
+                    CloseAction::Quit => {
+                        api.prevent_close();
+                        begin_quit(handle);
+                    }
+                    CloseAction::Allow => {}
                 }
             }
         })
@@ -625,6 +703,13 @@ pub fn run() {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => {
             api.prevent_exit();
             begin_quit(handle);
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } if handle.get_webview_window(CLOUD_WINDOW).is_some() => {
+            show_product_window(handle);
         }
         RunEvent::Exit => stop_supervisor(handle),
         _ => {}
@@ -663,6 +748,57 @@ mod tests {
         assert!(quits_on_close(Some(
             &serde_json::json!({"closeBehavior":"quit"})
         )));
+    }
+
+    #[test]
+    fn cloud_close_hides_even_with_legacy_quit_configuration() {
+        for local_quits in [false, true] {
+            assert_eq!(
+                close_action(CLOUD_WINDOW, false, local_quits),
+                CloseAction::Hide
+            );
+            assert_eq!(
+                close_action(CLOUD_WINDOW, true, local_quits),
+                CloseAction::Allow
+            );
+        }
+        assert_eq!(close_action(MAIN_WINDOW, false, false), CloseAction::Hide);
+        assert_eq!(close_action(MAIN_WINDOW, false, true), CloseAction::Quit);
+        assert_eq!(close_action(MAIN_WINDOW, true, true), CloseAction::Allow);
+        assert_eq!(
+            close_action("private-pdf-7", false, true),
+            CloseAction::Allow
+        );
+    }
+
+    #[test]
+    fn tray_accepts_only_the_wrappers_namespaced_actions() {
+        assert_eq!(
+            TrayAction::from_menu_id(TRAY_OPEN),
+            Some(TrayAction::ShowWindow)
+        );
+        assert_eq!(
+            TrayAction::from_menu_id(TRAY_RETRY),
+            Some(TrayAction::RestartCompanion)
+        );
+        assert_eq!(TrayAction::from_menu_id(TRAY_QUIT), Some(TrayAction::Quit));
+        for unknown in ["", "quit", "open", "retry", "smrt-desktop:status"] {
+            assert_eq!(TrayAction::from_menu_id(unknown), None);
+        }
+    }
+
+    #[test]
+    fn duplicate_quit_requests_admit_one_shutdown() {
+        let wrapper = Wrapper::default();
+        assert!(!wrapper.is_quitting());
+        let admitted = thread::scope(|scope| {
+            let first = scope.spawn(|| wrapper.start_quit());
+            let second = scope.spawn(|| wrapper.start_quit());
+            usize::from(first.join().unwrap()) + usize::from(second.join().unwrap())
+        });
+        assert_eq!(admitted, 1);
+        assert!(wrapper.is_quitting());
+        assert!(!wrapper.start_quit());
     }
 
     #[test]
