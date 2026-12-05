@@ -33,6 +33,8 @@ import type {
 } from '@happyvertical/email';
 import {
   assertMailAccess,
+  getEffectiveMailAccessConfig,
+  getScopedMailAccessConfig,
   inMailSystemAccess,
   MailAccessError,
   resolveMailPrincipal,
@@ -147,6 +149,58 @@ export interface MailTriageDeps {
   createClient: (account: EmailAccount) => Promise<EmailClient>;
   childOptions: Record<string, unknown>;
   isAuthFailure: (error: unknown) => boolean;
+}
+
+/** The native lane stays held through the host hook and its one-shot body. */
+async function inHostTriageScope(
+  accountId: string,
+  operation: () => Promise<MailTriageResult>,
+): Promise<MailTriageResult> {
+  const around = getEffectiveMailAccessConfig()?.aroundTriage;
+  if (!around) return operation();
+  let active = true;
+  let invalid = false;
+  let settled = false;
+  let pending: Promise<MailTriageResult> | undefined;
+  let failed: { error: unknown } | undefined;
+  try {
+    await around(Object.freeze({ accountId }), () => {
+      if (!active || pending) {
+        invalid = true;
+        return Promise.reject(
+          new Error('Triage continuation is no longer available.'),
+        );
+      }
+      pending = operation();
+      // Observe rejection too: an invalid host must not leave an unhandled
+      // promise or free the account lane while its body is still running.
+      void pending.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+      return pending;
+    });
+  } catch (error) {
+    failed = { error };
+  } finally {
+    active = false;
+  }
+  if (!pending) {
+    if (failed) throw failed.error;
+    throw new Error('Triage host hook did not invoke its continuation.');
+  }
+  const unawaited = !settled;
+  const result = await pending;
+  if (failed) throw failed.error;
+  if (invalid || unawaited)
+    throw new Error(
+      'Triage host hook must await its continuation exactly once.',
+    );
+  return result;
 }
 
 function parseLabels(email: Email): string[] {
@@ -325,8 +379,6 @@ export async function triageMailMessages(
   // can see, so it takes the read scope as well as the triage scope.
   await assertMailAccess(account, 'read');
   await assertMailAccess(account, 'triage');
-  // Recorded as "handled by" on each row the server accepted.
-  const actor = inMailSystemAccess() ? null : await resolveMailPrincipal();
 
   const result: MailTriageResult = {
     action: action.kind,
@@ -338,7 +390,13 @@ export async function triageMailMessages(
   const requested = [...new Set(emailIds)];
   if (requested.length === 0) return result;
 
-  return inLane(accountId, async () => {
+  const execute = async () => {
+    // The host may have replaced its executor/principal only after taking the
+    // lane. Never reuse the options captured on the prequeue account instance.
+    const scoped = getScopedMailAccessConfig();
+    const childOptions = scoped
+      ? { ...deps.childOptions, ...scoped.options }
+      : deps.childOptions;
     // The caller's instance may be stale: the account can have been claimed,
     // transferred or had a grant revoked while this call waited for the lane.
     // Re-authorize against the stored row before any server call or write.
@@ -347,7 +405,7 @@ export async function triageMailMessages(
     );
     const stored = (await runWithMailSystemAccess(async () =>
       (
-        await AccountCollectionClass.create(deps.childOptions)
+        await AccountCollectionClass.create(childOptions)
       ).get({
         id: accountId,
       }),
@@ -355,6 +413,7 @@ export async function triageMailMessages(
     if (!stored?.id) throw new MailAccessError('read', 'denied');
     await assertMailAccess(stored, 'read');
     await assertMailAccess(stored, 'triage');
+    const actor = inMailSystemAccess() ? null : await resolveMailPrincipal();
     account = stored;
     if (!account.isActive || !suppliedAccount.isActive) {
       throw new Error('Mail account is inactive');
@@ -369,12 +428,10 @@ export async function triageMailMessages(
       const { EmailFolderCollection: FolderCollectionClass } = await import(
         './collections/EmailFolderCollection.js'
       );
-      const emails: EmailCollection = await EmailCollectionClass.create(
-        deps.childOptions,
-      );
-      const folders: EmailFolderCollection = await FolderCollectionClass.create(
-        deps.childOptions,
-      );
+      const emails: EmailCollection =
+        await EmailCollectionClass.create(childOptions);
+      const folders: EmailFolderCollection =
+        await FolderCollectionClass.create(childOptions);
 
       // Which rows can go to the server at all.
       const rows = new Map<string, Email>(); // provider id -> row
@@ -422,7 +479,7 @@ export async function triageMailMessages(
           accountId,
           emails,
           folders,
-          childOptions: deps.childOptions,
+          childOptions,
           folderIds: new Map(),
         };
         const touched = new Set<string>();
@@ -549,5 +606,6 @@ export async function triageMailMessages(
         await client.disconnect().catch(() => undefined);
       }
     });
-  });
+  };
+  return inLane(accountId, () => inHostTriageScope(accountId, execute));
 }
