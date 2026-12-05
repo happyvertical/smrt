@@ -50,9 +50,11 @@ const manifest = {
 
 /** Generate the route into a scratch project and load its `GET` handler. */
 function loadGeneratedGet(
-  db: DatabaseInterface,
+  anchor: DatabaseInterface | (() => { readonly db: DatabaseInterface }),
   options: Partial<SvelteKitOptions> = {},
 ): GetHandler {
+  const collection =
+    typeof anchor === 'function' ? anchor : () => ({ db: anchor });
   const plan = new RouteFilePlan();
   generateEventsRoute(
     '/generated-start-project',
@@ -81,7 +83,7 @@ function loadGeneratedGet(
     '@happyvertical/smrt-core': {
       ...core,
       createGeneratedCollectionAccess: () => ({
-        getCollection: async () => ({ db }),
+        getCollection: async () => collection(),
       }),
     },
   };
@@ -200,5 +202,39 @@ describe('generated SvelteKit _events route: start resolution (#5291)', () => {
     expect(changeSignalSubscriberCount(db)).toBe(0);
     releaseTransaction();
     await transaction;
+  });
+
+  it('answers an anchor bound to a transaction with the retryable stream and releases the slot once', async () => {
+    await db.transaction?.(async (tx) => {
+      const response = await open(loadGeneratedGet(tx));
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('retry: 3000\n\n');
+      expect(changeSignalSubscriberCount(tx)).toBe(0);
+    });
+    expect(changeSignalSubscriberCount(db)).toBe(0);
+  });
+
+  it('reads the anchor collection database once for the slot, the start and the stream', async () => {
+    let reads = 0;
+    let rebound: DatabaseInterface | undefined;
+    await db.transaction?.(async (tx) => {
+      rebound = tx;
+    });
+    // The shared collection is rebound to a transaction handle after the
+    // first read, as `withDatabase` does while another request runs.
+    const anchor = {
+      get db(): DatabaseInterface {
+        reads++;
+        return reads === 1 ? db : (rebound as DatabaseInterface);
+      },
+    };
+    const response = await open(loadGeneratedGet(() => anchor));
+    expect(response.status).toBe(200);
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    const { value } = await reader.read();
+    await reader.cancel();
+    expect(new TextDecoder().decode(value)).toBe('retry: 3000\nid: 1\n\n');
+    expect(reads).toBe(1);
+    await waitUntil(() => changeSignalSubscriberCount(db) === 0);
   });
 });

@@ -141,14 +141,18 @@ describe('generateEventsRoute (#1763)', () => {
       "import {\n  apiPrincipalFromLocals,\n  authorize,\n  buildChangeEventStream,\n  enforceRouteLimits,\n  eventStreamCapacityExceededResponse,\n  eventStreamStartFailedResponse,\n  getRequestTenantContext,\n  resolveChangeEventStartCursor,\n  resolveDispatchTenantScope,\n  tryReserveChangeEventSubscriberSlot,\n} from '@happyvertical/smrt-core'",
     );
     expect(content).toContain('const MANIFEST_HASH = undefined;');
+    // The handle is read once (#5291): the shared collection can be bound to
+    // a transaction meanwhile, so the slot, start and build use one handle.
+    expect(content).toContain('const db = collection.db;');
+    expect(content.match(/collection\.db/g)).toHaveLength(1);
     expect(content).toContain(
-      'const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(collection.db)',
+      'const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(db)',
     );
     expect(content).toContain(
-      'startCursor = await resolveChangeEventStartCursor(collection.db, cursor, request.signal);',
+      'startCursor = await resolveChangeEventStartCursor(db, cursor, request.signal);',
     );
     expect(content).toContain(
-      'buildChangeEventStream(collection.db, {\n      cursor: startCursor,\n      tenantScope,\n      manifestHash: MANIFEST_HASH,\n      releaseSubscriberSlot,\n      locals,\n      request,\n    })',
+      'buildChangeEventStream(db, {\n      cursor: startCursor,\n      tenantScope,\n      manifestHash: MANIFEST_HASH,\n      releaseSubscriberSlot,\n      locals,\n      request,\n    })',
     );
     // It streams over an event-stream response.
     expect(content).toContain("'Content-Type': 'text/event-stream'");
@@ -179,9 +183,7 @@ describe('generateEventsRoute (#1763)', () => {
     );
 
     const content = writtenRouteContent();
-    expect(content).toContain(
-      'tryReserveChangeEventSubscriberSlot(collection.db, 42)',
-    );
+    expect(content).toContain('tryReserveChangeEventSubscriberSlot(db, 42)');
     expect(content).toContain('eventStreamCapacityExceededResponse()');
   });
 

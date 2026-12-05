@@ -39,6 +39,7 @@
 
 import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { isTransactionHandle } from '@happyvertical/sql/query';
 import {
   type ChangeFeedPage,
   ensureChangeFeedTable,
@@ -59,6 +60,7 @@ import {
   subscribeToChangeSignals,
   tryReserveChangeSignalSubscriberSlot,
 } from '../change-signals.js';
+import { changeStreamContextRefusal } from '../change-stream-context-guards.js';
 import {
   type DispatchTenantScope,
   resolveDispatchTenantScope,
@@ -67,7 +69,9 @@ import {
   databaseReadScope,
   holdsWriteQueue,
   runOutsideWriteContext,
+  usesPostgresDialect,
 } from '../embedded-write-queue.js';
+import { snapshotAsyncContext } from '../utils/async-context.js';
 import {
   authenticateFeedRequest,
   type FeedAuthenticationOptions,
@@ -342,7 +346,8 @@ const MAX_PENDING_UNSEQUENCED_CHECKS = 16;
  * shared database, but the handle itself for a per-connection in-memory
  * database (`:memory:`, `file::memory:`, `memory://…`) — two such handles are
  * different databases even when their URLs are equal, and must never share
- * a page.
+ * a page. Within a scope, the key also carries the reader's own scope (see
+ * `readFeedPage`), so streams that may see different rows never share a read.
  */
 const inflightFeedReads = new Map<
   string | object,
@@ -367,12 +372,18 @@ const inflightFeedReads = new Map<
  * front if every connection that asked for it has closed meanwhile, and
  * resolves to `null`: a client that disconnects while its read is queued
  * leaves no database work behind it.
+ *
+ * A shared read runs in the async context of the connection that started it.
+ * `readerScope` is part of the sharing key: on PostgreSQL it names the tenant
+ * scope the connection was opened under, so connections whose reads may run
+ * under different session settings (row-level security) never share one.
  */
 function readFeedPage(
   db: DatabaseInterface,
   since: number,
   drain: boolean,
   stillOpen: () => boolean,
+  readerScope: string,
 ): Promise<ChangeFeedPage | null> {
   let scope: string | object;
   try {
@@ -384,7 +395,7 @@ function readFeedPage(
       () => !stillOpen(),
     );
   }
-  const key = `${since}\u0000${drain ? 1 : 0}`;
+  const key = `${since}\u0000${drain ? 1 : 0}\u0000${readerScope}`;
   let reads = inflightFeedReads.get(scope);
   const pending = reads?.get(key);
   if (pending) {
@@ -435,6 +446,33 @@ async function sampleChangeFeedHead(
 }
 
 /**
+ * Refuse a stream source that reads inside a transaction (#5291). A stream
+ * outlives the call that builds it, so no transaction is a valid source:
+ * before commit its reads see rows that may roll back, and after commit its
+ * session settings are gone. A transaction handle is recognised by the SDK's
+ * transaction marker (`isTransactionHandle`, which spread copies, prototypes
+ * and Proxies keep); a transaction held in another package's async context is
+ * named by a registered context guard (`registerChangeStreamContextGuard`).
+ */
+function refuseTransactionStreamSource(db: DatabaseInterface): void {
+  if (isTransactionHandle(db)) {
+    throw new Error(
+      'An _events stream cannot be built from a transaction handle: the ' +
+        'stream outlives the transaction, and its reads would see rows that ' +
+        'may roll back. Build the stream from the root database, outside ' +
+        'the transaction.',
+    );
+  }
+  const reason = changeStreamContextRefusal();
+  if (reason !== undefined) {
+    throw new Error(
+      `An _events stream cannot be built inside a transaction (${reason}). ` +
+        'Build the stream from the root database, outside the transaction.',
+    );
+  }
+}
+
+/**
  * The cursor a new `_events` connection starts from: the client's `cursor`
  * when it sent one, else the feed's current head. The generated routes
  * resolve it BEFORE they build the response and pass it to
@@ -446,6 +484,11 @@ async function sampleChangeFeedHead(
  * follows its commit. Refused inside such a transaction on the same
  * database, where the head would wait for the caller itself.
  *
+ * Refused (rejects, with or without a `cursor`) for a transaction handle or
+ * inside a transaction a registered context guard names, exactly like
+ * {@link buildChangeEventStream}; the generated routes answer that with
+ * `eventStreamStartFailedResponse`.
+ *
  * Pass the request's `signal`: when the client goes away the promise rejects
  * at once, so the route gives back its subscriber slot without waiting for
  * the transaction or a slow database, and a head read still queued is skipped.
@@ -455,6 +498,7 @@ export async function resolveChangeEventStartCursor(
   cursor: number | null,
   signal?: AbortSignal,
 ): Promise<number> {
+  refuseTransactionStreamSource(db);
   if (cursor != null) return cursor;
   if (signal?.aborted) throw clientGone();
   if (holdsWriteQueue(db)) {
@@ -516,6 +560,16 @@ function clientGone(): Error {
  * helpers and head lock. Hosted v1 runs one app per core instance, so the
  * process-global authorization hooks and sensitive-table set are that app's.
  *
+ * **Transactions are refused (#5291).** A transaction handle (the SDK's
+ * transaction marker, kept by copies and Proxies) throws synchronously,
+ * before any subscription, timer or read, as does a build inside a
+ * transaction a registered context guard names; a supplied
+ * `releaseSubscriberSlot` is released first. Every callback the stream runs
+ * later (feed reads, the head sample, heartbeats, retries, and the table and
+ * row authorization hooks) runs in the async context captured at build time,
+ * outside any framework write context, never in the context of the writer
+ * whose signal woke it.
+ *
  * A stream built without a `cursor` is live from its first frame, not from
  * its construction: it samples the head in `start()`. A caller that hands
  * out a response before that (as the generated routes do) resolves the start
@@ -561,8 +615,22 @@ export function buildChangeEventStream(
   db: DatabaseInterface,
   options: ChangeEventStreamOptions,
 ): ReadableStream<Uint8Array> {
+  try {
+    refuseTransactionStreamSource(db);
+  } catch (error) {
+    options.releaseSubscriberSlot?.();
+    throw error;
+  }
+  // Captured after the refusal, so it is outside any transaction core or a
+  // registered guard knows about.
+  const inBuildContext = snapshotAsyncContext();
+  const inStreamContext = <T>(operation: () => T): T =>
+    inBuildContext(() => runOutsideWriteContext(operation));
   const { cursor, tenantScope, manifestHash, locals, request } = options;
   const requestContext: ChangeFeedRequestContext = { locals, request };
+  const readerScope = usesPostgresDialect(db)
+    ? JSON.stringify([tenantScope.enforced, tenantScope.tenantId])
+    : '';
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_EVENTS_HEARTBEAT_MS;
 
   let unsubscribe: (() => void) | null = null;
@@ -684,7 +752,13 @@ export function buildChangeEventStream(
       const since = sentCursor;
       // Catch-up reads sequence staged entries first (#2649); wake-up reads
       // were triggered by an already-sequenced entry and stay SELECT-only.
-      const page = await readFeedPage(db, since, exhaustive, () => !closed);
+      const page = await readFeedPage(
+        db,
+        since,
+        exhaustive,
+        () => !closed,
+        readerScope,
+      );
       if (closed || page === null) return;
       if (page.resyncRequired) {
         const resyncCursor =
@@ -746,8 +820,10 @@ export function buildChangeEventStream(
     // Detached from the caller's write context: a wake-up can arrive from a
     // commit callback that still holds the database's write queue, and reads
     // that inherited that hold would stop waiting for later transactions —
-    // and could then see their uncommitted feed rows.
-    void runOutsideWriteContext(async () => {
+    // and could then see their uncommitted feed rows. Run in the build
+    // context, too: the waking writer's own async state (another package's
+    // transaction store) must not reach these reads or their hooks.
+    void inStreamContext(async () => {
       try {
         while (pumpRequested && !closed) {
           pumpRequested = false;
@@ -805,7 +881,10 @@ export function buildChangeEventStream(
     // make one connection hold an unbounded number of signals.
     if (pendingUnsequencedChecks >= MAX_PENDING_UNSEQUENCED_CHECKS) return;
     pendingUnsequencedChecks++;
-    void isChangeFeedEntryVisible(requestContext, sig)
+    // The publisher's context is the writer's: check visibility in the
+    // stream's own context, so the hook cannot read the writer's
+    // uncommitted rows.
+    void inStreamContext(() => isChangeFeedEntryVisible(requestContext, sig))
       .then((visible) => {
         if (visible) enqueue();
       })
@@ -857,9 +936,8 @@ export function buildChangeEventStream(
           }
           // (c) Table authorization, captured once for the connection.
           if (hasChangeFeedTableAuthorizerHook()) {
-            const allowedTables = await resolveAuthorizedChangeFeedTables(
-              requestContext,
-              undefined,
+            const allowedTables = await inStreamContext(() =>
+              resolveAuthorizedChangeFeedTables(requestContext, undefined),
             );
             // The client may have disconnected while that awaited (#3020 P2);
             // teardown already unsubscribed and released the slot.
@@ -1011,6 +1089,13 @@ export async function handleEventsRoute(
   }
 
   const db = await resolveChangesDb(options.db);
+  // Refuse a transaction before any statement runs on it (#5291): the feed
+  // table check below would otherwise run inside the caller's transaction.
+  try {
+    refuseTransactionStreamSource(db);
+  } catch (error) {
+    return eventStreamStartFailedResponse(error);
+  }
   // A raw handle passed straight to the generator may not have gone through
   // framework init; the feed table backs cursor catch-up.
   await ensureChangeFeedTable(db);

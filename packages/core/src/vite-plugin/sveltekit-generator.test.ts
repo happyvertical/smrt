@@ -4817,7 +4817,7 @@ describe('SvelteKit Route Generator', () => {
         .mocked(writeFileSync)
         .mock.calls.find((call) => call[0].toString() === eventsServerPath);
       expect(String(eventsWrite?.[1])).toContain(
-        'tryReserveChangeEventSubscriberSlot(collection.db, 12)',
+        'tryReserveChangeEventSubscriberSlot(db, 12)',
       );
     });
   });
