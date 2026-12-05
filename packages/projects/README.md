@@ -204,7 +204,10 @@ its history when the occurrence is verifiable. If an existing identical split
 has an opaque historical identity, or a sparse occurrence falls outside the
 verifiable range, an unverified insertion raises
 `ParticipantDevelopmentRequestStateError` and retains the original child and
-history. Use the existing child to continue the work. If the intended split
+history. For PostgreSQL and PGlite, an authorized caller supplying the
+original spelling of the same tenant UUID can replay an exact historical
+identity. New writes use the persisted tenant scope.
+Use the existing child to continue the work. If the intended split
 requires another identical occurrence, have a project operator reconcile the
 existing child's lineage and history before retrying.
 Run the normal manifest-based `db:migrate`

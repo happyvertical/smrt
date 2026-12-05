@@ -3,6 +3,7 @@ import { getTestDatabase } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
+  TenantIsolationError,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -819,7 +820,9 @@ describe('participant development request intake', () => {
       parent.id = parentId.toUpperCase();
       parent.tenantId = tenantA.toUpperCase();
     }
-    const first = await service.splitFrom(parent, split);
+    const first = await withTenant({ tenantId: parent.tenantId }, () =>
+      service.splitFrom(parent, split),
+    );
     parent.id = parentId;
     parent.tenantId = tenantA;
     expect(first.origin).toBe(`split:${parentId}`);
@@ -963,7 +966,7 @@ describe('participant development request intake', () => {
       description: 'Historical work needing review',
       reason: 'Separate scope',
       actorRef: 'historic-triager',
-      occurrence: 0,
+      occurrence: Number.MAX_SAFE_INTEGER - 1,
     };
     const { id, historyId } = participantRequestIds({
       ...input,
@@ -1016,6 +1019,23 @@ describe('participant development request intake', () => {
         split: [{ type: split.type, description: split.description }],
       }),
     ).rejects.toBeInstanceOf(ParticipantDevelopmentRequestStateError);
+    if (db.engine === 'postgres') {
+      parent.tenantId = historicalTenantId;
+      await expect(
+        withTenant({ tenantId: tenantB }, () =>
+          service.splitFrom(parent, split),
+        ),
+      ).rejects.toBeInstanceOf(TenantIsolationError);
+      await expect(
+        withTenant({ tenantId }, () => service.splitFrom(parent, split)),
+      ).resolves.toMatchObject({ id, origin, tenantId });
+      await expect(
+        withTenant({ tenantId: historicalTenantId }, () =>
+          service.splitFrom(parent, split),
+        ),
+      ).resolves.toMatchObject({ id, origin, tenantId });
+      parent.tenantId = tenantId;
+    }
     const children = await db.query(
       `SELECT id, tenant_id FROM development_requests WHERE tenant_id = ? AND origin = ?`,
       tenantId,

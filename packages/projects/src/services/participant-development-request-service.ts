@@ -2,7 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import {
   assertTenantReadAllowed,
+  getCurrentTenant,
   TenantIsolationError,
+  withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
@@ -251,11 +253,14 @@ export class ParticipantDevelopmentRequestService {
     const id = parent.id;
     const { db } = this.requests;
     const { projectId } = parent;
-    const tenantId =
-      db.engine === 'postgres' || db.engine === 'pglite'
-        ? parent.tenantId.toLowerCase()
-        : parent.tenantId;
-    return withDevelopmentRequestTransaction(db, tenantId, async (tx) => {
+    const suppliedTenantId = parent.tenantId;
+    const nativeUuidTenant =
+      (db.engine === 'postgres' || db.engine === 'pglite') &&
+      isDevelopmentRequestId(suppliedTenantId);
+    const tenantId = nativeUuidTenant
+      ? suppliedTenantId.toLowerCase()
+      : suppliedTenantId;
+    const split = async (tx: DatabaseInterface) => {
       await lockDevelopmentRequests(tx, tenantId, [id]);
       const requests = await DevelopmentRequestCollection.create({
         ...this.requests.options,
@@ -288,10 +293,29 @@ export class ParticipantDevelopmentRequestService {
           input.occurrence,
         ),
       );
-      const existingOrigin =
+      const canonicalMatch =
         matchingOrigins.find(
           (candidate) => candidate.origin === canonicalOrigin,
-        )?.origin ?? matchingOrigins[0]?.origin;
+        ) ?? matchingOrigins[0];
+      // The caller can prove an exact legacy replay by supplying the original
+      // spelling of the same native tenant UUID. It is never used for creation.
+      const historicalMatch =
+        !canonicalMatch && suppliedTenantId !== tenantId
+          ? identicalChildren.find((candidate) =>
+              isParticipantSplitOccurrence(
+                {
+                  tenantId: suppliedTenantId,
+                  projectId: current.projectId,
+                  requesterId: current.requesterId,
+                },
+                candidate,
+                input.type,
+                description,
+                input.occurrence,
+              ),
+            )
+          : undefined;
+      const existingOrigin = canonicalMatch?.origin ?? historicalMatch?.origin;
       if (
         !existingOrigin &&
         hasUnverifiedParticipantSplitOccurrences(current, identicalChildren, {
@@ -329,8 +353,27 @@ export class ParticipantDevelopmentRequestService {
           actorType: 'system',
         },
         tx,
+        historicalMatch ? suppliedTenantId : undefined,
       );
-    });
+    };
+    const runSplit = () =>
+      withDevelopmentRequestTransaction(db, tenantId, split);
+    const activeTenant = getCurrentTenant();
+    if (
+      nativeUuidTenant &&
+      activeTenant &&
+      activeTenant.tenantId !== tenantId &&
+      isDevelopmentRequestId(activeTenant.tenantId) &&
+      activeTenant.tenantId.toLowerCase() === tenantId
+    ) {
+      // Preserve the authorized scope while using PostgreSQL's UUID spelling.
+      assertTenantReadAllowed(
+        activeTenant.tenantId,
+        'ParticipantDevelopmentRequestService.splitFrom',
+      );
+      return withTenant({ ...activeTenant, tenantId }, runSplit);
+    }
+    return runSplit();
   }
 
   private async persist(
@@ -344,6 +387,7 @@ export class ParticipantDevelopmentRequestService {
       actorType: 'participant' | 'system';
     },
     db: DatabaseInterface = this.requests.db,
+    replayTenantSpelling?: string,
   ): Promise<DevelopmentRequest> {
     for (const value of [
       input.tenantId,
@@ -373,6 +417,7 @@ export class ParticipantDevelopmentRequestService {
     const evidence = JSON.stringify(provenance.evidence);
     const { id, historyId } = participantRequestIds({
       ...input,
+      tenantId: replayTenantSpelling ?? input.tenantId,
       origin: provenance.origin,
     });
     const intakeFingerprint = fingerprint({
@@ -383,31 +428,32 @@ export class ParticipantDevelopmentRequestService {
       discussion: provenance.discussion,
     });
     return withDevelopmentRequestTransaction(db, input.tenantId, async (tx) => {
-      // Primary-key conflict serialization protects concurrent retries across runtimes.
-      // Never UPSERT mutable payload: a reused key cannot replace accepted work.
-      await tx.query(
-        `INSERT INTO development_requests
+      // A proven historical ID is read only. New writes always use the
+      // canonical scope and never replace mutable payload on conflict.
+      if (!replayTenantSpelling)
+        await tx.query(
+          `INSERT INTO development_requests
           (id, slug, context, tenant_id, project_id, integration_id, requester_id,
            participant_id, type, title, description, evidence, visibility, origin, discussion, status,
            intake_fingerprint)
          VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?)
          ON CONFLICT (id) DO NOTHING`,
-        id,
-        `participant-${id}`,
-        '',
-        input.tenantId,
-        input.projectId,
-        input.requesterId,
-        provenance.participantId,
-        details.type,
-        details.title,
-        details.description,
-        evidence,
-        visibility,
-        provenance.origin,
-        provenance.discussion,
-        intakeFingerprint,
-      );
+          id,
+          `participant-${id}`,
+          '',
+          input.tenantId,
+          input.projectId,
+          input.requesterId,
+          provenance.participantId,
+          details.type,
+          details.title,
+          details.description,
+          evidence,
+          visibility,
+          provenance.origin,
+          provenance.discussion,
+          intakeFingerprint,
+        );
       const requests = await DevelopmentRequestCollection.create({
         ...this.requests.options,
         db: tx,
@@ -426,6 +472,7 @@ export class ParticipantDevelopmentRequestService {
       ) {
         throw new ParticipantDevelopmentRequestConflictError();
       }
+      if (replayTenantSpelling) return request;
       await tx.query(
         `INSERT INTO development_request_histories
           (id, slug, context, tenant_id, request_id, from_status, to_status, actor_type, actor_id, note)
