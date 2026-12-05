@@ -18,6 +18,15 @@ export type PromptSettingsPanelProps = ComponentProps<
   typeof PromptSettingsPanel
 >;
 
+export type {
+  PromptArenaJsonInput,
+  PromptArenaRunnerView,
+  PromptArenaRunRequest,
+  PromptArenaScoreView,
+  PromptArenaView,
+} from './arena-types.js';
+
+export { default as PromptArenaPanel } from './components/PromptArenaPanel.svelte';
 export {
   appRevertPreview,
   isTemplateEditable,

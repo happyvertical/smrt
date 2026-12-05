@@ -1,4 +1,5 @@
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { isTransactionHandle } from '@happyvertical/sql/query';
 import { NestedTransactionError } from './host.js';
 import { noteNativeDuckDbHandle } from './native-duckdb.js';
 import { inheritDatabaseSyncDeviceId } from './sync-device.js';
@@ -233,6 +234,27 @@ export async function withCallerOwnedDatabaseTransaction<T>(
 
 export function isKnownDatabaseTransaction(db: DatabaseInterface): boolean {
   return isFrameworkTransactionHandle(db) || callerTransactions.has(db);
+}
+
+/**
+ * Whether this is an SDK transaction handle, a registered caller-owned or
+ * framework transaction, or the root connection inside an embedded transaction.
+ * Hosts using wrappers without the SDK marker must register the bound handle
+ * through `withCallerOwnedDatabaseTransaction` for this check to see it.
+ */
+export function isDatabaseTransactionActive(db: DatabaseInterface): boolean {
+  return (
+    isTransactionHandle(db) ||
+    isKnownDatabaseTransaction(db) ||
+    commitFrames
+      .getStore()
+      ?.some(
+        (frame) =>
+          frame.active &&
+          (frame.handle === db ||
+            (frame.rootSharesTransaction && frame.root === db)),
+      ) === true
+  );
 }
 
 interface QueueableDatabase {
