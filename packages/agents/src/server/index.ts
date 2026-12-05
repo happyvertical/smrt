@@ -67,6 +67,21 @@ export {
   type ResolvedDataSurfaceSelection,
   visibleDataSurfaceDescriptor,
 } from './data-surface-actions.js';
+export {
+  type AnswerExternalCodingAgentRequest,
+  EXTERNAL_CODING_AGENT_RUN_TYPE,
+  type ExternalCodingAgentAnswer,
+  type ExternalCodingAgentAttemptTarget,
+  type ExternalCodingAgentAuthorization,
+  type ExternalCodingAgentOutcome,
+  type ExternalCodingAgentOutcomeKind,
+  ExternalCodingAgentRunError,
+  ExternalCodingAgentRuns,
+  type ExternalCodingAgentRunsOptions,
+  type OpenExternalCodingAgentSession,
+  type ReportExternalCodingAgentOutcome,
+  type StartExternalCodingAgentAttempt,
+} from './external-coding-agent-runs.js';
 export type {
   DataSurfaceActionJobArgs,
   JobsDataSurfaceBackgroundQueueOptions,
