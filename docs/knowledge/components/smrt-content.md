@@ -5,10 +5,10 @@ description: "Content processing module for SMRT framework - handles documents, 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T18:51:08Z"
+  at: "2026-12-02T12:19:57Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:7461555e22eb922236291de5e4a1da83b9c62a24699d09182dd602b06482626f"
+source_revision: "sha256:df8634533b18d9ca4ad47073f2e1373433a4a6cd3b1eb71dc2d4c10109820144"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/content/package.json"

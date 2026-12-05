@@ -5,10 +5,10 @@ description: "Inference alias chains with classified failures, recorded fallback
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-26T19:55:18Z"
+  at: "2026-12-03T06:34:14Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:04e82fc83baec4d9abe1d6732cbb0db0793fb59f8024a91002561291276afd9a"
+source_revision: "sha256:987dba31a53900d7734c7cc70517055e32c15f69c0d706f41677e63a029de884"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inference/package.json"
@@ -58,6 +58,7 @@ sources:
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-secrets](/components/smrt-secrets.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-users](/components/smrt-users.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 
@@ -70,6 +71,7 @@ sources:
 
 - `.`
 - `./gate`
+- `./i18n/catalog`
 - `./manifest`
 - `./manifest.json`
 - `./models`

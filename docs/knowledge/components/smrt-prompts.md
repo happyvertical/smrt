@@ -5,10 +5,10 @@ description: "Typed prompt registry, override resolution, and tenant-aware promp
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-16T03:44:31Z"
+  at: "2026-12-05T14:44:26Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:b86d86ee21ac5296e4da4d516e34ea04d53f1440e4008837b7491003b1870dc7"
+source_revision: "sha256:46ff5f9f5fd4e578d86f099b23bc92dd628e6eaeb976950ed90d5a570304430e"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/prompts/package.json"
@@ -16,6 +16,9 @@ sources:
   - id: "agents"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/prompts/AGENTS.md"
     title: "@happyvertical/smrt-prompts packages/prompts/AGENTS.md"
+  - id: "agents-2"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/prompts/README.md"
+    title: "@happyvertical/smrt-prompts packages/prompts/README.md"
 ---
 
 # @happyvertical/smrt-prompts
@@ -30,6 +33,7 @@ sources:
 ## Documentation
 
 - `packages/prompts/AGENTS.md`
+- `packages/prompts/README.md`
 
 ## Framework dependencies
 
@@ -46,6 +50,7 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

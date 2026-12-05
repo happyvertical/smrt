@@ -5,10 +5,10 @@ description: "A smrt app that builds and runs a person's own smrt app from defin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-29T11:50:19Z"
+  at: "2026-12-05T06:24:07Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:db8b9fb4334b0207d512adae4d2d3d1b81ad1b07d48a339965b170370b821b9d"
+source_revision: "sha256:e48c0f30d06330396dbb628b3d9d0494f9e374afec2b8d99988c230ee5c80c49"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/package.json"
@@ -38,9 +38,12 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/method-code.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/agents/method-code.md"
   - id: "agents-9"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/method-runner.md"
+    title: "@happyvertical/smrt-app-shell packages/app-shell/agents/method-runner.md"
+  - id: "agents-10"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/shared-pieces.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/agents/shared-pieces.md"
-  - id: "agents-10"
+  - id: "agents-11"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/agents/storage-metering.md"
     title: "@happyvertical/smrt-app-shell packages/app-shell/agents/storage-metering.md"
 ---
@@ -64,6 +67,7 @@ sources:
 - `packages/app-shell/agents/hosted-inference.md`
 - `packages/app-shell/agents/imports.md`
 - `packages/app-shell/agents/method-code.md`
+- `packages/app-shell/agents/method-runner.md`
 - `packages/app-shell/agents/shared-pieces.md`
 - `packages/app-shell/agents/storage-metering.md`
 
@@ -78,6 +82,7 @@ sources:
 - [smrt-inference](/components/smrt-inference.md)
 - [smrt-jobs](/components/smrt-jobs.md)
 - [smrt-preferences](/components/smrt-preferences.md)
+- [smrt-product-kit](/components/smrt-product-kit.md)
 - [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-reports](/components/smrt-reports.md)
@@ -104,6 +109,7 @@ sources:
 - `./engine`
 - `./engine/worker`
 - `./manifest`
+- `./runner`
 - `./shutdown`
 - `./start`
 
@@ -129,10 +135,14 @@ sources:
 - `ChangeBatchCollection` (collection `changebatches`, extends `SmrtCollection`)
 - `ChangeCard` (collection `changecards`, extends `SmrtObject`)
 - `ChangeCardCollection` (collection `changecards`, extends `SmrtCollection`)
+- `GuestModelConfig` (collection `guestmodelconfigs`, extends `SmrtObject`)
+- `GuestModelConfigCollection` (collection `guestmodelconfigs`, extends `SmrtCollection`)
 - `ModelAccessGrant` (collection `modelaccessgrants`, extends `SmrtObject`)
 - `ModelAccessGrantCollection` (collection `modelaccessgrants`, extends `SmrtCollection`)
 - `ReceiveLink` (collection `receivelinks`, extends `SmrtObject`)
 - `ReceiveLinkCollection` (collection `receivelinks`, extends `SmrtCollection`)
+- `TenantAllowedOrigin` (collection `tenantallowedorigins`, extends `SmrtObject`)
+- `TenantAllowedOriginCollection` (collection `tenantallowedorigins`, extends `SmrtCollection`)
 
 ## MCP tools
 
