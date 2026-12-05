@@ -1,5 +1,16 @@
 # @happyvertical/smrt-assets
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-tags@0.76.0
+  - @happyvertical/smrt-tenancy@0.76.0
+  - @happyvertical/smrt-ui@0.76.0
+  - @happyvertical/smrt-types@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

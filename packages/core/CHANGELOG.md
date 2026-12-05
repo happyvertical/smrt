@@ -1,5 +1,28 @@
 # @happyvertical/smrt-core
 
+## 0.76.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - refuse transaction handles as _events stream sources (#5970) (core)
+  - bump the @happyvertical SDK catalog to 0.123.0 (#5965) (deps)
+  
+  ### Bug Fixes
+  
+  - reload live collections after every SSE reconnect (#5951) (smrt-web)
+  
+  ### Other Changes
+  
+  - test: start each app's worker before remote-method timing (#5957) (app-shell)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.76.0
+  - @happyvertical/smrt-scanner@0.76.0
+  - @happyvertical/smrt-types@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

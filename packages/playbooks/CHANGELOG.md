@@ -1,5 +1,15 @@
 # @happyvertical/smrt-playbooks
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-tenancy@0.76.0
+  - @happyvertical/smrt-config@0.76.0
+  - @happyvertical/smrt-types@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes
