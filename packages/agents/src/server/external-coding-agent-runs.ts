@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
+  AI_RUN_HEARTBEAT_EVENT_NAME,
   type AiRunCheckpoint,
   type AiRunClaimFence,
   AiRunError,
   type AiRunEvent,
+  type AiRunEventRedactor,
   type AiRunRow,
+  type AiRunStatus,
   appendAiRunEvent,
   cancelAiRun,
   type ExternalAgentUsageBinding,
@@ -17,6 +21,8 @@ import {
   lockAiRunChainFenced,
   openAiRun,
   readAiRunCheckpoint,
+  recordAiRunHeartbeat,
+  redactAiTranscriptMessages,
   resumeAiRun,
   saveAiRunCheckpoint,
   waitAiRunApproval,
@@ -30,6 +36,16 @@ const sessionKey = 'session';
 const attemptKey = 'attempt';
 const outcomeName = 'external-coding-agent.outcome';
 const answerName = 'external-coding-agent.answer';
+const activityName = 'external-coding-agent.activity';
+const feedNames = [activityName, outcomeName] as const;
+
+/** Cap of one activity payload, in bytes of stored JSON. */
+export const EXTERNAL_CODING_AGENT_ACTIVITY_MAX_BYTES = 4096;
+const DEFAULT_STALE_AFTER_MS = 5 * 60_000;
+const DEFAULT_DISCONNECTED_AFTER_MS = 60_000;
+const DEFAULT_POLL_INTERVAL_MS = 1000;
+const MIN_POLL_INTERVAL_MS = 50;
+const MAX_POLL_INTERVAL_MS = 60_000;
 
 type UsageScope = Pick<
   ExternalAgentUsageBinding,
@@ -64,7 +80,10 @@ export interface ExternalCodingAgentAuthorization {
     | 'answer'
     | 'read-answer'
     | 'record-usage'
-    | 'close-session';
+    | 'close-session'
+    | 'append-activity'
+    | 'heartbeat'
+    | 'read-activity';
   tenantId: string;
   actorId: string;
   supervisorId: string;
@@ -89,6 +108,96 @@ export interface ExternalCodingAgentRunsOptions {
   ) => boolean | Promise<boolean>;
   /** Optional host claim for live runner operations, checked before taking run locks. */
   runnerFence?: AiRunClaimFence;
+  /**
+   * Host redaction of activity payloads at append time, ahead of the registered
+   * transcript redactor and the built-in rules. It runs inside the append
+   * transaction, so it must be local and safe to repeat.
+   */
+  redactActivity?: AiRunEventRedactor;
+  /** A connected attempt with no progress for this long reads as stale. Default 5 minutes. */
+  staleAfterMs?: number;
+  /** A running attempt not heard from for this long reads as disconnected. Default 1 minute. */
+  disconnectedAfterMs?: number;
+  /** Clock for activity, heartbeats and liveness. */
+  now?: () => Date;
+}
+
+export type ExternalCodingAgentActivityType =
+  | 'action'
+  | 'observation'
+  | 'check';
+
+export interface AppendExternalCodingAgentActivity {
+  sessionId: string;
+  attemptId: string;
+  /** Runner-chosen id, unique within the attempt; repeating it appends nothing. */
+  eventId: string;
+  type: ExternalCodingAgentActivityType;
+  /** Required for a check, refused otherwise. */
+  status?: 'passed' | 'failed';
+  /** Small structured details. Redacted, then capped. Never send transcripts. */
+  payload?: unknown;
+  /** An opaque reference to host content, such as an evidence link id. */
+  payloadRef?: string;
+}
+
+/** One entry of a session's feed: runner activity or an attempt outcome. */
+export interface ExternalCodingAgentActivity {
+  id: string;
+  /** The session's cursor position. Entries ascend; numbers need not be adjacent. */
+  sequence: number;
+  sessionId: string;
+  attemptId: string;
+  type: ExternalCodingAgentActivityType | 'outcome';
+  /** A check's result, or the outcome kind. */
+  status: string | null;
+  payload: unknown;
+  payloadRef: string | null;
+  truncated: boolean;
+  at: Date;
+}
+
+export type ExternalCodingAgentLivenessState =
+  | 'running'
+  | 'stale'
+  | 'disconnected'
+  | 'waiting'
+  | 'ended';
+
+export interface ExternalCodingAgentLiveness {
+  attemptId: string;
+  status: AiRunStatus;
+  state: ExternalCodingAgentLivenessState;
+  /** The runner's last heartbeat. A heartbeat is not progress. */
+  lastHeartbeatAt: Date | null;
+  /** The attempt's last activity or outcome. */
+  lastProgressAt: Date | null;
+}
+
+export interface ExternalCodingAgentActivityPage {
+  sessionId: string;
+  sessionStatus: AiRunStatus;
+  entries: ExternalCodingAgentActivity[];
+  /** Pass as `after` to continue, including after a reconnect. */
+  cursor: number;
+  hasMore: boolean;
+  /** The active attempt, or null before the first one. */
+  attempt: ExternalCodingAgentLiveness | null;
+}
+
+export interface ReadExternalCodingAgentActivity {
+  /** The last processed cursor; 0 from the start. */
+  after?: number;
+  /** Page size, 1 to 1000. Default 100. */
+  limit?: number;
+}
+
+export interface StreamExternalCodingAgentActivity
+  extends ReadExternalCodingAgentActivity {
+  /** Delay between reads once caught up, 50 to 60000 ms. Default 1000. */
+  pollIntervalMs?: number;
+  /** Ends the stream, for example when the subscriber disconnects. */
+  signal?: AbortSignal;
 }
 
 export interface ExternalCodingAgentAttemptTarget {
@@ -183,6 +292,53 @@ function answerId(attemptId: string, resumedRevision: number): string {
   return `external-coding-agent:answer:${attemptId}:${resumedRevision}`;
 }
 
+function activityId(attemptId: string, eventId: string): string {
+  return `external-coding-agent:activity:${attemptId}:${eventId}`;
+}
+
+/** A reference is stored as given, so one the built-in rules would mask is refused. */
+function reference(value: unknown): asserts value is string {
+  identifier(value);
+  const [redacted] = redactAiTranscriptMessages([
+    { role: 'event', content: value },
+  ]);
+  if (redacted?.content !== value) {
+    throw new TypeError('A reference must not contain a secret');
+  }
+}
+
+function duration(value: number, name: string): number {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new TypeError(`${name} must be a positive integer`);
+  }
+  return value;
+}
+
+function toActivity(event: AiRunEvent): ExternalCodingAgentActivity {
+  if (!event.childRunId) {
+    throw new Error('Invalid stored external coding agent activity');
+  }
+  return {
+    id: event.id,
+    sequence: event.seq,
+    sessionId: event.runId,
+    attemptId: event.childRunId,
+    type:
+      event.name === outcomeName
+        ? 'outcome'
+        : (event.type as ExternalCodingAgentActivityType),
+    status: event.status,
+    payload: event.payload,
+    payloadRef: event.payloadRef,
+    truncated: event.truncated,
+    at: event.createdAt,
+  };
+}
+
+function latest(...times: (Date | null)[]): Date {
+  return new Date(Math.max(...times.map((time) => time?.getTime() ?? 0)));
+}
+
 function outcomeKind(value: unknown): value is ExternalCodingAgentOutcomeKind {
   return value === 'needs-input' || value === 'completed' || value === 'failed';
 }
@@ -214,6 +370,10 @@ export class ExternalCodingAgentRuns {
   private readonly usageTracking: boolean;
   private readonly authorize: ExternalCodingAgentRunsOptions['authorize'];
   private readonly runnerFence: AiRunClaimFence | undefined;
+  private readonly redactActivity: AiRunEventRedactor | undefined;
+  private readonly staleAfterMs: number;
+  private readonly disconnectedAfterMs: number;
+  private readonly now: () => Date;
 
   constructor(options: ExternalCodingAgentRunsOptions) {
     identifier(options.tenantId);
@@ -224,6 +384,16 @@ export class ExternalCodingAgentRuns {
     this.usageTracking = options.usageTracking;
     this.authorize = options.authorize;
     this.runnerFence = options.runnerFence;
+    this.redactActivity = options.redactActivity;
+    this.staleAfterMs = duration(
+      options.staleAfterMs ?? DEFAULT_STALE_AFTER_MS,
+      'staleAfterMs',
+    );
+    this.disconnectedAfterMs = duration(
+      options.disconnectedAfterMs ?? DEFAULT_DISCONNECTED_AFTER_MS,
+      'disconnectedAfterMs',
+    );
+    this.now = options.now ?? (() => new Date());
   }
 
   async openSession(input: OpenExternalCodingAgentSession) {
@@ -434,6 +604,192 @@ export class ExternalCodingAgentRuns {
     });
   }
 
+  /**
+   * The active attempt's runner appends one entry to the session feed. The
+   * payload is redacted and capped before it is stored. Repeating an `eventId`
+   * returns the first entry (its payload is kept); a different type, status or
+   * reference under that id is a conflict.
+   */
+  async appendActivity(
+    input: AppendExternalCodingAgentActivity,
+  ): Promise<ExternalCodingAgentActivity> {
+    const { sessionId, attemptId, eventId, type, status, payload, payloadRef } =
+      input;
+    reference(eventId);
+    if (payloadRef !== undefined) reference(payloadRef);
+    if (type !== 'action' && type !== 'observation' && type !== 'check') {
+      throw new TypeError('Unknown external coding agent activity type');
+    }
+    if (
+      type === 'check'
+        ? status !== 'passed' && status !== 'failed'
+        : status !== undefined
+    ) {
+      throw new TypeError('Only a check has a status: passed or failed');
+    }
+    return this.withAttempt(
+      { sessionId, attemptId, revision: 0 },
+      'append-activity',
+      async (db, session, chain) => {
+        const id = activityId(attemptId, eventId);
+        const read = async () =>
+          (await this.events(db, sessionId, activityName, { id }))[0];
+        const prior = await read();
+        if (prior) {
+          if (
+            prior.type !== type ||
+            prior.status !== (status ?? null) ||
+            prior.payloadRef !== (payloadRef ?? null)
+          ) {
+            throw new ExternalCodingAgentRunError('conflict');
+          }
+          return toActivity(prior);
+        }
+        this.requireRunningChain(chain);
+        this.requireActive(session, attemptId);
+        await appendAiRunEvent(
+          db,
+          sessionId,
+          {
+            id,
+            type,
+            name: activityName,
+            status,
+            childRunId: attemptId,
+            payload,
+            payloadRef,
+          },
+          {
+            maxPayloadBytes: EXTERNAL_CODING_AGENT_ACTIVITY_MAX_BYTES,
+            redact: this.redactActivity,
+            now: this.now,
+          },
+        );
+        return toActivity((await read()) as AiRunEvent);
+      },
+    );
+  }
+
+  /**
+   * The active attempt's runner says it is still connected, while working or
+   * waiting for an answer. It changes no revision and adds no feed entry.
+   */
+  async heartbeat(
+    target: Pick<ExternalCodingAgentAttemptTarget, 'sessionId' | 'attemptId'>,
+  ): Promise<{ at: Date }> {
+    const { sessionId, attemptId } = target;
+    return this.withAttempt(
+      { sessionId, attemptId, revision: 0 },
+      'heartbeat',
+      async (db, session, chain) => {
+        this.requireRunningChain(chain.slice(0, -1));
+        const status = chain.at(-1)?.status;
+        if (status !== 'running' && status !== 'waiting-approval') {
+          throw new ExternalCodingAgentRunError('stale');
+        }
+        this.requireActive(session, attemptId);
+        return {
+          at: await recordAiRunHeartbeat(db, attemptId, this.scope(), {
+            now: this.now,
+          }),
+        };
+      },
+    );
+  }
+
+  /**
+   * Read the session feed after a cursor, with the active attempt's liveness.
+   * Child sessions have their own feeds and their own authorization. A cursor
+   * beyond the feed is `stale`; a pruned feed is `unavailable`, never empty.
+   */
+  async readActivity(
+    sessionId: string,
+    options: ReadExternalCodingAgentActivity = {},
+  ): Promise<ExternalCodingAgentActivityPage> {
+    identifier(sessionId);
+    const { after = 0, limit = 100 } = options;
+    revision(after);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) {
+      throw new TypeError('Expected a page size from 1 to 1000');
+    }
+    // As for the outcome inbox, never surface a write that is still open.
+    return withAiRunTransaction(this.db, async ({ db }) => {
+      const session = await this.loadSession(db, sessionId);
+      await this.checkAccess(db, 'read-activity', session);
+      if (session.run.trajectoryPruned) {
+        throw new ExternalCodingAgentRunError('unavailable');
+      }
+      const query = { names: feedNames };
+      const events = await listAiRunEvents(db, sessionId, this.scope(), {
+        ...query,
+        after,
+        limit,
+      });
+      const [head] = await listAiRunEvents(db, sessionId, this.scope(), {
+        ...query,
+        order: 'desc',
+        limit: 1,
+      });
+      if (after > (head?.seq ?? 0)) {
+        throw new ExternalCodingAgentRunError('stale');
+      }
+      const cursor = events.at(-1)?.seq ?? after;
+      return {
+        sessionId,
+        sessionStatus: session.run.status,
+        entries: events.map(toActivity),
+        cursor,
+        hasMore: (head?.seq ?? 0) > cursor,
+        attempt: await this.liveness(db, session, head),
+      };
+    });
+  }
+
+  /**
+   * Follow a session: yields the current page, then one whenever entries, the
+   * session status or the attempt's liveness change. Every read is authorized
+   * again, so revoked access ends the stream with `unavailable`. Ends once a
+   * finished session is drained, or when `signal` aborts. Resume a broken
+   * stream with the last yielded `cursor`.
+   */
+  async *streamActivity(
+    sessionId: string,
+    options: StreamExternalCodingAgentActivity = {},
+  ): AsyncGenerator<ExternalCodingAgentActivityPage, void, void> {
+    const {
+      signal,
+      limit,
+      pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+    } = options;
+    if (
+      !Number.isSafeInteger(pollIntervalMs) ||
+      pollIntervalMs < MIN_POLL_INTERVAL_MS ||
+      pollIntervalMs > MAX_POLL_INTERVAL_MS
+    ) {
+      throw new TypeError('Expected a poll interval from 50 to 60000 ms');
+    }
+    let after = options.after;
+    let seen: string | undefined;
+    while (!signal?.aborted) {
+      const page = await this.readActivity(sessionId, { after, limit });
+      if (signal?.aborted) return;
+      after = page.cursor;
+      const state = JSON.stringify([page.sessionStatus, page.attempt]);
+      if (page.entries.length > 0 || state !== seen) {
+        seen = state;
+        yield page;
+      }
+      if (page.hasMore) continue;
+      if (['done', 'failed', 'cancelled'].includes(page.sessionStatus)) return;
+      try {
+        await delay(pollIntervalMs, undefined, { signal });
+      } catch (error) {
+        if (signal?.aborted) return;
+        throw error;
+      }
+    }
+  }
+
   /** Commit one answer command and resume the exact waiting revision in the same transaction. */
   async answer(
     input: AnswerExternalCodingAgentRequest,
@@ -589,7 +945,13 @@ export class ExternalCodingAgentRuns {
 
   private async withAttempt<T>(
     target: ExternalCodingAgentAttemptTarget,
-    action: 'report' | 'answer' | 'read-answer' | 'record-usage',
+    action:
+      | 'report'
+      | 'answer'
+      | 'read-answer'
+      | 'record-usage'
+      | 'append-activity'
+      | 'heartbeat',
     run: (
       db: DatabaseInterface,
       session: Session,
@@ -614,9 +976,9 @@ export class ExternalCodingAgentRuns {
         throw new ExternalCodingAgentRunError('unavailable');
       }
       const fence =
-        action === 'report' || action === 'read-answer'
-          ? this.runnerFence
-          : undefined;
+        action === 'answer' || action === 'record-usage'
+          ? undefined
+          : this.runnerFence;
       const chain = await lockAiRunChainFenced(
         tx,
         attemptId,
@@ -638,13 +1000,60 @@ export class ExternalCodingAgentRuns {
     attemptId: string,
     expected: number,
   ): Promise<AiRunCheckpoint> {
-    if (session.state.activeAttemptId !== attemptId) {
-      throw new ExternalCodingAgentRunError('stale');
-    }
+    this.requireActive(session, attemptId);
     const checkpoint = await readAiRunCheckpoint(db, attemptId, this.scope());
     if (checkpoint?.revision !== expected)
       throw new ExternalCodingAgentRunError('stale');
     return checkpoint;
+  }
+
+  private requireActive(session: Session, attemptId: string) {
+    if (session.state.activeAttemptId !== attemptId) {
+      throw new ExternalCodingAgentRunError('stale');
+    }
+  }
+
+  /** `head` is the newest feed entry; only the active attempt can have added it since it started. */
+  private async liveness(
+    db: DatabaseInterface,
+    session: Session,
+    head: AiRunEvent | undefined,
+  ): Promise<ExternalCodingAgentLiveness | null> {
+    const attemptId = session.state.activeAttemptId;
+    if (attemptId === null) return null;
+    const attempt = await getAiRun(db, attemptId, this.scope());
+    if (!attempt) throw new ExternalCodingAgentRunError('unavailable');
+    const newest = async (name: string) =>
+      (await this.events(db, attemptId, name, { order: 'desc', limit: 1 }))[0]
+        ?.createdAt ?? null;
+    const lastHeartbeatAt = await newest(AI_RUN_HEARTBEAT_EVENT_NAME);
+    const lastProgressAt =
+      head?.childRunId === attemptId ? head.createdAt : null;
+    // An answer restarts both clocks: the wait before it was not the runner's.
+    const since = latest(
+      attempt.startedAt,
+      await newest(answerName),
+      lastProgressAt,
+    );
+    const now = this.now().getTime();
+    let state: ExternalCodingAgentLivenessState;
+    if (session.run.status !== 'running') state = 'ended';
+    else if (attempt.status === 'waiting-approval') state = 'waiting';
+    else if (attempt.status !== 'running') state = 'ended';
+    else if (
+      now - latest(since, lastHeartbeatAt).getTime() >
+      this.disconnectedAfterMs
+    )
+      state = 'disconnected';
+    else if (now - since.getTime() > this.staleAfterMs) state = 'stale';
+    else state = 'running';
+    return {
+      attemptId,
+      status: attempt.status,
+      state,
+      lastHeartbeatAt,
+      lastProgressAt,
+    };
   }
 
   private async loadSession(
@@ -726,7 +1135,12 @@ export class ExternalCodingAgentRuns {
     db: DatabaseInterface,
     runId: string,
     name: string,
-    filters: { id?: string; after?: number; limit?: number },
+    filters: {
+      id?: string;
+      after?: number;
+      limit?: number;
+      order?: 'asc' | 'desc';
+    },
   ) {
     return listAiRunEvents(db, runId, this.scope(), { ...filters, name });
   }

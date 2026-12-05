@@ -1593,10 +1593,49 @@ handle, the caller owns rollback if any operation throws.
    one higher than the needs-input event's revision. The external harness
    must use the command ID as its idempotency key when applying the answer
    and check that it still owns the intended attempt. A host job claim can
-   additionally fence runner reports and answer reads via `runnerFence`.
+   additionally fence runner reports, activity, heartbeats, and answer reads
+   via `runnerFence`.
 6. After all children have finished and the supervisor has processed its
    inbox, call `closeSession` with the last processed sequence (zero for
    an empty inbox). The existing AI run retention policy applies after close.
+
+### Live activity
+
+Each session has one feed on its session run, holding the attempts' outcomes
+and the activity their runners add.
+
+- The active attempt's runner calls `appendActivity` with an `eventId` it
+  chooses, a type (`action`, `observation`, or `check` with status `passed` or
+  `failed`), and optionally a small `payload` and an opaque `payloadRef`.
+  Repeating an `eventId` returns the first entry and keeps its payload; a
+  different type, status, or reference under it is a conflict. Superseded,
+  waiting, and finished attempts cannot add entries.
+- Payloads are redacted before storage by `redactActivity` (the host hook),
+  the registered transcript redactor, and the built-in rules, then capped at
+  `EXTERNAL_CODING_AGENT_ACTIVITY_MAX_BYTES` (4096), keeping head and tail.
+  Send summaries and references, not transcripts or tool payloads. References
+  and event ids are stored as given and are not seen by the host hooks; one the
+  built-in rules would mask is refused. Keep them opaque.
+- `readActivity(sessionId, { after, limit })` returns entries after a cursor in
+  order, with no gaps or duplicates, and the next `cursor`. Sequence numbers
+  ascend but need not be adjacent. A cursor beyond the feed is `stale`; a
+  pruned feed is `unavailable` rather than empty.
+- `streamActivity(sessionId, { after, signal })` is an async iterable of the
+  same pages for a host to forward over its own transport. It polls, yields on
+  change, ends once a finished session is drained or the signal aborts, and
+  resumes from the last yielded cursor after a disconnect.
+- Both authorize `read-activity` for the session on every read, so a refused,
+  revoked, other-tenant, or unknown session yields `unavailable` and no data.
+  Any actor the callback allows may read; child sessions have their own feeds
+  and are authorized separately.
+- The runner calls `heartbeat` while connected. It moves one event on the
+  attempt (`recordAiRunHeartbeat`), changes no revision, and adds nothing to
+  the feed. A page's `attempt` reports `running`, `stale` (connected but no
+  activity or outcome for `staleAfterMs`, default 5 minutes), `disconnected`
+  (not heard from for `disconnectedAfterMs`, default 1 minute), `waiting`
+  (needs input), or `ended`, with `lastHeartbeatAt` and `lastProgressAt`. A
+  start or an answer restarts both periods. Times come from the writer's and
+  reader's clocks, so keep hosts synchronized.
 
 `recordUsage` associates exclusive provider measurements with the attempt's
 run ID and applies the external usage recorder's sequence and epoch rules.

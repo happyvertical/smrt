@@ -12,6 +12,7 @@ import {
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  EXTERNAL_CODING_AGENT_ACTIVITY_MAX_BYTES,
   EXTERNAL_CODING_AGENT_RUN_TYPE,
   ExternalCodingAgentRuns,
   type ExternalCodingAgentRunsOptions,
@@ -439,5 +440,231 @@ describe.each(engines)('ExternalCodingAgentRuns (%s)', (engine) => {
         expected,
       ]);
     }
+  });
+
+  it('reads activity and outcomes after a cursor without gaps or duplicates', async () => {
+    const { supervisor, runner, attempt, sessionId } =
+      await sessionAndAttempt();
+    const append = (eventId: string) =>
+      runner.appendActivity({ ...attempt, eventId, type: 'action' });
+    await Promise.all(['a', 'b', 'c', 'd'].map(append));
+    const first = await supervisor.readActivity(sessionId, { limit: 3 });
+    expect(first.entries).toHaveLength(3);
+    expect(first.hasMore).toBe(true);
+    // A runner retrying after a lost acknowledgement adds nothing.
+    await append('a');
+    await runner.report({ ...attempt, outcome: 'completed' });
+    // A reconnecting reader is a new client holding only the cursor.
+    const rest = await client('viewer').readActivity(sessionId, {
+      after: first.cursor,
+    });
+    const all = [...first.entries, ...rest.entries];
+    expect(all.map((entry) => entry.sequence)).toEqual([1, 2, 3, 4, 5]);
+    expect(new Set(all.map((entry) => entry.id)).size).toBe(5);
+    expect(rest).toMatchObject({ hasMore: false, cursor: 5 });
+    expect(rest.entries.at(-1)).toMatchObject({
+      type: 'outcome',
+      status: 'completed',
+      attemptId: attempt.attemptId,
+    });
+    expect(rest.attempt?.state).toBe('ended');
+    await expect(
+      supervisor.readActivity(sessionId, { after: 6 }),
+    ).rejects.toMatchObject({ reason: 'stale' });
+    // A replay still answers after the attempt ended; new activity does not.
+    await expect(append('a')).resolves.toMatchObject({ type: 'action' });
+    await expect(append('e')).rejects.toMatchObject({ reason: 'stale' });
+  });
+
+  it('accepts activity only from the active runner and refuses conflicting replays', async () => {
+    const { supervisor, runner, attempt, sessionId } =
+      await sessionAndAttempt();
+    const input = {
+      ...attempt,
+      eventId: 'tests',
+      type: 'check' as const,
+      status: 'passed' as const,
+      payloadRef: 'evidence/1',
+    };
+    const stored = await runner.appendActivity(input);
+    await expect(runner.appendActivity(input)).resolves.toEqual(stored);
+    for (const change of [
+      { status: 'failed' as const },
+      { payloadRef: 'evidence/2' },
+    ]) {
+      await expect(
+        runner.appendActivity({ ...input, ...change }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+    }
+    for (const other of [
+      client('intruder'),
+      supervisor,
+      client('runner', { tenantId: 'other-tenant' }),
+      client('runner', {
+        authorize: ({ action }) => action !== 'append-activity',
+      }),
+    ]) {
+      await expect(
+        other.appendActivity({ ...input, eventId: 'other' }),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+    }
+    await expect(
+      runner.appendActivity({ ...input, eventId: 'x', status: undefined }),
+    ).rejects.toThrow(TypeError);
+    await supervisor.startAttempt({
+      sessionId,
+      runnerId: 'runner',
+      replacesAttemptId: attempt.attemptId,
+    });
+    await expect(
+      runner.appendActivity({ ...input, eventId: 'late' }),
+    ).rejects.toMatchObject({ reason: 'stale' });
+    await expect(runner.heartbeat(attempt)).rejects.toMatchObject({
+      reason: 'stale',
+    });
+    expect((await supervisor.readActivity(sessionId)).entries).toHaveLength(1);
+  });
+
+  it('redacts and caps activity before storage', async () => {
+    const { attempt, sessionId } = await sessionAndAttempt();
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    const runner = client('runner', {
+      redactActivity: (payload) => ({
+        ...(payload as object),
+        internal: '[host]',
+      }),
+    });
+    await runner.appendActivity({
+      ...attempt,
+      eventId: 'small',
+      type: 'observation',
+      payload: { summary: `token ${secret}`, internal: 'private-host-name' },
+    });
+    const large = await runner.appendActivity({
+      ...attempt,
+      eventId: 'large',
+      type: 'observation',
+      payload: { summary: 'word '.repeat(5000) },
+    });
+    expect(large.truncated).toBe(true);
+    const rows = await db.query(
+      'SELECT payload FROM _smrt_ai_run_events WHERE run_id = $1 ORDER BY seq',
+      sessionId,
+    );
+    const stored = (rows.rows as { payload: string }[]).map((row) =>
+      String(row.payload),
+    );
+    expect(stored[0]).toContain('[host]');
+    expect(stored[0]).not.toContain(secret);
+    expect(stored[0]).not.toContain('private-host-name');
+    expect(Buffer.byteLength(stored[1] as string)).toBeLessThanOrEqual(
+      EXTERNAL_CODING_AGENT_ACTIVITY_MAX_BYTES,
+    );
+    for (const leak of [{ eventId: secret }, { payloadRef: secret }]) {
+      await expect(
+        runner.appendActivity({
+          ...attempt,
+          eventId: 'ref',
+          type: 'action',
+          ...leak,
+        }),
+      ).rejects.toThrow('must not contain a secret');
+    }
+  });
+
+  it('tells running, stale, disconnected and waiting attempts apart', async () => {
+    const { attempt, sessionId } = await sessionAndAttempt();
+    let offset = 0;
+    const options = { now: () => new Date(Date.now() + offset) };
+    const runner = client('runner', options);
+    const reader = client('supervisor', options);
+    const state = async () => (await reader.readActivity(sessionId)).attempt;
+    expect(await state()).toMatchObject({
+      state: 'running',
+      lastHeartbeatAt: null,
+      lastProgressAt: null,
+    });
+    offset = 2 * 60_000;
+    expect((await state())?.state).toBe('disconnected');
+    await runner.heartbeat(attempt);
+    expect((await state())?.state).toBe('running');
+    // Heartbeats keep it connected but are not progress.
+    offset = 10 * 60_000;
+    await runner.heartbeat(attempt);
+    await runner.heartbeat(attempt);
+    expect(await state()).toMatchObject({
+      state: 'stale',
+      lastProgressAt: null,
+    });
+    const page = await reader.readActivity(sessionId);
+    expect(page).toMatchObject({ entries: [], cursor: 0 });
+    await runner.appendActivity({ ...attempt, eventId: 'p', type: 'action' });
+    expect((await state())?.state).toBe('running');
+    await runner.report({
+      ...attempt,
+      outcome: 'needs-input',
+      payloadRef: 'question',
+    });
+    offset = 60 * 60_000;
+    expect((await state())?.state).toBe('waiting');
+    await runner.heartbeat(attempt);
+    await reader.answer({ ...attempt, revision: 1, answerRef: 'answer' });
+    offset = 0;
+    expect((await state())?.state).toBe('running');
+    const beats = await db.query(
+      "SELECT id FROM _smrt_ai_run_events WHERE run_id = $1 AND name = 'smrt.heartbeat'",
+      attempt.attemptId,
+    );
+    expect(beats.rows).toHaveLength(1);
+  });
+
+  it('streams only to authorized subscribers and resumes from a cursor', async () => {
+    const { supervisor, runner, attempt, sessionId } =
+      await sessionAndAttempt();
+    await runner.appendActivity({ ...attempt, eventId: '1', type: 'action' });
+    for (const denied of [
+      client('viewer', { tenantId: 'other-tenant' }),
+      client('viewer', { authorize: () => false }),
+    ]) {
+      await expect(
+        denied.streamActivity(sessionId).next(),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+    }
+    let allowed = true;
+    const stream = client('viewer', {
+      authorize: () => allowed,
+    }).streamActivity(sessionId, { pollIntervalMs: 50, limit: 1 });
+    expect((await stream.next()).value?.entries).toHaveLength(1);
+    await runner.appendActivity({ ...attempt, eventId: '2', type: 'action' });
+    const second = (await stream.next()).value;
+    expect(second?.entries.map((entry) => entry.sequence)).toEqual([2]);
+    allowed = false;
+    await runner.appendActivity({ ...attempt, eventId: '3', type: 'action' });
+    await expect(stream.next()).rejects.toMatchObject({
+      reason: 'unavailable',
+    });
+
+    const abort = new AbortController();
+    const idle = supervisor.streamActivity(sessionId, {
+      after: 3,
+      signal: abort.signal,
+      pollIntervalMs: 60_000,
+    });
+    await idle.next();
+    const waiting = idle.next();
+    await setTimeout(20);
+    abort.abort();
+    await expect(waiting).resolves.toMatchObject({ done: true });
+
+    await runner.report({ ...attempt, outcome: 'completed' });
+    await supervisor.closeSession(sessionId, 4);
+    const resumed: number[] = [];
+    for await (const page of supervisor.streamActivity(sessionId, {
+      after: 2,
+      limit: 1,
+    })) {
+      resumed.push(...page.entries.map((entry) => entry.sequence));
+    }
+    expect(resumed).toEqual([3, 4]);
   });
 });
