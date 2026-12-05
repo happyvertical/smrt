@@ -156,6 +156,7 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
       'eventStreamCapacityExceededResponse',
       'eventStreamStartFailedResponse',
       'normalizeEventsMaxSubscribers',
+      'registerChangeStreamContextGuard',
       'resolveChangeEventStartCursor',
       'signalVisibleToTenant',
       'tryReserveChangeEventSubscriberSlot',
