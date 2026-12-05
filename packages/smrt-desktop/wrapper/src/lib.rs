@@ -15,6 +15,7 @@ pub mod signals;
 pub mod supervisor;
 
 mod app;
+mod cloud;
 mod document_ui;
 
 pub use app::run;

@@ -16,6 +16,7 @@ use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
+use crate::cloud::CloudOrigin;
 use crate::env::{resolve_data_dir, window_log_line, window_url};
 use crate::log::Logger;
 use crate::manifest::{read_manifest_file, MANIFEST_FILE_NAME};
@@ -25,7 +26,8 @@ use crate::process::{
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
 
-const MAIN_WINDOW: &str = "main";
+pub(crate) const MAIN_WINDOW: &str = "main";
+const CLOUD_WINDOW: &str = "cloud";
 const LOG_FILE: &str = "supervisor.log";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/32x32.png");
 /// Opt-in debugging switch: log a truncated tail of the child's output when a
@@ -172,8 +174,11 @@ impl ManagedChild for TauriChild {
     }
 }
 
-fn show_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+fn show_product_window(app: &AppHandle) {
+    if let Some(window) = app
+        .get_webview_window(MAIN_WINDOW)
+        .or_else(|| app.get_webview_window(CLOUD_WINDOW))
+    {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -211,19 +216,36 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
         // Only the first ready state raises the window; later restarts must
         // not pop it up if the user hid it.
         if !wrapper.shown_once.swap(true, Ordering::SeqCst) {
-            show_main_window(&handle);
+            show_product_window(&handle);
         }
     });
 }
 
-fn on_phase(app: &AppHandle, logger: &Logger, owner_route: Option<&str>, phase: &Phase) {
+fn on_phase(
+    app: &AppHandle,
+    logger: &Logger,
+    owner_route: Option<&str>,
+    cloud_mode: bool,
+    phase: &Phase,
+) {
+    logger.info(&format!("phase: {}", phase.status_line()));
+    if cloud_mode {
+        // Companion restarts update the tray only. The cloud window never
+        // receives the companion URL or its per-launch owner-link secret.
+        publish(
+            app,
+            status_text(&phase.status_line()),
+            matches!(phase, Phase::Failed(_)),
+            None,
+        );
+        return;
+    }
     if let Some(documents) = app.try_state::<crate::document_ui::Documents>() {
         *locked(&documents.origin) = match phase {
             Phase::Ready { origin, .. } => origin.parse().ok(),
             _ => None,
         };
     }
-    logger.info(&format!("phase: {}", phase.status_line()));
     let (retryable, target) = match phase {
         Phase::Failed(_) => (true, None),
         Phase::Ready {
@@ -254,7 +276,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<TrayUi> {
         .tooltip("Starting\u{2026}")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_main_window(app),
+            "open" => show_product_window(app),
             "retry" => {
                 let wrapper = app.state::<Wrapper>();
                 let supervisor = locked(&wrapper.supervisor);
@@ -300,17 +322,10 @@ fn stop_supervisor(app: &AppHandle) {
     }
 }
 
-fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let handle = app.handle().clone();
-    // The machine-local root, never the roaming one: on Windows `app_data_dir`
-    // is `%APPDATA%` (Roaming), which would copy the SQLite files, pid and
-    // socket state to other machines. On macOS and Linux the two coincide.
-    let app_local_data_dir = app.path().app_local_data_dir()?;
-    let resource_dir = app.path().resource_dir()?;
-    let logger = Arc::new(Logger::new(app.path().app_log_dir()?, LOG_FILE));
-    logger.info("wrapper starting");
-
-    app.manage(Wrapper::default());
+fn build_local_window(
+    app: &tauri::App,
+    main_config: &tauri::utils::config::WindowConfig,
+) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(crate::document_ui::Documents::default());
     let documents_enabled = app
         .config()
@@ -330,17 +345,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         String::new()
     };
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
-    let popup_app = handle.clone();
-    let nav_app = handle.clone();
-    let main_config = app
-        .config()
-        .app
-        .windows
-        .iter()
-        .find(|w| w.label == MAIN_WINDOW)
-        .ok_or("missing main window configuration")?
-        .clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?;
+    let popup_app = app.handle().clone();
+    let nav_app = app.handle().clone();
+    let main = tauri::WebviewWindowBuilder::from_config(app, main_config)?;
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -383,6 +390,50 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             })
     })
     .build()?;
+    Ok(())
+}
+
+fn setup(
+    app: &mut tauri::App,
+    cloud: Option<(CloudOrigin, [u8; 16])>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.handle().clone();
+    // The machine-local root, never the roaming one: on Windows `app_data_dir`
+    // is `%APPDATA%` (Roaming), which would copy the SQLite files, pid and
+    // socket state to other machines. On macOS and Linux the two coincide.
+    let app_local_data_dir = app.path().app_local_data_dir()?;
+    let resource_dir = app.path().resource_dir()?;
+    let logger = Arc::new(Logger::new(app.path().app_log_dir()?, LOG_FILE));
+    logger.info("wrapper starting");
+
+    app.manage(Wrapper::default());
+    let mut main_config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == MAIN_WINDOW)
+        .ok_or("missing main window configuration")?
+        .clone();
+    let cloud_mode = cloud.is_some();
+    if let Some((origin, profile_id)) = cloud {
+        let log_line = origin.log_line();
+        main_config.label = CLOUD_WINDOW.into();
+        main_config.url = origin.window_url();
+        tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+            // A named store keeps cloud cookies across launches without
+            // sharing the default profile used by the loopback window.
+            .incognito(false)
+            .data_store_identifier(profile_id)
+            .devtools(false)
+            .on_navigation(move |url| origin.permits(url))
+            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            .build()?;
+        logger.info(&log_line);
+        show_product_window(&handle);
+    } else {
+        build_local_window(app, &main_config)?;
+    }
     let ui = build_tray(&handle)?;
     *locked(&handle.state::<Wrapper>().tray) = Some(ui);
     spawn_signal_thread(&handle, logger.clone());
@@ -415,7 +466,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let owner_route = manifest.owner_claim_route.clone();
-    *locked(&handle.state::<crate::document_ui::Documents>().owner_route) = owner_route.clone();
+    if let Some(documents) = handle.try_state::<crate::document_ui::Documents>() {
+        *locked(&documents.owner_route) = owner_route.clone();
+    }
     let config = SupervisorConfig {
         log_failure_output: std::env::var_os(LOG_OUTPUT_ENV).is_some_and(|v| v == "1"),
         ..SupervisorConfig::default()
@@ -433,7 +486,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         logger,
         config,
         listener: Arc::new(move |phase| {
-            on_phase(&listener_app, &listener_log, owner_route.as_deref(), phase)
+            on_phase(
+                &listener_app,
+                &listener_log,
+                owner_route.as_deref(),
+                cloud_mode,
+                phase,
+            )
         }),
     })?;
     *locked(&handle.state::<Wrapper>().supervisor) = Some(supervisor);
@@ -489,19 +548,50 @@ fn quits_on_close(config: Option<&serde_json::Value>) -> bool {
         == Some("quit")
 }
 
+fn cloud_launch(
+    config: &tauri::utils::config::Config,
+) -> Result<Option<(CloudOrigin, [u8; 16])>, &'static str> {
+    let Some(origin) = CloudOrigin::from_config(config)? else {
+        return Ok(None);
+    };
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        crate::cloud::macos::require_named_store()?;
+        let profile_id = crate::cloud::macos::profile_id(&config.identifier, &origin)?;
+        Ok(Some((origin, profile_id)))
+    }
+    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    {
+        let _ = origin;
+        Err("cloudOrigin requires Darwin arm64")
+    }
+}
+
 /// Run the desktop wrapper.
 pub fn run() {
     // Before any other thread exists, so every thread inherits the mask.
     block_termination_signals();
     install_panic_hook();
-    let app = tauri::Builder::default()
-        .register_uri_scheme_protocol("smrt-document", crate::document_ui::protocol)
+    let context = tauri::generate_context!();
+    let cloud = match cloud_launch(context.config()) {
+        Ok(cloud) => cloud,
+        Err(error) => {
+            eprintln!("smrt-desktop-wrapper failed to start: {error}");
+            std::process::exit(1);
+        }
+    };
+    let mut builder = tauri::Builder::default();
+    if cloud.is_none() {
+        builder =
+            builder.register_uri_scheme_protocol("smrt-document", crate::document_ui::protocol);
+    }
+    let app = builder
         // Must be registered first. A second launch focuses the first window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main_window(app);
+            show_product_window(app);
         }))
         .plugin(tauri_plugin_shell::init())
-        .setup(setup)
+        .setup(move |app| setup(app, cloud))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let quitting = window
@@ -509,7 +599,7 @@ pub fn run() {
                     .try_state::<Wrapper>()
                     .is_some_and(|wrapper| wrapper.quitting.load(Ordering::SeqCst));
                 if !quitting {
-                    if window.label() != MAIN_WINDOW {
+                    if !matches!(window.label(), MAIN_WINDOW | CLOUD_WINDOW) {
                         return;
                     }
                     api.prevent_close();
@@ -521,7 +611,7 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!());
+        .build(context);
     let app = match app {
         Ok(app) => app,
         Err(error) => {
