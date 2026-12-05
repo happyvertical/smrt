@@ -6,6 +6,7 @@ import {
   type DatabaseInterface,
   isTransactionHandle,
 } from '@happyvertical/sql';
+import type { DevelopmentRequest } from './models/DevelopmentRequest.js';
 
 export const DEVELOPMENT_REQUEST_WORK_LINK_TYPE =
   '@happyvertical/smrt-projects:DevelopmentRequest';
@@ -53,4 +54,26 @@ export async function lockDevelopmentRequests(
     tenantId,
     ...ids,
   );
+}
+
+export async function listParticipantSplitOrigins(
+  tx: DatabaseInterface,
+  parent: Pick<
+    DevelopmentRequest,
+    'id' | 'tenantId' | 'projectId' | 'requesterId' | 'participantId'
+  >,
+): Promise<Array<{ id: string; origin: string }>> {
+  if (!parent.id) return [];
+  const { rows } = await tx.query(
+    `SELECT id, origin FROM development_requests
+     WHERE tenant_id = ? AND project_id = ? AND requester_id = ? AND participant_id = ?
+       AND integration_id IS NULL AND substr(origin, 1, 6) = 'split:' AND lower(origin) = ?
+     ORDER BY created_at, id`,
+    parent.tenantId,
+    parent.projectId,
+    parent.requesterId,
+    parent.participantId,
+    `split:${parent.id.toLowerCase()}`,
+  );
+  return rows.map(({ id, origin }) => ({ id, origin }));
 }

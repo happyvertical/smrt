@@ -7,12 +7,14 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
 import {
+  isParticipantSplitOccurrence,
   participantRequestIds,
   participantSplitRequestKey,
 } from '../development-request-identity.js';
 import {
   DEVELOPMENT_REQUEST_WORK_LINK_TYPE,
   isDevelopmentRequestId,
+  listParticipantSplitOrigins,
   lockDevelopmentRequests,
   ParticipantDevelopmentRequestStateError,
   withDevelopmentRequestTransaction,
@@ -161,11 +163,10 @@ export class ParticipantDevelopmentRequestService {
         DEVELOPMENT_REQUEST_WORK_LINK_TYPE,
         request.id,
       );
-      const split = await requests.get(
-        { tenantId, projectId, origin: `split:${request.id}` },
-        { cache: false },
-      );
-      if (links.rows.length || split)
+      if (
+        links.rows.length ||
+        (await listParticipantSplitOrigins(tx, request)).length
+      )
         throw new ParticipantDevelopmentRequestStateError();
 
       const updated = details
@@ -267,8 +268,26 @@ export class ParticipantDevelopmentRequestService {
           throw new ParticipantDevelopmentRequestStateError();
 
         const description = input.description.trim();
+        const canonicalOrigin = `split:${current.id}`;
+        const matchingOrigins = (
+          await listParticipantSplitOrigins(tx, current)
+        ).filter((candidate) =>
+          isParticipantSplitOccurrence(
+            current,
+            candidate,
+            input.type,
+            description,
+            input.occurrence,
+          ),
+        );
+        const origin =
+          matchingOrigins.find(
+            (candidate) => candidate.origin === canonicalOrigin,
+          )?.origin ??
+          matchingOrigins[0]?.origin ??
+          canonicalOrigin;
         const requestKey = participantSplitRequestKey(
-          current.id,
+          origin.slice('split:'.length),
           input.type,
           description,
           input.occurrence,
@@ -286,7 +305,7 @@ export class ParticipantDevelopmentRequestService {
           {
             participantId: current.participantId,
             evidence: current.getEvidence(),
-            origin: `split:${current.id}`,
+            origin,
             discussion: input.reason,
             actorId: input.actorRef,
             actorType: 'system',

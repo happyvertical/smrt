@@ -1,13 +1,11 @@
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
-import {
-  participantRequestIds,
-  participantSplitRequestKey,
-} from '../development-request-identity.js';
+import { isParticipantSplitOccurrence } from '../development-request-identity.js';
 import {
   DEVELOPMENT_REQUEST_WORK_LINK_TYPE,
   isDevelopmentRequestId,
+  listParticipantSplitOrigins,
   lockDevelopmentRequests,
   ParticipantDevelopmentRequestStateError,
   withDevelopmentRequestTransaction,
@@ -35,7 +33,8 @@ export interface DevelopmentWorkAdapter {
   /**
    * Opt in to titled work creation. Every create or replay must report the
    * original canonical request title for its idempotency key, including null
-   * when that request was untitled.
+   * when that request was untitled. Keep this capability and the title binding
+   * available while the namespace can replay an outstanding work creation.
    */
   verifiesRequestTitle?: true;
   createWorkItem(input: {
@@ -254,48 +253,52 @@ export class DevelopmentRequestService {
       });
       const parentId = requiredId(request.id, 'Development Request');
       const origin = `split:${parentId}`;
-      const unmatchedExisting = await withTenant(
-        { tenantId: request.tenantId },
-        () =>
-          this.requests.list({
-            where: {
-              tenantId: request.tenantId,
-              projectId: request.projectId,
-              integrationId: request.integrationId,
-              origin,
-            },
-            orderBy: 'createdAt ASC',
-          }),
-      );
+      const participantOrigins = request.integrationId
+        ? []
+        : await listParticipantSplitOrigins(this.requests.db, request);
+      const unmatchedExisting =
+        request.integrationId || participantOrigins.length
+          ? await this.requests.list({
+              where: {
+                tenantId: request.tenantId,
+                projectId: request.projectId,
+                integrationId: request.integrationId,
+                ...(request.integrationId
+                  ? { origin }
+                  : { id: participantOrigins.map(({ id }) => id) }),
+              },
+              cache: false,
+              orderBy: request.integrationId
+                ? 'createdAt ASC'
+                : 'createdAt ASC, id ASC',
+            })
+          : [];
       const occurrences = new Map<string, number>();
       for (const { description, type } of parts) {
         const contentIdentity = JSON.stringify([type, description]);
         const occurrence = occurrences.get(contentIdentity) ?? 0;
         occurrences.set(contentIdentity, occurrence + 1);
-        // A transaction may give every split child the same creation time.
-        const participantChildId = request.integrationId
-          ? null
-          : participantRequestIds({
-              tenantId: request.tenantId,
-              projectId: request.projectId,
-              requesterId: request.requesterId,
-              origin,
-              requestKey: participantSplitRequestKey(
-                parentId,
-                type,
-                description,
-                occurrence,
-              ),
-            }).id;
-        const existingIndex = unmatchedExisting.findIndex(
-          (candidate) =>
-            (!participantChildId || candidate.id === participantChildId) &&
-            candidate.description.trim() === description &&
-            candidate.type === type &&
-            candidate.requesterId === request.requesterId &&
-            candidate.participantId === request.participantId &&
-            candidate.visibility === request.visibility,
+        const matches = (candidate: DevelopmentRequest) =>
+          candidate.description.trim() === description &&
+          candidate.type === type &&
+          candidate.requesterId === request.requesterId &&
+          candidate.participantId === request.participantId &&
+          candidate.visibility === request.visibility &&
+          (!!request.integrationId ||
+            isParticipantSplitOccurrence(
+              request,
+              candidate,
+              type,
+              description,
+              occurrence,
+            ));
+        const canonicalIndex = unmatchedExisting.findIndex(
+          (candidate) => candidate.origin === origin && matches(candidate),
         );
+        const existingIndex =
+          canonicalIndex < 0
+            ? unmatchedExisting.findIndex(matches)
+            : canonicalIndex;
         if (existingIndex >= 0) {
           splitRequests.push(unmatchedExisting.splice(existingIndex, 1)[0]);
         } else {

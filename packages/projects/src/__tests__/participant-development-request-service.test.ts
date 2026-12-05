@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DevelopmentRequestHistoryCollection } from '../collections/DevelopmentRequestHistories.js';
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
 import { ProjectIntegrationCollection } from '../collections/ProjectIntegrations.js';
+import {
+  participantRequestIds,
+  participantSplitRequestKey,
+} from '../development-request-identity.js';
 import { DevelopmentRequestWorkLinkCollection } from '../models/delivery-control-plane.js';
 import {
   DevelopmentRequestService,
@@ -819,6 +823,129 @@ describe('participant development request intake', () => {
       service.withdraw({ ...input, requestId: parentId }),
     ).rejects.toBeInstanceOf(ParticipantDevelopmentRequestStateError);
     expect((await service.splitFrom(parent, split)).id).toBe(first.id);
+  });
+
+  it('blocks withdrawal and replays an existing mixed-case split from before the upgrade', async () => {
+    const service = await ParticipantDevelopmentRequestService.create({ db });
+    const parent = await service.submit(input);
+    const originalId = parent.id!;
+    const legacyParentId = originalId.replace(/[a-f]/, (letter) =>
+      letter.toUpperCase(),
+    );
+    const split = {
+      type: 'task' as const,
+      description: 'Historic derived request',
+      reason: 'Separate scope',
+      actorRef: 'historic-triager',
+      occurrence: 0,
+    };
+    // Use the old key and persisted origin directly, independently of new split behavior.
+    const origin = `split:${legacyParentId}`;
+    const { id, historyId } = participantRequestIds({
+      ...input,
+      origin,
+      requestKey: participantSplitRequestKey(
+        legacyParentId,
+        split.type,
+        split.description,
+        split.occurrence,
+      ),
+    });
+    await db.query(
+      `INSERT INTO development_requests
+       (id, slug, context, tenant_id, project_id, requester_id, participant_id,
+        type, description, visibility, origin, discussion, status)
+       VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, 'requester', ?, ?, 'submitted')`,
+      id,
+      `participant-${id}`,
+      tenantA,
+      projectA,
+      userA,
+      userA,
+      split.type,
+      split.description,
+      origin,
+      split.reason,
+    );
+    await db.query(
+      `INSERT INTO development_request_histories
+       (id, slug, context, tenant_id, request_id, from_status, to_status, actor_type,
+        actor_id, note)
+       VALUES (?, ?, '', ?, ?, '', 'submitted', 'system', ?, ?)`,
+      historyId,
+      `participant-${historyId}`,
+      tenantA,
+      id,
+      split.actorRef,
+      split.reason,
+    );
+
+    await expect(
+      service.withdraw({ ...input, requestId: originalId }),
+    ).rejects.toBeInstanceOf(ParticipantDevelopmentRequestStateError);
+    expect(await service.splitFrom(parent, split)).toMatchObject({
+      id,
+      origin,
+    });
+    const triage = await DevelopmentRequestService.create({ db });
+    const result = await triage.triage(parent, {
+      decision: 'split',
+      actorRef: 'second-triager',
+      reason: 'Retried with updated notes',
+      split: [{ type: split.type, description: split.description }],
+    });
+    expect(result.splitRequests).toMatchObject([{ id, origin }]);
+    const children = await db.query(
+      `SELECT id, origin FROM development_requests
+       WHERE tenant_id = ? AND project_id = ? AND lower(origin) = ?`,
+      tenantA,
+      projectA,
+      `split:${originalId}`,
+    );
+    expect(children.rows).toEqual([{ id, origin }]);
+    const histories = await DevelopmentRequestHistoryCollection.create({ db });
+    const history = await histories.listForRequest(tenantA, id);
+    expect(history).toMatchObject([
+      { id: historyId, actorId: split.actorRef, note: split.reason },
+    ]);
+  });
+
+  it('ignores split-like origins outside the exact participant lineage', async () => {
+    const service = await ParticipantDevelopmentRequestService.create({ db });
+    const parent = await service.submit(input);
+    const parentId = parent.id!;
+    const origin = `split:${parentId.toUpperCase()}`;
+    const base = {
+      tenantId: tenantA,
+      projectId: projectA,
+      requesterId: userA,
+      participantId: userA,
+      origin,
+    };
+    for (const row of [
+      { ...base, origin: `SPLIT:${parentId.toUpperCase()}` },
+      { ...base, tenantId: tenantB },
+      { ...base, projectId: projectB },
+      { ...base, requesterId: userB },
+      { ...base, participantId: userB },
+    ]) {
+      const id = randomUUID();
+      await db.query(
+        `INSERT INTO development_requests
+         (id, slug, context, tenant_id, project_id, requester_id, participant_id, origin)
+         VALUES (?, ?, '', ?, ?, ?, ?, ?)`,
+        id,
+        `participant-${id}`,
+        row.tenantId,
+        row.projectId,
+        row.requesterId,
+        row.participantId,
+        row.origin,
+      );
+    }
+    await expect(
+      service.withdraw({ ...input, requestId: parentId }),
+    ).resolves.toMatchObject({ status: 'withdrawn' });
   });
 
   it('validates every participant split type before inserting any child', async () => {

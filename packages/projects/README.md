@@ -187,14 +187,20 @@ transaction. To accept titled requests, an adapter sets
 creation on every call, including `null` for work created from an untitled
 request. Preserve this binding independently of the work item's display
 title. If a replay proposes a different title, triage rejects the mismatch
-before saving a link. Existing adapters can still accept untitled requests.
+before saving a link. Keep title verification and the original title binding
+available for every outstanding work creation in the idempotency namespace.
+Existing opaque adapters can still accept untitled requests. Bringing an
+outstanding title-aware namespace to an opaque adapter requires reconciling
+its external work and local links before switching.
 
 Existing databases must apply the generated migration that relaxes
 `development_requests.integration_id` to nullable and adds the specification,
 question, decision and history tables before enabling these surfaces. The
 title and participant lifecycle migration adds nullable `title` and
 `intake_fingerprint` columns. Existing requests remain readable with no title
-and retain replay compatibility. Run the normal manifest-based `db:migrate`
+and retain replay compatibility. Participant split retries also recognize
+historical mixed-case UUIDs in split origins and keep the original child and
+its history. Run the normal manifest-based `db:migrate`
 and verify schema parity before enabling the updated services. Run
 `pnpm --filter @happyvertical/smrt-projects test:postgres` to exercise the
 participant lifecycle with the repository's disposable PostgreSQL database
