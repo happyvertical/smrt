@@ -814,10 +814,14 @@ describe('participant development request intake', () => {
       actorRef: 'triager',
       occurrence: 0,
     };
-    // PostgreSQL accepts the uppercase spelling of the same UUID.
-    if (db.engine === 'postgres') parent.id = parentId.toUpperCase();
+    // PostgreSQL accepts uppercase spellings of both request and tenant UUIDs.
+    if (db.engine === 'postgres') {
+      parent.id = parentId.toUpperCase();
+      parent.tenantId = tenantA.toUpperCase();
+    }
     const first = await service.splitFrom(parent, split);
     parent.id = parentId;
+    parent.tenantId = tenantA;
     expect(first.origin).toBe(`split:${parentId}`);
     await expect(
       service.withdraw({ ...input, requestId: parentId }),
@@ -946,6 +950,115 @@ describe('participant development request intake', () => {
     await expect(
       service.withdraw({ ...input, requestId: parentId }),
     ).resolves.toMatchObject({ status: 'withdrawn' });
+  });
+
+  it('requires reconciliation when a historical split hashed a mixed-case tenant UUID', async () => {
+    const service = await ParticipantDevelopmentRequestService.create({ db });
+    const tenantId = `a${tenantA.slice(1)}`;
+    const historicalTenantId = `A${tenantId.slice(1)}`;
+    const parent = await service.submit({ ...input, tenantId });
+    const origin = `split:${parent.id}`;
+    const split = {
+      type: 'task' as const,
+      description: 'Historical work needing review',
+      reason: 'Separate scope',
+      actorRef: 'historic-triager',
+      occurrence: 0,
+    };
+    const { id, historyId } = participantRequestIds({
+      ...input,
+      tenantId: historicalTenantId,
+      origin,
+      requestKey: participantSplitRequestKey(
+        parent.id!,
+        split.type,
+        split.description,
+        split.occurrence,
+      ),
+    });
+    await db.query(
+      `INSERT INTO development_requests
+       (id, slug, context, tenant_id, project_id, requester_id, participant_id,
+        type, description, visibility, origin, discussion, status)
+       VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, 'requester', ?, ?, 'submitted')`,
+      id,
+      `participant-${id}`,
+      db.engine === 'postgres' ? historicalTenantId : tenantId,
+      projectA,
+      userA,
+      userA,
+      split.type,
+      split.description,
+      origin,
+      split.reason,
+    );
+    await db.query(
+      `INSERT INTO development_request_histories
+       (id, slug, context, tenant_id, request_id, from_status, to_status, actor_type,
+        actor_id, note)
+       VALUES (?, ?, '', ?, ?, '', 'submitted', 'system', ?, ?)`,
+      historyId,
+      `participant-${historyId}`,
+      tenantId,
+      id,
+      split.actorRef,
+      split.reason,
+    );
+    await expect(service.splitFrom(parent, split)).rejects.toThrow(
+      /requires reconciliation/,
+    );
+    const triage = await DevelopmentRequestService.create({ db });
+    await expect(
+      triage.triage(parent, {
+        decision: 'split',
+        actorRef: 'triager',
+        reason: 'Retry',
+        split: [{ type: split.type, description: split.description }],
+      }),
+    ).rejects.toBeInstanceOf(ParticipantDevelopmentRequestStateError);
+    const children = await db.query(
+      `SELECT id, tenant_id FROM development_requests WHERE tenant_id = ? AND origin = ?`,
+      tenantId,
+      origin,
+    );
+    expect(children.rows).toEqual([{ id, tenant_id: tenantId }]);
+    const histories = await db.query(
+      `SELECT h.id FROM development_request_histories h
+       JOIN development_requests r ON r.id = h.request_id
+       WHERE r.tenant_id = ? AND r.origin = ?`,
+      tenantId,
+      origin,
+    );
+    expect(histories.rows).toEqual([{ id: historyId }]);
+    expect(await service.submit({ ...input, tenantId })).toMatchObject({
+      status: 'submitted',
+    });
+    await expect(
+      service.splitFrom(parent, {
+        ...split,
+        description: 'Separate unambiguous work',
+      }),
+    ).resolves.toMatchObject({ origin });
+  });
+
+  it('replays a verified high occurrence and can insert an adjacent known occurrence', async () => {
+    const service = await ParticipantDevelopmentRequestService.create({ db });
+    const parent = await service.submit(input);
+    const split = {
+      type: 'task' as const,
+      description: 'Sparse split',
+      reason: 'Separate scope',
+      actorRef: 'triager',
+      occurrence: Number.MAX_SAFE_INTEGER - 1,
+    };
+    const first = await service.splitFrom(parent, split);
+    expect((await service.splitFrom(parent, split)).id).toBe(first.id);
+    const adjacent = await service.splitFrom(parent, {
+      ...split,
+      occurrence: Number.MAX_SAFE_INTEGER,
+    });
+    expect(adjacent.id).not.toBe(first.id);
+    expect((await service.splitFrom(parent, split)).id).toBe(first.id);
   });
 
   it('validates every participant split type before inserting any child', async () => {

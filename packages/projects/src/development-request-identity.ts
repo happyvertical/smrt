@@ -8,6 +8,11 @@ interface ParticipantRequestKey {
   requestKey: string;
 }
 
+type ParticipantSplitScope = Pick<
+  ParticipantRequestKey,
+  'tenantId' | 'projectId' | 'requesterId'
+>;
+
 export function participantRequestIds(input: ParticipantRequestKey) {
   const identity = JSON.stringify([
     input.tenantId,
@@ -34,25 +39,76 @@ export function participantSplitRequestKey(
 }
 
 export function isParticipantSplitOccurrence(
-  parent: Pick<ParticipantRequestKey, 'tenantId' | 'projectId' | 'requesterId'>,
+  parent: ParticipantSplitScope,
   candidate: { id: string | null | undefined; origin: string },
   type: string,
   description: string,
   occurrence: number,
 ): boolean {
+  return (
+    candidate.id ===
+    participantSplitOccurrenceId(
+      parent,
+      candidate.origin,
+      type,
+      description,
+      occurrence,
+    )
+  );
+}
+
+/** Detect existing matching children whose occurrence key cannot be verified. */
+export function hasUnverifiedParticipantSplitOccurrences(
+  parent: ParticipantSplitScope,
+  candidates: Array<{ id: string; origin: string }>,
+  split: { type: string; description: string; occurrence: number },
+): boolean {
+  // Bulk triage numbers identical parts from zero. Also recognize direct calls
+  // that use adjacent sparse ordinals without scanning up to a caller's value.
+  const occurrences = new Set(candidates.map((_, index) => index));
+  if (split.occurrence > 0) occurrences.add(split.occurrence - 1);
+  if (split.occurrence < Number.MAX_SAFE_INTEGER)
+    occurrences.add(split.occurrence + 1);
+  const verifiedByOrigin = new Map<string, Set<string>>();
+  return candidates.some(({ id, origin }) => {
+    let verifiedIds = verifiedByOrigin.get(origin);
+    if (!verifiedIds) {
+      verifiedIds = new Set(
+        [...occurrences].map((occurrence) =>
+          participantSplitOccurrenceId(
+            parent,
+            origin,
+            split.type,
+            split.description,
+            occurrence,
+          ),
+        ),
+      );
+      verifiedByOrigin.set(origin, verifiedIds);
+    }
+    return !verifiedIds.has(id);
+  });
+}
+
+function participantSplitOccurrenceId(
+  parent: ParticipantSplitScope,
+  origin: string,
+  type: string,
+  description: string,
+  occurrence: number,
+): string {
   // Old splits incorporated the persisted origin's exact UUID spelling.
-  const parentId = candidate.origin.slice('split:'.length);
-  const { id } = participantRequestIds({
+  const parentId = origin.slice('split:'.length);
+  return participantRequestIds({
     ...parent,
-    origin: candidate.origin,
+    origin,
     requestKey: participantSplitRequestKey(
       parentId,
       type,
       description,
       occurrence,
     ),
-  });
-  return candidate.id === id;
+  }).id;
 }
 
 function stableId(value: string): string {

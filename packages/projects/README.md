@@ -200,7 +200,14 @@ title and participant lifecycle migration adds nullable `title` and
 `intake_fingerprint` columns. Existing requests remain readable with no title
 and retain replay compatibility. Participant split retries also recognize
 historical mixed-case UUIDs in split origins and keep the original child and
-its history. Run the normal manifest-based `db:migrate`
+its history when the occurrence is verifiable. If an existing identical split
+has an opaque historical identity, or a sparse occurrence falls outside the
+verifiable range, an unverified insertion raises
+`ParticipantDevelopmentRequestStateError` and retains the original child and
+history. Use the existing child to continue the work. If the intended split
+requires another identical occurrence, have a project operator reconcile the
+existing child's lineage and history before retrying.
+Run the normal manifest-based `db:migrate`
 and verify schema parity before enabling the updated services. Run
 `pnpm --filter @happyvertical/smrt-projects test:postgres` to exercise the
 participant lifecycle with the repository's disposable PostgreSQL database

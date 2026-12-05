@@ -7,6 +7,7 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
 import {
+  hasUnverifiedParticipantSplitOccurrences,
   isParticipantSplitOccurrence,
   participantRequestIds,
   participantSplitRequestKey,
@@ -248,72 +249,88 @@ export class ParticipantDevelopmentRequestService {
       );
     }
     const id = parent.id;
-    const { tenantId, projectId } = parent;
-    return withDevelopmentRequestTransaction(
-      this.requests.db,
-      tenantId,
-      async (tx) => {
-        await lockDevelopmentRequests(tx, tenantId, [id]);
-        const requests = await DevelopmentRequestCollection.create({
-          ...this.requests.options,
-          db: tx,
-        });
-        const current = await requests.get(
-          { id, tenantId, projectId },
-          { cache: false },
-        );
-        if (!current?.id || current.integrationId)
-          throw new ParticipantDevelopmentRequestUnavailableError();
-        if (current.status === 'withdrawn')
-          throw new ParticipantDevelopmentRequestStateError();
+    const { db } = this.requests;
+    const { projectId } = parent;
+    const tenantId =
+      db.engine === 'postgres' || db.engine === 'pglite'
+        ? parent.tenantId.toLowerCase()
+        : parent.tenantId;
+    return withDevelopmentRequestTransaction(db, tenantId, async (tx) => {
+      await lockDevelopmentRequests(tx, tenantId, [id]);
+      const requests = await DevelopmentRequestCollection.create({
+        ...this.requests.options,
+        db: tx,
+      });
+      const current = await requests.get(
+        { id, tenantId, projectId },
+        { cache: false },
+      );
+      if (!current?.id || current.integrationId)
+        throw new ParticipantDevelopmentRequestUnavailableError();
+      if (current.status === 'withdrawn')
+        throw new ParticipantDevelopmentRequestStateError();
 
-        const description = input.description.trim();
-        const canonicalOrigin = `split:${current.id}`;
-        const matchingOrigins = (
-          await listParticipantSplitOrigins(tx, current)
-        ).filter((candidate) =>
-          isParticipantSplitOccurrence(
-            current,
-            candidate,
-            input.type,
-            description,
-            input.occurrence,
-          ),
-        );
-        const origin =
-          matchingOrigins.find(
-            (candidate) => candidate.origin === canonicalOrigin,
-          )?.origin ??
-          matchingOrigins[0]?.origin ??
-          canonicalOrigin;
-        const requestKey = participantSplitRequestKey(
-          origin.slice('split:'.length),
+      const description = input.description.trim();
+      const canonicalOrigin = `split:${current.id}`;
+      const identicalChildren = (
+        await listParticipantSplitOrigins(tx, current)
+      ).filter(
+        (candidate) =>
+          candidate.type === input.type &&
+          candidate.description?.trim() === description,
+      );
+      const matchingOrigins = identicalChildren.filter((candidate) =>
+        isParticipantSplitOccurrence(
+          current,
+          candidate,
           input.type,
           description,
           input.occurrence,
+        ),
+      );
+      const existingOrigin =
+        matchingOrigins.find(
+          (candidate) => candidate.origin === canonicalOrigin,
+        )?.origin ?? matchingOrigins[0]?.origin;
+      if (
+        !existingOrigin &&
+        hasUnverifiedParticipantSplitOccurrences(current, identicalChildren, {
+          ...input,
+          description,
+        })
+      ) {
+        throw new ParticipantDevelopmentRequestStateError(
+          'An existing participant split requires reconciliation before creating another identical split.',
         );
-        return this.persist(
-          {
-            tenantId,
-            projectId,
-            requesterId: current.requesterId,
-            requestKey,
-            type: input.type,
-            description,
-            visibility: current.visibility,
-          },
-          {
-            participantId: current.participantId,
-            evidence: current.getEvidence(),
-            origin,
-            discussion: input.reason,
-            actorId: input.actorRef,
-            actorType: 'system',
-          },
-          tx,
-        );
-      },
-    );
+      }
+      const origin = existingOrigin ?? canonicalOrigin;
+      const requestKey = participantSplitRequestKey(
+        origin.slice('split:'.length),
+        input.type,
+        description,
+        input.occurrence,
+      );
+      return this.persist(
+        {
+          tenantId: current.tenantId,
+          projectId: current.projectId,
+          requesterId: current.requesterId,
+          requestKey,
+          type: input.type,
+          description,
+          visibility: current.visibility,
+        },
+        {
+          participantId: current.participantId,
+          evidence: current.getEvidence(),
+          origin,
+          discussion: input.reason,
+          actorId: input.actorRef,
+          actorType: 'system',
+        },
+        tx,
+      );
+    });
   }
 
   private async persist(

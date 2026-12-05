@@ -19,8 +19,8 @@ export function isDevelopmentRequestId(value: unknown): value is string {
 }
 
 export class ParticipantDevelopmentRequestStateError extends Error {
-  constructor() {
-    super('This development request is no longer editable.');
+  constructor(message = 'This development request is no longer editable.') {
+    super(message);
     this.name = 'ParticipantDevelopmentRequestStateError';
   }
 }
@@ -62,10 +62,17 @@ export async function listParticipantSplitOrigins(
     DevelopmentRequest,
     'id' | 'tenantId' | 'projectId' | 'requesterId' | 'participantId'
   >,
-): Promise<Array<{ id: string; origin: string }>> {
+): Promise<
+  Array<{
+    id: string;
+    origin: string;
+    type: string;
+    description: string | null;
+  }>
+> {
   if (!parent.id) return [];
   const { rows } = await tx.query(
-    `SELECT id, origin FROM development_requests
+    `SELECT id, origin, type, description FROM development_requests
      WHERE tenant_id = ? AND project_id = ? AND requester_id = ? AND participant_id = ?
        AND integration_id IS NULL AND substr(origin, 1, 6) = 'split:' AND lower(origin) = ?
      ORDER BY created_at, id`,
@@ -75,5 +82,10 @@ export async function listParticipantSplitOrigins(
     parent.participantId,
     `split:${parent.id.toLowerCase()}`,
   );
-  return rows.map(({ id, origin }) => ({ id, origin }));
+  return rows.map(({ id, origin, type, description }) => ({
+    id,
+    origin,
+    type,
+    description,
+  }));
 }
