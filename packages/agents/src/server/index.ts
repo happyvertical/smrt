@@ -69,18 +69,27 @@ export {
 } from './data-surface-actions.js';
 export {
   type AnswerExternalCodingAgentRequest,
+  type AppendExternalCodingAgentActivity,
+  EXTERNAL_CODING_AGENT_ACTIVITY_MAX_BYTES,
   EXTERNAL_CODING_AGENT_RUN_TYPE,
+  type ExternalCodingAgentActivity,
+  type ExternalCodingAgentActivityPage,
+  type ExternalCodingAgentActivityType,
   type ExternalCodingAgentAnswer,
   type ExternalCodingAgentAttemptTarget,
   type ExternalCodingAgentAuthorization,
+  type ExternalCodingAgentLiveness,
+  type ExternalCodingAgentLivenessState,
   type ExternalCodingAgentOutcome,
   type ExternalCodingAgentOutcomeKind,
   ExternalCodingAgentRunError,
   ExternalCodingAgentRuns,
   type ExternalCodingAgentRunsOptions,
   type OpenExternalCodingAgentSession,
+  type ReadExternalCodingAgentActivity,
   type ReportExternalCodingAgentOutcome,
   type StartExternalCodingAgentAttempt,
+  type StreamExternalCodingAgentActivity,
 } from './external-coding-agent-runs.js';
 export type {
   DataSurfaceActionJobArgs,
