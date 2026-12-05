@@ -1552,14 +1552,67 @@ table, and a migrate of a JSON database that still holds
   and tail and `withheld: ['head', 'tail']`; their `originalBytes` is kept.
   Whole payloads are unaffected.
 
-## 10. What is deliberately not here
+## 10. External coding-agent runs
 
-A model-driven loop driver, workspace tools, a sandbox, a blob store, dataset
-and grader tables and an eval runner are not part of this model. The model is
-shaped so that adding them later adds rows and event types rather than
-renames: a coding agent would be a run type owned by the agents package, one
-run per task, one event per action and observation, a grader writing an
-evaluation, and many runs compared as one experiment.
+`ExternalCodingAgentRuns` from `@happyvertical/smrt-agents/server` tracks
+agents that execute in another process or on another machine. After the host
+bootstraps the system tables, it creates a service with the authenticated
+`tenantId`, `actorId`, database, usage tracking setting, and an application
+`authorize` callback. The callback receives the stored subject and usage
+ownership, supervisor, operation, and attempt and runner identities where
+applicable. Use its database argument for authorization reads. A mutating
+operation can retry its transaction, so the callback must be read-only and
+safe to repeat. The application authenticates both the runner and supervisor
+and controls access to the content referenced by the run. Supply a root
+database handle for standalone operations. When supplying a transaction
+handle, the caller owns rollback if any operation throws.
+
+1. `openSession` stores a supervisor and optional application subject
+   reference. A child session names its parent session, and the application
+   must authorize access to the parent as well as opening the child.
+2. `startAttempt` creates a child run of that session with a separate run ID,
+   assigned runner, and revision zero. Pass `replacesAttemptId: null` the
+   first time, or pass the exact current ID to replace it. Replacing a live
+   attempt cancels it. `getSession` recovers the active ID after a restart.
+3. The assigned runner uses `report` with its session ID, attempt ID, and
+   current revision to report `needs-input`, `completed`, or `failed`.
+   A needs-input report requires an opaque request reference. The status,
+   next revision, and supervisor event commit together. Repeating the same
+   report returns the original event. A different outcome or reference at
+   the same revision is a conflict.
+4. The responsible supervisor reads `readOutcomes(sessionId, { after })`
+   without the originating chat or runner. Keep the session ID in the host's
+   durable subject binding. Persist each event's stable ID with the host's
+   handling result and advance the cursor only after handling succeeds, so
+   polling after a crash safely replays unprocessed events.
+5. To answer needs-input, pass that event's session ID, attempt ID, and
+   revision to `answer`, with an opaque `answerRef`. Only the current
+   waiting revision can accept the command. The answer and resume commit
+   together. Competing or stale answers are refused. The assigned runner
+   can recover the same command with `readAnswer` at the resumed revision,
+   one higher than the needs-input event's revision. The external harness
+   must use the command ID as its idempotency key when applying the answer
+   and check that it still owns the intended attempt. A host job claim can
+   additionally fence runner reports and answer reads via `runnerFence`.
+6. After all children have finished and the supervisor has processed its
+   inbox, call `closeSession` with the last processed sequence (zero for
+   an empty inbox). The existing AI run retention policy applies after close.
+
+`recordUsage` associates exclusive provider measurements with the attempt's
+run ID and applies the external usage recorder's sequence and epoch rules.
+Use separate, nonoverlapping counters for each attempt. Session runs are
+containers and receive no copied usage rows. Look up those rows via
+`summarizeExternalAgentUsage` for the authorized workspace and project, or
+pass `projectId: null` explicitly for projectless work. Projectless sessions
+can omit a usage scope, in which case the workspace ID defaults to the
+tenant ID. Externally measured usage is reported by the harness and does not
+enforce the in-process AI run budgets.
+
+## 11. Out of scope
+
+Scheduling external runners, storing transcripts, workspace tools, a sandbox,
+a blob store, dataset and grader tables, an eval runner, and a model-driven
+loop driver are outside the run contract.
 
 Also left out on purpose: resuming a `failed` or `cancelled` run in place (a
 failed workflow is retried as a new run, section 7), a run opened without

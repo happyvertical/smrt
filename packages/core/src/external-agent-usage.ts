@@ -4,6 +4,7 @@ import {
   isEmbeddedDatabase,
   withEmbeddedWriteTransaction,
 } from './embedded-write-queue.js';
+import { getAiRun } from './system/ai-run-model.js';
 import { sha256Hex } from './utils/sha256.js';
 
 export const EXTERNAL_AGENT_USAGE_OPERATION = 'external-agent';
@@ -23,8 +24,8 @@ export type ExternalAgentCounters = Partial<
 export interface ExternalAgentUsageBinding {
   tenantId: string;
   workspaceId: string;
-  projectId: string;
-  taskId: string;
+  projectId?: string;
+  taskId?: string;
   sessionId: string;
   parentSessionId?: string;
   role: string;
@@ -52,6 +53,8 @@ export interface ExternalAgentUsageReporter {
 }
 export interface ExternalAgentUsageReceipt {
   reporter?: ExternalAgentUsageReporter;
+  /** The AI run charged by a run-bound receipt. */
+  runId?: string;
   id: string;
   report: ExternalAgentUsageReport;
   delta: Record<ExternalAgentCounter, number | null>;
@@ -124,11 +127,16 @@ function binding(value: ExternalAgentUsageBinding): ExternalAgentUsageBinding {
   const result: Record<string, string> = {};
   for (const key of bindingKeys) {
     const field = value[key as keyof ExternalAgentUsageBinding];
-    if (key === 'parentSessionId' && field === undefined) continue;
+    if (
+      (key === 'parentSessionId' || key === 'projectId' || key === 'taskId') &&
+      field === undefined
+    )
+      continue;
     text(field);
     result[key] = field;
   }
   if (result.sessionId === result.parentSessionId) reject('self parent');
+  if (result.taskId && !result.projectId) reject('task requires a project');
   return result as unknown as ExternalAgentUsageBinding;
 }
 /** Validate and copy only the public structured contract; arbitrary tags are refused. */
@@ -335,8 +343,11 @@ export class ExternalAgentUsageRecorder {
     private readonly db: DatabaseInterface,
     trustedBinding: ExternalAgentUsageBinding,
     reporter?: ExternalAgentUsageReporter,
+    private readonly runId?: string,
   ) {
     this.binding = binding(trustedBinding);
+    if (runId !== undefined && runId !== this.binding.sessionId)
+      reject('run ID must match the usage session');
     if (reporter !== undefined) {
       object(reporter, ['reporterId', 'reporterType']);
       text(reporter.reporterId);
@@ -365,10 +376,15 @@ export class ExternalAgentUsageRecorder {
       async (tx) => {
         const existing = await read(tx, this.binding, report.sequence);
         if (existing) {
-          if (!same(existing.report, report))
+          if (!same(existing.report, report) || existing.runId !== this.runId)
             reject('conflicting replay', 'conflict');
           return existing;
         }
+        if (
+          this.runId !== undefined &&
+          !(await getAiRun(tx, this.runId, { tenantId: this.binding.tenantId }))
+        )
+          reject('run unavailable');
         const previous =
           report.sequence === 0
             ? null
@@ -380,6 +396,7 @@ export class ExternalAgentUsageRecorder {
         if (previous) {
           const last = previous.report;
           if (
+            previous.runId !== this.runId ||
             !same(last.binding, report.binding) ||
             last.provider !== report.provider ||
             last.model !== report.model ||
@@ -450,12 +467,13 @@ export class ExternalAgentUsageRecorder {
           id: rowId(this.binding, report.sequence),
           report,
           delta,
+          ...(this.runId !== undefined ? { runId: this.runId } : {}),
           ...(this.reporter ? { reporter: { ...this.reporter } } : {}),
         };
         const won = await tx.query(
           // `call_id` and `entry_call_id` are the row's own id, as for every
           // usage row (#5005).
-          `INSERT INTO _smrt_ai_usage (id,call_id,entry_call_id,provider,model,operation,prompt_tokens,completion_tokens,total_tokens,estimated_cost,duration,class_name,tenant_id,tags,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING RETURNING id`,
+          `INSERT INTO _smrt_ai_usage (id,call_id,entry_call_id,provider,model,operation,prompt_tokens,completion_tokens,total_tokens,estimated_cost,duration,class_name,tenant_id,tags,created_at,run_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING RETURNING id`,
           receipt.id,
           receipt.id,
           receipt.id,
@@ -471,13 +489,18 @@ export class ExternalAgentUsageRecorder {
           this.binding.tenantId,
           JSON.stringify(receipt),
           report.observedAt,
+          this.runId ?? null,
         );
         if (won.rows.length) {
           written = { state, receipt };
           return receipt;
         }
         const winner = await read(tx, this.binding, report.sequence);
-        if (!winner || !same(winner.report, report))
+        if (
+          !winner ||
+          !same(winner.report, report) ||
+          winner.runId !== this.runId
+        )
           reject('conflicting concurrent replay', 'conflict');
         return winner;
       },
@@ -558,7 +581,8 @@ function summarizeReceipts(
 export interface ExternalAgentUsageQuery {
   tenantId: string;
   workspaceId: string;
-  projectId: string;
+  /** Pass null explicitly for projectless usage. */
+  projectId: string | null;
   taskId?: string;
   sessionId?: string;
 }
@@ -576,8 +600,11 @@ export async function summarizeExternalAgentUsage(
   ]);
   text(scope.tenantId);
   text(scope.workspaceId);
-  text(scope.projectId);
-  if (scope.taskId !== undefined) text(scope.taskId);
+  if (scope.projectId !== null) text(scope.projectId);
+  if (scope.taskId !== undefined) {
+    text(scope.taskId);
+    if (scope.projectId === null) reject('task requires a project');
+  }
   if (scope.sessionId !== undefined) text(scope.sessionId);
   const result = await db.query(
     "SELECT tags, class_name FROM _smrt_ai_usage WHERE tenant_id = ? AND operation = ? AND id LIKE 'external-agent:%'",
@@ -600,7 +627,7 @@ export async function summarizeExternalAgentUsage(
     else byStream.set(stream, [receipt]);
     if (
       candidate.workspaceId !== scope.workspaceId ||
-      candidate.projectId !== scope.projectId ||
+      (candidate.projectId ?? null) !== scope.projectId ||
       (scope.taskId !== undefined && candidate.taskId !== scope.taskId) ||
       (scope.sessionId !== undefined && candidate.sessionId !== scope.sessionId)
     )

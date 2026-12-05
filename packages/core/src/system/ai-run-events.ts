@@ -20,10 +20,12 @@ import {
 import {
   AI_RUN_COLUMNS,
   AiRunNotFoundError,
+  type AiRunReadScope,
   type AiRunRow,
   type AiRunTx,
   type AiRunTxOptions,
   aiRunQuery,
+  aiRunScopeClause,
   assertAiRunFence,
   dateOrNull,
   forUpdate,
@@ -146,7 +148,7 @@ export interface AiRunEventInput {
   payload?: unknown;
   /** A pointer at content the host already stores (a chat message, a file). */
   payloadRef?: string | null;
-  /** For a `handoff` to a child run. */
+  /** Associated child run, such as the destination of a `handoff`. */
   childRunId?: string | null;
 }
 
@@ -798,7 +800,55 @@ export function toAiRunEvent(row: Record<string, unknown>): AiRunEvent {
   };
 }
 
-/** A call's usage row, as a trajectory shows it. */
+export interface AiRunEventReadOptions {
+  /** Start strictly after this sequence number. */
+  after?: number;
+  /** Read only this event ID. */
+  id?: string;
+  /** Read only events with this name. */
+  name?: string;
+  /** Defaults to 100, valid up to 1000. */
+  limit?: number;
+}
+
+/** Read a bounded page of run events within a required run scope. */
+export async function listAiRunEvents(
+  db: DatabaseInterface,
+  runId: string,
+  scope: AiRunReadScope,
+  options: AiRunEventReadOptions = {},
+): Promise<AiRunEvent[]> {
+  const { after = 0, id, name, limit = 100 } = options;
+  if (!scope || scope.tenantId === undefined) {
+    throw new TypeError('listAiRunEvents: a tenant scope is required');
+  }
+  if (
+    !Number.isSafeInteger(after) ||
+    after < 0 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 1000
+  ) {
+    throw new RangeError('listAiRunEvents: invalid cursor or page size');
+  }
+  const scoped = aiRunScopeClause(scope, 4);
+  const params: unknown[] = [runId, after, limit, ...scoped.params];
+  const filters: string[] = [];
+  if (id !== undefined) filters.push(` AND e.id = $${params.push(id)}`);
+  if (name !== undefined) filters.push(` AND e.name = $${params.push(name)}`);
+  return getRows(
+    await aiRunQuery(
+      db,
+      `SELECT e.* FROM _smrt_ai_run_events e
+        JOIN _smrt_ai_runs r ON r.id = e.run_id
+       WHERE e.run_id = $1 AND e.seq > $2${scoped.sql}${filters.join('')}
+       ORDER BY e.seq LIMIT $3`,
+      ...params,
+    ),
+  ).map(toAiRunEvent);
+}
+
+/** Usage joined to a call event in a trajectory. */
 export interface AiRunTrajectoryUsage {
   callId: string;
   entryCallId: string | null;
