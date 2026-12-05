@@ -848,7 +848,7 @@ Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
 --ignore-scripts`), builds the app, runs `smrt desktop bundle` and `smrt desktop
 build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
-x64) and, outside pull requests, uploads the unsigned installer (one
+x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
 
@@ -867,8 +867,10 @@ The eight secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
-copied through as `.deb` (no code signing, no updater entry); Windows is not
-offered by this workflow.
+copied through as `.deb` (no code signing, no updater entry). Choose
+`x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
+unsigned NSIS installer. A release request containing that target fails during
+planning until the workflow supports Authenticode signing.
 
 What the caller commits: `smrt-desktop.json` with the product identity,
 `icons` and `updaterPublicKey` (the public half of the Tauri updater key; the

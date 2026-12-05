@@ -82,6 +82,42 @@ const nonComment = (body: string) =>
     .filter((line) => !/^\s*#/.test(line))
     .join('\n');
 
+const plan = (env: Record<string, string>) => {
+  const script = /node --input-type=module -e '\n([\s\S]*?)\n {10}'/.exec(
+    job('plan').body,
+  )?.[1];
+  if (!script) throw new Error('no inline plan script');
+  const dir = mkdtempSync(join(tmpdir(), 'plan-'));
+  const out = join(dir, 'out');
+  try {
+    writeFileSync(out, '');
+    const result = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', script],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          APP_DIR: '.',
+          TARGETS: 'aarch64-apple-darwin',
+          BRIDGE_PATH:
+            'node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.mjs',
+          DESKTOP_VERSION: '',
+          RELEASE: 'false',
+          GITHUB_OUTPUT: out,
+          ...env,
+        },
+      },
+    );
+    const outputs = new URLSearchParams(
+      readFileSync(out, 'utf8').trimEnd().replaceAll('\n', '&'),
+    );
+    return { status: result.status, stderr: result.stderr, outputs };
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+};
+
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   it('has the jobs plan, release-preflight, build, sign and publish', () => {
     expect(jobs.map((j) => j.id)).toEqual([
@@ -240,6 +276,14 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(code).not.toMatch(/node "[^$"][^"]*\.mjs"/);
   });
 
+  it('archives the unsigned installer without a Windows drive letter in the tar arguments', () => {
+    const step = job('build').steps.find(
+      (candidate) => candidate.name === 'Archive the unsigned installer',
+    );
+    expect(step?.body).toContain('working-directory: ${{ runner.temp }}');
+    expect(step?.body).toContain('run: tar -C installer -cf installer.tar .');
+  });
+
   it('hops the bundle and the unsigned output as directories, never archives', () => {
     const build = job('build');
     const hops = build.steps.filter((s) =>
@@ -363,39 +407,71 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   });
 
   it('refuses a missing bridge_path and takes a scoped node_modules path', () => {
-    const script =
-      /node --input-type=module -e '\n([\s\S]*?)\n {10}'/.exec(
-        job('plan').body,
-      )?.[1] ?? '';
-    const plan = (env: Record<string, string>) => {
-      const dir = mkdtempSync(join(tmpdir(), 'plan-'));
-      const out = join(dir, 'out');
-      writeFileSync(out, '');
-      const status = spawnSync(
-        process.execPath,
-        ['--input-type=module', '-e', script],
-        {
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            APP_DIR: '.',
-            TARGETS: 'aarch64-apple-darwin',
-            BRIDGE_PATH:
-              'node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.mjs',
-            DESKTOP_VERSION: '',
-            GITHUB_OUTPUT: out,
-            ...env,
-          },
-        },
-      ).status;
-      rmSync(dir, { recursive: true });
-      return status;
-    };
-    expect(plan({})).toBe(0);
-    expect(plan({ BRIDGE_PATH: '' })).toBe(1);
+    expect(plan({}).status).toBe(0);
+    expect(plan({ BRIDGE_PATH: '' }).status).toBe(1);
     for (const BRIDGE_PATH of ['../x.mjs', '/x.mjs', 'a b.mjs', '$(id).mjs']) {
-      expect(plan({ BRIDGE_PATH }), BRIDGE_PATH).toBe(1);
+      expect(plan({ BRIDGE_PATH }).status, BRIDGE_PATH).toBe(1);
     }
+  });
+
+  it('plans native Windows x64 smoke alongside macOS and Linux for unsigned builds', () => {
+    const targets =
+      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-msvc';
+    const result = plan({ TARGETS: targets });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.outputs.get('targets')).toBe(targets);
+    expect(JSON.parse(result.outputs.get('matrix') ?? '')).toEqual({
+      include: [
+        { target: 'aarch64-apple-darwin', runner: 'macos-15', smoke: true },
+        {
+          target: 'x86_64-unknown-linux-gnu',
+          runner: 'ubuntu-latest',
+          smoke: true,
+        },
+        {
+          target: 'x86_64-pc-windows-msvc',
+          runner: 'windows-latest',
+          smoke: true,
+        },
+      ],
+    });
+    expect(result.outputs.get('sign_matrix')).toBe('{"include":[]}');
+    expect(plan({ TARGETS: 'aarch64-pc-windows-msvc' }).status).toBe(1);
+  });
+
+  it('rejects Windows releases in the planner before producing any outputs', () => {
+    expect(job('plan').body).toContain('RELEASE: ${{ inputs.release }}');
+    for (const TARGETS of [
+      'x86_64-pc-windows-msvc',
+      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-msvc',
+    ]) {
+      const result = plan({ TARGETS, RELEASE: 'true' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        'Windows consumer releases require Authenticode signing',
+      );
+      expect([...result.outputs]).toEqual([]);
+    }
+  });
+
+  it('keeps the macOS and Linux signing matrix for release requests', () => {
+    const result = plan({
+      TARGETS:
+        'aarch64-apple-darwin,x86_64-apple-darwin,x86_64-unknown-linux-gnu',
+      RELEASE: 'true',
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.outputs.get('sign_matrix') ?? '')).toEqual({
+      include: [
+        { target: 'aarch64-apple-darwin', runner: 'macos-15' },
+        { target: 'x86_64-apple-darwin', runner: 'macos-15' },
+        {
+          target: 'x86_64-unknown-linux-gnu',
+          runner: 'ubuntu-latest',
+          installer_dir: 'deb',
+        },
+      ],
+    });
   });
 
   it('refuses an app without its own lockfile before installing', () => {
@@ -602,7 +678,12 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(job('sign').body).toContain('runs-on: ${{ matrix.runner }}');
     expect(job('sign').body).not.toContain('fromJSON(matrix.runner)');
     for (const m of text.matchAll(/runner: "([^"]+)"/g)) {
-      expect(['macos-15', 'macos-15-intel', 'ubuntu-latest']).toContain(m[1]);
+      expect([
+        'macos-15',
+        'macos-15-intel',
+        'ubuntu-latest',
+        'windows-latest',
+      ]).toContain(m[1]);
     }
   });
 });
