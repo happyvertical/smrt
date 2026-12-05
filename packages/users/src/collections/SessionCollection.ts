@@ -13,6 +13,15 @@ import {
   type SessionAuthMethod,
 } from '../models/Session.js';
 import { ServicePrincipalError } from '../models/User.js';
+import {
+  DEVICE_ENROLLMENT_AUTH_METHOD,
+  DEVICE_ENROLLMENT_DATA_KEY,
+  type DeviceEnrollmentBinding,
+  type DeviceEnrollmentScope,
+  deviceEnrollmentId,
+  isDeviceEnrollmentBinding,
+  matchesDeviceEnrollment,
+} from '../services/device-enrollment.js';
 import { SessionStatus } from '../types/index.js';
 
 /**
@@ -104,6 +113,32 @@ export class SessionCollection extends SmrtCollection<Session> {
    * session, terminal approval, tenant switch or host call can mint one.
    */
   async createSession(options: CreateSessionOptions): Promise<Session> {
+    if (
+      options.authMethod === DEVICE_ENROLLMENT_AUTH_METHOD ||
+      (options.data && Object.hasOwn(options.data, DEVICE_ENROLLMENT_DATA_KEY))
+    ) {
+      throw new Error('Device enrollment requires an approved device code.');
+    }
+    return this.mintSession(options);
+  }
+
+  /** Internal mint for use by the terminal approval transaction. */
+  async createDeviceEnrollment(
+    scope: DeviceEnrollmentBinding,
+    ttl: number,
+  ): Promise<Session> {
+    if (!isDeviceEnrollmentBinding(scope))
+      throw new Error('Invalid device enrollment scope.');
+    return this.mintSession({
+      authMethod: DEVICE_ENROLLMENT_AUTH_METHOD,
+      data: { [DEVICE_ENROLLMENT_DATA_KEY]: { ...scope } },
+      tenantId: scope.tenantId,
+      ttl,
+      userId: scope.userId,
+    });
+  }
+
+  private async mintSession(options: CreateSessionOptions): Promise<Session> {
     if (await this.isSessionlessPrincipal(options.userId))
       throw new ServicePrincipalError(
         'A service principal can never hold a session',
@@ -216,6 +251,50 @@ export class SessionCollection extends SmrtCollection<Session> {
    * Returns null if session doesn't exist, is expired, or is revoked
    */
   async findValidSession(sessionId: string): Promise<Session | null> {
+    const session = await this.findLiveSession(sessionId);
+    if (!session || session.authMethod === DEVICE_ENROLLMENT_AUTH_METHOD)
+      return null;
+    return session;
+  }
+
+  /** Look up a restricted row only against the caller's exact expected scope. */
+  async findDeviceEnrollment(
+    sessionId: string,
+    expected: DeviceEnrollmentScope,
+  ): Promise<Session | null> {
+    if (deviceEnrollmentId(sessionId) !== expected.enrollmentId) return null;
+    const session = await this.findLiveSession(sessionId);
+    if (
+      session?.authMethod !== DEVICE_ENROLLMENT_AUTH_METHOD ||
+      session.isLayered() ||
+      session.userId !== expected.userId ||
+      session.tenantId !== expected.tenantId ||
+      !matchesDeviceEnrollment(
+        session.getData(DEVICE_ENROLLMENT_DATA_KEY),
+        expected,
+      )
+    )
+      return null;
+    return session;
+  }
+
+  /** Revoke a restricted row by its public generation handle and exact scope. */
+  async revokeDeviceEnrollment(
+    expected: DeviceEnrollmentScope,
+  ): Promise<boolean> {
+    const candidates = await this.activeSessionIds('user_id', expected.userId, {
+      column: 'auth_method',
+      value: DEVICE_ENROLLMENT_AUTH_METHOD,
+    });
+    const candidate = candidates.find(
+      (id) => deviceEnrollmentId(id) === expected.enrollmentId,
+    );
+    if (!candidate || !(await this.findDeviceEnrollment(candidate, expected)))
+      return false;
+    return this.revokeSession(candidate);
+  }
+
+  private async findLiveSession(sessionId: string): Promise<Session | null> {
     const session = await this.get(sessionId);
     if (!session) return null;
     // A session row for a service principal (#5245) can only exist if it was
@@ -558,6 +637,7 @@ export class SessionCollection extends SmrtCollection<Session> {
     // Server-set: tenant-switch rotation writes the authentication time and
     // passkey sign-in writes the passkey row id; neither is caller data.
     if (
+      key === DEVICE_ENROLLMENT_DATA_KEY ||
       key === SESSION_DATA_KEYS.authenticatedAt ||
       key === SESSION_DATA_KEYS.reauthenticatedAt ||
       key === SESSION_DATA_KEYS.oidcStepUpIntent ||
