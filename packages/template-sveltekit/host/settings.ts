@@ -5,6 +5,10 @@ import type {
   InferenceSettingsController,
   InferenceSettingsOutcome,
 } from '@happyvertical/smrt-inference/server';
+import {
+  inferenceHistoryResponse,
+  inferenceTranscriptResponse,
+} from '@happyvertical/smrt-inference/server';
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { error, fail } from '@sveltejs/kit';
 import type { createCookbookHost } from './server.js';
@@ -185,4 +189,31 @@ export function createInferenceSettingsPage(
   };
 
   return { load, actions };
+}
+
+/** Both scaffold and cookbook host mount the same session-bound reads. */
+export function createInferenceHistoryRoutes(
+  controller: InferenceSettingsController,
+  database: () => Promise<import('@happyvertical/sql').DatabaseInterface>,
+) {
+  return {
+    // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method name.
+    POST: (event: { locals: unknown; request: Request }) =>
+      inferenceHistoryResponse(
+        controller,
+        requireSettingsSession(event.locals),
+        event.request,
+      ),
+    // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method name.
+    GET: async (event: { locals: unknown; request: Request }) => {
+      const session = requireSettingsSession(event.locals);
+      if (!session.can('inference.customize')) error(403, 'Not allowed');
+      return inferenceTranscriptResponse(
+        await database(),
+        session,
+        session.userId,
+        event.request,
+      );
+    },
+  };
 }

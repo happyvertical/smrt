@@ -15,7 +15,11 @@ export interface Props {
   /** Optional user profile for editing. */
   profile?: Profile | null;
   /** Callback invoked with name, email, and status when form is submitted. */
-  onsubmit: (data: { name: string; email: string; status: UserStatus }) => void;
+  onsubmit: (data: {
+    name: string;
+    email: string;
+    status: UserStatus;
+  }) => void | Promise<void>;
   /** Callback invoked when the form is canceled. */
   oncancel?: () => void;
   /** Blocks form input while user changes are being processed. */
@@ -29,6 +33,8 @@ const {
   oncancel,
   loading = false,
 }: Props = $props();
+
+const formId = $props.id();
 
 function getInitialFormState() {
   return {
@@ -50,10 +56,13 @@ let appliedProfile: Profile | null = initialFormState.profile;
 // Drive the options from the enum so the form can never offer a value that
 // isn't a real UserStatus (previously offered `deactivated`, which is not an
 // enum member, and omitted `inactive`).
-const statusOptions = Object.values(UserStatus).map((value) => ({
-  value,
-  label: value.charAt(0).toUpperCase() + value.slice(1),
-}));
+const statusOptions = $derived(
+  Object.values(UserStatus).map((value) => ({
+    value,
+    label: t(M[`users.management.${value}`]),
+  })),
+);
+let saveFailed = $state(false);
 
 $effect(() => {
   if (appliedUser === user && appliedProfile === profile) {
@@ -67,29 +76,35 @@ $effect(() => {
   status = user?.status ?? UserStatus.ACTIVE;
 });
 
-function handleSubmit() {
-  onsubmit({ name, email, status });
+async function handleSubmit() {
+  saveFailed = false;
+  try {
+    await onsubmit({ name, email, status });
+  } catch {
+    saveFailed = true;
+  }
 }
 </script>
 
 <div class="smrt-user-form__root" data-smrt-component="UserForm">
+  {#if saveFailed}<p role="alert">{t(M['users.management.save_failed'])}</p>{/if}
   <Form class="user-form" onsubmit={handleSubmit}>
     <div class="smrt-user-form__field" data-smrt-part="field">
-      <label for="name">Name</label>
-      <Input id="name" type="text" bind:value={name} required disabled={loading} />
+      <label for={`${formId}-name`}>{t(M['users.management.name'])}</label>
+      <Input id={`${formId}-name`} type="text" bind:value={name} required disabled={loading} />
     </div>
 
     <div class="smrt-user-form__field" data-smrt-part="field">
-      <label for="email">Email</label>
-      <Input id="email" type="email" bind:value={email} required disabled={loading || !!user} />
+      <label for={`${formId}-email`}>{t(M['users.management.email'])}</label>
+      <Input id={`${formId}-email`} type="email" bind:value={email} required disabled={loading || !!user} />
       {#if user}
         <span class="smrt-user-form__hint" data-smrt-part="description">{t(M['users.user_form.email_cannot_be_changed'])}</span>
       {/if}
     </div>
 
     <div class="smrt-user-form__field" data-smrt-part="field">
-      <label for="status">Status</label>
-      <Select id="status" bind:value={status} disabled={loading}>
+      <label for={`${formId}-status`}>{t(M['users.management.status'])}</label>
+      <Select id={`${formId}-status`} bind:value={status} disabled={loading}>
         {#each statusOptions as option (option.value)}
           <option value={option.value}>{option.label}</option>
         {/each}
@@ -99,14 +114,14 @@ function handleSubmit() {
     <div class="smrt-user-form__actions" data-smrt-part="actions">
       {#if oncancel}
         <Button variant="secondary" type="button" onclick={oncancel} disabled={loading}>
-          Cancel
+          {t(M['users.management.cancel'])}
         </Button>
       {/if}
       <Button variant="primary" type="submit" disabled={loading}>
         {#if loading}
-          Saving...
+          {t(M['users.management.saving'])}
         {:else}
-          {user ? 'Update User' : 'Create User'}
+          {t(user ? M['users.management.update'] : M['users.management.create'])}
         {/if}
       </Button>
     </div>
@@ -128,6 +143,7 @@ function handleSubmit() {
   }
   .smrt-user-form__actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--smrt-spacing-sm, 0.5rem);
     margin-top: var(--smrt-spacing-sm, 0.5rem);

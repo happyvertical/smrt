@@ -39,10 +39,10 @@
 
 import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { isTransactionHandle } from '@happyvertical/sql/query';
 import {
   type ChangeFeedPage,
   ensureChangeFeedTable,
-  getChangesSince,
   getChangesSinceUnlessCancelled,
 } from '../change-feed.js';
 import {
@@ -60,6 +60,7 @@ import {
   subscribeToChangeSignals,
   tryReserveChangeSignalSubscriberSlot,
 } from '../change-signals.js';
+import { changeStreamContextRefusal } from '../change-stream-context-guards.js';
 import {
   type DispatchTenantScope,
   resolveDispatchTenantScope,
@@ -68,7 +69,9 @@ import {
   databaseReadScope,
   holdsWriteQueue,
   runOutsideWriteContext,
+  usesPostgresDialect,
 } from '../embedded-write-queue.js';
+import { snapshotAsyncContext } from '../utils/async-context.js';
 import {
   authenticateFeedRequest,
   type FeedAuthenticationOptions,
@@ -110,6 +113,9 @@ export const DEFAULT_EVENTS_MAX_SUBSCRIBERS = 1000;
 
 /** Retry hint for over-cap `_events` connections (#1860). */
 export const DEFAULT_EVENTS_RETRY_AFTER_SECONDS = 5;
+
+/** The SSE `retry:` reconnection hint every `_events` response carries. */
+const EVENTS_RECONNECT_MS = 3000;
 
 /**
  * Chunks the stream buffers ahead of its reader. The connection reads the
@@ -223,6 +229,34 @@ export function eventStreamCapacityExceededResponse(): Response {
 }
 
 /**
+ * Response for an `_events` connection whose start could not be resolved (the
+ * head sample failed: a statement or pool timeout, or the refusal inside a
+ * framework write transaction), or whose client went away while it was
+ * resolved. Shared by REST and generated SvelteKit routes.
+ *
+ * It behaves like a stream whose own head read failed: a
+ * `200 text/event-stream` that ends at once, so an `EventSource` reconnects
+ * instead of failing for good (a non-200 response closes an `EventSource`
+ * permanently). It carries no cursor and no detail of the failure; pass the
+ * error to have it logged server-side.
+ */
+export function eventStreamStartFailedResponse(error?: unknown): Response {
+  if (error !== undefined) {
+    logger.warn('_events: could not resolve the stream start; client retries', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return new Response(`retry: ${EVENTS_RECONNECT_MS}\n\n`, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    },
+  });
+}
+
+/**
  * Whether a signal is visible to a captured tenant scope. Exact same rule as
  * `getChangesSince`'s tenantId filter, run **synchronously server-side** inside
  * the enqueue callback before any byte hits the wire:
@@ -312,7 +346,8 @@ const MAX_PENDING_UNSEQUENCED_CHECKS = 16;
  * shared database, but the handle itself for a per-connection in-memory
  * database (`:memory:`, `file::memory:`, `memory://…`) — two such handles are
  * different databases even when their URLs are equal, and must never share
- * a page.
+ * a page. Within a scope, the key also carries the reader's own scope (see
+ * `readFeedPage`), so streams that may see different rows never share a read.
  */
 const inflightFeedReads = new Map<
   string | object,
@@ -337,12 +372,18 @@ const inflightFeedReads = new Map<
  * front if every connection that asked for it has closed meanwhile, and
  * resolves to `null`: a client that disconnects while its read is queued
  * leaves no database work behind it.
+ *
+ * A shared read runs in the async context of the connection that started it.
+ * `readerScope` is part of the sharing key: on PostgreSQL it names the tenant
+ * scope the connection was opened under, so connections whose reads may run
+ * under different session settings (row-level security) never share one.
  */
 function readFeedPage(
   db: DatabaseInterface,
   since: number,
   drain: boolean,
   stillOpen: () => boolean,
+  readerScope: string,
 ): Promise<ChangeFeedPage | null> {
   let scope: string | object;
   try {
@@ -354,7 +395,7 @@ function readFeedPage(
       () => !stillOpen(),
     );
   }
-  const key = `${since}\u0000${drain ? 1 : 0}`;
+  const key = `${since}\u0000${drain ? 1 : 0}\u0000${readerScope}`;
   let reads = inflightFeedReads.get(scope);
   const pending = reads?.get(key);
   if (pending) {
@@ -384,6 +425,111 @@ function readFeedPage(
 }
 
 /**
+ * The feed's current head, read outside the caller's write context: on an
+ * embedded engine it waits for an open framework write transaction instead
+ * of counting that transaction's uncommitted rows. `null` when it was
+ * cancelled while it waited: no statement ran.
+ */
+async function sampleChangeFeedHead(
+  db: DatabaseInterface,
+  isCancelled: () => boolean = () => false,
+): Promise<number | null> {
+  const head = await runOutsideWriteContext(() =>
+    getChangesSinceUnlessCancelled(
+      db,
+      { since: 0, denyAllTables: true },
+      isCancelled,
+    ),
+  );
+  if (head === null) return null;
+  return head.resyncRequired ? (head.resyncCursor ?? 0) : head.cursor;
+}
+
+/**
+ * Refuse a stream source that reads inside a transaction (#5291). A stream
+ * outlives the call that builds it, so no transaction is a valid source:
+ * before commit its reads see rows that may roll back, and after commit its
+ * session settings are gone. A transaction handle is recognised by the SDK's
+ * transaction marker (`isTransactionHandle`, which spread copies, prototypes
+ * and Proxies keep); a transaction held in another package's async context is
+ * named by a registered context guard (`registerChangeStreamContextGuard`).
+ */
+function refuseTransactionStreamSource(db: DatabaseInterface): void {
+  if (isTransactionHandle(db)) {
+    throw new Error(
+      'An _events stream cannot be built from a transaction handle: the ' +
+        'stream outlives the transaction, and its reads would see rows that ' +
+        'may roll back. Build the stream from the root database, outside ' +
+        'the transaction.',
+    );
+  }
+  const reason = changeStreamContextRefusal();
+  if (reason !== undefined) {
+    throw new Error(
+      `An _events stream cannot be built inside a transaction (${reason}). ` +
+        'Build the stream from the root database, outside the transaction.',
+    );
+  }
+}
+
+/**
+ * The cursor a new `_events` connection starts from: the client's `cursor`
+ * when it sent one, else the feed's current head. The generated routes
+ * resolve it BEFORE they build the response and pass it to
+ * {@link buildChangeEventStream} as `cursor`, so a client that sees the
+ * response (`EventSource` `onopen`) has a fixed start: everything committed
+ * before it is visible to a state load made then, and everything committed
+ * after it is framed. Behind an open framework write transaction on an
+ * embedded engine the head waits for that transaction, so the response
+ * follows its commit. Refused inside such a transaction on the same
+ * database, where the head would wait for the caller itself.
+ *
+ * Refused (rejects, with or without a `cursor`) for a transaction handle or
+ * inside a transaction a registered context guard names, exactly like
+ * {@link buildChangeEventStream}; the generated routes answer that with
+ * `eventStreamStartFailedResponse`.
+ *
+ * Pass the request's `signal`: when the client goes away the promise rejects
+ * at once, so the route gives back its subscriber slot without waiting for
+ * the transaction or a slow database, and a head read still queued is skipped.
+ */
+export async function resolveChangeEventStartCursor(
+  db: DatabaseInterface,
+  cursor: number | null,
+  signal?: AbortSignal,
+): Promise<number> {
+  refuseTransactionStreamSource(db);
+  if (cursor != null) return cursor;
+  if (signal?.aborted) throw clientGone();
+  if (holdsWriteQueue(db)) {
+    throw new Error(
+      'An _events connection cannot be opened inside a framework write ' +
+        'transaction on the same database: its start waits for that ' +
+        'transaction to finish.',
+    );
+  }
+  const sample = sampleChangeFeedHead(db, () => signal?.aborted === true);
+  let onAbort: () => void = () => {};
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(clientGone());
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    // The losing promise keeps its handler from the race: a sample that fails
+    // after the client has gone is not an unhandled rejection.
+    const head = await Promise.race([sample, aborted]);
+    if (head === null) throw clientGone();
+    return head;
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+function clientGone(): Error {
+  return new Error('The _events client disconnected while its start resolved.');
+}
+
+/**
  * Build the SSE body stream for an `_events` connection.
  *
  * **Delivery invariant.** Every `change` frame with an `id:` is read from the durable feed,
@@ -405,19 +551,50 @@ function readFeedPage(
  * live-only would let a later id overtake the changes the failed read was
  * meant to deliver.
  *
+ * **Supported handles.** `db` is a root, or a statement-scoped root: a
+ * root-shaped handle whose every statement runs in a transaction of its own
+ * that first applies the caller's scope (the hosted engine's `scopeDatabase`,
+ * without its ownership `fence`: a fenced handle stages every append and its
+ * drains allocate nothing, so nothing written through it is framed, #5570).
+ * Each read then sees committed rows only and resolves the scope's own feed,
+ * helpers and head lock. Hosted v1 runs one app per core instance, so the
+ * process-global authorization hooks and sensitive-table set are that app's.
+ *
+ * **Transactions are refused (#5291).** A transaction handle (the SDK's
+ * transaction marker, kept by copies and Proxies) throws synchronously,
+ * before any subscription, timer or read, as does a build inside a
+ * transaction a registered context guard names; a supplied
+ * `releaseSubscriberSlot` is released first. Every callback the stream runs
+ * later (feed reads, the head sample, heartbeats, retries, and the table and
+ * row authorization hooks) runs in the async context captured at build time,
+ * outside any framework write context, never in the context of the writer
+ * whose signal woke it.
+ *
+ * A stream built without a `cursor` is live from its first frame, not from
+ * its construction: it samples the head in `start()`. A caller that hands
+ * out a response before that (as the generated routes do) resolves the start
+ * first with {@link resolveChangeEventStartCursor} and passes it as `cursor`.
+ *
  * `start(controller)`:
- *  a. **Subscribe first.** Signals published from now on raise the
- *     connection's wanted sequence; nothing is emitted until the starting
- *     cursor is known, and the first read covers everything signalled
- *     meanwhile.
- *  b. Fix the starting cursor: the supplied `cursor`, or — live-forward only
- *     — the feed's current head.
+ *  a. Live-forward only (no `cursor`): sample the feed's current head
+ *     BEFORE subscribing. Sequences are allocated under the feed's head lock
+ *     (PostgreSQL) or the write queue (embedded), so nothing commits at or
+ *     below the sampled head afterwards, and the exhaustive catch-up in (e)
+ *     reads every sequence above it whether or not its signal ever arrives.
+ *     The start never depends on a signal: a writer publishes only after its
+ *     own commit, so its signal can arrive after the head already includes
+ *     its row, and a sequenced wake-up need not come from this feed at all.
+ *  b. **Subscribe.** Signals published from now on raise the connection's
+ *     wanted sequence; nothing is emitted until the starting cursor is set,
+ *     and the first read covers everything signalled meanwhile. With a
+ *     supplied `cursor` this is the first step.
  *  c. Resolve the change-feed table authorization (#3020), if a hook is
  *     registered, and capture it for the life of the connection — exactly
  *     like `tenantScope`, and for the same reason (delivery runs outside this
  *     call's context). Because the starting cursor was fixed before this
  *     await, a write that commits while the hook is pending is still read.
- *  d. Write the `retry:` reconnection hint and the optional manifest frame.
+ *  d. Write the `retry:` reconnection hint with the start as its `id:`, and
+ *     the optional manifest frame.
  *  e. Read from the starting cursor until the feed is exhausted (catch-up),
  *     applying the captured tenant scope and table/row authorization; on
  *     `resyncRequired`, emit `event: resync` at the server's fresh horizon
@@ -438,8 +615,22 @@ export function buildChangeEventStream(
   db: DatabaseInterface,
   options: ChangeEventStreamOptions,
 ): ReadableStream<Uint8Array> {
+  try {
+    refuseTransactionStreamSource(db);
+  } catch (error) {
+    options.releaseSubscriberSlot?.();
+    throw error;
+  }
+  // Captured after the refusal, so it is outside any transaction core or a
+  // registered guard knows about.
+  const inBuildContext = snapshotAsyncContext();
+  const inStreamContext = <T>(operation: () => T): T =>
+    inBuildContext(() => runOutsideWriteContext(operation));
   const { cursor, tenantScope, manifestHash, locals, request } = options;
   const requestContext: ChangeFeedRequestContext = { locals, request };
+  const readerScope = usesPostgresDialect(db)
+    ? JSON.stringify([tenantScope.enforced, tenantScope.tenantId])
+    : '';
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_EVENTS_HEARTBEAT_MS;
 
   let unsubscribe: (() => void) | null = null;
@@ -467,8 +658,6 @@ export function buildChangeEventStream(
   let denyAllTables = false;
   /** True once the table authorization (if any) has been captured. */
   let authorizationSettled = false;
-  /** Earliest feed sequence signalled before the starting cursor was fixed. */
-  let earliestSignalledSeq: number | null = null;
   /** Row-visibility checks in flight for unsequenced signals. */
   let pendingUnsequencedChecks = 0;
 
@@ -563,7 +752,13 @@ export function buildChangeEventStream(
       const since = sentCursor;
       // Catch-up reads sequence staged entries first (#2649); wake-up reads
       // were triggered by an already-sequenced entry and stay SELECT-only.
-      const page = await readFeedPage(db, since, exhaustive, () => !closed);
+      const page = await readFeedPage(
+        db,
+        since,
+        exhaustive,
+        () => !closed,
+        readerScope,
+      );
       if (closed || page === null) return;
       if (page.resyncRequired) {
         const resyncCursor =
@@ -625,8 +820,10 @@ export function buildChangeEventStream(
     // Detached from the caller's write context: a wake-up can arrive from a
     // commit callback that still holds the database's write queue, and reads
     // that inherited that hold would stop waiting for later transactions —
-    // and could then see their uncommitted feed rows.
-    void runOutsideWriteContext(async () => {
+    // and could then see their uncommitted feed rows. Run in the build
+    // context, too: the waking writer's own async state (another package's
+    // transaction store) must not reach these reads or their hooks.
+    void inStreamContext(async () => {
       try {
         while (pumpRequested && !closed) {
           pumpRequested = false;
@@ -684,7 +881,10 @@ export function buildChangeEventStream(
     // make one connection hold an unbounded number of signals.
     if (pendingUnsequencedChecks >= MAX_PENDING_UNSEQUENCED_CHECKS) return;
     pendingUnsequencedChecks++;
-    void isChangeFeedEntryVisible(requestContext, sig)
+    // The publisher's context is the writer's: check visibility in the
+    // stream's own context, so the hook cannot read the writer's
+    // uncommitted rows.
+    void inStreamContext(() => isChangeFeedEntryVisible(requestContext, sig))
       .then((visible) => {
         if (visible) enqueue();
       })
@@ -707,14 +907,6 @@ export function buildChangeEventStream(
     // Pre-filtering is an optimisation only: a change this connection may not
     // see never needs a read of its own — the next visible wake-up's read
     // passes over it.
-    if (sentCursor === null) {
-      // Before the starting cursor is fixed: remember the earliest sequence
-      // signalled since subscribing, unfiltered, so a live-forward start
-      // position can never sit past a change signalled to this connection.
-      if (earliestSignalledSeq === null || sig.seq < earliestSignalledSeq) {
-        earliestSignalledSeq = sig.seq;
-      }
-    }
     if (!passesStaticFilters(sig)) return;
     if (sentCursor !== null && sig.seq <= sentCursor) return;
     if (sig.seq > wantedSeq) wantedSeq = sig.seq;
@@ -725,42 +917,27 @@ export function buildChangeEventStream(
     {
       async start(controller) {
         streamController = controller;
-        // (a) Subscribe first; see the delivery invariant.
-        unsubscribe = subscribeToChangeSignals(db, onSignal);
-        if (releaseSubscriberSlot) {
-          releaseSubscriberSlot();
-          releaseSubscriberSlot = null;
-        }
-
         let startCursor = cursor;
         try {
-          // (b) Live-forward only: start from the feed's current head (one
-          // bounds read via `denyAllTables`, no row scan).
+          // (a) Live-forward only: the feed's current head, sampled before
+          // subscribing (one bounds read via `denyAllTables`, no row scan).
           // Detached from the caller's write context, like every stream read,
           // so it waits for an open write transaction instead of seeing its
           // uncommitted rows.
           if (startCursor == null) {
-            const head = await runOutsideWriteContext(() =>
-              getChangesSince(db, { since: 0, denyAllTables: true }),
-            );
-            startCursor = head.resyncRequired
-              ? (head.resyncCursor ?? 0)
-              : head.cursor;
-            // A change signalled after subscribing but already inside the
-            // sampled head is still delivered.
-            if (
-              earliestSignalledSeq !== null &&
-              earliestSignalledSeq - 1 < startCursor
-            ) {
-              startCursor = Math.max(0, earliestSignalledSeq - 1);
-            }
+            startCursor = await sampleChangeFeedHead(db, () => closed);
           }
-          if (closed) return;
+          if (closed || startCursor === null) return;
+          // (b) Subscribe; see the delivery invariant.
+          unsubscribe = subscribeToChangeSignals(db, onSignal);
+          if (releaseSubscriberSlot) {
+            releaseSubscriberSlot();
+            releaseSubscriberSlot = null;
+          }
           // (c) Table authorization, captured once for the connection.
           if (hasChangeFeedTableAuthorizerHook()) {
-            const allowedTables = await resolveAuthorizedChangeFeedTables(
-              requestContext,
-              undefined,
+            const allowedTables = await inStreamContext(() =>
+              resolveAuthorizedChangeFeedTables(requestContext, undefined),
             );
             // The client may have disconnected while that awaited (#3020 P2);
             // teardown already unsubscribed and released the slot.
@@ -777,8 +954,15 @@ export function buildChangeEventStream(
           throw error;
         }
 
-        // (d) Reconnection hint and contract advertisement (#1859).
-        controller.enqueue(encoder.encode('retry: 3000\n\n'));
+        // (d) Reconnection hint and contract advertisement (#1859). The
+        // opening frame carries the start as its `id:`, so a client that
+        // reconnects before any change frame resumes from where this
+        // connection started instead of a later head.
+        controller.enqueue(
+          encoder.encode(
+            `retry: ${EVENTS_RECONNECT_MS}\nid: ${startCursor}\n\n`,
+          ),
+        );
         if (manifestHash !== undefined) {
           controller.enqueue(encodeSseManifestEvent(manifestHash));
         }
@@ -905,9 +1089,28 @@ export async function handleEventsRoute(
   }
 
   const db = await resolveChangesDb(options.db);
+  // Refuse a transaction before any statement runs on it (#5291): the feed
+  // table check below would otherwise run inside the caller's transaction.
+  try {
+    refuseTransactionStreamSource(db);
+  } catch (error) {
+    return eventStreamStartFailedResponse(error);
+  }
   // A raw handle passed straight to the generator may not have gone through
   // framework init; the feed table backs cursor catch-up.
   await ensureChangeFeedTable(db);
+  // Capture the tenant scope ONCE at connection open — delivery runs outside
+  // any tenant ALS context and must filter against this fixed value. Captured
+  // before a subscriber slot is reserved, so nothing between the reservation
+  // and the response can fail without releasing it.
+  const tenantScope = resolveDispatchTenantScope();
+  // Likewise before the reservation: a hand-built request may carry no usable
+  // signal, which `AbortSignal.any` would throw on.
+  const client = AbortSignal.any(
+    [req.signal, authResult.signal].filter(
+      (signal) => signal instanceof AbortSignal,
+    ),
+  );
   const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(
     db,
     options.maxSubscribers,
@@ -917,12 +1120,25 @@ export async function handleEventsRoute(
   }
 
   // Cursor: Last-Event-ID (reconnection) takes precedence over ?since=.
-  // Default = live-forward only (no catch-up).
-  const cursor = parseCursor(authResult);
-
-  // Capture the tenant scope ONCE at connection open — delivery runs outside
-  // any tenant ALS context and must filter against this fixed value.
-  const tenantScope = resolveDispatchTenantScope();
+  // Default = live-forward only (no catch-up), from the head sampled now,
+  // before the response: see resolveChangeEventStartCursor.
+  let cursor: number;
+  try {
+    cursor = await resolveChangeEventStartCursor(
+      db,
+      parseCursor(authResult),
+      client,
+    );
+  } catch (error) {
+    releaseSubscriberSlot();
+    return eventStreamStartFailedResponse(client.aborted ? undefined : error);
+  }
+  // The client may have gone while the start was resolved (it can wait for
+  // an open embedded transaction): build nothing it would never cancel.
+  if (client.aborted) {
+    releaseSubscriberSlot();
+    return eventStreamStartFailedResponse();
+  }
 
   return new Response(
     buildChangeEventStream(db, {

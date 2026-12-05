@@ -124,3 +124,14 @@ test('does not flag a plain class that shares a model name through a relative im
   });
   assert.equal(r.status, 0, r.out);
 });
+
+for (const alias of ['$lib', '#lib']) {
+  test(`rejects direct model construction through the ${alias} application alias`, () => {
+    const result = run({
+      'packages/a/src/widget.ts': MODEL,
+      'packages/a/src/service.ts': `import { Widget } from '${alias}/widget.js';\nexport const make = () => new Widget({});\n`,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.out, /packages\/a\/src\/service\.ts: new Widget/);
+  });
+}

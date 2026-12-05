@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -63,7 +63,7 @@
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts",
     "test:postgres:1of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/postgres-drafts.test.ts",
     "test:postgres:2of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/store-in-swap.test.ts src/engine/broker-pool.postgres.test.ts src/engine/postgres-claim-connection.test.ts src/engine/runtime-login.postgres.test.ts src/engine/broker-roles.postgres.test.ts src/lib/server/hosted-inference-postgres.test.ts src/lib/server/storage-metering-postgres.test.ts",
-    "test:postgres:3of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/postgres-server.test.ts src/engine/portable-export-postgres.test.ts src/lib/server/shell-rls.postgres.test.ts src/lib/server/guest-rls.postgres.test.ts src/lib/server/migrate-schema.postgres.test.ts src/engine/runtime-rls.postgres.test.ts",
+    "test:postgres:3of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/postgres-server.test.ts src/engine/portable-export-postgres.test.ts src/lib/server/shell-rls.postgres.test.ts src/lib/server/guest-rls.postgres.test.ts src/lib/server/migrate-schema.postgres.test.ts src/engine/runtime-rls.postgres.test.ts src/engine/postgres-feed-stream.test.ts",
     "test:pglite": "vitest run -c vitest.pglite.config.ts",
     "typecheck": "svelte-kit sync && node ../../scripts/write-source-typecheck-config.mjs tsconfig.json .svelte-kit/tsconfig.typecheck.json && tsc -p .svelte-kit/tsconfig.typecheck.json && node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./.svelte-kit/tsconfig.typecheck.json",
     "verify:exports": "node tools/verify-exports.mjs",
@@ -77,6 +77,7 @@
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-features": "workspace:*",
+    "@happyvertical/smrt-product-kit": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
     "@happyvertical/smrt-preferences": "workspace:*",
@@ -100,10 +101,14 @@
     "libsql": "0.5.29"
   },
   "peerDependencies": {
-    "@electric-sql/pglite": ">=0.5.0 <1"
+    "@electric-sql/pglite": ">=0.5.0 <1",
+    "@sentry/node": ">=10.0.0"
   },
   "peerDependenciesMeta": {
     "@electric-sql/pglite": {
+      "optional": true
+    },
+    "@sentry/node": {
       "optional": true
     }
   },
@@ -111,8 +116,9 @@
     "@electric-sql/pglite": "^0.5.16",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
-    "@sveltejs/adapter-node": "^5.5.7",
-    "@sveltejs/kit": "2.70.3",
+    "@sentry/node": "catalog:",
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "esbuild": "0.28.2",
@@ -138,5 +144,8 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

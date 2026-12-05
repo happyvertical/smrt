@@ -1,6 +1,6 @@
 import type { SmrtRuntimeLocals } from '@happyvertical/smrt-app-runtime/sveltekit';
 import { createRuntimeReportConfirmHandler } from '@happyvertical/smrt-reports';
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 const confirm = createRuntimeReportConfirmHandler();
 

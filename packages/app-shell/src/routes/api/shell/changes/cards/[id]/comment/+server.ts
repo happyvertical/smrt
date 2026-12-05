@@ -13,8 +13,8 @@
  * assistant reaches this route.
  */
 
-import { assistantRoutes } from '$lib/server/assistant';
-import { guarded, ident, ownerOf, readJson } from '$lib/server/http';
+import { assistantRoutes } from '#lib/server/assistant/index.js';
+import { guarded, ident, ownerOf, readJson } from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

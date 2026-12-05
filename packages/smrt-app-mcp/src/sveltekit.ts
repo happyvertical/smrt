@@ -9,8 +9,8 @@
  * ```ts
  * // src/routes/api/mcp/+server.ts — one call with the app defaults
  * import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { Item } from '$lib/objects/Item';
- * import { runtime } from '$lib/server/smrt';
+ * import { Item } from '#lib/objects/Item.js';
+ * import { runtime } from '#lib/server/smrt.js';
  * export const POST = mountMcpAppRoute({
  *   runtime,
  *   models: [Item],
@@ -23,7 +23,7 @@
  * ```ts
  * // src/routes/api/mcp/+server.ts — a custom server core
  * import { mountMcpRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { mcpServer } from '$lib/server/mcp';
+ * import { mcpServer } from '#lib/server/mcp.js';
  * export const POST = mountMcpRoute(mcpServer);
  * ```
  */
@@ -547,6 +547,14 @@ export interface MountMcpRouteOptions {
    * always verified; a bad token never falls back to anonymous access.
    */
   allowAnonymous?: boolean;
+  /**
+   * Await the finite response body before returning, so request-owned cookies
+   * and other side effects finish while the host request context is active.
+   * Opt in only for bounded stateless operations. Default: session responses
+   * retain SDK streaming; bound bearer responses always finish inside their
+   * principal context independently of this option.
+   */
+  awaitResponseCompletion?: boolean;
   /** Optional extension discovery projected from the request-authorized tool catalog. */
   extensions?: McpProtocolRequestOptions['extensions'];
   /**
@@ -648,17 +656,23 @@ async function authenticateAndDispatch(
       // Materialize the body inside the binding so no dispatch work can
       // outlive the principal's context (or its RLS transaction).
       const dispatched = await dispatch(event, { principal });
-      return new Response(await dispatched.arrayBuffer(), {
-        status: dispatched.status,
-        statusText: dispatched.statusText,
-        headers: dispatched.headers,
-      });
+      return materializeResponse(dispatched);
     });
   } catch (error) {
     if (entered) throw error;
     return principalUnboundResponse();
   }
   return entered ? response : principalUnboundResponse();
+}
+
+/** Complete finite SDK output without inventing bodies for bodyless statuses. */
+async function materializeResponse(response: Response): Promise<Response> {
+  const body = await response.arrayBuffer();
+  return new Response([204, 205, 304].includes(response.status) ? null : body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
 }
 
 /**
@@ -692,6 +706,11 @@ function mountMcpRouteWith(
     | Promise<McpRouteResourceAuth | null>,
 ): McpSvelteKitHandler {
   assertLegacyPosture(options.legacy);
+  if (
+    options.awaitResponseCompletion !== undefined &&
+    typeof options.awaitResponseCompletion !== 'boolean'
+  )
+    throw new TypeError('MCP awaitResponseCompletion must be a boolean.');
   const legacy = options.legacy ?? 'reject';
   const trustedOrigins = options.checkOrigin
     ? normalizeTrustedOrigins(options.trustedOrigins ?? [])
@@ -702,7 +721,15 @@ function mountMcpRouteWith(
     if (trustedOrigins && !originPermitted(event, trustedOrigins)) {
       return originDeniedResponse();
     }
-    return authenticateAndDispatch(event, options, resolveAuth, dispatch);
+    const response = await authenticateAndDispatch(
+      event,
+      options,
+      resolveAuth,
+      dispatch,
+    );
+    return options.awaitResponseCompletion
+      ? materializeResponse(response)
+      : response;
   };
 
   async function dispatch(
@@ -776,6 +803,7 @@ export interface MountMcpAppRouteOptions
       | 'checkOrigin'
       | 'trustedOrigins'
       | 'allowAnonymous'
+      | 'awaitResponseCompletion'
       | 'legacy'
     > {
   /**
@@ -842,8 +870,8 @@ export type McpAppSvelteKitHandler = McpSvelteKitHandler & {
  * ```ts
  * // src/routes/api/mcp/+server.ts
  * import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { Item } from '$lib/objects/Item';
- * import { runtime } from '$lib/server/smrt';
+ * import { Item } from '#lib/objects/Item.js';
+ * import { runtime } from '#lib/server/smrt.js';
  *
  * export const POST = mountMcpAppRoute({
  *   runtime,
@@ -859,6 +887,7 @@ export function mountMcpAppRoute(
   const {
     auth,
     allowAnonymous,
+    awaitResponseCompletion,
     bindPrincipal,
     extensions,
     resolvePrincipal,
@@ -882,6 +911,7 @@ export function mountMcpAppRoute(
   const routeOptions: MountMcpRouteOptions = {
     auth,
     allowAnonymous,
+    awaitResponseCompletion,
     bindPrincipal:
       bindPrincipal !== undefined || !runtime
         ? bindPrincipal
@@ -937,7 +967,7 @@ export interface MountMcpProtectedResourceMetadataRouteOptions {
  * ```ts
  * // src/routes/.well-known/oauth-protected-resource/api/mcp/+server.ts
  * import { mountMcpProtectedResourceMetadataRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
- * import { runtime } from '$lib/server/smrt';
+ * import { runtime } from '#lib/server/smrt.js';
  * export const GET = mountMcpProtectedResourceMetadataRoute({ runtime });
  * ```
  */

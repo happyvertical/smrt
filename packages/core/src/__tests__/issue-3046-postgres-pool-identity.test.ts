@@ -193,14 +193,22 @@ describe('resolveDatabase honours pool options regardless of resolution order (#
 });
 
 describe('createDispatchBus forwards pool options from a config (#3046)', () => {
-  function cachedPostgresPools(): number {
-    return (
-      (
-        globalThis as unknown as {
-          __haveSqlPostgresConnectionCache?: { size: number };
-        }
-      ).__haveSqlPostgresConnectionCache?.size ?? 0
-    );
+  // The SDK's pool cache is private (#5960), so record which pool each
+  // checkout goes through: `pg.Pool#query` checks out via `connect()`.
+  function recordPoolCheckouts(pool: object) {
+    const proto = Object.getPrototypeOf(pool) as {
+      connect: (...args: unknown[]) => unknown;
+    };
+    const original = proto.connect;
+    const pools: object[] = [];
+    proto.connect = function (this: object, ...args: unknown[]) {
+      pools.push(this);
+      return original.apply(this, args);
+    };
+    const restore = () => {
+      proto.connect = original;
+    };
+    return { pools, restore };
   }
 
   it('reuses the application pool for the same capped config instead of a default-sized one', async () => {
@@ -210,18 +218,23 @@ describe('createDispatchBus forwards pool options from a config (#3046)', () => 
       max: 4,
     });
     expect(poolOptions(app).max).toBe(4);
-    expect(cachedPostgresPools()).toBe(1);
 
     // `initialize()` needs a live server, so the bus rejects against the
-    // unreachable URL — but only after opening (or reusing) its pool. Before
-    // #3046 it rebuilt `{ type, url }`, dropped `max`, and cached a second,
-    // 20-client pool next to the application's.
-    const outcome = await createDispatchBus({
-      db: { type: 'postgres', url: PG_URL, max: 4 },
-      startupRetry: false,
-    }).catch((error: unknown) => error);
-    expect(outcome).toBeInstanceOf(Error);
-    expect(cachedPostgresPools()).toBe(1);
+    // unreachable URL — but only after checking out from its pool. Before
+    // #3046 it rebuilt `{ type, url }`, dropped `max`, and checked out from a
+    // second, 20-client pool next to the application's.
+    const checkouts = recordPoolCheckouts(app.client as object);
+    try {
+      const outcome = await createDispatchBus({
+        db: { type: 'postgres', url: PG_URL, max: 4 },
+        startupRetry: false,
+      }).catch((error: unknown) => error);
+      expect(outcome).toBeInstanceOf(Error);
+    } finally {
+      checkouts.restore();
+    }
+    expect(checkouts.pools.length).toBeGreaterThan(0);
+    expect(checkouts.pools.every((pool) => pool === app.client)).toBe(true);
   });
 
   it('forwards a caller-owned dbid', async () => {
@@ -229,12 +242,17 @@ describe('createDispatchBus forwards pool options from a config (#3046)', () => 
       { type: 'postgres', url: PG_URL, max: 2 },
       { dbid: 'bus-owned-3046' },
     );
-    expect(cachedPostgresPools()).toBe(1);
-    await createDispatchBus({
-      db: { type: 'postgres', url: PG_URL, max: 9, dbid: 'bus-owned-3046' },
-      startupRetry: false,
-    }).catch(() => undefined);
-    expect(cachedPostgresPools()).toBe(1);
+    const checkouts = recordPoolCheckouts(owned.client as object);
+    try {
+      await createDispatchBus({
+        db: { type: 'postgres', url: PG_URL, max: 9, dbid: 'bus-owned-3046' },
+        startupRetry: false,
+      }).catch(() => undefined);
+    } finally {
+      checkouts.restore();
+    }
+    expect(checkouts.pools.length).toBeGreaterThan(0);
+    expect(checkouts.pools.every((pool) => pool === owned.client)).toBe(true);
     expect(poolOptions(owned).max).toBe(2);
   });
 });

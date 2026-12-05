@@ -1269,6 +1269,41 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
       "route": "_runtime/health"
     },
     {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
+      "route": "inference/compare"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
+      "route": "inference/history"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
+      "route": "inference/mcp"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "GET"
+      ],
+      "route": "inference/transcripts"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "POST"
+      ],
+      "route": "languages/mcp"
+    },
+    {
       "generated": true,
       "methods": [
         "GET",
@@ -1315,6 +1350,14 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
         "POST"
       ],
       "route": "referenceworkitems/[id]/prepareForReview"
+    },
+    {
+      "generated": false,
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "route": "settings/languages"
     },
     {
       "generated": true,

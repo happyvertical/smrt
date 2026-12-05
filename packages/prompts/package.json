@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-prompts",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "description": "Typed prompt registry, override resolution, and tenant-aware prompt settings for SMRT",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,7 +21,11 @@
       "import": "./dist/svelte/index.js"
     },
     "./manifest": "./dist/manifest.json",
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js"
+    }
   },
   "scripts": {
     "build": "vite build --mode library && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist/svelte",
@@ -54,7 +58,7 @@
     "vitest": "4.1.10"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {

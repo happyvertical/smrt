@@ -1,7 +1,11 @@
 import { createSessionLayoutLoad } from '@happyvertical/smrt-app-runtime/sveltekit';
+import type { ServerLoadEvent } from '@sveltejs/kit';
+import { loadLanguageState } from '#lib/server/i18n.js';
 
-/**
- * Server-owned session summary: whether a user is signed in, the tenant the
- * session authorizes, and (display only) the URL-selected tenant candidate.
- */
-export const load = createSessionLayoutLoad();
+const sessionLoad = createSessionLayoutLoad();
+
+/** Page/data loads own locale state; API requests never build snapshots. */
+export const load = async (event: Pick<ServerLoadEvent, 'locals' | 'url' | 'request' | 'cookies' | 'depends'>) => ({
+  ...sessionLoad(event),
+  ...await loadLanguageState(event),
+});

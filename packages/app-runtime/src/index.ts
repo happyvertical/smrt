@@ -32,6 +32,7 @@ import {
   MembershipStatus,
   PasswordCredentialService,
   type PasswordPolicyOptions,
+  PermissionResolver,
   RoleCollection,
   RolePermissionCollection,
   SessionCollection,
@@ -979,6 +980,14 @@ export interface LocalApplicationRuntime {
   restoreSession(
     sessionId: string,
   ): ReturnType<SessionService['loadSessionContext']>;
+  /** Installation-owner authority, independent of the session's selected tenant.
+   * Validates the stored session and exact owner membership; its stored
+   * permission ceiling can only remove application permissions.
+   */
+  hasApplicationPermission(
+    sessionId: string,
+    permission: string,
+  ): Promise<boolean>;
   createEmbeddedJobRunner(config?: TaskRunnerConfig): Promise<TaskRunner>;
   diagnostics(): Promise<LocalRuntimeDiagnostics>;
   /**
@@ -1277,6 +1286,46 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     const service = new SessionService({ db: this.db });
     await service.initialize();
     return service.loadSessionContext(sessionId);
+  }
+
+  async hasApplicationPermission(
+    sessionId: string,
+    permission: string,
+  ): Promise<boolean> {
+    if (!sessionId || !permission) return false;
+    // The caller's selected tenant must neither hide nor replace installation
+    // identity. Only persisted rows and the private seed-derived ids authorize.
+    return withSystemContext(async () => {
+      const session = await this.restoreSession(sessionId);
+      if (!session || session.user.id !== this.identity.ownerId) return false;
+      if (
+        session.permissionCeiling &&
+        !session.permissionCeiling.includes(permission)
+      ) {
+        return false;
+      }
+      const memberships = await MembershipCollection.create({ db: this.db });
+      const membership = await memberships.get(this.identity.membershipId);
+      if (
+        !membership?.isActive() ||
+        membership.userId !== this.identity.ownerId ||
+        !membership.tenantId
+      ) {
+        return false;
+      }
+      const roles = await RoleCollection.create({ db: this.db });
+      const ownerRole = await roles.findSystemRoleBySlug(
+        DEFAULT_ROLE_SLUGS.OWNER,
+      );
+      if (!ownerRole?.id || membership.roleId !== ownerRole.id) return false;
+      const resolver = await PermissionResolver.create({ db: this.db });
+      const result = await resolver.resolvePermissions(
+        this.identity.ownerId,
+        membership.tenantId,
+        { membership },
+      );
+      return result.permissions.has(permission);
+    });
   }
 
   /**

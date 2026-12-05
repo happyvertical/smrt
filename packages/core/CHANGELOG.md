@@ -1,5 +1,97 @@
 # @happyvertical/smrt-core
 
+## 0.76.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - refuse transaction handles as _events stream sources (#5970) (core)
+  - bump the @happyvertical SDK catalog to 0.123.0 (#5965) (deps)
+  
+  ### Bug Fixes
+  
+  - reload live collections after every SSE reconnect (#5951) (smrt-web)
+  
+  ### Other Changes
+  
+  - test: start each app's worker before remote-method timing (#5957) (app-shell)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.76.0
+  - @happyvertical/smrt-scanner@0.76.0
+  - @happyvertical/smrt-types@0.76.0
+
+## 0.75.1
+
+### Patch Changes
+
+- ### Features
+  
+  - _events streams start from a fixed head (#5941) (core)
+  
+  ### Bug Fixes
+  
+  - resolve the _events client signal before reserving a slot (#5947) (core)
+- @happyvertical/smrt-config@0.75.1
+  - @happyvertical/smrt-scanner@0.75.1
+  - @happyvertical/smrt-types@0.75.1
+
+## 0.75.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - migrate all consumers to SvelteKit 3 (#5840)
+  
+  ### Features
+  
+  - compare recorded prompts and template history (#5918) (inference)
+  - start error reporting from GLITCHTIP_DSN, flush on crash (#5915) (app-shell)
+  - add scoped bilingual app management (#5855) (i18n)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.75.0
+  - @happyvertical/smrt-scanner@0.75.0
+  - @happyvertical/smrt-types@0.75.0
+
+## 0.74.7
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - migrate legacy random system-role ids to the fixed 0.62 ids (#5859) (users)
+- @happyvertical/smrt-config@0.74.7
+  - @happyvertical/smrt-scanner@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
+## 0.74.6
+
+### Patch Changes
+
+- ### Features
+  
+  - link unbound OIDC identity by provider email authority (#5849) (#5850) (users)
+  - remote method executor for hosted PostgreSQL (signed runner wire) (#5794) (app-shell)
+  
+  ### Bug Fixes
+  
+  - resolve ws and tar high advisories on main (#5851) (#5852) (deps)
+  - runner keeps its listener until no child is left; child has no node:sqlite (#5803) (app-shell)
+  - retry smoke cleanup while a killed process still holds the directory (#5796) (desktop)
+  
+  ### Other Changes
+  
+  - perf: stop shipping ONNX Runtime and model runtimes (#5707) (#5721) (planner)
+  - docs: make UI, API and MCP parity a framework imperative (#5814)
+- @happyvertical/smrt-config@0.74.6
+  - @happyvertical/smrt-scanner@0.74.6
+  - @happyvertical/smrt-types@0.74.6
+
 ## 0.74.5
 
 ### Patch Changes

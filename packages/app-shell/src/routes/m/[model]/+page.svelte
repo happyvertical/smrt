@@ -1,10 +1,10 @@
 <script lang="ts">
-import RecordList from '$lib/components/RecordList.svelte';
-import { can } from '$lib/ui/access';
-import { fieldLabel, recordLabel, singularLabel } from '$lib/ui/fields';
-import { formulaWords } from '$lib/ui/formula';
-import { modelHref } from '$lib/ui/menu';
-import { prefilledNewHref } from '$lib/ui/related';
+import RecordList from '#lib/components/RecordList.svelte';
+import { can } from '#lib/ui/access.js';
+import { fieldLabel, recordLabel, singularLabel } from '#lib/ui/fields.js';
+import { formulaWords } from '#lib/ui/formula.js';
+import { modelHref } from '#lib/ui/menu.js';
+import { prefilledNewHref } from '#lib/ui/related.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

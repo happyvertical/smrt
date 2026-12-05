@@ -32,6 +32,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -175,6 +176,54 @@ it('starts from the tarball, answers /api/_runtime/health, drains on SIGTERM and
   s.proc.kill('SIGTERM');
   expect(await s.exited, s.log()).toBe(0);
   expect(s.log()).toContain('[shutdown] SIGTERM: draining');
+});
+
+it.each([
+  ['an uncaught exception', "throw new Error('packed crash');"],
+  ['an unhandled rejection', "Promise.reject(new Error('packed crash'));"],
+])('with GLITCHTIP_DSN set reports %s, flushes, and exits 1, with no app code (#5912)', async (_name, crash) => {
+  // A local receiver stands in for the errors backend: nothing leaves the host.
+  const received: string[] = [];
+  const receiver = createHttpServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      received.push(`${req.method} ${req.url}`);
+      res.statusCode = 200;
+      res.end('{}');
+    });
+  });
+  await new Promise<void>((r) => receiver.listen(0, '127.0.0.1', () => r()));
+  const { port: sinkPort } = receiver.address() as { port: number };
+  // Preload: throws from a timer once the test drops a trigger file.
+  const trigger = join(work, 'crash-now');
+  rmSync(trigger, { force: true });
+  const preload = join(work, 'crash-preload.mjs');
+  writeFileSync(
+    preload,
+    `import { existsSync } from 'node:fs';\nlet crashed = false;
+setInterval(() => {
+  if (!crashed && existsSync(${JSON.stringify(trigger)})) { crashed = true; ${crash} }
+}, 100);
+`,
+  );
+  try {
+    const s = await startPacked({
+      GLITCHTIP_DSN: `http://fakekey@127.0.0.1:${sinkPort}/1`,
+      NODE_OPTIONS: `--import ${preload}`,
+    });
+    expect(s.body, s.log()).toMatchObject({ status: 'ready' });
+    expect(s.log()).not.toContain('[error-reporting]');
+    writeFileSync(trigger, '');
+    expect(await s.exited, s.log()).toBe(1);
+    expect(s.log()).toContain('packed crash');
+    expect(
+      received.some((r) => r.startsWith('POST /api/1/envelope')),
+      s.log(),
+    ).toBe(true);
+  } finally {
+    receiver.close();
+  }
 });
 
 it('keeps serving for SMRT_APP_SHELL_PREDRAIN_MS after SIGTERM, then drains and exits 0 (#5546)', async () => {

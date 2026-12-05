@@ -94,14 +94,14 @@ never importable by a separate Node process; this artifact is how a deployed
 task/schedule worker registers the app's local objects (and, through the
 `.smrt/register.js` it imports, consumed packages' objects) with the same
 qualified identities and isolated manifests as the web server. It is a nested
-SSR build with no consumer plugins: only aliases pointing into the project
-sources (e.g. `$lib`) apply, and bare imports stay external so the worker
-shares the installed `@happyvertical/smrt-core` registry. The sole exception is
+SSR build with no consumer plugins: aliases and local string targets from
+`package.json#imports` pointing into the project sources (e.g. `#lib/*`) apply, and bare
+imports stay external so the worker shares the installed `@happyvertical/smrt-core` registry. The sole exception is
 `@oxc-project/runtime` and its helper subpaths: Vite injects them when lowering
 decorators, but applications do not declare that compiler support dependency,
 so the artifact bundles them. SvelteKit
-virtual modules (`$env/*`, `$app/*`) are not available to a worker; an object
-importing one fails at worker startup. A failure fails the build.
+virtual modules (`$app/*`, including its env exports) are not available to a
+worker; an object importing one fails at worker startup. A failure fails the build.
 
 **Register imports stay Node-loadable (#4219).** `.smrt/register.js`
 (`generateRegistrationFile` in `src/consumer-plugin/index.ts`) is evaluated by
@@ -617,7 +617,7 @@ export default defineConfig({
 
 Under Vite 8 the oxc transform does not honor the pre-Vite-8 `esbuild.tsconfigRaw`
 recipe (or tsconfig `experimentalDecorators` reached through SvelteKit's
-`extends "./.svelte-kit/tsconfig.json"` chain), so that recipe throws
+old Kit 2 `extends "./.svelte-kit/tsconfig.json"` chain), so that recipe throws
 `SyntaxError: Invalid or unexpected token` on the first SSR request. Configure
 decorators through `oxc.decorator` instead. Consumers still pinned on vite<8 need
 the legacy `esbuild.tsconfigRaw` form with `experimentalDecorators: true,

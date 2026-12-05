@@ -1090,8 +1090,8 @@ export class SchemaComparerImpl {
   /**
    * False only for the JSON adapter. Its tables take their shape from the
    * data they hold, not from DDL (`smrt db:migrate` says so and does not run
-   * there), and it exposes no inspector, so there is no live definition to
-   * compare a declared table with. On every other engine an existing table is
+   * there), so its described shape is not a definition to compare a declared
+   * table with. On every other engine an existing table is
    * compared or the run stops.
    */
   private comparesExistingTables(): boolean {
@@ -1105,6 +1105,20 @@ export class SchemaComparerImpl {
   }
 
   /**
+   * Whether this run reads live table schemas: only when it compares
+   * existing tables. The JSON adapter describes its tables since
+   * @happyvertical/sql 0.123 (sdk#1575), but they still take their shape from
+   * their data, so the differ plans nothing for an existing JSON table, as
+   * before (#5960).
+   */
+  private inspectsLiveSchemas(): boolean {
+    return (
+      this.comparesExistingTables() &&
+      canInspectTableSchema(this.db, this.engine)
+    );
+  }
+
+  /**
    * Read (and memoize for this run) one table's live schema. Returns
    * `undefined` when the table does not exist or the adapter cannot
    * introspect it. A caller comparing a table the catalog lists must treat
@@ -1114,7 +1128,7 @@ export class SchemaComparerImpl {
   private async getLiveSchema(
     tableName: string,
   ): Promise<SqlTableSchemaInfo | undefined> {
-    if (!canInspectTableSchema(this.db, this.engine)) return undefined;
+    if (!this.inspectsLiveSchemas()) return undefined;
     if (this.liveSchemas.has(tableName)) {
       return this.liveSchemas.get(tableName) ?? undefined;
     }
@@ -1145,7 +1159,7 @@ export class SchemaComparerImpl {
    * `introspectionConcurrency` introspections in flight on the pool.
    */
   private async prefetchLiveSchemas(tableNames: string[]): Promise<void> {
-    if (!canInspectTableSchema(this.db, this.engine)) return;
+    if (!this.inspectsLiveSchemas()) return;
     const pending = tableNames.filter(
       (tableName) => !this.liveSchemas.has(tableName),
     );

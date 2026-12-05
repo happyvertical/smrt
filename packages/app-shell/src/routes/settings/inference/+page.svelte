@@ -1,9 +1,9 @@
 <script lang="ts">
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import { postSetting } from '#lib/ui/settings-client.js';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { postSetting } from '$lib/ui/settings-client';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -67,6 +67,18 @@ async function discover(): Promise<void> {
     aliases={data.aliases}
     fusions={data.fusions}
     usage={data.usage}
+    onHistory={data.canEdit ? async (request) => {
+      const response = await fetch('/api/inference/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+      if (!response.ok) throw new Error('History unavailable');
+      return response.json();
+    } : undefined}
+    onCompare={data.canEdit ? async (request) => {
+      const response = await fetch('/api/inference/compare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+      if (!response.ok) throw new Error('Comparison unavailable');
+      return response.json();
+    } : undefined}
+    transcriptHref={(filters) => `/api/inference/transcripts?${new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))}`}
+
     transcripts={data.transcripts}
     appEditable={data.canEdit && !data.hosted}
     scope={data.hosted ? 'tenant' : 'app'}
@@ -86,8 +98,7 @@ async function discover(): Promise<void> {
     onSaveTranscripts={(change) => save('saveTranscripts', change)}
     onUsageGroupBy={(by) =>
       goto(`${page.url.pathname}?by=${by.join(',')}`, {
-        keepFocus: true,
-        noScroll: true,
+        reset: false,
         replaceState: true,
       })}
   />

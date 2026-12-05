@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { assertMaterializedReportRead, findMaterializedReportHost } from '@happyvertical/smrt-reports';
-import { materializedReportHosts } from '$lib/server/materialized-reports';
+import { materializedReportHosts } from '#lib/server/materialized-reports.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, locals, params }) => {

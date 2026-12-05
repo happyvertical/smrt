@@ -9,10 +9,14 @@
  * A `: ping` comment is sent every 25 s. The first message is `event: ready`.
  */
 
-import type { ShellEvent } from '$lib/server/events';
-import { onStreamsClosed, streamsClosed, subscribe } from '$lib/server/events';
-import { callerOf, errorResponse } from '$lib/server/http';
-import { staffEventVerdict, stillStaff } from '$lib/server/staff-access';
+import type { ShellEvent } from '#lib/server/events.js';
+import {
+  onStreamsClosed,
+  streamsClosed,
+  subscribe,
+} from '#lib/server/events.js';
+import { callerOf, errorResponse } from '#lib/server/http.js';
+import { staffEventVerdict, stillStaff } from '#lib/server/staff-access.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async (event) => {

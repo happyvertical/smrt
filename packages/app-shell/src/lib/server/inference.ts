@@ -188,7 +188,7 @@ function withoutServerProbesInCloud(
  * `can: () => true` never reaches an app-scope row.
  */
 export function ownerSession(owner: Principal): InferenceControllerSession {
-  return { tenantId: owner.tenantId, can: () => true };
+  return { tenantId: owner.tenantId, userId: owner.id, can: () => true };
 }
 
 /**

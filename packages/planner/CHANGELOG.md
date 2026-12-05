@@ -1,5 +1,70 @@
 # @happyvertical/smrt-planner
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-assets@0.76.0
+  - @happyvertical/smrt-chat@0.76.0
+  - @happyvertical/smrt-commerce@0.76.0
+  - @happyvertical/smrt-reports@0.76.0
+  - @happyvertical/smrt-svelte@0.76.0
+  - @happyvertical/smrt-ui@0.76.0
+
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.1
+  - @happyvertical/smrt-assets@0.75.1
+  - @happyvertical/smrt-chat@0.75.1
+  - @happyvertical/smrt-commerce@0.75.1
+  - @happyvertical/smrt-reports@0.75.1
+  - @happyvertical/smrt-svelte@0.75.1
+  - @happyvertical/smrt-ui@0.75.1
+
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.0
+  - @happyvertical/smrt-assets@0.75.0
+  - @happyvertical/smrt-chat@0.75.0
+  - @happyvertical/smrt-commerce@0.75.0
+  - @happyvertical/smrt-reports@0.75.0
+  - @happyvertical/smrt-svelte@0.75.0
+  - @happyvertical/smrt-ui@0.75.0
+
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-assets@0.74.7
+  - @happyvertical/smrt-chat@0.74.7
+  - @happyvertical/smrt-commerce@0.74.7
+  - @happyvertical/smrt-reports@0.74.7
+  - @happyvertical/smrt-svelte@0.74.7
+  - @happyvertical/smrt-ui@0.74.7
+
+## 0.74.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.6
+  - @happyvertical/smrt-assets@0.74.6
+  - @happyvertical/smrt-chat@0.74.6
+  - @happyvertical/smrt-commerce@0.74.6
+  - @happyvertical/smrt-reports@0.74.6
+  - @happyvertical/smrt-svelte@0.74.6
+  - @happyvertical/smrt-ui@0.74.6
+
 ## 0.74.5
 
 ### Patch Changes

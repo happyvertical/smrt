@@ -96,12 +96,16 @@ import {
   type ChatGPTPlanConnection,
   createAgentCliService,
   createChatGPTPlanConnection,
+  createInferenceHistoryMcpTools,
   createInferenceSettingsController,
   createInferenceSettingsHost,
+  createInferenceTranscriptMcpTool,
   engineTierModel,
   INFERENCE_PERMISSION_DEFINITIONS,
   type InferenceEngineId,
+  inferenceHistoryResponse,
   inferencePreferenceKind,
+  inferenceTranscriptResponse,
   locateCli,
   nextEngineModel,
   resolveEngineEffort,
@@ -133,8 +137,9 @@ import {
   registerPermissionDefinitions,
   UserCollection,
 } from '@happyvertical/smrt-users';
-import type { Handle, RequestEvent, ServerLoad } from '@sveltejs/kit';
+import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,
@@ -142,6 +147,7 @@ import {
   PLUGIN_PERMISSION,
   type PluginModeState,
 } from './plugin-mode.js';
+import { requireSettingsSession } from './settings.js';
 import { createCookbookHostState } from './state.js';
 import {
   COOKBOOK_CHANGE_WORKFLOW,
@@ -320,7 +326,7 @@ export function createCookbookApplication(
         alwaysOn:
           graph.alwaysOn ??
           Object.keys(graph.manifest.models).filter((id) =>
-            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs):/.test(
+            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
               id,
             ),
           ),
@@ -2326,6 +2332,31 @@ export function createCookbookHost(options: CookbookHostOptions) {
       resolve: async (event, resolveOptions) => {
         origin = event.url.origin;
         const locals = event.locals as SmrtRuntimeLocals;
+        if (
+          /^\/api\/inference\/(history|compare|transcripts)$/.test(
+            event.url.pathname,
+          )
+        ) {
+          const session = requireSettingsSession(locals);
+          if (
+            event.url.pathname.endsWith('/transcripts') &&
+            event.request.method === 'GET'
+          ) {
+            if (!session.can('inference.customize'))
+              return json({ error: 'Not allowed' }, 403);
+            return inferenceTranscriptResponse(
+              await runtime.database(),
+              session,
+              session.userId,
+              event.request,
+            );
+          }
+          return inferenceHistoryResponse(
+            inferenceSettings,
+            session,
+            event.request,
+          );
+        }
         if (locals.tenantId) {
           await prepare(locals.tenantId);
           const definition = publishedDefinitions
@@ -3209,6 +3240,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   };
                 },
               });
+            if (
+              !binding &&
+              !pluginDelegated &&
+              scope.has('inference.customize')
+            ) {
+              workflows.push(
+                ...createInferenceHistoryMcpTools(inferenceSettings),
+                createInferenceTranscriptMcpTool(() => runtime.database()),
+              );
+            }
           },
         );
       return mountMcpAppRoute({

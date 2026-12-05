@@ -4,6 +4,13 @@
 
 import { createRequire } from 'node:module';
 
+// Transaction-context guards for those streams (#5291): a package whose
+// wrapper holds a transaction in its own async context registers one, and
+// both stream entry points refuse while it names a transaction.
+export {
+  type ChangeStreamContextGuard,
+  registerChangeStreamContextGuard,
+} from '../change-stream-context-guards';
 // Conditional GET for generated read routes (#1757 v1 body-hash, #1765 v2
 // per-table change-feed version source)
 export {
@@ -88,7 +95,9 @@ export {
   DEFAULT_EVENTS_MAX_SUBSCRIBERS,
   DEFAULT_EVENTS_RETRY_AFTER_SECONDS,
   eventStreamCapacityExceededResponse,
+  eventStreamStartFailedResponse,
   normalizeEventsMaxSubscribers,
+  resolveChangeEventStartCursor,
   signalVisibleToTenant,
   tryReserveChangeEventSubscriberSlot,
 } from './events-route';

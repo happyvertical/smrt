@@ -220,7 +220,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
       platform: 'node',
       tsconfigRaw: { compilerOptions: { experimentalDecorators: true } },
       alias: {
-        $lib: join(root, 'src/lib'),
+        '#lib': join(root, 'src/lib'),
         '@sveltejs/kit': resolve(
           import.meta.dirname,
           'setup/sveltejs-kit-stub.ts',
@@ -441,8 +441,10 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
   const itemRoute = await compile(join(root, 'src/routes/api/customers/[id]/+server.ts'), join(root, 'customer-item-route.mjs'));
   registerBuild();
   const itemRequest = async (method: 'GET' | 'PUT', values?: unknown) => {
-    const e = event(`/api/customers/${created.id}`, method, values);
-    e.params = { id: created.id };
+    const e: RequestEvent = {
+      ...event(`/api/customers/${created.id}`, method, values),
+      params: { id: created.id },
+    };
     return host!.handle({ event: e, resolve: (requestEvent) => itemRoute[method](requestEvent) });
   };
   expect((await (await itemRequest('GET')).json()).name).toBe('REST Ada');

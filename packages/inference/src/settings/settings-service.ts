@@ -11,8 +11,11 @@
 import { AI_PROVIDER_TYPES } from '@happyvertical/ai/types';
 import { getDefaultAIKeyEnvName } from '@happyvertical/smrt-config';
 import {
+  type AiPromptCompareOptions,
+  type AiPromptTemplateHistoryOptions,
   type AiUsageReport,
   type AiUsageReportDimension,
+  compareAiPromptRuns,
   config as coreConfig,
   DEFAULT_RETENTION_POLICY,
   DEFAULT_TRANSCRIPT_MAX_BYTES,
@@ -29,6 +32,7 @@ import {
   type InferenceTarget,
   type InferenceTier,
   type InferenceTranscriptsConfig,
+  listAiPromptTemplateHistory,
   type RetentionPolicy,
   reportAiUsage,
   resolveAutoTier,
@@ -1109,6 +1113,16 @@ export class InferenceSettingsService {
       ...options,
       by: options.by && options.by.length > 0 ? options.by : ['model'],
     });
+  }
+
+  /** Read recorded prompt runs only; scope is required by the core reader. */
+  compare(options: AiPromptCompareOptions) {
+    return compareAiPromptRuns(this.overrides.db, options);
+  }
+
+  /** Template versions observed in recorded usage, never executing a prompt. */
+  history(options: AiPromptTemplateHistoryOptions) {
+    return listAiPromptTemplateHistory(this.overrides.db, options);
   }
 
   /** Local discovery for the model field (#4674's loopback probe). */

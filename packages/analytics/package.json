@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-analytics",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "smrtJsdoc": "strict",
   "description": "Analytics integration models for SMRT framework",
   "type": "module",
@@ -64,7 +64,7 @@
     "@happyvertical/smrt-ui": "workspace:*"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {

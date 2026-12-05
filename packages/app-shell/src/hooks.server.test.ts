@@ -17,48 +17,54 @@ const mocks = vi.hoisted(() => ({
   settleProvisioning: vi.fn(),
   methodCode: vi.fn(),
   requestCap: vi.fn(),
+  errorReporting: vi.fn(),
   env: { dev: false, building: false },
 }));
-vi.mock('$app/environment', () => mocks.env);
-vi.mock('$lib/server/shutdown', () => ({ createDrain: mocks.createDrain }));
-vi.mock('$lib/server/embed-slot', () => ({
+vi.mock('$app/env', () => mocks.env);
+vi.mock('#lib/server/shutdown.js', () => ({ createDrain: mocks.createDrain }));
+vi.mock('#lib/server/embed-slot.js', () => ({
   registerEmbeddedDrain: mocks.install,
 }));
-vi.mock('$lib/server/host', () => ({
+vi.mock('#lib/server/host.js', () => ({
   shellProfile: mocks.profile,
   drainShell: mocks.drain,
 }));
-vi.mock('$lib/server/hosted-inference', () => ({
+vi.mock('#lib/server/hosted-inference.js', () => ({
   installHostedInferenceGate: mocks.gate,
 }));
-vi.mock('$lib/server/request-cap', () => ({
+vi.mock('#lib/server/request-cap.js', () => ({
   installRequestCapGate: mocks.requestCap,
 }));
-vi.mock('$lib/server/method-code', () => ({
+vi.mock('#lib/server/method-code.js', () => ({
   installMethodCodeGate: mocks.methodCode,
 }));
-vi.mock('$lib/server/method-runner', () => ({
+vi.mock('#lib/server/method-runner.js', () => ({
   installMethodRunner: vi.fn(async () => undefined),
   drainMethodRunner: vi.fn(async () => 0),
 }));
-vi.mock('$lib/server/hosted-provisioning', () => ({
+vi.mock('#lib/server/hosted-provisioning.js', () => ({
   installHostedProvisioning: mocks.provisioning,
   stopHostedProvisioning: mocks.stopProvisioning,
   settleHostedProvisioning: mocks.settleProvisioning,
 }));
-vi.mock('$lib/server/owner-handoff', () => ({
+vi.mock('#lib/server/owner-handoff.js', () => ({
   ensureOwnerHandoff: mocks.handoff,
   keepOwnerHandoffFresh: mocks.fresh,
 }));
-vi.mock('$lib/server/smrt', () => ({
+vi.mock('#lib/server/smrt.js', () => ({
   runtime: { ready: mocks.ready, handle: vi.fn() },
 }));
-vi.mock('$lib/server/import-runtime', () => ({
+vi.mock('#lib/server/import-runtime.js', () => ({
   shellImports: mocks.imports,
   stopShellImports: mocks.stopImports,
 }));
-vi.mock('$lib/server/events', () => ({ closeAllStreams: mocks.closeStreams }));
-vi.mock('$lib/server/apps-rest', () => ({ appsRestHandle: vi.fn() }));
+vi.mock('#lib/server/events.js', () => ({
+  closeAllStreams: mocks.closeStreams,
+}));
+vi.mock('#lib/server/error-reporting.js', () => ({
+  installErrorReporting: mocks.errorReporting,
+}));
+vi.mock('#lib/server/apps-rest.js', () => ({ appsRestHandle: vi.fn() }));
 
 import { init } from './hooks.server.ts';
 
@@ -195,4 +201,18 @@ it('migrate-schema mode skips the startup gate and every start-up step, and only
   expect(mocks.install).toHaveBeenCalledWith(undefined, {
     run: expect.any(Function),
   });
+});
+it('starts error reporting before the runtime gate, and not during the build analysis', async () => {
+  const order: string[] = [];
+  mocks.errorReporting.mockImplementation(
+    async () => void order.push('errors'),
+  );
+  mocks.ready.mockImplementation(async () => void order.push('ready'));
+  mocks.imports.mockResolvedValue({});
+  await init();
+  expect(order).toEqual(['errors', 'ready']);
+  mocks.errorReporting.mockClear();
+  mocks.env.building = true;
+  await init();
+  expect(mocks.errorReporting).not.toHaveBeenCalled();
 });

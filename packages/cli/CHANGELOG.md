@@ -1,5 +1,95 @@
 # @happyvertical/smrt-cli
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-agents@0.76.0
+  - @happyvertical/smrt-app-runtime@0.76.0
+  - @happyvertical/smrt-assets@0.76.0
+  - @happyvertical/smrt-inference@0.76.0
+  - @happyvertical/smrt-ledgers@0.76.0
+  - @happyvertical/smrt-desktop@0.76.0
+  - @happyvertical/smrt-dev-mcp@0.76.0
+  - @happyvertical/smrt-users@0.76.0
+  - @happyvertical/smrt-config@0.76.0
+  - @happyvertical/smrt-playground@0.76.0
+  - @happyvertical/smrt-types@0.76.0
+
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.1
+  - @happyvertical/smrt-agents@0.75.1
+  - @happyvertical/smrt-app-runtime@0.75.1
+  - @happyvertical/smrt-assets@0.75.1
+  - @happyvertical/smrt-inference@0.75.1
+  - @happyvertical/smrt-ledgers@0.75.1
+  - @happyvertical/smrt-desktop@0.75.1
+  - @happyvertical/smrt-dev-mcp@0.75.1
+  - @happyvertical/smrt-users@0.75.1
+  - @happyvertical/smrt-config@0.75.1
+  - @happyvertical/smrt-playground@0.75.1
+  - @happyvertical/smrt-types@0.75.1
+
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.0
+  - @happyvertical/smrt-agents@0.75.0
+  - @happyvertical/smrt-app-runtime@0.75.0
+  - @happyvertical/smrt-assets@0.75.0
+  - @happyvertical/smrt-inference@0.75.0
+  - @happyvertical/smrt-ledgers@0.75.0
+  - @happyvertical/smrt-desktop@0.75.0
+  - @happyvertical/smrt-dev-mcp@0.75.0
+  - @happyvertical/smrt-users@0.75.0
+  - @happyvertical/smrt-config@0.75.0
+  - @happyvertical/smrt-playground@0.75.0
+  - @happyvertical/smrt-types@0.75.0
+
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-agents@0.74.7
+  - @happyvertical/smrt-app-runtime@0.74.7
+  - @happyvertical/smrt-assets@0.74.7
+  - @happyvertical/smrt-inference@0.74.7
+  - @happyvertical/smrt-ledgers@0.74.7
+  - @happyvertical/smrt-desktop@0.74.7
+  - @happyvertical/smrt-dev-mcp@0.74.7
+  - @happyvertical/smrt-users@0.74.7
+  - @happyvertical/smrt-config@0.74.7
+  - @happyvertical/smrt-playground@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
+## 0.74.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.6
+  - @happyvertical/smrt-agents@0.74.6
+  - @happyvertical/smrt-app-runtime@0.74.6
+  - @happyvertical/smrt-assets@0.74.6
+  - @happyvertical/smrt-inference@0.74.6
+  - @happyvertical/smrt-ledgers@0.74.6
+  - @happyvertical/smrt-desktop@0.74.6
+  - @happyvertical/smrt-dev-mcp@0.74.6
+  - @happyvertical/smrt-users@0.74.6
+  - @happyvertical/smrt-config@0.74.6
+  - @happyvertical/smrt-playground@0.74.6
+  - @happyvertical/smrt-types@0.74.6
+
 ## 0.74.5
 
 ### Patch Changes

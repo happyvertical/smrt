@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { parse } from 'yaml';
 
 const workflow = readFileSync(
   new URL('../.github/workflows/on-pull-request.yml', import.meta.url),
@@ -410,6 +411,35 @@ test('turbo xargs lines and hidden-directory uploads cannot silently break (#565
   }
 });
 
+test('browser-bearing cookbook lanes provision Chromium on cache misses and system dependencies on hits (#5901)', async () => {
+  const suite = parse(readFileSync(new URL('../.github/workflows/test-suite.yml', import.meta.url), 'utf8'));
+  const action = parse(readFileSync(new URL('../.github/actions/setup-environment/action.yml', import.meta.url), 'utf8'));
+  const { TEMPLATE_SHARD_FILES } = await import('../packages/template-sveltekit/e2e/support/gateSpec.mjs');
+  assert.ok(TEMPLATE_SHARD_FILES['template-1'].includes('__tests__/cookbookApply.bakery.test.ts'));
+  const install = action.runs.steps.find((step) => step.name === 'Install Playwright browsers');
+  assert.equal(install.run, 'pnpm exec playwright install --with-deps chromium');
+  assert.match(install.if, /inputs\.setup-playwright == 'true'/);
+  assert.match(install.if, /steps\.playwright-cache\.outputs\.cache-hit != 'true'/);
+  for (const [name, field, selected] of [
+    ['affected-package-tests', 'shard', '5/5'],
+    ['test-packages', 'shard', '5/5'],
+    ['m5-template', 'part', 'template-1'],
+  ]) {
+    const job = suite.jobs[name];
+    const setup = job.steps.find((step) => step.uses === './.github/actions/setup-environment');
+    const scope = `matrix.${field} == '${selected}'`;
+    assert.equal(setup.with['setup-playwright'], `\${{ ${scope} && 'true' || 'false' }}`, name);
+    assert.equal(setup.id, 'setup-environment');
+    const dependencies = job.steps.find((step) => step.run === 'pnpm exec playwright install-deps chromium');
+    assert.ok(dependencies, `${name} restores Linux system dependencies on a browser cache hit`);
+    assert.equal(dependencies.if, `\${{ ${scope} && steps.setup-environment.outputs.playwright-cache-hit == 'true' }}`);
+    assert.ok(job.steps.indexOf(setup) < job.steps.indexOf(dependencies));
+    assert.ok(job.steps.indexOf(dependencies) < job.steps.findIndex((step) => /(?:turbo run|test:m5:part)/.test(step.run ?? '')));
+    assert.ok(job.strategy.matrix[field].includes(selected));
+    assert.ok(job.strategy.matrix[field].some((value) => value !== selected), 'unrelated matrix lanes do not install browsers');
+  }
+});
+
 test('the M5 gate runs as parallel parts and one aggregator that a skipped part cannot skip (#5694)', async () => {
   const suite = readFileSync(
     new URL('../.github/workflows/test-suite.yml', import.meta.url),
@@ -489,8 +519,8 @@ test('the M5 gate runs as parallel parts and one aggregator that a skipped part 
   );
   assert.match(aggregate, /--expected-parts "\$M5_EXPECTED_PARTS"/);
 
-  // The aggregator needs a checkout and node, nothing installed; the parts
-  // that need no PostgreSQL or browser do not pay for either.
+  // The aggregator needs a checkout and node, nothing installed. Only the
+  // PostgreSQL part owns a service; browser setup is scoped to its consumers.
   assert.doesNotMatch(aggregate, /setup-environment|pnpm /);
   assert.doesNotMatch(aggregate, /services:/);
   assert.match(postgres, /^    services:\n      postgres:/m);

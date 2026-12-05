@@ -25,7 +25,7 @@
       ],
       "firstPatchedVersion": "0.91.1",
       "reachability": "prod",
-      "introducedVia": "@happyvertical/ai@0.106.0 -> @anthropic-ai/sdk@0.90.0; installed AI is 0.116.6 and npm latest AI 0.119.0 still pins SDK 0.90.0 (rechecked 2026-11-23).",
+      "introducedVia": "@happyvertical/ai@0.106.0 -> @anthropic-ai/sdk@0.90.0; installed AI is 0.123.0 and still pins SDK 0.90.0 (rechecked 2026-12-04).",
       "exploitability": "The optional BetaLocalFilesystemMemoryTool persists files with unsafe default modes. Fresh searches of SMRT source and installed AI distribution found no import or construction of this helper or beta/tools/memory; the provider constructs ordinary Anthropic clients. Exposure requires a downstream consumer separately constructing the optional helper. Advisory: https://github.com/anthropics/anthropic-sdk-typescript/security/advisories/GHSA-p7fg-763f-g4gf",
       "decision": "Retain non-suppressed acceptance for the unconstructed optional tool rather than force an unvalidated 0.x SDK minor beneath the owning published AI package. An override is technically possible, but its provider compatibility has not been validated; the patched SDK already exists, so recheck in 30 days (renewed 2026-11-23: no owner release adopts the patched SDK yet).",
       "remediation": "Request an @happyvertical/ai release adopting SDK >=0.91.1, then raise the catalog pin. Latest owner metadata: https://registry.npmjs.org/@happyvertical%2fai/latest . Reassess reachability and owner update by 2026-12-23.",
@@ -48,24 +48,6 @@
       "remediation": "Prefer owner dependency updates, then adopt them here; otherwise validate a targeted uuid >=11.1.1 override across all three parents. Modern gaxios 8/google-auth-library 11 remove their uuid edges but cross additional parent majors. Metadata: https://registry.npmjs.org/uuid/11.1.1 and https://registry.npmjs.org/bull/latest . Reassess by 2026-12-23.",
       "suppressed": false,
       "recheckBy": "2026-12-23"
-    },
-    {
-      "ghsa": "GHSA-3r8g-jcqq-3p5j",
-      "package": "@sveltejs/kit",
-      "severity": "high",
-      "presentVersions": [
-        "2.69.1",
-        "2.69.3",
-        "2.70.3"
-      ],
-      "firstPatchedVersion": "3.1.1",
-      "reachability": "prod",
-      "introducedVia": "Workspace dependency of app-runtime, app-shell, planner, template-sveltekit, assets, chat, content, images, smrt-playground host and core (and their adapters); 15 audit paths (checked 2026-11-16).",
-      "exploitability": "The flaw is a denial of service while parsing form data for SvelteKit remote functions (`form`). No package or shipped template uses remote functions: there are no `$app/server` imports, no `.remote.ts` files and no `experimental.remoteFunctions` flag anywhere in the repository (searched 2026-11-16), so the vulnerable parser is not constructed by any SMRT code or template. Advisory: https://github.com/advisories/GHSA-3r8g-jcqq-3p5j",
-      "decision": "Suppress for 30 days instead of forcing a breaking, repo-wide SvelteKit 3 migration (no 2.x release carries the fix) under a CI gate. smrt-workbench is already on 3.1.1 (#5036). A consumer that enables remote functions on its own kit 2.x install is exposed regardless of this record.",
-      "remediation": "Migrate every package and template to SvelteKit >=3.1.1: https://github.com/happyvertical/smrt/issues/5038",
-      "suppressed": true,
-      "recheckBy": "2026-12-16"
     },
     {
       "ghsa": "GHSA-fc5q-39xc-vjpf",

@@ -47,9 +47,11 @@ function listen(child: ChildProcess): Promise<number> {
 }
 
 describe('packed UI analytics production SSR (#4302)', () => {
+  // Kit 3 requires Vite 8; exercise both the workspace line and the minimum
+  // patched supported line with the matching Kit 3 adapter/plugin majors.
   it.each([
     'current Vite',
-    'Work Vite 7',
+    'minimum patched Vite 8',
   ])('renders root and login with the same parent/child analytics context (%s)', async (runtime) => {
     const root = resolve(import.meta.dirname, '../../../..');
     const { createPackedConsumer } = (await import(
@@ -64,11 +66,14 @@ describe('packed UI analytics production SSR (#4302)', () => {
       consumerDependencies: {
         '@sveltejs/kit': core.devDependencies['@sveltejs/kit'],
         '@sveltejs/vite-plugin-svelte':
-          runtime === 'Work Vite 7'
-            ? '6.2.4'
+          runtime === 'minimum patched Vite 8'
+            ? '^7.3.0'
             : core.devDependencies['@sveltejs/vite-plugin-svelte'],
-        '@sveltejs/adapter-node': '5.5.7',
-        vite: runtime === 'Work Vite 7' ? '7.3.7' : core.devDependencies.vite,
+        '@sveltejs/adapter-node': '6.0.6',
+        vite:
+          runtime === 'minimum patched Vite 8'
+            ? '8.1.6'
+            : core.devDependencies.vite,
         svelte: core.devDependencies.svelte,
       },
     });
@@ -86,6 +91,7 @@ describe('packed UI analytics production SSR (#4302)', () => {
           name: '@acme/context-provider',
           version: '0.0.0-fixture',
           type: 'module',
+          imports: { '#lib/*': './src/lib/*' },
           exports: {
             '.': './dist/index.js',
             './manifest.json': './dist/manifest.json',
@@ -103,14 +109,15 @@ describe('packed UI analytics production SSR (#4302)', () => {
       );
       mkdirSync(join(dir, 'src/routes/login'), { recursive: true });
       writeFileSync(
-        join(dir, 'svelte.config.js'),
-        "import adapter from '@sveltejs/adapter-node'; export default {kit:{adapter:adapter()}};\n",
+        join(dir, 'fixture-kit.config.js'),
+        "import adapter from '@sveltejs/adapter-node'; export default {adapter:adapter()};\n",
       );
       writeFileSync(
         join(dir, 'vite.config.js'),
-        `import {sveltekit} from '@sveltejs/kit/vite';
+        `import config from './fixture-kit.config.js';
+import {sveltekit} from '@sveltejs/kit/vite';
 import {smrtConsumer} from '@happyvertical/smrt-core/consumer-plugin';
-export default {plugins:[sveltekit(),smrtConsumer({packages:['@acme/context-provider'],disableScanning:true,generateTypes:false})]};\n`,
+export default {plugins:[sveltekit(config),smrtConsumer({packages:['@acme/context-provider'],disableScanning:true,generateTypes:false})]};\n`,
       );
       writeFileSync(
         join(dir, 'src/app.html'),

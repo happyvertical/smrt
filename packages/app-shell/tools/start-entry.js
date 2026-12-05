@@ -1,6 +1,6 @@
 // `build/index.js`, published as `@happyvertical/smrt-app-shell/start` and run
 // by `smrt-app-shell` and `node build` (#5494, #5546). Source of the file
-// `svelte.config.js` writes over adapter-node's entry (which it keeps as
+// `tools/kit-config.ts` writes over adapter-node's entry (which it keeps as
 // `server-start.js`: the listener, `PORT`/`HOST`/`SOCKET_PATH`, socket
 // activation).
 //
@@ -26,6 +26,16 @@ if (!Number.isInteger(predrainMs) || predrainMs < 0) {
 // The handler first (one module instance, shared with server-start.js), then
 // the listener.
 const { drain } = await import('./embed.js');
+
+// Error reporting (#5912): `hooks.server.ts` initialised it when `GLITCHTIP_DSN`
+// is set. This entry owns the process exit, so it is the one place that may
+// answer an uncaught exception: report it, wait at most 2 s for the report to
+// leave, then exit 1 as Node would. Disabled reporter: nothing installed.
+const { getServerErrorReporter, installFatalErrorFlush } = await import(
+  '@happyvertical/smrt-product-kit/errors'
+);
+const reporter = getServerErrorReporter();
+if (reporter) installFatalErrorFlush(reporter);
 
 // Only what adapter-node itself installs is taken over below: snapshot after
 // the shell initialised (its own signal handlers stay), before the listener.

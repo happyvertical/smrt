@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-agents",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "smrtJsdoc": "strict",
   "type": "module",
   "smrtRawPrimitives": "strict",
@@ -59,11 +59,11 @@
     "prepack": "node ../../scripts/prepack-package.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/schedule-admission-policy.test.ts src/migrations/__tests__/agent-schedule-slugs-postgres.optional.test.ts src/server/sql-data-surface-action-state-postgres.optional.test.ts src/smrt-collection-data-surface-datetime-postgres.optional.test.ts src/smrt-collection-data-surface.null-test.integration.test.ts",
+    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/schedule-admission-policy.test.ts src/migrations/__tests__/agent-schedule-slugs-postgres.optional.test.ts src/server/sql-data-surface-action-state-postgres.optional.test.ts src/server/external-coding-agent-runs.test.ts src/smrt-collection-data-surface-datetime-postgres.optional.test.ts src/smrt-collection-data-surface.null-test.integration.test.ts",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "svelte": {

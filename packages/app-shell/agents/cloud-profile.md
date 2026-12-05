@@ -112,8 +112,13 @@ import recovery among them).
   tenant and the store marker as `smrt.*` settings. The tenant is read when the
   operation runs, never when the handle was made, and with none the call
   refuses. Inside such a transaction the handle reuses it (no second
-  connection). `table()`, `acquireSession()` and `beginTransaction()` are refused
-  on it. The hosted claim's transaction (`commitIn`, `reachable`, `withDraftRows`)
+  connection), only while the transaction's callback has not settled (work it
+  scheduled that runs later opens a new one). `table()`, `acquireSession()` and
+  `beginTransaction()` are refused on it. `_events` (#5291): while it reuses a
+  transaction the handle carries the SDK transaction marker, `wrapTransactionDb`
+  always carries its `tx`'s, and the shell registers a core change-stream
+  context guard, so core refuses to build a stream inside the transaction from
+  any handle; do not rebuild these handles as plain objects. The hosted claim's transaction (`commitIn`, `reachable`, `withDraftRows`)
   is not one the handle opened, so those bind the ambient tenant to it
   (`bindAmbientShellScope`). There is no system path: no shell code reads across
   tenants. SQLite (cloud tests) has no policies; the application layer holds there.

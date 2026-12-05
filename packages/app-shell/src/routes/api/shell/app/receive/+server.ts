@@ -20,16 +20,22 @@
  * digests; 409 refused. Bodies up to the import ceiling (`IMPORT_MAX_BYTES`).
  */
 
-import { IMPORT_MAX_BYTES } from '$lib/import-limits';
-import { guarded, HttpError, json, ownerOf, readJson } from '$lib/server/http';
-import { PolicyError, runAs } from '$lib/server/owner';
+import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
+import {
+  guarded,
+  HttpError,
+  json,
+  ownerOf,
+  readJson,
+} from '#lib/server/http.js';
+import { PolicyError, runAs } from '#lib/server/owner.js';
 import {
   ownerOfReceiveLink,
   RECEIVE_LINK_INVALID,
   spendReceiveLink,
   verifyReceiveLink,
-} from '$lib/server/receive-link';
-import { receiveOwnUserApp } from '$lib/server/receive-user-app';
+} from '#lib/server/receive-link.js';
+import { receiveOwnUserApp } from '#lib/server/receive-user-app.js';
 import type { RequestHandler } from './$types';
 
 const BEARER = /^Bearer ([^\s]+)$/;

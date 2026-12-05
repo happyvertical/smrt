@@ -1,6 +1,6 @@
 import { getSpeechSynthesizer } from '@happyvertical/speech';
 import { error, type RequestHandler } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { openDevHelperService } from '../../../dev-helper-server.js';
 import { resolveDevAIConfig } from '../dev-ai.js';
 import {

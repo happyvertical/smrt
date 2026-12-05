@@ -7,8 +7,11 @@
  * { kind: 'rest', method, url } | { kind: 'record-delete', model, id }.
  */
 
-import { listApprovalViews, pendingApprovalCount } from '$lib/server/approvals';
-import { guarded, HttpError, json, ownerOf } from '$lib/server/http';
+import {
+  listApprovalViews,
+  pendingApprovalCount,
+} from '#lib/server/approvals.js';
+import { guarded, HttpError, json, ownerOf } from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 const STATUSES = ['pending', 'approved', 'denied', 'failed'] as const;

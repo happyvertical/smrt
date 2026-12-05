@@ -37,7 +37,7 @@ describe('UserCard status styling', () => {
       props: { user, profile, status: 'inactive' },
     });
 
-    const badge = screen.getByText('inactive', { hidden: true });
+    const badge = screen.getByText('Inactive', { hidden: true });
     expect(badge.className).toContain('status-disabled');
   });
 
@@ -46,8 +46,21 @@ describe('UserCard status styling', () => {
       props: { user, profile, status: 'deactivated' },
     });
 
-    const badge = screen.getByText('deactivated', { hidden: true });
+    const badge = screen.getByText('Unknown status', { hidden: true });
     // No status-* style class is applied for a non-enum value.
     expect(badge.className).not.toContain('status-disabled');
   });
+});
+
+it.each([
+  'constructor',
+  'toString',
+  '__proto__',
+  'hasOwnProperty',
+])('renders the unknown-status fallback for prototype property %s', (status) => {
+  const { container } = render(UserCard, { props: { user, profile, status } });
+  expect(
+    screen.getByText('Unknown status', { hidden: true }),
+  ).toBeInTheDocument();
+  expect(container.textContent).not.toContain('[native code]');
 });

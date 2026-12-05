@@ -1,18 +1,20 @@
 <script lang="ts">
+  import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
   import { page } from '$app/state';
   import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
   import { AppShell } from '@happyvertical/smrt-svelte/app';
   import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
-  import { signOut } from '$lib/sign-out';
+  import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
+  import { signOut } from '#lib/sign-out.js';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
 
   // Add application routes here. Generated REST routes live under /api and do
   // not automatically imply a human-facing page.
-  const nav: ShellNavItem[] = [
-    { href: '/settings', label: 'Settings', icon: 'settings', description: 'Appearance, account and layout' },
-  ];
+  const nav: ShellNavItem[] = $derived([
+    { href: '/settings', label: data.i18n.messages['app.nav.settings'], icon: 'settings', description: data.i18n.messages['app.nav.settingsDescription'] },
+  ]);
 
   // Generated read-only WebMCP tools, only in browsers that expose WebMCP.
   const webmcp = $derived(
@@ -22,8 +24,10 @@
   );
 </script>
 
+<LanguageLayout snapshot={data.i18n} direction={data.direction}>
 <AppShell
   title="s-m-r-t app"
+  i18n={data.i18n}
   {webmcp}
   {nav}
   currentHref={page.url.pathname}
@@ -36,5 +40,7 @@
   phoneTabBar
   chrome={!page.route.id?.startsWith('/setup')}
 >
+  <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
   {@render children()}
 </AppShell>
+</LanguageLayout>

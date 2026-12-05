@@ -1,7 +1,7 @@
 import { getPreferencePrincipal } from '@happyvertical/smrt-preferences';
 import { loadCookbookApp } from '@happyvertical/smrt-svelte/cookbook/server';
 import { createCookbookPreferences } from '@happyvertical/smrt-template-sveltekit/host/preferences';
-import { host, runtime } from '$lib/server/smrt';
+import { host, runtime } from '#lib/server/smrt.js';
 
 export type {
   CookbookSaveResult,

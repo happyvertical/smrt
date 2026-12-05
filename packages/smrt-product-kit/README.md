@@ -86,10 +86,42 @@ is no separate consent flag. **The product's privacy terms must match this.**
 You pass in the SDK you already use (`@sentry/sveltekit`, `@sentry/node`,
 `@sentry/browser`), so the kit adds no dependency.
 
+`initServerErrorReporting` initialises at most once per process: a second call
+(for example after `@happyvertical/smrt-app-shell` already did it from
+`GLITCHTIP_DSN`) returns the first reporter and does not touch the SDK again.
+`reporter.flush(timeoutMs = 2000)` sends queued reports, bounded, never rejects.
+`installFatalErrorFlush(reporter)` answers an uncaught exception by reporting
+it, flushing for at most 2 s, then exiting 1 like Node; call it only where you
+own the process exit; it exits 1 even when the SDK's own crash handler is
+present. `excludeIntegrations: ['OnUncaughtException', 'OnUnhandledRejection']`
+leaves the SDK's crash handlers out when the host owns the crash path.
+
+For Kit 3, declare the optional variables once in `src/env.ts`. The public
+flag is explicit; the private DSN and server analytics variables stay server-only.
+Returning `undefined` keeps the existing disabled-when-unset behavior:
+
+```ts
+// src/env.ts
+import { defineEnvVars } from '@sveltejs/kit/env';
+
+export const variables = defineEnvVars({
+  GLITCHTIP_DSN: { schema: (value) => value },
+  PUBLIC_GLITCHTIP_DSN: { public: true, schema: (value) => value },
+  MATOMO_URL: { schema: (value) => value },
+  MATOMO_SITE_ID: { schema: (value) => value },
+  PUBLIC_MATOMO_URL: { public: true, schema: (value) => value },
+  PUBLIC_MATOMO_SITE_ID: { public: true, schema: (value) => value },
+  PUBLIC_ANALYTICS_ALLOW_DEVELOPMENT: { public: true, schema: (value) => value },
+});
+```
+
+If using `envPrefix`, declare the corresponding exact prefixed names too.
+See [Kit's environment-variable contract](https://svelte.dev/docs/kit/environment-variables).
+
 ```ts
 // src/hooks.server.ts
 import * as Sentry from '@sentry/sveltekit';
-import { env } from '$env/dynamic/private';
+import * as env from '$app/env/private';
 import {
   createHandleServerError,
   initServerErrorReporting,
@@ -101,7 +133,7 @@ export const handleError = createHandleServerError(reporter); // 5xx only
 
 // src/hooks.client.ts
 import * as Sentry from '@sentry/sveltekit';
-import { env } from '$env/dynamic/public';
+import * as env from '$app/env/public';
 import {
   createHandleClientError,
   initBrowserErrorReporting,
@@ -135,10 +167,10 @@ One call in the root layout, no per-app tracker code:
 
 ```svelte
 <script>
-  import { dev } from '$app/environment';
+  import { dev } from '$app/env';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { env } from '$env/dynamic/public';
+  import * as env from '$app/env/public';
   import { enableAnalytics } from '@happyvertical/smrt-product-kit/analytics';
 
   enableAnalytics({ env, afterNavigate, routeId: () => page.route.id, development: dev });

@@ -1,5 +1,60 @@
 # @happyvertical/smrt-preferences
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-inference@0.76.0
+  - @happyvertical/smrt-svelte@0.76.0
+  - @happyvertical/smrt-tenancy@0.76.0
+  - @happyvertical/smrt-users@0.76.0
+
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.1
+  - @happyvertical/smrt-inference@0.75.1
+  - @happyvertical/smrt-svelte@0.75.1
+  - @happyvertical/smrt-tenancy@0.75.1
+  - @happyvertical/smrt-users@0.75.1
+
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.0
+  - @happyvertical/smrt-inference@0.75.0
+  - @happyvertical/smrt-svelte@0.75.0
+  - @happyvertical/smrt-tenancy@0.75.0
+  - @happyvertical/smrt-users@0.75.0
+
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-inference@0.74.7
+  - @happyvertical/smrt-svelte@0.74.7
+  - @happyvertical/smrt-tenancy@0.74.7
+  - @happyvertical/smrt-users@0.74.7
+
+## 0.74.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.6
+  - @happyvertical/smrt-inference@0.74.6
+  - @happyvertical/smrt-svelte@0.74.6
+  - @happyvertical/smrt-tenancy@0.74.6
+  - @happyvertical/smrt-users@0.74.6
+
 ## 0.74.5
 
 ### Patch Changes

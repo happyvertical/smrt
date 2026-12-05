@@ -294,7 +294,7 @@ Real packages, after rebasing onto `606289dba64890c568528804ed3dac658e795610`:
 `node packages/core/scripts/benchmark-activation.mjs --real --runs=3` scans all
 34 recipe packages, 46 providers and 930 manifest entries. The subset selects
 the seven yoga-studio template recipes and their requirements; both modes always
-include `smrt-users:User`. Content's declared host `$lib` serializer is supplied
+include `smrt-users:User`. Content's declared host `#lib` serializer is supplied
 by forwarding to its existing implementation in the temporary host. No provider
 or model is removed from the graph. Filesystem caches are warm; each sample is
 a fresh Node 26.8.1 process with an in-memory SQLite database.

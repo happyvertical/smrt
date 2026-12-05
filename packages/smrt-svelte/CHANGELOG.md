@@ -1,5 +1,80 @@
 # @happyvertical/smrt-svelte
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-chat@0.76.0
+  - @happyvertical/smrt-fields@0.76.0
+  - @happyvertical/smrt-inference@0.76.0
+  - @happyvertical/smrt-languages@0.76.0
+  - @happyvertical/smrt-mcp-apps@0.76.0
+  - @happyvertical/smrt-web@0.76.0
+  - @happyvertical/smrt-ui@0.76.0
+  - @happyvertical/smrt-types@0.76.0
+
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.1
+  - @happyvertical/smrt-chat@0.75.1
+  - @happyvertical/smrt-fields@0.75.1
+  - @happyvertical/smrt-inference@0.75.1
+  - @happyvertical/smrt-languages@0.75.1
+  - @happyvertical/smrt-mcp-apps@0.75.1
+  - @happyvertical/smrt-web@0.75.1
+  - @happyvertical/smrt-ui@0.75.1
+  - @happyvertical/smrt-types@0.75.1
+
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.75.0
+  - @happyvertical/smrt-chat@0.75.0
+  - @happyvertical/smrt-fields@0.75.0
+  - @happyvertical/smrt-inference@0.75.0
+  - @happyvertical/smrt-languages@0.75.0
+  - @happyvertical/smrt-mcp-apps@0.75.0
+  - @happyvertical/smrt-web@0.75.0
+  - @happyvertical/smrt-ui@0.75.0
+  - @happyvertical/smrt-types@0.75.0
+
+## 0.74.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.7
+  - @happyvertical/smrt-chat@0.74.7
+  - @happyvertical/smrt-fields@0.74.7
+  - @happyvertical/smrt-inference@0.74.7
+  - @happyvertical/smrt-languages@0.74.7
+  - @happyvertical/smrt-mcp-apps@0.74.7
+  - @happyvertical/smrt-web@0.74.7
+  - @happyvertical/smrt-ui@0.74.7
+  - @happyvertical/smrt-types@0.74.7
+
+## 0.74.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.74.6
+  - @happyvertical/smrt-chat@0.74.6
+  - @happyvertical/smrt-fields@0.74.6
+  - @happyvertical/smrt-inference@0.74.6
+  - @happyvertical/smrt-languages@0.74.6
+  - @happyvertical/smrt-mcp-apps@0.74.6
+  - @happyvertical/smrt-web@0.74.6
+  - @happyvertical/smrt-ui@0.74.6
+  - @happyvertical/smrt-types@0.74.6
+
 ## 0.74.5
 
 ### Patch Changes

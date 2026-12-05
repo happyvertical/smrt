@@ -15,7 +15,7 @@ import { DEV_HELPER_PREFERENCES_METAFIELD } from '../../../dev-helper-server.js'
 const state = vi.hoisted(() => ({ config: null as any }));
 let activeDb: Awaited<ReturnType<typeof getDatabase>> | undefined;
 let activeDbFile: string | undefined;
-vi.mock('$app/environment', () => ({ dev: true }));
+vi.mock('$app/env', () => ({ dev: true }));
 vi.mock('../dev-character-persistence/config.js', () => ({
   resolveDevCharacterPersistenceConfig: () => state.config,
   isLocalDevCharacterRequest: () => true,

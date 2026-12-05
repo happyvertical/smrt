@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { getSection, sections } from '$lib/recipes/index.ts';
+import { getSection, sections } from '#lib/recipes/index.ts';
 import type { EntryGenerator, PageLoad } from './$types';
 
 // `id` is a section id: a recipe id, or the group id of several recipes.

@@ -102,7 +102,7 @@ if (childDirectory) {
       for (const id of cookbook.recipes) enable(typeof id === 'string' ? id : id.id);
       const models = (ids) => [...new Set([...ids].flatMap((id) => recipeMap.get(id).models))];
       selection = { alwaysOn: ['@happyvertical/smrt-users:User'], subset: models(selected), all: models(recipeMap.keys()), nextRecipe: 'education.catalog', next: models(['education.catalog']) };
-      // Content's declared serializer is a host $lib integration. Supply the
+      // Content's declared serializer is a host #lib integration. Supply the
       // existing implementation, as a real host would, without changing its graph.
       mkdirSync(join(directory, 'src/lib/server'), { recursive: true });
       writeFileSync(join(directory, 'src/lib/server/content-api-serializers.ts'), `export { serializeContent } from ${JSON.stringify(join(repository, 'packages/content/src/serialization.ts'))};\n`);

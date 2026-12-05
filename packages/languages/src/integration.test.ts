@@ -88,7 +88,13 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
     });
 
     db = await getTestDatabase({
-      classes: ['LanguageOverride', 'SmrtJob', 'LanguageTranslationTask'],
+      classes: [
+        'LanguageOverride',
+        'LanguageMutationRevision',
+        'SmrtJob',
+        'SmrtJobDedupeSlot',
+        'LanguageTranslationTask',
+      ],
     });
   });
 
@@ -261,6 +267,10 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
         tenantId: 'tenant-binding',
       });
 
+      const written = await (
+        await LanguageOverrideCollection.create({ db })
+      ).getTenantOverride('integration.binding', 'es', 'tenant-binding');
+      expect(written?.ai_model).toBe('tenant/model');
       expect(requests[0]).toMatchObject({
         tenantId: 'tenant-binding',
         promptKey: 'smrt-languages.translation',

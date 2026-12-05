@@ -68,7 +68,7 @@ describe('#4145 import-qualified extends', () => {
     const objects = manifestObjects(`
       import { smrt, SmrtObject } from '@happyvertical/smrt-core';
       import { Shared } from './shared';
-      import { Aliased } from '$lib/models/aliased';
+      import { Aliased } from '#lib/models/aliased.js';
       import { AtAlias } from '@/models/at-alias';
       import Defaulted from '@happyvertical/smrt-commerce';
       import { Self } from '@anytown/dashboard';
@@ -121,7 +121,7 @@ describe('#4145 import-qualified extends', () => {
       'node:events',
       'lodash',
       '@/models/agreement',
-      '$lib/models/agreement',
+      '#lib/models/agreement.js',
       '#internal/agreement',
     ]) {
       expect(scopedPackageOfSpecifier(specifier), specifier).toBeUndefined();

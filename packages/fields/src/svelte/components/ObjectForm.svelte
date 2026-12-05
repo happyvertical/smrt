@@ -5,10 +5,13 @@
  * record and submission, while this component owns ordering, policy modes,
  * built-in wire-type adapters, and accessible field layout.
  */
+
 import { Form } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Component, Snippet } from 'svelte';
 import type { ResolvedObjectFieldPolicy } from '../../types.js';
 import { tryGetFieldPolicyGearContext } from '../gear-context.svelte.js';
+import { M } from '../i18n.js';
 import type {
   FieldInputComponent,
   FieldInputRegistry,
@@ -102,6 +105,7 @@ let {
   onsubmit,
 }: ObjectFormProps = $props();
 
+const { t } = useI18n();
 const fieldPolicyGear = tryGetFieldPolicyGearContext();
 const objectFormSource = tryGetObjectFormSource();
 const formInstanceId = $props.id();
@@ -122,10 +126,9 @@ $effect(() => {
     sourceLoading = false;
     sourceResult = null;
     if (fields === undefined || policy === undefined) {
-      sourceError =
-        'ObjectForm requires both fields and policy when direct props are used.';
+      sourceError = M['fields.form.invalid_props'];
     } else if (policy.objectRef !== objectRef) {
-      sourceError = `ObjectForm policy does not match '${objectRef}'.`;
+      sourceError = M['fields.form.policy_mismatch'];
     } else {
       sourceError = null;
     }
@@ -134,7 +137,7 @@ $effect(() => {
   if (!objectFormSource) {
     sourceLoading = false;
     sourceResult = null;
-    sourceError = `No ObjectForm source is available for '${objectRef}'.`;
+    sourceError = M['fields.form.no_source'];
     return;
   }
 
@@ -159,10 +162,9 @@ $effect(() => {
         policy: resolved.policy,
       };
     })
-    .catch((error: unknown) => {
+    .catch(() => {
       if (active) {
-        sourceError =
-          error instanceof Error ? error.message : 'Unable to load this form.';
+        sourceError = M['fields.form.load_failed'];
       }
     })
     .finally(() => {
@@ -411,9 +413,9 @@ function inputFor(field: ObjectFormField): FieldInputComponent {
 {/snippet}
 
 {#if sourceLoading}
-  <div class="smrt-object-form__status" role="status" aria-live="polite" data-smrt-component="ObjectForm">Loading form…</div>
+  <div class="smrt-object-form__status" role="status" aria-live="polite" data-smrt-component="ObjectForm">{t(M['fields.form.loading'])}</div>
 {:else if sourceError}
-  <div class="smrt-object-form__status" role="alert" data-smrt-component="ObjectForm">{sourceError}</div>
+  <div class="smrt-object-form__status" role="alert" data-smrt-component="ObjectForm">{t(sourceError)}</div>
 {:else if resolvedPolicy}
 <FieldPolicyProvider policy={resolvedPolicy}>
   {#if showModeSwitch || (showPolicyGear && fieldPolicyGear)}

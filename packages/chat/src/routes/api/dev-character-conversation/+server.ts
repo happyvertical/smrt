@@ -9,7 +9,7 @@
  */
 import type { AIMessage, AITool, AIToolCall } from '@happyvertical/ai';
 import { error, isHttpError, json, type RequestHandler } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { chatUnavailableBody } from '../../../ai-unavailable.js';
 import { devAIClientOptions, resolveDevAIConfig } from '../dev-ai.js';
 import { isLocalDevCharacterRequest } from '../dev-character-persistence/config.js';

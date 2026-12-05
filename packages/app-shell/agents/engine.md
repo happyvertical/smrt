@@ -5,7 +5,7 @@ Runs a person's own smrt app from a versioned JSON definition. The host
 directory; the app itself runs in a worker thread with its own registry and
 `app.db`. Every definition change starts a fresh worker (the registry only
 adds) and swaps it in once it is ready. The engine must not import SvelteKit,
-`$lib`, or anything under `src/lib`.
+`#lib`, or anything under `src/lib`.
 
 ## Rules
 
@@ -238,8 +238,15 @@ scans for it.
 - **PostgreSQL layout.** One schema per app, UNQUALIFIED table names, addressed
   by a transaction-local `search_path`: `scopeDatabase` (`db/postgres.ts`)
   wraps the handle the engine and core receive, so every statement runs after
-  `set_config('search_path', "<schema>", true)` in its transaction, with or
-  without one of its own. Fail closed: `table()` throws, sessions and schema
+  `set_config('search_path', '"<schema>", pg_temp', true)` in its transaction
+  (`pg_temp` last, so a session's temporary relation never shadows the app's
+  tables), with or without one of its own. A brokered handle
+  (`openBrokered`) sets no path: the host's broker (`db/broker.ts`) sets it per
+  transaction, to the schema alone. On a `data` or `owner` lane an operation's
+  pinned handle (`BrokeredDatabase.current()`) runs in the host's open
+  transaction, so it carries the SDK transaction marker (copies too) and the
+  broker registers a core change-stream context guard while such an operation
+  runs: core refuses an `_events` stream built there (#5291). Fail closed: `table()` throws, sessions and schema
   sync are absent. A config with no schema, `public`, a system schema or a
   schema the host did not create refuses to open (`EngineError` `refused`); the
   engine never creates a schema and never falls back to `public`. Core is
@@ -343,7 +350,10 @@ for the one operation on the host thread; a PGlite uses the host's client).
   `StaleFenceError` (`EngineError` code `stale_fence`, HTTP 409, details
   `{ schema, expected, actual }` when raised by the host or a swap or drop; the
   copy that crosses the worker boundary carries the message only) unless it
-  matches. The share lock lasts to
+  matches. That share lock gives every fenced transaction a transaction id,
+  so on a fenced handle every change-feed append is staged and its drains
+  allocate nothing: `_changes` and `_events` frame nothing written through a
+  fenced handle until #5570. The share lock lasts to
   commit and `swapSchemas` locks every table exclusively first, so a
   transaction either finishes before a swap or fails after it: no commit
   straddles one. The new number is written only into the new live schema, so a

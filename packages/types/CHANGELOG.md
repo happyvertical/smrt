@@ -1,5 +1,25 @@
 # @happyvertical/smrt-types
 
+## 0.76.0
+
+No changes in this release.
+
+## 0.75.1
+
+No changes in this release.
+
+## 0.75.0
+
+No changes in this release.
+
+## 0.74.7
+
+No changes in this release.
+
+## 0.74.6
+
+No changes in this release.
+
 ## 0.74.5
 
 No changes in this release.

@@ -273,3 +273,52 @@ host.install();
   `unsupported_capability` from the SDK's class and code.
 - **Claude.** There is no equivalent for Claude: its subscription is not
   offered by this package (`claude-cli` stays refused by the app shell).
+
+### Recorded prompt history and comparison
+
+The Usage tab can show historical template versions and compare two hashes,
+models (`provider:model`) or tiers for one prompt key. These reads never execute
+prompts. Set `onHistory` and `onCompare` on `InferenceSettingsPanel`; both return
+recorded metadata. History lists first/last seen, calls, blocked calls, layers
+and models; use **Use as A** and **Use as B** to compare two recorded hashes.
+Comparison includes token and cost totals (with uncosted calls identified),
+latency percentiles, fallback/degraded rates, outcomes, mean score and stored
+transcript references, worst-labelled first. Empty metrics show a dash.
+
+`InferenceSettingsService.history(options)` and `.compare(options)` wrap core's
+`listAiPromptTemplateHistory()` and `compareAiPromptRuns()` using the service's
+database. Trusted server callers must pass `tenantId` (`null` for global rows)
+or explicitly opt into `allowCrossTenant: true`. Scope omission is refused.
+The session controller's `.history(session, request)` and `.compare(session,
+request)` require `inference.customize`, fix scope to `session.tenantId`, and
+reject input fields such as `tenantId` or `allowCrossTenant`. Requests accept a
+`promptKey`, optional ISO `since`/`until` and, for comparison, `a` and `b` with
+exactly one of `templateHash`, `model`, or `tier` each, plus an optional
+`transcriptLimit` (0–500). Hosts must establish the session (`userId`, `tenantId`, and its permission
+check) before calling them. HTTP, MCP and controller reads share
+`assertOperationPermission()` against that exact permission snapshot, with
+ambient system and super-admin bypasses disabled.
+
+The app shell and cookbook host expose authenticated `POST
+/api/inference/history` and `POST /api/inference/compare` JSON reads and the MCP
+tools `inference_prompt_history` / `inference_prompt_compare` under the same
+permission. The scaffold mounts the HTTP reads through
+`createInferenceHistoryRoutes()` from the template host settings entry and the
+three read tools at `/api/inference/mcp`, using only `inference.customize`
+(the endpoint exposes no app models). Custom
+MCP hosts can use `createInferenceHistoryMcpTools(controller)` from inference's
+server entry with their authenticated principal binding. The shared closed
+schemas reject caller-supplied authority. The shell remains owner-only, and
+cloud owners see only their own tenant's usage.
+
+Each comparison transcript reference calls the same `transcriptHref` callback
+as Usage, with the exact `callId` and report window. It omits the comparison
+prompt filter: fusion seats share the entry call id but can use a different
+prompt key from the captured entry transcript. Exact call ids keep hash, model
+and tier sides correctly linked. Built-in hosts mount the audited,
+permission-checked `GET /api/inference/transcripts` destination (MCP:
+`inference_prompt_transcripts`), which fixes the
+tenant from the session and never accepts a tenant query parameter. Transcript
+content is returned only by that destination, never loaded into the settings
+panel. Custom hosts should preserve the same session and audit checks in their
+own transcript destination.

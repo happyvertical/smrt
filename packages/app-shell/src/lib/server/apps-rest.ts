@@ -7,7 +7,7 @@
 // `{ status: 'pending_approval', approvalId, summary, preview }`; a structural
 // one answers 202-free `{ status: 'change_waiting', ... }` (changes.ts): it
 // never reaches the live app from here. No request names a copy any more.
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { App } from '../objects/App.ts';
 import { isPending } from './builder.ts';
 import { errorResponse, HttpError, json, ownerOf, readJson } from './http.ts';

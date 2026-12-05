@@ -1,6 +1,6 @@
 <script lang="ts">
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
-import ConnectAi from '$lib/components/ConnectAi.svelte';
+import ConnectAi from '#lib/components/ConnectAi.svelte';
 
 const { data }: { data?: { hosted?: boolean } } = $props();
 </script>

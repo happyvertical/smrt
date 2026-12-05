@@ -1,7 +1,7 @@
 <script lang="ts">
-import RecordForm from '$lib/components/RecordForm.svelte';
-import { can } from '$lib/ui/access';
-import { singularLabel } from '$lib/ui/fields';
+import RecordForm from '#lib/components/RecordForm.svelte';
+import { can } from '#lib/ui/access.js';
+import { singularLabel } from '#lib/ui/fields.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

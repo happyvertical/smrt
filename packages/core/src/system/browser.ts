@@ -60,6 +60,7 @@ export {
   isAiRunFinal,
   isValidAiRunType,
   lockAiRunChain,
+  lockAiRunChainFenced,
   withAiRunTransaction,
 } from './ai-run-model.js';
 export * from './ai-run-policy.js';

@@ -26,10 +26,12 @@ export interface AsyncContext<T> {
   enter(store: T): void;
 }
 
-type AsyncLocalStorageConstructor = new <T>() => {
+type AsyncLocalStorageConstructor = (new <T>() => {
   run<R>(store: T, callback: () => R): R;
   getStore(): T | undefined;
   enterWith(store: T): void;
+}) & {
+  snapshot?: () => <R>(callback: () => R) => R;
 };
 
 function resolveAsyncLocalStorage(): AsyncLocalStorageConstructor | undefined {
@@ -61,4 +63,16 @@ export function createAsyncContext<T>(): AsyncContext<T> {
     getStore: () => undefined,
     enter: () => {},
   };
+}
+
+/**
+ * Capture every async-local store visible now (every package's, not only
+ * core's) and return a function that runs a callback with exactly those
+ * stores, wherever it is called from. Where the stores do not propagate
+ * (browsers) the returned function just calls the callback.
+ */
+export function snapshotAsyncContext(): <R>(callback: () => R) => R {
+  const Storage = resolveAsyncLocalStorage();
+  if (typeof Storage?.snapshot === 'function') return Storage.snapshot();
+  return (callback) => callback();
 }

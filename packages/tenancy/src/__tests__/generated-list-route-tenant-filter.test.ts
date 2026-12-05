@@ -13,7 +13,7 @@
  * The route is generated into this package's ignored `.smrt/` folder and
  * imported through Vitest, so it shares one core and one tenancy instance with
  * the test. Only the SvelteKit runtime (`@sveltejs/kit`) and the application's
- * own config module (`$lib/server/smrt`) are stand-ins.
+ * own config module (`#lib/server/smrt`) are stand-ins.
  */
 
 import { AsyncResource } from 'node:async_hooks';
@@ -538,7 +538,7 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
     // The application's config module: hands the route its real collections
     // through `runtime`. The two legacy accessors are declared and unset, as
     // in an application that exports only `runtime`.
-    vi.doMock('$lib/server/smrt', () => ({
+    vi.doMock('#lib/server/smrt.js', () => ({
       getCollection: undefined,
       getSmrtConfig: undefined,
       runtime: {
@@ -550,7 +550,7 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
         classOptions: () => ({}),
       },
     }));
-    vi.doMock('$lib/server/smrt-register', () => ({}));
+    vi.doMock('#lib/server/smrt-register.js', () => ({}));
     // The emitted route imports the package by name; give it this source tree
     // so the route and the test share one tenant context and one interceptor.
     vi.doMock('@happyvertical/smrt-tenancy', () => import('../index.js'));
@@ -615,8 +615,8 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
 
   afterAll(async () => {
     vi.doUnmock('@sveltejs/kit');
-    vi.doUnmock('$lib/server/smrt');
-    vi.doUnmock('$lib/server/smrt-register');
+    vi.doUnmock('#lib/server/smrt.js');
+    vi.doUnmock('#lib/server/smrt-register.js');
     vi.doUnmock('@happyvertical/smrt-tenancy');
     if (flyerName) unregisterTenantScopedClass(flyerName);
     disableTenancy();

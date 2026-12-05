@@ -163,7 +163,9 @@ import {
   buildChangeEventStream,
   enforceRouteLimits,
   eventStreamCapacityExceededResponse,
+  eventStreamStartFailedResponse,
   getRequestTenantContext,
+  resolveChangeEventStartCursor,
   resolveDispatchTenantScope,
   tryReserveChangeEventSubscriberSlot,
 } from '@happyvertical/smrt-core';
@@ -241,13 +243,35 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
   // The feed lives in the project's database; anchor on the
   // ${anchorClassName} collection to reuse its configured connection.
   const collection = await getCollection('${anchorClassName}');
-  const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(collection.db${maxSubscribersArg});
+  // Read the handle once: the shared collection can be bound to a
+  // transaction meanwhile, and the slot, the start and the stream must all
+  // use the same handle (a transaction handle is refused at the start).
+  const db = collection.db;
+  const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(db${maxSubscribersArg});
   if (!releaseSubscriberSlot) {
     return eventStreamCapacityExceededResponse();
   }
+  // The start is fixed before the response (live-forward: the head sampled
+  // now), so a client that sees the response misses nothing committed after.
+  // A start that cannot be resolved answers with a stream that ends, so the
+  // client reconnects instead of giving up on live events.
+  // A client that goes away meanwhile gives its slot back at once.
+  let startCursor: number;
+  try {
+    startCursor = await resolveChangeEventStartCursor(db, cursor, request.signal);
+  } catch (startError) {
+    releaseSubscriberSlot();
+    return eventStreamStartFailedResponse(request.signal?.aborted ? undefined : startError);
+  }
+  // The client may have gone while the start was resolved: build nothing it
+  // would never cancel.
+  if (request.signal?.aborted) {
+    releaseSubscriberSlot();
+    return eventStreamStartFailedResponse();
+  }
   return new Response(
-    buildChangeEventStream(collection.db, {
-      cursor,
+    buildChangeEventStream(db, {
+      cursor: startCursor,
       tenantScope,
       manifestHash: MANIFEST_HASH,
       releaseSubscriberSlot,

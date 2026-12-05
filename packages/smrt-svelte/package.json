@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-svelte",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "smrtJsdoc": "strict",
   "description": "Svelte 5 components for SMRT user management - auth, users, tenants, roles, permissions, groups",
   "type": "module",
@@ -210,6 +210,16 @@
       "svelte": "./dist/components/onboarding/index.js",
       "import": "./dist/components/onboarding/index.js",
       "default": "./dist/components/onboarding/index.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
+    },
+    "./app/settings-sections": {
+      "types": "./dist/components/workspace/admin-shell/settings-sections.d.ts",
+      "import": "./dist/components/workspace/admin-shell/settings-sections.js",
+      "default": "./dist/components/workspace/admin-shell/settings-sections.js"
     }
   },
   "files": [
@@ -219,7 +229,7 @@
     "agents"
   ],
   "scripts": {
-    "build": "svelte-package -i src --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
+    "build": "svelte-package -i src --tsconfig tsconfig.svelte.json && node scripts/check-node-i18n.mjs && node ../../scripts/prune-svelte-package-artifacts.js dist",
     "dev": "svelte-package -i src --watch",
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.typecheck.json",
     "prepack": "node ../../scripts/prepack-package.js",
@@ -275,7 +285,7 @@
     "@remotion/whisper-web": ">=4.0.526",
     "bitgpu": "^0.19.1",
     "chrono-node": "^2.10.1",
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "@happyvertical/speech": {

@@ -11,9 +11,9 @@
  * Never applies anything, and questions never block Apply. Owner session only.
  */
 
-import { answerReviewQuestion } from '$lib/server/changes';
-import { guarded, ident, json, ownerOf, readJson } from '$lib/server/http';
-import { runAs } from '$lib/server/owner';
+import { answerReviewQuestion } from '#lib/server/changes.js';
+import { guarded, ident, json, ownerOf, readJson } from '#lib/server/http.js';
+import { runAs } from '#lib/server/owner.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = guarded(async (event) => {

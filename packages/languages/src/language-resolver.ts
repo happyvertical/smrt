@@ -13,6 +13,7 @@ import type {
   LanguagesPackageConfig,
   ResolvedLanguageString,
   ResolveLanguageStringOptions,
+  ResolveLanguageStringsOptions,
 } from './types.js';
 import {
   buildLocaleFallbackChain,
@@ -51,8 +52,10 @@ async function resolveBaseForLocale(
     });
   }
 
-  const cacheDb = collection?.db ?? options.db;
-  const cached = getCachedLanguage(key, locale, tenantId, cacheDb);
+  const cacheDb = options.codeDefaults ?? collection?.db ?? options.db;
+  const cached = options.codeDefaults
+    ? undefined
+    : getCachedLanguage(key, locale, tenantId, cacheDb);
   if (cached) {
     return {
       template: cached.template,
@@ -130,7 +133,12 @@ async function resolveBaseForLocale(
   }
 
   // 4. Code default.
-  const definition = LanguageRegistry.get(key, locale);
+  const definition = options.codeDefaults
+    ? options.codeDefaults.find(
+        (entry) =>
+          entry.key === key && normalizeLocale(entry.locale) === locale,
+      )
+    : LanguageRegistry.get(key, locale);
   if (definition) {
     return finalize({
       key,
@@ -205,7 +213,9 @@ export async function resolveLanguageString(
   }
 
   const config = getLanguagesConfig();
-  const defaultLocale = normalizeLocale(config.defaultLocale ?? DEFAULT_LOCALE);
+  const defaultLocale = normalizeLocale(
+    options.defaultLocale ?? config.defaultLocale ?? DEFAULT_LOCALE,
+  );
   const requested = normalizeLocale(options.locale ?? defaultLocale);
 
   // Runtime override always wins, regardless of locale chain.
@@ -302,7 +312,11 @@ async function tryEnqueueTranslation(args: {
   defaultLocale: string;
   options: ResolveLanguageStringOptions;
 }): Promise<void> {
-  if (!args.options.db) {
+  if (
+    args.options.suppressAutoTranslate ||
+    args.options.codeDefaults ||
+    !args.options.db
+  ) {
     // Without a DB we cannot persist a job; skip silently — resolver still
     // returns a fallback to the caller.
     return;
@@ -332,4 +346,121 @@ export function invalidateResolvedLanguageCache(
   db: unknown,
 ): void {
   invalidateLanguageCache(key, locale, tenantId, db);
+}
+
+/**
+ * Resolve a complete read-only interface inventory using at most two scoped
+ * override reads. Maps live only for this call: no tenant/catalog/global cache
+ * is reused, and missing/fallback entries never enqueue translation jobs.
+ */
+export async function resolveLanguageStrings(
+  keys: readonly string[],
+  options: ResolveLanguageStringsOptions = {},
+): Promise<Record<string, ResolvedLanguageString>> {
+  if (keys.some((key) => typeof key !== 'string' || !key.trim())) {
+    throw new Error('resolveLanguageStrings requires non-empty keys');
+  }
+  const targetKeys = [...new Set(keys)];
+  if (!targetKeys.length) return {};
+  const config = getLanguagesConfig();
+  const defaultLocale = normalizeLocale(
+    options.defaultLocale ?? config.defaultLocale ?? DEFAULT_LOCALE,
+  );
+  const requested = normalizeLocale(options.locale ?? defaultLocale);
+  const result = (
+    key: string,
+    template: string,
+    source: ResolvedLanguageString['source'],
+    resolvedFromLocale: string,
+  ): ResolvedLanguageString => ({
+    key,
+    locale: requested,
+    template,
+    text: renderTemplate(template, options.vars),
+    source,
+    resolvedFromLocale,
+  });
+  if (typeof options.overrides?.template === 'string') {
+    const template = options.overrides.template;
+    return Object.fromEntries(
+      targetKeys.map((key) => [
+        key,
+        result(key, template, 'runtime', requested),
+      ]),
+    );
+  }
+  const chain = buildLocaleFallbackChain(requested, defaultLocale);
+  const identity = (key: string, locale: string) =>
+    JSON.stringify([key, normalizeLocale(locale)]);
+  const useCodeDefaults = options.codeDefaults !== undefined;
+  const code = new Map<string, string>();
+  for (const definition of options.codeDefaults ?? []) {
+    const id = identity(definition.key, definition.locale);
+    if (!code.has(id)) code.set(id, definition.template);
+  }
+  const configured = new Map<string, string>();
+  for (const key of targetKeys) {
+    for (const locale of chain) {
+      const template = lookupNormalizedLocale(config.overrides?.[key], locale);
+      if (typeof template === 'string')
+        configured.set(identity(key, locale), template);
+    }
+  }
+  const tenantId =
+    options.tenantId !== undefined ? options.tenantId : (getTenantId() ?? null);
+  const app = new Map<string, string>();
+  const tenant = new Map<string, string>();
+  if (options.db) {
+    const collection = await LanguageOverrideCollection.create({
+      db: options.db,
+      defaultListLimit: undefined,
+      maxListLimit: undefined,
+    });
+    // Public, scope-filtered reads use the caller's DB/transaction. No query is
+    // issued per key, and another tenant's rows are never loaded.
+    const appRows = await collection.list({ where: { tenantId: null } });
+    for (const row of appRows)
+      app.set(identity(row.key, row.locale), row.template);
+    if (tenantId) {
+      const tenantRows = await collection.listTenantOverrides(tenantId);
+      for (const row of tenantRows)
+        tenant.set(identity(row.key, row.locale), row.template);
+    }
+  }
+  return Object.fromEntries(
+    targetKeys.map((key) => {
+      for (const locale of chain) {
+        const id = identity(key, locale);
+        const layers: [ResolvedLanguageString['source'], string | undefined][] =
+          [
+            ['tenant', tenant.get(id)],
+            ['app', app.get(id)],
+            ['config', configured.get(id)],
+            [
+              'code',
+              useCodeDefaults
+                ? code.get(id)
+                : LanguageRegistry.get(key, locale)?.template,
+            ],
+          ];
+        for (const [source, template] of layers) {
+          if (template !== undefined)
+            return [
+              key,
+              result(
+                key,
+                template,
+                locale === requested ? source : 'fallback',
+                locale,
+              ),
+            ];
+        }
+      }
+      if (options.strict)
+        throw new Error(
+          `Language string "${key}" has no resolution for locale "${requested}"`,
+        );
+      return [key, result(key, key, 'missing', requested)];
+    }),
+  );
 }

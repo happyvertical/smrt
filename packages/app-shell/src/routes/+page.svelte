@@ -1,6 +1,6 @@
 <script lang="ts">
-import { greeting } from '$lib/ui/greeting';
-import { modelHref } from '$lib/ui/menu';
+import { greeting } from '#lib/ui/greeting.js';
+import { modelHref } from '#lib/ui/menu.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();

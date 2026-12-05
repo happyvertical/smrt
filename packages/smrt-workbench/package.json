@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-workbench",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "smrtJsdoc": "strict",
   "description": "Shared SMRT package and project workbench",
   "type": "module",
@@ -50,7 +50,8 @@
     "prepack": "node ../../scripts/prepack-package.js",
     "test": "vitest run",
     "test:consumer": "node scripts/consumer-smoke.mjs",
-    "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
+    "test:kit-host": "node scripts/kit-host-smoke.mjs"
   },
   "dependencies": {
     "@happyvertical/smrt-core": "workspace:*",
@@ -58,7 +59,7 @@
     "@happyvertical/smrt-svelte": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
     "@sveltejs/adapter-static": "^4.0.1",
-    "@sveltejs/kit": "3.1.1",
+    "@sveltejs/kit": "3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "svelte": "^5.57.1",
     "tinyglobby": "0.2.17",
@@ -66,7 +67,7 @@
     "vite": "8.1.6"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0",
+    "svelte": "^5.57.1",
     "vite": "^8.1.6"
   },
   "peerDependenciesMeta": {

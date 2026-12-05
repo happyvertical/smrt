@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-images",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "description": "Image asset management with AI-powered categorization, search, editing, and metadata extraction for SMRT framework",
   "type": "module",
   "smrtRawPrimitives": "strict",
@@ -39,7 +39,7 @@
     }
   },
   "scripts": {
-    "build": "node ../../scripts/run-with-env.mjs SMRT_PACKAGE_BUILD=1 -- svelte-kit sync && node ../../scripts/run-with-env.mjs SMRT_PACKAGE_BUILD=1 -- vite build --mode library && node ../../scripts/run-with-env.mjs SMRT_PACKAGE_BUILD=1 -- svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
+    "build": "node ../../scripts/run-with-env.mjs SMRT_PACKAGE_BUILD=1 -- vite build --mode library && node ../../scripts/run-with-env.mjs SMRT_PACKAGE_BUILD=1 -- svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
     "build:watch": "vite build --mode library --watch",
     "clean": "rm -rf dist",
     "dev": "vite dev",
@@ -64,15 +64,15 @@
     "sharp": "catalog:"
   },
   "peerDependencies": {
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "devDependencies": {
     "@happyvertical/smrt-playground": "workspace:*",
     "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@happyvertical/sql": "catalog:",
-    "@sveltejs/kit": "2.69.1",
-    "@sveltejs/package": "^2.5.8",
+    "@sveltejs/kit": "3.4.1",
+    "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
     "svelte": "^5.57.1",
@@ -99,5 +99,8 @@
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/images"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

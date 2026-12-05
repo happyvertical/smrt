@@ -85,8 +85,9 @@ it('rejects a malformed real archive and destroys the response and temporary ext
   ).rejects.toThrow();
   expect(response.destroyed).toBe(true);
   const cwd = vi.mocked(extract).mock.calls[0][0]?.cwd;
-  expect(typeof cwd).toBe('string');
-  expect(existsSync(cwd!)).toBe(false);
+  if (typeof cwd !== 'string')
+    throw new Error('extractor cwd was not recorded');
+  expect(existsSync(cwd)).toBe(false);
 });
 it('propagates an input stream failure and cleans the real extractor directory', async () => {
   serve(
@@ -102,6 +103,7 @@ it('propagates an input stream failure and cleans the real extractor directory',
   ).rejects.toThrow('archive response interrupted');
   expect(response.destroyed).toBe(true);
   const cwd = vi.mocked(extract).mock.calls[0][0]?.cwd;
-  expect(typeof cwd).toBe('string');
-  expect(existsSync(cwd!)).toBe(false);
+  if (typeof cwd !== 'string')
+    throw new Error('extractor cwd was not recorded');
+  expect(existsSync(cwd)).toBe(false);
 });

@@ -70,6 +70,18 @@ async function discover(): Promise<void> {
     aliases={data.aliases}
     fusions={data.fusions}
     usage={data.usage}
+    onHistory={data.canEdit ? async (request) => {
+      const response = await fetch('/api/inference/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+      if (!response.ok) throw new Error('History unavailable');
+      return response.json();
+    } : undefined}
+    onCompare={data.canEdit ? async (request) => {
+      const response = await fetch('/api/inference/compare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(request) });
+      if (!response.ok) throw new Error('Comparison unavailable');
+      return response.json();
+    } : undefined}
+    transcriptHref={(filters) => `/api/inference/transcripts?${new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))}`}
+
     transcripts={data.transcripts}
     appEditable={data.canEdit}
     scope="app"
@@ -96,8 +108,7 @@ async function discover(): Promise<void> {
       save('resetAssistant', { revision: data.assistant?.revision ?? null })}
     onUsageGroupBy={(by) =>
       goto(`${page.url.pathname}?by=${by.join(',')}`, {
-        keepFocus: true,
-        noScroll: true,
+        reset: false,
         replaceState: true,
       })}
   />

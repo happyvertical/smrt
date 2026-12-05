@@ -200,3 +200,31 @@ route's own qualified model name (`GUEST_QUALIFIED_MODEL`), because a slug is
 admitted for exactly one model. Four digests were replaced by hand
 (`compat_plain` and `compatroots`, collection and `[id]` routes); nothing
 else moved.
+
+### Kit 3 concrete import specifiers (#5038)
+
+Only the five emitted route hashes per case changed: list, item, sync/apply,
+_changes and _events. Their imports move from `$lib/...` to `#lib/....js`, as
+required by Kit 3 and the application package import map. Before updating these
+ten hashes, the current artifacts were independently reversed by replacing
+only quoted `#lib/<path>.js` specifiers with `$lib/<path>`; all twenty hashes
+per case then matched the prior fixture exactly. The manifest, schemas, DDL,
+migration diff, OpenAPI, MCP output, config/registration files, and deployment
+SQL remain unchanged. The permanent test still hashes unmodified output bytes;
+no capture gate or normalization was added. Executable emitted-route policy
+suites and real packed production SSR additionally validate the new imports.
+
+### Fixed `_events` start (#5291)
+
+The `_events` route of both cases changed on purpose: the handler resolves its
+start with `resolveChangeEventStartCursor` before it responds and answers a
+start it cannot resolve with `eventStreamStartFailedResponse`. Two digests were replaced by hand; every other digest
+is unchanged.
+
+### One `collection.db` read in `_events` (#5291, PR 2)
+
+The `_events` route of both cases changed on purpose: the handler reads its
+anchor collection's `db` once (`const db = collection.db;`) and passes that
+handle to the subscriber slot, the start and the stream, because a shared
+collection can be rebound to a transaction between reads. Two digests were
+replaced by hand; every other digest is unchanged.

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-ui",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "smrtJsdoc": "strict",
   "description": "Domain-agnostic Svelte 5 UI runtime for SMRT: primitives, i18n client, theme system, and module UI registry",
   "type": "module",
@@ -148,6 +148,19 @@
       "svelte": "./dist/analytics/index.js",
       "import": "./dist/analytics/index.js",
       "default": "./dist/analytics/index.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
+    },
+    "./i18n/format": {
+      "types": "./dist/i18n/format.d.ts",
+      "import": "./dist/i18n/format.js"
+    },
+    "./i18n/server": {
+      "types": "./dist/i18n/server.d.ts",
+      "import": "./dist/i18n/server.js"
     }
   },
   "files": [
@@ -194,7 +207,7 @@
   "peerDependencies": {
     "@happyvertical/speech": ">=0.102.5",
     "pdfjs-dist": ">=5.0.0",
-    "svelte": "^5.57.0"
+    "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
     "@happyvertical/speech": {

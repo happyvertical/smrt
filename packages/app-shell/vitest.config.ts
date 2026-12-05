@@ -8,8 +8,8 @@ import {
 export default defineConfig({
   plugins: [smrtVitestPlugin({ setupFile: smrtVitestSetupPath })],
   resolve: {
-    // SvelteKit's `$lib`, for the route modules under test.
-    alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) },
+    // SvelteKit's `#lib`, for the route modules under test.
+    alias: { '#lib': fileURLToPath(new URL('./src/lib', import.meta.url)) },
   },
   test: {
     globals: true,
@@ -30,6 +30,7 @@ export default defineConfig({
       'src/lib/server/storage-metering-postgres.test.ts',
       'src/lib/server/hosted-inference-postgres.test.ts',
       'src/lib/server/migrate-schema.postgres.test.ts',
+      'src/engine/postgres-feed-stream.test.ts',
     ],
     setupFiles: [smrtVitestSetupPath],
     testTimeout: 60000,

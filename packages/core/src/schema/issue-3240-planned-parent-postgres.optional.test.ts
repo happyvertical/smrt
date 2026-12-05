@@ -324,8 +324,9 @@ describe.each([
       const fk = diff.changes.find(
         (change) => change.type === 'add_foreign_key',
       );
-      // The JSON adapter does not expose getTableSchema, so it cannot
-      // inspect an existing constraint. SQLite and DuckDB add the key by
+      // Existing JSON tables take their shape from their data and are not
+      // compared, though the adapter can describe them (#5960). SQLite and
+      // DuckDB add the key by
       // rebuilding the table, after the planned parent exists.
       if (engine === 'json') {
         expect(fk).toBeUndefined();

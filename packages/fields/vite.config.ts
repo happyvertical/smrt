@@ -1,6 +1,6 @@
 import { createPackageConfig } from '../../vite.config.base.js';
 
 export default createPackageConfig('fields', {
-  entries: ['playground', 'policy'],
+  entries: ['i18n/catalog', 'playground', 'policy'],
   svelte: 'svelte',
 });

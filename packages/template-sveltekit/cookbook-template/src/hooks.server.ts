@@ -1,3 +1,5 @@
-import { host } from '$lib/server/smrt';
+import { withLanguageDocument } from '#lib/server/i18n.js';
+import { host } from '#lib/server/smrt.js';
 
-export const { handle, init } = host;
+export const { init } = host;
+export const handle = withLanguageDocument(host.handle);

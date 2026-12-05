@@ -101,6 +101,9 @@ async function app(methods: RemoteMethodExecutor, tenantId?: string) {
     method: { description: 'x', code: 'return 7;' },
   } as Command);
   const owner = () => hostOwner(host);
+  // Start the app's worker now: the timed parts of a test measure the
+  // executor, not a worker starting (#5956).
+  await host.list(owner(), 'Note');
   return {
     host,
     run,
@@ -507,14 +510,23 @@ describe('a call queued behind a slow operation', () => {
     hosts.splice(hosts.indexOf(a.host), 1);
     const slots = new MethodSlots({ total: 2, perTenant: 1 });
     let runs = 0;
+    // Establish the blocker independently of the queued call's short budget.
+    let methodBudget = 30_000;
+    let signalStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
     // Takes 1.5 s whatever it is told: the slow operation the next call waits behind.
     const stub: MethodExecutor = {
       kind: 'remote',
       slots,
-      totalMs: 300,
+      get totalMs() {
+        return methodBudget;
+      },
       check: async (codes) => codes.map(() => null),
       run: async () => {
         runs++;
+        signalStarted();
         await new Promise((r) => setTimeout(r, 1500));
         return okReply(1);
       },
@@ -531,11 +543,21 @@ describe('a call queued behind a slow operation', () => {
     });
     await worker.ready;
     const first = await slots.reserve('one');
-    const second = await slots.reserve('two');
+    // Exercise a setup delay longer than the queued call's method budget.
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const slow = worker
       .callLeased(first, 'runMethod', owner, 'Note', 'go', null, {})
       .catch((e: unknown) => e);
-    await eventually('the slow run', () => runs === 1);
+    const blockerStarted = await Promise.race([
+      started.then(() => true),
+      slow.then(() => false),
+    ]);
+    expect(
+      blockerStarted,
+      'the blocker must enter the executor before queuing',
+    ).toBe(true);
+    methodBudget = 300;
+    const second = await slots.reserve('two');
     const t0 = Date.now();
     const queued = await worker
       .callLeased(second, 'runMethod', owner, 'Note', 'go', null, {})
@@ -546,7 +568,7 @@ describe('a call queued behind a slow operation', () => {
     second.release(); // the host does this when the call settles
     expect(slots.stats.inFlight).toBe(1);
     // The call that had begun is untouched by the cancel: it gets its own reply.
-    expect(await slow).toBeDefined();
+    expect(await slow).toMatchObject({ result: 1 });
     first.release();
     expect(slots.stats.inFlight).toBe(0);
     fake.kill();

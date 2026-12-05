@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { getModel } from '$lib/catalog/index.ts';
-import { hasNavKey, recipeNav, recipes } from '$lib/recipes/index.ts';
+import { getModel } from '#lib/catalog/index.ts';
+import { hasNavKey, recipeNav, recipes } from '#lib/recipes/index.ts';
 import type { EntryGenerator, PageLoad } from './$types';
 
 /** A model shown twice in the menu (a keyed entry) has a page per key. */

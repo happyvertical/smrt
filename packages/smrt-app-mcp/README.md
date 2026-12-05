@@ -18,9 +18,9 @@ SvelteKit session locals populated by `createSessionHandler`
 ```ts
 // src/routes/api/mcp/+server.ts
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { Item } from '$lib/objects/Item';
+import { Item } from '#lib/objects/Item.js';
 // The app's `createSmrtSvelteKitRuntime()` (@happyvertical/smrt-app-runtime/sveltekit).
-import { runtime } from '$lib/server/smrt';
+import { runtime } from '#lib/server/smrt.js';
 
 export const POST = mountMcpAppRoute({
   runtime,
@@ -245,7 +245,7 @@ agents and an ordered agent-ready app checklist.
 ```ts
 // src/lib/server/mcp.ts
 import { createMcpAppServer, McpAccessError } from '@happyvertical/smrt-app-mcp';
-import { adminResources } from '$lib/admin/resources';
+import { adminResources } from '#lib/admin/resources.js';
 import { getDbConfig } from './db';
 
 export const mcpServer = createMcpAppServer({
@@ -439,7 +439,7 @@ loads a resource nor grants an application permission.
 ```ts
 // src/routes/api/mcp/+server.ts
 import { mountMcpRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { mcpServer } from '$lib/server/mcp';
+import { mcpServer } from '#lib/server/mcp.js';
 export const POST = mountMcpRoute(mcpServer);
 ```
 
@@ -505,14 +505,14 @@ agent user) gets the same live-role-filtered list and the same refusals.
 ```ts
 // src/routes/api/mcp/tools/+server.ts
 import { mountMcpToolsRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { mcpServer } from '$lib/server/mcp';
+import { mcpServer } from '#lib/server/mcp.js';
 export const GET = mountMcpToolsRoute(mcpServer);
 ```
 
 ```ts
 // src/routes/api/mcp/call/+server.ts
 import { mountMcpCallRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { mcpServer } from '$lib/server/mcp';
+import { mcpServer } from '#lib/server/mcp.js';
 export const POST = mountMcpCallRoute(mcpServer);
 ```
 
@@ -615,3 +615,15 @@ JWT verification against a configured existing issuer. A required application
 callback rechecks actor and active tenant membership per request. See the
 [remote authorization contract](../../docs/content/architecture/remote-mcp-authorization.md)
 for route wiring, local/hosted profiles and the explicit JWT revocation limits.
+
+#### Awaiting request-owned effects
+
+Both SvelteKit mounts accept `awaitResponseCompletion: true` for finite,
+stateless operations that mutate request-owned cookies or depend on a host
+request context. It completes the SDK response before returning, after the
+normal origin, authentication and protocol gates; headers and status are
+preserved, including null bodies for 204/205/304. Session streaming remains the
+default. Bound bearer responses always complete inside their principal context,
+independently of this option. This is a mount option, never a caller argument;
+do not enable it for an unbounded stream. The language management endpoint uses
+it so its remote locale cookie is set before SvelteKit finalizes headers.

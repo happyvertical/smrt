@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const chat = vi.fn();
-vi.mock('$app/environment', () => ({ dev: true }));
+vi.mock('$app/env', () => ({ dev: true }));
 vi.mock('@happyvertical/ai', () => ({ getAI: vi.fn(async () => ({ chat })) }));
 vi.mock('@happyvertical/smrt-images', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@happyvertical/smrt-images')>()),

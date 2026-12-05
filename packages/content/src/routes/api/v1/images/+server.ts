@@ -9,10 +9,9 @@ import {
   isTenancyEnabled,
 } from '@happyvertical/smrt-tenancy';
 import { json } from '@sveltejs/kit';
-import { dev } from '$app/environment';
-import { env } from '$env/dynamic/private';
-import { seedImages } from '$lib/server/seed-images';
-import { runtime } from '$lib/server/smrt';
+import { seedImages } from '#lib/server/seed-images.js';
+import { runtime } from '#lib/server/smrt.js';
+import { dev } from '$app/env';
 import type { RequestHandler } from './$types';
 
 const logger = createLogger({ level: 'info' });
@@ -42,7 +41,7 @@ function tenantReadScope(): { tenantId: null } | undefined {
 export const GET: RequestHandler = async ({ locals }) => {
   try {
     establishTenantContext(locals);
-    if (dev || env.SMRT_CONTENT_SEED_IMAGES === 'true') {
+    if (dev || process.env.SMRT_CONTENT_SEED_IMAGES === 'true') {
       await seedImages();
     }
 

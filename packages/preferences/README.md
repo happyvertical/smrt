@@ -62,7 +62,7 @@ once.
 ```ts
 // +page.server.ts
 import { createOverviewStore } from '@happyvertical/smrt-preferences';
-import { eventsHome, widgets } from '$lib/overviews';
+import { eventsHome, widgets } from '#lib/overviews.js';
 
 export const load = async ({ locals }) => {
   const overviews = createOverviewStore({ db: locals.db });

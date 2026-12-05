@@ -27,7 +27,13 @@ describe('@happyvertical/smrt-languages — translation-job dedup', () => {
     });
 
     db = await getTestDatabase({
-      classes: ['LanguageOverride', 'SmrtJob', 'LanguageTranslationTask'],
+      classes: [
+        'LanguageOverride',
+        'LanguageMutationRevision',
+        'SmrtJob',
+        'SmrtJobDedupeSlot',
+        'LanguageTranslationTask',
+      ],
     });
   });
 

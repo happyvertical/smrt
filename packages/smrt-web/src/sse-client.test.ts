@@ -554,6 +554,67 @@ describe('createSmrtWebEventSubscriber — reconnect catch-up + resync', () => {
 // (4) Polling fallback (no EventSource) over the _changes route
 // ---------------------------------------------------------------------------
 
+describe('createSmrtWebEventSubscriber — every reopen invalidates (#5940)', () => {
+  function subscribe() {
+    const subscriber = trackSub(
+      createSmrtWebEventSubscriber({
+        eventsUrl: '/e',
+        changesUrl: '/c',
+        eventSourceFactory: (url, init) => new FakeEventSource(url, init),
+        fetchFn: (async () => {
+          throw new Error('polling is not expected');
+        }) as unknown as typeof fetch,
+      }),
+    );
+    const calls = { orders: 0, products: 0 };
+    subscriber.registerTable('orders', () => {
+      calls.orders += 1;
+    });
+    subscriber.registerTable('products', () => {
+      calls.products += 1;
+    });
+    return { subscriber, calls, es: latestEventSource() };
+  }
+
+  it('the first open invalidates nothing', () => {
+    const { calls, es } = subscribe();
+    es.open();
+    expect(calls).toEqual({ orders: 0, products: 0 });
+  });
+
+  it('a reopen after a drop invalidates every registered table', () => {
+    const { calls, es } = subscribe();
+    es.open();
+    es.simulateError();
+    expect(calls).toEqual({ orders: 0, products: 0 });
+    es.open();
+    expect(calls).toEqual({ orders: 1, products: 1 });
+  });
+
+  it('a reopen invalidates even when the browser reported no error first', () => {
+    const { calls, es } = subscribe();
+    es.open();
+    es.open();
+    expect(calls).toEqual({ orders: 1, products: 1 });
+  });
+
+  it('an error before the first open still makes that open the first', () => {
+    const { calls, es } = subscribe();
+    es.simulateError();
+    es.open();
+    expect(calls).toEqual({ orders: 0, products: 0 });
+  });
+
+  it('a closed subscriber ignores a late open', () => {
+    const { subscriber, calls, es } = subscribe();
+    es.open();
+    es.simulateError();
+    subscriber.close();
+    es.open();
+    expect(calls).toEqual({ orders: 0, products: 0 });
+  });
+});
+
 describe('createSmrtWebEventSubscriber — polling fallback', () => {
   it('with no EventSource available it polls _changes and invalidates per change, advancing since=cursor', async () => {
     vi.useFakeTimers();

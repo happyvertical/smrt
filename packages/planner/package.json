@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-planner",
-  "version": "0.74.5",
+  "version": "0.76.0",
   "type": "module",
   "description": "The smrt planner as a mountable Svelte component with a typed command set and plan snapshot.",
   "license": "MIT",
@@ -71,7 +71,7 @@
     "@mlc-ai/web-llm": "^0.2.85"
   },
   "peerDependencies": {
-    "@sveltejs/kit": "^2.0.0",
+    "@sveltejs/kit": "^3.4.1",
     "svelte": "^5.57.1"
   },
   "peerDependenciesMeta": {
@@ -129,8 +129,8 @@
     "@happyvertical/smrt-video": "workspace:*",
     "@happyvertical/smrt-voice": "workspace:*",
     "@happyvertical/smrt-webhooks": "workspace:*",
-    "@sveltejs/adapter-static": "^3.0.10",
-    "@sveltejs/kit": "2.70.3",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "3.4.1",
     "@sveltejs/package": "^3.0.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",
@@ -146,5 +146,8 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

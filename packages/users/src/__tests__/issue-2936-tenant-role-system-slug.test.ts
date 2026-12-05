@@ -55,7 +55,7 @@ describe('tenant Role sharing a system slug (#2936)', () => {
     expect(shopOwner.id).not.toBe(system?.id);
     expect((await roles.findBySlug('owner', tenantId))?.id).toBe(shopOwner.id);
   });
-  it('refuses a global role at an unreserved UUID without granting authority', async () => {
+  it('moves a pre-0.62 global system role at a random UUID to the fixed id', async () => {
     const roles = await RoleCollection.create({ db });
     const oldId = crypto.randomUUID();
     await roles.create({
@@ -66,14 +66,12 @@ describe('tenant Role sharing a system slug (#2936)', () => {
       isSystem: true,
     });
 
-    await expect(
-      roles.seedSystemRoles({ inheritsToDescendants: ['owner'] }),
-    ).rejects.toThrow("System role identity collision for 'owner'");
-    expect((await roles.list()).map(({ id }) => id)).toEqual([oldId]);
-    expect(await roles.findSystemRoleBySlug('owner')).toBeNull();
-    expect(await roles.get(oldId)).toMatchObject({
+    await roles.seedSystemRoles({ inheritsToDescendants: ['owner'] });
+    expect(await roles.get(oldId)).toBeNull();
+    expect(await roles.findSystemRoleBySlug('owner')).toMatchObject({
+      id: DEFAULT_ROLES[0].id,
       name: 'Legacy owner',
-      inheritsToDescendants: false,
+      inheritsToDescendants: true,
     });
   });
 
@@ -141,28 +139,39 @@ describe('system role seeding in a caller-owned DuckDB transaction', () => {
   });
 
   it.each([
-    'global slug',
+    'reserved global id',
     'tenant primary key',
   ] as const)('leaves no partial roles when the caller catches a %s collision', async (collision) => {
     const roles = await RoleCollection.create({ db });
-    const impostor = await roles.create({
-      ...(collision === 'global slug'
-        ? { slug: 'admin', tenantId: null }
-        : {
+    const impostors = [];
+    for (const impostor of collision === 'reserved global id'
+      ? // A legacy admin plus another role on its fixed id: migration refuses.
+        [{ slug: 'admin' }, { id: DEFAULT_ROLES[1].id, slug: 'impostor' }]
+      : [
+          {
             id: DEFAULT_ROLES[1].id,
             slug: 'tenant-admin',
             tenantId: crypto.randomUUID(),
-          }),
-      name: 'Impostor',
-      isSystem: false,
-      _insertOnly: true,
-    });
+          },
+        ]) {
+      impostors.push(
+        await roles.create({
+          tenantId: null,
+          ...impostor,
+          name: 'Impostor',
+          isSystem: false,
+          _insertOnly: true,
+        }),
+      );
+    }
     if (!db.transaction) throw new Error('DuckDB transaction is required');
     await db.transaction(async (tx) => {
       const bound = await RoleCollection.create({ db: tx });
       await expect(bound.seedSystemRoles()).rejects.toThrow();
     });
-    expect((await roles.list()).map(({ id }) => id)).toEqual([impostor.id]);
+    expect((await roles.list()).map(({ id }) => id).sort()).toEqual(
+      impostors.map(({ id }) => id).sort(),
+    );
   });
 
   it('commits a successful seed through the joined transaction', async () => {

@@ -33,7 +33,7 @@
   (provider readiness via `createProviderReadinessProbe`), so the web process
   never imports the CLI. The runtime takes the local writer lease by default,
   the `smrt()` plugin injects the generated registration, and each generated
-  route embeds a prelude that imports `$lib/server/smrt` and resolves
+  route embeds a prelude that imports `#lib/server/smrt` and resolves
   collections through its exported `runtime.getCollection()` (#3416). A legacy
   `getCollection`/`getSmrtConfig` export would take precedence (deprecated,
   honoured for one release): never re-add one, a register import, guard, or
@@ -83,7 +83,8 @@
 
 ## Application patterns
 
-- `src/hooks.server.ts` re-exports the runtime's `handle`/`init`: URL tenant
+- `src/hooks.server.ts` mounts the runtime's `init` and wraps its authorized
+  resolve callback with document attribute substitution after page loads. URL tenant
   selection stays a separate candidate and only the verified session
   establishes tenant context. Never turn an untrusted header into authority.
 - Commerce is optional and never a template dependency.
@@ -114,7 +115,7 @@
   page routes. Settings is a section menu: `/settings` lists the sections and
   each is its own page (`/settings/[section=settingsSection]` for the built-in
   Appearance, Account, Layout and Shortcuts, via the `isShellSettingsSection`
-  param matcher; host sections get a static route beside it).
+  param matcher in `src/params.ts` via Kit 3 `defineParams`; host sections get a static route beside it).
 - Inference and Prompts are host sections (`/settings/inference`,
   `/settings/prompts`) mounting `InferenceSettingsPanel` and
   `PromptSettingsPanel`. `consumer.packages` lists their packages (smrt-inference,
@@ -127,6 +128,18 @@
   with the app shell; the route is thin); `installInferenceOverrides` registers
   the resolver. Owner-only `saveKey` stores keys via the controller;
   `masterKeyProvider` is `runtime.secretMasterKey()` (local: created; env wins).
+- Interface locales: `src/lib/i18n/messages.catalog.ts` is pure English/Spanish
+  starter data; `catalog.ts` explicitly composes every shipped package, including
+  lazy settings routes. The root server load explicitly tracks `lang` URL changes,
+  reads persisted public language policy, and selects
+  enabled URL → cookie → weighted browser → default locale, and fills document
+  `lang`/`dir` during SSR. Nonpage/API requests do not build snapshots; SvelteKit
+  data navigation invokes the tracked layout load. `/language` persists native POST switches in an HTTP-only
+  cookie. AppShell receives `data.i18n`; the root layout synchronizes document
+  attributes after navigation. `/settings/languages` mounts the languages package
+  panels with verified tenant scope; all app-scope inventory and mutations require
+  `runtime.hasApplicationPermission(sessionId, 'languages.customize_app')`, never
+  tenant-role authority. Workspace writes require `languages.customize`.
 - Session user and sign-out: `+layout.server.ts` (`createSessionLayoutLoad()`)
   returns `session.user` (`{ id, email, name? }` only, never the record or
   tokens). The root layout passes it as AppShell `user` with `onSignOut` from
@@ -170,8 +183,8 @@
 ## Tests
 
 Tests live in package-level `__tests__/`, never under `template/`. Vitest's
-global setup creates a temporary `.svelte-kit/tsconfig.json` stub and removes it
-afterward; `copyTemplate()` filters the directory as defense in depth.
+global setup creates a temporary `node_modules/$app/tsconfig.json` stub and removes it
+afterward; `copyTemplate()` filters dependencies and build output as defense in depth.
 
 `__tests__/support/` holds reusable, test-only helpers shared by the M5
 runtime-profile proofs:
@@ -203,3 +216,7 @@ of the generated app with its own database, handlers and registrations. Rules
 for the harness, `pnpm test:e2e`, `pnpm test:m5`, the per-part
 `pnpm test:m5:part <id>` CI runs and the artifacts:
 [agents/m5-browser-gate.md](agents/m5-browser-gate.md).
+
+SvelteKit 3 configuration lives in `sveltekit({ adapter, preprocess, ... })` in
+`vite.config.ts`; never ship `svelte.config.js`. Consumers use native `#lib`
+subpath imports with file extensions and extend `$app/tsconfig`.

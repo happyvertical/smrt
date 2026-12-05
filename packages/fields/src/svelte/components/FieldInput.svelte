@@ -1,7 +1,9 @@
 <script lang="ts">
 /** Provider-free built-in adapters for the SMRT generated wire field types. */
 import { Input, Textarea, Toggle } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { onDestroy } from 'svelte';
+import { M } from '../i18n.js';
 import type { FieldInputProps } from '../types.js';
 
 let {
@@ -15,6 +17,8 @@ let {
   onvaluechange,
   onvaliditychange,
 }: FieldInputProps = $props();
+
+const { t } = useI18n();
 
 let jsonText = $state('');
 let jsonError = $state<string | null>(null);
@@ -76,7 +80,7 @@ function setJson(event: Event): void {
     onvaliditychange?.(true);
     onvaluechange(parsed);
   } catch {
-    jsonError = 'Enter valid JSON before submitting this form.';
+    jsonError = M['fields.input.invalid_json'];
     onvaliditychange?.(false);
   }
 }
@@ -121,7 +125,7 @@ function setDateTime(event: Event): void {
     oninput={setJson}
   />
   {#if jsonError}
-    <p id={`${id}-json-error`} class="smrt-field-input__error"  role="alert" data-smrt-component="FieldInput">{jsonError}</p>
+    <p id={`${id}-json-error`} class="smrt-field-input__error"  role="alert" data-smrt-component="FieldInput">{t(jsonError)}</p>
   {/if}
 {:else if field.definition.type === 'integer' || field.definition.type === 'decimal'}
   <Input

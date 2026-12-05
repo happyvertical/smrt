@@ -32,6 +32,15 @@ export { default as Trans } from './Trans.svelte';
 // the `M` re-export below; this covers the `strings.ts` catalog too.
 import './strings.js';
 
+export {
+  type DateFormatOptions,
+  formatLocalizedDate,
+  formatLocalizedMoney,
+  formatLocalizedNumber,
+  type LocaleFormatOptions,
+  type MoneyFormatOptions,
+  type NumberFormatOptions,
+} from './format.js';
 // smrt-ui primitive (`ui.*`) English code-default catalog. Re-exported so
 // consumers (e.g. smrt-svelte composites) can register the same defaults via a
 // single `@happyvertical/smrt-ui/i18n` import.

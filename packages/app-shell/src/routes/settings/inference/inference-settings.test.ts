@@ -11,6 +11,8 @@ import {
   it,
   vi,
 } from 'vitest';
+import { callTool } from '#lib/server/policy.js';
+import { POST as readHistory } from '../../api/inference/history/+server.ts';
 
 const getAI = vi.fn();
 vi.mock('@happyvertical/ai', () => ({ getAI }));
@@ -18,17 +20,20 @@ vi.mock('@happyvertical/ai', () => ({ getAI }));
 import {
   assistantStatus,
   resolveAssistantOptions,
-} from '$lib/server/assistant/config';
+} from '#lib/server/assistant/config.js';
 import {
   createAiModelFactory,
   isTrackedAssistantModel,
-} from '$lib/server/assistant/model';
-import { installShellInference, shellInference } from '$lib/server/inference';
+} from '#lib/server/assistant/model.js';
+import {
+  installShellInference,
+  shellInference,
+} from '#lib/server/inference.js';
 import {
   openShell,
   type ShellHarness,
   TEST_MASTER_KEY,
-} from '$lib/server/test-support';
+} from '#lib/server/test-support.js';
 import { actions, load } from './+page.server';
 
 const API_KEY = 'sk-test-shell-roundtrip-0123456789';
@@ -93,6 +98,52 @@ afterAll(async () => {
 afterEach(() => getAI.mockReset());
 
 describe('Inference settings for the shell owner', () => {
+  it('serves the same owner-scoped historical read through HTTP and MCP', async () => {
+    const request = new Request('http://localhost/api/inference/history', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ promptKey: 'test.history' }),
+    });
+    const response = await (
+      readHistory as (event: unknown) => Promise<Response>
+    )({ request, url: new URL(request.url), locals: localsOf(h.owner) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      tenantId: h.owner.tenantId,
+      hashes: [],
+    });
+    const mcp = await callTool(h.owner, 'inference_prompt_history', {
+      promptKey: 'test.history',
+    });
+    expect(mcp.structuredContent).toMatchObject({
+      tenantId: h.owner.tenantId,
+      hashes: [],
+    });
+    await expect(
+      callTool(h.member, 'inference_prompt_history', {
+        promptKey: 'test.history',
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    const denied = await (readHistory as (event: unknown) => Promise<Response>)(
+      {
+        request: new Request(request.url, {
+          method: 'POST',
+          headers: {
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ promptKey: 'test.history' }),
+        }),
+        url: new URL(request.url),
+        locals: localsOf(h.member),
+      },
+    );
+    expect(denied.status).toBe(403);
+  });
+
   it('has no key and an unconfigured assistant on a fresh app', async () => {
     expect((await loadAs(h.owner)).defaults.keySet).toBe(false);
     await expect(
