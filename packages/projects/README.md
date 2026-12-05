@@ -175,14 +175,19 @@ identity on each call, then return a safe DTO.
 Trusted triagers can supply a replacement title through
 `DevelopmentRequestService.triage(request, { title, … })`. An omitted or
 blank title preserves the current title. The work adapter receives the saved
-title and latest request details. Replaying a linked acceptance preserves
-its original title. Triage serializes against participant
+title and latest request details. Once work is linked, later triage decisions
+preserve the request title. Triage serializes against participant
 mutations, rejects a withdrawn source or merge target, and keeps withdrawn
 requests terminal during work status projection. When binding either service to
 a caller-owned transaction, roll it back on a mutation error. A work adapter
 that writes to the same database should use that transaction as well. Work
 adapters must honor the stable idempotency key for effects outside the
-transaction.
+transaction. To accept titled requests, an adapter sets
+`verifiesRequestTitle: true` and returns `requestTitle` from the original
+creation on every call, including `null` for work created from an untitled
+request. Preserve this binding independently of the work item's display
+title. If a replay proposes a different title, triage rejects the mismatch
+before saving a link. Existing adapters can still accept untitled requests.
 
 Existing databases must apply the generated migration that relaxes
 `development_requests.integration_id` to nullable and adds the specification,

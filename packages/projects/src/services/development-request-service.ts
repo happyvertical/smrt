@@ -25,13 +25,22 @@ export interface DevelopmentWorkItem {
   type: string;
   id: string;
   canonicalStatus: string;
+  /** Original canonical request title recorded at creation, independent of the work item's editable display title. */
+  requestTitle?: string | null;
   providerRef?: string;
   metadata?: Record<string, unknown>;
 }
 
 export interface DevelopmentWorkAdapter {
+  /**
+   * Opt in to titled work creation. Every create or replay must report the
+   * original canonical request title for its idempotency key, including null
+   * when that request was untitled.
+   */
+  verifiesRequestTitle?: true;
   createWorkItem(input: {
     request: DevelopmentRequest;
+    /** Stable for the request across retries, even when its proposed title changes. */
     idempotencyKey: string;
   }): Promise<DevelopmentWorkItem>;
   getWorkItem(link: DevelopmentRequestWorkLink): Promise<DevelopmentWorkItem>;
@@ -124,6 +133,7 @@ export class DevelopmentRequestService {
       this.links.list({
         where: { requestId: request.id },
         orderBy: 'createdAt ASC',
+        cache: false,
       }),
     );
   }
@@ -184,27 +194,14 @@ export class DevelopmentRequestService {
   ): Promise<TriageResult> {
     const createdLinks: DevelopmentRequestWorkLink[] = [];
     const splitRequests: DevelopmentRequest[] = [];
-    const existingLinks =
-      input.decision === 'accept' ? await this.linksFor(request) : [];
+    const existingLinks = await this.linksFor(request);
     const title = normalizeDevelopmentRequestTitle(input.title);
-    if (title && title !== request.title && existingLinks.length === 0) {
-      request.title = title;
-      await request.save();
-    }
+    if (input.decision !== 'accept' && existingLinks.length === 0)
+      await this.saveTriageTitle(request, title);
 
     if (input.decision === 'accept') {
       if (existingLinks.length > 0) createdLinks.push(...existingLinks);
-      else {
-        if (!this.workAdapter)
-          throw new Error(
-            'DevelopmentWorkAdapter is required to accept requests.',
-          );
-        const work = await this.workAdapter.createWorkItem({
-          request,
-          idempotencyKey: `development-request:${request.id}`,
-        });
-        createdLinks.push(await this.linkWork(request, work));
-      }
+      else createdLinks.push(await this.createLinkedWork(request, title));
       if (request.status !== 'planned')
         await this.transition(request, 'planned', input.actorRef, input.reason);
     }
@@ -337,6 +334,42 @@ export class DevelopmentRequestService {
     }
 
     return { request, links: createdLinks, splitRequests };
+  }
+
+  private async saveTriageTitle(
+    request: DevelopmentRequest,
+    title: string | null,
+  ): Promise<void> {
+    if (title && title !== request.title) {
+      request.title = title;
+      await request.save();
+    }
+  }
+
+  private async createLinkedWork(
+    request: DevelopmentRequest,
+    title: string | null,
+  ): Promise<DevelopmentRequestWorkLink> {
+    const adapter = this.workAdapter;
+    if (!adapter)
+      throw new Error('DevelopmentWorkAdapter is required to accept requests.');
+    const requestTitle = title ?? request.title;
+    const verifiesRequestTitle = adapter.verifiesRequestTitle === true;
+    if (requestTitle !== null && !verifiesRequestTitle)
+      throw new Error(
+        'DevelopmentWorkAdapter cannot verify development request titles.',
+      );
+
+    await this.saveTriageTitle(request, title);
+    const work = await adapter.createWorkItem({
+      request,
+      idempotencyKey: `development-request:${request.id}`,
+    });
+    if (verifiesRequestTitle && work.requestTitle !== requestTitle)
+      throw new Error(
+        'Development work was created with a different development request title.',
+      );
+    return this.linkWork(request, work);
   }
 
   async syncWorkStatus(

@@ -261,14 +261,14 @@ export class ParticipantDevelopmentRequestService {
           { id, tenantId, projectId },
           { cache: false },
         );
-        if (!current || current.integrationId)
+        if (!current?.id || current.integrationId)
           throw new ParticipantDevelopmentRequestUnavailableError();
         if (current.status === 'withdrawn')
           throw new ParticipantDevelopmentRequestStateError();
 
         const description = input.description.trim();
         const requestKey = participantSplitRequestKey(
-          id,
+          current.id,
           input.type,
           description,
           input.occurrence,
@@ -286,7 +286,7 @@ export class ParticipantDevelopmentRequestService {
           {
             participantId: current.participantId,
             evidence: current.getEvidence(),
-            origin: `split:${id}`,
+            origin: `split:${current.id}`,
             discussion: input.reason,
             actorId: input.actorRef,
             actorType: 'system',

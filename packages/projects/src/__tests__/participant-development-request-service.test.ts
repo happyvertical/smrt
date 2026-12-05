@@ -11,7 +11,10 @@ import { DevelopmentRequestHistoryCollection } from '../collections/DevelopmentR
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
 import { ProjectIntegrationCollection } from '../collections/ProjectIntegrations.js';
 import { DevelopmentRequestWorkLinkCollection } from '../models/delivery-control-plane.js';
-import { DevelopmentRequestService } from '../services/development-request-service.js';
+import {
+  DevelopmentRequestService,
+  type DevelopmentWorkAdapter,
+} from '../services/development-request-service.js';
 import {
   ParticipantDevelopmentRequestConflictError,
   ParticipantDevelopmentRequestService,
@@ -495,11 +498,15 @@ describe('participant development request intake', () => {
     const createWorkItem = vi.fn(async () => {
       started.resolve();
       await proceed.promise;
-      return canonicalWork;
+      return { ...canonicalWork, requestTitle: 'Operator title' };
     });
     const triage = await DevelopmentRequestService.create(
       { db },
-      { createWorkItem, getWorkItem: async () => canonicalWork },
+      {
+        verifiesRequestTitle: true,
+        createWorkItem,
+        getWorkItem: async () => canonicalWork,
+      },
     );
 
     const accepted = triage.triage(stale, {
@@ -530,6 +537,18 @@ describe('participant development request intake', () => {
     ).toMatchObject({
       request: { title: 'Operator title' },
     });
+    expect(
+      await triage.triage(stale, {
+        ...accept,
+        decision: 'decline',
+        title: 'Conflicting decline title',
+      }),
+    ).toMatchObject({
+      request: { title: 'Operator title', status: 'declined' },
+    });
+    expect(await participant.submit(input)).toMatchObject({
+      title: 'Operator title',
+    });
     expect(createWorkItem).toHaveBeenCalledTimes(1);
   });
 
@@ -543,9 +562,13 @@ describe('participant development request intake', () => {
     });
     const identity = { ...input, requestId: original.id! };
     const createWorkItem = vi
-      .fn(async () => canonicalWork)
+      .fn(async () => ({ ...canonicalWork, requestTitle: 'Operator title' }))
       .mockRejectedValueOnce(new Error('adapter failed'));
-    const adapter = { createWorkItem, getWorkItem: async () => canonicalWork };
+    const adapter: DevelopmentWorkAdapter = {
+      verifiesRequestTitle: true,
+      createWorkItem,
+      getWorkItem: async () => canonicalWork,
+    };
     const triage = await DevelopmentRequestService.create({ db }, adapter);
     await expect(
       triage.triage(original, { ...accept, title: 'Operator title' }),
@@ -605,6 +628,111 @@ describe('participant development request intake', () => {
     await expect(participant.update(identity)).rejects.toBeInstanceOf(
       ParticipantDevelopmentRequestStateError,
     );
+  });
+
+  it('detects the original title on an external replay after local rollback', async () => {
+    const participant = await ParticipantDevelopmentRequestService.create({
+      db,
+    });
+    const original = await participant.submit(input);
+    const created = new Map<
+      string,
+      { requestTitle: string | null } & typeof canonicalWork
+    >();
+    const adapter: DevelopmentWorkAdapter = {
+      verifiesRequestTitle: true,
+      async createWorkItem({ request, idempotencyKey }) {
+        const existing = created.get(idempotencyKey);
+        if (existing) return existing;
+        const work = { ...canonicalWork, requestTitle: request.title };
+        created.set(idempotencyKey, work);
+        return work;
+      },
+      getWorkItem: async () => canonicalWork,
+    };
+    await expect(
+      db.transaction!(async (tx) => {
+        const triage = await DevelopmentRequestService.create(
+          { db: tx },
+          adapter,
+        );
+        await triage.triage(original, {
+          ...accept,
+          title: 'Original external title',
+        });
+        throw new Error('caller rolled back');
+      }),
+    ).rejects.toThrow('caller rolled back');
+
+    const triage = await DevelopmentRequestService.create({ db }, adapter);
+    await expect(
+      triage.triage(original, { ...accept, title: 'Conflicting retry' }),
+    ).rejects.toThrow('different development request title');
+    await expect(triage.triage(original, accept)).rejects.toThrow(
+      'different development request title',
+    );
+    expect(await triage.linksFor(original)).toEqual([]);
+    expect(await participant.submit(input)).toMatchObject({
+      title: null,
+      status: 'submitted',
+    });
+    await expect(
+      triage.triage(original, { ...accept, title: 'Original external title' }),
+    ).resolves.toMatchObject({
+      request: { title: 'Original external title', status: 'planned' },
+      links: [{ workItemId: canonicalWork.id }],
+    });
+    expect(created.size).toBe(1);
+  });
+
+  it('keeps legacy adapters available for untitled requests and refuses unsupported titles before creation', async () => {
+    const participant = await ParticipantDevelopmentRequestService.create({
+      db,
+    });
+    const request = await participant.submit(input);
+    const createWorkItem = vi.fn(async () => canonicalWork);
+    const triage = await DevelopmentRequestService.create(
+      { db },
+      { createWorkItem, getWorkItem: async () => canonicalWork },
+    );
+    await expect(
+      triage.triage(request, { ...accept, title: 'Unsupported title' }),
+    ).rejects.toThrow('cannot verify development request titles');
+    expect(createWorkItem).not.toHaveBeenCalled();
+    expect(await participant.submit(input)).toMatchObject({
+      title: null,
+      status: 'submitted',
+    });
+    await expect(triage.triage(request, accept)).resolves.toMatchObject({
+      request: { title: null, status: 'planned' },
+    });
+    expect(createWorkItem).toHaveBeenCalledTimes(1);
+
+    const untitled = await participant.submit({
+      ...input,
+      requestKey: 'opted-in-untitled',
+    });
+    const verifiedCreation = vi
+      .fn<DevelopmentWorkAdapter['createWorkItem']>(async () => ({
+        ...canonicalWork,
+        requestTitle: null,
+      }))
+      .mockResolvedValueOnce(canonicalWork);
+    const verified = await DevelopmentRequestService.create(
+      { db },
+      {
+        verifiesRequestTitle: true,
+        createWorkItem: verifiedCreation,
+        getWorkItem: async () => canonicalWork,
+      },
+    );
+    await expect(verified.triage(untitled, accept)).rejects.toThrow(
+      'different development request title',
+    );
+    expect(await verified.linksFor(untitled)).toEqual([]);
+    await expect(verified.triage(untitled, accept)).resolves.toMatchObject({
+      request: { title: null, status: 'planned' },
+    });
   });
 
   it('preserves persisted split provenance and triager history across reordered retries', async () => {
@@ -669,6 +797,28 @@ describe('participant development request intake', () => {
       requests.list({ where: { origin: `split:${request.id}` } }),
     );
     expect(persisted).toHaveLength(2);
+  });
+
+  it('uses the persisted parent ID for direct split identity and withdrawal eligibility', async () => {
+    const service = await ParticipantDevelopmentRequestService.create({ db });
+    const parent = await service.submit(input);
+    const parentId = parent.id!;
+    const split = {
+      type: 'task' as const,
+      description: 'Derived request',
+      reason: 'Separate scope',
+      actorRef: 'triager',
+      occurrence: 0,
+    };
+    // PostgreSQL accepts the uppercase spelling of the same UUID.
+    if (db.engine === 'postgres') parent.id = parentId.toUpperCase();
+    const first = await service.splitFrom(parent, split);
+    parent.id = parentId;
+    expect(first.origin).toBe(`split:${parentId}`);
+    await expect(
+      service.withdraw({ ...input, requestId: parentId }),
+    ).rejects.toBeInstanceOf(ParticipantDevelopmentRequestStateError);
+    expect((await service.splitFrom(parent, split)).id).toBe(first.id);
   });
 
   it('validates every participant split type before inserting any child', async () => {
