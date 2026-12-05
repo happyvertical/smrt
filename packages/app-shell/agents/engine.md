@@ -242,7 +242,11 @@ scans for it.
   (`pg_temp` last, so a session's temporary relation never shadows the app's
   tables), with or without one of its own. A brokered handle
   (`openBrokered`) sets no path: the host's broker (`db/broker.ts`) sets it per
-  transaction, to the schema alone. Fail closed: `table()` throws, sessions and schema
+  transaction, to the schema alone. On a `data` or `owner` lane an operation's
+  pinned handle (`BrokeredDatabase.current()`) runs in the host's open
+  transaction, so it carries the SDK transaction marker (copies too) and the
+  broker registers a core change-stream context guard while such an operation
+  runs: core refuses an `_events` stream built there (#5291). Fail closed: `table()` throws, sessions and schema
   sync are absent. A config with no schema, `public`, a system schema or a
   schema the host did not create refuses to open (`EngineError` `refused`); the
   engine never creates a schema and never falls back to `public`. Core is

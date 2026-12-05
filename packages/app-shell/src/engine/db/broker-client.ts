@@ -13,8 +13,10 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { MessagePort } from 'node:worker_threads';
+import { registerChangeStreamContextGuard } from '@happyvertical/smrt-core';
 import { OperationEndedError } from '../errors.ts';
 import { BOOT_OP } from '../worker-protocol.ts';
+import { transactionMarker } from './transaction-marker.ts';
 import type { PGliteClient } from './types.ts';
 
 type DistributiveOmit<T, K extends keyof any> = T extends unknown
@@ -34,6 +36,8 @@ type Reply =
 /** One operation's scope: its id, whether it is over, and the handle it was given. */
 export interface OpScope {
   readonly opId: number;
+  /** `data` and `owner` operations run in a host transaction; `none` does not. */
+  readonly lane: 'data' | 'owner' | 'none';
   ended: boolean;
   /** Savepoint counter of this operation's transaction. */
   sp: number;
@@ -41,6 +45,19 @@ export interface OpScope {
 }
 
 const store = new AsyncLocalStorage<OpScope>();
+
+/** Whether `scope` is an operation whose statements run in a host transaction. */
+const inTransaction = (scope: OpScope | undefined) =>
+  scope !== undefined && !scope.ended && scope.lane !== 'none';
+
+// A stream built inside an operation would capture it, and its reads through
+// the operation's handle would run in the host's open transaction (#5291):
+// core refuses.
+registerChangeStreamContextGuard(() =>
+  inTransaction(store.getStore())
+    ? 'a brokered database operation is open'
+    : undefined,
+);
 
 /** The running operation's scope, or `OperationEndedError`. */
 export function currentOp(): OpScope {
@@ -158,10 +175,20 @@ export function brokerClient(transport: Transport): PGliteClient {
   };
 }
 
-/** `base` with every call pinned to `scope`: revoked when the operation ends. */
+/**
+ * `base` with every call pinned to `scope`: revoked when the operation ends.
+ * On a `data` or `owner` lane its statements run in the host's transaction, so
+ * it carries the SDK's transaction marker (#5291), copies included.
+ */
 function pin<T extends object>(scope: OpScope, base: T): T {
+  const marker = transactionMarker<T>(() =>
+    scope.lane === 'none' ? undefined : 'callback',
+  );
   return new Proxy(base, {
+    ...marker.traps,
     get(target, prop) {
+      const own = marker.read(prop);
+      if (own) return own.value;
       const value = Reflect.get(target, prop, target);
       if (typeof value !== 'function') return value;
       return (...args: unknown[]) => {
@@ -218,7 +245,7 @@ export class BrokeredDatabase {
     lane: 'data' | 'owner' | 'none',
     fn: () => Promise<T>,
   ): Promise<T> {
-    const scope: OpScope = { opId, ended: false, sp: 0 };
+    const scope: OpScope = { opId, lane, ended: false, sp: 0 };
     scope.handle = pin(scope, this.base);
     try {
       if (lane !== 'none') await this.transport.call({ kind: 'open', opId });

@@ -23,11 +23,19 @@
 // future one has to be added here, named and reviewed, not worked around.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { ObjectRegistry } from '@happyvertical/smrt-core';
+import {
+  ObjectRegistry,
+  registerChangeStreamContextGuard,
+} from '@happyvertical/smrt-core';
 import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
 import '@happyvertical/smrt-users';
 import { postgresPrincipalSettings } from '@happyvertical/smrt-users/postgres-settings';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import {
+  TRANSACTION_SCOPE,
+  type TransactionScopeKind,
+} from '@happyvertical/sql/query';
+import { transactionMarker } from '../../engine/db/transaction-marker.ts';
 
 /**
  * The shell models that hold one owner's data (tenant-scoped, one table each).
@@ -192,7 +200,30 @@ const REFUSED_METHODS = new Set<string>([
   'beginTransaction',
 ]);
 
-const inside = new AsyncLocalStorage<{ tx: DatabaseInterface; key: string }>();
+/**
+ * The tenant-bound transaction the current async context runs in. `live` is
+ * cleared when the transaction's callback settles: work scheduled inside it
+ * that runs later neither reuses the finished `tx` nor counts as inside it.
+ */
+const inside = new AsyncLocalStorage<{
+  tx: DatabaseInterface;
+  key: string;
+  live: boolean;
+}>();
+
+/** The open tenant-bound transaction of the current async context, if any. */
+const liveTransaction = () => {
+  const active = inside.getStore();
+  return active?.live ? active : undefined;
+};
+
+// A stream built here would capture this context, and its reads through
+// `tenantBoundDb` would reuse the open transaction (#5291): core refuses.
+registerChangeStreamContextGuard(() =>
+  liveTransaction()
+    ? "the shell's tenant-bound transaction is open"
+    : undefined,
+);
 
 const scopeKey = (scope: Scope) =>
   scope.system ? 'system' : `tenant:${scope.tenantId}`;
@@ -208,8 +239,19 @@ export function wrapTransactionDb(
   base: DatabaseInterface,
   tx: DatabaseInterface,
 ): DatabaseInterface {
+  // Every statement runs in `tx`, so the handle is `tx`'s for the stream
+  // gate (#5291): it carries `tx`'s marker, and `base` stays unmarked.
+  const marker = transactionMarker<DatabaseInterface>(
+    () =>
+      (Reflect.get(tx, TRANSACTION_SCOPE) as
+        | TransactionScopeKind
+        | undefined) ?? 'callback',
+  );
   const proxy: DatabaseInterface = new Proxy(base, {
+    ...marker.traps,
     get(target, prop, receiver) {
+      const own = marker.read(prop);
+      if (own) return own.value;
       if (typeof prop === 'string') {
         if (prop === 'transaction')
           return <T>(fn: (inner: DatabaseInterface) => Promise<T>) => fn(proxy);
@@ -247,18 +289,37 @@ export function tenantBoundDb(base: DatabaseInterface): DatabaseInterface {
   ): Promise<T> => {
     const scope = currentScope();
     const key = scopeKey(scope);
-    const active = inside.getStore();
+    const active = liveTransaction();
     if (active && active.key === key) return fn(active.tx);
     const transaction = base.transaction;
     if (!transaction)
       throw new Error('the shell database cannot open a transaction');
     return (await transaction.call(base, async (tx) => {
       await bindShellScope(tx as TxDatabase, scope);
-      return inside.run({ tx, key }, () => fn(tx));
+      const store = { tx, key, live: true };
+      try {
+        return await inside.run(store, () => fn(tx));
+      } finally {
+        store.live = false;
+      }
     })) as T;
   };
+  // The handle reads through the open transaction exactly while `run` would
+  // reuse it, and carries the marker then (#5291).
+  // Never throws: with no tenant context `run` refuses, so nothing is reused.
+  const marker = transactionMarker<DatabaseInterface>(() => {
+    const active = liveTransaction();
+    if (!active) return undefined;
+    const tenantId = getCurrentTenant()?.tenantId;
+    return tenantId && active.key === scopeKey({ tenantId, system: false })
+      ? 'callback'
+      : undefined;
+  });
   const handle = new Proxy(base, {
+    ...marker.traps,
     get(target, prop, receiver) {
+      const own = marker.read(prop);
+      if (own) return own.value;
       if (typeof prop === 'string') {
         if (prop === 'transaction')
           return <T>(fn: (tx: DatabaseInterface) => Promise<T>) => run(fn);
