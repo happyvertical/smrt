@@ -210,6 +210,23 @@ describe.each(
           table: TABLE,
           rowId: 'rolled-back',
         });
+        // While it holds the sequence, the writer's handle (the scope's
+        // `guardTx` Proxy over the SDK transaction) and its copies are
+        // refused at both entry points (#5291).
+        for (const handle of [tx, { ...tx }, Object.assign({}, tx)]) {
+          expect(() =>
+            buildChangeEventStream(handle, {
+              cursor: null,
+              tenantScope: UNENFORCED,
+            }),
+          ).toThrow(/cannot be built from a transaction handle/);
+          await expect(
+            resolveChangeEventStartCursor(handle, null),
+          ).rejects.toThrow(/cannot be built from a transaction handle/);
+          await expect(
+            resolveChangeEventStartCursor(handle, 0),
+          ).rejects.toThrow(/cannot be built from a transaction handle/);
+        }
         // Heartbeat reads come due while the transaction is open.
         await new Promise((resolve) => setTimeout(resolve, 200));
         throw new Error('roll back');

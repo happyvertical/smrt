@@ -220,3 +220,11 @@ The `_events` route of both cases changed on purpose: the handler resolves its
 start with `resolveChangeEventStartCursor` before it responds and answers a
 start it cannot resolve with `eventStreamStartFailedResponse`. Two digests were replaced by hand; every other digest
 is unchanged.
+
+### One `collection.db` read in `_events` (#5291, PR 2)
+
+The `_events` route of both cases changed on purpose: the handler reads its
+anchor collection's `db` once (`const db = collection.db;`) and passes that
+handle to the subscriber slot, the start and the stream, because a shared
+collection can be rebound to a transaction between reads. Two digests were
+replaced by hand; every other digest is unchanged.

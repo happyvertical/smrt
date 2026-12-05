@@ -1,5 +1,15 @@
 # @happyvertical/smrt-webhooks
 
+## 0.76.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.0
+  - @happyvertical/smrt-jobs@0.76.0
+  - @happyvertical/smrt-tenancy@0.76.0
+  - @happyvertical/smrt-ui@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

@@ -243,7 +243,11 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
   // The feed lives in the project's database; anchor on the
   // ${anchorClassName} collection to reuse its configured connection.
   const collection = await getCollection('${anchorClassName}');
-  const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(collection.db${maxSubscribersArg});
+  // Read the handle once: the shared collection can be bound to a
+  // transaction meanwhile, and the slot, the start and the stream must all
+  // use the same handle (a transaction handle is refused at the start).
+  const db = collection.db;
+  const releaseSubscriberSlot = tryReserveChangeEventSubscriberSlot(db${maxSubscribersArg});
   if (!releaseSubscriberSlot) {
     return eventStreamCapacityExceededResponse();
   }
@@ -254,7 +258,7 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
   // A client that goes away meanwhile gives its slot back at once.
   let startCursor: number;
   try {
-    startCursor = await resolveChangeEventStartCursor(collection.db, cursor, request.signal);
+    startCursor = await resolveChangeEventStartCursor(db, cursor, request.signal);
   } catch (startError) {
     releaseSubscriberSlot();
     return eventStreamStartFailedResponse(request.signal?.aborted ? undefined : startError);
@@ -266,7 +270,7 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
     return eventStreamStartFailedResponse();
   }
   return new Response(
-    buildChangeEventStream(collection.db, {
+    buildChangeEventStream(db, {
       cursor: startCursor,
       tenantScope,
       manifestHash: MANIFEST_HASH,
