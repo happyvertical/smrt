@@ -775,3 +775,67 @@ it('matches the shared TypeScript/Rust canonical private document route cases', 
       BundleTreeError,
     );
 });
+
+describe('cloudOrigin', () => {
+  it('leaves local mode as the default and normalizes an optional trailing slash', () => {
+    expect(parse(null).cloudOrigin).toBeUndefined();
+    expect(parse({ cloudOrigin: 'https://work.example/' }).cloudOrigin).toBe(
+      'https://work.example',
+    );
+    expect(
+      parse({ cloudOrigin: 'https://work.example:8443' }).cloudOrigin,
+    ).toBe('https://work.example:8443');
+  });
+
+  it.each([
+    null,
+    { url: 'https://work.example' },
+    'http://work.example',
+    'https://WORK.example',
+    'https://work.example:443',
+    'https://work.example:0',
+    'https://work.example/path',
+    'https://work.example/other/..',
+    'https://work.example?',
+    'https://work.example#',
+    'https://user:password@work.example',
+    'https://@work.example',
+    'https://work.example ',
+    'https://*.work.example',
+    'https://work.example.',
+    'https://local',
+    'https://work.localhost',
+    'https://127.0.0.1',
+    'https://[::1]',
+  ])('rejects an invalid origin (%j)', (cloudOrigin) => {
+    expect(failure(() => parse({ cloudOrigin }))).toMatchObject({
+      code: 'config_invalid_field',
+      field: 'cloudOrigin',
+    });
+  });
+
+  it('rejects duplicate origins and local private document capabilities', () => {
+    const text = JSON.stringify({
+      ...valid,
+      cloudOrigin: 'https://work.example',
+    });
+    expect(
+      failure(() =>
+        parseProductConfig(
+          text.replace(/}$/, ',"cloudOrigin":"https://other.example"}'),
+        ),
+      ),
+    ).toMatchObject({ code: 'config_duplicate_keys' });
+    expect(
+      failure(() =>
+        parse({
+          cloudOrigin: 'https://work.example',
+          privateDocuments: { routes: ['/documents/:id/pdf'] },
+        }),
+      ),
+    ).toMatchObject({
+      code: 'config_invalid_field',
+      field: 'privateDocuments',
+    });
+  });
+});

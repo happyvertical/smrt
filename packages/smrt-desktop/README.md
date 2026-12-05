@@ -974,6 +974,47 @@ credentials. A builder without `updaterPublicKey` writes an invalid
 placeholder key into the installer (never the wrapper's own key), which the
 release preflight rejects.
 
+### Cloud window (Apple silicon, macOS 14 or later)
+
+Set `cloudOrigin` in `smrt-desktop.json` to open a product's HTTPS UI while
+the wrapper supervises its bundled local companion.
+
+```json
+{
+  "cloudOrigin": "https://work.example"
+}
+```
+
+Use a canonical lower-case HTTPS DNS origin. A nondefault port and a single
+trailing slash are allowed. URLs with paths, queries, fragments, user
+information, wildcards, IP address literals or localhost names are rejected.
+Cloud mode is incompatible with `privateDocuments`. Omit `cloudOrigin` to
+open the loopback UI with its existing owner-link flow.
+
+The native wrapper starts the cloud window at the configured origin and applies
+the same scheme, host and port check to every subsequent navigation target.
+It denies popups, including same-origin popups. Reopening raises the existing
+window with its navigation policy in place. Cloud mode uses a persistent
+WebKit store specific to the product bundle identifier and cloud origin.
+WebKit retains eligible cookies across launches. Changing the bundle
+identifier or origin selects a different store.
+
+The cloud window receives no Tauri command permissions, native document
+protocol, companion owner link, launch secret or local session cookies.
+The companion still starts on loopback and the supervisor controls its health,
+restart and shutdown. Protect companion endpoints with the companion's own
+authentication and request-origin checks. The native navigation policy does
+not filter ordinary browser network requests to public endpoints.
+
+`smrt desktop build --smoke` checks that the unsigned wrapper initializes the
+configured window, supervises the companion on loopback and shuts it down
+without logging secrets. The window log records native initialization. A
+rendered HTTPS page, real navigation redirects and popups, authenticated
+companion requests from the renderer, browser OIDC return links,
+real account session replay across launches, tray lifecycle behavior and signed installers
+or updates each require their own installed validation. See the
+[wrapper verification guide](wrapper/README.md#cloud-window-verification).
+
 ### Private PDF windows and native Save (Darwin arm64)
 
 Products opt in through `smrt-desktop.json` (the public
