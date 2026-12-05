@@ -1,3 +1,4 @@
+import { parsePublicKey } from '../../wrapper/scripts/minisign.mjs';
 import { deepFreeze } from '../internal/freeze.js';
 import {
   isBundleId,
@@ -239,6 +240,8 @@ export interface ProductConfig {
    * value the owner commits; never a private key and never defaulted.
    */
   readonly updaterPublicKey?: string;
+  /** A consumer-owned static HTTPS feed, enabled only with a valid public key. */
+  readonly updaterEndpoint?: string;
   readonly nativeExceptions: readonly NativeException[];
   readonly acknowledgedDynamicImports: readonly AcknowledgedImport[];
 }
@@ -288,8 +291,8 @@ function stringArray(
   return items as string[];
 }
 
-/** A base64 minisign public key text: no whitespace, no control characters. */
-function parseUpdaterPublicKey(value: unknown): string {
+/** Keep the legacy unused-key format, but require a usable key for a feed. */
+function parseUpdaterPublicKey(value: unknown, hasEndpoint: boolean): string {
   if (
     typeof value !== 'string' ||
     value.length < 16 ||
@@ -298,7 +301,47 @@ function parseUpdaterPublicKey(value: unknown): string {
   ) {
     bad('updaterPublicKey');
   }
-  return value as string;
+  if (hasEndpoint) {
+    try {
+      parsePublicKey(value);
+    } catch {
+      bad('updaterPublicKey');
+    }
+  }
+  return value;
+}
+
+const dnsHostname =
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+function parseUpdaterEndpoint(value: unknown): string {
+  const field = 'updaterEndpoint';
+  if (
+    !isValidText(value) ||
+    value.length > 2048 ||
+    /[\s\\?#{}]|%7[bd]|%(?![0-9a-f]{2})/i.test(value)
+  ) {
+    bad(field);
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    bad(field);
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.href !== value ||
+    url.hostname.length > 253 ||
+    !dnsHostname.test(url.hostname) ||
+    url.hostname.endsWith('.localhost') ||
+    url.hostname.endsWith('.local')
+  ) {
+    bad(field);
+  }
+  return value;
 }
 
 function parseArgs(value: unknown): string[] {
@@ -580,6 +623,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'runtimeFiles',
         'icons',
         'updaterPublicKey',
+        'updaterEndpoint',
         'maxSizeMB',
         'nativeExceptions',
         'acknowledgedDynamicImports',
@@ -636,6 +680,18 @@ export function parseProductConfig(text: string): ProductConfig {
     maxSizeMB = record.maxSizeMB as number;
   }
 
+  const updaterEndpoint =
+    record.updaterEndpoint === undefined
+      ? undefined
+      : parseUpdaterEndpoint(record.updaterEndpoint);
+  const updaterPublicKey =
+    record.updaterPublicKey === undefined && updaterEndpoint === undefined
+      ? undefined
+      : parseUpdaterPublicKey(
+          record.updaterPublicKey,
+          updaterEndpoint !== undefined,
+        );
+
   const config: ProductConfig = {
     version: 1,
     productId: record.productId as string,
@@ -668,11 +724,8 @@ export function parseProductConfig(text: string): ProductConfig {
             (item) => isPortablePath(item) && /\.(?:png|ico|icns)$/.test(item),
           ),
         }),
-    ...(record.updaterPublicKey === undefined
-      ? {}
-      : {
-          updaterPublicKey: parseUpdaterPublicKey(record.updaterPublicKey),
-        }),
+    ...(updaterPublicKey === undefined ? {} : { updaterPublicKey }),
+    ...(updaterEndpoint === undefined ? {} : { updaterEndpoint }),
     ...(maxSizeMB === undefined ? {} : { maxSizeMB }),
     nativeExceptions: parseNativeExceptions(record.nativeExceptions),
     acknowledgedDynamicImports: parseAcknowledged(
