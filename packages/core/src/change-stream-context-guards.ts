@@ -18,7 +18,8 @@
 
 /**
  * Returns a reason while the current async context is inside a transaction
- * this guard owns, and `undefined` otherwise. Called synchronously on every
+ * this guard owns, and `undefined` otherwise (any other value, an empty
+ * string included, refuses). Called synchronously on every
  * stream build and start; it must be cheap and must not read the database.
  */
 export type ChangeStreamContextGuard = () => string | undefined;
@@ -80,7 +81,10 @@ export function changeStreamContextRefusal(): string | undefined {
         error instanceof Error ? error.message : String(error)
       })`;
     }
-    if (typeof reason === 'string' && reason !== '') return reason;
+    if (reason === undefined) continue;
+    return typeof reason === 'string' && reason !== ''
+      ? reason
+      : 'a change-stream context guard names an open transaction';
   }
   return undefined;
 }

@@ -629,7 +629,7 @@ export function buildChangeEventStream(
   const { cursor, tenantScope, manifestHash, locals, request } = options;
   const requestContext: ChangeFeedRequestContext = { locals, request };
   const readerScope = usesPostgresDialect(db)
-    ? `${tenantScope.enforced ? 1 : 0}:${tenantScope.tenantId ?? ''}`
+    ? JSON.stringify([tenantScope.enforced, tenantScope.tenantId])
     : '';
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_EVENTS_HEARTBEAT_MS;
 
@@ -1089,6 +1089,13 @@ export async function handleEventsRoute(
   }
 
   const db = await resolveChangesDb(options.db);
+  // Refuse a transaction before any statement runs on it (#5291): the feed
+  // table check below would otherwise run inside the caller's transaction.
+  try {
+    refuseTransactionStreamSource(db);
+  } catch (error) {
+    return eventStreamStartFailedResponse(error);
+  }
   // A raw handle passed straight to the generator may not have gone through
   // framework init; the feed table backs cursor catch-up.
   await ensureChangeFeedTable(db);

@@ -34,6 +34,7 @@ import { registerChangeStreamContextGuard } from '../change-stream-context-guard
 import { withEmbeddedWriteTransaction } from '../embedded-write-queue';
 import {
   buildChangeEventStream,
+  handleEventsRoute,
   resolveChangeEventStartCursor,
 } from '../generators/events-route';
 import { getTestDatabase } from '../testing/database';
@@ -342,6 +343,13 @@ for (const { engine, savepoints } of engines) {
             { enforced: true, tenantId: 'tenant-b' },
           ]),
         ).toBe(2);
+        // No tenant and an empty tenant id are different scopes.
+        expect(
+          await readsFor([
+            { enforced: true, tenantId: null },
+            { enforced: true, tenantId: '' },
+          ]),
+        ).toBe(2);
       });
     }
   });
@@ -386,6 +394,12 @@ describe('change-stream context guards', () => {
     await expectAccepted(db);
   });
 
+  it('refuses when a guard returns an empty reason', async () => {
+    const db = await openRoot();
+    unregister.push(registerChangeStreamContextGuard(() => ''));
+    await expectRefused(db, db, /names an open transaction/);
+  });
+
   it('refuses when a guard throws, and unregistering restores the stream', async () => {
     const db = await openRoot();
     const off = registerChangeStreamContextGuard(() => {
@@ -395,6 +409,26 @@ describe('change-stream context guards', () => {
     off();
     off();
     await expectAccepted(db);
+  });
+
+  it('the REST route refuses a transaction handle before any statement runs on it', async () => {
+    const db = await openRoot();
+    await db.transaction?.(async (tx) => {
+      const counter = counting(tx);
+      const reads = feedReads();
+      const response = await handleEventsRoute(
+        new Request('http://x/api/v1/_events'),
+        {
+          authMiddleware: () => async (req: Request) => req,
+          db: counter.handle,
+        } as never,
+      );
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('retry: 3000\n\n');
+      expect(counter.calls).toBe(0);
+      expect(feedReads()).toBe(reads);
+      expect(changeSignalSubscriberCount(counter.handle)).toBe(0);
+    });
   });
 
   it('is shared by separately loaded copies of core in one realm', async () => {
