@@ -29,6 +29,8 @@ export type RuntimeReportColumnType =
 export interface RuntimeReportColumn {
   id: string;
   label: string;
+  /** Optional explicit presentation hint; saved output aliases never infer it. */
+  labelKey?: string | null;
   role: 'dimension' | 'measure';
   type: RuntimeReportColumnType;
   /** Source field this column derives from (absent for a row count). */
@@ -60,6 +62,7 @@ export interface RuntimeReportSourceDescription {
   fields: {
     name: string;
     label: string;
+    labelKey?: string | null;
     type: RuntimeReportColumnType;
     format?: string;
     /** Declared values of a closed text field (a status, a kind). */
@@ -102,6 +105,7 @@ export interface RuntimeReportPlanField {
   type: RuntimeReportColumnType;
   format?: string;
   label: string;
+  labelKey?: string | null;
   /** Declared values of a closed text field. */
   enum?: readonly string[];
   /** `@field({ ui: { format: 'date' } })`: a business date, not a timestamp. */

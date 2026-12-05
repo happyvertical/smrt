@@ -21,11 +21,11 @@ import {
   type ResolveLanguageStringOptions,
   resolveLanguageStrings,
 } from '@happyvertical/smrt-languages';
+import { messageCatalog as uiCatalog } from '@happyvertical/smrt-ui/i18n/catalog';
 import {
   type ApplicationMessageCatalog,
   assembleApplicationCatalog,
-  messageCatalog as uiCatalog,
-} from '@happyvertical/smrt-ui/i18n/catalog';
+} from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import {
   getRegisteredDefaults,
   type I18nSnapshot,

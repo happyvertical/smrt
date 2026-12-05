@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import { tick, untrack } from 'svelte';
 import {
   emitControlChange,
@@ -45,12 +50,17 @@ let {
   values = $bindable([]),
   label,
   name,
-  placeholder = 'Select options',
+  placeholder: providedPlaceholder,
   disabled = false,
   interaction,
   onvalueschange,
   class: className = '',
 }: Props = $props();
+
+const placeholder = $derived(
+  providedPlaceholder ?? t('ui.multi_select.placeholder'),
+);
+
 const instanceId = $props.id();
 const listId = `smrt-multiselect-${instanceId}`;
 const triggerId = `${listId}-trigger`;

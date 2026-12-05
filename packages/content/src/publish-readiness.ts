@@ -1,3 +1,5 @@
+import { contentTokenText } from './svelte/interface-text.js';
+
 export interface PublishReadinessRequirement {
   label: string;
   blocking: boolean;
@@ -23,6 +25,8 @@ export interface ContentPublishReadinessState {
 }
 
 export interface EvaluateContentPublishReadinessOptions {
+  /** Request-local presentation only; readiness policy and save gating are unaffected. */
+  translate?: (key: string, variables?: Record<string, unknown>) => string;
   status?: string | null;
   contentId?: string | null;
   reviewProfileKey: string;
@@ -30,20 +34,49 @@ export interface EvaluateContentPublishReadinessOptions {
   enforce?: boolean;
 }
 
-function describeRequirement(requirement: PublishReadinessRequirement): string {
+function describeRequirement(
+  requirement: PublishReadinessRequirement,
+  translate?: EvaluateContentPublishReadinessOptions['translate'],
+): string {
   if (requirement.missing) {
-    return `${requirement.label}: not run yet`;
+    return readinessText(
+      'content.readiness.missing',
+      '{label}: not run yet',
+      { label: requirement.label, status: requirement.latestStatus },
+      translate,
+    );
   }
 
   if (requirement.stale) {
-    return `${requirement.label}: stale, rerun required`;
+    return readinessText(
+      'content.readiness.stale',
+      '{label}: stale, rerun required',
+      { label: requirement.label, status: requirement.latestStatus },
+      translate,
+    );
   }
 
   if (requirement.latestStatus) {
-    return `${requirement.label}: ${requirement.latestStatus}`;
+    return readinessText(
+      'content.readiness.status',
+      '{label}: {status}',
+      {
+        label: requirement.label,
+        status: contentTokenText(
+          requirement.latestStatus,
+          (key) => translate?.(key) ?? key,
+        ),
+      },
+      translate,
+    );
   }
 
-  return `${requirement.label}: not satisfied`;
+  return readinessText(
+    'content.readiness.unsatisfied',
+    '{label}: not satisfied',
+    { label: requirement.label, status: requirement.latestStatus },
+    translate,
+  );
 }
 
 export function evaluateContentPublishReadiness(
@@ -58,9 +91,18 @@ export function evaluateContentPublishReadiness(
   if (!options.contentId || options.contentId === 'new') {
     return {
       level: enforce ? 'blocked' : 'advisory',
-      title: 'Publication Needs A Saved Draft',
-      message:
+      title: readinessText(
+        'content.readiness.copy_1',
+        'Publication Needs A Saved Draft',
+        undefined,
+        options.translate,
+      ),
+      message: readinessText(
+        'content.readiness.copy_2',
         'Save this governed content first so reviews can run before publication.',
+        undefined,
+        options.translate,
+      ),
       details: [],
       disableSave: enforce,
     };
@@ -73,9 +115,18 @@ export function evaluateContentPublishReadiness(
   if (!profile) {
     return {
       level: 'ready',
-      title: 'No Publish Profile Configured',
-      message:
+      title: readinessText(
+        'content.readiness.copy_3',
+        'No Publish Profile Configured',
+        undefined,
+        options.translate,
+      ),
+      message: readinessText(
+        'content.readiness.copy_4',
         'No publication review profile is configured, so publish readiness is not being enforced here.',
+        undefined,
+        options.translate,
+      ),
       details: [],
       disableSave: false,
     };
@@ -88,12 +139,34 @@ export function evaluateContentPublishReadiness(
     return {
       level: enforce ? 'blocked' : 'advisory',
       title: enforce
-        ? 'Blocking Reviews Must Pass'
-        : 'Blocking Reviews Are Not Satisfied',
+        ? readinessText(
+            'content.readiness.copy_5',
+            'Blocking Reviews Must Pass',
+            undefined,
+            options.translate,
+          )
+        : readinessText(
+            'content.readiness.copy_6',
+            'Blocking Reviews Are Not Satisfied',
+            undefined,
+            options.translate,
+          ),
       message: enforce
-        ? 'Resolve the blocking review requirements before publishing this content.'
-        : 'This content can still be published, but blocking review requirements are not yet satisfied.',
-      details: unsatisfiedBlocking.map(describeRequirement),
+        ? readinessText(
+            'content.readiness.copy_7',
+            'Resolve the blocking review requirements before publishing this content.',
+            undefined,
+            options.translate,
+          )
+        : readinessText(
+            'content.readiness.copy_8',
+            'This content can still be published, but blocking review requirements are not yet satisfied.',
+            undefined,
+            options.translate,
+          ),
+      details: unsatisfiedBlocking.map((requirement) =>
+        describeRequirement(requirement, options.translate),
+      ),
       disableSave: enforce,
     };
   }
@@ -104,20 +177,54 @@ export function evaluateContentPublishReadiness(
   if (incompleteRequirements.length > 0 || !profile.complete) {
     return {
       level: 'advisory',
-      title: 'Some Reviews Are Still Pending',
-      message:
+      title: readinessText(
+        'content.readiness.copy_9',
+        'Some Reviews Are Still Pending',
+        undefined,
+        options.translate,
+      ),
+      message: readinessText(
+        'content.readiness.copy_10',
         'Blocking requirements are satisfied, but some advisory reviews are still missing or need follow-up.',
-      details: incompleteRequirements.map(describeRequirement),
+        undefined,
+        options.translate,
+      ),
+      details: incompleteRequirements.map((requirement) =>
+        describeRequirement(requirement, options.translate),
+      ),
       disableSave: false,
     };
   }
 
   return {
     level: 'ready',
-    title: 'Ready To Publish',
-    message:
+    title: readinessText(
+      'content.readiness.copy_11',
+      'Ready To Publish',
+      undefined,
+      options.translate,
+    ),
+    message: readinessText(
+      'content.readiness.copy_12',
       'All configured review requirements for this publication profile are satisfied.',
+      undefined,
+      options.translate,
+    ),
     details: [],
     disableSave: false,
   };
+}
+
+function readinessText(
+  key: string,
+  fallback: string,
+  variables: Record<string, unknown> | undefined,
+  translate?: EvaluateContentPublishReadinessOptions['translate'],
+): string {
+  const text = translate?.(key, variables);
+  return text && text !== key
+    ? text
+    : fallback.replace(/\{(\w+)\}/g, (_, name: string) =>
+        String(variables?.[name] ?? ''),
+      );
 }

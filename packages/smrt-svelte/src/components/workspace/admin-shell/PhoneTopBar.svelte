@@ -29,7 +29,7 @@ const { t } = useI18n();
       class="smrt-phone-top-bar__back"
       data-shell-page-navigation-replacement
       href={model.backHref}
-      aria-label={t(M['ui.phone_top_bar.back'], { label: model.backLabel })} data-smrt-part="trigger"
+      aria-label={t(M['ui.phone_top_bar.back'], { label: model.backLabelKey ? t(model.backLabelKey) : model.backLabel })} data-smrt-part="trigger"
     >
       <svg
         viewBox="0 0 24 24"

@@ -69,4 +69,8 @@ export const M = defineMessages({
     'Email cannot be changed after creation',
   'users.user_list.loading_users': 'Loading users...',
   'users.user_menu.sign_out': 'Sign out',
+  'users.user_menu.label': 'User menu',
+  'users.user_menu.user': 'User',
+  'users.user_menu.profile': 'Profile',
+  'users.user_menu.settings': 'Settings',
 });

@@ -36,6 +36,7 @@ import {
 } from '../config.js';
 import { InferenceConfigError } from '../errors.js';
 import { InferenceOverrideCollection } from '../models/InferenceOverrideCollection.js';
+import { AUTO_TIER } from '../tier-request.js';
 import { getInferenceOverrideGeneration } from './cache.js';
 import {
   buildInferenceOverrideLayers,
@@ -197,7 +198,7 @@ export function createInferenceOverrideResolver(
         layers.tenant,
       );
       const tier: InferenceTier =
-        request.tier === 'auto' ? resolveAutoTier(merged) : request.tier;
+        request.tier === AUTO_TIER ? resolveAutoTier(merged) : request.tier;
       const stored = layers.tenant.tiers?.[tier] ?? layers.app.tiers?.[tier];
       if (!stored) {
         const next = { ...request, tier };
@@ -207,7 +208,7 @@ export function createInferenceOverrideResolver(
         if (deferred !== undefined) return deferred;
         // `auto` may move to a stored default tier; resolve that tier from
         // config so the caller still sees the concrete tier.
-        return request.tier === 'auto'
+        return request.tier === AUTO_TIER
           ? context.resolveFromConfig(next)
           : undefined;
       }

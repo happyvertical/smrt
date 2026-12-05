@@ -166,6 +166,9 @@ function toDefinition(
       ) as WidgetComponentModule<unknown>;
     },
   };
+  if (surface.labelKey !== undefined) def.titleKey = surface.labelKey;
+  if (surface.descriptionKey !== undefined)
+    def.descriptionKey = surface.descriptionKey;
   if (surface.description !== undefined) def.description = surface.description;
   if (surface.icon !== undefined) def.icon = surface.icon;
   if (surface.version !== undefined) def.version = surface.version;

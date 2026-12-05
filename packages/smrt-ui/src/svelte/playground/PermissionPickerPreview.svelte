@@ -1,4 +1,9 @@
 <script lang="ts">
+import { P } from '../../i18n/strings.playground.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import PermissionPicker from '../../components/permissions/PermissionPicker.svelte';
 
 const permissions = [
@@ -22,6 +27,6 @@ const permissions = [
   <PermissionPicker
     {permissions}
     selected={['projects.read', 'tenant.settings.read']}
-    description="Choose the capabilities assigned to this role."
+    description={t(P['ui.playground.choose_the_capabilities_assigned_to_this_role'])}
   />
 </form>

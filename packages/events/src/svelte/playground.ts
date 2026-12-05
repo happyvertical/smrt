@@ -23,14 +23,19 @@ const loadMeetingView = () => import('./components/MeetingView.svelte');
 export default {
   packageName: '@happyvertical/smrt-events',
   displayName: EVENTS_MODULE_META.displayName,
+  displayNameKey: EVENTS_MODULE_META.displayNameKey,
   description: EVENTS_MODULE_META.description,
+  descriptionKey: EVENTS_MODULE_META.descriptionKey,
   moduleMeta: EVENTS_MODULE_META,
   entries: [
     {
       id: 'meeting-view',
       title: 'Meeting View',
+      titleKey: 'events.metadata.meeting_view',
       description:
         'Full meeting detail page with agenda, minutes, video, and highlights links.',
+      descriptionKey:
+        'events.metadata.full_meeting_detail_page_with_agenda_minutes_video_and_highlights_links',
       loadComponent: loadMeetingView,
       order: 1,
       props: {
@@ -40,6 +45,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'events.metadata.mock',
         },
       },
     },

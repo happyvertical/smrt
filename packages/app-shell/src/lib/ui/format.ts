@@ -1,48 +1,57 @@
-// Small display helpers.
-
-/** "3 minutes ago" style text; falls back to a date for old or bad input. */
-export function timeAgo(
-  iso: string | null | undefined,
-  now = Date.now(),
-): string {
-  if (!iso) return '';
-  const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return '';
-  const s = Math.round((now - t) / 1000);
-  if (s < 45) return 'just now';
-  const m = Math.round(s / 60);
-  if (m < 60) return m === 1 ? 'a minute ago' : `${m} minutes ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return h === 1 ? 'an hour ago' : `${h} hours ago`;
-  const d = Math.round(h / 24);
-  if (d < 14) return d === 1 ? 'yesterday' : `${d} days ago`;
-  return new Date(t).toLocaleDateString();
-}
-
-export function fullTime(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
-}
-
-/** Versions newest first. */
-export function newestFirst<T extends { version: number }>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => b.version - a.version);
-}
-
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
 export interface OwnerProfile {
   id: string;
   name?: string | null;
 }
-
-/** Human attribution for this single-owner shell, without exposing user ids. */
-export function authorName(
-  author: string,
-  owner?: OwnerProfile | null,
-): string {
-  if (!author) return '';
-  if (author === 'engine') return 'engine';
-  if (author === 'assistant') return 'the assistant';
-  if (author === owner?.id) return owner.name?.trim() || 'the owner';
-  return 'the owner';
+/** Formatting options are explicit; language never selects the user's time zone. */
+export function createLocalizedFormat(
+  t: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+  timeZone = 'UTC',
+) {
+  function timeAgo(iso: string | null | undefined, now = Date.now()): string {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const seconds = Math.round((now - date.getTime()) / 1000);
+    if (seconds < 45 && seconds >= 0) return t('app_shell.format.now');
+    const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    const minutes = Math.round(seconds / 60);
+    if (Math.abs(minutes) < 60) return formatter.format(-minutes, 'minute');
+    const hours = Math.round(minutes / 60);
+    if (Math.abs(hours) < 24) return formatter.format(-hours, 'hour');
+    const days = Math.round(hours / 24);
+    if (Math.abs(days) < 14) return formatter.format(-days, 'day');
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: 'medium',
+      timeZone,
+    }).format(date);
+  }
+  function fullTime(iso: string | null | undefined): string {
+    if (!iso) return '';
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? ''
+      : new Intl.DateTimeFormat(locale, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone,
+        }).format(date);
+  }
+  function authorName(author: string, owner?: OwnerProfile | null): string {
+    if (!author) return '';
+    if (author === 'engine') return t('app_shell.format.engine');
+    if (author === 'assistant') return t('app_shell.format.assistant');
+    return author === owner?.id
+      ? owner.name?.trim() || t('app_shell.format.owner')
+      : t('app_shell.format.owner');
+  }
+  return { timeAgo, fullTime, authorName };
+}
+export const { timeAgo, fullTime, authorName } = createLocalizedFormat();
+export function newestFirst<T extends { version: number }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => b.version - a.version);
 }

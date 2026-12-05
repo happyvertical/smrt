@@ -42,6 +42,7 @@ import DetailScreen from './DetailScreen.svelte';
 import EditForm from './EditForm.svelte';
 import {
   deriveScreenFields,
+  screenActionName,
   screenSourceError,
   screenTitles,
 } from './fields.js';
@@ -51,7 +52,8 @@ import {
   recordTotals,
   totalsFields,
 } from './record-header.js';
-import type { ScreenRelation } from './relations.js';
+import { screenPresentationValue } from './record-presentation.js';
+import { relationKey, type ScreenRelation } from './relations.js';
 import { currencyCodeField, deriveFieldRoles } from './roles.js';
 import type { RecordScreenProps } from './types.js';
 
@@ -60,6 +62,7 @@ let {
   references = {},
   policy: suppliedPolicy,
   record,
+  recordPresentation,
   relations = [],
   mode,
   loaders,
@@ -77,7 +80,7 @@ let {
   fields,
   currency,
   lineItemStoredTotals,
-  locale,
+  locale: localeProp,
   backLabel,
   deleting = false,
   submitting = false,
@@ -105,12 +108,16 @@ const policy = $derived(
     cookbookContext?.fieldPolicies?.[definition.objectRef] ??
     null,
 );
-const { t } = useI18n();
+const screenI18n = useI18n();
+const { t } = screenI18n;
+const locale = $derived(localeProp ?? screenI18n.locale);
 
 /** Desktop breakpoint: the edit form sits beside the header from here up. */
 const DESKTOP_QUERY = '(min-width: 48rem)';
 
-const titles = $derived(screenTitles(definition));
+const titles = $derived(
+  screenTitles(definition, { translate: t, hasMessage: screenI18n.hasMessage }),
+);
 const idField = $derived(definition.idField ?? 'id');
 const recordId = $derived(
   record[idField] === undefined || record[idField] === null
@@ -119,7 +126,9 @@ const recordId = $derived(
 );
 const editing = $derived(mode === 'edit');
 const editTitle = $derived(
-  t(M['ui.screens.edit_title'], { name: titles.singular.toLowerCase() }),
+  t(M['ui.screens.edit_title'], {
+    name: screenActionName(definition, titles.singular, 'singular'),
+  }),
 );
 
 const roles = $derived(deriveFieldRoles(definition));
@@ -128,12 +137,31 @@ const viewFields = $derived(
     ? []
     : deriveScreenFields(definition, policy, {
         mode: 'view',
+        translate: t,
+        hasMessage: screenI18n.hasMessage,
         include: fields,
         references,
       }),
 );
 const header = $derived(
-  deriveRecordHeader(definition, viewFields, record, roles, { title }),
+  deriveRecordHeader(
+    definition,
+    viewFields,
+    definition.displayLabelField
+      ? {
+          ...record,
+          [definition.displayLabelField]: screenPresentationValue(
+            record,
+            definition,
+            definition.displayLabelField,
+            t,
+            recordPresentation,
+          ),
+        }
+      : record,
+    roles,
+    { title, translate: t, hasMessage: screenI18n.hasMessage },
+  ),
 );
 const hasItems = $derived(relations.some((r) => r.kind === 'items'));
 const currencyField = $derived(currencyCodeField(definition));
@@ -165,8 +193,11 @@ const widgetRegistry = untrack(() => {
   if (records) {
     const recordWidgets = createWidgetRegistry();
     registerRecordWidgets(recordWidgets, {
-      relations,
-      records,
+      get relations() {
+        return relations;
+      },
+      records: (options, ctx) =>
+        loaders?.records?.(options, ctx) ?? { rows: [] },
       viewAllHref: (relation) => viewAllHref?.(relation),
       totals: () => recordTotals(record, roles, viewFields),
       storedTotals: () => lineItemStoredTotals?.(),
@@ -262,16 +293,50 @@ const detailExclude = $derived([
   ...(totalsBlockShown ? totalsFields(roles) : []),
 ]);
 
-// A host-owned override can change outside the controller; a record change
-// means every panel reads a different parent.
-let loadedFor = untrack(() => recordId);
+// A record change reloads its widgets. Only real relation projections or
+// record sources reload related widgets; changing captions keeps the active tab.
+const relationProjection = $derived(
+  JSON.stringify(
+    relations
+      .map((relation) => [
+        relationKey(relation),
+        relation.kind,
+        relation.sort,
+        relation.columns?.map((column) => column.key),
+      ])
+      .sort(([a], [b]) => String(a).localeCompare(String(b))),
+  ),
+);
+let loadedFor = untrack(() => ({
+  id: recordId,
+  objectRef: definition.objectRef,
+  projection: relationProjection,
+  records: loaders?.records,
+}));
 $effect(() => {
-  const id = recordId;
-  if (id === loadedFor) return;
-  loadedFor = id;
+  const next = {
+    id: recordId,
+    objectRef: definition.objectRef,
+    projection: relationProjection,
+    records: loaders?.records,
+  };
+  const parentChanged =
+    next.id !== loadedFor.id || next.objectRef !== loadedFor.objectRef;
+  const relationsChanged =
+    next.projection !== loadedFor.projection ||
+    next.records !== loadedFor.records;
+  if (!parentChanged && !relationsChanged) return;
+  loadedFor = next;
   untrack(() => {
-    for (const widget of controller.document.widgets)
-      controller.reload(widget.id);
+    for (const widget of controller.document.widgets) {
+      if (
+        parentChanged ||
+        widget.type === 'related' ||
+        widget.type === 'line-items'
+      ) {
+        controller.reload(widget.id);
+      }
+    }
   });
 });
 $effect(() => {
@@ -392,6 +457,7 @@ function cancel(): void {
       {extraActions}
     />
     <DetailScreen
+      {recordPresentation}
       {references}
       {definition}
       {policy}

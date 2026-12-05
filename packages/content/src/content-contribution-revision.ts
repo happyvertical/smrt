@@ -1,6 +1,7 @@
 import type { SmrtObjectOptions } from '@happyvertical/smrt-core';
 import {
   crossPackageRef,
+  field,
   foreignKey,
   SmrtObject,
   smrt,
@@ -55,22 +56,47 @@ function parseMetadata(raw: unknown): Record<string, unknown> {
   cli: { skipApiCheck: true },
 })
 export class ContentContributionRevision extends SmrtObject {
+  @field({
+    labelKey: 'content.schema.ContentContributionRevision.contributionId.label',
+  })
   @foreignKey('ContentContribution', {
     required: true,
     requiredFor: 'identity',
   })
   contributionId = '';
 
+  @field({
+    labelKey: 'content.schema.ContentContributionRevision.revisionNumber.label',
+  })
   revisionNumber = 1;
+  @field({
+    labelKey: 'content.schema.ContentContributionRevision.channel.label',
+  })
   channel: ContentContributionChannel = 'web';
+  @field({ labelKey: 'content.schema.ContentContributionRevision.title.label' })
   title = '';
+  @field({
+    labelKey: 'content.schema.ContentContributionRevision.description.label',
+  })
   description = '';
+  @field({ labelKey: 'content.schema.ContentContributionRevision.body.label' })
   body = '';
 
+  @field({
+    labelKey:
+      'content.schema.ContentContributionRevision.sourceMessageId.label',
+  })
   @crossPackageRef('@happyvertical/smrt-messages:Message')
   sourceMessageId = '';
 
+  @field({
+    labelKey:
+      'content.schema.ContentContributionRevision.sourceThreadKey.label',
+  })
   sourceThreadKey = '';
+  @field({
+    labelKey: 'content.schema.ContentContributionRevision.metadata.label',
+  })
   metadata = '';
 
   @tenantId({ nullable: true })

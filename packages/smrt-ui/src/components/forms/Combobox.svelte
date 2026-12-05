@@ -1,4 +1,9 @@
 <script lang="ts">
+import { foundationMessages as F } from '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 import { type Snippet, untrack } from 'svelte';
 import {
   emitControlChange,
@@ -287,7 +292,7 @@ $effect(() => {
   if (!inputEl) return;
   inputEl.setCustomValidity(
     required && !disabled && !value && query.trim() !== ''
-      ? 'Choose an option from the list.'
+      ? i18n.t(F['ui.combobox.choose_option'])
       : '',
   );
 });

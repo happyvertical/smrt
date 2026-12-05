@@ -11,11 +11,13 @@ import type {
 import type { IntakeReviewHost, ItemReviewView } from '../../review-dto.js';
 import { argumentFields } from '../argument-fields.js';
 import { M, messageKey } from '../i18n.js';
+import { proposalCatalogPresentation } from '../proposal-presentation.js';
 import {
   argumentsObject,
   draftArguments,
   evidenceUrl,
   extractedContent,
+  intakeLabel,
   missingArguments,
   missingRequired,
   observedPages,
@@ -62,7 +64,11 @@ let {
   ondirty,
   onoutcome,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+function presented(entry: ProposalCatalogEntry) {
+  return proposalCatalogPresentation(entry, i18n);
+}
 let view = $state<ItemReviewView>(),
   pending = $state(false),
   error = $state(false),
@@ -443,20 +449,28 @@ async function run(operation: () => Promise<unknown>, outcome?: ReviewOutcome) {
 function handlerLabel(id: string | undefined, version: string | undefined) {
   if (!id) return undefined;
   const catalog = view?.catalog ?? [];
-  return (
-    catalog.find((entry) => entry.id === id && entry.version === version)
-      ?.label ?? catalog.find((entry) => entry.id === id && entry.label)?.label
-  );
+  const entry =
+    catalog.find((entry) => entry.id === id && entry.version === version) ??
+    catalog.find((entry) => entry.id === id && entry.label);
+  return entry ? presented(entry).label : undefined;
 }
 /** The offered handler, else the reviewer catalog's entry: the argument fields' schema. */
 function schemaFor(id: string | undefined, version: string | undefined) {
   if (!id || !version) return undefined;
-  return (
-    view?.generation?.offered.find(
-      (entry) => entry.handler.id === id && entry.handler.version === version,
-    )?.handler ??
-    view?.catalog?.find((entry) => entry.id === id && entry.version === version)
+  const offered = view?.generation?.offered.find(
+    (entry) => entry.handler.id === id && entry.handler.version === version,
+  )?.handler;
+  const reviewer = view?.catalog?.find(
+    (entry) => entry.id === id && entry.version === version,
   );
+  return offered
+    ? {
+        ...offered,
+        labelKey: reviewer?.labelKey,
+        descriptionKey: reviewer?.descriptionKey,
+        candidateLabelKey: reviewer?.candidateLabelKey,
+      }
+    : reviewer;
 }
 function offeredCandidates(
   id: string | undefined,
@@ -867,7 +881,7 @@ onMount(() => {
 {#if view.availability !== 'available'}<p role="alert">{t(M[`ingestion.${view.availability}`])}</p>
 {:else}
 {@const extracted = view.analysis ? extractedContent(view.analysis.result.output) : []}
-<h2>{view.entry.label}</h2><p>{t(M[`ingestion.${view.entry.state}`])}</p>
+<h2>{intakeLabel(view.entry, t)}</h2><p>{t(M[`ingestion.${view.entry.state}`])}</p>
 <div class="smrt-review-view__grid" data-smrt-part="grid" class:smrt-review-view__stacked={layout === 'stacked'}><EvidenceViewer evidence={view.evidence} pages={observedPages(view)} layout={layout === 'stacked' ? 'pager' : 'stack'} bind:chosen={viewerPart} bind:page={viewerPages} /><div class="smrt-review-view__details" data-smrt-part="body">
 {#if view.instruction}
 {@const applied = view.instruction.applied}{@const current = view.instruction.current}
@@ -896,7 +910,10 @@ onMount(() => {
 {@const outcomeKey = messageKey('ingestion.outcome.', generation.outcome)}
 <h2>{t(M['ingestion.proposals'])}</h2><p data-testid="generation-outcome">{outcomeKey ? t(M[outcomeKey]) : generation.outcome}</p>
 {#if typeof view.analysis?.result.confidence === 'number' && Number.isFinite(view.analysis.result.confidence)}<p>{t(M['ingestion.confidence'])}: {view.analysis.result.confidence}</p>{/if}
-{#each generation.warnings as warning}<p>{warning}</p>{/each}
+{#each generation.warnings as warning}
+{@const warningKey = messageKey('ingestion.warning.', warning) ?? messageKey('ingestion.failure.', warning)}
+<p>{warningKey ? t(M[warningKey]) : warning}</p>
+{/each}
 {#each generation.suggestions as suggestion,index}
 <article><h3>{handlerLabel(suggestion.handlerId, suggestion.handlerVersion) ?? suggestion.handlerId}</h3><p>{suggestion.explanation}</p><pre>{JSON.stringify(suggestion.args,null,2)}</pre>
 {#if suggestion.hostReview}<p data-testid="host-review">{t(M['ingestion.hostChecked'], { summary: [suggestion.hostReview.held ? t(M['ingestion.hostHeld']) : '', suggestion.hostReview.prefilled.length ? t(M['ingestion.hostFilled'], { fields: suggestion.hostReview.prefilled.join(', ') }) : '', suggestion.hostReview.reasons.length ? t(M['ingestion.hostReasons'], { reasons: suggestion.hostReview.reasons.join(', ') }) : ''].filter(Boolean).join('; ') })}</p>{/if}
@@ -905,7 +922,7 @@ onMount(() => {
 <ul>{#each suggestion.evidence as reference}{@const url = locationUrl(reference.evidenceId,reference.location)}<li>{#if url}<Button href={url} target="_blank" rel="noopener noreferrer">{locationLabel(reference.location)}</Button>{:else}{locationLabel(reference.location)}{/if}</li>{/each}</ul>
 {#if !view.entry.item.disposition}
 {#if suggestion.disposition === 'needs_review' && previewable(suggestion)}
-{@const handler = offeredHandler(suggestion)}
+{@const handler = offeredHandler(suggestion) && schemaFor(suggestion.handlerId, suggestion.handlerVersion)}
 {@const key = draftKey(index)}
 <p>{t(M['ingestion.completeSuggestion'])}</p>
 <ArgumentFields bind:value={drafts[key]} label={t(M['ingestion.suggestionArgs'])} catalog={handler} candidates={offeredCandidates(suggestion.handlerId, suggestion.handlerVersion)} evidence={evidenceOptions} rows={6} {host} {itemId} {deny} />
@@ -930,9 +947,9 @@ onMount(() => {
 {:else}
 {#if host.startAction && view.catalog?.some((entry) => entry.kind === 'operation')}
 <fieldset class="smrt-review-view__start" data-smrt-part="submit"><legend>{t(M['ingestion.startAs'])}</legend>
-<Select aria-label={t(M['ingestion.startHandler'])} bind:value={startHandler} onchange={draftStart} disabled={pending}><option value="">{t(M['ingestion.startHandler'])}</option>{#each view.catalog as entry (`${entry.id}@${entry.version}`)}{#if entry.kind === 'operation'}<option value={`${entry.id}@${entry.version}`}>{entry.label ?? entry.id}</option>{/if}{/each}</Select>
+<Select aria-label={t(M['ingestion.startHandler'])} bind:value={startHandler} onchange={draftStart} disabled={pending}><option value="">{t(M['ingestion.startHandler'])}</option>{#each view.catalog as entry (`${entry.id}@${entry.version}`)}{#if entry.kind === 'operation'}<option value={`${entry.id}@${entry.version}`}>{presented(entry).label ?? entry.id}</option>{/if}{/each}</Select>
 {#if startEntry}
-<p>{startEntry.description}</p>
+<p>{presented(startEntry).description}</p>
 <ArgumentFields bind:value={startArgs} label={t(M['ingestion.startArgs'])} catalog={startEntry} candidates={offeredCandidates(startEntry.id, startEntry.version)} evidence={evidenceOptions} {host} {itemId} {deny} />
 {#if startMissing.length}<h4>{t(M['ingestion.missing'])}</h4><ul>{#each startMissing as missing}<li>{missing}</li>{/each}</ul>{/if}
 <Input aria-label={t(M['ingestion.reason'])} bind:value={startReason} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { M as B } from '../component-messages.js';
 /**
  * Live products list backed by the `@happyvertical/smrt-web` runtime (#1761,
  * slice D) — the reference "live collection" surface for the products package.
@@ -20,7 +21,7 @@
 import { useWebMcpTool } from '@happyvertical/smrt-svelte';
 import { Form, TextInput } from '@happyvertical/smrt-svelte/forms';
 import { liveCollection } from '@happyvertical/smrt-svelte/web';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedMoney, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 import {
@@ -42,7 +43,8 @@ interface Props {
 }
 
 const { definition, basePath = '/api/v1' }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 // Build the reference collection once (from the initial props), then bind a
 // runes-reactive live view. `liveCollection` installs a `$effect` internally, so
@@ -62,7 +64,7 @@ let lastError = $state<string | null>(null);
 // the Provider's `webmcp` opt-in and the submit tool comes from `<Form>`.
 useWebMcpTool(() => ({
   name: 'filter_products',
-  description: 'Filter the products currently loaded in this browser surface',
+  description: t(B['products.live_list.filter_description']),
   inputSchema: {
     type: 'object',
     properties: { query: { type: 'string' } },
@@ -110,7 +112,7 @@ async function addProduct() {
 
   <Form
     collection="products"
-    webmcp={{ name: 'create_product', description: 'Create a product from this form' }}
+    webmcp={{ name: 'create_product', description: t(B['products.live_list.create_description']) }}
     onsubmit={() => addProduct()}
     class="smrt-live-product-list__form"
   >
@@ -150,7 +152,7 @@ async function addProduct() {
         <li class="smrt-live-product-list__item" data-smrt-part="item">
           <span class="smrt-live-product-list__item-name" data-smrt-part="label">{row.name}</span>
           {#if row.price != null}
-            <span class="smrt-live-product-list__item-price" data-smrt-part="value">${row.price}</span>
+            <span class="smrt-live-product-list__item-price" data-smrt-part="value">{formatLocalizedMoney(row.price, { locale: i18n.locale, currency: 'USD' })}</span>
           {/if}
         </li>
       {/each}

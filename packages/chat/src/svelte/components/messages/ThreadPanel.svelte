@@ -1,4 +1,7 @@
 <script lang="ts">
+import { pluralKey } from '../../localization.js';
+import { L } from '../../strings.js';
+
 /**
  * ThreadPanel - Side panel for threaded conversation
  * Shows the root message, thread replies, and an input for new replies.
@@ -11,7 +14,8 @@ import type { ChatMessageData, ChatThreadData } from '../../types.js';
 import MessageInput from './MessageInput.svelte';
 import MessageList from './MessageList.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Thread metadata */
@@ -28,7 +32,7 @@ export interface Props {
 
 const { thread, messages, currentProfileId, onsend, onclose }: Props = $props();
 
-const threadTitle = $derived(thread.title || 'Thread');
+const threadTitle = $derived(thread.title || t(L['chat.threadpanel.thread']));
 const replyCount = $derived(
   thread.messageCount > 0 ? thread.messageCount - 1 : 0,
 );
@@ -39,14 +43,14 @@ const replyCount = $derived(
     <div class="smrt-thread-panel__header-text" data-smrt-part="header">
       <h3 class="smrt-thread-panel__title" data-smrt-part="title">{threadTitle}</h3>
       <span class="smrt-thread-panel__meta" data-smrt-part="meta">
-        {replyCount} {replyCount === 1 ? 'reply' : 'replies'}
+        {t(pluralKey('chat.thread_panel.replies', replyCount, i18n.locale), { count: replyCount })}
         {#if thread.participantCount > 0}
-          &middot; {thread.participantCount} {thread.participantCount === 1 ? 'participant' : 'participants'}
+          {t(pluralKey('chat.thread_panel.participants', thread.participantCount, i18n.locale), { count: thread.participantCount })}
         {/if}
       </span>
     </div>
     {#if thread.isResolved}
-      <span class="smrt-thread-panel__resolved" data-smrt-part="badge">Resolved</span>
+      <span class="smrt-thread-panel__resolved" data-smrt-part="badge">{t(L['chat.threadpanel.resolved'])}</span>
     {/if}
     <Button
       variant="ghost"
@@ -128,7 +132,7 @@ const replyCount = $derived(
 @layer smrt.theme {
   .smrt-thread-panel__root {
     background: var(--smrt-color-surface);
-    border-left: var(--smrt-hairline);
+    border-inline-start: var(--smrt-hairline);
   }
   .smrt-thread-panel__header {
     border-bottom: var(--smrt-hairline);

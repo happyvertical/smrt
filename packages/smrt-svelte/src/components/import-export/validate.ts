@@ -222,6 +222,8 @@ export function validateRows(input: ValidateRowsInput): ValidationResult {
         code: 'extra-cells',
         line,
         detail: `${row.length} cells, ${headers.length} columns`,
+        detailKey: 'ui.importExport.issue.extraCellsDetail',
+        detailVariables: { cells: row.length, columns: headers.length },
       });
     }
 

@@ -1,9 +1,9 @@
 <script lang="ts">
 /** Provider-free built-in adapters for the SMRT generated wire field types. */
 import { Input, Textarea, Toggle } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { onDestroy } from 'svelte';
 import { M } from '../i18n.js';
+import { useI18n } from '../i18n-context.js';
 import type { FieldInputProps } from '../types.js';
 
 let {

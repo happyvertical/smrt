@@ -23,6 +23,9 @@ export interface Props {
 </script>
 
 <script lang="ts">
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
+import { L } from '../strings.js';
+
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
   import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
   import { Button } from '@happyvertical/smrt-ui/ui';
@@ -30,7 +33,8 @@ export interface Props {
   import RecipientInput from './RecipientInput.svelte';
   import AttachmentUpload from './AttachmentUpload.svelte';
 
-  const { t } = useI18n();
+  const i18n = useI18n();
+const { t } = i18n;
 
   let {
     type = 'email',
@@ -69,7 +73,7 @@ export interface Props {
   let channelId = $state('');
   let isDirty = $state(false);
   let isSending = $state(false);
-  let sendError = $state<string | null>(null);
+  let sendError = $state<Error | string | null>(null);
   let showCc = $state(false);
   let showBcc = $state(false);
   let appliedInitialState: Partial<ComposeState> | undefined;
@@ -134,7 +138,7 @@ export interface Props {
       // rejected promise so the form never latches in the "Sending…" state.
       await onsend?.(getCurrentState());
     } catch (e) {
-      sendError = e instanceof Error ? e.message : String(e);
+      sendError = captureMessagingFeedback(e);
     } finally {
       isSending = false;
     }
@@ -149,7 +153,7 @@ export interface Props {
 <Form class="compose-form" onsubmit={handleSend}>
   {#if accounts.length > 1}
     <div class="smrt-compose-form__field" data-smrt-part="field">
-      <label class="smrt-compose-form__label" data-smrt-part="label" for="compose-account">From</label>
+      <label class="smrt-compose-form__label" data-smrt-part="label" for="compose-account">{t(L['messages.composeform.from'])}</label>
       <Select
         id="compose-account"
         class="select"
@@ -167,14 +171,14 @@ export interface Props {
 
   {#if type === 'email'}
     <RecipientInput
-      label="To"
+      label={t(L['messages.composeform.to'])}
       recipients={toRecipients}
       onchange={(r) => { toRecipients = r; markDirty(); }}
     />
 
     {#if showCc}
       <RecipientInput
-        label="Cc"
+        label={t(L['messages.composeform.cc'])}
         recipients={ccRecipients}
         onchange={(r) => { ccRecipients = r; markDirty(); }}
       />
@@ -182,7 +186,7 @@ export interface Props {
 
     {#if showBcc}
       <RecipientInput
-        label="Bcc"
+        label={t(L['messages.composeform.bcc'])}
         recipients={bccRecipients}
         onchange={(r) => { bccRecipients = r; markDirty(); }}
       />
@@ -191,16 +195,16 @@ export interface Props {
     {#if !showCc || !showBcc}
       <div class="smrt-compose-form__toggles" data-smrt-part="actions">
         {#if !showCc}
-          <Button variant="ghost" size="sm" class="link-btn" onclick={() => showCc = true}>Cc</Button>
+          <Button variant="ghost" size="sm" class="link-btn" onclick={() => showCc = true}>{t(L['messages.composeform.cc'])}</Button>
         {/if}
         {#if !showBcc}
-          <Button variant="ghost" size="sm" class="link-btn" onclick={() => showBcc = true}>Bcc</Button>
+          <Button variant="ghost" size="sm" class="link-btn" onclick={() => showBcc = true}>{t(L['messages.composeform.bcc'])}</Button>
         {/if}
       </div>
     {/if}
 
     <div class="smrt-compose-form__field" data-smrt-part="field">
-      <label class="smrt-compose-form__label" data-smrt-part="label" for="compose-subject">Subject</label>
+      <label class="smrt-compose-form__label" data-smrt-part="label" for="compose-subject">{t(L['messages.composeform.subject'])}</label>
       <Input
         id="compose-subject"
         type="text"
@@ -212,7 +216,7 @@ export interface Props {
     </div>
   {:else if type === 'slack'}
     <div class="smrt-compose-form__field" data-smrt-part="field">
-      <label class="smrt-compose-form__label" data-smrt-part="label" for="compose-channel">Channel</label>
+      <label class="smrt-compose-form__label" data-smrt-part="label" for="compose-channel">{t(L['messages.composeform.channel'])}</label>
       <Input
         id="compose-channel"
         type="text"
@@ -228,7 +232,7 @@ export interface Props {
     <Textarea
       bind:value={body}
       oninput={markDirty}
-      placeholder={type === 'tweet' ? "What's happening?" : 'Write your message...'}
+      placeholder={type === 'tweet' ? t(L['messages.composeform.what_s_happening']) : t(L['messages.composeform.write_your_message'])}
       rows={type === 'tweet' ? 4 : 10}
     />
     {#if type === 'tweet'}
@@ -262,7 +266,7 @@ export interface Props {
 
   {#if sendError}
     <div class="smrt-compose-form__message" role="alert" aria-live="assertive" data-smrt-part="message">
-      {sendError}
+      {t(L['messages.composeform.could_not_send_message'], { message: messagingFeedback(sendError, t, i18n.hasMessage) })}
     </div>
   {/if}
 
@@ -272,13 +276,13 @@ export interface Props {
       variant="primary"
       disabled={isSending || isOverLimit}
     >
-      {isSending ? 'Sending...' : 'Send'}
+      {isSending ? t(L['messages.composeform.sending']) : t(L['messages.composeform.send'])}
     </Button>
     <Button variant="secondary" onclick={handleSaveDraft}>
       {t(M['messages.compose_form.save_draft'])}
     </Button>
     <Button variant="ghost" class="btn-text" onclick={() => ondiscard?.()}>
-      Discard
+      {t(L['messages.composeform.discard'])}
     </Button>
   </div>
 </Form>
@@ -406,7 +410,7 @@ export interface Props {
     text-decoration: underline;
   }
   .smrt-compose-form__count {
-    text-align: right;
+    text-align: end;
     font-size: var(--smrt-typography-label-medium-size);
     color: var(--smrt-color-outline);
   }

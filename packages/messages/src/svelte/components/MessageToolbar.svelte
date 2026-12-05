@@ -6,9 +6,12 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
 import { M } from '../i18n.messages.js';
+import { pluralKey } from '../localization.js';
+import { L } from '../strings.js';
 import type { BulkAction } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Number of messages currently selected. */
@@ -41,11 +44,11 @@ const {
       <span class="smrt-message-toolbar__count" data-smrt-part="count">{t(M['messages.message_toolbar.count_selected'], { selectedCount, totalCount })}</span>
       {#if onclearselection}
         <Button variant="ghost" size="sm" class="link-btn" onclick={onclearselection}>
-          Clear
+          {t(L['messages.messagetoolbar.clear'])}
         </Button>
       {/if}
     {:else}
-      <span class="smrt-message-toolbar__count" data-smrt-part="count">{totalCount} messages</span>
+      <span class="smrt-message-toolbar__count" data-smrt-part="count">{t(pluralKey('messages.toolbar.messages', totalCount, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(totalCount) })}</span>
     {/if}
     {#if onselectall && selectedCount < totalCount}
       <Button variant="ghost" size="sm" class="link-btn" onclick={onselectall}>
@@ -63,13 +66,13 @@ const {
         {t(M['messages.message_toolbar.mark_unread'])}
       </Button>
       <Button variant="ghost" size="sm" class="action-btn" onclick={() => onaction?.('flag')}>
-        Flag
+        {t(L['messages.messagetoolbar.flag'])}
       </Button>
       <Button variant="ghost" size="sm" class="action-btn" onclick={() => onaction?.('unflag')}>
-        Unflag
+        {t(L['messages.messagetoolbar.unflag'])}
       </Button>
       <Button variant="ghost" size="sm" class="action-btn action-btn--danger" onclick={() => onaction?.('delete')}>
-        Delete
+        {t(L['messages.messagetoolbar.delete'])}
       </Button>
       {#if extraActions}
         {@render extraActions()}

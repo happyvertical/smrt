@@ -226,6 +226,35 @@ describe.each(['claude-code', 'codex'] as const)('%s engine', (tool) => {
     expect(JSON.stringify(message)).not.toContain('columns');
   });
 
+  it('marks a failed CLI report as opaque while preserving its report summary', async () => {
+    const input = {
+      report: {
+        version: 1,
+        title: 'Filtered chores',
+        source: 'Chore',
+        measures: [{ fn: 'count', as: 'total' }],
+        filters: [{ field: 'title', op: 'not-an-operation', value: 'example' }],
+      },
+    };
+    const { events, thread } = await turn(
+      tool,
+      `tool app_runreport ${JSON.stringify(input)}`,
+    );
+    const expected = {
+      name: 'app_runreport',
+      ok: false,
+      cliReportFailure: true,
+      summary:
+        'A filter in that report used a comparison the app cannot do, so nothing was run.',
+    };
+    expect(events.find((e) => e.type === 'tool_result')).toMatchObject(
+      expected,
+    );
+    expect(
+      (await viewMessages(String(thread.id))).find((m) => m.tool)?.tool,
+    ).toMatchObject(expected);
+  });
+
   it('reaches the app builder tools too, under the token’s own scope', async () => {
     const { events, stop } = await turn(tool, 'tool app_describe {}');
     expect(stop).toBe('complete');

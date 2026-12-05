@@ -34,15 +34,18 @@ export class Account extends SmrtObject {
 
   @field({
     description: 'The display name for this connected messaging account.',
+    descriptionKey: 'messages.fields.Account.name.description',
   })
   name = '';
   @field({
     description: 'The service that connects this account to your application.',
+    descriptionKey: 'messages.fields.Account.providerType.description',
   })
   providerType = '';
   @field({
     description:
       'The kind of messaging this account supports, such as email or chat.',
+    descriptionKey: 'messages.fields.Account.channelType.description',
   })
   channelType = '';
   // credentialSecretId stores the Secret's NAME (keyed by name + tenant
@@ -51,7 +54,10 @@ export class Account extends SmrtObject {
   // So it is deliberately NOT a @crossPackageRef id FK.
   @field({ sensitive: true, readonly: true })
   credentialSecretId: string | null = null;
-  @field({ description: 'Whether this account is enabled for messaging.' })
+  @field({
+    description: 'Whether this account is enabled for messaging.',
+    descriptionKey: 'messages.fields.Account.isActive.description',
+  })
   isActive = true;
   /**
    * The person who owns this account. Optional at framework level: an account
@@ -62,23 +68,30 @@ export class Account extends SmrtObject {
   @field({
     description:
       'The person who owns this account and decides who else may use it.',
+    descriptionKey: 'messages.fields.Account.ownerUserId.description',
   })
   ownerUserId: string | null = null;
   @field({
     description:
       'A short name shown beside this account, such as Support or Personal.',
+    descriptionKey: 'messages.fields.Account.label.description',
   })
   label: string | null = null;
   @field({
     description:
       'Whether the saved sign-in still works: connected, or needs_reconnect after the server refused it.',
+    descriptionKey: 'messages.fields.Account.connectionStatus.description',
   })
   connectionStatus: string | null = null;
   @field({
     description: 'Why the account needs attention, in plain words.',
+    descriptionKey: 'messages.fields.Account.statusMessage.description',
   })
   statusMessage: string | null = null;
-  @field({ description: 'When this account last checked for new messages.' })
+  @field({
+    description: 'When this account last checked for new messages.',
+    descriptionKey: 'messages.fields.Account.lastSyncAt.description',
+  })
   lastSyncAt: Date | null = null;
   // JSON. Sensitive (#1540): may hold a plaintext credential fallback, so it is
   // excluded from generated API/MCP responses and rejected as a `where` filter
@@ -89,6 +102,7 @@ export class Account extends SmrtObject {
   @field({
     description:
       'The public connection settings for this account; credentials are stored separately.',
+    descriptionKey: 'messages.fields.Account.configuration.description',
   })
   configuration = '{}';
 

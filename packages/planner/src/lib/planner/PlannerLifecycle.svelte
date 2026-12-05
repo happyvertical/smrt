@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import {
   tryUseAdminShell,
   tryUseShellTargets,
@@ -63,6 +68,9 @@ $effect.pre(() => {
 
 onMount(() => {
   let mounted = true;
+  const stopSpeechPresentation = nativeAssistant
+    ? aiState.bindSpeechPresentation(i18n)
+    : undefined;
   queueMicrotask(() => {
     if (mounted) analytics('planner_opened');
   });
@@ -71,6 +79,8 @@ onMount(() => {
   );
   const guide = nativeAssistant
     ? createPlannerGuide({
+        t: i18n.t,
+        hasMessage: i18n.hasMessage,
         targets,
         isMounted: () => mounted,
         revealMenu: () => shell?.expandPanel('left'),
@@ -89,7 +99,11 @@ onMount(() => {
   // store the static app configures from `planner.config.json`; a mount
   // configures it from the prop instead (the prop wins, as documented).
   if (inference) {
-    if ('chat' in inference) aiState.useChat(inference.chat, 'Host model');
+    if ('chat' in inference)
+      aiState.useChat(
+        inference.chat,
+        i18n.t(M['planner.copy.host_model_f664ed']),
+      );
     else aiState.configure(configFromProp(inference));
     aiState.hydrate(
       recipeState.ids.length > 0 || recipeState.features.length > 0,
@@ -142,6 +156,7 @@ onMount(() => {
   return () => {
     mounted = false;
     stopAnalytics();
+    stopSpeechPresentation?.();
     guide?.dismiss();
     stopGuideReset?.();
     plannerRuntime.onReplaced = previous;

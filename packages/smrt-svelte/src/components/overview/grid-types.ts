@@ -52,4 +52,8 @@ export interface OverviewFormIssue {
 /** Props of `WidgetOptionsForm`. */
 export type WidgetOptionsFormProps = WidgetOptionsEditorProps & {
   optionsEditor?: Component<WidgetOptionsEditorProps>;
+  titlePresentation?: {
+    key: string;
+    variables?: Record<string, string | number>;
+  };
 };

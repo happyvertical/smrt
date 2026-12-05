@@ -1,13 +1,18 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 /**
  * ArticleList - Displays a grid of article cards
  *
  * Renders articles in a responsive grid layout with configurable columns.
  */
 
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Grid } from '@happyvertical/smrt-ui/layout';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
 import type { Article } from '../types.js';
 import ArticleCard from './ArticleCard.svelte';
 
@@ -38,8 +43,12 @@ const {
   showDate = true,
   showAuthor = true,
   showTags = false,
-  emptyMessage = 'No articles published yet. Check back soon for updates!',
+  emptyMessage: emptyMessageProp,
 }: Props = $props();
+
+const emptyMessage = $derived(
+  emptyMessageProp ?? uiText(L['content.article_list.dynamic_1']),
+);
 </script>
 
 {#if articles.length === 0}

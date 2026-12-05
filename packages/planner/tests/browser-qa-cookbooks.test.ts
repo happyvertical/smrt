@@ -42,6 +42,8 @@ describe('New button nouns', () => {
   it('use the menu noun when the page has one way to create', () => {
     expect(createNoun('Simple product', 'part', true)).toBe('part');
     expect(createNoun('Customer', 'member', true)).toBe('member');
+    expect(createNoun('Customer', '', true)).toBe('');
+    expect(createNoun('Customer', 'Customer', true)).toBe('Customer');
   });
   it('keep each form’s label when several are offered', () => {
     expect(createNoun('Clothing item', 'product', false)).toBe('clothing item');

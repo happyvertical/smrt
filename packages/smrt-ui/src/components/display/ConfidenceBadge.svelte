@@ -1,4 +1,8 @@
 <script lang="ts">
+import { foundationMessages as F } from '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
 /**
  * ConfidenceBadge - Displays AI confidence level indicator
  *
@@ -69,14 +73,20 @@ const colors = $derived.by(() => {
 });
 
 // Format percentage
-const percentText = $derived(`${Math.round(clampedConfidence)}%`);
+const percentText = $derived(
+  new Intl.NumberFormat(i18n.locale, { style: 'percent' }).format(
+    Math.round(clampedConfidence) / 100,
+  ),
+);
 
 // Accessible label
-const defaultLabel = $derived(`Confidence: ${Math.round(clampedConfidence)}%`);
+const defaultLabel = $derived(
+  i18n.t(F['ui.confidence.label'], { value: percentText }),
+);
 
 // Human-readable value text for screen readers
 const valueText = $derived(
-  `${level} confidence (${Math.round(clampedConfidence)}%)`,
+  i18n.t(F[`ui.confidence.${level}`], { value: percentText }),
 );
 </script>
 
@@ -122,7 +132,7 @@ const valueText = $derived(
   }
   .smrt-confidence-badge__bar {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
   }

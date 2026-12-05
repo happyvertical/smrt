@@ -1,10 +1,14 @@
 // Related records on the record page (jsdom): columns, order, empty state,
 // singular Add, and table wrapping.
 import { readFileSync } from 'node:fs';
+import { createI18nContext, type I18nStore } from '@happyvertical/smrt-ui/i18n';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import RelatedRecordsHarness from '../i18n/__tests__/RelatedRecordsHarness.svelte';
+import { messageCatalog } from '../i18n/catalog.js';
 import RecordList from '../lib/components/RecordList.svelte';
 import RelatedRecords from '../lib/components/RelatedRecords.svelte';
+import type { RelatedData } from '../lib/ui/related.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
 import { description } from '../test/draft-fixtures.ts';
 
@@ -67,23 +71,34 @@ const orders: RecordRow[] = [
   },
 ];
 
-function related(records: RecordRow[]) {
-  component = mount(RelatedRecords, {
-    target: container,
-    props: {
-      model: 'Customer',
-      description: shop(),
-      record: ada,
-      related: [
-        {
-          key: 'Order.customer',
-          total: records.length,
-          truncated: false,
-          records,
-        },
-      ],
-    },
-  });
+function related(
+  records: RecordRow[],
+  options: {
+    store?: I18nStore;
+    description?: Description;
+    others?: RelatedData[];
+  } = {},
+) {
+  const props = {
+    model: 'Customer',
+    description: options.description ?? shop(),
+    record: ada,
+    related: [
+      {
+        key: 'Order.customer',
+        total: records.length,
+        truncated: false,
+        records,
+      },
+      ...(options.others ?? []),
+    ],
+  };
+  component = options.store
+    ? mount(RelatedRecordsHarness, {
+        target: container,
+        props: { ...props, store: options.store },
+      })
+    : mount(RelatedRecords, { target: container, props });
 }
 
 describe('related records', () => {
@@ -107,7 +122,7 @@ describe('related records', () => {
     await tick();
     const empty = container.querySelector('[data-smrt-part="empty"]');
     expect(empty?.textContent?.replace(/\s+/g, ' ')).toContain(
-      'No orders yet · Add order',
+      'No Orders yet · Add order',
     );
     expect(
       [...container.querySelectorAll('button')].some(
@@ -117,6 +132,105 @@ describe('related records', () => {
     expect(empty?.querySelector('a')?.getAttribute('href')).toBe(
       '/m/Order/new?with=customer%3Ac1',
     );
+  });
+
+  it.each([
+    {
+      label: 'VIP Orders',
+      enInline: 'No VIP Orders yet · Add vip order',
+      esInline: 'No hay VIP Orders todavía · Añadir vip order',
+      enSentence: 'No VIP Orders for Ada Lovelace yet.',
+      esSentence: 'No hay VIP Orders para Ada Lovelace todavía.',
+    },
+    {
+      label: 'Pedidos',
+      enInline: 'No Pedidos yet · Add pedido',
+      esInline: 'No hay Pedidos todavía · Añadir pedido',
+      enSentence: 'No Pedidos for Ada Lovelace yet.',
+      esSentence: 'No hay Pedidos para Ada Lovelace todavía.',
+    },
+  ])('keeps inline and sentence punctuation across en/es/en with the host label $label', async (copy) => {
+    const info = shop();
+    info.models.Order.label = copy.label;
+    info.models.Visit = {
+      ...info.models.Customer,
+      className: 'Visit',
+      label: 'Visits',
+      fields: {
+        name: { type: 'text' },
+        customer: { type: 'reference', ref: 'Customer' },
+      },
+    };
+    const snapshot = (locale: string) => ({
+      locale,
+      messages: Object.fromEntries(
+        messageCatalog.messages
+          .filter((message) => message.locale === locale)
+          .map(({ key, template }) => [key, template]),
+      ),
+    });
+    const store = createI18nContext(snapshot('en'));
+    related([], { store, description: info });
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = snapshot(locale);
+      await tick();
+      const empty = container.querySelector('[data-smrt-part="empty"] li');
+      expect(empty?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        locale === 'es' ? copy.esInline : copy.enInline,
+      );
+      expect(empty?.querySelector('a')?.getAttribute('href')).toBe(
+        '/m/Order/new?with=customer%3Ac1',
+      );
+    }
+    await unmount(component);
+    container.replaceChildren();
+    related([], {
+      store,
+      description: info,
+      others: [
+        {
+          key: 'Visit.customer',
+          total: 1,
+          truncated: false,
+          records: [{ id: 'v1', name: 'First visit', customer: 'c1' }],
+        },
+      ],
+    });
+    await tick();
+    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain(
+      'First visit',
+    );
+    container
+      .querySelector<HTMLButtonElement>('[aria-haspopup="true"]')
+      ?.click();
+    await tick();
+    container
+      .querySelector<HTMLButtonElement>('[data-smrt-part="menu"] button')
+      ?.click();
+    for (const locale of ['en', 'es', 'en']) {
+      store.snapshot = snapshot(locale);
+      await tick();
+      expect(
+        container
+          .querySelector('[role="tabpanel"] [data-smrt-part="empty"]')
+          ?.textContent?.trim(),
+      ).toBe(locale === 'es' ? copy.esSentence : copy.enSentence);
+      expect(info.models.Order.label).toBe(copy.label);
+    }
+    const spanish = snapshot('es');
+    store.snapshot = {
+      ...spanish,
+      messages: {
+        ...spanish.messages,
+        'app_shell.related_records.empty_for': '{record} → {label}',
+      },
+    };
+    await tick();
+    expect(
+      container
+        .querySelector('[role="tabpanel"] [data-smrt-part="empty"]')
+        ?.textContent?.trim(),
+    ).toBe(`Ada Lovelace → ${copy.label}`);
   });
 
   it('sorts a model list by its main date, newest first', async () => {

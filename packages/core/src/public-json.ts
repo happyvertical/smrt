@@ -8,11 +8,12 @@
  * called `toPublicJSON` — whatever put it there and whatever it holds — is
  * never the serialiser of an object whose class provides one.
  *
- * Import-free at runtime so emitted code, generators and the browser entry
+ * Browser-safe at runtime so emitted code, generators and the browser entry
  * share one definition.
  */
 
 import type { PublicJsonOptions } from './object';
+import { getDisplayLabelProjectionOrigin } from './ui-metadata';
 
 type PublicSerializer = (options?: PublicJsonOptions) => unknown;
 
@@ -101,4 +102,28 @@ export function toPublicResultValue(
   );
   projected.set(value, out);
   return out;
+}
+
+/** Additive opt-in envelope; canonical public data stays byte-for-byte unchanged. */
+export interface PublicJSONProjection {
+  data: unknown;
+  presentation?: { displayLabel: { isFallback: boolean } };
+}
+
+export function toPublicJSONProjection(
+  value: unknown,
+  options?: PublicJsonOptions,
+): PublicJSONProjection {
+  const data = toPublicJSONValue(value, options);
+  const isFallback = getDisplayLabelProjectionOrigin(value);
+  return {
+    data,
+    ...(typeof isFallback === 'boolean' &&
+    data !== null &&
+    typeof data === 'object' &&
+    'displayLabel' in data &&
+    typeof data.displayLabel === 'string'
+      ? { presentation: { displayLabel: { isFallback } } }
+      : {}),
+  };
 }

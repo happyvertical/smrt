@@ -47,6 +47,8 @@ export interface RuntimeReportMemoryField {
   name: string;
   type: RuntimeReportColumnType;
   label?: string;
+  /** Explicit presentation opt-in; absent or null keeps the literal label. */
+  labelKey?: string | null;
   /**
    * Format hint carried onto result columns (`money`), as `@field({ ui:
    * { format } })` declares it; `date` on a datetime marks a business date.
@@ -132,6 +134,7 @@ function memoryFields(
         ? { businessDate: true }
         : {}),
       label: field.label ?? humanizeRuntimeReportName(field.name),
+      ...(field.labelKey !== undefined ? { labelKey: field.labelKey } : {}),
     });
   }
   return fields;

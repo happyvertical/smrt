@@ -1,0 +1,38 @@
+/** English captions for stock fields selectable by generated Planner screens. */
+export const plannerFieldEnglishMessages = {
+  'fields.fields.FieldPolicy.objectRef.label': 'Object ref',
+  'fields.fields.FieldPolicy.fieldName.label': 'Field name',
+  'fields.fields.FieldPolicy.scopeType.label': 'Scope type',
+  'fields.fields.FieldPolicy.userId.label': 'User',
+  'fields.fields.FieldPolicy.scopeKey.label': 'Scope key',
+  'fields.fields.FieldPolicy.defaultValue.label': 'Default value',
+  'fields.fields.FieldPolicy.visibility.label': 'Visibility',
+  'fields.fields.FieldPolicy.help.label': 'Help',
+  'fields.fields.FieldPolicy.label.label': 'Label',
+  'fields.fields.FieldPolicy.displayOrder.label': 'Display order',
+  'fields.fields.FieldPolicy.locked.label': 'Locked',
+  'fields.fields.FieldPolicy.updatedBy.label': 'Updated by',
+  'fields.fields.FieldPolicySuggestion.objectRef.label': 'Object ref',
+  'fields.fields.FieldPolicySuggestion.fieldName.label': 'Field name',
+  'fields.fields.FieldPolicySuggestion.kind.label': 'Kind',
+  'fields.fields.FieldPolicySuggestion.proposedValue.label': 'Proposed value',
+  'fields.fields.FieldPolicySuggestion.evidence.label': 'Evidence',
+  'fields.fields.FieldPolicySuggestion.status.label': 'Status',
+  'fields.fields.FieldPolicySuggestion.activeKey.label': 'Active key',
+  'fields.fields.FieldPolicySuggestion.cooldownUntil.label': 'Cooldown until',
+  'fields.fields.FieldPolicySuggestion.decidedBy.label': 'Decided by',
+  'fields.fields.FieldPolicySuggestion.decidedAt.label': 'Decided at',
+  'fields.fields.FieldUsageCounter.objectRef.label': 'Object ref',
+  'fields.fields.FieldUsageCounter.fieldName.label': 'Field name',
+  'fields.fields.FieldUsageCounter.period.label': 'Period',
+  'fields.fields.FieldUsageCounter.submissionCount.label': 'Submission count',
+  'fields.fields.FieldUsageCounter.setCount.label': 'Set count',
+  'fields.fields.FieldUsageCounter.distinctUserCount.label':
+    'Distinct user count',
+  'fields.fields.FieldUsageCounter.distinctUserIds.label': 'Distinct user ids',
+  'fields.fields.FieldUsageCounter.distinctUsersOverflowed.label':
+    'Distinct users overflowed',
+  'fields.fields.FieldUsageCounter.valueHistogram.label': 'Value histogram',
+  'fields.fields.FieldUsageCounter.valueHistogramOverflowed.label':
+    'Value histogram overflowed',
+} as const;

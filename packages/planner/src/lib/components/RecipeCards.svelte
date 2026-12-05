@@ -1,4 +1,22 @@
 <script lang="ts">
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import type { PlannerDisplayMessage } from '../i18n/stock.js';
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+const recipes = $derived(
+  authoredRecipes.map((recipe) => localizePlannerRecipe(recipe, i18n.t)),
+);
+const recipesById = $derived(
+  new Map(
+    [...authoredRecipesById].map(([id, recipe]) => [
+      id,
+      localizePlannerRecipe(recipe, i18n.t),
+    ]),
+  ),
+);
+
 import { Fieldset, Switch } from '@happyvertical/smrt-ui/forms';
 import {
   buildCards,
@@ -10,12 +28,16 @@ import {
   subLockNote,
   subSwitchChange,
 } from '../recipes/cards.ts';
-import { recipes, recipesById } from '../recipes/index.ts';
+import {
+  recipes as authoredRecipes,
+  recipesById as authoredRecipesById,
+  getRecipe,
+} from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
 
-const cards = buildCards(recipes);
+const cards = $derived(buildCards(recipes));
 
-let notice = $state('');
+let notice = $state<PlannerDisplayMessage>('');
 
 const label = (id: string) => recipesById.get(id)?.label ?? id;
 const names = (ids: readonly string[]) => ids.map(label).join(', ');
@@ -29,10 +51,26 @@ function apply(change: { add: string[]; remove: string[] }) {
   const after = new Set(recipeState.ids);
   const added = recipeState.ids.filter((id) => !before.has(id));
   const removed = [...before].filter((id) => !after.has(id));
-  const parts: string[] = [];
-  if (added.length) parts.push(`Added ${names(added)} to the menu.`);
-  if (removed.length) parts.push(`Removed ${names(removed)} from the menu.`);
-  notice = parts.join(' ');
+  notice = {
+    present: (t) => {
+      const captions = (ids: string[]) =>
+        ids.map((id) => getRecipe(id, t)?.label ?? id).join(', ');
+      return [
+        added.length
+          ? t(M['planner.copy.added_value1_to_the_menu_3a9dd1'], {
+              value1: captions(added),
+            })
+          : '',
+        removed.length
+          ? t(M['planner.copy.removed_value1_from_the_menu_bdc79b'], {
+              value1: captions(removed),
+            })
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    },
+  };
 }
 
 /** What a one-recipe card pulls in, in words; empty when nothing. */
@@ -41,14 +79,16 @@ function needsOf(card: PlannerCard): string {
   if (!recipe || card.hasSubSwitches) return '';
   return [
     ...recipe.requires.map(label),
-    ...(recipe.requiresAny ?? []).map((alts) => `one of ${names(alts)}`),
+    ...(recipe.requiresAny ?? []).map((alts) =>
+      i18n.t(M['planner.copy.one_of_value1_95bdef'], { value1: names(alts) }),
+    ),
   ].join(', ');
 }
 
 const mainOn = (card: PlannerCard) => cardIsOn(card, recipeState.ids);
 </script>
 
-  <ul class="smrt-recipe-cards__root" aria-label="Recipes" data-smrt-component="RecipeCards">
+  <ul class="smrt-recipe-cards__root" aria-label={i18n.t(M["planner.copy.recipes_d66428"])} data-smrt-component="RecipeCards">
     {#each cards as card (card.id)}
       {@const on = mainOn(card)}
       {@const locks = cardLocks(card, recipeState.ids, recipesById)}
@@ -65,10 +105,10 @@ const mainOn = (card: PlannerCard) => cardIsOn(card, recipeState.ids);
             apply(mainSwitchChange(card, recipeState.ids, event.currentTarget.checked))}
         />
         {#if needed.length}
-          <p class="smrt-recipe-cards__meta" id={`card-${card.id}-needed`} data-smrt-part="meta">{mainLockNote(card, needed.map(label))}</p>
+          <p class="smrt-recipe-cards__meta" id={`card-${card.id}-needed`} data-smrt-part="meta">{mainLockNote(card, needed.map(label), i18n.t)}</p>
         {/if}
         {#if card.hasSubSwitches}
-          <Fieldset legend={`${card.label} recipes`} stack class="subs">
+          <Fieldset legend={i18n.t(M["planner.copy.value1_recipes_51c9e0"], { value1: card.label })} stack class="subs">
             {#each card.recipes as recipe (recipe.id)}
               {@const subOn = recipeState.has(recipe.id)}
               {@const subNeeded = locks.subs[recipe.id] ?? []}
@@ -85,7 +125,7 @@ const mainOn = (card: PlannerCard) => cardIsOn(card, recipeState.ids);
                 <p class="smrt-recipe-cards__meta" id={`sub-${recipe.id}-summary`} data-smrt-part="meta">{recipe.summary}</p>
                 {#if subNeeded.length}
                   <p class="smrt-recipe-cards__meta" id={`sub-${recipe.id}-needed`} data-smrt-part="meta">
-                    {subLockNote(card, recipe.label, subNeeded.map(label))}
+                    {subLockNote(card, recipe.label, subNeeded.map(label), i18n.t)}
                   </p>
                 {/if}
               </div>
@@ -93,12 +133,12 @@ const mainOn = (card: PlannerCard) => cardIsOn(card, recipeState.ids);
           </Fieldset>
         {/if}
         {#if !on && needsOf(card)}
-          <p class="smrt-recipe-cards__meta" data-smrt-part="meta">Needs {needsOf(card)}.</p>
+          <p class="smrt-recipe-cards__meta" data-smrt-part="meta">{i18n.t(M["planner.copy.needs_5f9bbd"])} {needsOf(card)}.</p>
         {/if}
       </li>
     {/each}
   </ul>
-  <p class="smrt-recipe-cards__notice" role="status" aria-live="polite" data-smrt-component="RecipeCards">{notice}</p>
+  <p class="smrt-recipe-cards__notice" role="status" aria-live="polite" data-smrt-component="RecipeCards">{i18n.message(notice)}</p>
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

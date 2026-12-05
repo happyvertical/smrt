@@ -1,0 +1,1446 @@
+{
+  "sourceCommit": "29cd81178964336876858d6d333d76ab5384edf3",
+  "source": "Actual exposed model packet; expected keys verified against committed package model-messages dictionaries. No descriptions invented.",
+  "models": [
+    {
+      "objectRef": "@happyvertical/smrt-ads:AdDeliveryTier",
+      "labelKey": "ads.models.AdDeliveryTier.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ads:AdEvent",
+      "labelKey": "ads.models.AdEvent.label",
+      "descriptionKey": "ads.models.AdEvent.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ads:AdFormat",
+      "labelKey": "ads.models.AdFormat.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ads:AdGroup",
+      "labelKey": "ads.models.AdGroup.label",
+      "descriptionKey": "ads.models.AdGroup.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ads:AdVariation",
+      "labelKey": "ads.models.AdVariation.label",
+      "descriptionKey": "ads.models.AdVariation.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-agents:AgentConfig",
+      "labelKey": "agents.models.AgentConfig.label",
+      "descriptionKey": "agents.models.AgentConfig.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-agents:AgentSchedule",
+      "labelKey": "agents.models.AgentSchedule.label",
+      "descriptionKey": "agents.models.AgentSchedule.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-agents:TenantAgent",
+      "labelKey": "agents.models.TenantAgent.label",
+      "descriptionKey": "agents.models.TenantAgent.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-analytics:AnalyticsDataStream",
+      "labelKey": "analytics.models.AnalyticsDataStream.label",
+      "descriptionKey": "analytics.models.AnalyticsDataStream.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-analytics:AnalyticsEvent",
+      "labelKey": "analytics.models.AnalyticsEvent.label",
+      "descriptionKey": "analytics.models.AnalyticsEvent.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-analytics:AnalyticsProperty",
+      "labelKey": "analytics.models.AnalyticsProperty.label",
+      "descriptionKey": "analytics.models.AnalyticsProperty.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-analytics:AnalyticsReport",
+      "labelKey": "analytics.models.AnalyticsReport.label",
+      "descriptionKey": "analytics.models.AnalyticsReport.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-approvals:ApprovalEvent",
+      "labelKey": "approvals.models.ApprovalEvent.label",
+      "descriptionKey": "approvals.models.ApprovalEvent.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-approvals:ApprovalPolicy",
+      "labelKey": "approvals.models.ApprovalPolicy.label",
+      "descriptionKey": "approvals.models.ApprovalPolicy.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-approvals:ApprovalRequest",
+      "labelKey": "approvals.models.ApprovalRequest.label",
+      "descriptionKey": "approvals.models.ApprovalRequest.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-assets:Asset",
+      "labelKey": "assets.models.Asset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-assets:AssetAssociation",
+      "labelKey": "assets.models.AssetAssociation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-assets:AssetMetafield",
+      "labelKey": "assets.models.AssetMetafield.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-assets:AssetStatus",
+      "labelKey": "assets.models.AssetStatus.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-assets:AssetType",
+      "labelKey": "assets.models.AssetType.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-assets:Folder",
+      "labelKey": "assets.models.Folder.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:AgentSession",
+      "labelKey": "chat.models.AgentSession.label",
+      "descriptionKey": "chat.models.AgentSession.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:ChatMessage",
+      "labelKey": "chat.models.ChatMessage.label",
+      "descriptionKey": "chat.models.ChatMessage.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:ChatParticipant",
+      "labelKey": "chat.models.ChatParticipant.label",
+      "descriptionKey": "chat.models.ChatParticipant.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:ChatReaction",
+      "labelKey": "chat.models.ChatReaction.label",
+      "descriptionKey": "chat.models.ChatReaction.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:ChatRoom",
+      "labelKey": "chat.models.ChatRoom.label",
+      "descriptionKey": "chat.models.ChatRoom.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:ChatThread",
+      "labelKey": "chat.models.ChatThread.label",
+      "descriptionKey": "chat.models.ChatThread.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:VoiceGatewayTurn",
+      "labelKey": "chat.models.VoiceGatewayTurn.label",
+      "descriptionKey": "chat.models.VoiceGatewayTurn.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-chat:VoiceSession",
+      "labelKey": "chat.models.VoiceSession.label",
+      "descriptionKey": "chat.models.VoiceSession.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:AccountingConnection",
+      "labelKey": "commerce.models.AccountingConnection.label",
+      "descriptionKey": "commerce.models.AccountingConnection.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:AccountingInvoiceReadback",
+      "labelKey": "commerce.models.AccountingInvoiceReadback.label",
+      "descriptionKey": "commerce.models.AccountingInvoiceReadback.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:AccountingMapping",
+      "labelKey": "commerce.models.AccountingMapping.label",
+      "descriptionKey": "commerce.models.AccountingMapping.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:AccountingPaymentSync",
+      "labelKey": "commerce.models.AccountingPaymentSync.label",
+      "descriptionKey": "commerce.models.AccountingPaymentSync.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Agreement",
+      "labelKey": "commerce.models.Agreement.label",
+      "descriptionKey": "commerce.models.Agreement.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Cart",
+      "labelKey": "commerce.models.Cart.label",
+      "descriptionKey": "commerce.models.Cart.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Contract",
+      "labelKey": "commerce.models.Contract.label",
+      "descriptionKey": "commerce.models.Contract.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:ContractLineItem",
+      "labelKey": "commerce.models.ContractLineItem.label",
+      "descriptionKey": "commerce.models.ContractLineItem.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Customer",
+      "labelKey": "commerce.models.Customer.label",
+      "descriptionKey": "commerce.models.Customer.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:DocumentTax",
+      "labelKey": "commerce.models.DocumentTax.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Estimate",
+      "labelKey": "commerce.models.Estimate.label",
+      "descriptionKey": "commerce.models.Estimate.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Fulfillment",
+      "labelKey": "commerce.models.Fulfillment.label",
+      "descriptionKey": "commerce.models.Fulfillment.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:FulfillmentLineItem",
+      "labelKey": "commerce.models.FulfillmentLineItem.label",
+      "descriptionKey": "commerce.models.FulfillmentLineItem.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:HistoricalCustomerFunds",
+      "labelKey": "commerce.models.HistoricalCustomerFunds.label",
+      "descriptionKey": "commerce.models.HistoricalCustomerFunds.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:HistoricalCustomerFundsAllocation",
+      "labelKey": "commerce.models.HistoricalCustomerFundsAllocation.label",
+      "descriptionKey": "commerce.models.HistoricalCustomerFundsAllocation.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:HistoricalSalesLine",
+      "labelKey": "commerce.models.HistoricalSalesLine.label",
+      "descriptionKey": "commerce.models.HistoricalSalesLine.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Invoice",
+      "labelKey": "commerce.models.Invoice.label",
+      "descriptionKey": "commerce.models.Invoice.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:InvoiceLineItem",
+      "labelKey": "commerce.models.InvoiceLineItem.label",
+      "descriptionKey": "commerce.models.InvoiceLineItem.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Lease",
+      "labelKey": "commerce.models.Lease.label",
+      "descriptionKey": "commerce.models.Lease.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:LicenseSale",
+      "labelKey": "commerce.models.LicenseSale.label",
+      "descriptionKey": "commerce.models.LicenseSale.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Order",
+      "labelKey": "commerce.models.Order.label",
+      "descriptionKey": "commerce.models.Order.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Payment",
+      "labelKey": "commerce.models.Payment.label",
+      "descriptionKey": "commerce.models.Payment.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PaymentAllocation",
+      "labelKey": "commerce.models.PaymentAllocation.label",
+      "descriptionKey": "commerce.models.PaymentAllocation.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PaymentInstrument",
+      "labelKey": "commerce.models.PaymentInstrument.label",
+      "descriptionKey": "commerce.models.PaymentInstrument.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PaymentIntent",
+      "labelKey": "commerce.models.PaymentIntent.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Payout",
+      "labelKey": "commerce.models.Payout.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:ProductionOrder",
+      "labelKey": "commerce.models.ProductionOrder.label",
+      "descriptionKey": "commerce.models.ProductionOrder.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PurchaseContract",
+      "labelKey": "commerce.models.PurchaseContract.label",
+      "descriptionKey": "commerce.models.PurchaseContract.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:PurchaseOrder",
+      "labelKey": "commerce.models.PurchaseOrder.label",
+      "descriptionKey": "commerce.models.PurchaseOrder.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:SalesContract",
+      "labelKey": "commerce.models.SalesContract.label",
+      "descriptionKey": "commerce.models.SalesContract.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:SupplierQuote",
+      "labelKey": "commerce.models.SupplierQuote.label",
+      "descriptionKey": "commerce.models.SupplierQuote.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:TaxCode",
+      "labelKey": "commerce.models.TaxCode.label",
+      "descriptionKey": "commerce.models.TaxCode.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:TaxComponent",
+      "labelKey": "commerce.models.TaxComponent.label",
+      "descriptionKey": "commerce.models.TaxComponent.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:TaxSettings",
+      "labelKey": "commerce.models.TaxSettings.label",
+      "descriptionKey": "commerce.models.TaxSettings.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:TaxSummaryReport",
+      "labelKey": "commerce.models.TaxSummaryReport.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:TenantPaymentAccount",
+      "labelKey": "commerce.models.TenantPaymentAccount.label",
+      "descriptionKey": "commerce.models.TenantPaymentAccount.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Vendor",
+      "labelKey": "commerce.models.Vendor.label",
+      "descriptionKey": "commerce.models.Vendor.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:WholesaleOrder",
+      "labelKey": "commerce.models.WholesaleOrder.label",
+      "descriptionKey": "commerce.models.WholesaleOrder.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:Content",
+      "labelKey": "content.models.Content.label",
+      "descriptionKey": "content.models.Content.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentContribution",
+      "labelKey": "content.models.ContentContribution.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentContributionAttachment",
+      "labelKey": "content.models.ContentContributionAttachment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentContributionRevision",
+      "labelKey": "content.models.ContentContributionRevision.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentContributionType",
+      "labelKey": "content.models.ContentContributionType.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentContributor",
+      "labelKey": "content.models.ContentContributor.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentCorrection",
+      "labelKey": "content.models.ContentCorrection.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentFeedSource",
+      "labelKey": "content.models.ContentFeedSource.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentGovernanceAssignment",
+      "labelKey": "content.models.ContentGovernanceAssignment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentGovernancePolicy",
+      "labelKey": "content.models.ContentGovernancePolicy.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentGovernanceProfile",
+      "labelKey": "content.models.ContentGovernanceProfile.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentReference",
+      "labelKey": "content.models.ContentReference.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentReview",
+      "labelKey": "content.models.ContentReview.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:ContentVersion",
+      "labelKey": "content.models.ContentVersion.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-content:Contents",
+      "labelKey": "content.models.Contents.label",
+      "descriptionKey": "content.models.Contents.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-core:SmrtHierarchical",
+      "labelKey": "core.models.SmrtHierarchical.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-core:SmrtObject",
+      "labelKey": "core.models.SmrtObject.label",
+      "descriptionKey": "core.models.SmrtObject.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-core:SmrtPolymorphicAssociation",
+      "labelKey": "core.models.SmrtPolymorphicAssociation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-events:Event",
+      "labelKey": "events.models.Event.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-events:EventParticipant",
+      "labelKey": "events.models.EventParticipant.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-events:EventSeries",
+      "labelKey": "events.models.EventSeries.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-events:EventType",
+      "labelKey": "events.models.EventType.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-expenses:Expense",
+      "labelKey": "expenses.models.Expense.label",
+      "descriptionKey": "expenses.models.Expense.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-expenses:ExpenseAllocationBilling",
+      "labelKey": "expenses.models.ExpenseAllocationBilling.label",
+      "descriptionKey": "expenses.models.ExpenseAllocationBilling.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-expenses:ExpenseAllocationPortion",
+      "labelKey": "expenses.models.ExpenseAllocationPortion.label",
+      "descriptionKey": "expenses.models.ExpenseAllocationPortion.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-expenses:ExpenseAllocationRevision",
+      "labelKey": "expenses.models.ExpenseAllocationRevision.label",
+      "descriptionKey": "expenses.models.ExpenseAllocationRevision.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-expenses:ExpenseReceipt",
+      "labelKey": "expenses.models.ExpenseReceipt.label",
+      "descriptionKey": "expenses.models.ExpenseReceipt.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:Fact",
+      "labelKey": "facts.models.Fact.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:FactContent",
+      "labelKey": "facts.models.FactContent.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:FactEvidence",
+      "labelKey": "facts.models.FactEvidence.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:FactSource",
+      "labelKey": "facts.models.FactSource.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:FactSubject",
+      "labelKey": "facts.models.FactSubject.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-facts:FactTag",
+      "labelKey": "facts.models.FactTag.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicy",
+      "labelKey": "fields.models.FieldPolicy.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldPolicySuggestion",
+      "labelKey": "fields.models.FieldPolicySuggestion.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageCounter",
+      "labelKey": "fields.models.FieldUsageCounter.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-fields:FieldUsageReportReceipt",
+      "labelKey": "fields.models.FieldUsageReportReceipt.label",
+      "descriptionKey": "fields.models.FieldUsageReportReceipt.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-human-resources:Employment",
+      "labelKey": "human_resources.models.Employment.label",
+      "descriptionKey": "human_resources.models.Employment.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-human-resources:EmploymentChange",
+      "labelKey": "human_resources.models.EmploymentChange.label",
+      "descriptionKey": "human_resources.models.EmploymentChange.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-human-resources:EmploymentTerm",
+      "labelKey": "human_resources.models.EmploymentTerm.label",
+      "descriptionKey": "human_resources.models.EmploymentTerm.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-human-resources:HeldQualification",
+      "labelKey": "human_resources.models.HeldQualification.label",
+      "descriptionKey": "human_resources.models.HeldQualification.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-human-resources:HeldQualificationChange",
+      "labelKey": "human_resources.models.HeldQualificationChange.label",
+      "descriptionKey": "human_resources.models.HeldQualificationChange.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-human-resources:Qualification",
+      "labelKey": "human_resources.models.Qualification.label",
+      "descriptionKey": "human_resources.models.Qualification.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-images:Image",
+      "labelKey": "images.models.Image.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:InventoryLocation",
+      "labelKey": "inventory.models.InventoryLocation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:Lot",
+      "labelKey": "inventory.models.Lot.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:LotCorrection",
+      "labelKey": "inventory.models.LotCorrection.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:LotDocument",
+      "labelKey": "inventory.models.LotDocument.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:LotStockLevel",
+      "labelKey": "inventory.models.LotStockLevel.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:LotUsage",
+      "labelKey": "inventory.models.LotUsage.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:StockLevel",
+      "labelKey": "inventory.models.StockLevel.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-inventory:StockMovement",
+      "labelKey": "inventory.models.StockMovement.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-jobs:SmrtJob",
+      "labelKey": "jobs.models.SmrtJob.label",
+      "descriptionKey": "jobs.models.SmrtJob.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-jobs:SmrtJobEvent",
+      "labelKey": "jobs.models.SmrtJobEvent.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ledgers:Account",
+      "labelKey": "ledgers.models.Account.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ledgers:Journal",
+      "labelKey": "ledgers.models.Journal.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ledgers:JournalEntry",
+      "labelKey": "ledgers.models.JournalEntry.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-ledgers:Ledger",
+      "labelKey": "ledgers.models.Ledger.label",
+      "descriptionKey": "ledgers.models.Ledger.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:Assembly",
+      "labelKey": "manufacturing.models.Assembly.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:BillOfMaterials",
+      "labelKey": "manufacturing.models.BillOfMaterials.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:BomLine",
+      "labelKey": "manufacturing.models.BomLine.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:Operation",
+      "labelKey": "manufacturing.models.Operation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:ProductionRun",
+      "labelKey": "manufacturing.models.ProductionRun.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:ProductionRunCompletion",
+      "labelKey": "manufacturing.models.ProductionRunCompletion.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-manufacturing:RoutingStep",
+      "labelKey": "manufacturing.models.RoutingStep.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-marketing:Campaign",
+      "labelKey": "marketing.models.Campaign.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-marketing:CampaignChannel",
+      "labelKey": "marketing.models.CampaignChannel.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-marketing:CampaignMetricSnapshot",
+      "labelKey": "marketing.models.CampaignMetricSnapshot.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Account",
+      "labelKey": "messages.models.Account.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Attachment",
+      "labelKey": "messages.models.Attachment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Blacklist",
+      "labelKey": "messages.models.Blacklist.label",
+      "descriptionKey": "messages.models.Blacklist.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Email",
+      "labelKey": "messages.models.Email.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:EmailAccount",
+      "labelKey": "messages.models.EmailAccount.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:EmailAttachment",
+      "labelKey": "messages.models.EmailAttachment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:EmailFolder",
+      "labelKey": "messages.models.EmailFolder.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Message",
+      "labelKey": "messages.models.Message.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:MessagingEndpoint",
+      "labelKey": "messages.models.MessagingEndpoint.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:PersonaMessageRoute",
+      "labelKey": "messages.models.PersonaMessageRoute.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:SlackAccount",
+      "labelKey": "messages.models.SlackAccount.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:SlackMessage",
+      "labelKey": "messages.models.SlackMessage.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:TelegramAccount",
+      "labelKey": "messages.models.TelegramAccount.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Tweet",
+      "labelKey": "messages.models.Tweet.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:TwitterAccount",
+      "labelKey": "messages.models.TwitterAccount.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:Whitelist",
+      "labelKey": "messages.models.Whitelist.label",
+      "descriptionKey": "messages.models.Whitelist.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-messages:ZulipAccount",
+      "labelKey": "messages.models.ZulipAccount.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-personas:AgentPersona",
+      "labelKey": "personas.models.AgentPersona.label",
+      "descriptionKey": "personas.models.AgentPersona.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-personas:DirectiveProposal",
+      "labelKey": "personas.models.DirectiveProposal.label",
+      "descriptionKey": "personas.models.DirectiveProposal.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-personas:Feedback",
+      "labelKey": "personas.models.Feedback.label",
+      "descriptionKey": "personas.models.Feedback.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-places:Place",
+      "labelKey": "places.models.Place.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-places:PlaceType",
+      "labelKey": "places.models.PlaceType.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-playbooks:PlaybookOverride",
+      "labelKey": "playbooks.models.PlaybookOverride.label",
+      "descriptionKey": "playbooks.models.PlaybookOverride.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-preferences:UiPreferenceRecord",
+      "labelKey": "preferences.models.UiPreferenceRecord.label",
+      "descriptionKey": "preferences.models.UiPreferenceRecord.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Category",
+      "labelKey": "products.models.Category.label",
+      "descriptionKey": "products.models.Category.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Material",
+      "labelKey": "products.models.Material.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Product",
+      "labelKey": "products.models.Product.label",
+      "descriptionKey": "products.models.Product.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:ProductVariant",
+      "labelKey": "products.models.ProductVariant.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-products:Sku",
+      "labelKey": "products.models.Sku.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ApiKey",
+      "labelKey": "profiles.models.ApiKey.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:Bot",
+      "labelKey": "profiles.models.Bot.label",
+      "descriptionKey": "profiles.models.Bot.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:MagicLinkToken",
+      "labelKey": "profiles.models.MagicLinkToken.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:NostrIdentity",
+      "labelKey": "profiles.models.NostrIdentity.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:OidcIdentity",
+      "labelKey": "profiles.models.OidcIdentity.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:Organization",
+      "labelKey": "profiles.models.Organization.label",
+      "descriptionKey": "profiles.models.Organization.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:Person",
+      "labelKey": "profiles.models.Person.label",
+      "descriptionKey": "profiles.models.Person.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:Profile",
+      "labelKey": "profiles.models.Profile.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ProfileMetadata",
+      "labelKey": "profiles.models.ProfileMetadata.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ProfileMetafield",
+      "labelKey": "profiles.models.ProfileMetafield.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ProfileRelationship",
+      "labelKey": "profiles.models.ProfileRelationship.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ProfileRelationshipTerm",
+      "labelKey": "profiles.models.ProfileRelationshipTerm.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ProfileRelationshipType",
+      "labelKey": "profiles.models.ProfileRelationshipType.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-profiles:ProfileType",
+      "labelKey": "profiles.models.ProfileType.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:Comment",
+      "labelKey": "projects.models.Comment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:Issue",
+      "labelKey": "projects.models.Issue.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:Label",
+      "labelKey": "projects.models.Label.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:Project",
+      "labelKey": "projects.models.Project.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:ProjectIntegration",
+      "labelKey": "projects.models.ProjectIntegration.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "labelKey": "projects.models.PullRequest.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:Repository",
+      "labelKey": "projects.models.Repository.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-properties:Property",
+      "labelKey": "properties.models.Property.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-properties:Zone",
+      "labelKey": "properties.models.Zone.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:RuntimeReport",
+      "labelKey": "reports.models.RuntimeReport.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtPrincipalReportRefreshTask",
+      "labelKey": "reports.models.SmrtPrincipalReportRefreshTask.label",
+      "descriptionKey": "reports.models.SmrtPrincipalReportRefreshTask.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReport",
+      "labelKey": "reports.models.SmrtReport.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportLock",
+      "labelKey": "reports.models.SmrtReportLock.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRefreshTask",
+      "labelKey": "reports.models.SmrtReportRefreshTask.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportRun",
+      "labelKey": "reports.models.SmrtReportRun.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportSchedule",
+      "labelKey": "reports.models.SmrtReportSchedule.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-reports:SmrtReportWatermark",
+      "labelKey": "reports.models.SmrtReportWatermark.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Agreement",
+      "labelKey": "sales.models.Agreement.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:AttributionException",
+      "labelKey": "sales.models.AttributionException.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:AttributionPolicy",
+      "labelKey": "sales.models.AttributionPolicy.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Commission",
+      "labelKey": "sales.models.Commission.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:CommissionAdjustment",
+      "labelKey": "sales.models.CommissionAdjustment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:CommissionPayout",
+      "labelKey": "sales.models.CommissionPayout.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:CommissionPlan",
+      "labelKey": "sales.models.CommissionPlan.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Earner",
+      "labelKey": "sales.models.Earner.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:EarnerSourceAttribution",
+      "labelKey": "sales.models.EarnerSourceAttribution.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:EarningEvent",
+      "labelKey": "sales.models.EarningEvent.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ExecutedAgreement",
+      "labelKey": "sales.models.ExecutedAgreement.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Lead",
+      "labelKey": "sales.models.Lead.label",
+      "descriptionKey": "sales.models.Lead.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Opportunity",
+      "labelKey": "sales.models.Opportunity.label",
+      "descriptionKey": "sales.models.Opportunity.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:OpportunityConversion",
+      "labelKey": "sales.models.OpportunityConversion.label",
+      "descriptionKey": "sales.models.OpportunityConversion.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:PipelineDefinition",
+      "labelKey": "sales.models.PipelineDefinition.label",
+      "descriptionKey": "sales.models.PipelineDefinition.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:PipelineStage",
+      "labelKey": "sales.models.PipelineStage.label",
+      "descriptionKey": "sales.models.PipelineStage.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Referral",
+      "labelKey": "sales.models.Referral.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ReferralAgreement",
+      "labelKey": "sales.models.ReferralAgreement.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ReferralLink",
+      "labelKey": "sales.models.ReferralLink.label",
+      "descriptionKey": "sales.models.ReferralLink.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ReferralProgram",
+      "labelKey": "sales.models.ReferralProgram.label",
+      "descriptionKey": "sales.models.ReferralProgram.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ReferralTermSnapshot",
+      "labelKey": "sales.models.ReferralTermSnapshot.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ReferralTouch",
+      "labelKey": "sales.models.ReferralTouch.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:Referrer",
+      "labelKey": "sales.models.Referrer.label",
+      "descriptionKey": "sales.models.Referrer.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:ReferrerIdentifier",
+      "labelKey": "sales.models.ReferrerIdentifier.label",
+      "descriptionKey": "sales.models.ReferrerIdentifier.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:SalesActivity",
+      "labelKey": "sales.models.SalesActivity.label",
+      "descriptionKey": "sales.models.SalesActivity.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sales:SalesRepresentative",
+      "labelKey": "sales.models.SalesRepresentative.label",
+      "descriptionKey": "sales.models.SalesRepresentative.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-secrets:Secret",
+      "labelKey": "secrets.models.Secret.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-secrets:SecretAuditLog",
+      "labelKey": "secrets.models.SecretAuditLog.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-secrets:TenantKey",
+      "labelKey": "secrets.models.TenantKey.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sites:DnsZone",
+      "labelKey": "sites.models.DnsZone.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sites:Domain",
+      "labelKey": "sites.models.Domain.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sites:ProjectDomain",
+      "labelKey": "sites.models.ProjectDomain.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sites:Site",
+      "labelKey": "sites.models.Site.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-sites:SiteAgentBinding",
+      "labelKey": "sites.models.SiteAgentBinding.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-social:OAuthState",
+      "labelKey": "social.models.OAuthState.label",
+      "descriptionKey": "social.models.OAuthState.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-social:SocialAccount",
+      "labelKey": "social.models.SocialAccount.label",
+      "descriptionKey": "social.models.SocialAccount.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-social:SocialPost",
+      "labelKey": "social.models.SocialPost.label",
+      "descriptionKey": "social.models.SocialPost.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-social:SocialPostAnalyticsSnapshot",
+      "labelKey": "social.models.SocialPostAnalyticsSnapshot.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:BillingAdjustment",
+      "labelKey": "subscriptions.models.BillingAdjustment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:ClientCharge",
+      "labelKey": "subscriptions.models.ClientCharge.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:CreditGrant",
+      "labelKey": "subscriptions.models.CreditGrant.label",
+      "descriptionKey": "subscriptions.models.CreditGrant.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:PricingRule",
+      "labelKey": "subscriptions.models.PricingRule.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:RetailCharge",
+      "labelKey": "subscriptions.models.RetailCharge.label",
+      "descriptionKey": "subscriptions.models.RetailCharge.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SpendingPolicy",
+      "labelKey": "subscriptions.models.SpendingPolicy.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlan",
+      "labelKey": "subscriptions.models.SubscriptionPlan.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:SubscriptionPlanVersion",
+      "labelKey": "subscriptions.models.SubscriptionPlanVersion.label",
+      "descriptionKey": "subscriptions.models.SubscriptionPlanVersion.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantSubscription",
+      "labelKey": "subscriptions.models.TenantSubscription.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-subscriptions:TenantUsageMetric",
+      "labelKey": "subscriptions.models.TenantUsageMetric.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:ServiceTimeEntry",
+      "labelKey": "support.models.ServiceTimeEntry.label",
+      "descriptionKey": "support.models.ServiceTimeEntry.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportAiRun",
+      "labelKey": "support.models.SupportAiRun.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportAvailability",
+      "labelKey": "support.models.SupportAvailability.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportCase",
+      "labelKey": "support.models.SupportCase.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportCaseEvent",
+      "labelKey": "support.models.SupportCaseEvent.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportChannelBinding",
+      "labelKey": "support.models.SupportChannelBinding.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportCharge",
+      "labelKey": "support.models.SupportCharge.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportCompensation",
+      "labelKey": "support.models.SupportCompensation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportCompensationPlan",
+      "labelKey": "support.models.SupportCompensationPlan.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportEscalation",
+      "labelKey": "support.models.SupportEscalation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportInteraction",
+      "labelKey": "support.models.SupportInteraction.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportPlan",
+      "labelKey": "support.models.SupportPlan.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportPolicy",
+      "labelKey": "support.models.SupportPolicy.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportQualification",
+      "labelKey": "support.models.SupportQualification.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportServiceTarget",
+      "labelKey": "support.models.SupportServiceTarget.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportSpecialist",
+      "labelKey": "support.models.SupportSpecialist.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-support:SupportWorkLink",
+      "labelKey": "support.models.SupportWorkLink.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-tags:Tag",
+      "labelKey": "tags.models.Tag.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-tags:TagAlias",
+      "labelKey": "tags.models.TagAlias.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:AttendanceBreak",
+      "labelKey": "timesheets.models.AttendanceBreak.label",
+      "descriptionKey": "timesheets.models.AttendanceBreak.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:AttendanceCorrection",
+      "labelKey": "timesheets.models.AttendanceCorrection.label",
+      "descriptionKey": "timesheets.models.AttendanceCorrection.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:AttendancePunch",
+      "labelKey": "timesheets.models.AttendancePunch.label",
+      "descriptionKey": "timesheets.models.AttendancePunch.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:AttendanceReplay",
+      "labelKey": "timesheets.models.AttendanceReplay.label",
+      "descriptionKey": "timesheets.models.AttendanceReplay.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:AttendanceSegment",
+      "labelKey": "timesheets.models.AttendanceSegment.label",
+      "descriptionKey": "timesheets.models.AttendanceSegment.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:PeriodTimecard",
+      "labelKey": "timesheets.models.PeriodTimecard.label",
+      "descriptionKey": "timesheets.models.PeriodTimecard.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:ServiceChargeSnapshot",
+      "labelKey": "timesheets.models.ServiceChargeSnapshot.label",
+      "descriptionKey": "timesheets.models.ServiceChargeSnapshot.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:ServiceCompensationSnapshot",
+      "labelKey": "timesheets.models.ServiceCompensationSnapshot.label",
+      "descriptionKey": "timesheets.models.ServiceCompensationSnapshot.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:ServiceTimeEntry",
+      "labelKey": "timesheets.models.ServiceTimeEntry.label",
+      "descriptionKey": "timesheets.models.ServiceTimeEntry.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:TimecardAdjustment",
+      "labelKey": "timesheets.models.TimecardAdjustment.label",
+      "descriptionKey": "timesheets.models.TimecardAdjustment.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-timesheets:TimecardReopening",
+      "labelKey": "timesheets.models.TimecardReopening.label",
+      "descriptionKey": "timesheets.models.TimecardReopening.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:AccessRequest",
+      "labelKey": "users.models.AccessRequest.label",
+      "descriptionKey": "users.models.AccessRequest.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:CredentialDelegationBinding",
+      "labelKey": "users.models.CredentialDelegationBinding.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:CredentialIssuerAppointment",
+      "labelKey": "users.models.CredentialIssuerAppointment.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Group",
+      "labelKey": "users.models.Group.label",
+      "descriptionKey": "users.models.Group.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:GroupMember",
+      "labelKey": "users.models.GroupMember.label",
+      "descriptionKey": "users.models.GroupMember.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:GroupRole",
+      "labelKey": "users.models.GroupRole.label",
+      "descriptionKey": "users.models.GroupRole.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:LegalMember",
+      "labelKey": "users.models.LegalMember.label",
+      "descriptionKey": "users.models.LegalMember.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:LegalMemberReference",
+      "labelKey": "users.models.LegalMemberReference.label",
+      "descriptionKey": "users.models.LegalMemberReference.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:LegalMemberStatusHistory",
+      "labelKey": "users.models.LegalMemberStatusHistory.label",
+      "descriptionKey": "users.models.LegalMemberStatusHistory.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:MemberClass",
+      "labelKey": "users.models.MemberClass.label",
+      "descriptionKey": "users.models.MemberClass.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:MemberEligibilitySnapshot",
+      "labelKey": "users.models.MemberEligibilitySnapshot.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:MemberOfficerAppointment",
+      "labelKey": "users.models.MemberOfficerAppointment.label",
+      "descriptionKey": "users.models.MemberOfficerAppointment.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Membership",
+      "labelKey": "users.models.Membership.label",
+      "descriptionKey": "users.models.Membership.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:MembershipOverride",
+      "labelKey": "users.models.MembershipOverride.label",
+      "descriptionKey": "users.models.MembershipOverride.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Permission",
+      "labelKey": "users.models.Permission.label",
+      "descriptionKey": "users.models.Permission.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:ResourceGrant",
+      "labelKey": "users.models.ResourceGrant.label",
+      "descriptionKey": "users.models.ResourceGrant.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Role",
+      "labelKey": "users.models.Role.label",
+      "descriptionKey": "users.models.Role.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:RolePermission",
+      "labelKey": "users.models.RolePermission.label",
+      "descriptionKey": "users.models.RolePermission.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Session",
+      "labelKey": "users.models.Session.label",
+      "descriptionKey": "users.models.Session.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:Tenant",
+      "labelKey": "users.models.Tenant.label",
+      "descriptionKey": "users.models.Tenant.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:TenantGuestGrant",
+      "labelKey": "users.models.TenantGuestGrant.label",
+      "descriptionKey": "users.models.TenantGuestGrant.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:TenantIntegration",
+      "labelKey": "users.models.TenantIntegration.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:TenantPermissionOverride",
+      "labelKey": "users.models.TenantPermissionOverride.label",
+      "descriptionKey": "users.models.TenantPermissionOverride.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:User",
+      "labelKey": "users.models.User.label",
+      "descriptionKey": "users.models.User.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersCliAuthRequest",
+      "labelKey": "users.models.UsersCliAuthRequest.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersMagicLinkToken",
+      "labelKey": "users.models.UsersMagicLinkToken.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersOAuthAccessTokenRevocation",
+      "labelKey": "users.models.UsersOAuthAccessTokenRevocation.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersOAuthAuthorization",
+      "labelKey": "users.models.UsersOAuthAuthorization.label",
+      "descriptionKey": "users.models.UsersOAuthAuthorization.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersOAuthAuthorizationCode",
+      "labelKey": "users.models.UsersOAuthAuthorizationCode.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersOAuthClient",
+      "labelKey": "users.models.UsersOAuthClient.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersOAuthRefreshFamily",
+      "labelKey": "users.models.UsersOAuthRefreshFamily.label",
+      "descriptionKey": "users.models.UsersOAuthRefreshFamily.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-users:UsersOAuthRefreshGrant",
+      "labelKey": "users.models.UsersOAuthRefreshGrant.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:Character",
+      "labelKey": "video.models.Character.label",
+      "descriptionKey": "video.models.Character.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:CharacterAsset",
+      "labelKey": "video.models.CharacterAsset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:CompositeJob",
+      "labelKey": "video.models.CompositeJob.label",
+      "descriptionKey": "video.models.CompositeJob.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:Performer",
+      "labelKey": "video.models.Performer.label",
+      "descriptionKey": "video.models.Performer.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:PerformerAsset",
+      "labelKey": "video.models.PerformerAsset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:Scene",
+      "labelKey": "video.models.Scene.label",
+      "descriptionKey": "video.models.Scene.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:SceneAsset",
+      "labelKey": "video.models.SceneAsset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoComposition",
+      "labelKey": "video.models.VideoComposition.label",
+      "descriptionKey": "video.models.VideoComposition.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoCompositionAsset",
+      "labelKey": "video.models.VideoCompositionAsset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoSequence",
+      "labelKey": "video.models.VideoSequence.label",
+      "descriptionKey": "video.models.VideoSequence.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoSequenceAsset",
+      "labelKey": "video.models.VideoSequenceAsset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoShot",
+      "labelKey": "video.models.VideoShot.label",
+      "descriptionKey": "video.models.VideoShot.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoShotAsset",
+      "labelKey": "video.models.VideoShotAsset.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoShotCharacter",
+      "labelKey": "video.models.VideoShotCharacter.label",
+      "descriptionKey": "video.models.VideoShotCharacter.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-video:VideoWorkflow",
+      "labelKey": "video.models.VideoWorkflow.label",
+      "descriptionKey": "video.models.VideoWorkflow.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-voice:VoiceOutput",
+      "labelKey": "voice.models.VoiceOutput.label",
+      "descriptionKey": "voice.models.VoiceOutput.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-voice:VoiceProfile",
+      "labelKey": "voice.models.VoiceProfile.label",
+      "descriptionKey": "voice.models.VoiceProfile.description"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-voice:VoiceSample",
+      "labelKey": "voice.models.VoiceSample.label",
+      "descriptionKey": "voice.models.VoiceSample.description"
+    }
+  ]
+}

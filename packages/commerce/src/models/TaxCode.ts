@@ -26,17 +26,27 @@ export class TaxCode extends SmrtObject {
   @tenantId()
   tenantId = '';
 
-  @field({ description: 'A stable short code, for example gst-pst-bc.' })
+  @field({
+    description: 'A stable short code, for example gst-pst-bc.',
+    descriptionKey: 'commerce.fields.taxcode.code.description',
+  })
   code = '';
 
-  @field({ description: 'The name people see for this tax code.' })
+  @field({
+    description: 'The name people see for this tax code.',
+    descriptionKey: 'commerce.fields.taxcode.name.description',
+  })
   name = '';
 
-  @field({ description: 'How the tax code is reported.' })
+  @field({
+    description: 'How the tax code is reported.',
+    descriptionKey: 'commerce.fields.taxcode.kind.description',
+  })
   kind: TaxCodeKind = 'taxable';
 
   @field({
     description: 'Whether the code applies to sales, purchases or both.',
+    descriptionKey: 'commerce.fields.taxcode.appliesto.description',
   })
   appliesTo: TaxCodeAppliesTo = 'both';
 
@@ -46,6 +56,7 @@ export class TaxCode extends SmrtObject {
 
   @field({
     description: 'The ordered tax components in this code.',
+    descriptionKey: 'commerce.fields.taxcode.components.description',
     transient: true,
   })
   get components(): TaxCodePart[] {
@@ -71,6 +82,7 @@ export class TaxCode extends SmrtObject {
 
   @field({
     description: 'Whether users may select this code for new documents.',
+    descriptionKey: 'commerce.fields.taxcode.active.description',
   })
   active = true;
 

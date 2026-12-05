@@ -1,13 +1,18 @@
 <script lang="ts">
+import { L } from '../../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+const activeLocale = $derived(packageI18n.locale);
+
 import { Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { useAppState } from '../../../hooks/useAppState.svelte.js';
 import { M } from '../../../i18n/strings.workspace.js';
 import type { GetSTTOptions } from '../../index.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 import DownloadProgress from './DownloadProgress.svelte';
-
-const { t } = useI18n();
 
 /** Props for STTTest component */
 export interface Props {
@@ -19,38 +24,67 @@ const { class: className = '' }: Props = $props();
 
 type AdapterType = 'browser-speech' | 'whisper-wasm' | 'whisper-cpp';
 
+type LogKey = keyof typeof L & `ui.localized.s_t_t_test.${string}`;
+
+interface LogEntry {
+  time: number;
+  key: LogKey;
+  args?: Record<string, string>;
+  failure?: Error;
+}
+
 const app = useAppState();
 
 let selectedAdapter: AdapterType = $state('whisper-wasm');
 let isRecording = $state(false);
 let transcript = $state('');
-let error = $state<string | null>(null);
-let logs = $state<string[]>([]);
+let error = $state<Error | null>(null);
+let logs = $state<LogEntry[]>([]);
+const displayedError = $derived(error ? errorMessage(error) : '');
 
 // Reactive state from app
 const sttState = $derived(app.state.ai.stt);
 const isInitializing = $derived(sttState.initState === 'initializing');
 const isReady = $derived(sttState.initState === 'ready');
-const currentAdapterType = $derived(sttState.adapter?.type ?? 'none');
+const currentAdapterType = $derived(
+  sttState.adapter?.type ?? t(L['ui.browser_ai.no_adapter']),
+);
 const downloadProgress = $derived(sttState.downloadProgress);
 
-function log(msg: string) {
-  const timestamp = new Date().toLocaleTimeString();
-  logs = [...logs, `[${timestamp}] ${msg}`];
+function log(key: LogKey, args?: Record<string, string>, failure?: Error) {
+  logs = [...logs, { time: Date.now(), key, args, failure }];
+}
+
+function errorMessage(error: Error): string {
+  return renderBrowserAIMessage(packageI18n, error, error.message);
+}
+
+function formatLog(entry: LogEntry): string {
+  const time = new Date(entry.time).toLocaleTimeString(activeLocale);
+  const args = entry.failure
+    ? { ...entry.args, message: errorMessage(entry.failure) }
+    : entry.args;
+  return `[${time}] ${t(L[entry.key], args)}`;
+}
+
+function logFailure(key: LogKey, cause: unknown) {
+  error = cause instanceof Error ? cause : new Error(String(cause));
+  log(key, undefined, error);
 }
 
 async function initializeAdapter() {
   error = null;
-  log(`Initializing ${selectedAdapter}...`);
+  const adapter = selectedAdapter;
+  log('ui.localized.s_t_t_test.initializing_adapter', { adapter });
 
   try {
-    const options: GetSTTOptions = { type: selectedAdapter };
+    const options: GetSTTOptions = { type: adapter };
     await app.initializeSTT(options);
-    log(`${selectedAdapter} initialized successfully`);
+    log('ui.localized.s_t_t_test.adapter_initialized_successfully', {
+      adapter,
+    });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    error = msg;
-    log(`Error: ${msg}`);
+    logFailure('ui.localized.s_t_t_test.error_message', err);
   }
 }
 
@@ -59,7 +93,7 @@ async function startRecording() {
 
   error = null;
   transcript = '';
-  log('Starting recording...');
+  log('ui.localized.s_t_t_test.starting_recording');
 
   try {
     // Make sure adapter is initialized
@@ -69,35 +103,31 @@ async function startRecording() {
 
     isRecording = true;
     await app.startListening({ continuous: true, interimResults: false });
-    log('Recording started');
+    log('ui.localized.s_t_t_test.recording_started');
   } catch (err) {
     isRecording = false;
-    const msg = err instanceof Error ? err.message : String(err);
-    error = msg;
-    log(`Error starting: ${msg}`);
+    logFailure('ui.localized.s_t_t_test.error_starting_message', err);
   }
 }
 
 async function stopRecording() {
   if (!isRecording) return;
 
-  log('Stopping recording...');
+  log('ui.localized.s_t_t_test.stopping_recording');
   isRecording = false;
 
   try {
     await app.stopListening();
-    log('Recording stopped');
+    log('ui.localized.s_t_t_test.recording_stopped');
 
     // Wait a moment for the result
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     const result = sttState.lastResult || '';
     transcript = result;
-    log(`Result: "${result}"`);
+    log('ui.localized.s_t_t_test.result_result', { result });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    error = msg;
-    log(`Error stopping: ${msg}`);
+    logFailure('ui.localized.s_t_t_test.error_stopping_message', err);
   }
 }
 
@@ -111,7 +141,7 @@ function clearLogs() {
 
   <div class="smrt-stt-test__controls" data-smrt-part="actions">
     <div class="smrt-stt-test__adapter-select" data-smrt-part="field">
-      <label for="adapter" data-smrt-part="label">Adapter:</label>
+      <label for="adapter" data-smrt-part="label">{t(L["ui.localized.s_t_t_test.adapter"])}</label>
       <Select
         id="adapter"
         bind:value={
@@ -133,13 +163,13 @@ function clearLogs() {
       onclick={initializeAdapter}
       disabled={isRecording || isInitializing}
     >
-      Initialize
+      {t(L["ui.localized.s_t_t_test.initialize"])}
     </Button>
   </div>
 
   <div class="smrt-stt-test__status" data-smrt-part="status">
     <span class="smrt-stt-test__status-item" data-smrt-part="meta">
-      <strong>Status:</strong>
+      <strong>{t(L["ui.localized.s_t_t_test.status"])}</strong>
       {#if isInitializing}
         {t(M['ui.stt_test.status_initializing'])}
       {:else if isReady}
@@ -149,17 +179,17 @@ function clearLogs() {
       {/if}
     </span>
     <span class="smrt-stt-test__status-item" data-smrt-part="meta">
-      <strong>Current:</strong> {currentAdapterType}
+      <strong>{t(L["ui.localized.s_t_t_test.current"])}</strong> {currentAdapterType}
     </span>
     <span class="smrt-stt-test__status-item" data-smrt-part="meta">
-      <strong>Recording:</strong> {isRecording ? 'Yes' : 'No'}
+      <strong>{t(L["ui.localized.s_t_t_test.recording"])}</strong> {isRecording ? t(L["ui.localized.s_t_t_test.yes"]) : t(L["ui.localized.s_t_t_test.no"])}
     </span>
   </div>
 
   {#if isInitializing && downloadProgress}
     <DownloadProgress
       progress={downloadProgress}
-      label="Downloading model..."
+      label={t(L["ui.localized.s_t_t_test.downloading_model"])}
     />
   {/if}
 
@@ -177,27 +207,27 @@ function clearLogs() {
       disabled={isInitializing}
       data-smrt-part="trigger"
     >
-      {isRecording ? 'Recording...' : 'Hold to Record'}
+      {isRecording ? t(L["ui.localized.s_t_t_test.recording"]) : t(L["ui.localized.s_t_t_test.hold_to_record"])}
     </button>
   </div>
 
-  {#if error}
-    <div class="smrt-stt-test__error" data-smrt-part="error">{error}</div>
+  {#if displayedError}
+    <div class="smrt-stt-test__error" data-smrt-part="error">{displayedError}</div>
   {/if}
 
   <div class="smrt-stt-test__result" data-smrt-part="body">
-    <strong>Transcript:</strong>
-    <div class="smrt-stt-test__transcript" data-smrt-part="body">{transcript || '(no result yet)'}</div>
+    <strong>{t(L["ui.localized.s_t_t_test.transcript"])}</strong>
+    <div class="smrt-stt-test__transcript" data-smrt-part="body">{transcript || t(L["ui.localized.s_t_t_test.no_result_yet"])}</div>
   </div>
 
   <div class="smrt-stt-test__logs" data-smrt-part="panel">
     <div class="smrt-stt-test__logs-header" data-smrt-part="header">
-      <strong>Logs:</strong>
-      <Button variant="ghost" size="sm" onclick={clearLogs}>Clear</Button>
+      <strong>{t(L["ui.localized.s_t_t_test.logs"])}</strong>
+      <Button variant="ghost" size="sm" onclick={clearLogs}>{t(L["ui.localized.s_t_t_test.clear"])}</Button>
     </div>
     <div class="smrt-stt-test__log-list" data-smrt-part="list">
       {#each logs as logEntry}
-        <div class="smrt-stt-test__log-entry" data-smrt-part="row">{logEntry}</div>
+        <div class="smrt-stt-test__log-entry" data-smrt-part="row">{formatLog(logEntry)}</div>
       {/each}
     </div>
   </div>

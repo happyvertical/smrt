@@ -945,6 +945,26 @@ export function createShellSection(
   layout: ShellLayout | null | undefined,
   label: string,
 ): ShellLayout {
+  return appendShellSection(nav, groups, layout, label);
+}
+
+/** Use the same default identity seed in every presentation locale. */
+export function createStockShellSection(
+  nav: readonly ShellNavItem[],
+  groups: readonly ShellNavGroup[],
+  layout: ShellLayout | null | undefined,
+  label: string,
+): ShellLayout {
+  return appendShellSection(nav, groups, layout, label, 'new-section');
+}
+
+function appendShellSection(
+  nav: readonly ShellNavItem[],
+  groups: readonly ShellNavGroup[],
+  layout: ShellLayout | null | undefined,
+  label: string,
+  seed?: string,
+): ShellLayout {
   const current = normalizeShellLayout(layout ?? createShellLayout());
   const clean = cleanLabel(label);
   if (!clean) return current;
@@ -954,7 +974,7 @@ export function createShellSection(
       ...section.items.map((entry) => entry.id),
     ]),
   );
-  const base = `${SHELL_CUSTOM_SECTION_PREFIX}${slug(clean)}`;
+  const base = `${SHELL_CUSTOM_SECTION_PREFIX}${seed ?? slug(clean)}`;
   let id = base;
   for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
   return compact({

@@ -1,12 +1,16 @@
 <script lang="ts">
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 /**
  * Form — the Provider-free base `<form>` primitive.
  *
  * A thin, dependency-free wrapper around the native `<form>` element so domain
  * components have a primitive to adopt instead of hand-rolling raw `<form>`
  * markup (issue #1589). It forwards every native form attribute (including
- * `onsubmit`) and renders its children — no Provider, no i18n, no spoken-input
- * logic.
+ * `onsubmit`) and renders its children — no Provider or spoken-input logic. Built-in validation uses the optional
+ * standalone i18n context.
  *
  * For the rich, Provider-backed form with field registration and voice input,
  * use `Form` from `@happyvertical/smrt-svelte/forms` instead. This one is the
@@ -17,7 +21,7 @@
  * without a full-page navigation — the near-universal SPA pattern. Pass
  * `preventDefault={false}` to keep native submission (e.g. a GET/POST `action`).
  */
-import type { Snippet } from 'svelte';
+import { type Snippet, untrack } from 'svelte';
 import type { HTMLFormAttributes } from 'svelte/elements';
 import {
   type ControlInteractionEvent,
@@ -25,7 +29,10 @@ import {
   createControlInteractionRegistry,
 } from './control-interaction.js';
 import { setControlInteractionContext } from './control-interaction-context.js';
-import { validateBeforeSubmit } from './form-validation.js';
+import {
+  type FormValidationHandle,
+  validateBeforeSubmit,
+} from './form-validation.js';
 import StagedControlReview from './StagedControlReview.svelte';
 
 export interface Props extends Omit<HTMLFormAttributes, 'class'> {
@@ -78,6 +85,7 @@ const resolvedInteractionRegistry = $derived(
   interactionRegistry ?? localInteractionRegistry,
 );
 let formElement = $state<HTMLFormElement | null>(null);
+let validationHandle = $state<FormValidationHandle | null>(null);
 
 setControlInteractionContext({
   get formId() {
@@ -95,8 +103,18 @@ $effect(() => {
 
 $effect(() => {
   if (!validate || !formElement) return;
-  const handle = validateBeforeSubmit(formElement);
-  return () => handle.destroy();
+  const handle = untrack(() =>
+    validateBeforeSubmit(formElement!, { translate: i18n.t }),
+  );
+  validationHandle = handle;
+  return () => {
+    handle.destroy();
+    validationHandle = null;
+  };
+});
+
+$effect(() => {
+  validationHandle?.update({ translate: i18n.t, locale: i18n.locale });
 });
 
 export function getInteractionRegistry(): ControlInteractionRegistry {

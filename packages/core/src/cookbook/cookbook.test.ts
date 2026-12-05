@@ -432,6 +432,153 @@ describe('cookbook v1', () => {
     expect(result.warnings).toHaveLength(5);
   });
 
+  it('retains explicit overview title provenance and null clears, rejecting malformed variables', () => {
+    const input = {
+      version: 1,
+      recipes: [],
+      policies: [],
+      overviews: {
+        'section:known': {
+          version: 1,
+          added: [
+            {
+              id: 'generated',
+              type: 'note',
+              span: 2,
+              options: { title: 'Customer records' },
+              titleKey: 'overview.records',
+              titleVariables: { name: 'Customer' },
+            },
+          ],
+          changed: {
+            generated: {
+              titleKey: null,
+              titleVariables: null,
+              options: { title: 'Customer records' },
+            },
+          },
+        },
+      },
+    };
+    const valid = validateCookbook(input);
+    expect(valid.ok).toBe(true);
+    expect(matches(input)).toBe(true);
+    if (!valid.ok) return;
+    expect(valid.cookbook.overviews).toEqual(input.overviews);
+    const bad = structuredClone(input);
+    (
+      bad.overviews['section:known'].added[0] as Record<string, unknown>
+    ).titleVariables = { name: { nested: true } };
+    expect(matches(bad)).toBe(false);
+    const result = validateCookbook(bad);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(
+        result.cookbook.overviews?.['section:known'].added,
+      ).toBeUndefined();
+      expect(
+        result.diagnostics.some((d) => d.code === 'malformed_overview_widget'),
+      ).toBe(true);
+    }
+  });
+
+  const noteTitle = {
+    id: 'authored-note',
+    type: 'note',
+    span: 2,
+    options: { title: 'Original title', body: 'Authored note content' },
+  };
+  const notePatch = {
+    span: 3,
+    options: { title: 'Custom title', body: 'Patched note content' },
+  };
+  const overviewTitles = (
+    addedKey?: string | null,
+    patchKey?: string | null,
+  ) => ({
+    version: 1,
+    recipes: [],
+    policies: [],
+    overviews: {
+      'section:known': {
+        version: 1,
+        added: [
+          {
+            ...noteTitle,
+            ...(addedKey === undefined ? {} : { titleKey: addedKey }),
+          },
+        ],
+        changed: {
+          existing: {
+            ...notePatch,
+            ...(patchKey === undefined ? {} : { titleKey: patchKey }),
+          },
+        },
+      },
+    },
+  });
+
+  it.each([
+    '',
+    ' ',
+    '\t\u00a0\ufeff',
+  ])('rejects invalid added and patched overview title keys %j in the schema', (key) => {
+    const badAdded = overviewTitles(key, null);
+    expect(matches(badAdded)).toBe(false);
+    expect(validateCookbook(badAdded)).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          severity: 'warning',
+          code: 'malformed_overview_widget',
+          path: 'overviews.section:known.added[0]',
+        },
+      ],
+      cookbook: {
+        overviews: {
+          'section:known': {
+            changed: { existing: { ...notePatch, titleKey: null } },
+          },
+        },
+      },
+    });
+    const badPatch = overviewTitles(undefined, key);
+    expect(matches(badPatch)).toBe(false);
+    expect(validateCookbook(badPatch)).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          severity: 'warning',
+          code: 'malformed_overview_change',
+          path: 'overviews.section:known.changed.existing',
+        },
+      ],
+      cookbook: {
+        overviews: { 'section:known': { added: [noteTitle] } },
+      },
+    });
+  });
+
+  it.each([
+    overviewTitles(undefined, null),
+    overviewTitles(' overview.title ', '稿'),
+  ])('preserves valid overview title keys and custom captions', (input) => {
+    expect(matches(input)).toBe(true);
+    const result = validateCookbook(input);
+    if (!result.ok) throw new Error(result.errors.join('; '));
+    expect(result.diagnostics).toEqual([]);
+    expect(result.cookbook.overviews).toEqual(input.overviews);
+  });
+
+  it('rejects a null title key on an added widget', () => {
+    const input = overviewTitles(null, null);
+    expect(matches(input)).toBe(false);
+    expect(validateCookbook(input)).toMatchObject({
+      ok: true,
+      diagnostics: [{ code: 'malformed_overview_widget' }],
+    });
+  });
+
   it('rejects a malformed top-level overviews value', () => {
     const result = validateCookbook({
       version: 1,

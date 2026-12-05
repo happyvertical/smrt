@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 import type {
   DevelopmentRequestEvidence,
   DevelopmentRequestOrigin,
@@ -6,6 +11,8 @@ import type {
   DevelopmentRequestType,
   DevelopmentRequestVisibility,
 } from '../../types.js';
+import { fieldEnumLabel } from '../field-labels.js';
+import { L } from '../strings.js';
 
 export interface DevelopmentRequestListItem {
   id: string;
@@ -21,6 +28,8 @@ export interface DevelopmentRequestListItem {
 }
 
 export interface Props {
+  /** Time zone used for display; defaults to UTC for stable SSR. */
+  timeZone?: string;
   /** Filters requests to show only those from a specific requester. */
   requesterId?: string;
   /** Development requests to display in the list. */
@@ -30,9 +39,10 @@ export interface Props {
 }
 
 let {
+  timeZone = 'UTC',
   requesterId,
   requests,
-  emptyMessage = 'No development requests yet',
+  emptyMessage = undefined,
 }: Props = $props();
 
 const visibleRequests = $derived(
@@ -45,17 +55,22 @@ function formatWhen(value?: Date | string): string {
   if (!value) return '';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-CA', {
+  return date.toLocaleDateString(i18n.locale, {
+    timeZone,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
 }
+
+const emptyMessageText = $derived(
+  emptyMessage ?? t(L['projects.ui.no_development_requests_yet']),
+);
 </script>
 
 {#if visibleRequests.length === 0}
   <div class="smrt-development-request-list__empty" data-smrt-component="DevelopmentRequestList">
-    <p>{emptyMessage}</p>
+    <p>{emptyMessageText}</p>
   </div>
 {:else}
   <div class="smrt-development-request-list__root" data-smrt-component="DevelopmentRequestList">
@@ -63,31 +78,31 @@ function formatWhen(value?: Date | string): string {
       <article class="smrt-development-request-list__card" data-smrt-part="item">
         <header>
           <div>
-            <p class="smrt-development-request-list__eyebrow" data-smrt-part="label">{request.type}</p>
+            <p class="smrt-development-request-list__eyebrow" data-smrt-part="label">{fieldEnumLabel(t, 'requestType', request.type, true)}</p>
             <h3>{request.description}</h3>
           </div>
-          <span class="smrt-development-request-list__status smrt-development-request-list__status-{request.status}" data-smrt-part="status">{request.status}</span>
+          <span class="smrt-development-request-list__status smrt-development-request-list__status-{request.status}" data-smrt-part="status">{fieldEnumLabel(t, 'requestStatus', request.status)}</span>
         </header>
 
         <dl class="smrt-development-request-list__meta" data-smrt-part="meta">
           <div>
-            <dt>Visibility</dt>
-            <dd>{request.visibility ?? 'requester'}</dd>
+            <dt>{t(L["projects.ui.visibility"])}</dt>
+            <dd>{fieldEnumLabel(t, 'requestVisibility', request.visibility ?? 'requester')}</dd>
           </div>
           {#if request.origin}
             <div>
-              <dt>Origin</dt>
-              <dd>{request.origin}</dd>
+              <dt>{t(L["projects.ui.origin"])}</dt>
+              <dd>{fieldEnumLabel(t, 'requestOrigin', request.origin, true)}</dd>
             </div>
           {/if}
           {#if formatWhen(request.createdAt)}
             <div>
-              <dt>Submitted</dt>
+              <dt>{t(L["projects.ui.submitted"])}</dt>
               <dd>{formatWhen(request.createdAt)}</dd>
             </div>
           {/if}
           <div>
-            <dt>Evidence</dt>
+            <dt>{t(L["projects.ui.evidence"])}</dt>
             <dd>{request.evidence?.length ?? 0}</dd>
           </div>
         </dl>
@@ -156,7 +171,7 @@ function formatWhen(value?: Date | string): string {
   }
   .smrt-development-request-list__evidence-list {
     margin: 0.85rem 0 0;
-    padding-left: 1.2rem;
+    padding-inline-start: 1.2rem;
   }
   @media (max-width: 700px) {
     header {

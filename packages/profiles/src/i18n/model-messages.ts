@@ -1,0 +1,20 @@
+/** English captions and sourced help for exposed stock Cookbook models. */
+export const modelEnglishMessages = {
+  'profiles.models.ApiKey.label': 'Api Key',
+  'profiles.models.Bot.label': 'Bot',
+  'profiles.models.Bot.description': 'Bot profile type',
+  'profiles.models.MagicLinkToken.label': 'Magic Link Token',
+  'profiles.models.NostrIdentity.label': 'Nostr Identity',
+  'profiles.models.OidcIdentity.label': 'Oidc Identity',
+  'profiles.models.Organization.label': 'Organization',
+  'profiles.models.Organization.description': 'Organization profile type',
+  'profiles.models.Person.label': 'Person',
+  'profiles.models.Person.description': 'Person profile type',
+  'profiles.models.Profile.label': 'Profile',
+  'profiles.models.ProfileMetadata.label': 'Profile Metadata',
+  'profiles.models.ProfileMetafield.label': 'Profile Metafield',
+  'profiles.models.ProfileRelationship.label': 'Profile Relationship',
+  'profiles.models.ProfileRelationshipTerm.label': 'Profile Relationship Term',
+  'profiles.models.ProfileRelationshipType.label': 'Profile Relationship Type',
+  'profiles.models.ProfileType.label': 'Profile Type',
+} as const;

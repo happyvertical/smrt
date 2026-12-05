@@ -1,3 +1,4 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AI_PREFS_KEY,
@@ -15,6 +16,7 @@ import {
   type LocalSpeechModel,
   VOICE_PREFS_KEY,
 } from '../src/lib/assistant/voice.svelte.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import { recipes } from '../src/lib/recipes/index.ts';
 import { recipeState } from '../src/lib/recipes/state.svelte.ts';
 
@@ -350,4 +352,82 @@ describe('AiState', () => {
     expect(state.prefs.readAloud).toBe(false);
     expect(state.capabilities[2]?.state).toBe('off');
   });
+});
+
+it('speaks the current authored presentation while preserving the canonical transcript and model prose', async () => {
+  class Utterance {
+    constructor(readonly text: string) {}
+  }
+  vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
+  const synth = { speak: vi.fn(), cancel: vi.fn() };
+  const state = makeState(storage(), { synth });
+  const locale = createI18nContext(resolvePlannerSnapshot('en'));
+  const release = state.bindSpeechPresentation(locale);
+  recipeState.clear();
+  let answer: (text: string) => void = () => {};
+  const pending = new Promise<string>((resolve) => {
+    answer = resolve;
+  });
+  const model = vi
+    .fn()
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(
+      JSON.stringify({ reply: 'Raw host {label}', add: [], remove: [] }),
+    );
+  state.useChat({ message: model }, 'Host model');
+  state.setReadAloud(true);
+  try {
+    const transport = state.session.transport;
+    const action = transport.sendMessage({
+      threadId: 'planner',
+      clientRequestId: 'r101-spoken-action',
+      content: 'Add invoicing',
+    });
+    await vi.waitFor(() => expect(model).toHaveBeenCalledOnce());
+    locale.snapshot = resolvePlannerSnapshot('es');
+    answer(
+      JSON.stringify({ reply: '', add: ['commerce.invoicing'], remove: [] }),
+    );
+    const { assistantMessage } = await action;
+    if (!assistantMessage) throw new Error('Missing actual recipe receipt');
+    const presentation = transport.presentMessage?.(
+      assistantMessage,
+      locale.t,
+      locale.locale,
+    );
+    expect(presentation).toContain('Facturación');
+    expect(assistantMessage.content).toContain('Invoicing');
+    expect(synth.speak.mock.calls.map(([item]) => item.text).join('\n\n')).toBe(
+      presentation,
+    );
+    const canonical = JSON.stringify(transport.conversation());
+    const speakCount = synth.speak.mock.calls.length;
+    locale.snapshot = resolvePlannerSnapshot('en');
+    expect(synth.speak).toHaveBeenCalledTimes(speakCount);
+    expect(JSON.stringify(transport.conversation())).toBe(canonical);
+
+    synth.speak.mockClear();
+    locale.snapshot = resolvePlannerSnapshot('es');
+    const raw = await transport.sendMessage({
+      threadId: 'planner',
+      clientRequestId: 'r101-spoken-raw',
+      content: 'What next?',
+    });
+    if (!raw.assistantMessage) throw new Error('Missing literal model reply');
+    const presented = transport.presentMessage?.(
+      raw.assistantMessage,
+      locale.t,
+      locale.locale,
+    );
+    expect(raw.assistantMessage.content).toContain('Raw host {label}');
+    expect(presented).toContain('Raw host {label}');
+    expect(synth.speak.mock.calls.map(([item]) => item.text).join('\n\n')).toBe(
+      presented,
+    );
+  } finally {
+    release();
+    state.cancelSpeech();
+    recipeState.clear();
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * AI Loading Overlay Component
  *
@@ -9,6 +15,7 @@
 import { LoadingOverlay } from '@happyvertical/smrt-ui/feedback';
 import type { AILoadingState } from '../../../state/app-state.js';
 import { getAppStateContext } from '../../../state/context.js';
+import { renderBrowserAIMessage } from '../error-presentation.js';
 
 export interface Props {
   /** Custom loading message (overrides auto-detected phase label) */
@@ -44,17 +51,17 @@ const shouldShow = $derived(show ?? isLoading);
 function getPhaseLabel(phase: AILoadingState['phase']): string {
   switch (phase) {
     case 'checking':
-      return 'Checking AI capabilities...';
+      return t(L['ui.localized.a_i_loading_overlay.checking_ai_capabilities']);
     case 'downloading':
-      return 'Downloading AI models...';
+      return t(L['ui.localized.a_i_loading_overlay.downloading_ai_models']);
     case 'initializing':
-      return 'Initializing AI...';
+      return t(L['ui.localized.a_i_loading_overlay.initializing_ai']);
     case 'ready':
-      return 'AI Ready';
+      return t(L['ui.localized.a_i_loading_overlay.ai_ready']);
     case 'error':
-      return 'Error loading AI';
+      return t(L['ui.localized.a_i_loading_overlay.error_loading_ai']);
     default:
-      return 'Loading...';
+      return t(L['ui.localized.a_i_loading_overlay.loading']);
   }
 }
 
@@ -62,7 +69,12 @@ function getPhaseLabel(phase: AILoadingState['phase']): string {
 const overlayMessage = $derived(message ?? getPhaseLabel(aiLoading.phase));
 const overlayProgress = $derived(aiLoading.overallProgress);
 const overlayItems = $derived(aiLoading.loaded);
-const overlayError = $derived(aiLoading.error);
+const overlayError = $derived.by(() => {
+  const error = aiLoading.error;
+  return error
+    ? { message: renderBrowserAIMessage(packageI18n, error, error.message) }
+    : null;
+});
 </script>
 
 <LoadingOverlay

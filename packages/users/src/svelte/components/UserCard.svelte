@@ -176,7 +176,6 @@ const statusClass = $derived.by(() => {
     background-color: var(--smrt-color-surface-container-highest);
     color: var(--smrt-color-on-surface-variant);
     border-radius: var(--smrt-radius-lg);
-    text-transform: capitalize;
   }
   .smrt-user-card__status {
     font: var(--smrt-typography-label-small-font);

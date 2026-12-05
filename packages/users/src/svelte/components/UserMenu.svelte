@@ -41,10 +41,12 @@ const {
   signoutUrl = '/auth/signout',
   profileUrl = '/profile',
   settingsUrl = '/settings',
-  'aria-label': ariaLabel = 'User menu',
+  'aria-label': ariaLabel,
 }: Props = $props();
 
-const displayName = $derived(profile?.name ?? user?.name ?? 'User');
+const displayName = $derived(
+  profile?.name ?? user?.name ?? t(M['users.user_menu.user']),
+);
 const userEmail = $derived(profile?.email ?? user?.email);
 
 let open = $state(false);
@@ -183,7 +185,7 @@ function getInitials(name: string): string {
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={open ? `${menuId}-dropdown` : undefined}
-    aria-label={ariaLabel}
+    aria-label={ariaLabel ?? t(M['users.user_menu.label'])}
   >
     <span class="smrt-user-menu__avatar" data-smrt-part="icon" aria-hidden="true">
       {getInitials(displayName)}
@@ -224,7 +226,7 @@ function getInitials(name: string): string {
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
         </svg>
-        Profile
+        {t(M['users.user_menu.profile'])}
       </a>
       <a
         bind:this={itemEls[1]}
@@ -238,7 +240,7 @@ function getInitials(name: string): string {
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
         </svg>
-        Settings
+        {t(M['users.user_menu.settings'])}
       </a>
       <hr class="smrt-user-menu__divider" data-smrt-part="marker" />
       <a
@@ -265,6 +267,7 @@ function getInitials(name: string): string {
   .smrt-user-menu__root {
     position: relative;
     display: inline-block;
+    max-inline-size: 100%;
   }
   .smrt-user-menu__trigger {
     display: flex;
@@ -273,7 +276,8 @@ function getInitials(name: string): string {
     padding: var(--smrt-spacing-2) var(--smrt-spacing-3);
     cursor: pointer;
     position: relative;
-    overflow: hidden;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
   .smrt-user-menu__avatar {
     display: flex;
@@ -289,9 +293,12 @@ function getInitials(name: string): string {
   .smrt-user-menu__dropdown {
     position: absolute;
     top: 100%;
-    right: 0;
+    inset-inline-end: 0;
     margin-top: var(--smrt-spacing-1);
-    min-width: 200px;
+    min-inline-size: min(200px, calc(100vw - 2rem));
+    inline-size: max-content;
+    max-inline-size: min(320px, calc(100vw - 2rem));
+    overflow-wrap: anywhere;
     z-index: var(--smrt-z-index-dropdown, 1000);
     padding: var(--smrt-spacing-1) 0;
     overflow: hidden;
@@ -384,7 +391,7 @@ function getInitials(name: string): string {
   }
   .smrt-user-menu__trigger:focus-visible {
     outline: 2px solid var(--smrt-color-primary);
-    outline-offset: 2px;
+    outline-offset: var(--smrt-focus-ring-offset);
   }
   .smrt-user-menu__item:focus-visible {
     outline: 2px solid var(--smrt-color-primary);

@@ -15,7 +15,8 @@ interface Props {
   emptyLabel?: string;
 }
 let { activities, statuses = ['running'], label, emptyLabel }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 let paused = $state(false);
 const running = $derived(
   activities.filter(
@@ -31,7 +32,7 @@ function progress(activity: ShellActivity): string {
     Number.isFinite(activity.progress) &&
     activity.progress >= 0 &&
     activity.progress <= 100
-    ? ` · ${Math.round(activity.progress)}%`
+    ? ` · ${new Intl.NumberFormat(i18n.locale, { style: 'percent', maximumFractionDigits: 0 }).format(activity.progress / 100)}`
     : '';
 }
 function activityLabel(activity: ShellActivity): string {

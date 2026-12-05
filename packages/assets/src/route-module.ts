@@ -32,8 +32,11 @@ export type AssetsRouteModule = Omit<SmrtRouteModule, 'routes'> & {
 export const ASSETS_ROUTE_MODULE: AssetsRouteModule = {
   packageName: '@happyvertical/smrt-assets',
   displayName: 'Assets',
+  displayNameKey: 'assets.metadata.assets',
   description:
     'Package-owned route surface for browsing, selecting, and organizing assets.',
+  descriptionKey:
+    'assets.metadata.package_owned_route_surface_for_browsing_selecting_and_organizing_assets',
   routes: {
     manager: {
       ...ASSETS_ROUTE_META.manager,

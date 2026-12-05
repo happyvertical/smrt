@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-preferences",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "description": "Tenant defaults and per-user overrides for user-interface preferences (overview layouts, shell layout), validated per registered kind",
   "type": "module",
   "main": "./dist/index.js",
@@ -17,7 +17,17 @@
       "import": "./dist/index.js"
     },
     "./manifest": "./dist/manifest.json",
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
+    },
+    "./i18n/catalog": {
+      "types": "./dist/i18n/catalog.d.ts",
+      "import": "./dist/i18n/catalog.js",
+      "default": "./dist/i18n/catalog.js"
+    }
   },
   "scripts": {
     "build": "vite build --mode library",

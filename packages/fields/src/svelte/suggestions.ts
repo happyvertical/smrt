@@ -1,3 +1,7 @@
+import { L } from './i18n.remaining.js';
+import { FieldPolicyValidationError } from './interface-text.js';
+
+const pendingLoadErrorKey = L['fields.field_policy_suggestion_queue.dynamic_2'];
 /**
  * Structural browser contracts for field-policy suggestion review.
  *
@@ -34,7 +38,7 @@ export function parsePendingFieldPolicySuggestions(value: unknown): {
   total: number;
 } {
   if (!value || typeof value !== 'object') {
-    throw new Error('Unable to load pending field suggestions.');
+    throw new FieldPolicyValidationError(pendingLoadErrorKey);
   }
   const candidate = value as {
     suggestions?: unknown;
@@ -47,18 +51,18 @@ export function parsePendingFieldPolicySuggestions(value: unknown): {
     !Number.isSafeInteger(total) ||
     total < 0
   ) {
-    throw new Error('Unable to load pending field suggestions.');
+    throw new FieldPolicyValidationError(pendingLoadErrorKey);
   }
   const suggestions = candidate.suggestions.map(parseSuggestion);
   if (total < suggestions.length) {
-    throw new Error('Unable to load pending field suggestions.');
+    throw new FieldPolicyValidationError(pendingLoadErrorKey);
   }
   return { suggestions, total };
 }
 
 function parseSuggestion(value: unknown): FieldPolicySuggestion {
   if (!value || typeof value !== 'object') {
-    throw new Error('Unable to load pending field suggestions.');
+    throw new FieldPolicyValidationError(pendingLoadErrorKey);
   }
   const candidate = value as Partial<FieldPolicySuggestion> & {
     status?: unknown;
@@ -73,7 +77,7 @@ function parseSuggestion(value: unknown): FieldPolicySuggestion {
     !isRecord(candidate.evidence) ||
     (candidate.status !== undefined && candidate.status !== 'pending')
   ) {
-    throw new Error('Unable to load pending field suggestions.');
+    throw new FieldPolicyValidationError(pendingLoadErrorKey);
   }
   return {
     id: candidate.id,
@@ -92,13 +96,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Human-readable evidence without assuming a server-side evidence schema. */
 export function fieldPolicySuggestionEvidence(
   suggestion: FieldPolicySuggestion,
+  translate?: (
+    key: string,
+    variables?: Record<string, string | number>,
+  ) => string,
+  locale = 'en',
 ): string {
   const summary = suggestion.evidence.summary;
   if (typeof summary === 'string' && summary.trim()) return summary;
   const distinctUsers = suggestion.evidence.distinctUsers;
   const setCount = suggestion.evidence.setCount;
   if (typeof distinctUsers === 'number' && typeof setCount === 'number') {
-    return `${distinctUsers} users set this field ${setCount} times.`;
+    return translate
+      ? translate(L['fields.policy.usage'], {
+          users: new Intl.NumberFormat(locale).format(distinctUsers),
+          count: new Intl.NumberFormat(locale).format(setCount),
+        })
+      : `${distinctUsers} users set this field ${setCount} times.`;
   }
-  return 'Based on recent organization field usage.';
+  return translate
+    ? translate(L['fields.policy.usage_fallback'])
+    : 'Based on recent organization field usage.';
 }

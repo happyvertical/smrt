@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from './strings.js';
 /**
  * ActionBar - Bulk action bar for selected assets
  *
@@ -12,7 +13,8 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from './i18n.js';
 import type { ActionBarProps } from './types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   selectedAssets,
@@ -56,13 +58,13 @@ const count = $derived(selectedAssets.length);
 {#if count > 0}
   <div class="smrt-action-bar__root" data-smrt-component="ActionBar">
     <div class="smrt-action-bar__left" data-smrt-part="group">
-      <span class="smrt-action-bar__count" data-smrt-part="count">{count} selected</span>
+      <span class="smrt-action-bar__count" data-smrt-part="count">{t(L[count === 1 ? "assets.ui.selected_one" : "assets.ui.selected_other"], { count: count.toLocaleString(i18n.locale) })}</span>
       <Button
         variant="ghost"
         size="sm"
         onclick={() => (onclearselection ?? onClearSelection)()}
       >
-        Clear
+        {t(L["assets.ui.clear"])}
       </Button>
     </div>
 
@@ -91,7 +93,7 @@ const count = $derived(selectedAssets.length);
           <path d="M14 11v6"></path>
           <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"></path>
         </svg>
-        Delete
+        {t(L["assets.ui.delete"])}
       </Button>
     </div>
   </div>
@@ -99,10 +101,7 @@ const count = $derived(selectedAssets.length);
   <!-- Delete confirmation — library ConfirmDialog (S10 #1415) -->
   <ConfirmDialog
     open={showDeleteConfirm}
-    title={t(M['assets.action_bar.delete_confirm_title'], {
-      count,
-      plural: count > 1 ? 's' : '',
-    })}
+    title={t(L[count === 1 ? "assets.ui.delete_title_one" : "assets.ui.delete_title_other"], { count: count.toLocaleString(i18n.locale) })}
     message={count > 1
       ? t(M['assets.action_bar.delete_confirm_message_other'])
       : t(M['assets.action_bar.delete_confirm_message_one'])}

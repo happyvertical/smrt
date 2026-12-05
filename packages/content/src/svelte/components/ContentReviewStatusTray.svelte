@@ -7,6 +7,10 @@ export type {
 </script>
 
 <script lang="ts">
+import { useI18n as useUIText } from '../i18n-context.js';
+import { L } from '../i18n.remaining.js';
+const { t: uiText } = useUIText();
+
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type {
   ContentReviewStatusIcon,
@@ -30,9 +34,11 @@ let {
   items = [],
   activeId = null,
   open = false,
-  label = 'Review status',
+  label: labelProp,
   onSelect = undefined,
 }: Props = $props();
+
+const label = $derived(labelProp ?? uiText(L["content.content_review_status_tray.dynamic_1"]));
 </script>
 
 {#snippet trayIcon(icon: ContentReviewStatusIcon)}

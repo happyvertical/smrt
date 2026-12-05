@@ -51,12 +51,12 @@ describe('RoutingRationale', () => {
     expect(screen.getByText('eligible')).toBeInTheDocument();
     expect(screen.getByText('ineligible')).toBeInTheDocument();
     // Boolean-true factors render as bare chips; others as key: value.
-    expect(screen.getByText('weeklyAvailable')).toBeInTheDocument();
+    expect(screen.getByText('Weekly availability')).toBeInTheDocument();
     expect(
-      screen.getByText('projectQualification: expert'),
+      screen.getByText('Project qualification: Expert'),
     ).toBeInTheDocument();
-    expect(screen.getByText('projectQualification: none')).toBeInTheDocument();
-    expect(screen.getByText('openCases: 2')).toBeInTheDocument();
+    expect(screen.getByText('Project qualification: None')).toBeInTheDocument();
+    expect(screen.getByText('Open cases: 2')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 

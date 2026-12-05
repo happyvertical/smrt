@@ -4,6 +4,7 @@ import type { AIClientOptions } from '@happyvertical/ai';
 import { createLogger } from '@happyvertical/logger';
 import type { SmrtCollectionOptions } from '@happyvertical/smrt-core';
 import {
+  field,
   importOptionalDependency,
   ObjectRegistry,
   SmrtCollection,
@@ -161,11 +162,18 @@ export class Contents extends SmrtCollection<Content> {
   /**
    * Directory to store content files
    */
+  @field({ labelKey: 'content.schema.Contents.contentDir.label' })
   public contentDir?: string;
 
   /**
-   * Cache for loaded content
+   * Cache for loaded content, always initialized by the constructor so the
+   * collection retains a consistent in-memory identity map.
    */
+  @field({
+    required: true,
+    requiredFor: 'integrity',
+    labelKey: 'content.schema.Contents.loaded.label',
+  })
   public loaded: Map<string, Content>;
 
   /**

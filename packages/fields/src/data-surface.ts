@@ -208,11 +208,6 @@ export function policyToDataSurfaceDescriptor(
     const restricted =
       (column.readable === false || isSensitiveColumn(column)) &&
       !isAuthorizedColumn(column, options);
-    const rowKeyHidden =
-      column.id === rowKey &&
-      (staticHidden.has(column.id) ||
-        column.visibility === 'hidden' ||
-        field?.visibility === 'hidden');
     const effective = policyColumn(
       column,
       field,
@@ -220,20 +215,18 @@ export function policyToDataSurfaceDescriptor(
       structural,
       restricted,
     );
-    return { column, effective, field, structural, index, rowKeyHidden };
+    return { column, effective, index };
   });
 
   // A hidden data field must not be describable or restorable. The row key is
   // the one technical exception: mounted surfaces must retain stable identity,
-  // but it has no read/query capabilities when policy-hidden.
+  // while a hidden row key has no read or query capabilities and cannot
+  // satisfy a declared action dependency.
   const hiddenColumnIds = new Set<string>();
   const columns = mapped
     .filter(({ column, effective }) => {
-      const hidden =
-        staticHidden.has(column.id) ||
-        column.visibility === 'hidden' ||
-        effective.visibility === 'hidden';
-      if (hidden && column.id !== rowKey) hiddenColumnIds.add(column.id);
+      const hidden = effective.visibility === 'hidden';
+      if (hidden) hiddenColumnIds.add(column.id);
       return !hidden || column.id === rowKey;
     })
     .sort((left, right) => {
@@ -243,8 +236,8 @@ export function policyToDataSurfaceDescriptor(
       const rightOrder = right.effective.order ?? Number.POSITIVE_INFINITY;
       return leftOrder - rightOrder || left.index - right.index;
     })
-    .map(({ effective, column, rowKeyHidden }) =>
-      column.id === rowKey && (hiddenColumnIds.has(column.id) || rowKeyHidden)
+    .map(({ effective, column }) =>
+      column.id === rowKey && hiddenColumnIds.has(column.id)
         ? {
             ...effective,
             visibility: 'hidden' as const,

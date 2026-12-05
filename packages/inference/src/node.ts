@@ -41,6 +41,7 @@ import {
   resolveInferenceCapabilities,
 } from '@happyvertical/smrt-core';
 import { candidateLabel, findInferenceConfigIssues } from './config.js';
+import { withInferencePresentation } from './i18n/presentation.js';
 import type { InferenceConfigIssue } from './types.js';
 
 export type InferenceDoctorStatus = 'ok' | 'warn' | 'error';
@@ -392,11 +393,14 @@ export async function probeInferenceCandidate(
   const env = options.env ?? process.env;
   const preset = text(candidate.preset);
   if (preset && !isInferencePresetId(preset)) {
-    return {
-      reachable: false,
-      durationMs: 0,
-      detail: `not probed: unknown preset "${preset}"`,
-    };
+    return withInferencePresentation(
+      {
+        reachable: false,
+        durationMs: 0,
+        detail: `not probed: unknown preset "${preset}"`,
+      },
+      'detail',
+    );
   }
   if (
     (text(candidate.apiKey) || text(candidate.apiKeyEnv)) &&
@@ -406,21 +410,27 @@ export async function probeInferenceCandidate(
     // Core's pair rule: a candidate's own key travels only with its own
     // endpoint. Refuse before any request rather than sending it to a
     // provider default.
-    return {
-      reachable: false,
-      durationMs: 0,
-      detail:
-        'not probed: a candidate key needs its own baseUrl (it is never sent to a provider default endpoint)',
-    };
+    return withInferencePresentation(
+      {
+        reachable: false,
+        durationMs: 0,
+        detail:
+          'not probed: a candidate key needs its own baseUrl (it is never sent to a provider default endpoint)',
+      },
+      'detail',
+    );
   }
   const request = probeRequest(candidate, resolveKey(candidate, env));
   if (!request) {
-    return {
-      reachable: false,
-      skipped: true,
-      durationMs: 0,
-      detail: `no cheap probe for provider "${candidate.provider ?? 'default'}"`,
-    };
+    return withInferencePresentation(
+      {
+        reachable: false,
+        skipped: true,
+        durationMs: 0,
+        detail: `no cheap probe for provider "${candidate.provider ?? 'default'}"`,
+      },
+      'detail',
+    );
   }
   const doFetch = options.fetch ?? globalThis.fetch;
   const controller = new AbortController();
@@ -441,12 +451,15 @@ export async function probeInferenceCandidate(
       response.type === 'opaqueredirect' ||
       (response.status >= 300 && response.status < 400)
     ) {
-      return {
-        reachable: false,
-        status: response.status || undefined,
-        durationMs,
-        detail: `${where} redirected (not followed: the key stays with its own endpoint)`,
-      };
+      return withInferencePresentation(
+        {
+          reachable: false,
+          status: response.status || undefined,
+          durationMs,
+          detail: `${where} redirected (not followed: the key stays with its own endpoint)`,
+        },
+        'detail',
+      );
     }
     if (response.ok) {
       let capabilities: InferenceCapabilityEvidence | undefined;
@@ -458,13 +471,16 @@ export async function probeInferenceCandidate(
       } catch {
         // A listing that is not JSON still proves reachability.
       }
-      return {
-        reachable: true,
-        status: response.status,
-        durationMs,
-        detail: `${where} answered ${response.status}`,
-        ...(capabilities ? { capabilities } : {}),
-      };
+      return withInferencePresentation(
+        {
+          reachable: true,
+          status: response.status,
+          durationMs,
+          detail: `${where} answered ${response.status}`,
+          ...(capabilities ? { capabilities } : {}),
+        },
+        'detail',
+      );
     }
     const why =
       response.status === 401 || response.status === 403
@@ -472,21 +488,27 @@ export async function probeInferenceCandidate(
         : response.status === 402 || response.status === 429
           ? 'quota or rate limit'
           : 'endpoint error';
-    return {
-      reachable: false,
-      status: response.status,
-      durationMs,
-      detail: `${where} answered ${response.status} (${why})`,
-    };
+    return withInferencePresentation(
+      {
+        reachable: false,
+        status: response.status,
+        durationMs,
+        detail: `${where} answered ${response.status} (${why})`,
+      },
+      'detail',
+    );
   } catch (error) {
     const aborted = controller.signal.aborted;
-    return {
-      reachable: false,
-      durationMs: Date.now() - started,
-      detail: aborted
-        ? `${where} did not answer within ${timeoutMs} ms`
-        : `${where} unreachable (${error instanceof Error ? error.name : 'error'})`,
-    };
+    return withInferencePresentation(
+      {
+        reachable: false,
+        durationMs: Date.now() - started,
+        detail: aborted
+          ? `${where} did not answer within ${timeoutMs} ms`
+          : `${where} unreachable (${error instanceof Error ? error.name : 'error'})`,
+      },
+      'detail',
+    );
   } finally {
     clearTimeout(timer);
   }

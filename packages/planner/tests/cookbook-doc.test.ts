@@ -1,3 +1,4 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportFileName } from '../src/lib/cookbook/file.ts';
 import { cookbookFromLegacySearch } from '../src/lib/cookbook/legacy.ts';
@@ -22,6 +23,7 @@ import {
   parseCookbook,
   parseCookbookText,
 } from '../src/lib/cookbook/validate.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import { selection } from '../src/lib/planner/selection.svelte.ts';
 import { recipeState } from '../src/lib/recipes/state.svelte.ts';
 
@@ -457,6 +459,64 @@ describe('review fixes', () => {
     expect(imported.ok).toBe(true);
     store.save();
     expect(storage.data.get(STORAGE_KEY)).toContain('commerce.sales');
+  });
+
+  it.each([
+    true,
+    false,
+  ])('presents the selected recovery branch when backup succeeds: %s', (backedUp) => {
+    const storage = fakeStorage();
+    storage.setItem(STORAGE_KEY, '{nope');
+    const set = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (!backedUp && key === UNREADABLE_KEY) throw new Error('quota');
+      set(key, value);
+    };
+    const { t } = createI18nContext(resolvePlannerSnapshot('es'));
+    const store = new CookbookStore();
+    store.hydrate('', storage, t);
+    expect(store.loadNotice).toBe(
+      t(
+        backedUp
+          ? 'planner.cookbook.hydration.backed_up'
+          : 'planner.cookbook.hydration.backup_refused',
+        { reason: t('planner.copy.this_file_is_not_valid_json_1f109b') },
+      ),
+    );
+    expect(store.loadNotice).toContain('No se pudo leer el recetario guardado');
+    expect(storage.data.get(UNREADABLE_KEY)).toBe(
+      backedUp ? '{nope' : undefined,
+    );
+    expect(store.save()).toBe(backedUp);
+    if (!backedUp) expect(storage.data.get(STORAGE_KEY)).toBe('{nope');
+  });
+
+  it('presents unavailable recipe and feature IDs as literal data retained in saved and exported cookbooks', () => {
+    const recipe = 'future.recipe';
+    const feature = '@future/package:Feature';
+    const storage = fakeStorage();
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...valid,
+        recipes: ['commerce.sales', recipe],
+        features: [feature],
+      }),
+    );
+    const { t, locale } = createI18nContext(resolvePlannerSnapshot('es'));
+    const store = new CookbookStore();
+    store.hydrate('', storage, t);
+    expect(store.presentUnavailableNotice(t, locale)).toBe(
+      '2 recetas de este recetario no están disponibles en esta versión: future.recipe, @future/package:Feature. Se conservan al guardar o exportar.',
+    );
+    expect(store.save()).toBe(true);
+    for (const cookbook of [
+      store.snapshot(),
+      JSON.parse(storage.data.get(STORAGE_KEY) ?? '{}'),
+    ]) {
+      expect(cookbook.recipes).toContain(recipe);
+      expect(cookbook.features).toEqual([feature]);
+    }
   });
 
   it('keeps the legacy URL when the migrated cookbook could not be stored', () => {

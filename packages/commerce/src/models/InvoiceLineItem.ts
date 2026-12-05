@@ -101,7 +101,10 @@ export class InvoiceLineItem extends SmrtObject {
   /**
    * Parent invoice
    */
-  @field({ description: 'The invoice this line belongs to.' })
+  @field({
+    description: 'The invoice this line belongs to.',
+    descriptionKey: 'commerce.fields.invoicelineitem.invoiceid.description',
+  })
   @foreignKey('Invoice', { role: 'items' })
   invoiceId: string = '';
 
@@ -111,6 +114,8 @@ export class InvoiceLineItem extends SmrtObject {
   @field({
     description:
       'Frozen source basis used to cap and reproduce an issued credit line.',
+    descriptionKey:
+      'commerce.fields.invoicelineitem.creditcalculationbasisjson.description',
   })
   creditCalculationBasisJson = '';
 
@@ -146,7 +151,10 @@ export class InvoiceLineItem extends SmrtObject {
   /**
    * Item description
    */
-  @field({ description: 'What is being billed on this line.' })
+  @field({
+    description: 'What is being billed on this line.',
+    descriptionKey: 'commerce.fields.invoicelineitem.description.description',
+  })
   description: string = '';
 
   /**
@@ -158,7 +166,10 @@ export class InvoiceLineItem extends SmrtObject {
   productId: string | null = null;
 
   /** Nonnegative decimal quantity (hours, weight, units), up to six fractional digits. */
-  @field({ description: 'How many.' })
+  @field({
+    description: 'How many.',
+    descriptionKey: 'commerce.fields.invoicelineitem.quantity.description',
+  })
   quantity: number = 1.0;
 
   /**
@@ -173,6 +184,7 @@ export class InvoiceLineItem extends SmrtObject {
   @field({
     description:
       "The price of one, before discount; includes tax when the document's prices include tax.",
+    descriptionKey: 'commerce.fields.invoicelineitem.unitprice.description',
     ui: { format: 'money' },
   })
   unitPrice: number = 0;
@@ -198,6 +210,7 @@ export class InvoiceLineItem extends SmrtObject {
   @field({
     description:
       'The stored fractional tax rate for this line (0.05 means 5%).',
+    descriptionKey: 'commerce.fields.invoicelineitem.taxrate.description',
   })
   taxRate: number = 0.0;
 
@@ -251,6 +264,7 @@ export class InvoiceLineItem extends SmrtObject {
   @field({
     description:
       "The line amount: net of discount, and including tax only when the document's prices include tax.",
+    descriptionKey: 'commerce.fields.invoicelineitem.amount.description',
     ui: { format: 'money' },
   })
   amount: number = 0;

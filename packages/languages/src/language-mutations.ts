@@ -137,6 +137,38 @@ export interface GeneratedLanguageMutation {
   aiModel: string | null;
 }
 
+/** Read the enqueue-time fence without claiming or initializing a revision. */
+export async function areLanguageRevisionsCurrent(
+  options: SmrtClassOptions,
+  scope: LanguageMutationScope,
+  input: Pick<
+    GeneratedLanguageMutation,
+    'key' | 'locale' | 'expectedRevision' | 'expectedAppRevision'
+  >,
+): Promise<boolean> {
+  const db = await database(options);
+  const context = scopeContext(scope);
+  const { rows } = await db.query(
+    'SELECT context, revision FROM _smrt_language_mutation_revisions WHERE key = ? AND locale = ? AND context IN (?, ?)',
+    input.key,
+    normalizeLocale(input.locale),
+    context,
+    '__app__',
+  );
+  return (
+    rows.some(
+      (row) =>
+        row.context === context && row.revision === input.expectedRevision,
+    ) &&
+    (scope.type === 'app' ||
+      rows.some(
+        (row) =>
+          row.context === '__app__' &&
+          row.revision === input.expectedAppRevision,
+      ))
+  );
+}
+
 /** Claim revision and persist in one transaction; rollback retains the old token. */
 export async function commitGeneratedLanguage(
   options: SmrtClassOptions,

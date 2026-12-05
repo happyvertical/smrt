@@ -1,8 +1,24 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  type Feedback,
+  feedbackText,
+  literalFeedback,
+  ownedFeedback,
+} from '../../i18n/feedback.js';
+import { M as ShellM } from '../../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+const { approvalHeading, splitApprovals } = $derived(
+  createLocalizedApprovals(shellT, shellI18n.locale),
+);
+
 import ApprovalCard from '#lib/components/ApprovalCard.svelte';
 import { ApiError, decideApproval } from '#lib/ui/api.js';
-import { approvalHeading, splitApprovals } from '#lib/ui/approvals.js';
+import { createLocalizedApprovals } from '#lib/ui/approvals.js';
 import { DEPENDS } from '#lib/ui/events.js';
+import type { ApprovalView } from '#lib/ui/types.js';
 import { invalidate } from '$app/navigation';
 import type { PageProps } from './$types';
 
@@ -10,48 +26,75 @@ let { data }: PageProps = $props();
 
 const groups = $derived(splitApprovals(data.approvals));
 let busyId = $state('');
-let messages: Record<string, string> = $state({});
-let status = $state('');
+let messages: Record<string, Feedback | null> = $state({});
+let status = $state<Feedback | (() => Feedback) | null>(null);
 
-async function decide(id: string, summary: string, approve: boolean) {
+async function decide(approval: ApprovalView, approve: boolean) {
+  // Snapshot semantic input: list refreshes must not rename the action just decided.
+  const decidedApproval = structuredClone($state.snapshot(approval));
+  const id = decidedApproval.id;
   busyId = id;
-  messages = { ...messages, [id]: '' };
-  status = '';
+  messages = { ...messages, [id]: null };
+  status = null;
   try {
     const { data: out } = await decideApproval(id, approve);
     if (out.status === 'unknown') {
       messages = {
         ...messages,
-        [id]:
-          out.error ||
-          'Whether the change was applied is not known yet; reopen the app and check.',
+        [id]: out.error
+          ? literalFeedback(out.error)
+          : ownedFeedback(
+              ShellM[
+                'app_shell.page.whether_the_change_was_applied_is_not_known_yet_reopen_the_app_and_check'
+              ],
+            ),
       };
-      status = `Approved, but the outcome is unknown: ${summary}`;
+      status = () =>
+        ownedFeedback(
+          ShellM['app_shell.page.approved_but_the_outcome_is_unknown_3cd558'],
+          { summary: approvalHeading(decidedApproval) },
+        );
     } else if (out.status === 'failed') {
       messages = {
         ...messages,
-        [id]: out.error || 'The change was approved but could not be applied.',
+        [id]: out.error
+          ? literalFeedback(out.error)
+          : ownedFeedback(
+              ShellM[
+                'app_shell.page.the_change_was_approved_but_could_not_be_applied'
+              ],
+            ),
       };
-      status = `Approved, but it failed: ${summary}`;
+      status = () =>
+        ownedFeedback(ShellM['app_shell.page.approved_but_it_failed_3dc51b'], {
+          summary: approvalHeading(decidedApproval),
+        });
     } else {
-      status = `${approve ? 'Approved' : 'Denied'}: ${summary}`;
+      status = () =>
+        ownedFeedback(
+          approve
+            ? ShellM['app_shell.page.approved']
+            : ShellM['app_shell.page.denied'],
+          undefined,
+          `: ${approvalHeading(decidedApproval)}`,
+        );
     }
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) {
-      messages = { ...messages, [id]: 'This request no longer exists.' };
-    } else if (e instanceof ApiError && e.status === 409) {
-      messages = {
-        ...messages,
-        [id]: `${e.message}. The list has been refreshed.`,
-      };
-    } else {
-      messages = {
-        ...messages,
-        [id]:
-          e instanceof ApiError ? e.message : 'Could not send your decision.',
-      };
-    }
-    status = messages[id];
+    const message =
+      e instanceof ApiError && e.status === 404
+        ? ownedFeedback(ShellM['app_shell.page.this_request_no_longer_exists'])
+        : e instanceof ApiError && e.status === 409
+          ? ownedFeedback(
+              ShellM['app_shell.page.the_list_has_been_refreshed_eb6c9d'],
+              { value1: e.message },
+            )
+          : e instanceof ApiError
+            ? literalFeedback(e.message)
+            : ownedFeedback(
+                ShellM['app_shell.page.could_not_send_your_decision'],
+              );
+    messages = { ...messages, [id]: message };
+    status = message;
   } finally {
     busyId = '';
     await Promise.all([
@@ -62,32 +105,32 @@ async function decide(id: string, summary: string, approve: boolean) {
 }
 </script>
 
-<svelte:head><title>Approvals</title></svelte:head>
+<svelte:head><title>{shellT(ShellM["app_shell.page.approvals"])}</title></svelte:head>
 
 <div class="smrt-app-shell__page" data-smrt-component="AppShellApprovals">
   <header class="smrt-app-shell__head" data-smrt-part="header">
     <div>
-      <h1>Approvals</h1>
-      <p class="smrt-app-shell__sub" data-smrt-part="description">Risky changes wait here until you decide.</p>
+      <h1>{shellT(ShellM["app_shell.page.approvals"])}</h1>
+      <p class="smrt-app-shell__sub" data-smrt-part="description">{shellT(ShellM["app_shell.page.risky_changes_wait_here_until_you_decide"])}</p>
     </div>
   </header>
 
-  <p class="smrt-app-shell-approvals__sr-only" role="status" aria-live="polite" data-smrt-part="label">{status}</p>
+  <p class="smrt-app-shell-approvals__sr-only" role="status" aria-live="polite" data-smrt-part="label">{feedbackText(typeof status === 'function' ? status() : status,shellT)}</p>
 
   <section aria-labelledby="pending-h">
     <h2 id="pending-h">
-      Waiting for you{#if groups.pending.length} ({groups.pending.length}){/if}
+      {shellT(ShellM["app_shell.page.waiting_for_you"])}{#if groups.pending.length} ({groups.pending.length}){/if}
     </h2>
     {#if groups.pending.length === 0}
-      <div class="smrt-app-shell__empty" data-smrt-part="empty"><p class="smrt-app-shell__muted" data-smrt-part="description">Nothing is waiting for a decision.</p></div>
+      <div class="smrt-app-shell__empty" data-smrt-part="empty"><p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.nothing_is_waiting_for_a_decision"])}</p></div>
     {:else}
       <div aria-live="polite">
         {#each groups.pending as approval (approval.id)}
           <ApprovalCard owner={data.session?.user}
             {approval}
             busy={busyId === approval.id}
-            message={messages[approval.id]}
-            ondecide={(approve) => decide(approval.id, approvalHeading(approval), approve)}
+            message={feedbackText(messages[approval.id],shellT)}
+            ondecide={(approve) => decide(approval, approve)}
           />
         {/each}
       </div>
@@ -96,7 +139,7 @@ async function decide(id: string, summary: string, approve: boolean) {
 
   {#if groups.decided.length}
     <section aria-labelledby="decided-h" class="smrt-app-shell-approvals__decided" data-smrt-part="section">
-      <h2 id="decided-h">Decided</h2>
+      <h2 id="decided-h">{shellT(ShellM["app_shell.page.decided"])}</h2>
       {#each groups.decided as approval (approval.id)}
         <ApprovalCard owner={data.session?.user} {approval} />
       {/each}

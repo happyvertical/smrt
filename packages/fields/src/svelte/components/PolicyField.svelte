@@ -1,4 +1,8 @@
 <script lang="ts">
+import { useI18n } from '../i18n-context.js';
+
+const { t } = useI18n();
+
 /**
  * PolicyField — layout-neutral wrapper around any input.
  *
@@ -31,6 +35,7 @@
  */
 import type { Snippet } from 'svelte';
 import { tryGetFieldPolicyContext } from '../context.svelte.js';
+import { fieldPolicyHelp, fieldPolicyLabel } from '../interface-text.js';
 import type { PolicyFieldSnippetProps } from '../types.js';
 
 export interface Props {
@@ -113,9 +118,9 @@ const visible = $derived.by(() => {
   return context.mode.current === 'advanced';
 });
 
-const label = $derived(labelOverride ?? resolvedField?.label ?? null);
+const label = $derived(labelOverride ?? fieldPolicyLabel(resolvedField, t));
 
-const help = $derived(helpOverride ?? resolvedField?.help ?? null);
+const help = $derived(helpOverride ?? fieldPolicyHelp(resolvedField, t));
 
 const required = $derived(resolvedField?.required ?? false);
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
 /**
  * DayView Component
  * Full event list for a specific day with optional weather
@@ -13,7 +14,8 @@ import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
 import type { DayEventDetail, DayForecast } from '../../types-generic';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Date to display events for in this view. */
@@ -38,7 +40,7 @@ const {
 
 // Format full date
 const formattedDate = $derived(
-  date.toLocaleDateString('en-US', {
+  date.toLocaleDateString(i18n.locale, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -90,13 +92,13 @@ const groupedEvents = $derived(() => {
 function getTypeLabel(type: string): string {
   switch (type) {
     case 'game':
-      return 'Games';
+      return t('ui.day_view.games');
     case 'meeting':
-      return 'Meetings';
+      return t('ui.day_view.meetings');
     case 'event':
-      return 'Events';
+      return t('ui.day_view.events');
     default:
-      return 'Other';
+      return t('ui.day_view.other');
   }
 }
 </script>

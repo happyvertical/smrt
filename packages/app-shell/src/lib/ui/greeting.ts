@@ -1,11 +1,18 @@
-// The home page greeting. The owner's name comes from the session layout
-// (`session.user.name`, read from the profile by app-runtime); a desktop owner
-// has a name and an EMPTY email, so the email is never the greeting.
-
-/** "Hello, Ada." with a name, plain "Hello." without one. */
-export function greeting(
-  user: { name?: string | null } | null | undefined,
-): string {
-  const name = user?.name?.trim();
-  return name ? `Hello, ${name}.` : 'Hello.';
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
+/** Request-local presentation helpers. Canonical persisted command grammar stays unchanged. */
+export function createLocalizedGreeting(
+  shellTranslate: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+) {
+  function greeting(user: { name?: string | null } | null | undefined): string {
+    const name = user?.name?.trim();
+    return name
+      ? shellTranslate('app_shell.greeting.hello_c1e302', { name: name })
+      : shellTranslate('app_shell.greeting.hello_2d8bd7');
+  }
+  return { greeting };
 }
+export const { greeting } = createLocalizedGreeting();

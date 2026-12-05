@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../i18n.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * DirectiveReviewQueue — the minimal human-in-the-loop surface for the persona
  * learning loop (#1889).
@@ -11,8 +17,8 @@
  */
 import { Textarea } from '@happyvertical/smrt-ui/forms';
 import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
-import type { DirectiveProposalView } from '../types.js';
-import { confidencePercent, statusBadgeVariant } from '../types.js';
+import type { DirectiveProposalView, DirectiveReviewStatus } from '../types.js';
+import { statusBadgeVariant } from '../types.js';
 
 export interface Props {
   /** Proposals to review (typically the pending queue). */
@@ -44,27 +50,33 @@ function approve(proposal: DirectiveProposalView): void {
     edited !== undefined && edited !== proposal.proposedInstructions;
   onApprove?.(proposal.id, changed ? edited : undefined);
 }
+const STATUS: Record<DirectiveReviewStatus, string> = {
+  pending: M['personas.interface.status_pending'],
+  approved: M['personas.interface.status_approved'],
+  rejected: M['personas.interface.status_rejected'],
+  superseded: M['personas.interface.status_superseded'],
+};
 </script>
 
 <section class="smrt-directive-review-queue__root" data-smrt-component="DirectiveReviewQueue">
   {#if proposals.length === 0}
-    <p class="smrt-directive-review-queue__empty" data-smrt-part="empty">No directive proposals awaiting review.</p>
+    <p class="smrt-directive-review-queue__empty" data-smrt-part="empty">{t(M["personas.interface.no_directive_proposals_awaiting_review"])}</p>
   {:else}
     {#each proposals as proposal (proposal.id)}
       {@const locked = busy || proposal.status !== 'pending'}
       <Card variant="outlined">
         <div class="smrt-directive-review-queue__header" data-smrt-part="header">
           <span class="smrt-directive-review-queue__title" data-smrt-part="title">
-            {proposal.personaName ?? proposal.agentClass ?? 'Persona directive'}
+            {proposal.personaName ?? proposal.agentClass ?? t(M["personas.interface.persona_directive"])}
           </span>
           <span class="smrt-directive-review-queue__badges" data-smrt-part="meta">
             {#if proposal.confidence != null}
               <Badge variant="info" size="sm">
-                {confidencePercent(proposal.confidence)} confidence
+                {t(M["personas.interface.confidence"], { value: new Intl.NumberFormat(i18n.locale, { style: "percent", maximumFractionDigits: 0 }).format(proposal.confidence) })}
               </Badge>
             {/if}
             <Badge variant={statusBadgeVariant(proposal.status)} size="sm">
-              {proposal.status}
+              {t(Object.hasOwn(STATUS, proposal.status) ? STATUS[proposal.status] : M['personas.interface.status_other'])}
             </Badge>
           </span>
         </div>
@@ -73,11 +85,11 @@ function approve(proposal: DirectiveProposalView): void {
 
         <div class="smrt-directive-review-queue__diff" data-smrt-part="body">
           <div class="smrt-directive-review-queue__column" data-smrt-part="group">
-            <h4 class="smrt-directive-review-queue__column-title" data-smrt-part="title">Current</h4>
-            <pre class="smrt-directive-review-queue__pre" data-smrt-part="body">{proposal.currentInstructions || '(none)'}</pre>
+            <h4 class="smrt-directive-review-queue__column-title" data-smrt-part="title">{t(M["personas.interface.current"])}</h4>
+            <pre class="smrt-directive-review-queue__pre" data-smrt-part="body">{proposal.currentInstructions || t(M["personas.interface.none"])}</pre>
           </div>
           <div class="smrt-directive-review-queue__column" data-smrt-part="group">
-            <h4 class="smrt-directive-review-queue__column-title" data-smrt-part="title">Proposed</h4>
+            <h4 class="smrt-directive-review-queue__column-title" data-smrt-part="title">{t(M["personas.interface.proposed"])}</h4>
             <Textarea
               value={draftFor(proposal)}
               rows={5}
@@ -98,7 +110,7 @@ function approve(proposal: DirectiveProposalView): void {
             disabled={locked}
             onclick={() => approve(proposal)}
           >
-            Approve
+            {t(M["personas.interface.approve"])}
           </Button>
           <Button
             variant="danger"
@@ -106,7 +118,7 @@ function approve(proposal: DirectiveProposalView): void {
             disabled={locked}
             onclick={() => onReject?.(proposal.id)}
           >
-            Reject
+            {t(M["personas.interface.reject"])}
           </Button>
         </div>
       </Card>
@@ -117,6 +129,10 @@ function approve(proposal: DirectiveProposalView): void {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-directive-review-queue__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-directive-review-queue__root :global(input), .smrt-directive-review-queue__root :global(select), .smrt-directive-review-queue__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-directive-review-queue__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-directive-review-queue__root {
     display: flex;
     flex-direction: column;
@@ -126,11 +142,13 @@ function approve(proposal: DirectiveProposalView): void {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
   }
   .smrt-directive-review-queue__badges {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: 0.375rem;
   }
   .smrt-directive-review-queue__rationale {

@@ -11,9 +11,9 @@
 
 import type { SegmentedControlOption } from '@happyvertical/smrt-ui/forms';
 import { SegmentedControl } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { getFieldPolicyContext } from '../context.svelte.js';
 import { M } from '../i18n.js';
+import { useI18n } from '../i18n-context.js';
 
 export interface Props {
   /** Accessible label for the segmented control. */

@@ -1,12 +1,15 @@
 <script lang="ts">
 import { formatWidgetValue } from '@happyvertical/smrt-ui/charts/format';
 import { DataTable, type DataTableColumn } from '@happyvertical/smrt-ui/data';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ReportDataTableColumn } from '../adapter.js';
 import type {
   MaterializedReportDrilldown,
   MaterializedReportPage,
 } from './materialized.js';
+import { M } from './messages.js';
+import { presentReportCaption } from './presentation.js';
 
 export interface Props {
   /** Server-projected descriptor and bounded row page. No client tenant selector exists. */
@@ -20,10 +23,10 @@ export interface Props {
 
 let {
   page,
-  locale = 'en',
+  locale: requestedLocale,
   onDrilldown,
   onPageChange,
-  caption = 'Materialized report',
+  caption,
 }: Props = $props();
 
 const validCurrency = (value: unknown): value is string =>
@@ -33,7 +36,7 @@ function columns(): DataTableColumn<Record<string, unknown>>[] {
   return page.descriptor.dataTable.columns.map(
     (column: ReportDataTableColumn) => ({
       id: column.id,
-      label: column.label,
+      label: presentReportCaption(column, i18n.t, i18n.hasMessage),
       accessor: column.accessor,
       sortable: column.sortable,
       filterable: column.filterable,
@@ -70,6 +73,9 @@ async function drilldown(id: unknown, columnId: string): Promise<void> {
   if (!page.drilldownColumnIds?.includes(columnId)) return;
   await onDrilldown({ id, columnId });
 }
+
+const i18n = useI18n();
+const locale = $derived(requestedLocale ?? i18n.locale);
 </script>
 
 {#snippet cell({ column, row, value }: {
@@ -80,7 +86,7 @@ async function drilldown(id: unknown, columnId: string): Promise<void> {
   {#if onDrilldown && page.drilldownColumnIds?.includes(column.id)}
     <Button
       variant="ghost"
-      aria-label={`Inspect ${column.label}`}
+      aria-label={i18n.t(M['reports.inspect_column'], { column: column.label })}
       onclick={() => drilldown(row[page.descriptor.identityField], column.id)}
     >{formattedValue(column.id, value, row)}</Button>
   {:else}
@@ -97,7 +103,7 @@ async function drilldown(id: unknown, columnId: string): Promise<void> {
     totalRows={page.totalRows}
     page={Math.floor(page.offset / page.limit) + 1}
     pageSize={page.limit}
-    {caption}
+    caption={caption ?? i18n.t(M['reports.materialized_caption'])}
     {onPageChange}
     {cell}
   />

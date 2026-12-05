@@ -47,23 +47,33 @@ import {
 } from '@happyvertical/smrt-ui/data-surface';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type {
-  AssistantClientToolCall,
-  AssistantClientToolResult,
-  AssistantStatus,
-  AssistantTurnStep,
+import {
+  type AssistantClientToolCall,
+  type AssistantClientToolResult,
+  type AssistantStatus,
+  type AssistantTurnStep,
+  AssistantTurnStreamError,
 } from '../../../assistant-turn-events.js';
+import {
+  type OwnedFeedback,
+  stockHttpFailureFeedback,
+} from '../../feedback.js';
 import {
   type AssistantChoiceSet,
   type AssistantChoiceSourceRegistry,
   AssistantChoices,
 } from './assistant-choices.svelte.js';
+import { stockHttpFailureStatus } from './assistant-http-client.js';
 import {
   type AssistantQuestion,
   type AssistantQuestionAnswer,
   describeAssistantQuestionAnswer,
   validateAssistantQuestionAnswer,
 } from './assistant-question.js';
+import {
+  type AssistantDockStatus,
+  createWorkflowStatus,
+} from './assistant-status.js';
 import type {
   AssistantAttachmentRef,
   AssistantMessage,
@@ -74,6 +84,7 @@ import type {
   AssistantWorkflowRun,
   ModelOption,
 } from './assistant-transport.js';
+import { normalizeAssistantWorkflowRun } from './assistant-transport.js';
 import {
   ASSISTANT_PROPOSE_ACTION_TOOL,
   type AssistantClientTool,
@@ -97,6 +108,10 @@ export interface AssistantPendingSend {
   status: AssistantPendingSendStatus;
   /** Safe transport failure, owned by this send's retry presentation. */
   error?: string;
+  /** Presentation provenance for a streamed send failure. */
+  streamError?: AssistantTurnStreamError;
+  /** Status only for the browser transport’s own HTTP fallback. */
+  stockHttpStatus?: number;
   sentAt: number;
   attachments?: AssistantAttachmentRef[];
 }
@@ -385,6 +400,8 @@ export interface AssistantDockController {
    * `setError`; a host or the dock's own `handleSend` can also report a
    * failure here. */
   readonly error: string | null;
+  /** Presentation provenance when the current dock error came from an SSE turn. */
+  readonly streamError?: AssistantTurnStreamError | undefined;
   /** The composer's current draft text (#2991). Two-way: it follows what
    * the user types, and `setDraft` replaces it. Cleared after a send the
    * transport accepted when the draft is still the text that was sent;
@@ -398,7 +415,7 @@ export interface AssistantDockController {
    * with a plain-language label while a turn, a browser tool, or an action
    * runs; `done` (with the number of changes applied) or `error` after;
    * `idle` otherwise. `cancellable` is true while `cancel()` can stop it. */
-  readonly status: AssistantStatus;
+  readonly status: AssistantDockStatus;
   /** The current turn's progress steps (#2908), newest last. */
   readonly steps: AssistantTurnStep[];
   /** Live preview of the reply being generated (#2908). Cleared once the
@@ -452,7 +469,7 @@ export interface AssistantDockController {
    * no narrower place to live (a failed `loadThreads`/`loadModels`, or a
    * `send()` rejection AssistantDock's `handleSend` wants surfaced at the
    * dock level in addition to the pending send's own `'failed'` status). */
-  setError(message: string | null): void;
+  setError(cause: string | Error | null): void;
   loadThreads(): Promise<void>;
   loadModels(): Promise<void>;
   setSelectedModel(modelId: string | undefined): void;
@@ -538,6 +555,18 @@ function surfaceKey(identity: DataSurfaceIdentity): string {
 export function createAssistantDockController(
   options: AssistantDockControllerOptions,
 ): AssistantDockController {
+  return createAssistantDockControllerView(options).controller;
+}
+
+interface AttachmentUploadError {
+  message: string;
+  feedback: OwnedFeedback;
+}
+
+// Internal presentation for the dock component. The public controller exposes error text.
+export function createAssistantDockControllerView(
+  options: AssistantDockControllerOptions,
+) {
   const now = options.now ?? (() => Date.now());
   const activePollIntervalMs = options.activePollIntervalMs ?? 3_000;
   const idlePollIntervalMs = options.idlePollIntervalMs ?? 15_000;
@@ -554,7 +583,9 @@ export function createAssistantDockController(
   let surfaces = $state<DataSurfaceIdentity[]>(options.surfaces ?? []);
   let models = $state<ModelOption[]>([]);
   let selectedModel = $state<string | undefined>(undefined);
-  let error = $state<string | null>(null);
+  let error = $state<
+    string | AssistantTurnStreamError | AttachmentUploadError | null
+  >(null);
   let draft = $state<string>(options.initialDraft ?? '');
 
   // ---- streamed turns and browser tools (#2908) ---------------------------
@@ -776,8 +807,11 @@ export function createAssistantDockController(
     };
   }
 
-  function setError(message: string | null) {
-    error = message;
+  function setError(cause: string | Error | null) {
+    error =
+      cause instanceof Error && !(cause instanceof AssistantTurnStreamError)
+        ? cause.message
+        : cause;
   }
 
   function setDraft(text: string) {
@@ -810,7 +844,7 @@ export function createAssistantDockController(
     const attachmentIdentity = (attachments ?? [])
       .map((a) => a.id || a.url || a.name)
       .sort()
-      .join(' ');
+      .join('\u0000');
     return `${threadId}\n${content}\n${attachmentIdentity}`;
   }
 
@@ -1109,7 +1143,7 @@ export function createAssistantDockController(
     if (!options.transport.workflowRun) return;
     const fresh = await options.transport.workflowRun(threadId);
     if (!disposed && epoch === contextEpoch && activeThreadId === threadId)
-      workflowRun = fresh;
+      workflowRun = normalizeAssistantWorkflowRun(fresh);
   }
 
   async function resumeWorkflowRun() {
@@ -1126,7 +1160,7 @@ export function createAssistantDockController(
     try {
       const fresh = await options.transport.resumeWorkflowRun(id);
       if (!disposed && epoch === contextEpoch && activeThreadId === threadId)
-        workflowRun = fresh;
+        workflowRun = normalizeAssistantWorkflowRun(fresh);
     } catch (cause) {
       if (!disposed && epoch === contextEpoch)
         error = cause instanceof Error ? cause.message : String(cause);
@@ -1522,12 +1556,17 @@ export function createAssistantDockController(
       // load-bearing for the caller's control flow). Cycle-4 final finding 1:
       // same epoch re-check.
       if (!disposed && epoch === contextEpoch) {
+        const stockHttpStatus = stockHttpFailureStatus(error);
         pendingSends = pendingSends.map((p) =>
           p.clientRequestId === clientRequestId
             ? {
                 ...p,
                 status: 'failed' as const,
                 error: error instanceof Error ? error.message : String(error),
+                ...(stockHttpStatus !== undefined ? { stockHttpStatus } : {}),
+                ...(error instanceof AssistantTurnStreamError
+                  ? { streamError: error }
+                  : {}),
               }
             : p,
         );
@@ -1590,7 +1629,7 @@ export function createAssistantDockController(
             epoch === contextEpoch &&
             activeThreadId === threadId
           )
-            workflowRun = fresh;
+            workflowRun = normalizeAssistantWorkflowRun(fresh);
         })
         .catch((cause) => {
           if (!disposed && epoch === contextEpoch)
@@ -1952,19 +1991,9 @@ export function createAssistantDockController(
     return results;
   }
 
-  function computeStatus(): AssistantStatus {
+  function computeStatus(): AssistantDockStatus {
     if (workflowRun && workflowRun.status !== 'done')
-      return {
-        state:
-          workflowRun.status === 'stopped' || workflowRun.status === 'failed'
-            ? 'idle'
-            : 'working',
-        label: `Thinking this through · ${workflowRun.step.name} (${workflowRun.step.index}/${workflowRun.step.count})${workflowRun.note ? ` · ${workflowRun.note}` : ''}`,
-        cancellable:
-          workflowRun.status === 'running' ||
-          workflowRun.status === 'checking' ||
-          workflowRun.status === 'waiting-approval',
-      };
+      return createWorkflowStatus(workflowRun);
     if (turnActive && runCore?.state === 'paused') {
       return { state: 'working', label: 'Paused', cancellable: true };
     }
@@ -2139,7 +2168,7 @@ export function createAssistantDockController(
       error = null;
     } catch (err) {
       if (disposed || epoch !== contextEpoch) return;
-      error = err instanceof Error ? err.message : String(err);
+      setError(err instanceof Error ? err : String(err));
     }
   }
 
@@ -2524,7 +2553,7 @@ export function createAssistantDockController(
     choices.clear();
   }
 
-  return {
+  const controller: AssistantDockController = {
     get workflowRun() {
       return workflowRun;
     },
@@ -2557,7 +2586,10 @@ export function createAssistantDockController(
       return selectedModel;
     },
     get error() {
-      return error;
+      return error && typeof error === 'object' ? error.message : error;
+    },
+    get streamError() {
+      return error instanceof AssistantTurnStreamError ? error : undefined;
     },
     get draft() {
       return draft;
@@ -2617,5 +2649,19 @@ export function createAssistantDockController(
     syncSurfaces,
     syncTransport,
     dispose,
+  };
+  return {
+    controller,
+    setUploadError(cause: unknown) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      error = { message, feedback: stockHttpFailureFeedback(cause) ?? message };
+    },
+    get uploadError() {
+      return error &&
+        typeof error === 'object' &&
+        !(error instanceof AssistantTurnStreamError)
+        ? error.feedback
+        : undefined;
+    },
   };
 }

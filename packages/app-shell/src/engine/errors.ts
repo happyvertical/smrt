@@ -29,6 +29,13 @@ export class EngineError extends Error {
   }
 }
 
+export class ReportTimeoutError extends EngineError {
+  constructor() {
+    super('report time limit exceeded', 'refused');
+    this.name = 'ReportTimeoutError';
+  }
+}
+
 /**
  * The hosted app has taken writes since it was migrated from the desktop, so it
  * cannot go back to the desktop file without losing them (#5193). Nothing was changed.

@@ -107,11 +107,17 @@ export class Earner extends SmrtObject {
   profileId: string = '';
 
   /** Human-readable display name for portals and operator views. */
-  @field({ description: 'The name this payee is paid under.' })
+  @field({
+    description: 'The name this payee is paid under.',
+    descriptionKey: 'sales.fields.earner.displayname.description',
+  })
   displayName: string = '';
 
   /** Account lifecycle: `pending` (default) → `active` / `suspended`. */
-  @field({ description: 'Whether this payee can be paid.' })
+  @field({
+    description: 'Whether this payee can be paid.',
+    descriptionKey: 'sales.fields.earner.status.description',
+  })
   status: EarnerStatus = 'pending';
 
   /** Preferred payout delivery method. */

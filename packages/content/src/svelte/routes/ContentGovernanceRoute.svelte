@@ -1,13 +1,16 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+const { t } = useI18n();
+
 import ContentGovernanceManager from '../components/ContentGovernanceManager.svelte';
 import type { ContentGovernanceManagerClient } from '../governance-manager-client.js';
 import { M } from '../i18n.routes.js';
+import { useI18n } from '../i18n-context.js';
 import {
-  CONTENT_DEFAULT_ROUTE_NAVIGATION,
   CONTENT_ROUTE_IDS,
   type ContentRouteNavigationItem,
+  createContentRouteNavigation,
   getContentRouteHref,
+  localizeContentRouteNavigation,
 } from './shared.js';
 
 interface ContentGovernanceRouteProps {
@@ -23,15 +26,20 @@ interface ContentGovernanceRouteProps {
 
 let {
   client = undefined,
-  navigation = CONTENT_DEFAULT_ROUTE_NAVIGATION,
+  navigation: navigationProp,
   apiBaseUrl = '/api/v1',
   embedded = false,
 }: ContentGovernanceRouteProps = $props();
+const navigation = $derived(
+  localizeContentRouteNavigation(
+    navigationProp ?? createContentRouteNavigation(),
+    t,
+  ),
+);
 
 const workspaceHref = $derived(
   getContentRouteHref(navigation, CONTENT_ROUTE_IDS.workspace),
 );
-const { t } = useI18n();
 </script>
 
 <div class="smrt-content-governance-route__root" class:smrt-content-governance-route__root--embedded={embedded} data-smrt-component="ContentGovernanceRoute">

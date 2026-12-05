@@ -2,7 +2,6 @@ import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
   // ActionBar
-  'assets.action_bar.delete_confirm_title': 'Delete {count} asset{plural}?',
   // Separate singular/plural messages (an English `{plural}` suffix doesn't translate).
   'assets.action_bar.delete_confirm_message_one':
     'This action cannot be undone. The asset and its file data will be permanently removed.',
@@ -102,7 +101,6 @@ export const M = defineMessages({
     'The reference route for browsing, selecting, and reviewing uploaded\n        assets with the package-owned asset manager UI.',
   'assets.asset_manager_route.selection_state': 'Selection State',
   'assets.asset_manager_route.no_assets_selected': 'No assets selected.',
-  'assets.asset_manager_route.assets_selected': 'asset{plural} selected.',
   'assets.asset_manager_route.custom_action_example': 'Custom Action Example',
   'assets.asset_manager_route.custom_action_description':
     'This route keeps package-owned defaults while leaving room for app\n          specific actions.',

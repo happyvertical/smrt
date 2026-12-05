@@ -4,9 +4,12 @@
  * focus on the card, and the swap is a view transition except under reduced
  * motion, where it is instant.
  */
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DATA_SOURCE_KEY } from '../src/lib/data/context.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
+import { getLibraryCookbook } from '../src/lib/library/index.ts';
 import {
   cookbookFromSearch,
   cookbookView,
@@ -107,6 +110,40 @@ describe('the cookbooks panel', () => {
     expect(detail()).toBeNull();
     expect(grid()).not.toBeNull();
     expect(document.activeElement).toBe(card('roaster'));
+  });
+
+  it('projects bundled preview chips and stock menu separately from literal layout captions', async () => {
+    reducedMotion(true);
+    const store = createI18nContext(resolvePlannerSnapshot('en'));
+    const bakery = getLibraryCookbook('bakery');
+    const before = JSON.stringify(bakery?.document);
+    app = mount(CookbooksPanel, { target, context, props: { store } });
+    await settle();
+    card('bakery')?.click();
+    await settle();
+    const chips = () =>
+      detail()?.querySelector('.smrt-cookbooks-panel__chips')?.textContent;
+    const menu = () =>
+      detail()?.querySelector('.smrt-cookbooks-panel__menu')?.textContent;
+    const english = menu();
+    const englishAccounting = store.t(
+      'ledgers.recipes.ledgers.bookkeeping.section.label',
+    );
+    expect(chips()).toContain('Wholesale orders');
+    expect(english).toContain('Cafe orders');
+    expect(english).toContain(englishAccounting);
+    store.snapshot = resolvePlannerSnapshot('es');
+    await settle();
+    expect(chips()).toContain(store.t('commerce.recipes.wholesale_orders'));
+    expect(chips()).not.toContain('Wholesale orders');
+    expect(menu()).toContain('Cafe orders');
+    const accounting = store.t(
+      'ledgers.recipes.ledgers.bookkeeping.section.label',
+    );
+    expect(accounting).not.toBe(englishAccounting);
+    expect(menu()).toContain(accounting);
+    expect(detail()?.getAttribute('data-cookbook-detail')).toBe('bakery');
+    expect(JSON.stringify(bakery?.document)).toBe(before);
   });
 
   it('goes back on Escape', async () => {

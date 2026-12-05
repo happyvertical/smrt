@@ -1,6 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
+import { getRegisteredDefault } from '../../../i18n/registry.js';
+import {
+  subdivisionKeys,
+  subdivisionSpanish,
+} from '../../../i18n/subdivision-captions.js';
 import CountrySelect from '../CountrySelect.svelte';
 import CurrencySelect from '../CurrencySelect.svelte';
 import { countryOptions, provinceOptions } from '../code-select-options.js';
@@ -8,6 +13,29 @@ import ProvinceSelect from '../ProvinceSelect.svelte';
 import Fixture from './code-select.fixture.svelte';
 
 const data = () => new FormData(document.querySelector('form')!);
+const provinceSelect = () => screen.getByLabelText<HTMLSelectElement>('Code');
+const englishSnapshot = { locale: 'en', messages: {} };
+const spanishSnapshot = { locale: 'es', messages: subdivisionSpanish };
+const optionPairs = () =>
+  Array.from(provinceSelect().options)
+    .filter(({ value }) => value !== '')
+    .map(({ value, textContent }) => [value, textContent]);
+
+const stockRegions = [
+  {
+    country: 'CA',
+    selected: 'BC',
+    spanish: 'Columbia Británica',
+    codes: 'AB BC MB NB NL NS NT NU ON PE QC SK YT',
+  },
+  {
+    country: 'US',
+    selected: 'NY',
+    spanish: 'Nueva York',
+    codes:
+      'AK AL AR AS AZ CA CO CT DC DE FL GA GU HI IA ID IL IN KS KY LA MA MD ME MI MN MO MP MS MT NC ND NE NH NJ NM NV NY OH OK OR PA PR RI SC SD TN TX UM UT VA VI VT WA WI WV WY',
+  },
+] as const;
 
 describe('code selectors native form contract', () => {
   it.each([
@@ -87,6 +115,126 @@ describe('code selectors native form contract', () => {
     expect(screen.getByLabelText('Code').tagName).toBe('SELECT');
     expect(data().get('code')).toBe('Greater London');
   });
+  it.each(
+    stockRegions,
+  )('reactively localizes every $country subdivision while submitting the same code', async ({
+    country,
+    selected,
+    spanish,
+    codes,
+  }) => {
+    const base = { kind: 'province' as const, country, initial: selected };
+    const { rerender } = render(Fixture, {
+      ...base,
+      snapshot: englishSnapshot,
+    });
+    const expected = codes
+      .split(' ')
+      .map((code) => [
+        code,
+        subdivisionKeys[
+          `ui.province_select.${country.toLowerCase()}_${code.toLowerCase()}` as keyof typeof subdivisionKeys
+        ],
+      ]);
+    expect(optionPairs()).toEqual(
+      expected.map(([value, key]) => [value, getRegisteredDefault(key)]),
+    );
+    expect(data().get('code')).toBe(selected);
+
+    await rerender({ ...base, snapshot: spanishSnapshot });
+    expect(provinceSelect().selectedOptions[0].textContent).toBe(spanish);
+    expect(optionPairs()).toEqual(
+      expected.map(([value, key]) => [
+        value,
+        subdivisionSpanish[key as keyof typeof subdivisionSpanish],
+      ]),
+    );
+    expect(data().get('code')).toBe(selected);
+
+    await rerender({ ...base, snapshot: englishSnapshot });
+    expect(optionPairs()).toEqual(
+      expected.map(([value, key]) => [value, getRegisteredDefault(key)]),
+    );
+    expect(data().get('code')).toBe(selected);
+  });
+
+  it('keeps the stock and custom option channels distinct across country and locale changes', async () => {
+    const base = { kind: 'province' as const, initial: 'BC' };
+    const { rerender } = render(Fixture, {
+      ...base,
+      country: 'ca',
+      snapshot: spanishSnapshot,
+    });
+    expect(provinceSelect().selectedOptions[0].textContent).toBe(
+      'Columbia Británica',
+    );
+
+    await rerender({
+      ...base,
+      country: 'us',
+      snapshot: {
+        locale: 'es',
+        messages: {
+          ...subdivisionSpanish,
+          'ui.province_select.us_ny': 'Nueva York del anfitrión',
+        },
+      },
+    });
+    expect(data().get('code')).toBe('BC');
+    expect(provinceSelect().selectedOptions[0].textContent).toBe('BC');
+    expect(optionPairs()).toContainEqual(['NY', 'Nueva York del anfitrión']);
+
+    const options = [
+      { value: 'BC', label: 'British Columbia' },
+      { value: 'NY', label: 'ui.province_select.us_ny' },
+      { value: 'empty', label: '' },
+    ];
+    await rerender({
+      ...base,
+      country: 'GB',
+      snapshot: spanishSnapshot,
+      options,
+    });
+    expect(optionPairs()).toEqual(
+      options.map(({ value, label }) => [value, label]),
+    );
+    expect(data().get('code')).toBe('BC');
+
+    await rerender({
+      ...base,
+      country: 'GB',
+      snapshot: englishSnapshot,
+      options,
+    });
+    expect(optionPairs()).toEqual(
+      options.map(({ value, label }) => [value, label]),
+    );
+    await rerender({
+      ...base,
+      country: 'GB',
+      snapshot: spanishSnapshot,
+      options: [],
+    });
+    expect(provinceSelect().tagName).toBe('SELECT');
+    expect(data().get('code')).toBe('BC');
+    await rerender({
+      ...base,
+      country: 'GB',
+      snapshot: spanishSnapshot,
+      options: undefined,
+    });
+    expect(screen.getByLabelText('Code').tagName).toBe('INPUT');
+    expect(data().get('code')).toBe('BC');
+  });
+
+  it('keeps the ProvinceSelect bare locale prop separate from active caption snapshots', () => {
+    render(Fixture, { kind: 'province', initial: 'BC', locale: 'es' });
+    expect(provinceSelect().selectedOptions[0].textContent).toBe(
+      'British Columbia',
+    );
+    expect(data().get('code')).toBe('BC');
+  });
+
   it('uses localized labels and safe locale fallback without changing codes', () => {
     expect(
       countryOptions('fr').find((option) => option.value === 'US')?.label,
@@ -97,6 +245,12 @@ describe('code selectors native form contract', () => {
     ).toBe('United States');
     expect(countryOptions('en')).toHaveLength(249);
     expect(provinceOptions('CA')).toHaveLength(13);
+    expect(provinceOptions('ca')).toContainEqual({
+      value: 'BC',
+      label: 'British Columbia',
+    });
+    expect(provinceOptions('GB')).toBeUndefined();
+    expect(provinceOptions('constructor')).toBeUndefined();
     expect(provinceOptions('US')).toHaveLength(57);
   });
   it.each([

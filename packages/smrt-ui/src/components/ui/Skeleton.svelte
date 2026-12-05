@@ -1,4 +1,8 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
 /**
  * Skeleton — shape-matching loading placeholder.
  *
@@ -26,8 +30,10 @@ const {
   width,
   height,
   lines = 1,
-  label = 'Loading…',
+  label: providedLabel,
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.skeleton.label'));
 
 const lineIndexes = $derived(
   variant === 'text'

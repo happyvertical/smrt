@@ -224,3 +224,8 @@ registration. It preserves the declared tenant field and
 filter/population settings; it cannot introduce tenancy or change schema. Continue
 to enable the tenancy interceptor. Explicit system/super-admin context keeps its
 existing bypass semantics. See smrt-core's consumer runtime restrictions contract.
+
+### Interface language catalogs
+
+Import `messageCatalog` from `@happyvertical/smrt-tenancy/i18n/catalog` when assembling the request's language snapshot. This server-safe entry includes exact English and Spanish for every shipped interface key without importing components. Components react to snapshot changes after mount; user, provider, role and organization names remain caller-owned text.
+Member counts use the active locale's number and plural rules. Unknown statuses use a translated fallback, without changing their stored values.

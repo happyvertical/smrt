@@ -9,6 +9,7 @@ import type {
 } from '../../proposal-dto.js';
 import type { IntakeReviewHost } from '../../review-dto.js';
 import { M } from '../i18n.js';
+import { proposalCandidateCaption } from '../proposal-presentation.js';
 export interface Props {
   host: IntakeReviewHost;
   itemId: string;
@@ -19,7 +20,8 @@ export interface Props {
   onchoose: (field: string, id: string) => void;
 }
 let { host, itemId, catalog, deny, onchoose }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 let query = $state(''),
   field = $state(''),
   candidates = $state<CandidatePage>(),
@@ -68,5 +70,5 @@ function choose(id: string) {
 <Select aria-label={t(M['ingestion.field'])} bind:value={field}><option value="">{t(M['ingestion.field'])}</option>{#each fields as name (name)}<option value={name}>{name}</option>{/each}</Select>
 <Input aria-label={t(M['ingestion.query'])} bind:value={query} />
 <Button onclick={search} disabled={searching}>{t(M['ingestion.search'])}</Button>
-{#if candidates}<ul>{#each candidates.items as candidate (candidate.key)}<li>{candidate.label} <Button disabled={!field} onclick={() => choose(candidate.id)}>{t(M['ingestion.choose'])}</Button></li>{/each}</ul>{#if candidates.truncated}<p>{t(M['ingestion.truncated'])}</p>{/if}{/if}
+{#if candidates}<ul>{#each candidates.items as candidate (candidate.key)}<li>{proposalCandidateCaption(candidate.label, catalog, i18n)} <Button disabled={!field} onclick={() => choose(candidate.id)}>{t(M['ingestion.choose'])}</Button></li>{/each}</ul>{#if candidates.truncated}<p>{t(M['ingestion.truncated'])}</p>{/if}{/if}
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { L } from '../strings.js';
 /**
  * MeetingView Component
  * Displays details for a council meeting with links to agenda, minutes, video
@@ -8,20 +9,55 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../i18n.js';
 import type { Meeting } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface Props {
+  /** Display override; defaults to the council time zone, then UTC. */
+  timeZone?: string;
   /** The meeting to display. */
   meeting: Meeting;
   /** URL to navigate to when clicking the back link. */
   calendarUrl?: string;
 }
 
-const { meeting, calendarUrl = '/events' }: Props = $props();
+const { timeZone, meeting, calendarUrl = '/events' }: Props = $props();
+
+// A display override takes precedence; unusable optional zones must not break SSR.
+function displayTimeZone(...candidates: Array<string | undefined>): string {
+  for (const candidate of candidates) {
+    if (!candidate?.trim()) continue;
+    try {
+      return new Intl.DateTimeFormat('en', {
+        timeZone: candidate,
+      }).resolvedOptions().timeZone;
+    } catch {
+      // Try the council zone, then the stable UTC default.
+    }
+  }
+  return 'UTC';
+}
+const resolvedTimeZone = $derived(
+  displayTimeZone(timeZone, meeting.council?.timezone),
+);
+
+// Offsetless host ISO datetimes represent UTC, independent of the server/browser
+// zone. Qualified instants and Date values retain their original interpretation.
+const offsetlessIsoDateTime =
+  /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const startDate = $derived(
+  new Date(
+    typeof meeting.startDate === 'string' &&
+      offsetlessIsoDateTime.test(meeting.startDate)
+      ? `${meeting.startDate}Z`
+      : meeting.startDate,
+  ),
+);
 
 // Format full date
 const formattedDate = $derived(
-  new Date(meeting.startDate).toLocaleDateString('en-US', {
+  startDate.toLocaleDateString(i18n.locale, {
+    timeZone: resolvedTimeZone,
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -31,10 +67,10 @@ const formattedDate = $derived(
 
 // Format time
 const formattedTime = $derived(
-  new Date(meeting.startDate).toLocaleTimeString('en-US', {
+  startDate.toLocaleTimeString(i18n.locale, {
+    timeZone: resolvedTimeZone,
     hour: 'numeric',
     minute: '2-digit',
-    hour12: true,
   }),
 );
 
@@ -81,7 +117,7 @@ const hasDocuments = $derived(
             <a href={meeting.agendaUrl} class="smrt-meeting-view__card" data-smrt-part="body" target="_blank" rel="noopener noreferrer">
               <span class="smrt-meeting-view__card-icon" data-smrt-part="icon">{'\u{1F4CB}'}</span>
               <div class="smrt-meeting-view__card-info" data-smrt-part="description">
-                <span class="smrt-meeting-view__card-name" data-smrt-part="title">Agenda</span>
+                <span class="smrt-meeting-view__card-name" data-smrt-part="title">{t(L["events.ui.agenda"])}</span>
                 <span class="smrt-meeting-view__card-desc" data-smrt-part="description">{t(M['events.meeting_view.agenda_desc'])}</span>
               </div>
               <span class="smrt-meeting-view__card-arrow" data-smrt-part="icon">{'\u2197'}</span>
@@ -92,7 +128,7 @@ const hasDocuments = $derived(
             <a href={meeting.minutesUrl} class="smrt-meeting-view__card" data-smrt-part="body" target="_blank" rel="noopener noreferrer">
               <span class="smrt-meeting-view__card-icon" data-smrt-part="icon">{'\u{1F4DD}'}</span>
               <div class="smrt-meeting-view__card-info" data-smrt-part="description">
-                <span class="smrt-meeting-view__card-name" data-smrt-part="title">Minutes</span>
+                <span class="smrt-meeting-view__card-name" data-smrt-part="title">{t(L["events.ui.minutes"])}</span>
                 <span class="smrt-meeting-view__card-desc" data-smrt-part="description">{t(M['events.meeting_view.minutes_desc'])}</span>
               </div>
               <span class="smrt-meeting-view__card-arrow" data-smrt-part="icon">{'\u2197'}</span>
@@ -103,7 +139,7 @@ const hasDocuments = $derived(
             <a href={meeting.videoUrl} class="smrt-meeting-view__card" data-smrt-part="body" target="_blank" rel="noopener noreferrer">
               <span class="smrt-meeting-view__card-icon" data-smrt-part="icon">{'\u{1F3AC}'}</span>
               <div class="smrt-meeting-view__card-info" data-smrt-part="description">
-                <span class="smrt-meeting-view__card-name" data-smrt-part="title">Video</span>
+                <span class="smrt-meeting-view__card-name" data-smrt-part="title">{t(L["events.ui.video"])}</span>
                 <span class="smrt-meeting-view__card-desc" data-smrt-part="description">{t(M['events.meeting_view.video_desc'])}</span>
               </div>
               <span class="smrt-meeting-view__card-arrow" data-smrt-part="icon">{'\u2197'}</span>
@@ -114,7 +150,7 @@ const hasDocuments = $derived(
             <a href={meeting.highlightsUrl} class="smrt-meeting-view__card" data-smrt-part="body" target="_blank" rel="noopener noreferrer">
               <span class="smrt-meeting-view__card-icon" data-smrt-part="icon">{'\u{2728}'}</span>
               <div class="smrt-meeting-view__card-info" data-smrt-part="description">
-                <span class="smrt-meeting-view__card-name" data-smrt-part="title">Highlights</span>
+                <span class="smrt-meeting-view__card-name" data-smrt-part="title">{t(L["events.ui.highlights"])}</span>
                 <span class="smrt-meeting-view__card-desc" data-smrt-part="description">{t(M['events.meeting_view.highlights_desc'])}</span>
               </div>
               <span class="smrt-meeting-view__card-arrow" data-smrt-part="icon">{'\u2197'}</span>
@@ -160,7 +196,7 @@ const hasDocuments = $derived(
     margin-top: var(--smrt-spacing-sm, 0.5rem);
   }
   .smrt-meeting-view__time::before {
-    margin-right: var(--smrt-spacing-md, 1rem);
+    margin-inline-end: var(--smrt-spacing-md, 1rem);
   }
   .smrt-meeting-view__body {
     padding: var(--smrt-spacing-lg, 1.5rem);

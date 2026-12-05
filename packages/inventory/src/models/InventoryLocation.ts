@@ -58,12 +58,14 @@ export class InventoryLocation extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'A short code for the place stock is kept, for example MAIN.',
+    descriptionKey: 'inventory.fields.inventorylocation.code.description',
   })
   code: string = '';
 
   /** Display name for UIs. */
   @field({
     description: 'What you call the place, for example Main warehouse.',
+    descriptionKey: 'inventory.fields.inventorylocation.name.description',
   })
   name: string = '';
 
@@ -75,6 +77,7 @@ export class InventoryLocation extends SmrtObject {
   @field({
     description:
       'What sort of place it is, for example a warehouse or a shop floor.',
+    descriptionKey: 'inventory.fields.inventorylocation.kind.description',
   })
   kind: InventoryLocationKind = 'warehouse';
 

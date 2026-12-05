@@ -3,15 +3,23 @@ import { Input, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy } from 'svelte';
+import {
+  errorFeedback,
+  feedbackText,
+  type ImageFeedback,
+  imageHttpError,
+} from '../feedback.js';
 import { M } from '../i18n.js';
 import type {
   ImageEditorClient,
   ImageLike,
   ImagesGalleryClient,
 } from '../image-clients';
+import { L } from '../strings.js';
 import AssetsGallery from './AssetsGallery.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   apiBaseUrl = '/api/v1',
@@ -95,7 +103,7 @@ function handleDrop(e: DragEvent) {
   if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
     const file = e.dataTransfer.files[0];
     if (!file.type.startsWith('image/')) {
-      uploadError = 'Please drop an image file.';
+      uploadError = L['images.ui.please_drop_an_image_file'];
       return;
     }
     onSelect(file);
@@ -108,7 +116,7 @@ function handleFileSelect(e: Event) {
   if (target.files && target.files.length > 0) {
     const file = target.files[0];
     if (!file.type.startsWith('image/')) {
-      uploadError = 'Please select an image file.';
+      uploadError = L['images.ui.please_select_an_image_file'];
       return;
     }
     onSelect(file);
@@ -146,8 +154,7 @@ async function startCamera() {
       isCameraActive = true;
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    cameraError = `Could not access camera: ${message}`;
+    cameraError = L['images.ui.camera_unavailable'];
   }
 }
 
@@ -209,7 +216,7 @@ let selectedImage: ImageLike | null = $state(null);
 let showVariation = $state(false);
 let variationPrompt = $state('');
 let isGenerating = $state(false);
-let variationError: string | null = $state(null);
+let variationError: ImageFeedback | null = $state(null);
 
 function handleGalleryPick(image: ImageLike) {
   selectedImage = image;
@@ -251,20 +258,17 @@ async function handleGenerateVariation() {
             },
           );
 
-          if (!res.ok) {
-            let errText = await res.text();
-            if (errText.trim().startsWith('<'))
-              errText = `Server returned ${res.status} ${res.statusText}`;
-            throw new Error(errText);
-          }
+          if (!res.ok) throw await imageHttpError(res);
 
           return (await res.json()) as { image: ImageLike };
         })();
     onSelect(data.image);
     selectedImage = null;
   } catch (e) {
-    variationError =
-      e instanceof Error ? e.message : 'Failed to generate variation';
+    variationError = errorFeedback(
+      e,
+      L['images.ui.failed_to_generate_variation'],
+    );
   } finally {
     isGenerating = false;
   }
@@ -284,7 +288,7 @@ onDestroy(() => {
         <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
-        Back
+        {t(L["images.ui.back"])}
       </Button>
       {#if onCancel}
         <Button variant="ghost" size="sm" class="smrt-image-uploader__close" onclick={onCancel}>×</Button>
@@ -330,7 +334,7 @@ onDestroy(() => {
             disabled={isGenerating}
           />
           {#if variationError}
-            <div class="smrt-image-uploader__variation-error" data-smrt-part="error">{variationError}</div>
+            <div class="smrt-image-uploader__variation-error" data-smrt-part="error">{feedbackText(t, variationError)}</div>
           {/if}
           <Button
             variant="primary"
@@ -364,21 +368,21 @@ onDestroy(() => {
           variant="ghost"
           class={activeTab === 'gallery' ? 'smrt-image-uploader__tab smrt-image-uploader__tab-active' : 'smrt-image-uploader__tab'}
           onclick={() => (activeTab = 'gallery')}
-        >Pictures</Button>
+        >{t(L["images.ui.pictures"])}</Button>
       {/if}
       {#if allowedTabs.includes('upload')}
         <Button
           variant="ghost"
           class={activeTab === 'upload' ? 'smrt-image-uploader__tab smrt-image-uploader__tab-active' : 'smrt-image-uploader__tab'}
           onclick={() => (activeTab = 'upload')}
-        >Upload</Button>
+        >{t(L["images.ui.upload"])}</Button>
       {/if}
       {#if allowedTabs.includes('camera')}
         <Button
           variant="ghost"
           class={activeTab === 'camera' ? 'smrt-image-uploader__tab smrt-image-uploader__tab-active' : 'smrt-image-uploader__tab'}
           onclick={() => (activeTab = 'camera')}
-        >Camera</Button>
+        >{t(L["images.ui.camera"])}</Button>
       {/if}
       {#if allowedTabs.includes('external')}
         <Button
@@ -422,7 +426,7 @@ onDestroy(() => {
             </svg>
           </div>
           <p>{t(M['images.image_uploader.drag_and_drop'])}</p>
-          <span class="smrt-image-uploader__divider" data-smrt-part="marker">or</span>
+          <span class="smrt-image-uploader__divider" data-smrt-part="marker">{t(L["images.ui.or"])}</span>
           <Button variant="primary" class="smrt-image-uploader__browse-button">{t(M['images.image_uploader.browse_files'])}</Button>
           <!-- raw-primitive-allow: hidden file input driven imperatively via a DOM ref (bind:this gives uploadInput so the parent can call .click() and onchange reads target.files); the Input primitive exposes a component instance, not the underlying HTMLInputElement -->
           <input
@@ -433,7 +437,7 @@ onDestroy(() => {
             style="display: none;"
           />
           {#if uploadError}
-            <p class="smrt-image-uploader__error" data-smrt-part="error">{uploadError}</p>
+            <p class="smrt-image-uploader__error" data-smrt-part="error">{t(uploadError)}</p>
           {/if}
         </div>
         
@@ -441,7 +445,7 @@ onDestroy(() => {
         <div class="smrt-image-uploader__camera" data-smrt-part="panel">
           {#if cameraError}
             <div class="smrt-image-uploader__camera-error" data-smrt-part="status">
-              <p>{cameraError}</p>
+              <p>{t(cameraError)}</p>
               <Button variant="secondary" class="smrt-image-uploader__retry-button" onclick={startCamera}>{t(M['images.image_uploader.try_again'])}</Button>
             </div>
           {:else}
@@ -476,7 +480,7 @@ onDestroy(() => {
               disabled={!externalUrl.trim()}
               onclick={handleExternalSubmit}
             >
-              Add
+              {t(L["images.ui.add"])}
             </Button>
           </div>
         </div>

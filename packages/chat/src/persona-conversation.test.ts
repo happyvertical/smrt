@@ -525,6 +525,7 @@ describe('persona-bound conversation', () => {
       expect(stored[0]?.getMetadata()).toEqual({
         stoppedReason: 'empty',
         fallback: 'empty',
+        _smrtInterfaceMessage: 'empty-answer',
       });
       expect(isFallbackReply(stored[0] as ChatMessage)).toBe(true);
     });

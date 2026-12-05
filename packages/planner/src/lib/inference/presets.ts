@@ -1,3 +1,4 @@
+import { translatePlannerStock } from '../i18n/stock.js';
 import type { ByoPresetDefinition } from './config.ts';
 
 /** The first-party presets; a config's `byo.presets` picks from or adds to these. */
@@ -47,4 +48,17 @@ export function resolvePresets(
     if (preset && !out.some((p) => p.id === preset.id)) out.push(preset);
   }
   return out.length ? out : [...BUILT_IN_PRESETS];
+}
+
+/** Only package-owned preset objects opt in; host-supplied labels remain data. */
+export function presentBuiltInPreset(
+  preset: ByoPresetDefinition,
+  t: import('../i18n/translate.js').PlannerTranslate,
+): ByoPresetDefinition {
+  if (!BUILT_IN_PRESETS.includes(preset)) return preset;
+  return {
+    ...preset,
+    label: translatePlannerStock(preset.label, t),
+    ...(preset.cors ? { cors: translatePlannerStock(preset.cors, t) } : {}),
+  };
 }

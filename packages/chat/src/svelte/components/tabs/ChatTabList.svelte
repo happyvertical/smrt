@@ -3,13 +3,14 @@
  * ChatTabList - Minimized tab overview bar
  * Horizontal bar of small avatars/names at bottom. Shows unread badges.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.messages.js';
 import type { ChatTabState } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Collapsed/minimized tabs */
@@ -41,8 +42,8 @@ const { tabs, onselect, onclose }: Props = $props();
             size="sm"
           />
           {#if tab.unreadCount > 0}
-            <span class="smrt-chat-tab-list__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab_list.unread'], { count: tab.unreadCount })}>
-              {tab.unreadCount > 99 ? '99+' : tab.unreadCount}
+            <span class="smrt-chat-tab-list__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab_list.unread'], { count: formatLocalizedNumber(tab.unreadCount, { locale: i18n.locale }) })}>
+              {formatLocalizedNumber(Math.min(tab.unreadCount, 99), { locale: i18n.locale })}{tab.unreadCount > 99 ? '+' : ''}
             </span>
           {/if}
         </button>
@@ -89,7 +90,7 @@ const { tabs, onselect, onclose }: Props = $props();
   .smrt-chat-tab-list__badge {
     position: absolute;
     top: -2px;
-    right: -2px;
+    inset-inline-end: -2px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -102,7 +103,7 @@ const { tabs, onselect, onclose }: Props = $props();
     display: none;
     position: absolute;
     top: -4px;
-    right: -4px;
+    inset-inline-end: -4px;
     width: 18px;
     height: 18px;
     padding: 0;

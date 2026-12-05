@@ -1,15 +1,48 @@
 <script lang="ts">
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { getMessagePlaceholders } from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
+import { M as B } from '../component-messages.js';
 import ProductCard from '../components/ProductCard.svelte';
 import ProductForm from '../components/ProductForm.svelte';
 import { M } from '../i18n.js';
 import { productStore } from '../stores/product-store.svelte';
 import type { ProductData } from '../types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+
+const formatLocale = $derived.by(() => {
+  try {
+    return Intl.getCanonicalLocales(i18n.locale)[0] ?? 'en';
+  } catch {
+    return 'en';
+  }
+});
+const countFormatter = $derived(new Intl.NumberFormat(formatLocale));
+const productPluralRules = $derived(new Intl.PluralRules(formatLocale));
+const totalValueFormatter = $derived(
+  new Intl.NumberFormat(formatLocale, { style: 'currency', currency: 'USD' }),
+);
+const productCount = $derived(productStore.items.length);
+const productCountKey = $derived(
+  productPluralRules.select(productCount) === 'one'
+    ? B['products.count.products_one']
+    : B['products.count.products_other'],
+);
+
+const productCountCaption = $derived.by(() => {
+  const count = countFormatter.format(productCount);
+  const template = t(productCountKey);
+  if (getMessagePlaceholders(template).includes('count')) {
+    return t(productCountKey, { count });
+  }
+
+  // Earlier catalog snapshots supply a noun alongside a separate count.
+  return template ? `${count} ${template}` : count;
+});
 
 interface Props {
   readonly?: boolean;
@@ -53,7 +86,15 @@ function handleEditProduct(product: ProductData) {
 }
 
 async function handleDeleteProduct(id: string) {
-  if (confirm('Are you sure you want to delete this product?')) {
+  if (
+    confirm(
+      t(
+        B[
+          'products.product_catalog.are_you_sure_you_want_to_delete_this_product'
+        ],
+      ),
+    )
+  ) {
     try {
       await productStore.deleteProduct(id);
     } catch {
@@ -91,13 +132,13 @@ function handleCancelForm() {
     
     <div class="smrt-product-catalog__stats" data-smrt-part="meta">
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
-        <strong>{productStore.items.length}</strong> products
+        {productCountCaption}
       </span>
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
         <strong>{productStore.inStockCount}</strong> {t(M['products.product_catalog.in_stock'])}
       </span>
       <span class="smrt-product-catalog__stat" data-smrt-part="item">
-        {t(M['products.product_catalog.total_value'])} <strong>${productStore.totalValue.toFixed(2)}</strong>
+        {t(M['products.product_catalog.total_value'])} <strong>{totalValueFormatter.format(productStore.totalValue)}</strong>
       </span>
     </div>
   </div>
@@ -137,9 +178,9 @@ function handleCancelForm() {
     </div>
   {:else if productStore.error}
     <div class="smrt-product-catalog__error" data-smrt-part="error" role="alert" aria-live="assertive">
-      <p>Error: {productStore.error}</p>
+      <p>{t(B["products.product_catalog.error"])} {productStore.error}</p>
       <Button type="button" variant="danger" onclick={() => productStore.loadProducts()}>
-        Retry
+        {t(B["products.product_catalog.retry"])}
       </Button>
     </div>
   {:else if filteredProducts.length === 0}
@@ -170,7 +211,7 @@ function handleCancelForm() {
   {#if showForm && !readonly}
     <div class="smrt-product-catalog__overlay" data-smrt-part="backdrop">
       <div class="smrt-product-catalog__form-container" data-smrt-part="panel">
-        <h3>{editingProduct ? 'Edit Product' : 'Create New Product'}</h3>
+        <h3>{editingProduct ? t(B["products.product_catalog.edit_product"]) : t(B["products.product_catalog.create_new_product"])}</h3>
         <ProductForm
           product={editingProduct ?? undefined}
           onSubmit={handleSubmitProduct}

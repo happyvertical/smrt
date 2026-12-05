@@ -14,7 +14,9 @@ import {
   userEvent,
 } from '@happyvertical/smrt-vitest/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../../../i18n/catalog.js';
 import AssistantComposer from '../AssistantComposer.svelte';
+import Fixture from './LocalizationFixture.svelte';
 
 function fileInput(container: HTMLElement): HTMLInputElement {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
@@ -165,4 +167,59 @@ describe('AssistantComposer', () => {
     });
     await expectNoA11yViolations(container);
   });
+});
+
+it('keeps true host send, file and drop errors literal inside localized outer captions', async () => {
+  const keyLike = 'chat.assistant_composer.attach_files';
+  const messages = Object.fromEntries(
+    messageCatalog.messages
+      .filter((entry) => entry.locale === 'es')
+      .map((entry) => [entry.key, entry.template]),
+  );
+  const onsend = vi.fn().mockRejectedValue(new Error(keyLike));
+  const onupload = vi.fn().mockRejectedValue(new Error(keyLike));
+  const { container } = render(Fixture, {
+    props: {
+      view: AssistantComposer,
+      viewProps: { onsend, onupload },
+      snapshot: { locale: 'es', messages },
+    },
+  });
+  await userEvent.type(screen.getByLabelText('Mensaje'), 'Raw draft');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  expect(
+    await screen.findByText(
+      messages['chat.assistant_composer.send_error'].replace(
+        '{message}',
+        keyLike,
+      ),
+    ),
+  ).toBeInTheDocument();
+  await userEvent.upload(fileInput(container), png('Literal.png'));
+  expect(
+    await screen.findByText(
+      messages['chat.assistant_composer.upload_error'].replace(
+        '{message}',
+        keyLike,
+      ),
+    ),
+  ).toBeInTheDocument();
+  const root = container.querySelector(
+    '[data-smrt-component="AssistantComposer"]',
+  )!;
+  const drop = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, 'dataTransfer', {
+    value: { files: [png('Dropped.png')] },
+  });
+  await fireEvent(root, drop);
+  expect(onupload).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText('Mensaje')).toHaveValue('Raw draft');
+  expect(
+    screen.getByText(
+      messages['chat.assistant_composer.upload_error'].replace(
+        '{message}',
+        keyLike,
+      ),
+    ),
+  ).toBeInTheDocument();
 });

@@ -296,3 +296,18 @@ describe('ImportExport export', () => {
     await expectNoA11yViolations(container);
   });
 });
+
+it('keeps a caller failure literal even when it carries the adapter limit property', async () => {
+  const failure = Object.assign(new Error('Host limit {SKU}'), { maxRows: 7 });
+  render(ImportExport, {
+    fields,
+    mode: 'export',
+    loadRows: async () => {
+      throw failure;
+    },
+  });
+  await userEvent.click(screen.getByRole('button', { name: /Export 3/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Host limit {SKU}',
+  );
+});

@@ -1,9 +1,14 @@
 <script lang="ts">
+import { L } from '../i18n.remaining.js';
+import { useI18n as useUIText } from '../i18n-context.js';
+
+const { t: uiText } = useUIText();
+
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { ContentContributionTypeData } from '../../mock-smrt-client';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
 
 const { t } = useI18n();
 
@@ -133,9 +138,9 @@ function handleSubmit() {
             <div>{type.key}</div>
           </div>
           <div class="smrt-content-contribution-type-manager__actions" data-smrt-part="actions">
-            <Button variant="secondary" type="button" onclick={() => (editing = type)}>Edit</Button>
+            <Button variant="secondary" type="button" onclick={() => (editing = type)}>{uiText(L["content.content_contribution_type_manager.copy_1"])}</Button>
             {#if onDelete && type.id}
-              <Button variant="danger" type="button" onclick={() => onDelete?.(type)}>Delete</Button>
+              <Button variant="danger" type="button" onclick={() => onDelete?.(type)}>{uiText(L["content.content_contribution_type_manager.copy_2"])}</Button>
             {/if}
           </div>
         </article>
@@ -151,18 +156,18 @@ function handleSubmit() {
         }}
       >
         <label>
-          Key
+          {uiText(L["content.content_contribution_type_manager.copy_3"])}
           <Input type="text" bind:value={draft.key} required />
         </label>
         <label>
-          Label
+          {uiText(L["content.content_contribution_type_manager.copy_4"])}
           <Input type="text" bind:value={draft.label} required />
         </label>
 
         <div class="smrt-content-contribution-type-manager__checkbox-grid" data-smrt-part="grid">
           <label>
             <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
-            <input type="checkbox" bind:checked={draft.enabled} /> Enabled
+            <input type="checkbox" bind:checked={draft.enabled} /> {uiText(L["content.content_contribution_type_manager.copy_5"])}
           </label>
           <label>
             <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
@@ -186,7 +191,7 @@ function handleSubmit() {
               checked={draft.allowedChannels.includes('web')}
               onchange={() => toggleChannel('web')}
             />
-            Web
+            {uiText(L["content.content_contribution_type_manager.copy_6"])}
           </label>
           <label>
             <!-- raw-primitive-allow: native checkbox; no Provider-free checkbox primitive (Toggle is a switch with different semantics, CheckboxInput requires a Provider) -->
@@ -195,7 +200,7 @@ function handleSubmit() {
               checked={draft.allowedChannels.includes('email')}
               onchange={() => toggleChannel('email')}
             />
-            Email
+            {uiText(L["content.content_contribution_type_manager.copy_7"])}
           </label>
         </div>
 
@@ -210,8 +215,8 @@ function handleSubmit() {
         <label>
           {t(M['content.contribution_type_manager.promotion_status'])}
           <Select bind:value={draft.promotion.targetContentStatus}>
-            <option value="draft">draft</option>
-            <option value="review">review</option>
+            <option value="draft">{uiText(L["content.content_contribution_type_manager.copy_8"])}</option>
+            <option value="review">{uiText(L["content.content_contribution_type_manager.copy_9"])}</option>
           </Select>
         </label>
 

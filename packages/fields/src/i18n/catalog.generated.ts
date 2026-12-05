@@ -34,6 +34,455 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Advanced · {count} fields',
     },
     {
+      key: 'fields.examples.auto',
+      locale: 'en',
+      template: '(auto)',
+    },
+    {
+      key: 'fields.examples.product_active',
+      locale: 'en',
+      template: 'Active',
+    },
+    {
+      key: 'fields.examples.product_description',
+      locale: 'en',
+      template:
+        'A sellable catalog product with wholesale pricing and inventory controls.',
+    },
+    {
+      key: 'fields.examples.product_generated_name_help',
+      locale: 'en',
+      template: 'A customer-facing product name.',
+    },
+    {
+      key: 'fields.examples.product_generated_sku_help',
+      locale: 'en',
+      template: 'Uses a custom snippet renderer.',
+    },
+    {
+      key: 'fields.examples.product_handwritten_name_help',
+      locale: 'en',
+      template: 'The customer-facing product name. Keep it short and unique.',
+    },
+    {
+      key: 'fields.examples.product_handwritten_sku_help',
+      locale: 'en',
+      template: 'Stock-keeping unit. Auto-prefilled from the code default.',
+    },
+    {
+      key: 'fields.examples.product_metadata',
+      locale: 'en',
+      template: 'Metadata',
+    },
+    {
+      key: 'fields.examples.product_metadata_help',
+      locale: 'en',
+      template: 'Structured publishing metadata.',
+    },
+    {
+      key: 'fields.examples.product_name',
+      locale: 'en',
+      template: 'Product name',
+    },
+    {
+      key: 'fields.examples.product_price',
+      locale: 'en',
+      template: 'Price',
+    },
+    {
+      key: 'fields.examples.product_pricing_group',
+      locale: 'en',
+      template: 'Pricing',
+    },
+    {
+      key: 'fields.examples.product_publishing_group',
+      locale: 'en',
+      template: 'Publishing',
+    },
+    {
+      key: 'fields.examples.product_reorder_point',
+      locale: 'en',
+      template: 'Reorder point',
+    },
+    {
+      key: 'fields.examples.product_reorder_point_help',
+      locale: 'en',
+      template: 'Inventory level that triggers a reorder suggestion.',
+    },
+    {
+      key: 'fields.examples.product_sku',
+      locale: 'en',
+      template: 'SKU',
+    },
+    {
+      key: 'fields.examples.product_wholesale_price',
+      locale: 'en',
+      template: 'Wholesale price',
+    },
+    {
+      key: 'fields.examples.product_wholesale_price_help',
+      locale: 'en',
+      template: 'Per-unit price for wholesale channels. Hidden in basic mode.',
+    },
+    {
+      key: 'fields.examples.saved_product',
+      locale: 'en',
+      template: 'Saved "{name}" (sku: {sku})',
+    },
+    {
+      key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_1',
+      locale: 'en',
+      template: 'Hand-written form adopting PolicyField',
+    },
+    {
+      key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_2',
+      locale: 'en',
+      template:
+        'A developer-authored product form. Two fields (name, SKU) adopt\n        PolicyField for help, defaults, and progressive disclosure; the rest stay\n        hand-written. Toggle the mode switch to reveal advanced-tier fields.',
+    },
+    {
+      key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_3',
+      locale: 'en',
+      template: 'Widget Deluxe',
+    },
+    {
+      key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_4',
+      locale: 'en',
+      template: 'Notes (unwrapped, hand-written)',
+    },
+    {
+      key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_5',
+      locale: 'en',
+      template: 'Free-form notes, no policy wrapping',
+    },
+    {
+      key: 'fields.examples.svelte_playground_fieldpolicyformpreview_svelte_6',
+      locale: 'en',
+      template: 'Save product',
+    },
+    {
+      key: 'fields.examples.svelte_playground_objectformpreview_svelte_1',
+      locale: 'en',
+      template: 'Custom SKU',
+    },
+    {
+      key: 'fields.examples.svelte_playground_objectformpreview_svelte_2',
+      locale: 'en',
+      template: 'Generated ObjectForm',
+    },
+    {
+      key: 'fields.examples.svelte_playground_objectformpreview_svelte_3',
+      locale: 'en',
+      template:
+        'This single form is driven by browser-safe fields and resolved policy. Basic\n    fields render immediately; advanced grouped fields appear after switching mode.\n    SKU is a per-field custom snippet.',
+    },
+    {
+      key: 'fields.examples.unnamed',
+      locale: 'en',
+      template: '(unnamed)',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_1',
+      locale: 'en',
+      template:
+        'Manage inherited defaults, visibility, help, labels, order, and locks for every registered field.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_10',
+      locale: 'en',
+      template: 'Edit settings',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_11',
+      locale: 'en',
+      template: 'Reset all organization overrides for this object',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_12',
+      locale: 'en',
+      template: 'Manifest drift',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_13',
+      locale: 'en',
+      template: 'Manifest drift',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_14',
+      locale: 'en',
+      template:
+        'These policy rows no longer match a registered field and are ignored by the resolver.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_15',
+      locale: 'en',
+      template: 'Prune',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_2',
+      locale: 'en',
+      template: 'Search fields',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_3',
+      locale: 'en',
+      template: 'Code',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_4',
+      locale: 'en',
+      template: 'App',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_5',
+      locale: 'en',
+      template: 'Organization',
+    },
+    {
+      key: 'fields.field_policy_control_panel.copy_6',
+      locale: 'en',
+      template: 'Users',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_1',
+      locale: 'en',
+      template: 'Field settings',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_10',
+      locale: 'en',
+      template: ' · locked',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_11',
+      locale: 'en',
+      template: ' · locked',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_12',
+      locale: 'en',
+      template: ' · locked',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_2',
+      locale: 'en',
+      template: 'Unable to load field settings.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_3',
+      locale: 'en',
+      template: 'Unable to refresh field settings.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_4',
+      locale: 'en',
+      template:
+        'Reset every organization override for this object? This cannot be undone.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_5',
+      locale: 'en',
+      template: 'Unable to reset organization overrides.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_6',
+      locale: 'en',
+      template: 'Prune this stale policy row? This cannot be undone.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_7',
+      locale: 'en',
+      template: 'Unable to prune stale policy.',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_8',
+      locale: 'en',
+      template: 'No default',
+    },
+    {
+      key: 'fields.field_policy_control_panel.dynamic_9',
+      locale: 'en',
+      template: 'No help text.',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_1',
+      locale: 'en',
+      template: 'Field settings',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_10',
+      locale: 'en',
+      template: 'Basic',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_11',
+      locale: 'en',
+      template: 'Advanced',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_12',
+      locale: 'en',
+      template: 'Hidden',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_13',
+      locale: 'en',
+      template:
+        'Add a usable default before making this required field advanced or hidden.',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_14',
+      locale: 'en',
+      template: 'Override default value',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_15',
+      locale: 'en',
+      template: 'Default value',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_16',
+      locale: 'en',
+      template: 'Label',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_17',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_18',
+      locale: 'en',
+      template: 'Display order',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_19',
+      locale: 'en',
+      template: 'Lock personal overrides',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_2',
+      locale: 'en',
+      template:
+        'Overrides are sparse. Reset removes this scope’s row and inherits the effective policy.',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_20',
+      locale: 'en',
+      template: 'Reset to inherited',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_3',
+      locale: 'en',
+      template: 'Field policy scope',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_4',
+      locale: 'en',
+      template: 'Organization',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_5',
+      locale: 'en',
+      template: 'Just me',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_6',
+      locale: 'en',
+      template:
+        'This field is locked by your organization and cannot be personalized.',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_7',
+      locale: 'en',
+      template: 'Required fields without a usable default must remain Basic.',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_8',
+      locale: 'en',
+      template: 'Visibility',
+    },
+    {
+      key: 'fields.field_policy_editor.copy_9',
+      locale: 'en',
+      template: 'Inherit',
+    },
+    {
+      key: 'fields.field_policy_editor.dynamic_1',
+      locale: 'en',
+      template: 'Enter valid JSON before saving this default.',
+    },
+    {
+      key: 'fields.field_policy_editor.dynamic_2',
+      locale: 'en',
+      template: 'Unable to save field settings.',
+    },
+    {
+      key: 'fields.field_policy_editor.dynamic_3',
+      locale: 'en',
+      template: 'Unable to reset field settings.',
+    },
+    {
+      key: 'fields.field_policy_editor.dynamic_4',
+      locale: 'en',
+      template: 'Saving…',
+    },
+    {
+      key: 'fields.field_policy_editor.dynamic_5',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'fields.field_policy_gear_button.dynamic_1',
+      locale: 'en',
+      template: 'Field settings',
+    },
+    {
+      key: 'fields.field_policy_gear_provider.copy_1',
+      locale: 'en',
+      template: 'Loading field settings…',
+    },
+    {
+      key: 'fields.field_policy_gear_provider.dynamic_1',
+      locale: 'en',
+      template: 'Unable to load field settings.',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.copy_1',
+      locale: 'en',
+      template: 'Loading pending suggestions…',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.copy_2',
+      locale: 'en',
+      template: 'No pending field suggestions.',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.copy_3',
+      locale: 'en',
+      template: 'Approve',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.copy_4',
+      locale: 'en',
+      template: 'Dismiss',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.dynamic_1',
+      locale: 'en',
+      template: 'Pending field suggestions',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.dynamic_2',
+      locale: 'en',
+      template: 'Unable to load pending field suggestions.',
+    },
+    {
+      key: 'fields.field_policy_suggestion_queue.dynamic_3',
+      locale: 'en',
+      template: 'Unable to update this field suggestion.',
+    },
+    {
       key: 'fields.form.invalid_props',
       locale: 'en',
       template: 'This form is not configured correctly.',
@@ -74,6 +523,49 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Enter valid JSON before submitting this form.',
     },
     {
+      key: 'fields.metadata.playground_description_2',
+      locale: 'en',
+      template:
+        'Headless form primitives: FieldPolicyProvider, PolicyField, basic/advanced modes, and manifest-sourced help.',
+    },
+    {
+      key: 'fields.metadata.playground_description_4',
+      locale: 'en',
+      template:
+        'A hand-written product form adopting PolicyField on a subset of fields — visibility by mode, default prefill, help hints, and the form-level glossary.',
+    },
+    {
+      key: 'fields.metadata.playground_description_7',
+      locale: 'en',
+      template:
+        'A reusable create/edit form from generated web fields and resolved policy, including advanced groups and a per-field custom renderer.',
+    },
+    {
+      key: 'fields.metadata.playground_displayName_1',
+      locale: 'en',
+      template: 'Field Policies',
+    },
+    {
+      key: 'fields.metadata.playground_label_5',
+      locale: 'en',
+      template: 'Mock',
+    },
+    {
+      key: 'fields.metadata.playground_label_8',
+      locale: 'en',
+      template: 'Mock',
+    },
+    {
+      key: 'fields.metadata.playground_title_3',
+      locale: 'en',
+      template: 'Policy-Driven Form',
+    },
+    {
+      key: 'fields.metadata.playground_title_6',
+      locale: 'en',
+      template: 'Generated ObjectForm',
+    },
+    {
       key: 'fields.mode.advanced',
       locale: 'en',
       template: 'Advanced',
@@ -87,6 +579,211 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'fields.mode.label',
       locale: 'en',
       template: 'View mode',
+    },
+    {
+      key: 'fields.policy.app_author',
+      locale: 'en',
+      template: ' (last changed by {name})',
+    },
+    {
+      key: 'fields.policy.app_readonly',
+      locale: 'en',
+      template: 'App row is read-only{author}.',
+    },
+    {
+      key: 'fields.policy.changed_by',
+      locale: 'en',
+      template: ' by {name}',
+    },
+    {
+      key: 'fields.policy.choose_default',
+      locale: 'en',
+      template: 'Choose a default value before saving this override.',
+    },
+    {
+      key: 'fields.policy.default',
+      locale: 'en',
+      template: 'Set an organization default for {field}.',
+    },
+    {
+      key: 'fields.policy.default_label',
+      locale: 'en',
+      template: 'Default {label}',
+    },
+    {
+      key: 'fields.policy.default_save_failed',
+      locale: 'en',
+      template: 'This default value cannot be saved.',
+    },
+    {
+      key: 'fields.policy.drift_excluded_field',
+      locale: 'en',
+      template: 'Excluded field',
+    },
+    {
+      key: 'fields.policy.drift_unknown_field',
+      locale: 'en',
+      template: 'Unknown field',
+    },
+    {
+      key: 'fields.policy.drift_unknown_object',
+      locale: 'en',
+      template: 'Unknown object',
+    },
+    {
+      key: 'fields.policy.gear_one',
+      locale: 'en',
+      template: '{label}, {count} pending suggestion',
+    },
+    {
+      key: 'fields.policy.gear_other',
+      locale: 'en',
+      template: '{label}, {count} pending suggestions',
+    },
+    {
+      key: 'fields.policy.inherited',
+      locale: 'en',
+      template: 'inherited',
+    },
+    {
+      key: 'fields.policy.lock_label',
+      locale: 'en',
+      template: 'Lock {label}',
+    },
+    {
+      key: 'fields.policy.org_changed',
+      locale: 'en',
+      template: 'Organization row last changed {time}{author}.',
+    },
+    {
+      key: 'fields.policy.organization_settings',
+      locale: 'en',
+      template: 'Organization settings',
+    },
+    {
+      key: 'fields.policy.override',
+      locale: 'en',
+      template: 'override',
+    },
+    {
+      key: 'fields.policy.personal_one',
+      locale: 'en',
+      template: '{count} personal override',
+    },
+    {
+      key: 'fields.policy.personal_other',
+      locale: 'en',
+      template: '{count} personal overrides',
+    },
+    {
+      key: 'fields.policy.personal_settings',
+      locale: 'en',
+      template: 'Personal settings',
+    },
+    {
+      key: 'fields.policy.promote',
+      locale: 'en',
+      template: 'Promote {field} to the basic form.',
+    },
+    {
+      key: 'fields.policy.unknown',
+      locale: 'en',
+      template: 'unknown',
+    },
+    {
+      key: 'fields.policy.unserializable_default',
+      locale: 'en',
+      template:
+        'This default value cannot be saved because it is not JSON-serializable.',
+    },
+    {
+      key: 'fields.policy.usage',
+      locale: 'en',
+      template: '{users} users set this field {count} times.',
+    },
+    {
+      key: 'fields.policy.usage_fallback',
+      locale: 'en',
+      template: 'Based on recent organization field usage.',
+    },
+    {
+      key: 'fields.policy.user_one',
+      locale: 'en',
+      template: '{count} user override',
+    },
+    {
+      key: 'fields.policy.user_other',
+      locale: 'en',
+      template: '{count} user overrides',
+    },
+    {
+      key: 'fields.policy.visibility_advanced',
+      locale: 'en',
+      template: 'Advanced',
+    },
+    {
+      key: 'fields.policy.visibility_basic',
+      locale: 'en',
+      template: 'Basic',
+    },
+    {
+      key: 'fields.policy.visibility_hidden',
+      locale: 'en',
+      template: 'Hidden',
+    },
+    {
+      key: 'fields.recipe.label_1',
+      locale: 'en',
+      template: 'Form customization',
+    },
+    {
+      key: 'fields.recipe.label_3',
+      locale: 'en',
+      template: 'Form defaults',
+    },
+    {
+      key: 'fields.recipe.summary_2',
+      locale: 'en',
+      template:
+        'Choose what your forms ask for: defaults, labels, hints and which fields are shown.',
+    },
+    {
+      key: 'fields.schema.FieldPolicy.defaultValue.description',
+      locale: 'en',
+      template: 'The value a new record starts with for this field.',
+    },
+    {
+      key: 'fields.schema.FieldPolicy.displayOrder.description',
+      locale: 'en',
+      template:
+        'Where the field appears on the form; lower numbers come first.',
+    },
+    {
+      key: 'fields.schema.FieldPolicy.help.description',
+      locale: 'en',
+      template: 'The hint shown beside the field on the form.',
+    },
+    {
+      key: 'fields.schema.FieldPolicy.label.description',
+      locale: 'en',
+      template: 'The name people see for the field on forms.',
+    },
+    {
+      key: 'fields.schema.FieldPolicy.locked.description',
+      locale: 'en',
+      template:
+        'Stops individual people from changing this field for themselves.',
+    },
+    {
+      key: 'fields.schema.FieldPolicy.visibility.description',
+      locale: 'en',
+      template:
+        'Whether the field is always shown, tucked under advanced, or hidden.',
+    },
+    {
+      key: 'fields.synthetic.displayLabel.label',
+      locale: 'en',
+      template: 'Display label',
     },
   ],
 };

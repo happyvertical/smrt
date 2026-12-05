@@ -1,10 +1,13 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
 import { M } from '../../i18n/strings.forms.js';
 import { tryGetFormContext } from '../../state/form-context.js';
-
-const { t } = useI18n();
 
 export interface Props {
   /** Size of the mic icon */
@@ -65,7 +68,7 @@ function handleKeydown(e: KeyboardEvent) {
     onkeydown={handleKeydown}
     role="button"
     tabindex="0"
-    aria-label={isListening ? 'Stop listening' : 'Click to speak'} data-smrt-component="FormMicButton"
+    aria-label={isListening ? t(L["ui.localized.form_mic_button.stop_listening"]) : t(L["ui.localized.form_mic_button.click_to_speak"])} data-smrt-component="FormMicButton"
   >
     {#if isExtracting}
       <svg

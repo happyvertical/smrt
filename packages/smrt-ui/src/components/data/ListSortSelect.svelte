@@ -8,6 +8,11 @@
   navigate to `listSortHref(...)` there.
 -->
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import type {
   ListSort,
   ListSortDirection,
@@ -37,20 +42,20 @@ let {
   list,
   sort: sortProp,
   onChange: onChangeProp,
-  label = 'Sort by',
+  label: providedLabel,
   id = `list-sort-${Math.random().toString(36).slice(2, 9)}`,
   class: className = '',
 }: Props = $props();
 
-function directionWords(
+const label = $derived(providedLabel ?? t('ui.list_sort_select.label'));
+
+function directionLabel(
   kind: ListSortSelectColumn['kind'],
   direction: ListSortDirection,
+  label: string,
 ): string {
-  if (kind === 'date')
-    return direction === 'desc' ? 'newest first' : 'oldest first';
-  if (kind === 'number')
-    return direction === 'desc' ? 'highest first' : 'lowest first';
-  return direction === 'asc' ? 'A–Z' : 'Z–A';
+  const category = kind === 'date' || kind === 'number' ? kind : 'text';
+  return t(`ui.list_sort_select.${category}_${direction}`, { label });
 }
 
 const sort = $derived<ListSort>(
@@ -70,7 +75,7 @@ const options = $derived(
         : ['asc', 'desc'];
     return order.map((direction) => ({
       value: `${column.id}:${direction}`,
-      label: `${column.label}, ${directionWords(column.kind, direction)}`,
+      label: directionLabel(column.kind, direction, column.label),
     }));
   }),
 );

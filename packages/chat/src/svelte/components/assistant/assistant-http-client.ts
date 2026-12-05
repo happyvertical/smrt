@@ -103,19 +103,38 @@ function makeFetch(options: AssistantHttpOptions) {
   };
 }
 
+const stockHttpFailures = new WeakSet<AssistantHttpError>();
+
+/** Browser-only provenance for the default produced by this transport. */
+export function stockHttpFailureStatus(error: unknown): number | undefined {
+  if (error instanceof AssistantHttpError && stockHttpFailures.has(error))
+    return error.status;
+}
+
 async function failure(response: Response): Promise<AssistantHttpError> {
   let message = `The assistant request failed (${response.status}).`;
+  let stock = true;
   let code: string | undefined;
   let unavailable: ChatUnavailableStatus | undefined;
   try {
     const body = (await response.json()) as { error?: unknown; code?: unknown };
-    if (typeof body.error === 'string' && body.error) message = body.error;
+    if (typeof body.error === 'string' && body.error) {
+      message = body.error;
+      stock = false;
+    }
     if (typeof body.code === 'string') code = body.code;
     unavailable = readChatUnavailableStatus(body);
   } catch {
     // Not JSON: keep the generic message.
   }
-  return new AssistantHttpError(message, response.status, code, unavailable);
+  const error = new AssistantHttpError(
+    message,
+    response.status,
+    code,
+    unavailable,
+  );
+  if (stock) stockHttpFailures.add(error);
+  return error;
 }
 
 function isJson(response: Response): boolean {

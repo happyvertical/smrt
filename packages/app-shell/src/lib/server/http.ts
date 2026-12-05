@@ -1,3 +1,8 @@
+import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
+import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n/server';
+import { applicationCatalog } from '../../i18n/application.js';
+import { languageCookie, resolveRequestLocale } from '../../i18n/locales.js';
+import { M } from '../../i18n/messages.js';
 // Shared plumbing for the shell's JSON routes: owner session required,
 // same-origin for writes, bounded JSON bodies, errors without internals.
 
@@ -116,11 +121,15 @@ export async function callerOf(
   const cookiePresent = hasSessionCookie(event);
   if (!options?.allowGuest || principal !== null || cookiePresent) {
     assertSameOrigin(event);
-    if (!principal) throw new PolicyError(401, 'sign in first');
+    if (!principal) throw new PolicyError(401, 'sign in first', 'sign_in');
     if (await isOwner(principal)) return { kind: 'owner', principal };
     if ((await staffRoleOf(principal)) !== null)
       return { kind: 'staff', principal };
-    throw new PolicyError(403, 'you are not a member of this app');
+    throw new PolicyError(
+      403,
+      'you are not a member of this app',
+      'not_member',
+    );
   }
 
   // Session-less request on a guest-capable record route: check cross-origin
@@ -166,8 +175,22 @@ export function principalOfCaller(
 }
 
 /** A page `load`'s refusal: the policy error's status as a SvelteKit error page. */
-export function loadError(e: unknown): never {
-  if (e instanceof PolicyError) kitError(e.status, e.message);
+export async function loadError(
+  e: unknown,
+  event?: NativePresentationEvent,
+): Promise<never> {
+  if (e instanceof PolicyError) {
+    const reason = e.presentation;
+    const known =
+      reason === 'sign_in' ||
+      reason === 'owner_only' ||
+      reason === 'not_member';
+    const message =
+      event && known
+        ? await nativeText(event, `app_shell.native.policy.${reason}`)
+        : e.message;
+    kitError(e.status, message);
+  }
   throw e;
 }
 
@@ -255,9 +278,65 @@ export function guarded<E extends EventLike>(
   };
 }
 
+class InvalidIdentifier extends HttpError {
+  constructor(readonly parameter: string) {
+    super(400, `invalid ${parameter}`);
+  }
+}
+
 /** Segment-safe model / id parameter. */
 export function ident(value: string | undefined, what: string): string {
   if (!value || !/^[A-Za-z0-9_.:-]{1,128}$/.test(value))
-    throw new HttpError(400, `invalid ${what}`);
+    throw new InvalidIdentifier(what);
   return value;
+}
+
+/** Validate the page ID using the same parser and status as the JSON route. */
+export async function assertNativeRecordId(
+  value: string,
+  event: NativePresentationEvent,
+): Promise<void> {
+  try {
+    ident(value, 'id');
+  } catch (cause) {
+    if (!(cause instanceof InvalidIdentifier)) throw cause;
+    kitError(
+      cause.status,
+      await nativeText(event, 'app_shell.native.record.invalid_id'),
+    );
+  }
+}
+
+/** Same locale policy as the owning layout, including actions before a layout load. */
+export interface NativePresentationEvent {
+  url: URL;
+  request: Request;
+  cookies: { get(name: string): string | undefined };
+  locals: {
+    tenantId?: string | null;
+    i18n?: { messages: Record<string, string> };
+  };
+}
+export async function nativeSnapshot(event: NativePresentationEvent) {
+  return (
+    event.locals.i18n ??
+    buildI18nSnapshot({
+      locale: resolveRequestLocale({
+        explicit: event.url.searchParams.get('lang'),
+        cookie: event.cookies.get(languageCookie),
+        acceptLanguage: event.request.headers.get('accept-language'),
+      }),
+      defaultLocale: 'en',
+      tenantId: event.locals.tenantId ?? null,
+      catalog: applicationCatalog,
+    })
+  );
+}
+
+export async function nativeText(
+  event: NativePresentationEvent,
+  key: keyof typeof M,
+): Promise<string> {
+  const snapshot = await nativeSnapshot(event);
+  return snapshot.messages[M[key]] ?? getRegisteredDefault(M[key]) ?? key;
 }

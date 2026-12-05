@@ -48,7 +48,7 @@ let {
   data,
   style: requestedStyle = 'bar',
   title = '',
-  locale = 'en',
+  locale: providedLocale,
   formatValue,
   size = 'regular',
   valueAxis,
@@ -60,7 +60,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(providedLocale ?? i18n.locale);
 const uid = $props.id();
 const MAX_POINTS = 60;
 

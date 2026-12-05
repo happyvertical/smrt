@@ -18,6 +18,10 @@
   `inherit` takes the surrounding head row's weight).
 -->
 <script lang="ts">
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import type { Snippet } from 'svelte';
 import {
   type ListSort,
@@ -73,7 +77,9 @@ const onSort = $derived(
 );
 const aria = $derived(listSortAria(sort, columnId));
 const active = $derived(aria !== 'none');
-const actionLabel = $derived(listSortActionLabel(sort, columnId, label, spec));
+const actionLabel = $derived(
+  listSortActionLabel(sort, columnId, label, spec, t),
+);
 </script>
 
 {#snippet content()}

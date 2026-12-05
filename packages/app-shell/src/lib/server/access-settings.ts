@@ -4,8 +4,9 @@ import { EngineError } from '../../engine/index.ts';
 import {
   type GuestFieldEligibility,
   GuestModelConfig,
+  type GuestModelRestriction,
   guestFieldsForModel,
-  guestModelIneligibleReason,
+  guestModelRestriction,
 } from '../objects/GuestModelConfig.ts';
 import { ModelAccessGrant } from '../objects/ModelAccessGrant.ts';
 import { TenantAllowedOrigin } from '../objects/TenantAllowedOrigin.ts';
@@ -17,6 +18,7 @@ import { sharedTableModels } from './model-access.ts';
 export interface GuestModelAccessView {
   grantable: boolean;
   reason?: string;
+  reasonCode?: GuestModelRestriction;
   read: boolean;
   create: boolean;
   allowedFields: string[];
@@ -50,7 +52,7 @@ export async function accessOverview(): Promise<ModelAccessRow[]> {
   const shared = sharedTableModels(host.def);
   const held = new Set(grants.map((g) => `${g.model}:${g.action}`));
   return Object.entries(host.describe().models).map(([model, info]) => {
-    const ineligible = guestModelIneligibleReason(host.def, model);
+    const ineligible = guestModelRestriction(host.def, model);
     const activeGuest = guestState.get(model);
     return {
       model,
@@ -61,7 +63,9 @@ export async function accessOverview(): Promise<ModelAccessRow[]> {
       update: held.has(`${model}:update`),
       guest: {
         grantable: ineligible === null,
-        ...(ineligible ? { reason: ineligible } : {}),
+        ...(ineligible
+          ? { reason: ineligible.reason, reasonCode: ineligible.code }
+          : {}),
         read: activeGuest?.read ?? false,
         create: activeGuest?.create ?? false,
         allowedFields: activeGuest?.allowedFields ?? [],

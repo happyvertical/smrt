@@ -22,6 +22,11 @@
  * from `@happyvertical/smrt-svelte/browser-ai/whisper-worker?worker`.
  */
 import { importOptional } from '@happyvertical/smrt-ui/utils/import-optional.js';
+import {
+  type BrowserAIMessageKey,
+  getBrowserAIMessageKey,
+  setBrowserAIMessageKey,
+} from '../../core/error-message-key.js';
 import { InitializationError } from '../../core/errors.js';
 import type { DownloadProgressInfo } from '../../core/types.js';
 import { configureTransformersEnv } from './transformers-env.js';
@@ -208,8 +213,21 @@ interface Backend {
 
 const PCM_MIME = 'audio/pcm;rate=16000;channels=1;encoding=f32le';
 
+function speechModelError(
+  error: Error,
+  messageKey: BrowserAIMessageKey,
+): Error {
+  return setBrowserAIMessageKey(
+    Object.assign(error, { messageKey }),
+    messageKey,
+  );
+}
+
 function abortError(): Error {
-  const error = new Error('Download cancelled');
+  const error = speechModelError(
+    new Error('Download cancelled'),
+    'ui.browser_ai.download_cancelled',
+  );
   error.name = 'AbortError';
   return error;
 }
@@ -233,11 +251,14 @@ async function loadSpeechModule(
       ? loadSpeech()
       : importOptional('@happyvertical/speech/local'))) as SpeechLocalModule;
   } catch (error) {
-    throw new InitializationError(
-      'local-speech',
-      '@happyvertical/speech could not be loaded. Install it (and ' +
-        '@huggingface/transformers) and pass ' +
-        '`loadSpeech: () => import("@happyvertical/speech/local")`.',
+    throw speechModelError(
+      new InitializationError(
+        'local-speech',
+        '@happyvertical/speech could not be loaded. Install it (and ' +
+          '@huggingface/transformers) and pass ' +
+          '`loadSpeech: () => import("@happyvertical/speech/local")`.',
+      ),
+      'ui.browser_ai.speech_dependencies',
     );
   }
 }
@@ -483,13 +504,19 @@ export class LocalSpeechModel {
           const err = error instanceof Error ? error : new Error(String(error));
           if (err.name !== 'AbortError') {
             this._state = 'error';
-            this.emit({
-              state: 'error',
+            const progress = {
+              state: 'error' as const,
               bytesLoaded: 0,
               bytesTotal: total,
               percent: 0,
               error: err.message,
-            });
+            };
+            const messageKey = getBrowserAIMessageKey(err);
+            this.emit(
+              messageKey
+                ? setBrowserAIMessageKey(progress, messageKey)
+                : progress,
+            );
           }
           throw err;
         })
@@ -514,7 +541,12 @@ export class LocalSpeechModel {
   /** Transcribe 16 kHz mono PCM. The model must be loaded. */
   transcribe(audio: Float32Array, language?: string): Promise<string> {
     if (this._state !== 'ready') {
-      return Promise.reject(new Error('The speech model is not loaded'));
+      return Promise.reject(
+        speechModelError(
+          new Error('The speech model is not loaded'),
+          'ui.browser_ai.speech_not_loaded',
+        ),
+      );
     }
     return this.getBackend().transcribe(audio, this.modelId, language);
   }

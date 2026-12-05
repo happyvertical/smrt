@@ -1,4 +1,5 @@
 /** Shared reference resolution: identities come from edges, names from owning-model metadata. */
+import { screenPresentationValue } from './record-presentation.js';
 import { targetOf } from './relations.js';
 import type {
   ScreenCollectionDefinition,
@@ -29,7 +30,23 @@ export function screenRecordLabel(
 ): string | undefined {
   const field = definition.displayLabelField;
   if (!field || !Object.hasOwn(definition.fields, field)) return undefined;
-  const value = record[field];
+  return readableLabel(record[field]);
+}
+
+/** Resolve the same proved fallback in every mounted reference consumer. */
+export function presentedReferenceLabel(
+  definition: ScreenCollectionDefinition,
+  record: ScreenRecord,
+  translate: (key: string) => string,
+): string | undefined {
+  const field = definition.displayLabelField;
+  if (!field || !Object.hasOwn(definition.fields, field)) return undefined;
+  return readableLabel(
+    screenPresentationValue(record, definition, field, translate),
+  );
+}
+
+function readableLabel(value: unknown): string | undefined {
   return (typeof value === 'string' || typeof value === 'number') &&
     String(value).trim()
     ? String(value)

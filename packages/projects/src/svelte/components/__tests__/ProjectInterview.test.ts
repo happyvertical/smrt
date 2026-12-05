@@ -192,7 +192,7 @@ describe('ProjectInterview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
     expect(screen.getByRole('heading', { name: 'Almost there' })).toHaveFocus();
     expect(
-      screen.getByText('2 skipped and still waiting for an answer.'),
+      screen.getByText('2 skipped items still need your input.'),
     ).toBeVisible();
     expect(onadvance).toHaveBeenLastCalledWith({
       index: 2,
@@ -203,7 +203,7 @@ describe('ProjectInterview', () => {
     });
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Answer skipped questions' }),
+      screen.getByRole('button', { name: 'Review skipped items' }),
     );
     expect(
       screen.getByRole('heading', { name: 'First question?' }),

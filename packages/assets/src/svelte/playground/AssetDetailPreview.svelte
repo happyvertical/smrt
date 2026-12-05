@@ -4,9 +4,11 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import type { AssetDetailUpdates } from '../AssetDetail.svelte';
 import AssetDetail from '../AssetDetail.svelte';
 import { M } from '../i18n.js';
+import { L } from '../strings.js';
 import type { PersistedAsset } from '../types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 let { asset }: { asset: PersistedAsset } = $props();
 
@@ -50,16 +52,16 @@ function handleSave(_asset: PersistedAsset, updates: AssetDetailUpdates) {
   }
 
   previewAsset = clonePersistedAsset(previewAsset, updates);
-  statusMessage = 'Saved changes in the preview harness.';
+  statusMessage = L['assets.ui.saved_changes_in_the_preview_harness'];
 }
 
 function handleDelete() {
-  statusMessage = 'Delete requested from the preview harness.';
+  statusMessage = L['assets.ui.delete_requested_from_the_preview_harness'];
   isOpen = false;
 }
 
 function handleEdit() {
-  statusMessage = 'Edit requested from the preview harness.';
+  statusMessage = L['assets.ui.edit_requested_from_the_preview_harness'];
 }
 </script>
 
@@ -70,7 +72,7 @@ function handleEdit() {
     <p>{t(M['assets.asset_detail_preview.description'])}</p>
     <Button variant="primary" onclick={openPreview}>{t(M['assets.asset_detail_preview.open_asset_detail'])}</Button>
     {#if statusMessage}
-      <p class="smrt-asset-detail-preview__status" data-smrt-part="status">{statusMessage}</p>
+      <p class="smrt-asset-detail-preview__status" data-smrt-part="status">{t(statusMessage)}</p>
     {/if}
   </div>
 

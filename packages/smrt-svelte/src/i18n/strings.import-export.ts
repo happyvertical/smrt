@@ -1,6 +1,9 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.importExport.failure.generic': 'The request failed. Please try again.',
+  'ui.importExport.failure.reference':
+    'The request failed. Reference: {requestId}.',
   'ui.importExport.label': 'Import and export',
   'ui.importExport.mode': 'Choose import or export',
   'ui.importExport.tab.import': 'Import',

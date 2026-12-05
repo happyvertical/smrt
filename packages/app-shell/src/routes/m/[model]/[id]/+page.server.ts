@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { callerOf, loadError } from '#lib/server/http.js';
+import { assertNativeRecordId, callerOf, loadError } from '#lib/server/http.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import {
   load as loadApi,
@@ -21,12 +21,13 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
   // The owner, or staff: the record route re-checks every read per model.
-  await callerOf(event).catch(loadError);
+  await callerOf(event).catch((cause) => loadError(cause, event));
   const { params, parent, depends, fetch } = event;
   depends(DEPENDS.records);
   const description = needOwner((await parent()).description);
   if (!Object.hasOwn(description.models, params.model)) redirect(303, '/');
   const info = needModel(description, params.model);
+  await assertNativeRecordId(params.id, event);
   const [record, references] = await Promise.all([
     loadApi<RecordRow>(
       fetch,

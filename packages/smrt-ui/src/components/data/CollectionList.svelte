@@ -1,4 +1,9 @@
 <script lang="ts" generics="T">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import type { Snippet } from 'svelte';
 
 export interface Props<T> {
@@ -81,17 +86,17 @@ function toggle(key: string | number) {
 </script>
 
 {#if loading}
-  <div class="smrt-collection-list__status" role="status" data-smrt-component="CollectionList"><span class="smrt-collection-list__spinner" data-smrt-part="spinner" aria-hidden="true"></span>Loading…</div>
+  <div class="smrt-collection-list__status" role="status" data-smrt-component="CollectionList"><span class="smrt-collection-list__spinner" data-smrt-part="spinner" aria-hidden="true"></span>{t('ui.collection_list.loading')}</div>
 {:else if items.length === 0}
-  <div class="smrt-collection-list__empty" data-smrt-component="CollectionList">{#if empty}{@render empty()}{:else}No items available{/if}</div>
+  <div class="smrt-collection-list__empty" data-smrt-component="CollectionList">{#if empty}{@render empty()}{:else}{t('ui.collection_list.empty')}{/if}</div>
 {:else}
   <ul class="smrt-collection-list__root smrt-collection-list__{layout} {className}" data-smrt-component="CollectionList">
     {#each items as entry, index (keyOf(entry, index))}
       {@const key = keyOf(entry, index)}
       {@const isSelected = selected.has(key)}
-      {@const itemTitle = textOf(entry, title) ?? `Item ${index + 1}`}
+      {@const itemTitle = textOf(entry, title) ?? t('ui.collection_list.item', {number: index + 1})}
       <li class:smrt-collection-list__selected={isSelected} data-smrt-part="item">
-        {#if selectable}<label class="smrt-collection-list__select" data-smrt-part="control"><input type="checkbox" checked={isSelected} aria-label={`Select ${itemTitle}`} onchange={() => toggle(key)} /></label>{/if}
+        {#if selectable}<label class="smrt-collection-list__select" data-smrt-part="control"><input type="checkbox" checked={isSelected} aria-label={t('ui.collection_list.select', {title: itemTitle})} onchange={() => toggle(key)} /></label>{/if}
         {#if onitemclick}
           <button type="button" class="smrt-collection-list__main" data-smrt-part="body" onclick={() => onitemclick?.(entry, index)}>
             {#if item}{@render item({ item: entry, index, selected: isSelected })}{:else}<strong>{itemTitle}</strong>{#if description}<span>{textOf(entry, description)}</span>{/if}{/if}

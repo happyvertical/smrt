@@ -1,4 +1,6 @@
 <script lang="ts">
+import { M as B } from '../../lib/component-messages.js';
+
 /**
  * Demo page showing SMRT "Define Once, Consume Everywhere" vision
  * Progressive customization: Auto-generated → Custom components
@@ -56,7 +58,7 @@ function handleCustomSubmit(data: ProductData) {
       variant={currentTab === 'auto' ? 'primary' : 'secondary'}
       onclick={() => currentTab = 'auto'}
     >
-      Auto-Generated
+      {t(B["products.demo_page.auto_generated_ca381d"])}
     </Button>
     <Button
       variant={currentTab === 'custom' ? 'primary' : 'secondary'}
@@ -68,7 +70,7 @@ function handleCustomSubmit(data: ProductData) {
       variant={currentTab === 'comparison' ? 'primary' : 'secondary'}
       onclick={() => currentTab = 'comparison'}
     >
-      Side-by-Side
+      {t(B["products.demo_page.side_by_side"])}
     </Button>
   </nav>
 
@@ -136,7 +138,7 @@ function handleCustomSubmit(data: ProductData) {
 
         <div class="smrt-demo-page__comparison-grid" data-smrt-part="list">
           <div class="smrt-demo-page__comparison-column" data-smrt-part="item">
-            <h3>🤖 Auto-Generated</h3>
+            <h3>{t(B["products.demo_page.auto_generated_deb2a3"])}</h3>
             <div class="smrt-demo-page__feature-list" data-smrt-part="list">
               <div class="smrt-demo-page__feature" data-smrt-part="item">{t(M['products.demo_page.feature_zero_config'])}</div>
               <div class="smrt-demo-page__feature" data-smrt-part="item">{t(M['products.demo_page.feature_instant_ui'])}</div>
@@ -156,7 +158,7 @@ function handleCustomSubmit(data: ProductData) {
               <div class="smrt-demo-page__feature" data-smrt-part="item">{t(M['products.demo_page.feature_tailored_ux'])}</div>
               <div class="smrt-demo-page__feature" data-smrt-part="item">{t(M['products.demo_page.feature_business_workflows'])}</div>
               <div class="smrt-demo-page__feature" data-smrt-part="item">{t(M['products.demo_page.feature_advanced_interactions'])}</div>
-              <div class="smrt-demo-page__feature" data-smrt-part="item">⚡ Production-ready</div>
+              <div class="smrt-demo-page__feature" data-smrt-part="item">{t(B["products.demo_page.production_ready"])}</div>
             </div>
             <ProductForm
               product={customFormData}

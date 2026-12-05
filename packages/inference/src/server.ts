@@ -161,6 +161,17 @@ export {
   type InferenceSettingsPageData,
 } from './settings/controller.js';
 export {
+  createInferenceHistoryMcpTools,
+  createInferenceTranscriptMcpTool,
+  INFERENCE_HISTORY_TOOLS,
+  type InferenceCompareRequest,
+  type InferenceHistoryRequest,
+  inferenceHistoryInputSchema,
+  inferenceHistoryResponse,
+  inferenceTranscriptResponse,
+  parseInferenceHistoryRequest,
+} from './settings/history.js';
+export {
   createInferenceSettingsHost,
   type InferenceSettingsHost,
   type InferenceSettingsHostOptions,

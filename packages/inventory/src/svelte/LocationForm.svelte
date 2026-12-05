@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../i18n/component-messages.js';
+
+const { t } = useI18n();
+
 import { Checkbox, Form, FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
@@ -15,7 +20,7 @@ let kind = $state(untrack(() => location?.kind ?? 'warehouse'));
 let placeId = $state(untrack(() => location?.placeId ?? ''));
 let active = $state(untrack(() => location?.active ?? true));
 let pending = $state(false);
-let error = $state('');
+let error = $state<{ key: string } | { text: string } | null>(null);
 let saved = $state(false);
 $effect(() => {
   code = location?.code ?? '';
@@ -24,15 +29,17 @@ $effect(() => {
   placeId = location?.placeId ?? '';
   active = location?.active ?? true;
   saved = false;
-  error = '';
+  error = null;
 });
 async function submit(event: SubmitEvent) {
   event.preventDefault();
   if (pending || disabled) return;
-  error = '';
+  error = null;
   saved = false;
   if (!code.trim() || !name.trim() || !kind.trim()) {
-    error = 'Code, name, and kind are required.';
+    error = {
+      key: B['inventory.location_form.code_name_and_kind_are_required'],
+    };
     return;
   }
   pending = true;
@@ -47,19 +54,23 @@ async function submit(event: SubmitEvent) {
     });
     saved = true;
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : 'Unable to save location.';
+    const message = cause instanceof Error ? cause.message : undefined;
+    error =
+      typeof message === 'string' && message.trim() !== ''
+        ? { text: message }
+        : { key: B['inventory.location_form.unable_to_save_location'] };
   } finally {
     pending = false;
   }
 }
 </script>
-<Form onsubmit={submit} aria-label="Inventory location">
-  <FormGroup label="Code"><Input bind:value={code} required disabled={disabled || pending} /></FormGroup>
-  <FormGroup label="Name"><Input bind:value={name} required disabled={disabled || pending} /></FormGroup>
-  <FormGroup label="Kind"><Input bind:value={kind} required disabled={disabled || pending} /></FormGroup>
-  <FormGroup label="Place ID"><Input bind:value={placeId} disabled={disabled || pending} /></FormGroup>
-  <Checkbox label="Active" bind:checked={active} disabled={disabled || pending} />
-  {#if error}<p role="alert">{error}</p>{/if}
-  {#if saved}<p role="status">Location saved</p>{/if}
-  <Button type="submit" disabled={disabled || pending}>{pending ? 'Saving…' : 'Save location'}</Button>
+<Form onsubmit={submit} aria-label={t(B["inventory.location_form.inventory_location"])}>
+  <FormGroup label={t(B["inventory.location_form.code"])}><Input bind:value={code} required disabled={disabled || pending} /></FormGroup>
+  <FormGroup label={t(B["inventory.location_form.name"])}><Input bind:value={name} required disabled={disabled || pending} /></FormGroup>
+  <FormGroup label={t(B["inventory.location_form.kind"])}><Input bind:value={kind} required disabled={disabled || pending} /></FormGroup>
+  <FormGroup label={t(B["inventory.location_form.place_id"])}><Input bind:value={placeId} disabled={disabled || pending} /></FormGroup>
+  <Checkbox label={t(B["inventory.location_form.active"])} bind:checked={active} disabled={disabled || pending} />
+  {#if error}<p role="alert">{'key' in error ? t(error.key) : error.text}</p>{/if}
+  {#if saved}<p role="status">{t(B["inventory.location_form.location_saved"])}</p>{/if}
+  <Button type="submit" disabled={disabled || pending}>{pending ? t(B["inventory.location_form.saving"]) : t(B["inventory.location_form.save_location"])}</Button>
 </Form>

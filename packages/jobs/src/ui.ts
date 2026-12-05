@@ -14,7 +14,9 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'job-dashboard': {
     id: 'job-dashboard',
     label: 'Job Dashboard',
+    labelKey: 'jobs.metadata.job_dashboard',
     description: 'Combined overview panel for background jobs',
+    descriptionKey: 'jobs.metadata.combined_overview_panel_for_background_jobs',
     icon: 'briefcase',
     category: 'admin',
     order: 1,
@@ -23,7 +25,9 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'job-list': {
     id: 'job-list',
     label: 'Job List',
+    labelKey: 'jobs.metadata.job_list',
     description: 'Filterable, sortable list of background jobs',
+    descriptionKey: 'jobs.metadata.filterable_sortable_list_of_background_jobs',
     icon: 'list',
     category: 'list',
     order: 2,
@@ -32,7 +36,9 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'job-detail': {
     id: 'job-detail',
     label: 'Job Detail',
+    labelKey: 'jobs.metadata.job_detail',
     description: 'Detailed view of a single job',
+    descriptionKey: 'jobs.metadata.detailed_view_of_a_single_job',
     icon: 'file-text',
     category: 'detail',
     order: 3,
@@ -41,7 +47,9 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'job-stats': {
     id: 'job-stats',
     label: 'Job Stats',
+    labelKey: 'jobs.metadata.job_stats',
     description: 'Statistics dashboard for job queues',
+    descriptionKey: 'jobs.metadata.statistics_dashboard_for_job_queues',
     icon: 'bar-chart',
     category: 'display',
     order: 4,
@@ -50,7 +58,9 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'job-actions': {
     id: 'job-actions',
     label: 'Job Actions',
+    labelKey: 'jobs.metadata.job_actions',
     description: 'Action buttons for job operations',
+    descriptionKey: 'jobs.metadata.action_buttons_for_job_operations',
     icon: 'more-horizontal',
     category: 'action',
     order: 5,
@@ -59,7 +69,9 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
   'job-status-badge': {
     id: 'job-status-badge',
     label: 'Job Status Badge',
+    labelKey: 'jobs.metadata.job_status_badge',
     description: 'Status indicator for job states',
+    descriptionKey: 'jobs.metadata.status_indicator_for_job_states',
     icon: 'tag',
     category: 'display',
     order: 6,
@@ -73,7 +85,10 @@ export const JOBS_UI_SLOTS: Record<string, ModuleUISlot> = {
 export const JOBS_MODULE_META: SmrtModuleMeta = {
   name: '@happyvertical/smrt-jobs',
   displayName: 'Jobs',
+  displayNameKey: 'jobs.metadata.jobs',
   description: 'Background job processing with persistence and scheduling',
+  descriptionKey:
+    'jobs.metadata.background_job_processing_with_persistence_and_scheduling',
   uiSlots: JOBS_UI_SLOTS,
   models: ['Job', 'JobQueue'],
   collections: ['JobCollection', 'JobQueueCollection'],

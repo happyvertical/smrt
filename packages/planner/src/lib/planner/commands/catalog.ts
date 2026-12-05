@@ -21,6 +21,7 @@ export function buildEngineCatalog(): EngineCatalog {
       id: model.id,
       name: model.name,
       packageId: pkg.id,
+      ...(model.labelKey ? { labelKey: model.labelKey } : {}),
       ...(model.description ? { description: model.description } : {}),
       exposed: model.exposed,
       fields: model.fields.map((field) => ({

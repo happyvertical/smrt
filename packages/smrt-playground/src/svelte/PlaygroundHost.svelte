@@ -1,4 +1,5 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import {
   ColorSchemeToggle,
   ThemeProvider,
@@ -6,8 +7,12 @@ import {
   tryGetThemeContext,
 } from '@happyvertical/smrt-ui/themes';
 import type { Component } from 'svelte';
-import { onMount } from 'svelte';
-import { mergePlaygroundModules } from './runtime.js';
+import { onMount, untrack } from 'svelte';
+import { M } from './i18n.js';
+import {
+  localizePlaygroundModules,
+  mergePlaygroundModules,
+} from './runtime.js';
 import type {
   PlaygroundComponentModule,
   ResolvedSmrtPlaygroundEntry,
@@ -35,8 +40,8 @@ export interface Props {
 
 let {
   modules = [],
-  title = 's-m-r-t playground',
-  subtitle = 'Shared package previews with app-local overrides',
+  title,
+  subtitle,
   embedded = false,
   selectedEntryId: controlledSelectedEntryId = null,
   hideEntryList = false,
@@ -61,7 +66,33 @@ onMount(() => {
   isHydrated = true;
 });
 
-const normalizedModules = $derived(mergePlaygroundModules(modules));
+const i18n = useI18n();
+const { t } = i18n;
+function modeLabel(
+  entry: ResolvedSmrtPlaygroundEntry,
+  mode: SmrtPlaygroundMode,
+) {
+  return (
+    entry.modes[mode]?.label ??
+    t(M[mode === 'mock' ? 'playground.host.mock' : 'playground.host.live'])
+  );
+}
+function groupLabel(group: (typeof foundationGroupOrder)[number]) {
+  return t(
+    M[
+      group === 'Inputs & controls'
+        ? 'playground.host.inputs'
+        : group === 'Feedback & overlays'
+          ? 'playground.host.feedback'
+          : 'playground.host.collections'
+    ],
+  );
+}
+const normalizedModules = $derived.by(() => {
+  // Explicitly observe locale even when a package factory has no translated keys.
+  void i18n.locale;
+  return mergePlaygroundModules(localizePlaygroundModules(modules, i18n.t));
+});
 const orderedModules = $derived([
   ...normalizedModules.filter(
     (module) => module.packageName === foundationPackageName,
@@ -234,6 +265,13 @@ const selectedProps = $derived(
     : {},
 );
 
+// Locale changes can rebuild the entry's captions without changing its preview.
+const selectedPreviewEntryId = $derived(selectedEntry?.qualifiedId ?? null);
+const selectedEagerComponent = $derived(selectedEntry?.component);
+const selectedLazyLoader = $derived(
+  selectedEagerComponent ? undefined : selectedEntry?.loadComponent,
+);
+
 let PreviewComponent = $state<Component<Record<string, unknown>> | null>(null);
 let previewComponentEntryId = $state<string | null>(null);
 let previewLoadError = $state<string | null>(null);
@@ -255,29 +293,31 @@ function resolvePreviewComponent(
 }
 
 $effect(() => {
-  const entry = selectedEntry;
+  const entryId = selectedPreviewEntryId;
+  const component = selectedEagerComponent;
+  const load = selectedLazyLoader;
   let cancelled = false;
 
   previewLoadError = null;
-  if (!entry) {
+  if (entryId === null) {
     PreviewComponent = null;
     previewComponentEntryId = null;
     previewIsLoading = false;
     return;
   }
 
-  if (entry.component) {
-    PreviewComponent = entry.component as Component<Record<string, unknown>>;
-    previewComponentEntryId = entry.qualifiedId;
+  if (component) {
+    PreviewComponent = component as Component<Record<string, unknown>>;
+    previewComponentEntryId = entryId;
     previewIsLoading = false;
     return;
   }
 
-  if (!entry.loadComponent) {
+  if (!load) {
     PreviewComponent = null;
     previewComponentEntryId = null;
     previewIsLoading = false;
-    previewLoadError = 'This preview does not declare a renderable component.';
+    previewLoadError = 'playground.host.no_component';
     return;
   }
 
@@ -285,24 +325,22 @@ $effect(() => {
   previewComponentEntryId = null;
   previewIsLoading = true;
 
-  void entry
-    .loadComponent()
+  void untrack(() => load.call(selectedEntry))
     .then((loaded) => {
       if (cancelled) {
         return;
       }
       PreviewComponent = resolvePreviewComponent(loaded);
-      previewComponentEntryId = entry.qualifiedId;
+      previewComponentEntryId = entryId;
       previewIsLoading = false;
     })
-    .catch((error) => {
+    .catch(() => {
       if (cancelled) {
         return;
       }
       PreviewComponent = null;
       previewComponentEntryId = null;
-      previewLoadError =
-        error instanceof Error ? error.message : 'Failed to load preview.';
+      previewLoadError = 'playground.host.load_error';
       previewIsLoading = false;
     });
 
@@ -353,24 +391,24 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
       <header class="smrt-playground-host__brand" data-smrt-part="label">
         <span class="smrt-playground-host__brand-mark" data-smrt-part="icon" aria-hidden="true">S</span>
         <div>
-          <h1>{title}</h1>
-          <p>{subtitle}</p>
+          <h1>{title ?? t(M['playground.host.title'])}</h1>
+          <p>{subtitle ?? t(M['playground.host.subtitle'])}</p>
         </div>
       </header>
 
       <label class="smrt-playground-host__search" data-smrt-part="search">
-        <span>Find a component</span>
-        <input bind:value={searchTerm} placeholder="Search" />
+        <span>{t(M['playground.host.find'])}</span>
+        <input bind:value={searchTerm} placeholder={t(M['playground.host.search'])} />
       </label>
 
       <div class="smrt-playground-host__catalog-scroll" data-smrt-part="body" data-testid="playground-modules">
         {#if filteredModules.length === 0}
           <div class="smrt-playground-host__empty" data-smrt-part="empty">
-            <strong>No components found</strong>
-            <p>Try another component, package, or tag.</p>
+            <strong>{t(M['playground.host.not_found'])}</strong>
+            <p>{t(M['playground.host.try_search'])}</p>
           </div>
         {:else}
-          <nav aria-label="Component catalog" data-testid="playground-entries">
+          <nav aria-label={t(M['playground.host.catalog'])} data-testid="playground-entries">
             {#if filteredFoundation}
               <section class="smrt-playground-host__foundation-catalog" data-smrt-part="list">
                 <button
@@ -379,13 +417,13 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
                   data-playground-module={filteredFoundation.packageName}
                   onclick={() => selectModule(filteredFoundation.packageName)}
                 >
-                  <span>Foundation</span>
+                  <span>{t(M['playground.host.foundation'])}</span>
                   <small>{filteredFoundation.entries.length}</small>
                 </button>
 
                 {#each foundationGroups as [group, entries]}
                   <section class="smrt-playground-host__nav-group" data-smrt-part="group">
-                    <h2>{group}</h2>
+                    <h2>{groupLabel(group)}</h2>
                     {#each entries as entry (entry.qualifiedId)}
                       {@render entryButton(entry)}
                     {/each}
@@ -396,7 +434,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
 
             {#if filteredPackageModules.length > 0}
               <section class="smrt-playground-host__package-groups" data-smrt-part="list">
-                <h2>Package components</h2>
+                <h2>{t(M['playground.host.package_components'])}</h2>
                 {#each filteredPackageModules as module (module.packageName)}
                   <details open={module.packageName === selectedModule?.packageName}>
                     <summary
@@ -423,7 +461,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
       </div>
 
       <footer class="smrt-playground-host__theme-controls" data-smrt-part="actions" data-testid="playground-theme-controls">
-        <ThemeSwitcher variant="select" label="Theme" />
+        <ThemeSwitcher variant="select" label={t(M['playground.host.theme'])} />
         <ColorSchemeToggle />
       </footer>
     </aside>
@@ -435,11 +473,11 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
           <div class="smrt-playground-host__breadcrumbs" data-smrt-part="nav">
             <span data-testid="playground-selected-module">{selectedModule.displayName}</span>
             <i aria-hidden="true">/</i>
-            <strong>{selectedEntry?.title ?? 'Overview'}</strong>
+            <strong>{selectedEntry?.title ?? t(M['playground.host.overview'])}</strong>
           </div>
 
           {#if selectedEntry && selectedEntry.availableModes.length > 1}
-            <div class="smrt-playground-host__mode-control" data-smrt-part="control" role="group" aria-label="Preview mode">
+            <div class="smrt-playground-host__mode-control" data-smrt-part="control" role="group" aria-label={t(M['playground.host.mode'])}>
               {#each selectedEntry.availableModes as mode}
                 <button
                   type="button"
@@ -448,7 +486,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
                   data-playground-mode={mode}
                   onclick={() => (selectedMode = mode)} data-smrt-part="trigger"
                 >
-                  {mode}
+                  {modeLabel(selectedEntry, mode)}
                 </button>
               {/each}
             </div>
@@ -474,12 +512,12 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
               {:else if previewIsLoading}
                 <div class="smrt-playground-host__preview-state" data-smrt-part="status">
                   <span class="smrt-playground-host__loader" data-smrt-part="progress" aria-hidden="true"></span>
-                  <p>Loading {selectedEntry.title}…</p>
+                  <p>{t(M['playground.host.loading'], { title: selectedEntry.title })}</p>
                 </div>
               {:else}
                 <div class="smrt-playground-host__preview-state" data-smrt-part="status">
-                  <strong>Preview unavailable</strong>
-                  <p>{previewLoadError ?? 'Select a component to begin.'}</p>
+                  <strong>{t(M['playground.host.unavailable'])}</strong>
+                  <p>{t(M[previewLoadError === 'playground.host.no_component' ? 'playground.host.no_component' : previewLoadError === 'playground.host.load_error' ? 'playground.host.load_error' : 'playground.host.select'])}</p>
                 </div>
               {/if}
             </div>
@@ -492,11 +530,11 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
               {#if selectedModule.description}
                 <span>{selectedModule.description}</span>
               {/if}
-              <small>{selectedModule.entries.length} component{selectedModule.entries.length === 1 ? '' : 's'}</small>
+              <small>{t(M[selectedModule.entries.length === 1 ? 'playground.host.count_one' : 'playground.host.count_other'], { count: selectedModule.entries.length })}</small>
             </header>
 
             <div class="smrt-playground-host__package-index" data-smrt-part="list">
-              <h3>Components</h3>
+              <h3>{t(M['playground.host.components'])}</h3>
               {#each selectedModule.entries as entry (entry.qualifiedId)}
                 <button
                   type="button"
@@ -507,7 +545,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
                     <strong>{entry.title}</strong>
                     <small>{entry.description ?? entry.id}</small>
                   </span>
-                  <span class="smrt-playground-host__index-modes" data-smrt-part="meta">{entry.availableModes.join(' · ')}</span>
+                  <span class="smrt-playground-host__index-modes" data-smrt-part="meta">{entry.availableModes.map((mode) => modeLabel(entry, mode)).join(' · ')}</span>
                   <span class="smrt-playground-host__index-arrow" data-smrt-part="indicator" aria-hidden="true">→</span>
                 </button>
               {/each}
@@ -516,8 +554,8 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
         {/if}
       {:else}
         <div class="smrt-playground-host__preview-state smrt-playground-host__full-height" data-smrt-part="status">
-          <strong>No playground modules discovered</strong>
-          <p>The shared host is ready, but nothing exports playground entries yet.</p>
+          <strong>{t(M['playground.host.empty'])}</strong>
+          <p>{t(M['playground.host.empty_help'])}</p>
         </div>
       {/if}
     </svelte:element>
@@ -887,7 +925,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
   details button {
     border: 0;
     background: transparent;
-    text-align: left;
+    text-align: start;
   }
   .smrt-playground-host__foundation-heading {
     border-bottom: var(--smrt-hairline);
@@ -990,7 +1028,7 @@ function selectEntry(entry: ResolvedSmrtPlaygroundEntry) {
     border: 0;
     border-bottom: var(--smrt-hairline);
     background: transparent;
-    text-align: left;
+    text-align: start;
   }
   .smrt-playground-host__index-copy strong {
     font-size: 0.95rem;

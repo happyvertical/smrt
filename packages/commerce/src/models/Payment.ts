@@ -182,14 +182,20 @@ export class Payment extends SmrtObject {
   /**
    * Contract this payment is for
    */
-  @field({ description: 'The order or agreement this payment is for, if any.' })
+  @field({
+    description: 'The order or agreement this payment is for, if any.',
+    descriptionKey: 'commerce.fields.payment.contractid.description',
+  })
   @foreignKey('SalesContract', { validateSubtype: true })
   contractId: string | null = null;
 
   /**
    * Customer who made the payment
    */
-  @field({ description: 'The customer who paid.' })
+  @field({
+    description: 'The customer who paid.',
+    descriptionKey: 'commerce.fields.payment.customerid.description',
+  })
   @foreignKey('Customer')
   customerId: string | null = null;
 
@@ -201,7 +207,11 @@ export class Payment extends SmrtObject {
    * `PaymentAllocation.save()` caps allocations against and `Invoice.amountPaid`
    * is summed from, so it must be in the same exact units as both (#2401).
    */
-  @field({ description: 'How much was paid.', ui: { format: 'money' } })
+  @field({
+    description: 'How much was paid.',
+    descriptionKey: 'commerce.fields.payment.amount.description',
+    ui: { format: 'money' },
+  })
   amount: number = 0;
 
   /**
@@ -209,6 +219,7 @@ export class Payment extends SmrtObject {
    */
   @field({
     description: 'The currency of the payment.',
+    descriptionKey: 'commerce.fields.payment.currency.description',
     ui: { widget: 'currency' },
   })
   currency: string = 'USD';
@@ -218,6 +229,7 @@ export class Payment extends SmrtObject {
    */
   @field({
     description: 'How it was paid: cash, check, card, bank transfer or other.',
+    descriptionKey: 'commerce.fields.payment.method.description',
   })
   method: PaymentMethod = PaymentMethod.BANK_TRANSFER;
 
@@ -227,6 +239,7 @@ export class Payment extends SmrtObject {
   @field({
     description:
       'Whether the payment is pending, completed, failed or refunded.',
+    descriptionKey: 'commerce.fields.payment.status.description',
   })
   status: PaymentStatus = PaymentStatus.PENDING;
 
@@ -238,7 +251,10 @@ export class Payment extends SmrtObject {
   /**
    * Internal reference number
    */
-  @field({ description: 'A reference note, such as a check number.' })
+  @field({
+    description: 'A reference note, such as a check number.',
+    descriptionKey: 'commerce.fields.payment.reference.description',
+  })
   reference: string = '';
 
   /**
@@ -250,7 +266,10 @@ export class Payment extends SmrtObject {
   /**
    * When the payment was completed
    */
-  @field({ description: 'When the money was received.' })
+  @field({
+    description: 'When the money was received.',
+    descriptionKey: 'commerce.fields.payment.paidat.description',
+  })
   paidAt: Date | null = null;
 
   /**
@@ -258,6 +277,7 @@ export class Payment extends SmrtObject {
    */
   @field({
     description: 'Anything worth remembering about this payment.',
+    descriptionKey: 'commerce.fields.payment.notes.description',
     ui: { widget: 'textarea' },
   })
   notes: string = '';

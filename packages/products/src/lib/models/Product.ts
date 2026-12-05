@@ -81,10 +81,12 @@ export class Product extends SmrtObject {
 
   @field({
     description: 'The product name, as customers see it.',
+    descriptionKey: 'products.fields.product.name.description',
   })
   name = '';
   @field({
     description: 'A few words on what the product is and who it is for.',
+    descriptionKey: 'products.fields.product.description.description',
   })
   description = '';
   category = ''; // Reference to category
@@ -104,18 +106,22 @@ export class Product extends SmrtObject {
   @field({
     description:
       'The price in minor units (cents), for example 1999 for 19.99.',
+    descriptionKey: 'products.fields.product.price.description',
   })
   price = 0;
 
   /** Default tax code when this product is sold. */
   @crossPackageRef('@happyvertical/smrt-commerce:TaxCode', {
     description: 'The tax code normally used when this product is sold.',
+    descriptionKey: 'products.fields.product.defaultsalestaxcodeid.description',
   })
   defaultSalesTaxCodeId = '';
 
   /** Default tax code when this product is purchased. */
   @crossPackageRef('@happyvertical/smrt-commerce:TaxCode', {
     description: 'The tax code normally used when this product is purchased.',
+    descriptionKey:
+      'products.fields.product.defaultpurchasetaxcodeid.description',
   })
   defaultPurchaseTaxCodeId = '';
   inStock = true;

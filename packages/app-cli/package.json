@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-cli",
-  "version": "0.74.7",
+  "version": "0.75.1",
   "description": "Reusable CLI factory for SMRT apps \u2014 branded `<name> <resource> <command>` CLI + stdio MCP bridge with decorator-driven resource discovery",
   "type": "module",
   "main": "./dist/index.js",
@@ -12,6 +12,11 @@
     },
     "./mcp-bridge": {
       "default": "./dist/bin/smrt-mcp-bridge.mjs"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "bin": {

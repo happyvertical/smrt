@@ -115,7 +115,7 @@ function highlightMatch(
   .smrt-mention-autocomplete__root {
     position: absolute;
     bottom: 100%;
-    left: 0;
+    inset-inline-start: 0;
     margin-bottom: var(--smrt-spacing-1);
     min-width: 200px;
     max-width: 320px;
@@ -151,7 +151,7 @@ function highlightMatch(
   .smrt-mention-autocomplete__item {
     border: none;
     background: transparent;
-    text-align: left;
+    text-align: start;
     color: var(--smrt-color-on-surface);
     border-radius: var(--smrt-radius-small);
     transition: background var(--smrt-duration-short2, 150ms);

@@ -88,7 +88,10 @@ switch (params.get('surface')) {
     );
     mount(PermissionPickerFixture, {
       target,
-      props: { scheme: params.get('scheme') === 'dark' ? 'dark' : 'light' },
+      props: {
+        scheme: params.get('scheme') === 'dark' ? 'dark' : 'light',
+        nativeContract: params.get('native-contract') === 'true',
+      },
     });
     break;
   }

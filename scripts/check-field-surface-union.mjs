@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+/** Both directions of the finite stock generic-field visibility union; never a DOM-count claim. */
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { workspaceRoot as root } from './message-catalogs.mjs';
+const read = file => JSON.parse(readFileSync(path.join(root,file),'utf8'));
+const {catalog,hasScreen}=await import(pathToFileURL(path.join(root,'packages/planner/dist/catalog/index.js')).href);
+const settings=read('scripts/interface-field-surface-visibility.json');
+const web=read('scripts/interface-model-caption-projections.json').webFieldRows;
+const source=read('scripts/interface-field-localization.json').fields.filter(row=>read(`packages/${row.package}/package.json`).private!==true);
+const inherited=read('scripts/interface-live-field-localization.json').fields;
+const planner=read('scripts/interface-planner-field-localization.json').fields;
+const supplementalWeb=read('scripts/interface-screen-field-localization.json').fields;
+const id=row=>`${row.objectRef}.${row.field}`;
+const candidates=new Set([...source,...inherited,...planner,...supplementalWeb].map(id));
+const actualPlanner=catalog.packages.flatMap(pkg=>pkg.models.filter(hasScreen).flatMap(model=>model.fields.filter(field=>!field.system).map(field=>({objectRef:model.id,field:field.name}))));
+const actualSets={settings:settings.settingsOrdinaryIds,planner:actualPlanner.map(id).sort(),web:web.filter(row=>!row.synthetic).map(id).sort()};
+for(const [surface,ids]of Object.entries(actualSets))assert.equal(new Set(ids).size,ids.length,`${surface}: duplicate qualified field identities`);
+const actual=new Set(Object.values(actualSets).flat());
+const missing=[...candidates].filter(value=>!actual.has(value)).sort();
+const unexpected=[...actual].filter(value=>!candidates.has(value)).sort();
+assert.deepEqual(missing,[],'Declared captions have no proven generic surface');
+assert.deepEqual(unexpected,[],'Actual generic field captions lack a reviewed owning map');
+const result={schemaVersion:1,method:'Metadata visibility union only: actual public Settings builder eligibility, actual published Planner hasScreen/non-system fields, and actual public generated-web view projections. Each surface has its own executable locale/provenance gate; this is not an exhaustive DOM, database or authorization proof.',candidateOrdinaryIds:[...candidates].sort(),actualSurfaceSets:actualSets,actualOrdinaryIds:[...actual].sort(),declaredButNotReached:missing,actualNotDeclared:unexpected,syntheticContexts:{settings:settings.settingsSyntheticContexts,web:web.filter(row=>row.synthetic)}};
+const file=path.join(root,'scripts/interface-field-surface-union.json');
+if(process.argv.includes('--write-scope'))writeFileSync(file,JSON.stringify(result,null,2)+'\n');
+else assert.deepEqual(result,JSON.parse(readFileSync(file,'utf8')),'Finite generic field surface union changed');
+console.log(`Field visibility union: ${actual.size} exact ordinary IDs; Settings ${actualSets.settings.length}, Planner ${actualSets.planner.length}, web ${actualSets.web.length}; zero missing/unexpected; ${result.syntheticContexts.settings.length}+${result.syntheticContexts.web.length} separate synthetic caption contexts`);

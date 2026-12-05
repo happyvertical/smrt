@@ -1,8 +1,9 @@
 <script lang="ts">
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
 import { M } from '../../i18n/strings.forms.js';
+import { L } from '../../i18n/strings.localization.js';
 import {
   type FieldDefinition,
   tryGetFormContext,
@@ -10,7 +11,8 @@ import {
 import { invalidStagedValue } from './prepare-field-value.js';
 import type { MeasurementUnit, MeasurementValue } from './types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Field name */
@@ -43,14 +45,14 @@ export interface Props {
   onchange?: (measurement: MeasurementValue | null) => void;
 }
 
-const unitLabels: Record<MeasurementUnit, string> = {
-  ft: 'Feet',
-  in: 'Inches',
-  m: 'Meters',
-  cm: 'Centimeters',
-  mm: 'Millimeters',
-  yd: 'Yards',
-};
+const unitLabels: Record<MeasurementUnit, string> = $derived({
+  ft: t(L['ui.localized.measurement_input.feet']),
+  in: t(L['ui.localized.measurement_input.inches']),
+  m: t(L['ui.localized.measurement_input.meters']),
+  cm: t(L['ui.localized.measurement_input.centimeters']),
+  mm: t(L['ui.localized.measurement_input.millimeters']),
+  yd: t(L['ui.localized.measurement_input.yards']),
+});
 
 const unitAbbreviations: Record<MeasurementUnit, string> = {
   ft: 'ft',
@@ -282,19 +284,27 @@ $effect(() => {
         return label;
       },
       get description() {
-        let rangeDescription = '';
-        if (min !== undefined && max !== undefined) {
-          rangeDescription = ` (between ${min} and ${max})`;
-        } else if (min !== undefined) {
-          rangeDescription = ` (minimum ${min})`;
-        } else if (max !== undefined) {
-          rangeDescription = ` (maximum ${max})`;
-        }
-        return (
-          (description ||
-            'A measurement with value and unit (e.g., "12 feet 6 inches")') +
-          rangeDescription
-        );
+        const text =
+          description || t(L['ui.field_description.measurementinput']);
+        const formatBound = (bound: number) =>
+          formatLocalizedNumber(bound, { locale: i18n.locale });
+        if (min !== undefined && max !== undefined)
+          return t(L['ui.field_description.range'], {
+            description: text,
+            min: formatBound(min),
+            max: formatBound(max),
+          });
+        if (min !== undefined)
+          return t(L['ui.field_description.min'], {
+            description: text,
+            min: formatBound(min),
+          });
+        if (max !== undefined)
+          return t(L['ui.field_description.max'], {
+            description: text,
+            max: formatBound(max),
+          });
+        return text;
       },
       setValue: (v: unknown) => {
         if (v === null || v === undefined || v === '') {
@@ -473,7 +483,7 @@ function handleUnitChange(e: Event) {
       class="smrt-measurement-input__unit-select"
       data-smrt-part="input"
       class:smrt-measurement-input__mode={isSmrt}
-      aria-label={label ? `${label} unit` : 'Unit'}
+      aria-label={label ? t(L["ui.localized.measurement_input.label_unit"], { label }) : t(L["ui.localized.measurement_input.unit"])}
       onchange={handleUnitChange}
     >
       {#each units as u (u)}
@@ -490,9 +500,9 @@ function handleUnitChange(e: Event) {
   {:else if showInvalid && !isInRange}
     <div id={`${name}-error`} class="smrt-measurement-input__validation-error" data-smrt-part="error" role="alert">
       {#if min !== undefined && value !== null && value < min}
-        {t(M['ui.measurement_input.value_at_least'], { min, unit: unitAbbreviations[unit] })}
+        {t(M['ui.measurement_input.value_at_least'], { min: formatLocalizedNumber(min, {locale: i18n.locale}), unit: unitAbbreviations[unit] })}
       {:else if max !== undefined && value !== null && value > max}
-        {t(M['ui.measurement_input.value_at_most'], { max, unit: unitAbbreviations[unit] })}
+        {t(M['ui.measurement_input.value_at_most'], { max: formatLocalizedNumber(max, {locale: i18n.locale}), unit: unitAbbreviations[unit] })}
       {/if}
     </div>
   {/if}

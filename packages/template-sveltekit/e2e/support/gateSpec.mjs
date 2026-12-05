@@ -296,6 +296,42 @@ export function templateShardFiles(partId, allFiles) {
   throw new Error(`m5-gate: ${partId} is not a template shard.`);
 }
 
+/** Match the existing configs: DOM's include is default's explicit exclude. */
+export function templateVitestRuns(partId, allFiles) {
+  const mine = templateShardFiles(partId, allFiles);
+  const isDom = (file) => /^__tests__\/i18n\/[^/]+\.dom\.test\.ts$/.test(file);
+  const nodeFiles = mine.filter((file) => !isDom(file));
+  const domFiles = mine.filter(isDom);
+  const runs = [];
+  if (nodeFiles.length > 0) {
+    runs.push({
+      config: 'vitest.config.ts',
+      files: nodeFiles,
+      args: [
+        '--config', 'vitest.config.ts', '--file-parallelism', '--maxWorkers=2',
+        ...(partId !== 'template-3'
+          ? nodeFiles
+          : [
+              `--exclude=**/*${POSTGRES_FILES}`,
+              ...allFiles
+                .filter((file) => !file.endsWith(POSTGRES_FILES))
+                .filter((file) => !nodeFiles.includes(file))
+                .map((file) => `--exclude=**/${file}`),
+            ]),
+      ],
+    });
+  }
+  if (domFiles.length > 0) {
+    runs.push({
+      config: 'vitest.dom.config.ts',
+      files: domFiles,
+      // Retain the DOM config's jsdom environment and serial file execution.
+      args: ['--config', 'vitest.dom.config.ts', ...domFiles],
+    });
+  }
+  return runs;
+}
+
 /**
  * Cases a part reports for the vitest suites it ran. Every required case of a
  * suite the part ran gets an entry, with `observed: 0` when none of this

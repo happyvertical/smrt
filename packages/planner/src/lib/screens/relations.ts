@@ -31,12 +31,11 @@ import type { Catalog, CatalogModel } from '../catalog/types.ts';
 import { isLineModel } from '../data/derived.ts';
 import { humanize } from '../data/format.ts';
 import {
-  childTitle,
-  forwardLinks,
-  itemModels,
-  lineageNames,
-  reverseLinks,
-} from '../recipes/plumbing.ts';
+  type PlannerFieldTranslator,
+  presentFieldLabel,
+} from '../i18n/fields.js';
+import { presentChildCaptions } from '../i18n/models.js';
+import { forwardLinks, itemModels, reverseLinks } from '../recipes/plumbing.ts';
 import type { Recipe } from '../recipes/types.ts';
 import { screenDefinition } from './definition.ts';
 
@@ -67,8 +66,8 @@ export function screenRelations(
   catalog: Catalog,
   modelId: string,
   inApp: ReadonlySet<string>,
+  presentation?: PlannerFieldTranslator,
 ): ScreenRelation[] {
-  const parents = lineageNames(catalog, modelId);
   // A ui-only recipe's closed models have screens too (smrt#4440).
   const uiOnly = new Set(
     catalog.packages.flatMap((pkg) =>
@@ -94,16 +93,22 @@ export function screenRelations(
     const kind = items.has(link.model.id) ? 'items' : 'children';
     // The table columns by role, as the framework's `deriveScreenRelations`
     // attaches them: a line-items table, or a related-records tab.
-    const definition = screenDefinition(link.model);
+    const definition = screenDefinition(link.model, presentation);
     const roles = deriveFieldRoles(definition);
     const exclude = [link.fk];
+    const reference = link.model.fields.find((field) => field.name === link.fk);
+    const referenceCaption =
+      presentation && reference
+        ? presentFieldLabel(reference, link.model.id, presentation)
+        : referenceLabel(link.fk);
     return {
       model: link.model.id,
       field: link.fk,
       label:
         (perModel.get(link.model.id) ?? 0) > 1
-          ? `${childTitle(link.model.name, parents)} (${referenceLabel(link.fk).toLowerCase()})`
-          : childTitle(link.model.name, parents),
+          ? `${presentChildCaptions(catalog, link.model, modelId, presentation).title} (${referenceCaption.toLowerCase()})`
+          : presentChildCaptions(catalog, link.model, modelId, presentation)
+              .title,
       kind,
       columns:
         kind === 'items'
@@ -121,7 +126,20 @@ export function screenRelations(
     relations.push({
       model: link.model.id,
       field: link.fk,
-      label: referenceLabel(link.fk),
+      label: presentation
+        ? presentFieldLabel(
+            catalog.packages
+              .flatMap((p) => p.models)
+              .find((m) => m.id === modelId)
+              ?.fields.find((f) => f.name === link.fk) ?? {
+              name: link.fk,
+              type: 'foreignKey',
+              required: false,
+            },
+            modelId,
+            presentation,
+          )
+        : referenceLabel(link.fk),
       kind: 'reference',
     });
   }

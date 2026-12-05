@@ -121,9 +121,11 @@ export {
   type AssistantQuestionAnswer,
   type AssistantQuestionField,
   type AssistantQuestionOption,
+  type AssistantQuestionVariables,
   assistantQuestionDefaults,
   assistantQuestionFromMessage,
   describeAssistantQuestionAnswer,
+  localizeAssistantQuestion,
   matchAssistantQuestionText,
   parseAssistantQuestion,
   validateAssistantQuestionAnswer,
@@ -131,6 +133,7 @@ export {
 export {
   type AssistantAttachmentRef,
   type AssistantMessage,
+  type AssistantPresentationVariables,
   type AssistantResumeTurnInput,
   type AssistantSendMessageInput,
   type AssistantSendMessageResult,
@@ -144,6 +147,7 @@ export {
   type FullAssistantTransport,
   type InMemoryAssistantTransportOptions,
   type ModelOption,
+  normalizeAssistantWorkflowRun,
   readAssistantTurnResult,
   type SmrtAssistantTransportOptions,
 } from './components/assistant/assistant-transport.js';

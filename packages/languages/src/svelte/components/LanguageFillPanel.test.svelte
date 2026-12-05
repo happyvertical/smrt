@@ -17,6 +17,9 @@ export function updatePanel(
 ) {
   panel = { ...panel, ...patch };
 }
+export function updateSnapshot(next: I18nSnapshot) {
+  snapshot = next;
+}
 const store = setI18nContext(createI18nContext());
 $effect(() => {
   store.snapshot = snapshot;

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { foundationMessages as F } from '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 import { getThemeContext } from '../context.svelte.js';
 import type { ColorScheme } from '../types.js';
 
@@ -17,9 +22,12 @@ let {
   showLabels = true,
   variant = 'switch',
   class: className = '',
-  ariaLabel = 'Toggle color scheme',
+  ariaLabel: suppliedAriaLabel,
 }: Props = $props();
 
+const ariaLabel = $derived(
+  suppliedAriaLabel ?? i18n.t(F['ui.color_scheme_toggle.label']),
+);
 const context = getThemeContext();
 
 function setScheme(scheme: ColorScheme) {
@@ -37,11 +45,11 @@ const icons = {
   system: '💻',
 };
 
-const labels = {
-  light: 'Light',
-  dark: 'Dark',
-  system: 'System',
-};
+const labels = $derived({
+  light: i18n.t(F['ui.color_scheme_toggle.light']),
+  dark: i18n.t(F['ui.color_scheme_toggle.dark']),
+  system: i18n.t(F['ui.color_scheme_toggle.system']),
+});
 </script>
 
 <div class="smrt-color-scheme-toggle__root smrt-color-scheme-toggle__variant-{variant} {className}" data-smrt-component="ColorSchemeToggle">
@@ -71,6 +79,7 @@ const labels = {
         <button
           class="smrt-color-scheme-toggle__button" data-smrt-part="trigger"
           class:smrt-color-scheme-toggle__active={context.state.colorScheme === scheme}
+          aria-label={labels[scheme as keyof typeof labels]}
           onclick={() => setScheme(scheme as ColorScheme)}
           type="button"
         >
@@ -90,6 +99,7 @@ const labels = {
         <button
           class="smrt-color-scheme-toggle__segment" data-smrt-part="trigger"
           class:smrt-color-scheme-toggle__active={context.state.colorScheme === scheme}
+          aria-label={labels[scheme as keyof typeof labels]}
           onclick={() => setScheme(scheme as ColorScheme)}
           type="button"
           role="radio"

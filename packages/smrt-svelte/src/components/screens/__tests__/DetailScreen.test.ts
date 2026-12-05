@@ -241,3 +241,16 @@ describe('DetailScreen', () => {
     await expectNoA11yViolations(container);
   });
 });
+
+it('omits explicitly hidden timestamp metadata and keeps omitted system defaults', () => {
+  render(DetailScreen, {
+    definition: taskDefinition,
+    policy: {
+      ...taskPolicy,
+      fields: { ...taskPolicy.fields, createdAt: { visibility: 'hidden' } },
+    },
+    record,
+  });
+  expect(screen.queryByText('Created at')).not.toBeInTheDocument();
+  expect(screen.getByText('Updated at')).toBeInTheDocument();
+});

@@ -1,4 +1,11 @@
 <script lang="ts">
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
+import { pluralKey } from '../localization.js';
+import { L } from '../strings.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * MessageDetail - Full message view with type-adaptive sections
  */
@@ -11,6 +18,10 @@ import MessageStatusIndicator from './MessageStatusIndicator.svelte';
 import MessageTypeBadge from './MessageTypeBadge.svelte';
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Message to display in full detail view. */
   message: MessageData;
   /** Attachments associated with the message. */
@@ -30,6 +41,8 @@ export interface Props {
 }
 
 const {
+  formatLocale,
+  timeZone,
   message,
   attachments = [],
   account,
@@ -44,13 +57,19 @@ const _formattedDate = $derived.by(() => {
   if (!message.date) return '';
   const d =
     typeof message.date === 'string' ? new Date(message.date) : message.date;
-  return d.toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+  return formatLocalizedDate(d, {
+    locale: i18n.locale,
+    formatLocale,
+    timeZone,
+    options: {
+      timeZone,
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    },
   });
 });
 
@@ -102,32 +121,32 @@ const _displayBody = $derived.by(() => {
         />
       </div>
 
-      <h2 class="smrt-message-detail__subject" data-smrt-part="title">{message.subject || '(no subject)'}</h2>
+      <h2 class="smrt-message-detail__subject" data-smrt-part="title">{message.subject || t(L['messages.messagedetail.no_subject'])}</h2>
 
       <div class="smrt-message-detail__meta" data-smrt-part="meta">
         <div class="smrt-message-detail__meta-row" data-smrt-part="row">
-          <span class="smrt-message-detail__meta-label" data-smrt-part="label">From</span>
+          <span class="smrt-message-detail__meta-label" data-smrt-part="label">{t(L['messages.messagedetail.from'])}</span>
           <span class="smrt-message-detail__meta-value" data-smrt-part="value">
             {message.senderName ? `${message.senderName} <${message.senderAddress}>` : message.senderAddress}
           </span>
         </div>
         <div class="smrt-message-detail__meta-row" data-smrt-part="row">
-          <span class="smrt-message-detail__meta-label" data-smrt-part="label">To</span>
+          <span class="smrt-message-detail__meta-label" data-smrt-part="label">{t(L['messages.messagedetail.to'])}</span>
           <span class="smrt-message-detail__meta-value" data-smrt-part="value">{_recipients}</span>
         </div>
         {#if _ccRecipients}
           <div class="smrt-message-detail__meta-row" data-smrt-part="row">
-            <span class="smrt-message-detail__meta-label" data-smrt-part="label">Cc</span>
+            <span class="smrt-message-detail__meta-label" data-smrt-part="label">{t(L['messages.messagedetail.cc'])}</span>
             <span class="smrt-message-detail__meta-value" data-smrt-part="value">{_ccRecipients}</span>
           </div>
         {/if}
         <div class="smrt-message-detail__meta-row" data-smrt-part="row">
-          <span class="smrt-message-detail__meta-label" data-smrt-part="label">Date</span>
+          <span class="smrt-message-detail__meta-label" data-smrt-part="label">{t(L['messages.messagedetail.date'])}</span>
           <time class="smrt-message-detail__meta-value" data-smrt-part="value">{_formattedDate}</time>
         </div>
         {#if account}
           <div class="smrt-message-detail__meta-row" data-smrt-part="row">
-            <span class="smrt-message-detail__meta-label" data-smrt-part="label">Account</span>
+            <span class="smrt-message-detail__meta-label" data-smrt-part="label">{t(L['messages.messagedetail.account'])}</span>
             <span class="smrt-message-detail__meta-value" data-smrt-part="value">{account.name}</span>
           </div>
         {/if}
@@ -158,7 +177,7 @@ const _displayBody = $derived.by(() => {
 
     {#if attachments.length > 0}
       <div class="smrt-message-detail__attachments" data-smrt-part="group">
-        <h3 class="smrt-message-detail__attachments-label" data-smrt-part="title">Attachments ({attachments.length})</h3>
+        <h3 class="smrt-message-detail__attachments-label" data-smrt-part="title">{t(pluralKey('messages.detail.attachments', attachments.length, i18n.locale), { count: new Intl.NumberFormat(i18n.locale).format(attachments.length) })}</h3>
         <div class="smrt-message-detail__attachments-list" data-smrt-part="list">
           {#each attachments as attachment (attachment.id)}
             <AttachmentChip {attachment} />
@@ -171,17 +190,17 @@ const _displayBody = $derived.by(() => {
       <div class="smrt-message-detail__actions" data-smrt-part="actions">
         {#if onreply}
           <Button variant="ghost" class="action-btn" onclick={() => onreply?.(message)}>
-            ↩ Reply
+            {t(L['messages.messagedetail.reply'])}
           </Button>
         {/if}
         {#if onforward}
           <Button variant="ghost" class="action-btn" onclick={() => onforward?.(message)}>
-            ↪ Forward
+            {t(L['messages.messagedetail.forward'])}
           </Button>
         {/if}
         {#if ondelete}
           <Button variant="ghost" class="action-btn action-btn--danger" onclick={() => ondelete?.(message)}>
-            🗑 Delete
+            {t(L['messages.messagedetail.delete'])}
           </Button>
         {/if}
       </div>

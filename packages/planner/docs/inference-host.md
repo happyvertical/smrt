@@ -83,11 +83,28 @@ Authorization header.
 ```
 
 - `message`: the visitor's text, at most 2000 characters.
-- `snapshot`: the controller's compact `PlanSnapshot` (`./commands`, about 2.6
-  to 4.8 KB): recipes, features, settings, theme, sections, focus, undo.
+- `snapshot`: the controller's full version-1 `PlanSnapshot` (`./commands`),
+  including recipes, features, settings, theme, menu caption keys, focus, and
+  undo. The client serializes it as plain JSON.
 - `history`: optional, oldest first, at most 6 entries of at most 1000
   characters, roles `user` and `assistant` only (never `system`).
 - The client gives up after 60 s. Cancelling a turn aborts the request.
+
+The raw snapshot capacity check now requires fewer than 3,900 JSON characters
+for each tested stock cookbook, up from 3,500, and fewer than 18,500 when every
+recipe is enabled, up from 14,000. The empty-plan limit is still fewer than
+600. These limits allow room for the section and item caption keys used by
+localized navigation and guidance. The measured snapshots are 448 characters
+when empty, 3,303 for Bakery, 3,377 for Mechanic, 3,855 for Welder, 3,120 for
+Yoga studio, and 18,439 with all recipes enabled. The largest tested single
+cookbook and all-recipes case can grow by another 44 and 60 characters,
+respectively, before failing the check.
+
+The HTTP request carries the raw snapshot. Kitchen MCP plan tools also expose
+their raw snapshots as structured results. The default hosted model prompt
+uses a smaller projection with visible menu IDs and labels. The measured
+limits apply to these stock test cases. External hosts can set their own limits
+for request bodies and model context.
 
 ### Response
 
@@ -127,6 +144,8 @@ Every field but `reply` is optional:
   planner scales them to integer minor units. `parseHostReply` keeps the parts
   it could not read in `report.unreadable` (a list of short phrases, also in
   `issues`); the planner asks about them instead of building a broader report.
+  A hosted JSON reply carries those phrases as literal text. The planner
+  localizes its question around them in the active interface locale.
   `buildHostPrompt` lists the plan's report sources (`Report
   sources: invoices (Invoices), ...`). The planner builds the spec, validates
   it with smrt-reports' parser, turns on Reports, runs a preview over its

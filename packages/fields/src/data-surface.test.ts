@@ -363,6 +363,93 @@ describe('field policy DataSurface adapter (#2449)', () => {
     expect(result.query.projectableColumnIds).not.toContain('id');
   });
 
+  it.each([
+    { source: 'policy', hides: true },
+    { source: 'static', hides: true },
+    { source: 'unreadable', hides: true },
+    { source: 'secret', hides: true },
+    { source: 'authorized', hides: false },
+    { source: 'ordinary', hides: false },
+  ])('projects row-key dependencies for a $source host key', ({
+    source,
+    hides,
+  }) => {
+    const identityAction = {
+      id: 'operate-on-selection',
+      label: 'Operate on selection',
+      selectionScopes: ['explicit-ids' as const],
+      requiresConfirmation: true,
+    };
+    const keyAction = {
+      ...identityAction,
+      id: 'operate-on-key-column',
+      columnIds: ['title', 'id'],
+    };
+    const host: DataSurfaceDescriptor = {
+      ...descriptor,
+      columns: descriptor.columns.map((column) =>
+        column.id === 'id'
+          ? {
+              ...column,
+              capabilities: ['read', 'project', 'search', 'filter', 'sort'],
+              ...(source === 'unreadable' ? { readable: false } : {}),
+              ...(source === 'secret' || source === 'authorized'
+                ? { sensitivity: 'secret' as const }
+                : {}),
+            }
+          : column,
+      ),
+      query: {
+        ...descriptor.query,
+        searchableColumnIds: ['id', 'title'],
+        filterableColumnIds: ['id', 'title'],
+        sortableColumnIds: ['id', 'title'],
+      },
+      actions: [identityAction, keyAction],
+    };
+    const resolved: ResolvedObjectFieldPolicy = {
+      ...policy,
+      fields:
+        source === 'policy'
+          ? {
+              ...policy.fields,
+              id: {
+                ...policy.fields.title,
+                fieldName: 'id',
+                visibility: 'hidden',
+              },
+            }
+          : policy.fields,
+    };
+    const result = policyToDataSurfaceDescriptor(resolved, host, {
+      staticHiddenColumnIds: source === 'static' ? ['id'] : [],
+      authorizedColumnIds: source === 'authorized' ? ['id'] : [],
+    });
+
+    expect(result.rowKey).toBe('id');
+    expect(result.columns[0].id).toBe('id');
+    expect(result.actions).toEqual(
+      hides ? [identityAction] : [identityAction, keyAction],
+    );
+    if (hides) {
+      expect(result.columns[0]).toMatchObject({
+        visibility: 'hidden',
+        readable: false,
+        capabilities: [],
+        operators: {},
+        searchOperators: [],
+        filterOperators: [],
+        sortOperators: [],
+      });
+      expect(result.query.projectableColumnIds).not.toContain('id');
+      expect(result.query.searchableColumnIds).not.toContain('id');
+      expect(result.query.filterableColumnIds).not.toContain('id');
+      expect(result.query.sortableColumnIds).not.toContain('id');
+    } else {
+      expect(result.query.projectableColumnIds).toContain('id');
+    }
+  });
+
   it('removes static-hidden structural columns from discovery and commands', () => {
     const hiddenIds = ['computed', 'selection', 'actions'];
     const searchableColumnIds = descriptor.query.searchableColumnIds ?? [];

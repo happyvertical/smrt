@@ -295,3 +295,9 @@ package is the usual way this happens: migrate stored keys when the qualified cl
 - See [`AGENTS.md`](./AGENTS.md) for package-internal patterns
 - See [`docs/content/standards.md`](../../docs/content/standards.md) for monorepo conventions
 - See [`docs/content/architecture/`](../../docs/content/architecture/) for cross-package architecture
+
+## Localization
+
+The pure `@happyvertical/smrt-features/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
+
+The exported `defaultOptionLabel`, `inheritedOptionLabel`, and `effectiveStateLabel` helpers accept an optional caller-owned translator. Without one they retain their English defaults. The panel translates the six standard feature definitions only while their label/description still match the package defaults; customized definition copy remains host-owned data.

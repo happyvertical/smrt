@@ -97,6 +97,39 @@ export interface SmrtWebEventSource {
 /** EventSource.CLOSED — a fatal, non-reconnecting state. */
 const EVENT_SOURCE_CLOSED = 2;
 
+/**
+ * Where the subscriber's SSE connection is (#5940). `unopened`: no response
+ * yet; `open`: a response is streaming; `dropped`: it ended or failed and
+ * the browser is reconnecting.
+ */
+type SseConnectionPhase = 'unopened' | 'open' | 'dropped';
+
+function assertNever(value: never): never {
+  throw new Error(`unhandled SSE connection phase: ${String(value)}`);
+}
+
+/**
+ * Whether an `onopen` must invalidate every registered table. Every open
+ * after the first does. A connection can open and end before its start
+ * reaches the client (a start the server could not resolve answers a 200
+ * that ends, and a drop can come before the first SSE block), so the
+ * reconnect carries no cursor and opens at a later head. A change committed
+ * in between is then never framed. The opening `id:` block dispatches no
+ * event, so the client cannot tell the cases apart, and reloads on every
+ * reconnect. Invalidation is idempotent; a reconnect costs one refetch.
+ */
+function opensStale(phase: SseConnectionPhase): boolean {
+  switch (phase) {
+    case 'unopened':
+      return false;
+    case 'open':
+    case 'dropped':
+      return true;
+    default:
+      return assertNever(phase);
+  }
+}
+
 /** Factory that constructs an {@link SmrtWebEventSource} for a URL. */
 export type SmrtWebEventSourceFactory = (
   url: string,
@@ -225,6 +258,7 @@ export function createSmrtWebEventSubscriber(
 
   let transport: SmrtWebSubscriberTransport = 'idle';
   let eventSource: SmrtWebEventSource | null = null;
+  let sseConnection: SseConnectionPhase = 'unopened';
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let closed = false;
 
@@ -402,7 +436,8 @@ export function createSmrtWebEventSubscriber(
    * Connect the SSE stream. The frames are NAMED events, so `change`/`resync`
    * are wired via `addEventListener` — `onmessage` would NEVER fire for them.
    * A transient `onerror` needs no code (EventSource auto-reconnects with
-   * Last-Event-ID); a FATAL error (readyState CLOSED — server 401 / route
+   * Last-Event-ID), but the reconnect's `onopen` invalidates everything
+   * (see {@link opensStale}); a FATAL error (readyState CLOSED — server 401 / route
    * disabled) downgrades to polling once and stays there.
    */
   const connectSse = (source: SmrtWebEventSource): void => {
@@ -411,8 +446,16 @@ export function createSmrtWebEventSubscriber(
     source.addEventListener('change', onChange);
     source.addEventListener('resync', onResync);
     source.addEventListener('manifest', onManifest);
+    source.onopen = () => {
+      if (closed) return;
+      const stale = opensStale(sseConnection);
+      sseConnection = 'open';
+      if (stale) invalidateAll();
+    };
     source.onerror = () => {
       if (closed) return;
+      // A connection that never opened leaves the next open the first.
+      if (sseConnection === 'open') sseConnection = 'dropped';
       // Only a fatal (CLOSED) error means SSE is unavailable for good — fall
       // back to polling. A transient drop (still CONNECTING/OPEN) is handled
       // natively by the browser's reconnect; do nothing.

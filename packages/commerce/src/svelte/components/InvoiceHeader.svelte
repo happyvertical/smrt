@@ -1,4 +1,6 @@
 <script lang="ts">
+import { M as B } from '../../i18n/component-messages.js';
+
 /**
  * InvoiceHeader - Invoice metadata display
  *
@@ -10,7 +12,8 @@ import { M } from '../i18n.js';
 import type { RetainedInvoiceHeaderView } from '../invoice-display.js';
 import type { InvoiceStatus } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for InvoiceHeader component */
 export interface LegacyInvoiceHeaderProps {
@@ -64,10 +67,11 @@ const projectName = $derived(
 function formatDate(date: Date | string | null | undefined): string {
   if (!date) return 'N/A';
   const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat(i18n.locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   }).format(d);
 }
 
@@ -75,38 +79,38 @@ function formatDate(date: Date | string | null | undefined): string {
 const statusConfig: Record<
   InvoiceStatus,
   { label: string; bg: string; text: string }
-> = {
+> = $derived({
   draft: {
-    label: 'Draft',
+    label: t(B['commerce.invoice_header.draft']),
     bg: 'var(--smrt-color-surface-variant)',
     text: 'var(--smrt-color-on-surface-variant)',
   },
   sent: {
-    label: 'Sent',
+    label: t(B['commerce.invoice_header.sent']),
     bg: 'var(--smrt-color-primary-container)',
     text: 'var(--smrt-color-on-primary-container)',
   },
   viewed: {
-    label: 'Viewed',
+    label: t(B['commerce.invoice_header.viewed']),
     bg: 'var(--smrt-color-secondary-container)',
     text: 'var(--smrt-color-on-secondary-container)',
   },
   paid: {
-    label: 'Paid',
+    label: t(B['commerce.invoice_header.paid']),
     bg: 'var(--smrt-color-tertiary-container)',
     text: 'var(--smrt-color-on-tertiary-container)',
   },
   overdue: {
-    label: 'Overdue',
+    label: t(B['commerce.invoice_header.overdue']),
     bg: 'var(--smrt-color-error-container)',
     text: 'var(--smrt-color-on-error-container)',
   },
   cancelled: {
-    label: 'Cancelled',
+    label: t(B['commerce.invoice_header.cancelled']),
     bg: 'var(--smrt-color-error-container)',
     text: 'var(--smrt-color-error)',
   },
-};
+});
 
 const statusInfo = $derived(
   retained
@@ -133,7 +137,7 @@ const isOverdue = $derived.by(() => {
         style:background-color={isOverdue && status !== 'overdue' ? statusConfig.overdue.bg : statusInfo.bg}
         style:color={isOverdue && status !== 'overdue' ? statusConfig.overdue.text : statusInfo.text}
       >
-        {isOverdue && status !== 'overdue' ? 'Overdue' : statusInfo.label}
+        {isOverdue && status !== 'overdue' ? t(B["commerce.invoice_header.overdue"]) : statusInfo.label}
       </span>
     </div>
 

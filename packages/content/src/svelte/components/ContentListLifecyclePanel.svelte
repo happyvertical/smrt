@@ -1,11 +1,12 @@
 <script lang="ts">
+import '../i18n.failures.js';
+
 import type {
   DataSurfaceActionResult,
   DataSurfaceRowId,
 } from '@happyvertical/smrt-ui/data';
 import { Modal } from '@happyvertical/smrt-ui/feedback';
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onDestroy, untrack } from 'svelte';
 import {
@@ -17,6 +18,8 @@ import {
 } from '../content-list-lifecycle.js';
 import type { ContentListDataQueryRequest } from '../content-list-query.js';
 import { M } from '../i18n.contribution.js';
+import { useI18n } from '../i18n-context.js';
+import { contentFailureText } from '../interface-text.js';
 
 const { t } = useI18n();
 
@@ -236,7 +239,7 @@ function retryPreview() {
     {#if lastResult.skipped > 0 || lastResult.failed > 0}
       <ul aria-label={t(M['content.content_list.lifecycle_exceptions'])}>
         {#each lastResult.outcomes.filter((outcome) => outcome.status !== 'accepted') as outcome}
-          <li>{String(outcome.rowId)}: {outcome.reason ?? outcome.status}</li>
+          <li>{String(outcome.rowId)}: {contentFailureText(outcome.reason ?? outcome.status, t)}</li>
         {/each}
       </ul>
     {/if}
@@ -293,7 +296,8 @@ function retryPreview() {
       </p>
       {#if snapshot.actionId === 'permanent-delete'}
         <p>{t(M['content.content_list.permanent_delete_warning'], {
-          count: snapshot.summary.resolvedCount,
+          // This is a typed confirmation token, not a localized display count.
+          count: String(snapshot.summary.resolvedCount),
         })}</p>
         <Input
           aria-label={t(M['content.content_list.permanent_delete_count_label'])}
@@ -306,7 +310,7 @@ function retryPreview() {
     {/if}
 
     {#if snapshot.error}
-      <p class="smrt-content-list-lifecycle-panel__error" role="alert" data-smrt-part="error">{snapshot.error}</p>
+      <p class="smrt-content-list-lifecycle-panel__error" role="alert" data-smrt-part="error">{contentFailureText(snapshot.error, t)}</p>
     {/if}
     {#if snapshot.status === 'succeeded' && snapshot.summary}
       <p role="status">
@@ -317,7 +321,7 @@ function retryPreview() {
       {#if snapshot.summary.skipped > 0 || snapshot.summary.failed > 0}
         <ul aria-label={t(M['content.content_list.lifecycle_exceptions'])}>
           {#each snapshot.summary.outcomes.filter((outcome) => outcome.status !== 'accepted') as outcome}
-            <li>{String(outcome.rowId)}: {outcome.reason ?? outcome.status}</li>
+            <li>{String(outcome.rowId)}: {contentFailureText(outcome.reason ?? outcome.status, t)}</li>
           {/each}
         </ul>
       {/if}

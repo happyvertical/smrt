@@ -124,9 +124,9 @@ describe('list follows processing (#4504)', () => {
       expect(
         screen.getAllByTestId('row-status').map((status) => status.textContent),
       ).toEqual([
-        'Needs review: proposals',
-        'Needs review: proposals',
-        'Needs review: proposals',
+        'Needs review: Suggestions ready',
+        'Needs review: Suggestions ready',
+        'Needs review: Suggestions ready',
       ]),
     );
     const reads = vi.mocked(callbacks.load).mock.calls.length;

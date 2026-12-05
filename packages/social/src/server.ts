@@ -9,6 +9,8 @@ export type SocialAccountSetupMethod = 'oauth' | 'manual';
 export interface SocialPlatformSetup {
   platform: SocialPlatformType;
   label: string;
+  /** Optional package catalog key; the label remains the no-provider fallback. */
+  labelKey?: string;
   setupMethod: SocialAccountSetupMethod;
   postTypes: Array<'text' | 'link' | 'image' | 'video'>;
   defaultLinkBehavior: LinkBehavior;
@@ -31,6 +33,7 @@ export const SOCIAL_PLATFORM_SETUPS: SocialPlatformSetup[] = [
   {
     platform: 'facebook',
     label: 'Facebook Page',
+    labelKey: 'social.ui.facebook_page',
     setupMethod: 'oauth',
     postTypes: ['text', 'link', 'image', 'video'],
     defaultLinkBehavior: 'attachment',

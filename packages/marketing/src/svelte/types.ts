@@ -6,6 +6,7 @@ export type MarketingBadgeVariant =
   | 'error'
   | 'info';
 
+/** A Date, epoch milliseconds, or a date string. Offsetless ISO times use UTC. */
 export type DateLike = Date | string | number | null | undefined;
 
 export interface CampaignSummaryView {
@@ -181,6 +182,7 @@ export function calculateChannelMix(
 }
 
 export function cappedBudgetProgress(pacing: BudgetPacingView): number {
-  if (pacing.budgetFraction === null) return 0;
+  if (pacing.budgetFraction === null || !Number.isFinite(pacing.budgetFraction))
+    return 0;
   return Math.max(0, Math.min(1, pacing.budgetFraction));
 }

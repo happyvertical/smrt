@@ -1,4 +1,10 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { formatLocalizedNumber } from '../../i18n/format.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+const { t } = i18n;
 export interface Props {
   /** Current progress value, or undefined to show indeterminate state. */
   value?: number;
@@ -21,12 +27,15 @@ let {
   value,
   min = 0,
   max = 100,
-  label = 'Progress',
+  label: providedLabel,
   variant = 'linear',
   size = 'md',
   showValue = false,
   class: className = '',
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.progress.label'));
+
 const indeterminate = $derived(value === undefined);
 const normalized = $derived(
   indeterminate || max <= min
@@ -34,7 +43,12 @@ const normalized = $derived(
     : Math.min(100, Math.max(0, (((value ?? min) - min) / (max - min)) * 100)),
 );
 const displayValue = $derived(
-  value === undefined ? '' : `${Math.round(normalized)}%`,
+  value === undefined
+    ? ''
+    : formatLocalizedNumber(Math.round(normalized) / 100, {
+        locale: i18n.locale,
+        options: { style: 'percent' },
+      }),
 );
 </script>
 {#if variant === 'circular'}

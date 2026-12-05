@@ -1,6 +1,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'content.governance_panel.review_run': 'Run {action}',
+  'content.governance_panel.review_running': 'Running {action}…',
   'content.governance_panel.article_claim_audit': 'Article claim audit',
   'content.governance_panel.save_to_audit_claims':
     'Save this content to audit article claims against evidence.',

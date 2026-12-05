@@ -384,7 +384,9 @@ describe('RelationInput onCreate', () => {
     const onchange = vi.fn();
     render(RelationInput, { props: props({ onCreate, onchange }) });
     await userEvent.type(combo(), 'umbrella');
-    await userEvent.click(screen.getByRole('button', { name: /New customer/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'New Customer' }),
+    );
     expect(onCreate).toHaveBeenCalledWith('umbrella');
     await waitFor(() => expect(onchange).toHaveBeenCalledWith('new1'));
     expect(combo()).toHaveValue('UMBRELLA');

@@ -8,24 +8,28 @@ export interface Props {
 </script>
 
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+const i18n = useI18n();
+const { t } = i18n;
+import { L } from '../strings.js';
   let { status, size = 'sm' }: Props = $props();
 
   const statusConfig = $derived.by(() => {
     switch (status) {
       case 'draft':
-        return { label: 'Draft', color: 'var(--smrt-color-outline)', icon: '✎' };
+        return { label: t(L['messages.sendstatusbadge.draft']), color: 'var(--smrt-color-outline)', icon: '✎' };
       case 'pending':
-        return { label: 'Pending', color: 'var(--smrt-color-tertiary)', icon: '◷' };
+        return { label: t(L['messages.sendstatusbadge.pending']), color: 'var(--smrt-color-tertiary)', icon: '◷' };
       case 'sending':
-        return { label: 'Sending', color: 'var(--smrt-color-primary)', icon: '↑' };
+        return { label: t(L['messages.sendstatusbadge.sending']), color: 'var(--smrt-color-primary)', icon: '↑' };
       case 'sent':
-        return { label: 'Sent', color: 'var(--smrt-color-success)', icon: '✓' };
+        return { label: t(L['messages.sendstatusbadge.sent']), color: 'var(--smrt-color-success)', icon: '✓' };
       case 'failed':
-        return { label: 'Failed', color: 'var(--smrt-color-error)', icon: '✕' };
+        return { label: t(L['messages.sendstatusbadge.failed']), color: 'var(--smrt-color-error)', icon: '✕' };
       case 'scheduled':
-        return { label: 'Scheduled', color: 'var(--smrt-color-secondary)', icon: '⏰' };
+        return { label: t(L['messages.sendstatusbadge.scheduled']), color: 'var(--smrt-color-secondary)', icon: '⏰' };
       default:
-        return { label: status, color: 'var(--smrt-color-outline)', icon: '?' };
+        return { label: t(L['messages.send_status.unknown_status']), color: 'var(--smrt-color-outline)', icon: '?' };
     }
   });
 </script>

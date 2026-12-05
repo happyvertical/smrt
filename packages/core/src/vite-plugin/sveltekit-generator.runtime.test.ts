@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -16,7 +18,8 @@ import { build } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SmrtCollection } from '../collection.js';
 import { assertCreateTargetSurface } from '../create-target.js';
-import { field } from '../decorators/index.js';
+import { crossPackageRef, field } from '../decorators/index.js';
+import { setDispatchTenantResolver } from '../dispatch/tenant-resolver.js';
 import {
   modelRoutePolicy,
   RequestPrincipalRefusal,
@@ -39,16 +42,24 @@ import {
   guestReadThrottle,
   handleGuestCreate,
 } from '../guest-runtime.js';
+import { GlobalInterceptors } from '../interceptors.js';
 import { clearManifestCache } from '../manifest/manifest-loader.js';
 import { SmrtObject } from '../object.js';
-import { publicSerializerOf, toPublicJSONValue } from '../public-json.js';
+import {
+  publicSerializerOf,
+  toPublicJSONProjection,
+  toPublicJSONValue,
+} from '../public-json.js';
 import { assertQueryAccess, parseRestListWhere } from '../query-access.js';
 import { ObjectRegistry, smrt } from '../registry.js';
 import { assertCreateInput, foreignRowModel } from '../request-input.js';
+import type { EnterRequestTenantContext } from '../request-tenant-context.js';
 import { setRuntimeExposureGate } from '../runtime-exposure.js';
 import type { SmartObjectManifest } from '../scanner/types.js';
+import { SchemaGenerator } from '../schema/generator.js';
 import { isServiceOptionInput } from '../service-options.js';
 import { snapshotObjectRegistryState } from '../test-utils.js';
+import { setDisplayLabelProjectionOrigin } from '../ui-metadata.js';
 import { applyWhereScope, WhereClauseError } from '../where-keys.js';
 import { assignUpdateInput, resolveWriteBody } from '../write-input.js';
 import { generateClientModule } from './generated-client.js';
@@ -347,6 +358,7 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export const foreignRowModel = (row, model) => Object.getPrototypeOf(row) === Object.prototype ? undefined : globalThis.__smrtGeneratedRequestHelpers.foreignRowModel(row, model);',
       'export const RequestPrincipalRefusal = globalThis.__smrtGeneratedRequestHelpers.RequestPrincipalRefusal;',
       'export const publicSerializerOf = (value) => globalThis.__smrtGeneratedRequestHelpers.publicSerializerOf(value);',
+      'export const toPublicJSONProjection = (value, options) => globalThis.__smrtGeneratedRequestHelpers.toPublicJSONProjection(value, options);',
       'export const toPublicJSONValue = (value, options) => globalThis.__smrtGeneratedRequestHelpers.toPublicJSONValue(value, options);',
       // The fixture registry declares no field policy, so a list query passes
       // the check; `request-query-fields.test.ts` executes the real rule.
@@ -437,6 +449,7 @@ describe('generated SvelteKit helper runtime', () => {
       parseRestListWhere,
       publicSerializerOf,
       resolveWriteBody,
+      toPublicJSONProjection,
       toPublicJSONValue,
     };
     (globalThis as Record<string, unknown>).__smrtGeneratedHelperCalls = [];
@@ -746,12 +759,13 @@ describe('generated SvelteKit helper runtime', () => {
   async function importGeneratedCollectionList(
     fields: SmartObjectManifest['objects'][string]['fields'] = {},
     projection = false,
+    detail = false,
   ) {
     const objectFilePath = join(projectRoot, 'src/lib/objects/Widget.ts');
     const manifest = createManifest(
       projectRoot,
       objectFilePath,
-      ['list'],
+      detail ? ['get'] : ['list'],
       false,
       fields,
     );
@@ -772,7 +786,9 @@ describe('generated SvelteKit helper runtime', () => {
     });
 
     return await bundleGeneratedRoute(
-      'src/routes/api/widgets/+server.ts',
+      detail
+        ? 'src/routes/api/widgets/[id]/+server.ts'
+        : 'src/routes/api/widgets/+server.ts',
       'generated-list-route.mjs',
     );
   }
@@ -849,6 +865,785 @@ describe('generated SvelteKit helper runtime', () => {
         }),
       ],
     ]);
+  });
+
+  it('repeatedly preserves the same authored caption registration epoch', async () => {
+    const manifest = createManifest(
+      projectRoot,
+      join(projectRoot, 'src/lib/objects/Widget.ts'),
+      ['list'],
+      false,
+      {
+        name: {
+          type: 'text',
+          labelKey: 'fixture.Widget.name.label',
+          description: 'Raw host description',
+          descriptionKey: null,
+          _meta: {
+            labelKey: 'fixture.Widget.name.label',
+            __statedOptions: ['labelKey', 'description', 'descriptionKey'],
+          },
+        },
+      },
+    );
+    const options = {
+      configFileName: 'smrt.ts',
+      configPath: 'src/lib/server',
+      enabled: true,
+      objectsDir: 'src/lib/objects',
+      routesDir: 'src/routes/api',
+    };
+    await generateSvelteKitRoutes(projectRoot, manifest, options);
+    const path = join(projectRoot, 'src/lib/server/smrt-register.ts');
+    const first = readFileSync(path, 'utf8');
+    expect(first).toContain('fixture.Widget.name.label');
+    expect(first).toContain('Raw host description');
+    expect(first).toContain('__statedOptions');
+    await generateSvelteKitRoutes(projectRoot, manifest, options);
+    expect(readFileSync(path, 'utf8')).toBe(first);
+  });
+
+  describe('SQL-backed generated public projection', () => {
+    const ownerA = '11111111-1111-4111-8111-111111111111';
+    const ownerB = '22222222-2222-4222-8222-222222222222';
+    const modelKey = '@fixture/public-projection:ProjectedRow';
+    const profileKey = '@fixture/public-projection:ProjectedProfile';
+    const optInQuery = '?smrt[presentation]=displayLabel';
+    const databaseType =
+      process.env.SMRT_TEST_PGLITE === '1'
+        ? 'pglite'
+        : process.env.SMRT_TEST_DUCKDB === '1'
+          ? 'duckdb'
+          : 'sqlite';
+
+    async function withProjectionRoutes(
+      run: (fixture: {
+        createRow: (
+          profileId: string,
+          tenantId: string | null,
+        ) => Promise<string>;
+        createProfile: (
+          name: string,
+          tenantId: string | null,
+          visible?: boolean,
+        ) => Promise<string>;
+        call: (
+          detail: boolean,
+          id: string,
+          query?: string,
+          locals?: Record<string, unknown>,
+          etag?: string,
+          active?: EnterRequestTenantContext,
+        ) => Promise<Response>;
+        calls: string[];
+        useCustomSerializer: () => Promise<void>;
+      }) => Promise<void>,
+    ) {
+      clearManifestCache();
+      const restore = snapshotObjectRegistryState();
+      const core = await import('../index.js');
+      const oldPolicy = core.getTenantPolicySource();
+      const oldHooks = globalThis.__smrtRequestTenantContextHooks;
+      const oldResolver = globalThis.__smrtDispatchTenantResolver;
+      const state = globalThis as Record<string, unknown>;
+      const requestContext = new AsyncLocalStorage<
+        EnterRequestTenantContext | undefined
+      >();
+      const interceptor = 'generated-projection-fixture-scope';
+      class ProjectedProfile extends SmrtObject {
+        @field() name = '';
+        @field({ type: 'text', nullable: true }) tenantId: string | null = null;
+        @field() visible = true;
+      }
+      class ProjectedRow extends SmrtObject {
+        @crossPackageRef(profileKey) profileId = '';
+        @field({ type: 'text', nullable: true }) tenantId: string | null = null;
+        @field() presentation = 'domain presentation';
+        @field() name = 'domain name';
+        @field({ readPermission: 'projection.secret' }) secret = 'classified';
+        protected override transformJSON(data: Record<string, unknown>) {
+          return { ...data, name: String(data.name).toUpperCase() };
+        }
+      }
+      class ProjectedRows extends SmrtCollection<ProjectedRow> {
+        static readonly _itemClass = ProjectedRow;
+      }
+      class ProjectedProfiles extends SmrtCollection<ProjectedProfile> {
+        static readonly _itemClass = ProjectedProfile;
+      }
+      smrt({
+        packageName: '@fixture/public-projection',
+        tableName: 'projected_profiles',
+        idType: 'uuid',
+        api: false,
+      })(ProjectedProfile);
+      smrt({
+        packageName: '@fixture/public-projection',
+        tableName: 'projected_rows',
+        collection: 'projectedrows',
+        idType: 'uuid',
+        api: { include: ['list', 'get'] },
+        display: {
+          label: { via: 'profileId', field: 'name', fallback: 'Unknown item' },
+        },
+      })(ProjectedRow);
+      ObjectRegistry.registerCollection(modelKey, ProjectedRows);
+      ObjectRegistry.registerCollection(profileKey, ProjectedProfiles);
+      // DuckDB reads cast native UUIDs using the registry's manifest schema.
+      const objectFilePath = join(
+        projectRoot,
+        'src/lib/objects/ProjectedRow.ts',
+      );
+      const schemaGenerator = new SchemaGenerator();
+      const manifest: SmartObjectManifest = {
+        version: '1',
+        timestamp: 0,
+        packageName: '@fixture/public-projection',
+        objects: {},
+      };
+      for (const [key, className, collection, tableName] of [
+        [modelKey, 'ProjectedRow', 'projectedrows', 'projected_rows'],
+        [
+          profileKey,
+          'ProjectedProfile',
+          'projectedprofiles',
+          'projected_profiles',
+        ],
+      ]) {
+        const fields = Object.fromEntries(ObjectRegistry.getFields(key));
+        const decoratorConfig = ObjectRegistry.getConfig(key);
+        const definition: SmartObjectManifest['objects'][string] = {
+          className,
+          name: className,
+          collection,
+          filePath: objectFilePath,
+          methods: {},
+          fields,
+          decoratorConfig,
+          schema: schemaGenerator.generateCTISchemaFromManifest(
+            key,
+            tableName,
+            fields,
+            decoratorConfig,
+          ),
+        };
+        manifest.objects[key] = definition;
+        ObjectRegistry.registerFromManifest(
+          key,
+          definition,
+          manifest.packageName,
+        );
+      }
+      manifest.objects[modelKey].displayLabelField = 'displayLabel';
+      manifest.objects[modelKey].displayLabelProjection = {
+        via: 'profileId',
+        field: 'name',
+        fallback: 'Unknown item',
+      };
+      const { getTestDatabase } = await import('../testing/database.js');
+      const db = await getTestDatabase({
+        type: databaseType,
+        url: ':memory:',
+        classes: [modelKey, profileKey],
+      });
+      try {
+        // Seed physical values so the test observes transformJSON on reads.
+        const createRow = async (
+          profileId: string,
+          tenantId: string | null,
+        ) => {
+          const id = crypto.randomUUID();
+          await db.insert('projected_rows', {
+            id,
+            slug: id,
+            context: '',
+            profile_id: profileId,
+            tenant_id: tenantId,
+            name: 'domain name',
+            presentation: 'domain presentation',
+            secret: 'classified',
+          });
+          return id;
+        };
+        const createProfile = async (
+          name: string,
+          tenantId: string | null,
+          visible = true,
+        ) => {
+          const id = crypto.randomUUID();
+          await db.insert('projected_profiles', {
+            id,
+            slug: id,
+            context: '',
+            tenant_id: tenantId,
+            name,
+            visible,
+          });
+          return id;
+        };
+        const calls: string[] = [];
+        state.__smrtProjectionCore = core;
+        state.__smrtProjectionModels = { ProjectedRow, ProjectedProfile };
+        state.__smrtProjectionRuntime = {
+          classOptions: () => ({ db, ai: fixtureAi }),
+          getCollection: (name: string) => {
+            calls.push(name);
+            return ObjectRegistry.getCollection(name, { db, ai: fixtureAi });
+          },
+        };
+        // Every exported function is the real core implementation in this
+        // Vitest realm, including registry, tenancy, serializer and auth.
+        writeFileSync(
+          join(projectRoot, 'node_modules/@happyvertical/smrt-core/index.js'),
+          `export const { ${Object.keys(core)
+            .filter(
+              (key) => /^[A-Za-z_$][\w$]*$/.test(key) && key !== 'default',
+            )
+            .join(', ')} } = globalThis.__smrtProjectionCore;`,
+        );
+        writeFileSync(
+          objectFilePath,
+          'export const { ProjectedRow, ProjectedProfile } = globalThis.__smrtProjectionModels;',
+        );
+        let list: { GET: (input: unknown) => Promise<Response> };
+        let detail: typeof list;
+        let generation = 0;
+        const regenerate = async () => {
+          await generateSvelteKitRoutes(projectRoot, manifest, {
+            configFileName: 'smrt.ts',
+            configPath: 'src/lib/server',
+            enabled: true,
+            objectsDir: 'src/lib/objects',
+            routesDir: 'src/routes/api',
+          });
+          writeFileSync(
+            join(projectRoot, 'src/lib/server/smrt.ts'),
+            'export const runtime = globalThis.__smrtProjectionRuntime;',
+          );
+          list = await bundleGeneratedRoute(
+            'src/routes/api/projectedrows/+server.ts',
+            `projection-list-${generation}.mjs`,
+          );
+          detail = await bundleGeneratedRoute(
+            'src/routes/api/projectedrows/[id]/+server.ts',
+            `projection-detail-${generation++}.mjs`,
+          );
+        };
+        await regenerate();
+        // Core delegates tenant context and SQL ownership scoping to the host.
+        // This fixture supplies those hooks and runs the real generated route
+        // policy, collection interception and SQL display join.
+        const scopedWhere = () => {
+          const context = requestContext.getStore();
+          return context ? { tenantId: context.tenantId } : undefined;
+        };
+        GlobalInterceptors.register({
+          name: interceptor,
+          beforeList(className, options) {
+            if (Array.isArray(options.where)) {
+              throw new Error(
+                'Unexpected DNF query in public projection fixture.',
+              );
+            }
+            if (className === 'ProjectedRow') {
+              return {
+                ...options,
+                where: applyWhereScope(options.where, scopedWhere()),
+              };
+            }
+            if (className === 'ProjectedProfile') {
+              return {
+                ...options,
+                where: applyWhereScope(options.where, { visible: true }),
+              };
+            }
+          },
+          beforeGet(className, filter) {
+            if (className !== 'ProjectedRow') return;
+            return applyWhereScope(
+              typeof filter === 'string' ? { id: filter } : filter,
+              scopedWhere(),
+            );
+          },
+        });
+        // In a host enableTenancy installs this hook alongside the policy.
+        setDispatchTenantResolver(() => requestContext.getStore()?.tenantId);
+        core.setTenantPolicySource({
+          policyOf: (key) =>
+            [modelKey, profileKey].includes(key)
+              ? {
+                  kind: 'resolved',
+                  policy: {
+                    mode: 'optional',
+                    field: 'tenantId',
+                    allowSuperAdminBypass: false,
+                  },
+                }
+              : { kind: 'absent' },
+          systemContextActive: () => false,
+          superAdminBypassActive: () => false,
+          hierarchyReadCollections: () => undefined,
+          runInContext: (context, fn) =>
+            requestContext.run(context === 'system' ? undefined : context, fn),
+        });
+        core.setRequestTenantContextHooks({
+          current: () => requestContext.getStore(),
+          enter: (context) => requestContext.enterWith(context),
+          run: (context, fn) => requestContext.run(context, fn),
+          isSuperAdminBypass: () => false,
+        });
+        const call = async (
+          isDetail: boolean,
+          id: string,
+          query = '',
+          locals: Record<string, unknown> = {
+            tenantId: ownerA,
+            user: { id: 'reader-a' },
+            permissions: [],
+          },
+          etag?: string,
+          active?: EnterRequestTenantContext,
+        ) => {
+          const url = new URL(
+            `http://fixture/api/projectedrows${isDetail ? `/${id}` : ''}${query}`,
+          );
+          return requestContext.run(active, () =>
+            (isDetail ? detail : list).GET({
+              locals,
+              params: { id },
+              url,
+              request: new Request(url, {
+                headers: etag ? { 'if-none-match': etag } : {},
+              }),
+            }),
+          );
+        };
+        const useCustomSerializer = async () => {
+          const importPath = join(
+            projectRoot,
+            'src/lib/objects/serialize-projection.ts',
+          );
+          writeFileSync(
+            importPath,
+            `
+            export function serializeProjection(row) {
+              const data = row.toPublicJSON();
+              return {
+                data: { ...data, displayLabel: 'Unknown item' },
+                presentation: { displayLabel: { isFallback: true } },
+              };
+            }
+          `,
+          );
+          manifest.objects[modelKey].decoratorConfig = {
+            api: {
+              include: ['list', 'get'],
+              serializers: {
+                item: { importPath, exportName: 'serializeProjection' },
+              },
+            },
+          };
+          await regenerate();
+        };
+        await run({
+          createRow,
+          createProfile,
+          call,
+          calls,
+          useCustomSerializer,
+        });
+      } finally {
+        GlobalInterceptors.unregister(interceptor);
+        setDispatchTenantResolver(oldResolver);
+        core.setTenantPolicySource(oldPolicy);
+        core.setRequestTenantContextHooks(oldHooks);
+        delete state.__smrtProjectionCore;
+        delete state.__smrtProjectionModels;
+        delete state.__smrtProjectionRuntime;
+        restore();
+        clearManifestCache();
+        await db.close?.();
+      }
+    }
+
+    it('carries SQL provenance through generated list/detail with real tenant and field permission gates', async () => {
+      await withProjectionRoutes(
+        async ({ createRow, createProfile, call, calls }) => {
+          const real = await createProfile('Unknown item', ownerA);
+          const blank = await createProfile('   ', ownerA);
+          const foreign = await createProfile('Foreign secret name', ownerB);
+          const hidden = await createProfile(
+            'Hidden profile name',
+            ownerA,
+            false,
+          );
+          const globallyVisible = await createProfile('Global profile', null);
+          const fixtures = [
+            await createRow(real, ownerA),
+            await createRow(blank, ownerA),
+            await createRow(foreign, ownerA),
+            await createRow(hidden, ownerA),
+            await createRow('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ownerA),
+          ];
+          const firstId = fixtures[0];
+          const otherId = await createRow(foreign, ownerB);
+          const globalId = await createRow(globallyVisible, null);
+          for (const [index, id] of fixtures.entries()) {
+            const legacy = await (await call(true, id)).text();
+            const projected = await (await call(true, id, optInQuery)).json();
+            expect(JSON.stringify(projected.data)).toBe(legacy);
+            expect(projected.presentation.displayLabel.isFallback).toBe(
+              index !== 0,
+            );
+            expect(projected.data).toMatchObject({
+              displayLabel: 'Unknown item',
+              presentation: 'domain presentation',
+              name: 'DOMAIN NAME',
+            });
+            expect(projected.data).not.toHaveProperty('secret');
+            expect(projected.data).not.toHaveProperty(
+              '_smrt_display_label_is_fallback',
+            );
+            expect(JSON.stringify(projected)).not.toContain(
+              'Foreign secret name',
+            );
+            expect(JSON.stringify(projected)).not.toContain(
+              'Hidden profile name',
+            );
+          }
+          const list = await (await call(false, '', optInQuery)).json();
+          expect(list.count).toBe(fixtures.length);
+          expect(
+            list.items.map(({ data }: { data: { id: string } }) => data.id),
+          ).toEqual(expect.arrayContaining(fixtures));
+          expect(JSON.stringify(list)).not.toContain('Foreign secret name');
+          expect(JSON.stringify(list)).not.toContain('Hidden profile name');
+          expect(
+            list.items
+              .map(
+                (entry: {
+                  presentation: { displayLabel: { isFallback: boolean } };
+                }) => entry.presentation.displayLabel.isFallback,
+              )
+              .sort(),
+          ).toEqual([false, true, true, true, true]);
+          await expect(call(true, otherId, optInQuery)).rejects.toMatchObject({
+            status: 404,
+          });
+          const readerB = { tenantId: ownerB, user: { id: 'reader-b' } };
+          const otherRead = await (
+            await call(true, otherId, optInQuery, readerB)
+          ).json();
+          const otherList = await (
+            await call(false, '', optInQuery, readerB)
+          ).json();
+          expect(otherList).toMatchObject({ count: 1, items: [otherRead] });
+          expect(otherRead.presentation.displayLabel.isFallback).toBe(false);
+          expect(otherRead.data.displayLabel).toBe('Foreign secret name');
+
+          const globalReader = { user: { id: 'global-reader' } };
+          const globalRead = await (
+            await call(true, globalId, optInQuery, globalReader)
+          ).json();
+          expect(globalRead).toMatchObject({
+            data: { id: globalId, displayLabel: 'Global profile' },
+            presentation: { displayLabel: { isFallback: false } },
+          });
+          const globalList = await (
+            await call(false, '', optInQuery, globalReader)
+          ).json();
+          expect(globalList).toMatchObject({ count: 1, items: [globalRead] });
+          await expect(
+            call(true, firstId, optInQuery, globalReader, '*'),
+          ).rejects.toMatchObject({ status: 404 });
+          for (const [locals, status] of [
+            [{}, 401],
+            [{ tenantId: ownerA, user: { id: 'reader-a' } }, 403],
+          ] as const) {
+            calls.length = 0;
+            const active =
+              status === 403
+                ? { tenantId: ownerB, userId: 'reader-b' }
+                : undefined;
+            for (const detail of [false, true]) {
+              await expect(
+                call(detail, firstId, optInQuery, locals, '*', active),
+              ).rejects.toMatchObject({ status });
+            }
+            expect(calls).toEqual([]);
+          }
+          calls.length = 0;
+          await expect(
+            call(
+              false,
+              '',
+              '?smrt[presentation]=displayLabel&secret=classified',
+              undefined,
+              '*',
+            ),
+          ).rejects.toMatchObject({
+            status: 400,
+            body: { message: "Invalid filter field: 'secret'." },
+          });
+          expect(calls).toEqual([]);
+          const permittedList = await (
+            await call(
+              false,
+              '',
+              '?smrt[presentation]=displayLabel&secret=classified',
+              {
+                tenantId: ownerA,
+                user: { id: 'reader-a' },
+                permissions: ['projection.secret'],
+              },
+            )
+          ).json();
+          expect(permittedList.count).toBe(fixtures.length);
+          const permitted = await (
+            await call(true, firstId, optInQuery, {
+              tenantId: ownerA,
+              user: { id: 'reader-a' },
+              permissions: ['projection.secret'],
+            })
+          ).json();
+          expect(permitted.data.secret).toBe('classified');
+        },
+      );
+    });
+
+    it('executes reserved modes, legacy bytes and conditional reads on SQL-derived list/detail', async () => {
+      await withProjectionRoutes(
+        async ({
+          createRow,
+          createProfile,
+          call,
+          calls,
+          useCustomSerializer,
+        }) => {
+          const target = await createProfile(' ', ownerA);
+          const id = await createRow(target, ownerA);
+          const canonical = new Map<boolean, { body: string; etag: string }>();
+          for (const isDetail of [false, true]) {
+            const legacy = await call(isDetail, id);
+            const legacyText = await legacy.text();
+            expect(legacy.headers.get('SMRT-Presentation')).toBeNull();
+            const opt = await call(isDetail, id, optInQuery);
+            expect(opt.headers.get('SMRT-Presentation')).toBe(
+              'display-label-v1',
+            );
+            expect(opt.headers.get('Access-Control-Expose-Headers')).toBe(
+              'SMRT-Presentation',
+            );
+            const optText = await opt.text();
+            const legacyEtag = legacy.headers.get('etag');
+            const optEtag = opt.headers.get('etag');
+            assert(legacyEtag && optEtag);
+            canonical.set(isDetail, { body: optText, etag: optEtag });
+            expect(optEtag).not.toBe(legacyEtag);
+            expect(opt.headers.get('cache-control')).toBe('private, no-cache');
+            for (const mode of ['', 'future', '[malformed]']) {
+              const unknown = await call(
+                isDetail,
+                id,
+                `?smrt[presentation]=${encodeURIComponent(mode)}`,
+              );
+              expect(unknown.headers.get('SMRT-Presentation')).toBeNull();
+              expect(await unknown.text()).toBe(legacyText);
+            }
+            for (const [query, etag] of [
+              ['', legacyEtag],
+              ['', '*'],
+              [optInQuery, optEtag],
+              [optInQuery, '*'],
+            ]) {
+              const cached = await call(isDetail, id, query, undefined, etag);
+              expect(cached.status).toBe(304);
+              expect(cached.headers.get('SMRT-Presentation')).toBe(
+                query ? 'display-label-v1' : null,
+              );
+              expect(await cached.text()).toBe('');
+            }
+            const crossed = await call(
+              isDetail,
+              id,
+              optInQuery,
+              undefined,
+              legacyEtag,
+            );
+            expect(crossed.status).toBe(200);
+            expect(await crossed.text()).toBe(optText);
+          }
+          await expect(
+            call(
+              false,
+              '',
+              '?smrt[presentation]=displayLabel&smrt[presentation]=future',
+            ),
+          ).rejects.toMatchObject({ status: 400 });
+          // Detail selects the first occurrence of the reserved mode.
+          expect(
+            await (
+              await call(
+                true,
+                id,
+                '?smrt[presentation]=displayLabel&smrt[presentation]=future',
+              )
+            ).json(),
+          ).toHaveProperty('presentation.displayLabel.isFallback', true);
+          expect(
+            await (
+              await call(
+                true,
+                id,
+                '?smrt[presentation]=future&smrt[presentation]=displayLabel',
+              )
+            ).json(),
+          ).not.toHaveProperty('data');
+          expect(
+            (await (await call(false, '', '?presentation=absent')).json())
+              .items,
+          ).toEqual([]);
+          await expect(
+            call(
+              true,
+              'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              optInQuery,
+              undefined,
+              '*',
+            ),
+          ).rejects.toMatchObject({ status: 404 });
+          const first = await call(true, id, optInQuery);
+          const retainedEtag = first.headers.get('etag');
+          assert(retainedEtag);
+          calls.length = 0;
+          setRuntimeExposureGate({ isEnabled: () => false });
+          try {
+            for (const detail of [false, true]) {
+              await expect(
+                call(detail, id, optInQuery, undefined, retainedEtag),
+              ).rejects.toMatchObject({ status: 404 });
+            }
+            expect(calls).toEqual([]);
+          } finally {
+            setRuntimeExposureGate(undefined);
+          }
+          await useCustomSerializer();
+          for (const detail of [false, true]) {
+            const stock = canonical.get(detail);
+            assert(stock);
+            const legacy = await call(detail, id);
+            const optIn = await call(
+              detail,
+              id,
+              optInQuery,
+              undefined,
+              stock.etag,
+            );
+            const customEtag = optIn.headers.get('etag');
+            assert(customEtag);
+            expect(optIn.status).toBe(200);
+            expect(customEtag).not.toBe(stock.etag);
+            expect(optIn.headers.get('SMRT-Presentation')).toBeNull();
+            expect(await legacy.text()).toBe(stock.body);
+            expect(await optIn.text()).toBe(stock.body);
+            for (const tag of [customEtag, '*']) {
+              const cached = await call(detail, id, optInQuery, undefined, tag);
+              expect(cached.status).toBe(304);
+              expect(cached.headers.get('SMRT-Presentation')).toBeNull();
+              expect(await cached.text()).toBe('');
+            }
+          }
+        },
+      );
+    });
+  });
+
+  it.each([
+    false,
+    true,
+  ])('imports the projection serializer only for an opted-in model (projection=%s)', async (projection) => {
+    for (const detail of [false, true]) {
+      await importGeneratedCollectionList({}, projection, detail);
+      const source = readFileSync(
+        join(
+          projectRoot,
+          detail
+            ? 'src/routes/api/widgets/[id]/+server.ts'
+            : 'src/routes/api/widgets/+server.ts',
+        ),
+        'utf8',
+      );
+      expect(source.includes('toPublicJSONProjection, ')).toBe(projection);
+      expect(source).toContain('toPublicJSONValue');
+    }
+  });
+
+  it('emits opt-in presentation envelopes without altering legacy record data', async () => {
+    const route = await importGeneratedCollectionList({}, true);
+    const item = {
+      toPublicJSON: () => ({
+        displayLabel: 'Unknown item',
+        _smrtPresentation: 'domain value',
+      }),
+    };
+    setDisplayLabelProjectionOrigin(item, false);
+    (globalThis as Record<string, unknown>).__smrtGeneratedRouteCollection = {
+      list: async () => [item],
+      count: async () => 1,
+    };
+    const call = (mode: string) => {
+      const url = new URL(`http://fixture/api/widgets${mode}`);
+      return route.GET({
+        locals: { tenantId: 'a', user: { id: 'owner' } },
+        url,
+        request: new Request(url),
+      });
+    };
+    const plain = await (await call('')).json();
+    expect(plain.items[0]).toEqual(item.toPublicJSON());
+    const projected = await (
+      await call('?smrt[presentation]=displayLabel')
+    ).json();
+    expect(projected.items[0]).toEqual({
+      data: plain.items[0],
+      presentation: { displayLabel: { isFallback: false } },
+    });
+    setDisplayLabelProjectionOrigin(item, true);
+    expect(
+      (await (await call('?smrt[presentation]=displayLabel')).json()).items[0]
+        .presentation.displayLabel.isFallback,
+    ).toBe(true);
+  });
+
+  it('emits projected detail sidecars independently of collision-looking user fields', async () => {
+    const route = await importGeneratedCollectionList({}, true, true);
+    const item = {
+      toPublicJSON: () => ({
+        id: 'one',
+        displayLabel: 'Unknown item',
+        presentation: 'user field',
+      }),
+    };
+    setDisplayLabelProjectionOrigin(item, true);
+    (globalThis as Record<string, unknown>).__smrtGeneratedRouteCollection = {
+      get: async () => item,
+    };
+    const call = (query: string) => {
+      const url = new URL(`http://fixture/api/widgets/one${query}`);
+      return route.GET({
+        locals: { tenantId: 'a', user: { id: 'owner' } },
+        params: { id: 'one' },
+        url,
+        request: new Request(url),
+      });
+    };
+    expect(await (await call('')).json()).toEqual(item.toPublicJSON());
+    expect(
+      await (await call('?smrt[presentation]=displayLabel')).json(),
+    ).toEqual({
+      data: item.toPublicJSON(),
+      presentation: { displayLabel: { isFallback: true } },
+    });
   });
 
   it('gates emitted projected list routes before collection access and ETag evaluation', async () => {
@@ -1779,7 +2574,7 @@ describe('generated SvelteKit helper runtime', () => {
       // a mocked factory. It must construct and initialize against this DB.
       writeFileSync(
         join(projectRoot, 'node_modules/@happyvertical/smrt-core/index.js'),
-        `export const { apiPrincipalFromLocals, authorize, enforceRouteLimits, meterRequest, refusalOfStatus, stripTenantFilters, modelRoutePolicy, foreignRowModel, RequestPrincipalRefusal, ObjectRegistry, isRuntimeModelEnabled, hasRuntimeExposureGate, createGeneratedCollectionAccess, normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, canonicalReadRepresentation, computeTableVersionEtag, getTableVersion, ifNoneMatchHasConcreteMatch, ifNoneMatchSatisfied, parseRestListWhere, applyWhereScope, resolveAnonymousTenantReadScope, scopeTenantReadOptions, publicSerializerOf, toPublicJSONValue, assertQueryAccess, assertCreateTargetSurface, assertCreateInput, isTenantScopedModel, enterRequestTenantContext, getRequestTenantContext, resolveTenantEtagDiscriminator, enterRequestTenancy, tenancyReadScope, scopeActionOptions, boundTenancyCacheScoped, boundTenancyEtagDiscriminator, runInRequestTenancy, GUEST_MAX_LIST_LIMIT, guestPrincipalOf, isGuestOperationAllowed, isGuestAllowedOnRoute, guestCreateAdmission, guestReadThrottle, handleGuestCreate } = globalThis.__smrt4320Core;`,
+        `export const { apiPrincipalFromLocals, authorize, enforceRouteLimits, meterRequest, refusalOfStatus, stripTenantFilters, modelRoutePolicy, foreignRowModel, RequestPrincipalRefusal, ObjectRegistry, isRuntimeModelEnabled, hasRuntimeExposureGate, createGeneratedCollectionAccess, normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, canonicalReadRepresentation, computeTableVersionEtag, getTableVersion, ifNoneMatchHasConcreteMatch, ifNoneMatchSatisfied, parseRestListWhere, applyWhereScope, resolveAnonymousTenantReadScope, scopeTenantReadOptions, publicSerializerOf, toPublicJSONProjection, toPublicJSONValue, assertQueryAccess, assertCreateTargetSurface, assertCreateInput, isTenantScopedModel, enterRequestTenantContext, getRequestTenantContext, resolveTenantEtagDiscriminator, enterRequestTenancy, tenancyReadScope, scopeActionOptions, boundTenancyCacheScoped, boundTenancyEtagDiscriminator, runInRequestTenancy, GUEST_MAX_LIST_LIMIT, guestPrincipalOf, isGuestOperationAllowed, isGuestAllowedOnRoute, guestCreateAdmission, guestReadThrottle, handleGuestCreate } = globalThis.__smrt4320Core;`,
       );
       const objectFilePath = join(projectRoot, 'src/lib/objects/Widget.ts');
       writeFileSync(

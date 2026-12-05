@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import {
   emitControlChange,
   highlightControl,
@@ -37,7 +42,7 @@ let {
   values = $bindable([]),
   label,
   name,
-  placeholder = 'Add a tag',
+  placeholder: providedPlaceholder,
   disabled = false,
   maxTags,
   allowDuplicates = false,
@@ -45,6 +50,11 @@ let {
   onvalueschange,
   class: className = '',
 }: Props = $props();
+
+const placeholder = $derived(
+  providedPlaceholder ?? t('ui.tags_input.placeholder'),
+);
+
 const instanceId = $props.id();
 const inputId = `smrt-tags-${instanceId}`;
 const interactionContext = tryGetControlInteractionContext();
@@ -132,7 +142,7 @@ useControlRegistration(() => {
 <div class="smrt-tags-input__root {className}" data-smrt-component="TagsInput"><label for={inputId}>{label}</label><div bind:this={rootEl} class="smrt-tags-input__tags" data-smrt-part="list" data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={interaction === false ? undefined : interaction?.subject?.type}
   data-smrt-subject-id={interaction === false ? undefined : interaction?.subject?.id}>
-  {#each values as tag, index}<span class="smrt-tags-input__tag" data-smrt-part="item">{tag}<button type="button" disabled={disabled} aria-label={`Remove ${tag}`} onclick={() => remove(index)}>×</button><input type="hidden" name={name ? `${name}[]` : undefined} value={tag} /></span>{/each}
+  {#each values as tag, index}<span class="smrt-tags-input__tag" data-smrt-part="item">{tag}<button type="button" disabled={disabled} aria-label={t('ui.tags_input.remove', {tag})} onclick={() => remove(index)}>×</button><input type="hidden" name={name ? `${name}[]` : undefined} value={tag} /></span>{/each}
   <input bind:this={inputEl} id={inputId} {placeholder} {disabled} bind:value={draft} onkeydown={handleKeydown} onblur={() => commit(draft)} />
 </div></div>
 <style>

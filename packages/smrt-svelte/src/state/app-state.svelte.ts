@@ -9,6 +9,7 @@ import {
   canEnableSmrtMode,
   detectCapabilities,
 } from '../browser-ai/capabilities/detector.js';
+import { setBrowserAIMessageKey } from '../browser-ai/core/error-message-key.js';
 import type {
   GetLLMOptions,
   GetSTTOptions,
@@ -396,7 +397,10 @@ export class SmrtAppStateManager {
         phase: 'error',
         currentAdapter: null,
         message: 'Failed to load AI models',
-        error: new Error('All AI adapters failed to load'),
+        error: setBrowserAIMessageKey(
+          new Error('All AI adapters failed to load'),
+          'ui.browser_ai.all_adapters_failed',
+        ),
       });
     } else {
       // Partial success

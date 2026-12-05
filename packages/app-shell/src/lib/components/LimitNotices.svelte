@@ -1,12 +1,20 @@
 <script lang="ts">
+import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as ShellM } from '../../i18n/messages.js';
+
+const shellI18n = useShellI18n();
+const shellT = shellI18n.t;
+
 import { DEPENDS } from '#lib/ui/events.js';
 import { invalidate } from '$app/navigation';
+import type { LimitNoticeDetail } from '../../engine/index.ts';
 
 /** What a cap or limit refused lately (#5198), as the layout loaded it. */
 interface Notice {
   kind: 'cap' | 'route' | 'period';
   cap?: string;
   message: string;
+  detail?: LimitNoticeDetail;
   count: number;
   lastAt: string;
 }
@@ -16,11 +24,35 @@ let failed = $state(false);
 
 const title = (n: Notice) =>
   n.kind === 'route'
-    ? 'Requests to your app are being limited'
+    ? shellT(
+        ShellM[
+          'app_shell.limit_notices.requests_to_your_app_are_being_limited'
+        ],
+      )
     : n.kind === 'period'
-      ? 'Your plan’s request limit is used up'
-      : 'Your app reached a limit';
-const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
+      ? shellT(
+          ShellM['app_shell.limit_notices.your_plans_request_limit_is_used_up'],
+        )
+      : shellT(ShellM['app_shell.limit_notices.your_app_reached_a_limit']);
+
+function detail(n: Notice) {
+  if (!n.detail) return n.message;
+  if (n.detail.reason === 'guest_rate')
+    return shellT(ShellM['app_shell.limit.guest_rate_detail']);
+  const { used, limit, resetsAt } = n.detail;
+  const numbers = new Intl.NumberFormat(shellI18n.locale);
+  const counts = { used: numbers.format(used), limit: numbers.format(limit) };
+  if (!resetsAt)
+    return shellT(ShellM['app_shell.limit.period_rolling_detail'], counts);
+  const date = new Intl.DateTimeFormat(shellI18n.locale, {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(new Date(resetsAt));
+  return shellT(ShellM['app_shell.limit.period_renewal_detail'], {
+    ...counts,
+    date,
+  });
+}
 
 async function dismiss() {
   failed = false;
@@ -39,12 +71,12 @@ async function dismiss() {
     {#each notices as n (n.kind + (n.cap ?? ''))}
       <p class="smrt-limit-notices__item" data-kind={n.kind}>
         <strong>{title(n)}.</strong>
-        {n.message}
-        <span class="smrt-limit-notices__count">Refused {times(n.count)}.</span>
+        {detail(n)}
+        <span class="smrt-limit-notices__count">{shellT(ShellM[n.count===1?'app_shell.limit.refused_one':'app_shell.limit.refused_other'],{count:new Intl.NumberFormat(shellI18n.locale).format(n.count)})}</span>
       </p>
     {/each}
-    <button type="button" class="smrt-limit-notices__dismiss" onclick={dismiss}>Dismiss</button>
-    {#if failed}<span class="smrt-limit-notices__failed">Could not dismiss. Try again.</span>{/if}
+    <button type="button" class="smrt-limit-notices__dismiss" onclick={dismiss}>{shellT(ShellM["app_shell.limit_notices.dismiss"])}</button>
+    {#if failed}<span class="smrt-limit-notices__failed">{shellT(ShellM["app_shell.limit_notices.could_not_dismiss_try_again"])}</span>{/if}
   </section>
 {/if}
 

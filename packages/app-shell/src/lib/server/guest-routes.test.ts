@@ -9,7 +9,10 @@
 import { randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { principalFromSessionLocals } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { TenantUsageMetricCollection } from '@happyvertical/smrt-subscriptions';
+import {
+  getWindowForThreshold,
+  TenantUsageMetricCollection,
+} from '@happyvertical/smrt-subscriptions';
 import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import {
   PermissionCollection,
@@ -62,9 +65,15 @@ import { changesState, flushChecks } from './changes.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
 import { configureGuestRateLimits, resetGuestAccess } from './guest-access.ts';
 import { configureShell, getShellDb, hostFor } from './host.ts';
+import { dismissLimitNotices, readLimitNotices } from './limit-notices.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import { type Principal, runAs } from './owner.ts';
 import { callTool, toolsFor } from './policy.ts';
+import {
+  installRequestCapGate,
+  RequestCapGate,
+  resetRequestCapGate,
+} from './request-cap.ts';
 import { requestMeter, resetRequestMeter } from './request-metering.ts';
 import { applyShellRls } from './shell-tenancy.ts';
 import { openShell } from './test-support.ts';
@@ -939,6 +948,8 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
         maxEntries: 2,
       },
     });
+    dismissLimitNotices(h.a.tenantId);
+    dismissLimitNotices(h.b.tenantId);
     try {
       // Oversized body (> 16 KiB) -> 413
       const huge = JSON.stringify({
@@ -1005,8 +1016,73 @@ describe('hosted cloud guest access, lifecycle, and CORS/CSRF (#5197 G1, G2, G3)
         }),
       );
       expect(fullTable.status).toBe(429);
+      expect(readLimitNotices(h.a.tenantId)).toMatchObject([
+        { kind: 'route', detail: { reason: 'guest_rate' }, count: 2 },
+      ]);
+      expect(readLimitNotices(h.b.tenantId)).toEqual([]);
     } finally {
+      dismissLimitNotices(h.a.tenantId);
       configureGuestRateLimits();
+    }
+  });
+
+  it('retains quota and reset only on the addressed owner’s guest period notice', async () => {
+    const now = Date.UTC(2026, 10, 15, 12);
+    const gate = new RequestCapGate({
+      plan: async (tenantId) =>
+        tenantId === h.a.tenantId
+          ? [
+              {
+                metricKey: 'api.requests',
+                enforcement: 'block',
+                limit: 12500,
+                window: 'month',
+              },
+            ]
+          : [],
+      usage: async () => 12501,
+      windowOf: getWindowForThreshold,
+      now: () => now,
+    });
+    await installRequestCapGate({ db: async () => h.db, gate });
+    dismissLimitNotices(h.a.tenantId);
+    dismissLimitNotices(h.b.tenantId);
+    try {
+      const refused = await recordsGET(
+        guestEvent(slugA, '/api/shell/records/Catalog', {
+          params: { model: 'Catalog' },
+        }),
+      );
+      expect(refused.status).toBe(429);
+      const resetsAt = '2026-12-01T00:00:00.000Z';
+      const message =
+        'This app has used 12,501 of the 12,500 requests its plan allows this month; the count renews on 2026-12-01.';
+      expect(await refused.json()).toEqual({
+        error: message,
+        code: 'app_limit',
+        cap: 'maxRequests',
+        limit: 12500,
+        current: 12501,
+        requested: 1,
+        resetsAt,
+      });
+      expect(readLimitNotices(h.a.tenantId)).toMatchObject([
+        {
+          kind: 'period',
+          message,
+          detail: {
+            reason: 'plan_requests',
+            limit: 12500,
+            used: 12501,
+            resetsAt,
+          },
+          count: 1,
+        },
+      ]);
+      expect(readLimitNotices(h.b.tenantId)).toEqual([]);
+    } finally {
+      dismissLimitNotices(h.a.tenantId);
+      resetRequestCapGate();
     }
   });
 

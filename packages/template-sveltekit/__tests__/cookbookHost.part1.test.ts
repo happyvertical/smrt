@@ -52,6 +52,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost } from '../host/server.js';
+import { createInferenceSettingsPage } from '../host/settings.js';
 import { createCookbookHostState } from '../host/state.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
@@ -682,12 +683,29 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ).toBe(true);
       const saved = await host.assistantSettings.read(e);
       expect(saved.settings).toEqual(settings);
-      expect(
-        await host.assistantSettings.write(e, {
-          settings: {},
-          revision: null,
-        }),
-      ).toEqual({ ok: false, reason: 'conflict' });
+      const { actions } = createInferenceSettingsPage(
+        host.inferenceSettings,
+        host.assistantSettings,
+      );
+      for (const [name, payload] of [
+        ['saveAssistant', { settings: {}, revision: before.revision }],
+        ['resetAssistant', { revision: before.revision }],
+      ] as const) {
+        const form = new FormData();
+        form.set('payload', JSON.stringify(payload));
+        const request = new Request(e.url, { method: 'POST', body: form });
+        expect(await actions[name]({ ...e, request })).toMatchObject({
+          status: 409,
+          data: {
+            error: 'The change was refused.',
+            errorPresentation: {
+              key: 'template_sveltekit.inference_settings_page.the_change_was_refused',
+              variables: {},
+            },
+          },
+        });
+        expect(await host.assistantSettings.read(e)).toEqual(saved);
+      }
       expect((await host.assistantSettings.reset(e, saved.revision)).ok).toBe(
         true,
       );
@@ -1324,4 +1342,42 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       },
     ]);
   });
+});
+
+it('exposes tenant-bound historical reads through cookbook HTTP and MCP (#5055)', async () => {
+  expect(permissions).toContain('inference.customize');
+  const response = await request(
+    event('/api/inference/history', 'POST', { promptKey: 'history.fixture' }),
+    async () => new Response(null, { status: 404 }),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ tenantId, hashes: [] });
+  const listed = (await mcp()).body.result.tools;
+  expect(
+    listed.some(
+      (tool: { name: string }) => tool.name === 'inference_prompt_history',
+    ),
+  ).toBe(true);
+  const read = await mcp('tools/call', {
+    name: 'inference_prompt_history',
+    arguments: { promptKey: 'history.fixture' },
+  });
+  expect(read.body.result.structuredContent).toMatchObject({
+    tenantId,
+    hashes: [],
+  });
+  const forged = await mcp('tools/call', {
+    name: 'inference_prompt_history',
+    arguments: { promptKey: 'history.fixture', allowCrossTenant: true },
+  });
+  expect(forged.body.result.isError).toBe(true);
+  const denied = event('/api/inference/history', 'POST', {
+    promptKey: 'history.fixture',
+  });
+  (denied.locals as { permissions: string[] }).permissions = [];
+  const refusal = await request(
+    denied,
+    async () => new Response(null, { status: 404 }),
+  );
+  expect(refusal.status).toBe(403);
 });

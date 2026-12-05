@@ -15,7 +15,8 @@ import {
   getPriorityLabel,
 } from './types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Job to display */
@@ -72,14 +73,14 @@ const formattedArgs = $derived(JSON.stringify(job.args, null, 2));
         <div class="smrt-job-detail__section" data-smrt-part="group">
           <h3>{t(M['jobs.job_detail.job_info'])}</h3>
           <dl class="smrt-job-detail__list" data-smrt-part="list">
-            <dt>ID</dt>
+            <dt>{t(M["jobs.interface.id"])}</dt>
             <dd><code>{job.id}</code></dd>
 
-            <dt>Queue</dt>
+            <dt>{t(M["jobs.interface.queue"])}</dt>
             <dd>{job.queue}</dd>
 
-            <dt>Priority</dt>
-            <dd>{getPriorityLabel(job.priority)} ({job.priority})</dd>
+            <dt>{t(M["jobs.interface.priority"])}</dt>
+            <dd>{t(M[`jobs.interface.priority_${getPriorityLabel(job.priority).toLowerCase() as "critical" | "high" | "normal" | "low"}`])} ({new Intl.NumberFormat(i18n.locale).format(job.priority)})</dd>
 
             <dt>{t(M['jobs.job_detail.object_type'])}</dt>
             <dd>{job.objectType}</dd>
@@ -89,55 +90,55 @@ const formattedArgs = $derived(JSON.stringify(job.args, null, 2));
               <dd><code>{job.objectId}</code></dd>
             {/if}
 
-            <dt>Method</dt>
+            <dt>{t(M["jobs.interface.method"])}</dt>
             <dd><code>{job.method}</code></dd>
           </dl>
         </div>
 
         <!-- Timing -->
         <div class="smrt-job-detail__section" data-smrt-part="group">
-          <h3>Timing</h3>
+          <h3>{t(M["jobs.interface.timing"])}</h3>
           <dl class="smrt-job-detail__list" data-smrt-part="list">
-            <dt>Created</dt>
-            <dd>{formatRelativeTime(job.createdAt)}</dd>
+            <dt>{t(M["jobs.interface.created"])}</dt>
+            <dd>{formatRelativeTime(job.createdAt, i18n.locale)}</dd>
 
             <dt>{t(M['jobs.job_detail.scheduled_for'])}</dt>
-            <dd>{formatRelativeTime(job.runAt)}</dd>
+            <dd>{formatRelativeTime(job.runAt, i18n.locale)}</dd>
 
             {#if job.startedAt}
-              <dt>Started</dt>
-              <dd>{formatRelativeTime(job.startedAt)}</dd>
+              <dt>{t(M["jobs.interface.started"])}</dt>
+              <dd>{formatRelativeTime(job.startedAt, i18n.locale)}</dd>
             {/if}
 
             {#if job.completedAt}
-              <dt>Completed</dt>
-              <dd>{formatRelativeTime(job.completedAt)}</dd>
+              <dt>{t(M["jobs.interface.completed"])}</dt>
+              <dd>{formatRelativeTime(job.completedAt, i18n.locale)}</dd>
             {/if}
 
             {#if duration !== null}
-              <dt>Duration</dt>
-              <dd>{formatDuration(duration)}</dd>
+              <dt>{t(M["jobs.interface.duration"])}</dt>
+              <dd>{formatDuration(duration, i18n.locale)}</dd>
             {/if}
 
-            <dt>Timeout</dt>
-            <dd>{formatDuration(job.timeout)} ({job.timeoutBehavior})</dd>
+            <dt>{t(M["jobs.interface.timeout"])}</dt>
+            <dd>{formatDuration(job.timeout, i18n.locale)} ({t(M[`jobs.interface.timeout_${job.timeoutBehavior}`])})</dd>
           </dl>
         </div>
 
         <!-- Execution -->
         <div class="smrt-job-detail__section" data-smrt-part="group">
-          <h3>Execution</h3>
+          <h3>{t(M["jobs.interface.execution"])}</h3>
           <dl class="smrt-job-detail__list" data-smrt-part="list">
-            <dt>Attempts</dt>
-            <dd>{job.attempts} / {job.maxAttempts}</dd>
+            <dt>{t(M["jobs.interface.attempts"])}</dt>
+            <dd>{new Intl.NumberFormat(i18n.locale).format(job.attempts)} / {new Intl.NumberFormat(i18n.locale).format(job.maxAttempts)}</dd>
 
             {#if job.workerId}
-              <dt>Worker</dt>
+              <dt>{t(M["jobs.interface.worker"])}</dt>
               <dd><code>{job.workerId}</code></dd>
             {/if}
 
             {#if job.resultPointer}
-              <dt>Result</dt>
+              <dt>{t(M["jobs.interface.result"])}</dt>
               <dd><code>{job.resultPointer}</code></dd>
             {/if}
           </dl>
@@ -146,7 +147,7 @@ const formattedArgs = $derived(JSON.stringify(job.args, null, 2));
 
       <!-- Arguments -->
       <div class="smrt-job-detail__section smrt-job-detail__section-full" data-smrt-part="group">
-        <h3>Arguments</h3>
+        <h3>{t(M["jobs.interface.arguments"])}</h3>
         <pre class="smrt-job-detail__code" data-smrt-part="body">{formattedArgs}</pre>
       </div>
 
@@ -164,6 +165,10 @@ const formattedArgs = $derived(JSON.stringify(job.args, null, 2));
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
+  .smrt-job-detail__root { min-inline-size: 0; overflow-wrap: anywhere; }
+  .smrt-job-detail__root :global(input), .smrt-job-detail__root :global(select), .smrt-job-detail__root :global(textarea) { max-inline-size: 100%; min-inline-size: 0; box-sizing: border-box; }
+  .smrt-job-detail__root :global(button) { white-space: normal; overflow-wrap: anywhere; }
+
   .smrt-job-detail__root {
     width: 100%;
   }

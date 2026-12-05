@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { onMount } from 'svelte';
 import { createHostSession } from '../planner/host/session.svelte.ts';
 import { callLiveKitchen, type LiveKitchenBinding } from './live.ts';
@@ -37,25 +42,25 @@ onMount(() => {
 </script>
 
 {#if session.error}
-  <p role="alert" class="smrt-live-kitchen-bridge__error" data-smrt-component="LiveKitchenBridge">Kitchen live preview: {session.error}</p>
+  <p role="alert" class="smrt-live-kitchen-bridge__error" data-smrt-component="LiveKitchenBridge">{i18n.t(M["planner.copy.kitchen_live_preview_c56db9"])} {session.errorFor(i18n.t, i18n.locale)}</p>
 {/if}
 {#if session.preservedDraft && !session.retryable}
   <details class="smrt-live-kitchen-bridge__preserved" data-smrt-component="LiveKitchenBridge">
-    <summary>Preserved edit</summary>
-    <textarea readonly aria-label="Preserved cookbook edit" value={JSON.stringify(session.preservedDraft, null, 2)}></textarea>
-    <button type="button" onclick={() => session.dismissPreservedDraft()}>Dismiss preserved edit</button>
+    <summary>{i18n.t(M["planner.copy.preserved_edit_ed0aa9"])}</summary>
+    <textarea readonly aria-label={i18n.t(M["planner.copy.preserved_cookbook_edit_49e8f3"])} value={JSON.stringify(session.preservedDraft, null, 2)}></textarea>
+    <button type="button" onclick={() => session.dismissPreservedDraft()}>{i18n.t(M["planner.copy.dismiss_preserved_edit_b30db5"])}</button>
   </details>
 {/if}
 {#if session.retryable}
   <div class="smrt-live-kitchen-bridge__backdrop" aria-hidden="true" data-smrt-component="LiveKitchenBridge"></div>
   <div class="smrt-live-kitchen-bridge__recovery" role="dialog" aria-modal="true" aria-labelledby="bridge-recovery-title" data-smrt-component="LiveKitchenBridge">
-    <h2 id="bridge-recovery-title">Kitchen edit needs attention</h2>
-    <p>The app is paused until this edit is retried. The same command will be sent so Kitchen can safely recognize a previous success.</p>
+    <h2 id="bridge-recovery-title">{i18n.t(M["planner.copy.kitchen_edit_needs_attention_43e6fd"])}</h2>
+    <p>{i18n.t(M["planner.copy.the_app_is_paused_until_this_edit_is_retried_the_same_c_dde274"])}</p>
     {#if session.draft}
-      <label for="bridge-draft">Preserved cookbook edit</label>
+      <label for="bridge-draft">{i18n.t(M["planner.copy.preserved_cookbook_edit_49e8f3"])}</label>
       <textarea id="bridge-draft" readonly value={JSON.stringify(session.draft, null, 2)}></textarea>
     {/if}
-    <button type="button" disabled={session.busy} onclick={() => session.retry()}>Retry same edit</button>
+    <button type="button" disabled={session.busy} onclick={() => session.retry()}>{i18n.t(M["planner.copy.retry_same_edit_855d05"])}</button>
   </div>
 {/if}
 

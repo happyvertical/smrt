@@ -81,6 +81,9 @@ export async function runAgentTurn(
                 >,
               }
             : {}),
+          ...(details?.cliReportFailure === true
+            ? { cliReportFailure: true as const }
+            : {}),
           ...(copy === 'live' || copy === 'draft' ? { copy } : {}),
         });
       } else options.emit(event);
@@ -134,6 +137,9 @@ export async function runAgentTurn(
         return {
           summary,
           details: {
+            ...(name === 'app_runreport' && !ok
+              ? { cliReportFailure: true }
+              : {}),
             ...(copy ? { copy } : {}),
             ...(report
               ? {

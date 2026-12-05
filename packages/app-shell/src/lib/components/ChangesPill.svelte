@@ -1,5 +1,10 @@
 <script lang="ts">
-import { planPill } from '#lib/ui/changes.js';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { createLocalizedChanges } from '#lib/ui/changes.js';
+
+const i18n = useI18n();
+const helpers = $derived(createLocalizedChanges(i18n.t, i18n.locale));
+
 import type { ChangesState } from '#lib/ui/types.js';
 
 /** The header's one "N changes waiting" pill; nothing at all when none wait. */
@@ -7,7 +12,7 @@ let {
   changes,
   current = false,
 }: { changes: ChangesState | null | undefined; current?: boolean } = $props();
-const plan = $derived(planPill(changes));
+const plan = $derived(helpers.planPill(changes));
 </script>
 
 {#if plan}

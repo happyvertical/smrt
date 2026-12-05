@@ -21,6 +21,7 @@ export function parseMaterializedReportDrilldown(
   if (
     !nonemptyText(value.selectedMeasure.id) ||
     !nonemptyText(value.selectedMeasure.label) ||
+    (value.selectedMeasure.labelKey !== undefined && !nonemptyText(value.selectedMeasure.labelKey)) ||
     !nonemptyText(value.currency) ||
     !Array.isArray(value.contributors) ||
     !Array.isArray(value.warnings) ||
@@ -47,6 +48,8 @@ export function parseMaterializedReportDrilldown(
       !isRecord(warning) ||
       !nonemptyText(warning.code) ||
       !nonemptyText(warning.message) ||
+      (warning.messageKey !== undefined && !nonemptyText(warning.messageKey)) ||
+      (warning.messageVariables !== undefined && (!isRecord(warning.messageVariables) || !Object.values(warning.messageVariables).every(variable=>variable===null||typeof variable==='string'||typeof variable==='boolean'||typeof variable==='number'&&Number.isFinite(variable)))) ||
       (warning.kind !== 'incomplete' && warning.kind !== 'drift')
     )
       return undefined;

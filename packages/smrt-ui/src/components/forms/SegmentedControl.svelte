@@ -1,4 +1,9 @@
 <script lang="ts">
+import { foundationMessages as F } from '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 import { tick, untrack } from 'svelte';
 import {
   emitControlChange,
@@ -71,7 +76,7 @@ $effect(() => {
           required &&
           !selectedOption &&
           options[Number(input.dataset.optionIndex)] === validationOption
-          ? 'Please select an option.'
+          ? i18n.t(F['ui.segmented_control.select_option'])
           : '',
       );
     });

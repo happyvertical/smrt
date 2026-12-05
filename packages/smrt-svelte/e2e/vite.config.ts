@@ -10,6 +10,7 @@ export default defineConfig({
     rolldownOptions: {
       input: [
         'index',
+        'localization',
         'notifications',
         'tools-dock',
         'mcp-apps-binding',

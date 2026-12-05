@@ -93,6 +93,7 @@ export interface DraftSlot {
   problem: string | null;
   /** A workflow owns this draft until its proof passes. */
   hold?: string | null;
+  holdReason?: 'workbook_import';
 }
 
 export interface ShellContext {
@@ -728,9 +729,11 @@ async function adoptDraft(
   if (
     pending[0] &&
     !['review', 'published', 'discarded'].includes(pending[0].status)
-  )
+  ) {
     slot.hold =
       'The workbook import is still being checked. Return to Import to finish or discard it.';
+    slot.holdReason = 'workbook_import';
+  }
   holder.slotRef = slot;
   // SQLite: the copy is a file. PostgreSQL: a schema; the directory (its
   // marker) is what is left to look for here, and opening checks the rest.

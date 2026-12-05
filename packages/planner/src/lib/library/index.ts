@@ -1,4 +1,5 @@
-import { recipesById } from '../recipes/index.ts';
+import type { PlannerTranslate } from '../i18n/translate.js';
+import { getRecipe } from '../recipes/index.ts';
 import raw from './library.json' with { type: 'json' };
 import type { LibraryCookbook, LibraryFile } from './types.ts';
 
@@ -21,8 +22,9 @@ export function getLibraryCookbook(id: string): LibraryCookbook | undefined {
 }
 
 /** Recipe labels for the preview's chips, in the cookbook's (sorted) order. */
-export function libraryRecipeLabels(cookbook: LibraryCookbook): string[] {
-  return cookbook.document.recipes.map(
-    (id) => recipesById.get(id)?.label ?? id,
-  );
+export function libraryRecipeLabels(
+  cookbook: LibraryCookbook,
+  t?: PlannerTranslate,
+): string[] {
+  return cookbook.document.recipes.map((id) => getRecipe(id, t)?.label ?? id);
 }

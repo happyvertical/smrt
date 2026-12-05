@@ -12,8 +12,10 @@ import {
 import { runCommand } from '../lib/server/builder.ts';
 import { changesState, flushChecks } from '../lib/server/changes.ts';
 import { getHost } from '../lib/server/host.ts';
-import { callTool } from '../lib/server/policy.ts';
+import { createShellMcpServer } from '../lib/server/mcp-server.ts';
+import { callTool, toMcpPrincipal } from '../lib/server/policy.ts';
 import { openShell, runAs } from '../lib/server/test-support.ts';
+import { REPORT_FAILURE_HEADER } from '../lib/ui/report-failure.ts';
 import { hostOwner } from '../test/engine-principal.ts';
 import { GET } from './api/shell/reports/[name]/+server.ts';
 import { GET as csv } from './api/shell/reports/[name]/csv/+server.ts';
@@ -80,6 +82,9 @@ it('explains an unsafe seeded total consistently across the worker, page, CSV an
       ),
     );
     // The template's records travel with its card and arrive on Apply.
+    seed.data.definition.models.Order.label = 'VIP Orders';
+    seed.data.definition.models.Order.fields.total.label = 'Total API';
+    seed.data.definition.models.Order.fields.quantity.label = 'VIP Quantity';
     await importSeed(h, seed.data);
     const host = await getHost();
     const [order] = await host.list(hostOwner(host), 'Order');
@@ -102,7 +107,7 @@ it('explains an unsafe seeded total consistently across the worker, page, CSV an
       host.runReport(hostOwner(host), 'salesByCustomer'),
     ).rejects.toBeInstanceOf(RuntimeReportError);
     const message =
-      'The total of Total is too large to show exactly. One of the Orders probably has a mistyped Quantity or Price.';
+      'The total of Total API is too large to show exactly. One of the VIP Orders probably has a mistyped VIP Quantity or Price.';
     const event = {
       request: new Request(
         'http://localhost/api/shell/reports/salesByCustomer',
@@ -118,7 +123,10 @@ it('explains an unsafe seeded total consistently across the worker, page, CSV an
     for (const route of [GET, csv]) {
       const response = await route(event);
       expect(response.status).toBe(400);
-      expect(await response.json()).toMatchObject({ error: message });
+      expect
+        .soft(response.headers.get(REPORT_FAILURE_HEADER))
+        .toBe(route === GET ? 'invalid_result' : null);
+      expect(await response.json()).toEqual({ error: message });
     }
     const page = await load({
       ...(event as object),
@@ -129,14 +137,40 @@ it('explains an unsafe seeded total consistently across the worker, page, CSV an
       depends() {},
       fetch: async () => GET(event),
     } as never);
-    expect(page).toMatchObject({ result: null, problem: message });
+    expect.soft(page).toMatchObject({
+      result: null,
+      problem: message,
+      problemReason: 'invalid_result',
+    });
     const failedTool = await callTool(h.owner, 'app_runreport', {
       report: 'salesByCustomer',
     });
-    expect(failedTool.isError).toBe(true);
+    expect.soft(failedTool).toMatchObject({
+      isError: true,
+      reportFailure: 'invalid_result',
+      structuredContent: {
+        kind: 'report_failure',
+        summary: message,
+        error: message,
+      },
+    });
     expect(
       toolSummary('app_runreport', JSON.stringify(failedTool), false),
     ).toBe(message);
+    const wire = await createShellMcpServer().callTool({
+      name: 'app_runreport',
+      arguments: { report: 'salesByCustomer' },
+      principal: toMcpPrincipal(h.owner),
+    });
+    expect(wire).not.toHaveProperty('reportFailure');
+    expect(wire).toMatchObject({
+      isError: true,
+      structuredContent: {
+        kind: 'report_failure',
+        summary: message,
+        error: message,
+      },
+    });
     const { model } = scripted([
       () => say('', call('app_runreport', { report: 'salesByCustomer' })),
       () => say('Please check the order.'),
@@ -145,6 +179,7 @@ it('explains an unsafe seeded total consistently across the worker, page, CSV an
     expect(out.events.find((e) => e.type === 'tool_result')).toMatchObject({
       ok: false,
       summary: message,
+      reportFailure: 'invalid_result',
     });
     expect(JSON.stringify(out.events)).not.toMatch(
       /SELECT|app\.db|safe range|RuntimeReportError/,

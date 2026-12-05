@@ -1,3 +1,4 @@
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 /** Documented local SvelteKit composition over the existing runtime and cookbook APIs. */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -96,12 +97,16 @@ import {
   type ChatGPTPlanConnection,
   createAgentCliService,
   createChatGPTPlanConnection,
+  createInferenceHistoryMcpTools,
   createInferenceSettingsController,
   createInferenceSettingsHost,
+  createInferenceTranscriptMcpTool,
   engineTierModel,
   INFERENCE_PERMISSION_DEFINITIONS,
   type InferenceEngineId,
+  inferenceHistoryResponse,
   inferencePreferenceKind,
+  inferenceTranscriptResponse,
   locateCli,
   nextEngineModel,
   resolveEngineEffort,
@@ -143,6 +148,7 @@ import {
   PLUGIN_PERMISSION,
   type PluginModeState,
 } from './plugin-mode.js';
+import { requireSettingsSession } from './settings.js';
 import { createCookbookHostState } from './state.js';
 import {
   COOKBOOK_CHANGE_WORKFLOW,
@@ -2327,6 +2333,31 @@ export function createCookbookHost(options: CookbookHostOptions) {
       resolve: async (event, resolveOptions) => {
         origin = event.url.origin;
         const locals = event.locals as SmrtRuntimeLocals;
+        if (
+          /^\/api\/inference\/(history|compare|transcripts)$/.test(
+            event.url.pathname,
+          )
+        ) {
+          const session = requireSettingsSession(locals);
+          if (
+            event.url.pathname.endsWith('/transcripts') &&
+            event.request.method === 'GET'
+          ) {
+            if (!session.can('inference.customize'))
+              return json({ error: 'Not allowed' }, 403);
+            return inferenceTranscriptResponse(
+              await runtime.database(),
+              session,
+              session.userId,
+              event.request,
+            );
+          }
+          return inferenceHistoryResponse(
+            inferenceSettings,
+            session,
+            event.request,
+          );
+        }
         if (locals.tenantId) {
           await prepare(locals.tenantId);
           const definition = publishedDefinitions
@@ -3210,6 +3241,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   };
                 },
               });
+            if (
+              !binding &&
+              !pluginDelegated &&
+              scope.has('inference.customize')
+            ) {
+              workflows.push(
+                ...createInferenceHistoryMcpTools(inferenceSettings),
+                createInferenceTranscriptMcpTool(() => runtime.database()),
+              );
+            }
           },
         );
       return mountMcpAppRoute({
@@ -3247,24 +3288,59 @@ export async function loadCookbookModelPage({
   locals,
   url,
 }: Parameters<ServerLoad>[0]) {
-  const session = locals as SmrtRuntimeLocals;
+  type MessageSnapshot = { messages: Record<string, string> };
+  const session = locals as SmrtRuntimeLocals & { i18n?: MessageSnapshot };
   if (!session.user) redirect(303, '/setup');
-  const { cookbookApp } = (await parent()) as { cookbookApp?: CookbookAppData };
-  if (!cookbookApp) error(404, 'This app has no cookbook.');
+  const { cookbookApp, i18n } = (await parent()) as {
+    cookbookApp?: CookbookAppData;
+    i18n?: MessageSnapshot;
+  };
+  const messages = (i18n ?? session.i18n)?.messages;
+  if (!cookbookApp)
+    error(
+      404,
+      messages?.['app.cookbook.missing'] ?? 'This app has no cookbook.',
+    );
   const shell = buildCookbookShell({
     cookbook: cookbookApp.cookbook,
-    catalog: cookbookApp.catalog,
+    catalog: {
+      ...cookbookApp.catalog,
+      recipes: cookbookApp.catalog.recipes.map((recipe) =>
+        localizeRecipeDefinition(
+          recipe,
+          (key) => session.i18n?.messages[key] ?? key,
+        ),
+      ),
+    },
   });
   const id = `item:${params.pkg}:${params.model}${params.key ? `:${params.key}` : ''}`;
   const entry = shell.entries.get(id);
-  if (!entry) error(404, 'This page is not in your app.');
+  if (!entry)
+    error(
+      404,
+      messages?.['template_sveltekit.cookbook_model_page.not_in_app'] ??
+        'This page is not in your app.',
+    );
+  const authoredNav = cookbookApp.catalog.recipes
+    .find((recipe) => recipe.id === entry.recipeId)
+    ?.nav.find(
+      (nav) =>
+        nav.model === entry.model.id &&
+        (nav.key ?? null) === (params.key ?? null),
+    );
+  const customLabel = cookbookApp.cookbook.layout?.items?.[id]?.label;
+
   if (
     !isRuntimeModelEnabled(ObjectRegistry.getExposureModel(entry.model.id), {
       surface: 'screen',
       tenantId: session.tenantId,
     })
   )
-    error(404, 'This page is not enabled.');
+    error(
+      404,
+      messages?.['template_sveltekit.cookbook_model_page.not_enabled'] ??
+        'This page is not enabled.',
+    );
   return {
     recordId: url?.searchParams.get('record') ?? null,
     referenceHrefs: Object.fromEntries(
@@ -3279,6 +3355,10 @@ export async function loadCookbookModelPage({
     entry: {
       id: entry.id,
       label: entry.label,
+      labelKey:
+        customLabel === undefined || customLabel === null
+          ? authoredNav?.labelKey
+          : undefined,
       description: entry.description,
       noun: entry.noun ?? null,
       filter: entry.filter ?? null,
