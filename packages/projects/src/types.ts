@@ -158,7 +158,8 @@ export type DevelopmentRequestStatus =
   | 'planned'
   | 'in_progress'
   | 'completed'
-  | 'declined';
+  | 'declined'
+  | 'withdrawn';
 
 /**
  * One evidence attachment linked from a request.
@@ -176,6 +177,7 @@ export interface ManagedDevelopmentRequestCreateInput {
   requesterId: string;
   participantId?: string;
   type: DevelopmentRequestType;
+  title?: string;
   description: string;
   evidence?: DevelopmentRequestEvidence[];
   visibility?: DevelopmentRequestVisibility;

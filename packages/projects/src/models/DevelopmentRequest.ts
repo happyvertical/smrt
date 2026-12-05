@@ -1,10 +1,12 @@
 import {
+  field,
   foreignKey,
   SmrtObject,
   type SmrtObjectOptions,
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import { normalizeDevelopmentRequestTitle } from '../development-request-title.js';
 import type {
   DevelopmentRequestEvidence,
   DevelopmentRequestOrigin,
@@ -20,6 +22,7 @@ export interface DevelopmentRequestOptions extends SmrtObjectOptions {
   requesterId?: string;
   participantId?: string;
   type?: DevelopmentRequestType;
+  title?: string | null;
   description?: string;
   evidence?: DevelopmentRequestEvidence[] | string;
   visibility?: DevelopmentRequestVisibility;
@@ -90,6 +93,8 @@ export class DevelopmentRequest extends SmrtObject {
 
   type: DevelopmentRequestType = 'feature';
 
+  title: string | null = null;
+
   description: string = '';
 
   evidence: string = '[]';
@@ -102,6 +107,10 @@ export class DevelopmentRequest extends SmrtObject {
 
   status: DevelopmentRequestStatus = 'submitted';
 
+  /** The original participant intake payload, independent of subsequent edits. */
+  @field({ sensitive: true })
+  intakeFingerprint: string | null = null;
+
   constructor(options: DevelopmentRequestOptions = {}) {
     super(options);
     if (options.tenantId !== undefined) this.tenantId = options.tenantId;
@@ -113,6 +122,8 @@ export class DevelopmentRequest extends SmrtObject {
     if (options.participantId !== undefined)
       this.participantId = options.participantId;
     if (options.type !== undefined) this.type = options.type;
+    if (options.title !== undefined)
+      this.title = normalizeDevelopmentRequestTitle(options.title);
     if (options.description !== undefined)
       this.description = options.description;
     if (options.evidence !== undefined) this.setEvidence(options.evidence);

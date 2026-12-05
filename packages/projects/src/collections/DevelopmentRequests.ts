@@ -1,5 +1,11 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  lockDevelopmentRequests,
+  ParticipantDevelopmentRequestStateError,
+  withDevelopmentRequestTransaction,
+} from '../development-request-mutations.js';
+import { normalizeDevelopmentRequestTitle } from '../development-request-title.js';
 import { DevelopmentRequest } from '../models/DevelopmentRequest';
 import type {
   DevelopmentRequestStatus,
@@ -28,6 +34,7 @@ export class DevelopmentRequestCollection extends SmrtCollection<DevelopmentRequ
         requesterId: input.requesterId,
         participantId: input.participantId ?? '',
         type: input.type,
+        title: normalizeDevelopmentRequestTitle(input.title),
         description: input.description,
         evidence: JSON.stringify(input.evidence ?? []),
         visibility: input.visibility ?? 'requester',
@@ -68,17 +75,30 @@ export class DevelopmentRequestCollection extends SmrtCollection<DevelopmentRequ
     requestId: string,
     transition: DevelopmentRequestTransitionInput,
   ): Promise<DevelopmentRequest> {
-    const request = await withTenant({ tenantId }, () =>
-      this.findOne({ where: { id: requestId, tenantId } }),
-    );
-    if (!request) {
-      throw new Error(`DevelopmentRequest ${requestId} not found`);
-    }
-    const fromStatus = request.status;
-    request.status = transition.status;
-    await withTenant({ tenantId: request.tenantId }, () => request.save());
-    await this.recordHistory(request, transition, fromStatus);
-    return request;
+    return withDevelopmentRequestTransaction(this.db, tenantId, async (tx) => {
+      await lockDevelopmentRequests(tx, tenantId, [requestId]);
+      const requests =
+        tx === this.db
+          ? this
+          : await DevelopmentRequestCollection.create({
+              ...this.options,
+              db: tx,
+            });
+      const request = await requests.get(
+        { id: requestId, tenantId },
+        { cache: false },
+      );
+      if (!request) {
+        throw new Error(`DevelopmentRequest ${requestId} not found`);
+      }
+      if (request.status === 'withdrawn' || transition.status === 'withdrawn')
+        throw new ParticipantDevelopmentRequestStateError();
+      const fromStatus = request.status;
+      request.status = transition.status;
+      await request.save();
+      await requests.recordHistory(request, transition, fromStatus);
+      return request;
+    });
   }
 
   async listForProject(

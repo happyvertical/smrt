@@ -1,6 +1,18 @@
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { DevelopmentRequestCollection } from '../collections/DevelopmentRequests.js';
+import {
+  participantRequestIds,
+  participantSplitRequestKey,
+} from '../development-request-identity.js';
+import {
+  DEVELOPMENT_REQUEST_WORK_LINK_TYPE,
+  isDevelopmentRequestId,
+  lockDevelopmentRequests,
+  ParticipantDevelopmentRequestStateError,
+  withDevelopmentRequestTransaction,
+} from '../development-request-mutations.js';
+import { normalizeDevelopmentRequestTitle } from '../development-request-title.js';
 import type { DevelopmentRequest } from '../models/DevelopmentRequest.js';
 import {
   type DevelopmentRequestWorkLink,
@@ -40,6 +52,24 @@ export interface DevelopmentViewer {
   roles?: Array<'workspace' | 'project_team' | 'internal'>;
 }
 
+interface TriageInput {
+  decision: DevelopmentTriageDecision;
+  reason: string;
+  actorRef: string;
+  title?: string;
+  mergeIntoRequestId?: string;
+  split?: Array<{ description: string; type?: string }>;
+}
+
+interface TriageResult {
+  request: DevelopmentRequest;
+  links: DevelopmentRequestWorkLink[];
+  splitRequests: DevelopmentRequest[];
+}
+
+const INVALID_MERGE_TARGET =
+  'Merge target must be a Development Request in the same project and tenant.';
+
 export class DevelopmentRequestService {
   constructor(
     private readonly requests: DevelopmentRequestCollection,
@@ -51,9 +81,13 @@ export class DevelopmentRequestService {
     options: SmrtClassOptions = {},
     workAdapter?: DevelopmentWorkAdapter,
   ): Promise<DevelopmentRequestService> {
+    const requests = await DevelopmentRequestCollection.create(options);
     return new DevelopmentRequestService(
-      await DevelopmentRequestCollection.create(options),
-      await DevelopmentRequestWorkLinkCollection.create(options),
+      requests,
+      await DevelopmentRequestWorkLinkCollection.create({
+        ...options,
+        db: requests.db,
+      }),
       workAdapter,
     );
   }
@@ -96,26 +130,70 @@ export class DevelopmentRequestService {
 
   async triage(
     request: DevelopmentRequest,
-    input: {
-      decision: DevelopmentTriageDecision;
-      reason: string;
-      actorRef: string;
-      mergeIntoRequestId?: string;
-      split?: Array<{ description: string; type?: string }>;
-    },
-  ): Promise<{
-    request: DevelopmentRequest;
-    links: DevelopmentRequestWorkLink[];
-    splitRequests: DevelopmentRequest[];
-  }> {
+    input: TriageInput,
+  ): Promise<TriageResult> {
     if (!input.reason.trim()) throw new Error('Triage reason is required.');
-    requiredId(request.id, 'Development Request');
+    if (!['accept', 'decline', 'merge', 'split'].includes(input.decision))
+      throw new TypeError(
+        'Choose a valid development request triage decision.',
+      );
+    const id = requiredId(request.id, 'Development Request');
+    const { tenantId, projectId } = request;
+    const ids = [id];
+    if (input.decision === 'merge') {
+      if (!input.mergeIntoRequestId)
+        throw new Error('mergeIntoRequestId is required.');
+      if (!isDevelopmentRequestId(input.mergeIntoRequestId))
+        throw new Error(INVALID_MERGE_TARGET);
+      if (input.mergeIntoRequestId.toLowerCase() === id.toLowerCase())
+        throw new Error('A Development Request cannot be merged into itself.');
+      ids.push(input.mergeIntoRequestId);
+    }
+
+    const result = await withDevelopmentRequestTransaction(
+      this.requests.db,
+      tenantId,
+      async (tx) => {
+        await lockDevelopmentRequests(tx, tenantId, ids);
+        const service =
+          tx === this.requests.db
+            ? this
+            : await DevelopmentRequestService.create(
+                { ...this.requests.options, db: tx },
+                this.workAdapter,
+              );
+        const current = await service.requests.get(
+          { id, tenantId, projectId },
+          { cache: false },
+        );
+        if (!current) throw new Error('Development Request is unavailable.');
+        if (current.status === 'withdrawn')
+          throw new ParticipantDevelopmentRequestStateError();
+        return service.triageLocked(current, input);
+      },
+    );
+    // Preserve the existing in-memory updates for callers holding the input model.
+    request.status = result.request.status;
+    request.title = result.request.title;
+    return result;
+  }
+
+  private async triageLocked(
+    request: DevelopmentRequest,
+    input: TriageInput,
+  ): Promise<TriageResult> {
     const createdLinks: DevelopmentRequestWorkLink[] = [];
     const splitRequests: DevelopmentRequest[] = [];
+    const existingLinks =
+      input.decision === 'accept' ? await this.linksFor(request) : [];
+    const title = normalizeDevelopmentRequestTitle(input.title);
+    if (title && title !== request.title && existingLinks.length === 0) {
+      request.title = title;
+      await request.save();
+    }
 
     if (input.decision === 'accept') {
-      const existing = await this.linksFor(request);
-      if (existing.length > 0) createdLinks.push(...existing);
+      if (existingLinks.length > 0) createdLinks.push(...existingLinks);
       else {
         if (!this.workAdapter)
           throw new Error(
@@ -135,21 +213,21 @@ export class DevelopmentRequestService {
       await this.transition(request, 'declined', input.actorRef, input.reason);
 
     if (input.decision === 'merge') {
-      if (!input.mergeIntoRequestId)
-        throw new Error('mergeIntoRequestId is required.');
-      if (input.mergeIntoRequestId === request.id)
-        throw new Error('A Development Request cannot be merged into itself.');
-      const target = await withTenant({ tenantId: request.tenantId }, () =>
-        this.requests.get({ id: input.mergeIntoRequestId }),
+      const target = await this.requests.get(
+        {
+          id: input.mergeIntoRequestId,
+          tenantId: request.tenantId,
+          projectId: request.projectId,
+        },
+        { cache: false },
       );
-      if (!target || target.projectId !== request.projectId)
-        throw new Error(
-          'Merge target must be a Development Request in the same project and tenant.',
-        );
+      if (!target) throw new Error(INVALID_MERGE_TARGET);
+      if (target.status === 'withdrawn')
+        throw new ParticipantDevelopmentRequestStateError();
       createdLinks.push(
         await this.linkWork(request, {
-          type: '@happyvertical/smrt-projects:DevelopmentRequest',
-          id: input.mergeIntoRequestId,
+          type: DEVELOPMENT_REQUEST_WORK_LINK_TYPE,
+          id: requiredId(target.id, 'Merge target'),
           canonicalStatus: 'merged',
           metadata: { reason: input.reason },
         }),
@@ -177,7 +255,8 @@ export class DevelopmentRequestService {
         }
         return { description, type };
       });
-      const origin = `split:${request.id}`;
+      const parentId = requiredId(request.id, 'Development Request');
+      const origin = `split:${parentId}`;
       const unmatchedExisting = await withTenant(
         { tenantId: request.tenantId },
         () =>
@@ -196,8 +275,24 @@ export class DevelopmentRequestService {
         const contentIdentity = JSON.stringify([type, description]);
         const occurrence = occurrences.get(contentIdentity) ?? 0;
         occurrences.set(contentIdentity, occurrence + 1);
+        // A transaction may give every split child the same creation time.
+        const participantChildId = request.integrationId
+          ? null
+          : participantRequestIds({
+              tenantId: request.tenantId,
+              projectId: request.projectId,
+              requesterId: request.requesterId,
+              origin,
+              requestKey: participantSplitRequestKey(
+                parentId,
+                type,
+                description,
+                occurrence,
+              ),
+            }).id;
         const existingIndex = unmatchedExisting.findIndex(
           (candidate) =>
+            (!participantChildId || candidate.id === participantChildId) &&
             candidate.description.trim() === description &&
             candidate.type === type &&
             candidate.requesterId === request.requesterId &&
@@ -224,6 +319,7 @@ export class DevelopmentRequestService {
                 })
               : await (
                   await ParticipantDevelopmentRequestService.create({
+                    ...this.requests.options,
                     db: this.requests.db,
                   })
                 ).splitFrom(request, {
@@ -246,6 +342,49 @@ export class DevelopmentRequestService {
   async syncWorkStatus(
     link: DevelopmentRequestWorkLink,
   ): Promise<DevelopmentRequest> {
+    const { tenantId, requestId } = link;
+    const { request, projectedLink } = await withDevelopmentRequestTransaction(
+      this.requests.db,
+      tenantId,
+      async (tx) => {
+        await lockDevelopmentRequests(tx, tenantId, [requestId]);
+        const service =
+          tx === this.requests.db
+            ? this
+            : await DevelopmentRequestService.create(
+                { ...this.requests.options, db: tx },
+                this.workAdapter,
+              );
+        const request = await service.requests.get(
+          { tenantId, id: requestId },
+          { cache: false },
+        );
+        if (!request)
+          throw new Error(`Development Request ${requestId} not found.`);
+        if (request.status === 'withdrawn')
+          return { request, projectedLink: null };
+        const current = await service.links.get(
+          { tenantId, requestId, id: requiredId(link.id, 'Work link') },
+          { cache: false },
+        );
+        if (!current)
+          throw new Error('Development request work link not found.');
+        await service.projectWorkStatus(request, current);
+        return { request, projectedLink: current };
+      },
+    );
+    if (projectedLink) {
+      link.canonicalStatus = projectedLink.canonicalStatus;
+      link.metadata = projectedLink.metadata;
+      link.lastProjectedAt = projectedLink.lastProjectedAt;
+    }
+    return request;
+  }
+
+  private async projectWorkStatus(
+    request: DevelopmentRequest,
+    link: DevelopmentRequestWorkLink,
+  ): Promise<void> {
     if (!this.workAdapter)
       throw new Error(
         'DevelopmentWorkAdapter is required to project board status.',
@@ -254,12 +393,7 @@ export class DevelopmentRequestService {
     link.canonicalStatus = work.canonicalStatus;
     link.metadata = JSON.stringify(work.metadata ?? {});
     link.lastProjectedAt = new Date();
-    await withTenant({ tenantId: link.tenantId }, () => link.save());
-    const request = await withTenant({ tenantId: link.tenantId }, () =>
-      this.requests.get({ id: link.requestId }),
-    );
-    if (!request)
-      throw new Error(`Development Request ${link.requestId} not found.`);
+    await link.save();
     const requestLinks = await this.linksFor(request);
     const completed = requestLinks.every((item) =>
       ['done', 'closed', 'completed', 'deployed'].includes(
@@ -274,7 +408,6 @@ export class DevelopmentRequestService {
         'system',
         `Canonical work status: ${work.canonicalStatus}`,
       );
-    return request;
   }
 
   private async transition(

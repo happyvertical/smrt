@@ -3532,6 +3532,13 @@
           "required": false,
           "default": "feature"
         },
+        "title": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
         "description": {
           "type": "text",
           "required": false,
@@ -3574,8 +3581,20 @@
             "planned",
             "in_progress",
             "completed",
-            "declined"
+            "declined",
+            "withdrawn"
           ]
+        },
+        "intakeFingerprint": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "sensitive"
+            ],
+            "sensitive": true
+          },
+          "required": false,
+          "sensitive": true
         }
       },
       "methods": {
@@ -3638,7 +3657,7 @@
       "validationRules": [],
       "schema": {
         "tableName": "development_requests",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"development_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"project_id\" TEXT DEFAULT '',\n  \"integration_id\" UUID,\n  \"requester_id\" TEXT DEFAULT '',\n  \"participant_id\" TEXT DEFAULT '',\n  \"type\" TEXT DEFAULT 'feature',\n  \"description\" TEXT DEFAULT '',\n  \"evidence\" TEXT DEFAULT '[]',\n  \"visibility\" TEXT DEFAULT 'requester',\n  \"origin\" TEXT DEFAULT 'managed-app',\n  \"discussion\" TEXT DEFAULT '',\n  \"status\" TEXT DEFAULT 'submitted'\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"development_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"project_id\" TEXT DEFAULT '',\n  \"integration_id\" UUID,\n  \"requester_id\" TEXT DEFAULT '',\n  \"participant_id\" TEXT DEFAULT '',\n  \"type\" TEXT DEFAULT 'feature',\n  \"title\" TEXT,\n  \"description\" TEXT DEFAULT '',\n  \"evidence\" TEXT DEFAULT '[]',\n  \"visibility\" TEXT DEFAULT 'requester',\n  \"origin\" TEXT DEFAULT 'managed-app',\n  \"discussion\" TEXT DEFAULT '',\n  \"status\" TEXT DEFAULT 'submitted',\n  \"intake_fingerprint\" TEXT\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -3707,6 +3726,11 @@
             "unique": false,
             "default": "feature"
           },
+          "title": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
           "description": {
             "type": "TEXT",
             "notNull": false,
@@ -3742,6 +3766,11 @@
             "notNull": false,
             "unique": false,
             "default": "submitted"
+          },
+          "intake_fingerprint": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -3768,7 +3797,7 @@
             ]
           }
         ],
-        "version": "2f7f7c8a"
+        "version": "aec0e09f"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -3820,7 +3849,8 @@
             "planned",
             "in_progress",
             "completed",
-            "declined"
+            "declined",
+            "withdrawn"
           ]
         },
         "actorType": {
