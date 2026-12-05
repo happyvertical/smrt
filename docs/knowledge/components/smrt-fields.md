@@ -5,10 +5,10 @@ description: "Layered field policy store and resolver (defaults, visibility tier
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T21:17:44Z"
+  at: "2026-12-02T21:17:44Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:a90ab07e867bceea21d2b6a38b710e3506cfc8d35f21c6f6d955e213ddb1e24c"
+source_revision: "sha256:a13742640e6fbdda86f6cc843e36db456f05a0b0b5bba2112ab132ba19d4b585"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/fields/package.json"
@@ -52,6 +52,7 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
 - `./manifest`
 - `./manifest.json`
 - `./playground`

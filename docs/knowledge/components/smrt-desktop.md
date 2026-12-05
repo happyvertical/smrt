@@ -5,10 +5,10 @@ description: "Versioned sidecar manifest, the runtime bundler and the assistant-
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T00:30:11Z"
+  at: "2026-12-05T12:28:31Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:52ff549263ae1aa4fa0578af9b409c7833b358f116963197d66c06f5548d061f"
+source_revision: "sha256:2d856a17e1e9e2a6a08553093b67fd6db587ba70ed9fd6a66faf1a493044642b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-desktop/package.json"
