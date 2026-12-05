@@ -1460,8 +1460,10 @@ the `smrt-jobs` liveness thread opens a one-client bounded pool.
 Three things these do **not** cover. `smrt db:migrate` opens its own connection
 and bounds each statement from `migrations.postgres.lockTimeout` /
 `.statementTimeout`, so a long migration keeps its own budget. A `db` option
-that is already a live `DatabaseInterface` or a pre-created client is used as
-given — configure timeouts where that pool is built. And the three session
+that is already a live `DatabaseInterface` is used as given — configure
+timeouts where that pool is built. A pre-created `client` is accepted only with
+`type: 'pglite'`; on PostgreSQL and every other adapter `@happyvertical/sql`
+refuses it with a `DatabaseError` (pass the live `DatabaseInterface` instead). And the three session
 timeouts ride the connection URL, so a PostgreSQL config with no `url` (discrete
 `host`/`database` fields, or a bare `{ type: 'postgres' }` that lets the adapter
 read `HAVE_SQL_URL`) receives only the acquisition timeout; pass the URL through
