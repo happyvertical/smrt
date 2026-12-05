@@ -1,5 +1,18 @@
 # @happyvertical/smrt-core
 
+## 0.76.1
+
+### Patch Changes
+
+- ### Features
+  
+  - add developer prompt arena (#5828) (prompts)
+  - enable unsigned Windows x64 consumer builds (#5959) (desktop)
+  - persist external coding-agent runs (#5972) (agents)
+- @happyvertical/smrt-config@0.76.1
+  - @happyvertical/smrt-scanner@0.76.1
+  - @happyvertical/smrt-types@0.76.1
+
 ## 0.76.0
 
 ### Minor Changes

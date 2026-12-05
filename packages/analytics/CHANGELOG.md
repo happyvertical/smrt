@@ -1,5 +1,16 @@
 # @happyvertical/smrt-analytics
 
+## 0.76.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.76.1
+  - @happyvertical/smrt-prompts@0.76.1
+  - @happyvertical/smrt-tenancy@0.76.1
+  - @happyvertical/smrt-ui@0.76.1
+  - @happyvertical/smrt-types@0.76.1
+
 ## 0.76.0
 
 ### Patch Changes
