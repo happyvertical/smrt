@@ -9,6 +9,7 @@
  * No role checks live here; authorize before calling.
  */
 
+import { createHash } from 'node:crypto';
 import {
   beginConnect,
   ConnectError,
@@ -186,6 +187,27 @@ function inTenant<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
     : withTenant({ tenantId }, fn);
 }
 
+/**
+ * Collision-resistant slug for newly connected accounts so case-sensitive
+ * platform IDs differing only in case or punctuation (`UC_a` vs `UC-A`) never
+ * fold to the same `(slug, context)` upsert key in `SocialAccount.getSlug()`.
+ */
+function connectAccountSlug(
+  tenantId: string,
+  platform: string,
+  platformUserId: string,
+): string {
+  const digest = createHash('sha256')
+    .update(JSON.stringify([tenantId, platform, platformUserId]))
+    .digest('hex')
+    .slice(0, 32);
+  const prefix = `${tenantId}-${platform}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  return `tenant-${prefix}-${digest}`;
+}
+
 /** Whether the provider's client credentials are available (for UI gating). */
 export function isSocialConnectConfigured(
   platform: string,
@@ -283,6 +305,26 @@ export async function completeSocialConnect(
       limit: 1,
     });
 
+    // Preserve an existing stored refreshToken if the provider omits it on a
+    // reconnect (e.g. Google OAuth), and reject connections that still lack a
+    // refresh token when the provider requires one for background publishing.
+    let effectiveTokens = tokens;
+    if (!effectiveTokens.refreshToken && existing) {
+      const prior = await existing.getCredentials().catch(() => null);
+      if (typeof prior?.refreshToken === 'string' && prior.refreshToken) {
+        effectiveTokens = {
+          ...effectiveTokens,
+          refreshToken: prior.refreshToken,
+        };
+      }
+    }
+    if (provider.requiresRefreshToken && !effectiveTokens.refreshToken) {
+      throw new SocialConnectError(
+        'token_exchange_failed',
+        `${provider.label} did not return a refresh token.`,
+      );
+    }
+
     const account =
       existing ??
       (await accounts.create({
@@ -292,7 +334,14 @@ export async function completeSocialConnect(
             provider.platform,
             `@${profile.username}`,
           ),
+        slug: connectAccountSlug(tenantId, provider.platform, profile.id),
         platform: provider.platform,
+        // Pass platformUserId/username/url at creation time alongside the
+        // collision-resistant slug so initial save is bound to exact identity.
+        platformUserId: profile.id,
+        platformUsername: profile.username,
+        platformUrl: profile.url ?? null,
+        publishMode: 'dry_run',
         tenantId,
       }));
     const created = !existing;
@@ -300,18 +349,21 @@ export async function completeSocialConnect(
     account.platformUserId = profile.id;
     account.platformUsername = profile.username;
     account.platformUrl = profile.url ?? null;
-    account.tokenExpiresAt = tokens.expiresAt ?? null;
-    account.scopes = tokens.scopes.length ? tokens.scopes : stored.scopes;
+    account.tokenExpiresAt = effectiveTokens.expiresAt ?? null;
+    account.scopes = effectiveTokens.scopes.length
+      ? effectiveTokens.scopes
+      : stored.scopes;
     account.missingPermissions = [];
     account.status = 'connected';
     account.errorMessage = null;
     account.isActive = true;
-    // publishMode stays as-is: new accounts start in the platform default
-    // (dry_run for X); a reconnect never widens an existing account.
+    // publishMode stays as-is: newly connected accounts start in 'dry_run'
+    // (safest default regardless of SocialPlatformSetup.defaultPublishMode);
+    // a reconnect never widens an existing account.
 
     // setCredentials stores the payload in smrt-secrets and saves the account.
     await account.setCredentials(
-      provider.toCredentials(tokens, profile, client),
+      provider.toCredentials(effectiveTokens, profile, client),
       { description: `${provider.label} credentials for @${profile.username}` },
     );
     return { account, created };

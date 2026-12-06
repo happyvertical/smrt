@@ -60,6 +60,11 @@ export interface SocialConnectProvider {
   clientEnvFallbacks?: Array<{ clientId: string; clientSecret: string }>;
   defaultScopes: string[];
   usesPkce: boolean;
+  /**
+   * Whether an initial connect (or a reconnect with no prior stored refresh
+   * token) must yield a non-empty refresh token.
+   */
+  requiresRefreshToken?: boolean;
   buildAuthorizeUrl(request: SocialAuthorizeRequest): string;
   exchangeCode(request: SocialCodeExchange): Promise<SocialTokenSet>;
   fetchProfile(

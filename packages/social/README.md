@@ -58,9 +58,9 @@ await state.save();
 ## Connecting accounts (OAuth)
 
 `@happyvertical/smrt-social/connect` owns the connect flow so hosts mount two
-routes and write no platform code. X is the first provider (OAuth 2.0
-authorization code with PKCE, confidential client); register more with
-`registerSocialConnectProvider`.
+routes and write no platform code. Built-in providers are X and YouTube
+(OAuth 2.0 authorization code with PKCE and confidential client); register more
+with `registerSocialConnectProvider`.
 
 ```typescript
 import {
@@ -88,15 +88,21 @@ const { account } = await completeSocialConnect({
 ```
 
 Client credentials come from the provider's env names (X: `X_CLIENT_ID`,
-`X_CLIENT_SECRET`, falling back to `TWITTER_CLIENT_ID`/`TWITTER_CLIENT_SECRET`) or the `client` option. Tokens are stored through
-`SocialAccount.setCredentials` (smrt-secrets, per tenant) as a JSON payload
-including `expiresAt`; nothing is written to the plain token columns or logs.
-The state is single-use, tenant-bound, and checked against the registered
-redirect URI. New accounts start in the platform's default publish mode
-(`dry_run` for X); a reconnect updates the same account and never widens its
-mode. Failures throw `SocialConnectError` with a safe, user-showable message.
-Pass `userId` to both calls: the state is bound to the initiating user, so a forwarded authorization link is rejected for anyone else. No role checks live in the package. Register the same `redirectUri` with the
-platform. YouTube, Facebook Pages and Threads providers are not built yet.
+`X_CLIENT_SECRET`, falling back to `TWITTER_CLIENT_ID`/`TWITTER_CLIENT_SECRET`;
+YouTube: `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`) or the `client` option.
+Tokens are stored through `SocialAccount.setCredentials` (smrt-secrets, per
+tenant) as a JSON payload including `expiresAt`; nothing is written to the
+plain token columns or logs. YouTube requests `access_type=offline` and
+`prompt=consent`, requires a refresh token on initial connect, and preserves an
+existing stored refresh token if Google omits it on reconnect. The state is
+single-use, tenant-bound, and checked against the registered redirect URI.
+Newly connected accounts start in `dry_run`; a reconnect updates the same
+account and never widens its mode. Failures throw `SocialConnectError` with a
+safe, user-showable message. Pass `userId` to both calls: the state is bound
+to the initiating user, so a forwarded authorization link is rejected for
+anyone else. No role checks live in the package. Register the same
+`redirectUri` with the platform. Facebook Pages and Threads providers are not
+built yet.
 
 ## API
 
