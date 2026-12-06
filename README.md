@@ -244,6 +244,7 @@ Status legend:
 | [`smrt-ads`](./packages/ads/README.md) | Stable | Ad selection, variation testing, and immutable delivery events. |
 | [`smrt-analytics`](./packages/analytics/README.md) | Stable | Analytics properties, streams, events, and reports. |
 | [`smrt-reports`](./packages/reports/README.md) | Preview | Materialized aggregate definitions and refresh orchestration. |
+| [`smrt-roadmaps`](./packages/roadmaps/README.md) | Experimental | Flat per-subject roadmaps: grouped items, blocked-by links, derived readiness, owner sign-off, and templates. |
 | [`smrt-marketing`](./packages/marketing/README.md) | Preview | Campaign coordination, budgets, evidence, and Svelte surfaces. |
 | [`smrt-inventory`](./packages/inventory/README.md) | Preview | SKUs, stock locations, levels, movements, and mutation service. |
 | [`smrt-manufacturing`](./packages/manufacturing/README.md) | Preview | Assemblies, multi-level bills of materials, cost rollups, production runs, and production orders. |

@@ -38474,6 +38474,291 @@
       "sourceTags": [
         "main-cc0efb2-reconciliation"
       ]
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/roadmaps.generated.ts",
+      "owner": "integration-new-source-review",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/__smrt-register__.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/actor.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapBlockerCollection.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapChangeCollection.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapGroupCollection.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapItemCollection.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapWorkLinkCollection.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/graph.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/catalog.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/catalogs.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/inherited-field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/inherited-field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-plural-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-plural-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/package-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/package-messages.ts",
+      "owner": "integration-catalog-composition",
+      "sourceTags": [
+        "integration-source-review"
+      ]
+    },
+    {
+      "path": "packages/roadmaps/src/index.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapBlocker.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapChange.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapGroup.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapItem.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "owner": "integration-model-review",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/roadmaps/src/service.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "9e626a32f660d5ebb8753cac983cd4aa23536c849ac26661ca0f5166305a52df",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/templates.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/roadmaps/src/types.ts",
+      "package": "approvals",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "c3792777dbea5294ab28735cc6f2ce3f4711e146179aaded976edc2e424aa06f",
+      "owner": "integration"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/app/SectionBar.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "svelte-script"
+      ],
+      "baseSourceSha256": "99d65c7fc667bfdc2e25b17f9168d91c56516f1f1e0749b4b77467d149710642",
+      "owner": "shared"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/app/SectionPage.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "svelte-script"
+      ],
+      "baseSourceSha256": "99d65c7fc667bfdc2e25b17f9168d91c56516f1f1e0749b4b77467d149710642",
+      "owner": "shared"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/app/section-bar.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/workspace/admin-shell/burn-out.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ]
+    },
+    {
+      "path": "packages/social/src/connect/youtube.ts",
+      "package": "social",
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "baseSourceSha256": "27a4bdeda634bc48fd640a4565f78eed3fcf47f6b86f3057cf4ea1e203bcbf7f",
+      "owner": "media"
     }
   ]
 }

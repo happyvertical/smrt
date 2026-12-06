@@ -6043,7 +6043,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "9f1f2b36e00f3290ad78623470315282e35aa6fa3892ec0259c5a9c103c652c9"
+      "currentSourceSha256": "19330a06a7c8281ec4c3e3f24a2be61071012dfa84ce795938df40f63d0fe329"
     },
     {
       "path": "packages/app-shell/src/app.d.ts",
@@ -12263,7 +12263,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "b7f3361471d2af0129290aa1767acb92ff47a678cee2b734a5f09ae108a0238e"
+      "currentSourceSha256": "8d9687bb86443e5c7e11b4aec8d215188ae8079b9961d7d5ff5947792d9a5182"
     },
     {
       "path": "packages/app-shell/src/lib/server/smrt.ts",
@@ -21650,7 +21650,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "63de6873e8b25f7933f373f3283976bc2683d96913bae5bb84b06cb9b9542296"
+      "currentSourceSha256": "74f08035fd0fc47328bd168c4718b602970f7937b277aa08679c348d2ab6b2c6"
     },
     {
       "path": "packages/assets/src/playground.ts",
@@ -23495,7 +23495,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "976ec0708325c9b036b580c40a01d249dae3094d2054c52bfab00712f6301fc3"
+      "currentSourceSha256": "dc33ea5bf825ce42616cad064d3811036c6b3c0858db0b1ba4148e692d0e7dfe"
     },
     {
       "path": "packages/chat/scripts/verify-packed-interface-messages.mjs",
@@ -24240,7 +24240,7 @@
       "sourceTags": [
         "new-or-explicitly-extended-interface-path"
       ],
-      "currentSourceSha256": "aa128721770f3f2927267931caa787693c608d5da28c4aa6a82cd3b503e9dab5"
+      "currentSourceSha256": "377fbdfe125511b2beaa46c62124825c2cfa198ebe40826d75ae9ab5319b81d7"
     },
     {
       "path": "packages/chat/src/models/AgentSession.ts",
@@ -24271,7 +24271,7 @@
         "visible-model-fields",
         "reachable-stock-model-field-catalog"
       ],
-      "currentSourceSha256": "e30c0be18c49eab641c5922487b9f667d787edd65158a8d87a889073393b690b"
+      "currentSourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24"
     },
     {
       "path": "packages/chat/src/models/ChatMessage.ts",
@@ -24426,7 +24426,7 @@
         "visible-model-fields",
         "reachable-stock-model-field-catalog"
       ],
-      "currentSourceSha256": "43a90c12f5be190705dad00d6f8de494ab3c4929a0a07ac8fd14443e7c17af49"
+      "currentSourceSha256": "be2f9893e49166b36224ec51ede5271d04a36ba181b097546b3736e3ebbf4734"
     },
     {
       "path": "packages/chat/src/models/VoiceGatewayTurn.ts",
@@ -25833,7 +25833,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b49af94aa34cbbd749c1301a6fed7dc874fcb3a29310a26c006cabb0ef0a7851"
+      "currentSourceSha256": "ea8efb6d341990b06ad411fea5b718def1df88d6c7f2687dced261fa732e9a85"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/AssistantQuestionForm.svelte",
@@ -25893,7 +25893,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "c98142c3c88bfea492abf5a0332fe691be0d59db1c8ea638f274af21498ae3eb"
+      "currentSourceSha256": "6cb6945237099d5d64f9cbb9d5fb8f0602f5801ec80feb80d68b6b96869e40aa"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/FloatingAssistant.svelte",
@@ -26028,7 +26028,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "cf58ccebd796b927a981863c70fb672082183968c847d28d371c56bef29d7261"
+      "currentSourceSha256": "c6010af6fc9e47473332d6bc9e1dea0211619a4ce5b89a6de39704a449863714"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/assistant-markdown.ts",
@@ -26168,7 +26168,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "640cbee22cbc2e4d5f999bb7ddae91112c84459c95d0faa16ed2c9cdaee01843"
+      "currentSourceSha256": "be98aa10429ce146927a95d53a8663462894d2c9c026717da94442e0ecb187ce"
     },
     {
       "path": "packages/chat/src/svelte/components/assistant/attachment-href.ts",
@@ -26433,7 +26433,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c7374e80d6493df8de12baceadbca42df6f08cadeb723509dc3c0dc28cd34992"
+      "currentSourceSha256": "2654e0f1a652d833039dbc6dae6aedb0d9dd637d5df29e6346aa1870925645a1"
     },
     {
       "path": "packages/chat/src/svelte/components/dialogs/RoomCreateDialog.svelte",
@@ -27515,7 +27515,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "a1d462560b1c94916e1483b6512b80baaeb1f6f370bb0997e3042d269573a3cc"
+      "currentSourceSha256": "25bb8b0efe41f5d2347c2ca127ed233169ba70ec8e55793ebdae83be61e90f09"
     },
     {
       "path": "packages/chat/src/svelte/localization.ts",
@@ -27976,7 +27976,7 @@
         "metadata-candidate",
         "actual-base-semantic-reconciliation"
       ],
-      "currentSourceSha256": "c5aef0681dcc9c2252f8415120c078ab6d1aa2af38105321f8b2a36b0e7a7720"
+      "currentSourceSha256": "3fe9acd38f9828e42a800ef87bd5483552c0c181a1cd9f790f25b1d72c476797"
     },
     {
       "path": "packages/chat/src/tool-summary.ts",
@@ -29883,7 +29883,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "d54000640132591bb36938659e999e32e40f32608f56c976859a62f40db9f6b0"
+      "currentSourceSha256": "e10e0286b45c19128933d5895dbf559360ed4d7ff96a77614fe5fb41cd91e049"
     },
     {
       "path": "packages/commerce/src/__tests__/tax-summary-report.test.ts",
@@ -35743,7 +35743,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "4382a014aa5ea5fe79b1327c65ec0ac84650f9f30d7f5ae48d0b4b318c373a7c"
+      "currentSourceSha256": "087695853824ca0e4447610b0fa6dab935eff584c5040898a1b18535c0f6e706"
     },
     {
       "path": "packages/content/src/mock-smrt-client.ts",
@@ -39911,7 +39911,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "f57bca4bd2e341369a8b4f8a824a6330fa96295c50373ec514b0babe4ea7240f"
+      "currentSourceSha256": "4e4e3c9cd8b6e5e0d6aa07807f4fcd8cc072894a5cda16543fffc2ddcf9be351"
     },
     {
       "path": "packages/core/src/cookbook/engine/schemas.ts",
@@ -40491,7 +40491,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "69b51a0b250bb7d8aff19aff4ed08f5fc5bc44c65e8ccd3d2e91ae3d754d9b88"
+      "currentSourceSha256": "32325b8d281d3a09bec6cea4e991be61597a650a63f8c98ef008c68a33514a7d"
     },
     {
       "path": "packages/core/src/migrations/tracker.ts",
@@ -46438,7 +46438,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "b30623343ddbd506c52086039ece5c56e1f2f477663945e3457b4283e3e2434a"
+      "currentSourceSha256": "0fc07e61d13014a56fc2842e2a6e723819a6d46b481fe857c5152a1d3830efea"
     },
     {
       "path": "packages/expenses/src/i18n/catalog.generated.ts",
@@ -52172,7 +52172,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "0fe32eb6eb5889bde88d22116ee4796c1b8d143f009a46e3331ec6539581d01b"
+      "currentSourceSha256": "fe7d28a3fcaa1927227e635da5064eca38749d17e703aa988ccce3de6529e107"
     },
     {
       "path": "packages/images/src/photo-cutout-setup.ts",
@@ -57096,7 +57096,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "1fb392c546544022c776eca72b8f186d622e8799a23a3cb42f1987498aeab6da"
+      "currentSourceSha256": "cd8d7022e928156a17baa818f9a3e77b9d07e071132c0397d1b63815640509d9"
     },
     {
       "path": "packages/inventory/src/i18n/__tests__/FallbackHarness.svelte",
@@ -61889,7 +61889,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "84754406a13c9899cb3582622ddab6ce8e6000ca78725b56ec98c61972fd8174"
+      "currentSourceSha256": "2a25461a0499c5b10683056367142d73ed950b693f29629ab9e83d103a39b041"
     },
     {
       "path": "packages/marketing/src/collections/CampaignCollection.ts",
@@ -66965,7 +66965,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "11502488adf4a17fd487a5ae18ab1b0b3b9e94e01c853f5605ca5f243e87c2f2"
+      "currentSourceSha256": "8379ebb5726c7757a8c670602857c6382f939e05c6b95a10d1591db075d29e45"
     },
     {
       "path": "packages/planner/scripts/test-localization-browser.mjs",
@@ -70773,7 +70773,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "832b2961ac38727a4c01043607ced033fbe4d30944244fddf212cd1072245d87"
+      "currentSourceSha256": "b91540eb2e4349db939e96ec5ef8231df4e21288cec56aa145a258a6cfbee4dd"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.generated.ts",
@@ -70901,7 +70901,7 @@
         "actual-full-validation-pass2-repair",
         "final-main-composition"
       ],
-      "currentSourceSha256": "e526f054adc4b1533ce2a33ab8e264a320e6f7abfbd89510afbc2723f689e110"
+      "currentSourceSha256": "4f3b78dd44db410018f0f61ccf04415574635b583c2bdd2cf7344d54093f0a43"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/ads.generated.ts",
@@ -71991,7 +71991,7 @@
       "sourceTags": [
         "integration-source-review"
       ],
-      "currentSourceSha256": "73838d70f52ba823593b0c2626a900d371d936f5d2a9ff645aea31bec6ad31e7"
+      "currentSourceSha256": "d2af85ce81d001e4af44a69ceada14da2c1bf04f9c7c70865f4cef35a8ec367c"
     },
     {
       "path": "packages/planner/src/lib/i18n/catalog.stock/tags.generated.ts",
@@ -75137,7 +75137,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "e42083e9e42c1351427b9013393bacffb6b0d847e64473ac5757421040644613"
+      "currentSourceSha256": "6af8f90d4350e97d9e278fce0bce9f605b261b4055ae495c708f6f52204b4f77"
     },
     {
       "path": "packages/planner/src/lib/theme/css-highlight.ts",
@@ -77776,7 +77776,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "b63503db82dda561beb030a97f3ff70cebf8a50440c9b56ebaefdff0e1a8bfb1"
+      "currentSourceSha256": "7cce2aa5d2a22d057f2a27c99dfe3f1c9c9b4843aafcbc6f1b31cda659757193"
     },
     {
       "path": "packages/products/src/app/App.svelte",
@@ -79205,7 +79205,7 @@
           "check": "pnpm install --frozen-lockfile"
         }
       ],
-      "currentSourceSha256": "29d2ff9d67a4ab1f4161fe8a1332233e529fd728564560cbeafc5cb278f509a4"
+      "currentSourceSha256": "b53396a506da3b370b8984efe3ece4f51f470b2c67211f13dc080fafd6edde98"
     },
     {
       "path": "packages/profiles/src/__tests__/recipes.test.ts",
@@ -86606,7 +86606,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "3d1a1f1877da06c4925a081b575215517fe253f8392b092d8abbacebb55ab335"
+      "currentSourceSha256": "28797b67104ca9af1d283526d6bcb13b5e99667edc9444f93c9033f18a75f94c"
     },
     {
       "path": "packages/sales/src/agreements/models/Agreement.ts",
@@ -92730,7 +92730,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "551fe2434ee98cde6858b7f9c6f1d8cddbd321190f9837b6b3b30d6f7509ca4f"
+      "currentSourceSha256": "0913b1933b4ec053175cbc66fb41e1d1da51e8f8a4765b75ac45e847d7384119"
     },
     {
       "path": "packages/smrt-product-kit/src/analytics/enable.ts",
@@ -97312,7 +97312,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "2d7dac10bd7694643ab40b411ec9c197ee3469c3908e16fad52f6ed85b8febc9"
+      "currentSourceSha256": "d3b262004ecd61496e36a394ca06e6e69365ff630dcc8199eafcb99162fd10ad"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/DockSlot.svelte",
@@ -98217,7 +98217,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "dcb5378bed94f99478c5124ef00bd8a72d43877b0cb2bcec1a586aa72baca4c5"
+      "currentSourceSha256": "91bdc2462130bfe9dacde1654aa361f420df4d5df2ed844718de45390c22bacc"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/owner-setup-types.ts",
@@ -98635,7 +98635,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "84e3d4c9e7d2674dd6b0d752e2779804fe282847a4e77f012b851eef99df3324"
+      "currentSourceSha256": "12c16f6bfe6fa0bc8af292742d351f9de80e21dedd9b650004d52bfe7e060cb9"
     },
     {
       "path": "packages/smrt-svelte/src/components/app/view-transition.ts",
@@ -113415,7 +113415,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "3a82c81cf85174e7d2c6fcc42e8c35ae239fd8a42f9a7b12fb1c3d212343b695"
+      "currentSourceSha256": "376508063fdaedaac01de664040d1437c88a2e2336daaf4a370c6fba4b0ec555"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/AppScopePanel.svelte",
@@ -114166,7 +114166,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "b73057bb3dd5ebfaf496aa0c139fffb3f44b66fb2c72930050cf8927b67734de"
+      "currentSourceSha256": "6c34448c20975549cc82909d76316dac7bd538798db2a11a680e2a8e652995d3"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/ShellNavEditor.svelte",
@@ -114268,7 +114268,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "82d03188d74ebee56f548876f57b777e0387d7b0d3f9bb71268dc8753e3f864b"
+      "currentSourceSha256": "2343cfdcf9343146a2640b02ebb0df515f7619a61d44106f9f8d8e3ceacd67b7"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/ShellNavToggle.svelte",
@@ -114637,7 +114637,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "41a34f3e2eda8c17d11f98086db7597301b0faa88b26e17386cabeba430b482d"
+      "currentSourceSha256": "3c39c896e0bad0880550e4bf280548d5d808654f28d17fa0a03524e603d7f1ae"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/ShellTitle.svelte",
@@ -115064,7 +115064,7 @@
       "sourceTags": [
         "svelte-script"
       ],
-      "currentSourceSha256": "1017dbb417e0ef9dba430ce67b0274efcd0291362e84517ee4d9e19bf0b366a0"
+      "currentSourceSha256": "6b163309c10afb3ddb974a73a7cb8dafcea7794e6a79a7f9010f801d1cc9e672"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/WorkspaceAccountMenu.svelte",
@@ -115549,7 +115549,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "70da381d52213caab1aacd820707bb79080c6c49bbab5265b11c9943daa5500a"
+      "currentSourceSha256": "7591f7693f493599cd0271cfacc0a4d3b5cd17c7155d630c6096d5f3387307a5"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/layout.ts",
@@ -115655,7 +115655,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "739c21a0fdd83ad95d820951b59685cb7afe60e880492bc8781573d0af9bcb0b"
+      "currentSourceSha256": "2125e15aa582ff470a507f7dbd9edc08c1379e14ab377fad9e7d5e06e067e2bc"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/admin-shell/mobile-shell-dom.ts",
@@ -116763,7 +116763,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "440cf025cbce2b6297da5ac8ae18df5acf34d28769301d3ed300b0adcc19a5a6"
+      "currentSourceSha256": "f52736104de501c0d3269721725e8b5029ff7ad7b591c99d0b47123ce0ec3b67"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/breadcrumbs-helpers.ts",
@@ -116933,7 +116933,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "6d47fdaddeabeafff698e208dbb481dac56c12772bcac7ef99792aff43853969"
+      "currentSourceSha256": "81026b73bf22e1f4a1be60b9ca5f07c4bf6c65f56e2c33f95c5484e7091d5af7"
     },
     {
       "path": "packages/smrt-svelte/src/components/workspace/legacy.ts",
@@ -117996,7 +117996,7 @@
       "sourceTags": [
         "new-owned-interface-or-metadata"
       ],
-      "currentSourceSha256": "9e21dfc11ff2de31c7a6a8ec3a4edc3570e86f5c5686a28f000b67d6a24d80fa"
+      "currentSourceSha256": "c77f1b7e7a15290c816bedbcc2b5383b6bae3e5f92f7330114fb9aaa06998864"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.generated.ts",
@@ -118112,7 +118112,7 @@
         "ts-helper",
         "generated-inventory"
       ],
-      "currentSourceSha256": "163cf86a5933b6d34e0a72ff08db6264572dfdd2d703eb4392c089d94ce61387"
+      "currentSourceSha256": "b32f14a30961ab9b77747f48588e65be224142fb735e70ad706b3d00dc16f4a5"
     },
     {
       "path": "packages/smrt-svelte/src/i18n/catalog.ts",
@@ -119730,7 +119730,7 @@
         "ts-helper",
         "catalog-or-i18n-helper"
       ],
-      "currentSourceSha256": "e553662bc6d5ef2970ea19e382e331ccdb750a35dccc4024a630100a4d36d1b5"
+      "currentSourceSha256": "c1e62f6e538ed241c83560bcdb42c0c73c32a2f4379e63c2efdd6f61dc5e0f2b"
     },
     {
       "path": "packages/smrt-svelte/src/mcp-apps/McpAppsBridge.svelte",
@@ -140080,7 +140080,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "fe47e10a36b4352650c2cb22f4ec553cf1f46ca14a60218071b2d3ff24a40b7a"
+      "currentSourceSha256": "07f97a7ba1082d76b00a92ad828a11205e931a42b9beeecb42ca663656e4d34b"
     },
     {
       "path": "packages/smrt-workbench/src/__tests__/localization.test.ts",
@@ -140616,7 +140616,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "20a3dbaca6ebdb3508470722a6c54cd227c9794536ed1f8b2614b4aafcacd6e8"
+      "currentSourceSha256": "8b76ec28e9f7a3958ba1f872a4efd9cb97bba9ab9d21d5143db745a87c5f946d"
     },
     {
       "path": "packages/social/src/connect/types.ts",
@@ -140659,7 +140659,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "1945e1a7dfe5c1e5e68fe3bd741f9e2a994c8c9a5ff81ed13e047cd261c9c57d"
+      "currentSourceSha256": "1e0fe2384b6cfb6ef184c09be518bb144fc7b6087cf1d1f75c86c6b84ddcf1e8"
     },
     {
       "path": "packages/social/src/connect/x.ts",
@@ -142021,7 +142021,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "fd75a7a503c48bbdae37b2a3080ba06e775701bf742c6f1f7c9528e30fd97856"
+      "currentSourceSha256": "994c12be60384dc9f23cd9a249be5ea8d790d75fffd7e851ae026820eae32cab"
     },
     {
       "path": "packages/subscriptions/src/i18n/catalog.generated.ts",
@@ -147512,7 +147512,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "5c7b70c540d4e9a0442bab8733eda8c5e69bb893146fbe41e0194823436eb819"
+      "currentSourceSha256": "5a693dc7fc1e6bc8bf5a28d2666d788a9df7a73be0ae45248806d835d6bf165b"
     },
     {
       "path": "packages/template-sveltekit/src/i18n/catalog.generated.ts",
@@ -150474,7 +150474,7 @@
         "actual-base-semantic-reconciliation",
         "final-main-composition"
       ],
-      "currentSourceSha256": "b0af7478e3dba8760314744ae5b138482a12acd713a9511fb764d35cba9513f8"
+      "currentSourceSha256": "a143dce2934b4b9fc77ef28ef8a7c6195da6e5af8b5102f48d44ac0afb39dbd7"
     },
     {
       "path": "packages/timesheets/src/attendance/correction-models.ts",
@@ -151828,7 +151828,7 @@
       "sourceTags": [
         "metadata-candidate"
       ],
-      "currentSourceSha256": "0da7985a96d4348ae3f2d0cf13971cf7d0dc6e533e340d44631345c4b35d20a8"
+      "currentSourceSha256": "f0c1866d4072bba869e20350da94d2d79fa333a450a733ad09508a0bf3c6b43f"
     },
     {
       "path": "packages/types/src/data-surface.ts",
@@ -158005,6 +158005,1102 @@
         }
       ],
       "currentSourceSha256": "d5caa0ae2c4503b0d91140da71d839de6ca7c866897f7620f454324e99798fb0"
+    },
+    {
+      "path": "packages/planner/src/lib/i18n/catalog.stock/roadmaps.generated.ts",
+      "owner": "integration-new-source-review",
+      "classification": "generated",
+      "rationale": "Complete canonical public leaf payload for approvals; generated stock provenance retains its original package owner and exact message multiplicity. The public Node source-equality and full54 native codec roundtrip verify this table without importing backend roots.",
+      "evidence": [
+        {
+          "method": "New integration public helper/component source review",
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "411cdc269030344eec11108251bbddc6d8724e301fdc27b26edbd5c72a874430"
+    },
+    {
+      "path": "packages/roadmaps/src/__smrt-register__.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "98b207d616fa3d8f241faf5c1ab01e3ecb0ee8ceeeb6408d5977e4f77dc6d113"
+    },
+    {
+      "path": "packages/roadmaps/src/actor.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "89fbc6521f4cbd4b564ca85bb64f3273ae3ec606938e920656a64c440fef606c"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapBlockerCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "f7acaa50140687dd916d6adb9d0106aa5d393a1f401771344b0c922c99c6261c"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapChangeCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "6dde8f3dd2845f1aefba9734fd0d07fdebd4adbb341f1eb771a0429f1d685603"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapGroupCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "a4abc880c3daf1cf2b58e33b6940a5fd8517faf577271a57557b9528d7c2b43b"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapItemCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "3b71d49d8807522d47f5d3703b59c00178589a54a87f880a422696e48002fd5f"
+    },
+    {
+      "path": "packages/roadmaps/src/collections/RoadmapWorkLinkCollection.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "c39f6af725bc4b65a123834a502435d7d0b06da18d30002ffd628836033b5393"
+    },
+    {
+      "path": "packages/roadmaps/src/graph.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "d5f89a1fbb307d5a6a09429650e90e48e7e7f498f10894bfc1d4f1bb3e566052"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/catalog.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "c5f5f1cfe03c49d0dfdcc625620c65fc1d2766a97d64087e3ff08b3fcb1c80ba"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/catalogs.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "generated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "d9685f66ce91380d91eb07a0945aa9984cff381d01f72ee22cfc89bc158e7d81"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "86d4c88f90d6c0d16d000515de7dc6ff046f6439afa6364d386fa62c169b4767"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "bb29adb1a469976d51799e06a729daee24e63c5daa1b82eb24641d472636dc8e"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/inherited-field-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "4adda583d2478376c29e60e9445651b9bd0eff5880a3845dade674b2a8729017"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/inherited-field-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "3e5f1be293835fbfe43ee8c1806831960d46a6599d509f94d17cf677377fd61f"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "c3498b852c47859678554ca93211f310d81c09a0fbf56094f4b14a7cde2df01d"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "1d4deffd5857e39d0f07b8f0391eba6df418554a5a97941c2cfe8e5b0d7148c0"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-plural-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "797174e2fb8a55cb568cc2360e3ac5922159d48bfdd68d53ceb34c2b4efcd1de"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/model-plural-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "a3d85dd1aaa729e769455e2a5ab488dc4c375364444cb5df613a1f071cbe0f40"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/package-catalog.es.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "56529f713d117cdf993c69a73d88ceb091391fc897f517a3bc38e9802f9fbd2b"
+    },
+    {
+      "path": "packages/roadmaps/src/i18n/package-messages.ts",
+      "owner": "integration-catalog-composition",
+      "classification": "translated",
+      "rationale": "Pure package presentation data or deterministic required-production catalog composition. Exact static English extraction, authored Spanish key/placeholder equality and guarded built Node import validate the full table; raw field/model identity dictionaries use owning npm namespaces and import no UI/data executors.",
+      "evidence": [
+        {
+          "method": "Pure catalog table/production graph proof",
+          "checks": [
+            "scripts/check-message-catalog-node.mjs",
+            "scripts/generate-message-catalogs.mjs --check",
+            "scripts/generate-application-catalogs.mjs --check"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "integration-source-review"
+      ],
+      "currentSourceSha256": "308399eb0f18486d44dd46cb35fd64df8919ce234ae51021fab110ee96c62a6f"
+    },
+    {
+      "path": "packages/roadmaps/src/index.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "fabfed465a3282999d0f3b8fca66488b927fbe30a080afc8e155d4841bb71417"
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapBlocker.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy.kind",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredApprovals",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredPermission",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.ttlMs",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.updatedBy"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "196a8e33e588fb8c50984fa49814d6792083259fc9bc50739cbe67295db49dce"
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapChange.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy.kind",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredApprovals",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredPermission",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.ttlMs",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.updatedBy"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "da5b3368b94956a82833f7095c9703f4be8f283dfe948080d4131e0f16300885"
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapGroup.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy.kind",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredApprovals",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredPermission",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.ttlMs",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.updatedBy"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "94fdba8c4fcb69164ab8c69ad5381887f9bedcfb9d5808657781d9ed1e6c722c"
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapItem.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy.kind",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredApprovals",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredPermission",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.ttlMs",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.updatedBy"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "130bb597e8c7721a94f70597720bddc5528cb1c19e229c6bb95d9811bff2174c"
+    },
+    {
+      "path": "packages/roadmaps/src/models/RoadmapWorkLink.ts",
+      "owner": "integration-model-review",
+      "classification": "translated",
+      "rationale": "Canonical model declarations remain source data; 5 concrete addressable field identities and 1 exposed model identities from this source have owning exact English/Spanish captions. Actual source scanner versus built public registry/policy and manifest→stock feature factory checks verify reachability, declared/inherited identity, sourced help and preservation of same-looking tenant labels.",
+      "evidence": [
+        {
+          "method": "Exact model/field source identity proof",
+          "fieldIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy.kind",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredApprovals",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.requiredPermission",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.ttlMs",
+            "@happyvertical/smrt-approvals:ApprovalPolicy.updatedBy"
+          ],
+          "modelIdentities": [
+            "@happyvertical/smrt-approvals:ApprovalPolicy"
+          ],
+          "checks": [
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ]
+        }
+      ],
+      "sourceTags": [
+        "visible-model-fields"
+      ],
+      "currentSourceSha256": "ffcd82f9e5a09fa9fb6b06d7dc00679d960029975f7b20355a0913d1d909e796"
+    },
+    {
+      "path": "packages/roadmaps/src/service.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "ApprovalService request/decide/consume authorization and expiry semantics; stored principal/action records and service errors remain canonical, while the published recipe owns screen captions. Public symbols: ApprovalServiceOptions, RequestApprovalInput, DecideInput, ConsumeOptions, ApprovalResult, ApprovalService.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "ApprovalServiceOptions",
+            "RequestApprovalInput",
+            "DecideInput",
+            "ConsumeOptions",
+            "ApprovalResult",
+            "ApprovalService"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "9c836c42940d19f1d10a5f44b37eca5b1d550144a3573d57cf99d7d27e2421c8"
+    },
+    {
+      "path": "packages/roadmaps/src/templates.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "1089c0076a27f874c5ad326ada5b6a6ff00305e5ffc9be0266c9df2ec94a4ede"
+    },
+    {
+      "path": "packages/roadmaps/src/types.ts",
+      "owner": "integration",
+      "classification": "protocol",
+      "rationale": "Approval subject, permission, quorum and TTL validation; qualified model identities and permission slugs define the approval protocol. Public symbols: MAX_REQUIRED_APPROVALS, DEFAULT_APPROVAL_TTL_MS, MAX_APPROVAL_TTL_MS, MIN_APPROVAL_TTL_MS, isPermissionSlug, defineApprovalKind, getApprovalKind, listApprovalKinds.",
+      "evidence": [
+        {
+          "method": "Integration semantic reachability review",
+          "symbols": [
+            "MAX_REQUIRED_APPROVALS",
+            "DEFAULT_APPROVAL_TTL_MS",
+            "MAX_APPROVAL_TTL_MS",
+            "MIN_APPROVAL_TTL_MS",
+            "isPermissionSlug",
+            "defineApprovalKind",
+            "getApprovalKind",
+            "listApprovalKinds"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-field-localization.mjs",
+            "scripts/check-model-localization.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "1774c25b53d29364b73bef428e84efb80c73e46d6c9c66495c8e30f378ef9bd7"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/app/SectionBar.svelte",
+      "owner": "shared",
+      "classification": "translated",
+      "rationale": "Uses audited shell navigation and menu captions, including ui.app_shell.navigation and ui.app_shell.settings_link. Caller slot data and component wiring retain their existing contracts.",
+      "evidence": [
+        {
+          "method": "Owning semantic source review",
+          "owner": "shared",
+          "preparedHead": "126db9e9ce871aee6a83407055f5ff8a28eceade",
+          "sourceSha256": "2d7dac10bd7694643ab40b411ec9c197ee3469c3908e16fad52f6ed85b8febc9",
+          "ownerReceiptRowSha256": "e98adbdb8ec18e1752f0f4cc79fcbce17bff8d9755584fbecaf952c73a26c9b1",
+          "details": {
+            "method": "Full current-file review including modern Svelte script/template expressions and static text/attributes, plus TypeScript literals/template expressions. Source hash binds receipt; candidate counts alone are not coverage.",
+            "catalogReferences": [
+              "ui.app_shell.account_item",
+              "ui.app_shell.brand_item",
+              "ui.app_shell.color_scheme_item",
+              "ui.app_shell.command_palette_item",
+              "ui.app_shell.navigation",
+              "ui.app_shell.settings_link",
+              "ui.app_shell.slot_content",
+              "ui.layout_edit.announce_off"
+            ],
+            "reviewedLiteralInventory": [
+              {
+                "value": "phone",
+                "line": 971,
+                "context": "shell.viewport === 'phone'",
+                "node": "BinaryExpression"
+              },
+              {
+                "value": "phone",
+                "line": 974,
+                "context": "shell.viewport === 'phone'",
+                "node": "BinaryExpression"
+              },
+              {
+                "value": "header.start",
+                "line": 982,
+                "context": "slotBody('header.start')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "header.center",
+                "line": 985,
+                "context": "slotBody('header.center')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "header.end",
+                "line": 988,
+                "context": "slotBody('header.end')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "footer.start",
+                "line": 991,
+                "context": "slotBody('footer.start')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "footer.center",
+                "line": 994,
+                "context": "slotBody('footer.center')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "footer.end",
+                "line": 997,
+                "context": "slotBody('footer.end')",
+                "node": "CallExpression"
+              }
+            ],
+            "validation": [
+              "/tmp/smrt-5813-shared/semantic-final-ui-tests.log",
+              "/tmp/smrt-5813-shared/semantic-final-svelte-tests.log",
+              "/tmp/smrt-5813-shared/semantic-compact-terminal-tests.log",
+              "/tmp/smrt-5813-shared/semantic-terminal-svelte-check.log",
+              "/tmp/smrt-5813-shared/semantic-terminal-ui-check.log"
+            ],
+            "catalogReferenceMethod": "Actual AST string literals intersected with shipped owning catalog keys; imports/property/event tokens are not messages. This is reference provenance, not a translation-completeness or independent-review claim.",
+            "nonCatalogHeuristicTokensRemoved": [
+              "strings.sortable.js",
+              "strings.workspace.js",
+              "controller.svelte.js",
+              "state.svelte.js",
+              "page.url.pathname",
+              "data.session.user",
+              "config.right.phone",
+              "shell.settings.layout"
+            ],
+            "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
+          }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "2d7dac10bd7694643ab40b411ec9c197ee3469c3908e16fad52f6ed85b8febc9",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round60-svelte-presentation/rationale-inputs.json",
+            "receiptSha256": "05e25b9adb8b37a11308cc24902386d8e37b36b181e35d94e40ed910be8ceaa8",
+            "verified": "Uses audited shell navigation and menu captions, including ui.app_shell.navigation and ui.app_shell.settings_link. Caller slot data and component wiring retain their existing contracts. Direct owned catalog references verified: ui.app_shell.account_item, ui.app_shell.brand_item, ui.app_shell.color_scheme_item, ui.app_shell.command_palette_item, ui.app_shell.navigation, ui.app_shell.settings_link, ui.app_shell.slot_content, ui.layout_edit.announce_off.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round60-svelte-presentation/result.md",
+                "receiptSha256": "6eeaaef6b70dd1000dccdf17ca690f3a261d4fbd3f3545fe258221cefeb2191e"
+              }
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "svelte-script"
+      ],
+      "currentSourceSha256": "324e96e0a740097f975e62c3512eee6fe38c38196d518c23610d008fafdde61c"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/app/SectionPage.svelte",
+      "owner": "shared",
+      "classification": "translated",
+      "rationale": "Uses audited shell navigation and menu captions, including ui.app_shell.navigation and ui.app_shell.settings_link. Caller slot data and component wiring retain their existing contracts.",
+      "evidence": [
+        {
+          "method": "Owning semantic source review",
+          "owner": "shared",
+          "preparedHead": "126db9e9ce871aee6a83407055f5ff8a28eceade",
+          "sourceSha256": "2d7dac10bd7694643ab40b411ec9c197ee3469c3908e16fad52f6ed85b8febc9",
+          "ownerReceiptRowSha256": "e98adbdb8ec18e1752f0f4cc79fcbce17bff8d9755584fbecaf952c73a26c9b1",
+          "details": {
+            "method": "Full current-file review including modern Svelte script/template expressions and static text/attributes, plus TypeScript literals/template expressions. Source hash binds receipt; candidate counts alone are not coverage.",
+            "catalogReferences": [
+              "ui.app_shell.account_item",
+              "ui.app_shell.brand_item",
+              "ui.app_shell.color_scheme_item",
+              "ui.app_shell.command_palette_item",
+              "ui.app_shell.navigation",
+              "ui.app_shell.settings_link",
+              "ui.app_shell.slot_content",
+              "ui.layout_edit.announce_off"
+            ],
+            "reviewedLiteralInventory": [
+              {
+                "value": "phone",
+                "line": 971,
+                "context": "shell.viewport === 'phone'",
+                "node": "BinaryExpression"
+              },
+              {
+                "value": "phone",
+                "line": 974,
+                "context": "shell.viewport === 'phone'",
+                "node": "BinaryExpression"
+              },
+              {
+                "value": "header.start",
+                "line": 982,
+                "context": "slotBody('header.start')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "header.center",
+                "line": 985,
+                "context": "slotBody('header.center')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "header.end",
+                "line": 988,
+                "context": "slotBody('header.end')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "footer.start",
+                "line": 991,
+                "context": "slotBody('footer.start')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "footer.center",
+                "line": 994,
+                "context": "slotBody('footer.center')",
+                "node": "CallExpression"
+              },
+              {
+                "value": "footer.end",
+                "line": 997,
+                "context": "slotBody('footer.end')",
+                "node": "CallExpression"
+              }
+            ],
+            "validation": [
+              "/tmp/smrt-5813-shared/semantic-final-ui-tests.log",
+              "/tmp/smrt-5813-shared/semantic-final-svelte-tests.log",
+              "/tmp/smrt-5813-shared/semantic-compact-terminal-tests.log",
+              "/tmp/smrt-5813-shared/semantic-terminal-svelte-check.log",
+              "/tmp/smrt-5813-shared/semantic-terminal-ui-check.log"
+            ],
+            "catalogReferenceMethod": "Actual AST string literals intersected with shipped owning catalog keys; imports/property/event tokens are not messages. This is reference provenance, not a translation-completeness or independent-review claim.",
+            "nonCatalogHeuristicTokensRemoved": [
+              "strings.sortable.js",
+              "strings.workspace.js",
+              "controller.svelte.js",
+              "state.svelte.js",
+              "page.url.pathname",
+              "data.session.user",
+              "config.right.phone",
+              "shell.settings.layout"
+            ],
+            "round2ProvenanceAudit": "All524 reference lists audited for the specific heuristic-token false-positive class. Full source literal inventory retained; nontranslating helper/control/barrel rows are explicitly classified without a false catalog claim."
+          }
+        },
+        {
+          "method": "Owning source and runtime verification",
+          "sourceSha256": "2d7dac10bd7694643ab40b411ec9c197ee3469c3908e16fad52f6ed85b8febc9",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round60-svelte-presentation/rationale-inputs.json",
+            "receiptSha256": "05e25b9adb8b37a11308cc24902386d8e37b36b181e35d94e40ed910be8ceaa8",
+            "verified": "Uses audited shell navigation and menu captions, including ui.app_shell.navigation and ui.app_shell.settings_link. Caller slot data and component wiring retain their existing contracts. Direct owned catalog references verified: ui.app_shell.account_item, ui.app_shell.brand_item, ui.app_shell.color_scheme_item, ui.app_shell.command_palette_item, ui.app_shell.navigation, ui.app_shell.settings_link, ui.app_shell.slot_content, ui.layout_edit.announce_off.",
+            "support": [
+              {
+                "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/round60-svelte-presentation/result.md",
+                "receiptSha256": "6eeaaef6b70dd1000dccdf17ca690f3a261d4fbd3f3545fe258221cefeb2191e"
+              }
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "svelte-script"
+      ],
+      "currentSourceSha256": "df7c6dc87fdaa11a76ba37417555a7c3538166d4dcbfd6ff8a3056a7a321e99f"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/app/section-bar.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "The owning finite activity status vocabulary resolves stock completed and canceled captions. Other caller-supplied activity copy stays literal.",
+      "evidence": [
+        {
+          "method": "Owning runtime and catalog verification",
+          "sourceSha256": "2715b3d673cc40ce8ea99680b39f5b57c1ed58a5717a2348b29df85f7fff054b",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-svelte-presentation/projects/source-sha256.txt",
+            "receiptSha256": "86484f7abec8537eaf6d09bf38fbdec67d11613537914210eb9ac86ac358d7a6",
+            "verified": "Actual activity display tests bind the stock status values to existing authorized record and action identity."
+          }
+        }
+      ],
+      "currentSourceSha256": "37beb2e1cc2aa434d99e71fb4b5a4a04cd4ebda07a882d2f8d0735527f250d6f"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/workspace/admin-shell/burn-out.ts",
+      "owner": "shared",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "translated",
+      "rationale": "The owning finite activity status vocabulary resolves stock completed and canceled captions. Other caller-supplied activity copy stays literal.",
+      "evidence": [
+        {
+          "method": "Owning runtime and catalog verification",
+          "sourceSha256": "2715b3d673cc40ce8ea99680b39f5b57c1ed58a5717a2348b29df85f7fff054b",
+          "details": {
+            "receipt": "/Users/will/.codex/reports/smrt-5813-train/accepted-fix-recovery/phase-ten-svelte-presentation/projects/source-sha256.txt",
+            "receiptSha256": "86484f7abec8537eaf6d09bf38fbdec67d11613537914210eb9ac86ac358d7a6",
+            "verified": "Actual activity display tests bind the stock status values to existing authorized record and action identity."
+          }
+        }
+      ],
+      "currentSourceSha256": "12f16e338723863955243469b99adbaaaf9ff69f1b05da3422fad6ec386da26f"
+    },
+    {
+      "path": "packages/social/src/connect/youtube.ts",
+      "owner": "media",
+      "classification": "protocol",
+      "rationale": "X provider authorization/token/account HTTP adapter; label X is an unchanged provider brand, scopes/URLs/credential names are wire values and rejected-response details are upstream diagnostics.",
+      "evidence": [
+        {
+          "method": "Owning semantic source review",
+          "owner": "media",
+          "preparedHead": null,
+          "sourceSha256": "27a4bdeda634bc48fd640a4565f78eed3fcf47f6b86f3057cf4ea1e203bcbf7f",
+          "ownerReceiptRowSha256": "7b1d6e4cfe91e0a3484d93749352a9ebf586544a17c670f87426e4ec44427337",
+          "details": {
+            "review": "current source and consumer boundary inspected; specific disposition above",
+            "anchors": [
+              {
+                "line": 43,
+                "source": "label: 'X',"
+              },
+              {
+                "line": 96,
+                "source": "throw new SocialConnectError("
+              },
+              {
+                "line": 132,
+                "source": "throw new SocialConnectError("
+              }
+            ],
+            "keys": [],
+            "artifacts": [
+              "/tmp/smrt-5813-media/neutral-focused.log",
+              "/tmp/smrt-5813-media/neutral-checks.json",
+              "/tmp/smrt-5813-media/neutral-equal-rationales.json",
+              "/tmp/smrt-5813-media/field-focused.log",
+              "/tmp/smrt-5813-media/field-validation.json",
+              "/tmp/smrt-5813-media/field-closure.json",
+              "/tmp/smrt-5813-media/model-source-regression.json",
+              "/tmp/smrt-5813-media/semantic-focused-final.log"
+            ]
+          }
+        }
+      ],
+      "sourceTags": [
+        "metadata-candidate"
+      ],
+      "currentSourceSha256": "13acc3a6fedbfeca01127ef7f821b39809c3d2583de972987b7ae1e8351a1b1f"
     }
   ]
 }
