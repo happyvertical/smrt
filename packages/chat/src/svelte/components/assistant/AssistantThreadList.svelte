@@ -7,7 +7,8 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../i18n.js';
 import type { AssistantThreadSummary } from './assistant-transport.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Threads to list, most-recent-first order left to the caller. */
@@ -49,7 +50,7 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
             {thread.title || t(M['chat.assistant_thread_list.untitled'])}
           </span>
           {#if thread.messageCount > 0}
-            <span class="smrt-assistant-thread-list__count" data-smrt-part="count">{thread.messageCount}</span>
+            <span class="smrt-assistant-thread-list__count" data-smrt-part="count">{new Intl.NumberFormat(i18n.locale).format(thread.messageCount)}</span>
           {/if}
         </Button>
       </li>
@@ -111,7 +112,7 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
 
 @layer smrt.theme {
   .smrt-assistant-thread-list__root {
-    border-right: var(--smrt-hairline);
+    border-inline-end: var(--smrt-hairline);
     background: var(--smrt-color-surface-container-low);
   }
   :global(:where([data-smrt-component="AssistantThreadList"]) > [data-smrt-component="Button"]) {
@@ -120,7 +121,7 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
     background: transparent;
     color: var(--smrt-color-primary);
     font: var(--smrt-typography-label-medium-font, 500 0.8125rem/1.3 sans-serif);
-    text-align: left;
+    text-align: start;
   }
   :global(:where([data-smrt-component="AssistantThreadList"]) > [data-smrt-component="Button"]:hover) {
     background: var(--smrt-color-surface-container);
@@ -131,7 +132,7 @@ const { threads, activeThreadId = null, onselect, oncreate }: Props = $props();
     background: transparent;
     color: var(--smrt-color-on-surface);
     font: var(--smrt-typography-body-medium-font, 0.875rem/1.4 sans-serif);
-    text-align: left;
+    text-align: start;
   }
   :global(:where([data-smrt-component="AssistantThreadList"] li) > [data-smrt-component="Button"]:hover) {
     background: var(--smrt-color-surface-container);

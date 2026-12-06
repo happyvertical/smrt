@@ -45,7 +45,11 @@ export interface Principal {
 
 export class PolicyError extends Error {
   readonly status: 401 | 403;
-  constructor(status: 401 | 403, message: string) {
+  constructor(
+    status: 401 | 403,
+    message: string,
+    readonly presentation?: 'sign_in' | 'owner_only' | 'not_member',
+  ) {
     super(message);
     this.name = 'PolicyError';
     this.status = status;
@@ -98,9 +102,9 @@ export async function requireOwner(
   principal: Principal | null | undefined,
 ): Promise<Principal> {
   if (!principal?.id || !principal.tenantId)
-    throw new PolicyError(401, 'sign in first');
+    throw new PolicyError(401, 'sign in first', 'sign_in');
   if (!(await isOwner(principal)))
-    throw new PolicyError(403, 'only the owner can do this');
+    throw new PolicyError(403, 'only the owner can do this', 'owner_only');
   return principal;
 }
 
@@ -345,7 +349,7 @@ export function guestPrincipalFor(
   hostVersion: number,
 ): EnginePrincipal {
   if (!isVerifiedGuest(guest) || hostVersion !== guest.version)
-    throw new PolicyError(401, 'sign in first');
+    throw new PolicyError(401, 'sign in first', 'sign_in');
   return enginePrincipal({
     kind: 'guest',
     tenantId: guest.tenantId,

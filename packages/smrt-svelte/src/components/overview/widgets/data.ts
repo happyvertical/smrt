@@ -64,6 +64,9 @@ export type RecordStatusTone =
 export interface RecordListColumn {
   key: string;
   label: string;
+  enum?: readonly string[];
+  enumLabels?: Readonly<Record<string, string>>;
+  enumLabelKeys?: Readonly<Record<string, string | null>>;
   role?: FieldRole;
   /**
    * Sum this column in the footer. Defaults to true for `money` and

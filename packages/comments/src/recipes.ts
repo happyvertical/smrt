@@ -10,12 +10,18 @@ import { ParticipationRateBucket } from './models/ParticipationRateBucket.js';
 export class RecordCommentsRecipe extends SmrtRecipe {
   static id = 'comments.records';
   static label = 'Record comments';
+  static labelKey = 'comments.recipe.record_comments';
   static summary = 'Discuss work directly on the records it concerns.';
+  static summaryKey =
+    'comments.recipe.discuss_work_directly_on_the_records_it_concerns';
   static synonyms = ['comments', 'mentions', 'discussion'];
   static group = {
     id: 'comments',
     label: 'Comments',
+    labelKey: 'comments.recipe.comments',
     summary: 'Keep discussions alongside the records your team works on.',
+    summaryKey:
+      'comments.recipe.keep_discussions_alongside_the_records_your_team_works_on',
   };
   static models = [
     Comment,
@@ -33,6 +39,7 @@ export class RecordCommentsRecipe extends SmrtRecipe {
       kind: 'playground',
       export: '@happyvertical/smrt-comments/svelte#RecordCommentsPlayground',
       label: 'Record discussion preview',
+      labelKey: 'comments.recipe.record_discussion_preview',
     },
   ] as const;
   static demoSeed = {

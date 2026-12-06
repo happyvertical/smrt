@@ -28,7 +28,8 @@ let {
   disabled = false,
   onsubmit,
 }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 let subject = $state('');
 let message = $state('');
 

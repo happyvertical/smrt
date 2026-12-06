@@ -1,4 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  M as B,
+  localizeStatus,
+  localizeTerm,
+} from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * OpportunityDetail — single-opportunity work surface (#1924).
  *
@@ -101,42 +111,42 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
   <header class="smrt-opportunity-detail__header" data-smrt-part="header">
     <h2 class="smrt-opportunity-detail__title" data-smrt-part="title">{opportunity.name}</h2>
     <Badge variant={opportunityStatusBadgeVariant(opportunity.status)} size="sm">
-      {opportunity.status}
+      {localizeStatus(opportunity.status, t)}
     </Badge>
   </header>
 
   <dl class="smrt-opportunity-detail__facts" data-smrt-part="meta">
     <div class="smrt-opportunity-detail__fact" data-smrt-part="field">
-      <dt>Expected value</dt>
+      <dt>{t(B["sales.opportunity_detail.expected_value"])}</dt>
       <dd>
-        {formatCents(opportunity.expectedValueCents, opportunity.currency, locale)}
+        {formatCents(opportunity.expectedValueCents, opportunity.currency, locale ?? i18n.locale)}
       </dd>
     </div>
     <div class="smrt-opportunity-detail__fact" data-smrt-part="field">
-      <dt>Probability</dt>
-      <dd>{formatPercent(opportunity.probability, locale)}</dd>
+      <dt>{t(B["sales.opportunity_detail.probability"])}</dt>
+      <dd>{formatPercent(opportunity.probability, locale ?? i18n.locale)}</dd>
     </div>
     <div class="smrt-opportunity-detail__fact" data-smrt-part="field">
-      <dt>Expected close</dt>
-      <dd>{formatDate(opportunity.expectedCloseAt, locale)}</dd>
+      <dt>{t(B["sales.opportunity_detail.expected_close"])}</dt>
+      <dd>{formatDate(opportunity.expectedCloseAt, locale ?? i18n.locale)}</dd>
     </div>
     <div class="smrt-opportunity-detail__fact" data-smrt-part="field">
-      <dt>Stage</dt>
+      <dt>{t(B["sales.opportunity_detail.stage"])}</dt>
       <dd>{opportunity.stageName ?? '—'}</dd>
     </div>
     <div class="smrt-opportunity-detail__fact" data-smrt-part="field">
-      <dt>Owner</dt>
+      <dt>{t(B["sales.opportunity_detail.owner"])}</dt>
       <dd>{opportunity.ownerName ?? '—'}</dd>
     </div>
   </dl>
 
   {#if !isOpen}
     <p class="smrt-opportunity-detail__outcome" class:smrt-opportunity-detail__won={opportunity.status === 'won'} class:smrt-opportunity-detail__lost={opportunity.status === 'lost'} data-smrt-part="description">
-      Closed {opportunity.status}
+      {t(B["sales.opportunity_detail.closed"])} {localizeStatus(opportunity.status, t)}
       {#if opportunity.status === 'won'}
-        on {formatDate(opportunity.wonAt, locale)}
+        {t(B["sales.opportunity_detail.on"])} {formatDate(opportunity.wonAt, locale ?? i18n.locale)}
       {:else}
-        on {formatDate(opportunity.lostAt, locale)}
+        {t(B["sales.opportunity_detail.on"])} {formatDate(opportunity.lostAt, locale ?? i18n.locale)}
       {/if}
       {#if opportunity.outcomeReason}
         — {opportunity.outcomeReason}
@@ -148,7 +158,7 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
     <div class="smrt-opportunity-detail__controls" data-smrt-part="actions">
       {#if onMoveStage && stages.length > 0}
         <div class="smrt-opportunity-detail__group" data-smrt-part="group">
-          <FormGroup label="Move to stage">
+          <FormGroup label={t(B["sales.opportunity_detail.move_to_stage"])}>
             <Select
               value={moveTargetStageId}
               disabled={busy}
@@ -156,7 +166,7 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
                 moveTargetStageId = (event.currentTarget as HTMLSelectElement).value;
               }}
             >
-              <option value="" disabled>Choose a stage…</option>
+              <option value="" disabled>{t(B["sales.opportunity_detail.choose_a_stage"])}</option>
               {#each stages as stage (stage.id)}
                 {#if stage.id !== opportunity.stageId}
                   <option value={stage.id}>{stage.name}</option>
@@ -170,14 +180,14 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
             disabled={busy || moveTargetStageId === ''}
             onclick={submitMove}
           >
-            Move
+            {t(B["sales.opportunity_detail.move"])}
           </Button>
         </div>
       {/if}
 
       {#if onClose}
         <div class="smrt-opportunity-detail__group" data-smrt-part="group">
-          <FormGroup label="Outcome reason" hint="Recorded with the close (recommended when losing).">
+          <FormGroup label={t(B["sales.opportunity_detail.outcome_reason"])} hint={t(B["sales.opportunity_detail.recorded_with_the_close_recommended_when_losing"])}>
             <Input
               value={closeReason}
               disabled={busy}
@@ -188,10 +198,10 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
           </FormGroup>
           <span class="smrt-opportunity-detail__buttons" data-smrt-part="actions">
             <Button variant="primary" size="sm" disabled={busy} onclick={() => close('won')}>
-              Close won
+              {t(B["sales.opportunity_detail.close_won"])}
             </Button>
             <Button variant="danger" size="sm" disabled={busy} onclick={() => close('lost')}>
-              Close lost
+              {t(B["sales.opportunity_detail.close_lost"])}
             </Button>
           </span>
         </div>
@@ -199,28 +209,28 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
     </div>
   {/if}
 
-  <section class="smrt-opportunity-detail__timeline" data-smrt-part="list" aria-label="Activity timeline">
-    <h3>Activity</h3>
+  <section class="smrt-opportunity-detail__timeline" data-smrt-part="list" aria-label={t(B["sales.opportunity_detail.activity_timeline"])}>
+    <h3>{t(B["sales.opportunity_detail.activity"])}</h3>
     {#if activities.length === 0}
-      <p class="smrt-opportunity-detail__empty" data-smrt-part="empty">No activity recorded yet.</p>
+      <p class="smrt-opportunity-detail__empty" data-smrt-part="empty">{t(B["sales.opportunity_detail.no_activity_recorded_yet"])}</p>
     {:else}
       <ol class="smrt-opportunity-detail__timeline-list" data-smrt-part="list">
         {#each activities as activity (activity.id)}
           {@const open = isOpenNextAction(activity)}
           <li class="smrt-opportunity-detail__item" class:smrt-opportunity-detail__next-action={open} data-smrt-part="item">
-            <span class="smrt-opportunity-detail__kind" data-smrt-part="meta">{activity.activityKind}</span>
+            <span class="smrt-opportunity-detail__kind" data-smrt-part="meta">{localizeTerm(activity.activityKind,t)}</span>
             <span class="smrt-opportunity-detail__summary" data-smrt-part="summary">{activity.summary}</span>
             <span class="smrt-opportunity-detail__dates" data-smrt-part="group">
               {#if activity.dueAt}
                 <span class:smrt-opportunity-detail__overdue={open && isOverdue(activity.dueAt)} data-smrt-part="meta">
-                  due {formatDate(activity.dueAt, locale)}
+                  {t(B["sales.opportunity_detail.due"])} {formatDate(activity.dueAt, locale ?? i18n.locale)}
                 </span>
               {/if}
               {#if activity.completedAt}
-                <span>done {formatDate(activity.completedAt, locale)}</span>
+                <span>{t(B["sales.opportunity_detail.done"])} {formatDate(activity.completedAt, locale ?? i18n.locale)}</span>
               {/if}
               {#if activity.actorName}
-                <span>by {activity.actorName}</span>
+                <span>{t(B["sales.opportunity_detail.by"])} {activity.actorName}</span>
               {/if}
             </span>
           </li>
@@ -230,7 +240,7 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
 
     {#if onRecordActivity && isOpen}
       <Form class="record" onsubmit={submitActivity}>
-        <FormGroup label="Kind">
+        <FormGroup label={t(B["sales.opportunity_detail.kind"])}>
           <Select
             value={draftKind}
             disabled={busy}
@@ -239,11 +249,11 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
             }}
           >
             {#each activityKinds as kind (kind)}
-              <option value={kind}>{kind}</option>
+              <option value={kind}>{localizeTerm(kind,t)}</option>
             {/each}
           </Select>
         </FormGroup>
-        <FormGroup label="Summary" required>
+        <FormGroup label={t(B["sales.opportunity_detail.summary"])} required>
           <Input
             value={draftSummary}
             disabled={busy}
@@ -253,7 +263,7 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
             }}
           />
         </FormGroup>
-        <FormGroup label="Due date" hint="Leave empty for a completed note.">
+        <FormGroup label={t(B["sales.opportunity_detail.due_date"])} hint={t(B["sales.opportunity_detail.leave_empty_for_a_completed_note"])}>
           <Input
             type="date"
             value={draftDueAt}
@@ -269,15 +279,15 @@ function isOpenNextAction(activity: SalesActivityView): boolean {
           size="sm"
           disabled={busy || draftSummary.trim() === ''}
         >
-          Record activity
+          {t(B["sales.opportunity_detail.record_activity"])}
         </Button>
       </Form>
     {/if}
   </section>
 
   {#if conversions.length > 0}
-    <section class="smrt-opportunity-detail__conversions" data-smrt-part="group" aria-label="Conversions">
-      <h3>Conversions</h3>
+    <section class="smrt-opportunity-detail__conversions" data-smrt-part="group" aria-label={t(B["sales.opportunity_detail.conversions"])}>
+      <h3>{t(B["sales.opportunity_detail.conversions"])}</h3>
       <ul class="smrt-opportunity-detail__conversions-list" data-smrt-part="list">
         {#each conversions as conversion (conversion.id)}
           <li>

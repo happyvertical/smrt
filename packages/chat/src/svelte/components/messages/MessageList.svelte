@@ -1,18 +1,24 @@
 <script lang="ts">
+import { L } from '../../strings.js';
 /**
  * MessageList - Scrollable message feed
  * Renders MessageItem for each message, grouped by date.
  * Supports infinite scroll via onloadmore callback.
  */
 
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n.messages.js';
 import type { ChatMessageData } from '../../types.js';
 import MessageItem from './MessageItem.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Messages to display */
   messages: ChatMessageData[];
   /** Current user's profile ID to determine own messages */
@@ -25,8 +31,15 @@ export interface Props {
   onreact?: (id: string, emoji: string) => void;
 }
 
-const { messages, currentProfileId, onloadmore, onreply, onreact }: Props =
-  $props();
+const {
+  formatLocale,
+  timeZone,
+  messages,
+  currentProfileId,
+  onloadmore,
+  onreply,
+  onreact,
+}: Props = $props();
 
 let scrollContainer: HTMLDivElement | undefined = $state();
 
@@ -38,10 +51,16 @@ const groupedMessages = $derived.by(() => {
   for (const msg of messages) {
     const d =
       msg.createdAt instanceof Date ? msg.createdAt : new Date(msg.createdAt);
-    const dateStr = d.toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
+    const dateStr = formatLocalizedDate(d, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+      options: {
+        timeZone,
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      },
     });
 
     if (dateStr !== currentDate) {
@@ -81,6 +100,8 @@ function handleScroll(event: Event) {
       </div>
       {#each group.messages as message (message.id)}
         <MessageItem
+          {formatLocale}
+          {timeZone}
           {message}
           isOwn={message.senderProfileId === currentProfileId}
           {onreply}

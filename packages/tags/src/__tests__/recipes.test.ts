@@ -41,8 +41,10 @@ describe('tags recipes (#3719)', () => {
     expect(TaxonomyRecipe.section).toEqual({
       id: 'taxonomy',
       label: 'Taxonomy',
+      labelKey: 'tags.recipes.tags.taxonomy.section.label',
       icon: 'tag',
-      description: expect.any(String),
+      description: 'The tags people use to sort and find things.',
+      descriptionKey: 'tags.recipes.tags.taxonomy.section.description',
     });
     expect(TaxonomyRecipe.section.description.length).toBeGreaterThan(0);
   });

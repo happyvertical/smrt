@@ -54,7 +54,12 @@ export interface StockMovementOptions extends SmrtObjectOptions {
 @smrt({
   display: {
     references: { skuId: '@happyvertical/smrt-products:Sku' },
-    label: { via: 'skuId', field: 'name', fallback: 'Unknown item' },
+    label: {
+      via: 'skuId',
+      field: 'name',
+      fallback: 'Unknown item',
+      fallbackKey: 'inventory.display.unknown_item',
+    },
     list: ['displayLabel', 'reasonCode', 'qty', 'occurredAt'],
   },
   tableName: 'inventory_stock_movements',
@@ -85,6 +90,7 @@ export class StockMovement extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The item that moved.',
+    descriptionKey: 'inventory.fields.stockmovement.skuid.description',
   })
   skuId: string = '';
 
@@ -93,6 +99,7 @@ export class StockMovement extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The place it moved at.',
+    descriptionKey: 'inventory.fields.stockmovement.locationid.description',
   })
   locationId: string = '';
 
@@ -104,6 +111,7 @@ export class StockMovement extends SmrtObject {
   @field({
     nullable: true,
     description: 'The lot that moved, when tracked by lot.',
+    descriptionKey: 'inventory.fields.stockmovement.lotid.description',
   })
   lotId: string | null = null;
 
@@ -114,6 +122,7 @@ export class StockMovement extends SmrtObject {
    */
   @field({
     description: 'What it was before, for example available or damaged.',
+    descriptionKey: 'inventory.fields.stockmovement.fromstate.description',
   })
   fromState: StockState | null = null;
 
@@ -121,11 +130,18 @@ export class StockMovement extends SmrtObject {
    * Destination state. `null` indicates "no destination" — used for
    * fulfilment, where stock leaves the building entirely.
    */
-  @field({ description: 'What it became.' })
+  @field({
+    description: 'What it became.',
+    descriptionKey: 'inventory.fields.stockmovement.tostate.description',
+  })
   toState: StockState | null = null;
 
   /** Quantity moved. Always positive; the direction is encoded by from/to. */
-  @field({ type: 'decimal', description: 'How many moved.' })
+  @field({
+    type: 'decimal',
+    description: 'How many moved.',
+    descriptionKey: 'inventory.fields.stockmovement.qty.description',
+  })
   qty: number = 0.0;
 
   /**
@@ -136,6 +152,7 @@ export class StockMovement extends SmrtObject {
   @field({
     required: true,
     description: 'Why it moved, for example adjustment, sale or return.',
+    descriptionKey: 'inventory.fields.stockmovement.reasoncode.description',
   })
   reasonCode: StockMovementReason = 'adjustment';
 
@@ -158,14 +175,20 @@ export class StockMovement extends SmrtObject {
   actorProfileId: string | null = null;
 
   /** Optional free-form note shown in audit UIs. */
-  @field({ description: 'Anything worth remembering about this movement.' })
+  @field({
+    description: 'Anything worth remembering about this movement.',
+    descriptionKey: 'inventory.fields.stockmovement.note.description',
+  })
   note: string = '';
 
   /**
    * When the movement happened. Set to `now` at write time; explicit
    * values are allowed when back-dating an import.
    */
-  @field({ description: 'When it happened.' })
+  @field({
+    description: 'When it happened.',
+    descriptionKey: 'inventory.fields.stockmovement.occurredat.description',
+  })
   occurredAt: Date = new Date();
 
   constructor(options: StockMovementOptions = {}) {

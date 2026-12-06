@@ -66,19 +66,34 @@ export class LotCorrection extends SmrtObject {
   lotId: string = '';
 
   /** What was corrected. */
-  @field({ required: true, description: 'What was corrected.' })
+  @field({
+    required: true,
+    description: 'What was corrected.',
+    descriptionKey: 'inventory.fields.lotcorrection.kind.description',
+  })
   kind: LotCorrectionKind = 'attribute';
 
   /** The attribute key for `attribute` corrections; empty otherwise. */
-  @field({ description: 'Which attribute changed, if one did.' })
+  @field({
+    description: 'Which attribute changed, if one did.',
+    descriptionKey: 'inventory.fields.lotcorrection.field.description',
+  })
   field: string = '';
 
   /** The value before the correction. */
-  @field({ type: 'text', description: 'What it was.' })
+  @field({
+    type: 'text',
+    description: 'What it was.',
+    descriptionKey: 'inventory.fields.lotcorrection.oldvalue.description',
+  })
   oldValue: string = '';
 
   /** The value after the correction. */
-  @field({ type: 'text', description: 'What it is now.' })
+  @field({
+    type: 'text',
+    description: 'What it is now.',
+    descriptionKey: 'inventory.fields.lotcorrection.newvalue.description',
+  })
   newValue: string = '';
 
   /** Why the correction was made. Required, at most 1000 characters. */
@@ -86,6 +101,7 @@ export class LotCorrection extends SmrtObject {
     type: 'text',
     maxLength: 1000,
     description: 'Why it was corrected.',
+    descriptionKey: 'inventory.fields.lotcorrection.reason.description',
   })
   reason: string = '';
 
@@ -102,7 +118,10 @@ export class LotCorrection extends SmrtObject {
   actorProfileId: string | null = null;
 
   /** When the correction was made. */
-  @field({ description: 'When it was corrected.' })
+  @field({
+    description: 'When it was corrected.',
+    descriptionKey: 'inventory.fields.lotcorrection.correctedat.description',
+  })
   correctedAt: Date = new Date();
 
   constructor(options: LotCorrectionOptions = {}) {

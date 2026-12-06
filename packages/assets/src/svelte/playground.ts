@@ -78,23 +78,32 @@ const loadAssetGrid = () => import('./AssetGrid.svelte');
 export default {
   packageName: '@happyvertical/smrt-assets',
   displayName: 'Assets',
+  displayNameKey: 'assets.metadata.assets',
   description:
     'Component previews for asset browsing, selection, and media states.',
+  descriptionKey:
+    'assets.metadata.component_previews_for_asset_browsing_selection_and_media_states',
   entries: [
     {
       id: 'private-attachments',
       title: 'Private Attachments',
+      titleKey: 'assets.metadata.private_attachments',
       description: 'Native upload, retained metadata and version history.',
+      descriptionKey:
+        'assets.metadata.native_upload_retained_metadata_and_version_history',
       loadComponent: () => import('./playground/AttachmentPanelPreview.svelte'),
       order: 8,
       props: {},
-      modes: { mock: { label: 'Mock' } },
+      modes: { mock: { label: 'Mock', labelKey: 'assets.metadata.mock' } },
     },
     {
       id: 'asset-grid',
       title: 'Asset Grid',
+      titleKey: 'assets.metadata.asset_grid',
       description:
         'Thumbnail grid preview showing selection state and missing-alt warnings.',
+      descriptionKey:
+        'assets.metadata.thumbnail_grid_preview_showing_selection_state_and_missing_alt_warnings',
       loadComponent: loadAssetGrid,
       order: 1,
       tags: ['grid', 'assets', 'media'],
@@ -108,6 +117,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'assets.metadata.mock',
         },
       },
     },

@@ -1,4 +1,8 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
 /**
  * TypingIndicator — animated "…is typing" affordance.
  *
@@ -30,11 +34,21 @@ const show = $derived(!inNamesMode || (names?.length ?? 0) > 0);
 const text = $derived.by(() => {
   if (label) return label;
   if (names && names.length > 0) {
-    if (names.length === 1) return `${names[0]} is typing`;
-    if (names.length === 2) return `${names[0]} and ${names[1]} are typing`;
-    return `${names[0]} and ${names.length - 1} others are typing`;
+    if (names.length === 1)
+      return t('ui.typing_indicator.named', { name: names[0] });
+    if (names.length === 2)
+      return t('ui.typing_indicator.two', {
+        first: names[0],
+        second: names[1],
+      });
+    return t('ui.typing_indicator.others', {
+      name: names[0],
+      count: names.length - 1,
+    });
   }
-  return name ? `${name} is typing` : 'Typing';
+  return name
+    ? t('ui.typing_indicator.named', { name })
+    : t('ui.typing_indicator.typing');
 });
 </script>
 

@@ -1,20 +1,24 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../i18n/strings.localization.js';
+
+const { t: tr } = useI18n();
+
 import unstyledCss from '@happyvertical/smrt-ui/styles/unstyled.css?inline';
 import { Card, Disclosure } from '@happyvertical/smrt-ui/ui';
 import AdminShell from '../../components/workspace/admin-shell/AdminShell.svelte';
 import { createShellState } from '../../components/workspace/admin-shell/state.svelte.js';
 
 // Preview fixture copy lives in script, like the other catalogue previews.
-const sample = {
-  toggle: 'Apply unstyled.css',
-  title: 'Styleless workspace',
-  navigation: 'Workspace navigation',
-  inspector: 'Inspector tools',
-  drawer: 'Application drawer',
-  nestedTitle: 'Nested component layout',
-  nestedBody:
-    "The Card slot keeps the disclosure's spacing and control layout.",
-};
+const sample = $derived({
+  toggle: tr(L['ui.svelte_preview.toggle']),
+  title: tr(L['ui.svelte_preview.title']),
+  navigation: tr(L['ui.svelte_preview.navigation']),
+  inspector: tr(L['ui.svelte_preview.inspector']),
+  drawer: tr(L['ui.svelte_preview.drawer']),
+  nestedTitle: tr(L['ui.svelte_preview.nestedTitle']),
+  nestedBody: tr(L['ui.svelte_preview.nestedBody']),
+});
 
 let styleless = $state(false);
 const shell = createShellState({

@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B, localizeStatus } from '../../i18n/component-messages.js';
+
+const { t } = useI18n();
+
 /**
  * ReferralLinkManager — referrer-portal share link manager (#1931).
  *
@@ -58,9 +63,9 @@ function submitCreate() {
   {#if onCreate}
     <Form class="sales-referral-links-create" onsubmit={submitCreate}>
       <FormGroup
-        label="Destination URL"
+        label={t(B["sales.referral_link_manager.destination_url"])}
         required
-        hint="Where the share link should send visitors (must be http/https)."
+        hint={t(B["sales.referral_link_manager.where_the_share_link_should_send_visitors_must_be_http_https"])}
       >
         <Input
           type="url"
@@ -72,7 +77,7 @@ function submitCreate() {
           }}
         />
       </FormGroup>
-      <FormGroup label="Label" hint="Optional name for this link.">
+      <FormGroup label={t(B["sales.referral_link_manager.label"])} hint={t(B["sales.referral_link_manager.optional_name_for_this_link"])}>
         <Input
           value={draftLabel}
           disabled={busy}
@@ -82,23 +87,23 @@ function submitCreate() {
         />
       </FormGroup>
       <Button type="submit" variant="primary" size="sm" disabled={busy || !canCreate}>
-        Create link
+        {t(B["sales.referral_link_manager.create_link"])}
       </Button>
     </Form>
   {/if}
 
   {#if links.length === 0}
-    <p class="smrt-referral-link-manager__empty" data-smrt-part="empty">No share links yet.</p>
+    <p class="smrt-referral-link-manager__empty" data-smrt-part="empty">{t(B["sales.referral_link_manager.no_share_links_yet"])}</p>
   {:else}
     <table>
       <thead data-smrt-part="header">
         <tr>
-          <th scope="col">Label</th>
-          <th scope="col">Code</th>
-          <th scope="col">Share URL</th>
-          <th scope="col">Clicks</th>
-          <th scope="col">Status</th>
-          <th scope="col"><span class="smrt-referral-link-manager__visually-hidden" data-smrt-part="label">Actions</span></th>
+          <th scope="col">{t(B["sales.referral_link_manager.label"])}</th>
+          <th scope="col">{t(B["sales.referral_link_manager.code"])}</th>
+          <th scope="col">{t(B["sales.referral_link_manager.share_url"])}</th>
+          <th scope="col">{t(B["sales.referral_link_manager.clicks"])}</th>
+          <th scope="col">{t(B["sales.referral_link_manager.status"])}</th>
+          <th scope="col"><span class="smrt-referral-link-manager__visually-hidden" data-smrt-part="label">{t(B["sales.referral_link_manager.actions"])}</span></th>
         </tr>
       </thead>
       <tbody data-smrt-part="body">
@@ -116,7 +121,7 @@ function submitCreate() {
             <td class="smrt-referral-link-manager__clicks" data-smrt-part="cell">{link.clickCount}</td>
             <td>
               <Badge variant={referralLinkStatusBadgeVariant(link.status)} size="sm">
-                {link.status}
+                {localizeStatus(link.status, t)}
               </Badge>
             </td>
             <td class="smrt-referral-link-manager__actions" data-smrt-part="actions">
@@ -127,7 +132,7 @@ function submitCreate() {
                   disabled={busy}
                   onclick={() => onSetEnabled?.(link.id, link.status !== 'active')}
                 >
-                  {link.status === 'active' ? 'Disable' : 'Enable'}
+                  {link.status === 'active' ? t(B["sales.referral_link_manager.disable"]) : t(B["sales.referral_link_manager.enable"])}
                 </Button>
               {/if}
             </td>

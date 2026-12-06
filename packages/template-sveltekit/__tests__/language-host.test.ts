@@ -8,7 +8,7 @@ vi.mock('#lib/server/settings.js', () => ({ requireSettingsSession: (locals: { u
   if (!locals.user?.id || !locals.tenantId) throw Object.assign(new Error('Sign in required'), { status: 401 });
   return { userId: locals.user.id, tenantId: locals.tenantId, can: (key: string) => locals.permissions?.includes(key) };
 } }));
-import { applicationLanguagePermission, languagePreferences, languageSettings } from '../template/src/lib/server/languages';
+import { applicationLanguagePermission, languagePreferences, languageSettings } from '../template/src/lib/server/languages.js';
 function lastOptions() {
   const options = fakes.create.mock.calls.at(-1)?.[1];
   if (!options) throw new Error('Service was not created');
@@ -53,4 +53,13 @@ describe('host-bound language service authority', () => {
     expect(await preferences.authorize({ operation: 'save', scope: { type: 'app' } })).toBe(false);
     expect(await applicationLanguagePermission({ ...tenantAdmin, sessionId: null } as never)).toBe(false);
   });
+});
+
+it('uses explicitly supplied native captions only at owned session/application denial choices',async()=>{
+ const presentation={signInRequired:'Inicia sesión {raw}',accessDenied:'Acceso denegado',applicationAccessDenied:'Acceso de aplicación denegado'};
+ await expect(languageSettings({} as never,true,presentation)).rejects.toMatchObject({status:401,message:presentation.signInRequired});
+ await expect(languageSettings(tenantAdmin as never,true,presentation)).rejects.toMatchObject({status:403,message:presentation.applicationAccessDenied});
+ await expect(languageSettings(tenantAdmin as never,true)).rejects.toMatchObject({status:403,message:'Application language settings access denied'});
+ const raw=new Error('Application language settings access denied');fakes.create.mockRejectedValueOnce(raw as never);
+ await expect(languageSettings({...tenantAdmin,sessionId:'application-owner'} as never,true,presentation)).rejects.toBe(raw);
 });

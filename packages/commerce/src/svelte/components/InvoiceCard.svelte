@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B, localizeStatus } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * InvoiceCard - Invoice list/grid card
  * refactored for Material 3
@@ -52,7 +58,7 @@ const details = $derived('details' in props ? props.details : undefined);
 // This legacy InvoiceData display contract uses major-unit amounts.
 // Convert integer minor-unit model values in the caller adapter.
 function formatMoney(amount: number): string {
-  return new Intl.NumberFormat('en-CA', {
+  return new Intl.NumberFormat(i18n.locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
@@ -69,9 +75,10 @@ const amountText = $derived(
 function formatDate(date: Date | string | null | undefined): string {
   if (!date) return '';
   const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat(i18n.locale, {
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   }).format(d);
 }
 
@@ -104,6 +111,12 @@ const isOverdue = $derived.by(() => {
       : invoice.dueDate;
   return due < new Date();
 });
+const statusLabel = $derived(
+  retained?.statusLabel ??
+    (isOverdue || invoice.status === 'overdue'
+      ? t(B['commerce.invoice_card.overdue'])
+      : localizeStatus(invoice.status, t)),
+);
 </script>
 
 {#if href}
@@ -111,7 +124,7 @@ const isOverdue = $derived.by(() => {
     <div class="smrt-invoice-card__header" data-smrt-part="header">
       <span class="smrt-invoice-card__title" data-smrt-part="title">{invoice.invoiceNumber}</span>
       <span class="smrt-invoice-card__status {isOverdue ? 'smrt-invoice-card__status-error' : statusClass}" data-smrt-part="status">
-        {isOverdue ? 'Overdue' : retained?.statusLabel ?? invoice.status}
+        {statusLabel}
       </span>
     </div>
 
@@ -126,7 +139,7 @@ const isOverdue = $derived.by(() => {
       <span class="smrt-invoice-card__issue-date" data-smrt-part="meta">{formatDate(invoice.issueDate)}</span>
       {#if invoice.dueDate}
         <span class="smrt-invoice-card__due-date" data-smrt-part="meta" class:smrt-invoice-card__overdue={isOverdue}>
-          Due {formatDate(invoice.dueDate)}
+          {t(B["commerce.invoice_card.due"])} {formatDate(invoice.dueDate)}
         </span>
       {/if}
     </div>
@@ -144,7 +157,7 @@ const isOverdue = $derived.by(() => {
     </div>
     <div class="smrt-invoice-card__footer" data-smrt-part="footer">
       <span class="smrt-invoice-card__issue-date" data-smrt-part="meta">{formatDate(invoice.issueDate)}</span>
-      {#if invoice.dueDate}<span class="smrt-invoice-card__due-date" data-smrt-part="meta">Due {formatDate(invoice.dueDate)}</span>{/if}
+      {#if invoice.dueDate}<span class="smrt-invoice-card__due-date" data-smrt-part="meta">{t(B["commerce.invoice_card.due"])} {formatDate(invoice.dueDate)}</span>{/if}
     </div>
     {@render details?.(retained)}
   </article>
@@ -154,7 +167,7 @@ const isOverdue = $derived.by(() => {
     <div class="smrt-invoice-card__header" data-smrt-part="header">
       <span class="smrt-invoice-card__title" data-smrt-part="title">{invoice.invoiceNumber}</span>
       <span class="smrt-invoice-card__status {isOverdue ? 'smrt-invoice-card__status-error' : statusClass}" data-smrt-part="status">
-        {isOverdue ? 'Overdue' : invoice.status}
+        {statusLabel}
       </span>
     </div>
 
@@ -169,7 +182,7 @@ const isOverdue = $derived.by(() => {
       <span class="smrt-invoice-card__issue-date" data-smrt-part="meta">{formatDate(invoice.issueDate)}</span>
       {#if invoice.dueDate}
         <span class="smrt-invoice-card__due-date" data-smrt-part="meta" class:smrt-invoice-card__overdue={isOverdue}>
-          Due {formatDate(invoice.dueDate)}
+          {t(B["commerce.invoice_card.due"])} {formatDate(invoice.dueDate)}
         </span>
       {/if}
     </div>

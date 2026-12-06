@@ -507,7 +507,7 @@ describe('InferenceSettingsPanel advanced', () => {
     const list = target.querySelector<HTMLElement>(
       '[data-testid="inference-fusions"]',
     );
-    expect(list?.textContent).toContain('replaces registry, config');
+    expect(list?.textContent).toContain('replaces Registry, Config');
     const issues = list?.querySelector(
       '[data-testid="inference-fusion-issues"]',
     );

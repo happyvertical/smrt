@@ -1,5 +1,10 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../../i18n/strings.workspace.js';
 import ActivityList from './ActivityList.svelte';
 import type { ShellSystemPanel } from './types.js';
@@ -12,7 +17,6 @@ interface Props {
 }
 
 let { panels, showActivities = true }: Props = $props();
-const { t } = useI18n();
 </script>
 
 <section
@@ -23,7 +27,7 @@ const { t } = useI18n();
     <section class="smrt-system-scope-panel__group" aria-label={panel.label} data-smrt-part="section">
       <header>
         <h2>{panel.label}</h2>
-        <span>{panel.items.length}</span>
+        <span>{formatLocalizedNumber(panel.items.length, { locale: packageI18n.locale })}</span>
       </header>
       {#if panel.items.length > 0}
         <div class="smrt-system-scope-panel__items" data-smrt-part="list">
@@ -43,7 +47,7 @@ const { t } = useI18n();
           {/each}
         </div>
       {:else}
-        <p>No {panel.label.toLowerCase()}</p>
+        <p>{t(L["ui.localized.system_scope_panel.no_label"], { label: panel.label })}</p>
       {/if}
     </section>
   {/each}

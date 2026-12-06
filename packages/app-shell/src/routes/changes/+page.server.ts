@@ -5,7 +5,7 @@ import type { PageServerLoad } from './$types';
 
 /** The changes themselves come from the layout (one source for the count). */
 export const load: PageServerLoad = async (event) => {
-  await ownerOf(event).catch(loadError);
+  await ownerOf(event).catch((cause) => loadError(cause, event));
   const { parent, depends } = event;
   depends(DEPENDS.changes);
   needOwner((await parent()).description);

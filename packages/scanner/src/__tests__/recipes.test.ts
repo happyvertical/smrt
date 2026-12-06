@@ -62,6 +62,51 @@ describe('SmrtRecipe scanning (#3590)', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('preserves optional presentation keys through static scan and resolution', async () => {
+    write(
+      'src/recipes.ts',
+      `
+import { SmrtRecipe } from '${CORE}';
+import { Order } from './models/Order.js';
+export class LocalizedRecipe extends SmrtRecipe {
+  static id = 'shop.orders';
+  static label = 'Orders';
+  static labelKey = 'shop.orders.label';
+  static summary = 'Orders for customers';
+  static summaryKey = 'shop.orders.summary';
+  static models = [Order];
+  static nav = [{ label: 'Orders', labelKey: 'shop.orders.label', description: 'Open orders', descriptionKey: 'shop.orders.description', model: Order }];
+  static group = { id: 'orders', label: 'Orders', labelKey: 'shop.orders.label' };
+  static section = { id: 'orders', label: 'Orders', labelKey: 'shop.orders.label' };
+  static options = { Order: { fields: { status: { label: 'Status', labelKey: 'shop.status', help: 'Choose', helpKey: 'shop.status_help' } } } };
+  static surfaces = [{ kind: 'settings-panel', export: '@shop/orders/svelte#Settings', label: 'Order settings', labelKey: 'shop.settings' }];
+}
+`,
+    );
+    const { results } = await scan();
+    expect(results.errors).toEqual([]);
+    expect(results.recipes[0]).toMatchObject({
+      labelKey: 'shop.orders.label',
+      summaryKey: 'shop.orders.summary',
+      nav: [
+        {
+          labelKey: 'shop.orders.label',
+          descriptionKey: 'shop.orders.description',
+        },
+      ],
+      group: { labelKey: 'shop.orders.label' },
+      section: { labelKey: 'shop.orders.label' },
+      options: {
+        Order: {
+          fields: {
+            status: { labelKey: 'shop.status', helpKey: 'shop.status_help' },
+          },
+        },
+      },
+      surfaces: [{ labelKey: 'shop.settings' }],
+    });
+  });
+
   describe('detection', () => {
     it('reads a recipe subclass and resolves class references', async () => {
       write(

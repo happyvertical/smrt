@@ -76,7 +76,21 @@ describe('inventory components', () => {
     });
     expect(screen.getByText('profile')).toBeTruthy();
     expect(screen.getByText('custom-count')).toBeTruthy();
-    expect(screen.getByText('available')).toBeTruthy();
+    expect(screen.getByText('Available')).toBeTruthy();
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(
+      [
+        '—',
+        'warehouse',
+        'sku',
+        'Available',
+        'Outside inventory',
+        '2',
+        'custom-count',
+        'profile',
+        'Count 123',
+        'Counted twice',
+      ],
+    );
     expect(screen.getByText('Outside inventory')).toBeTruthy();
     expect(screen.getByText('Count 123')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();

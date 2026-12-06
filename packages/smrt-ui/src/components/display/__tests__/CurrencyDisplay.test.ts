@@ -171,15 +171,18 @@ describe('CurrencyDisplay', () => {
     const { container } = render(CurrencyDisplay, {
       props: { amount: 12345, currency },
     });
-    const normalized =
-      currency
-        .trim()
-        .replace(/[a-z]/g, (character) => character.toUpperCase()) || '(empty)';
+    const normalized = currency
+      .trim()
+      .replace(/[a-z]/g, (character) => character.toUpperCase());
     const display = container.querySelector(
       '[data-smrt-component="CurrencyDisplay"]',
     );
     expect(display).toHaveClass('smrt-currency-display__invalid');
-    expect(display).toHaveTextContent(`Invalid currency code: ${normalized}`);
+    expect(display).toHaveTextContent(
+      normalized
+        ? `Invalid currency code: ${normalized}`
+        : 'Currency code is empty.',
+    );
   });
 
   it.each([
@@ -225,7 +228,7 @@ describe('CurrencyDisplay', () => {
       '[data-smrt-component="CurrencyDisplay"]',
     );
     expect(display).toHaveClass('smrt-currency-display__invalid');
-    expect(display).toHaveTextContent('Invalid currency code: (non-string)');
+    expect(display).toHaveTextContent('Currency code must be text.');
   });
 
   it('requires major-unit input for ISO codes without a minor unit', async () => {

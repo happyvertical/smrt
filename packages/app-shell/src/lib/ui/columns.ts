@@ -1,3 +1,7 @@
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
 // Which columns a list shows, and how a cell reads.
 import { fieldLabel, recordLabel } from './fields.ts';
 import { formatMoney } from './money.ts';
@@ -85,14 +89,18 @@ export function orderRows<T extends { createdAt?: string | null }>(
     .map((e) => e.row);
 }
 
-export function formatDate(v: unknown): string {
+export function formatDate(
+  v: unknown,
+  locale = 'en',
+  timeZone = 'UTC',
+): string {
   if (v === null || v === undefined || v === '') return '';
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) return String(v);
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(String(v));
   return dateOnly || /T00:00:00(\.000)?Z$/.test(String(v))
-    ? d.toLocaleDateString(undefined, { timeZone: 'UTC' })
-    : d.toLocaleString();
+    ? d.toLocaleDateString(locale, { timeZone: 'UTC' })
+    : d.toLocaleString(locale, { timeZone });
 }
 
 export type ReferenceLookup = Record<string, Record<string, RecordRow>>;
@@ -103,20 +111,20 @@ export function cellText(
   value: unknown,
   models: Record<string, ModelInfo> = {},
   refs: ReferenceLookup = {},
+  locale = 'en',
+  timeZone = 'UTC',
+  translate: InterfaceTranslator = englishTranslate,
 ): string {
   if (value === null || value === undefined || value === '') return '';
   switch (def.type) {
     case 'boolean':
-      return value === true || value === 1 || value === '1' ? 'Yes' : 'No';
+      return value === true || value === 1 || value === '1'
+        ? translate('app_shell.values.yes')
+        : translate('app_shell.values.no');
     case 'money':
-      return formatMoney(
-        value,
-        def.money?.currency,
-        undefined,
-        def.money?.scale,
-      );
+      return formatMoney(value, def.money?.currency, locale, def.money?.scale);
     case 'date':
-      return formatDate(value);
+      return formatDate(value, locale, timeZone);
     case 'reference': {
       const target = def.ref ? refs[def.ref]?.[String(value)] : undefined;
       return target
@@ -149,4 +157,27 @@ export function referencedModels(fields: Record<string, FieldDef>): string[] {
         .map((d) => d.ref as string),
     ),
   ];
+}
+
+/** Request-local formatting facade; stored values and identifiers are never changed. */
+export function createLocalizedColumns(
+  translate: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+  timeZone = 'UTC',
+) {
+  return {
+    selectColumns,
+    orderByCreated,
+    mainDateField,
+    orderRows,
+    indexReferences,
+    referencedModels,
+    formatDate: (value: unknown) => formatDate(value, locale, timeZone),
+    cellText: (
+      def: FieldDef,
+      value: unknown,
+      models: Record<string, ModelInfo> = {},
+      refs: ReferenceLookup = {},
+    ) => cellText(def, value, models, refs, locale, timeZone, translate),
+  };
 }

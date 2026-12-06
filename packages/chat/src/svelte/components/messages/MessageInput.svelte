@@ -6,8 +6,10 @@
 import { Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n.messages.js';
+import { L } from '../../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Callback when a message is sent */
@@ -24,7 +26,7 @@ export interface Props {
 
 const {
   onsend,
-  placeholder = 'Type a message...',
+  placeholder,
   disabled = false,
   replyTo = null,
   oncancelreply,
@@ -87,7 +89,7 @@ function handleInput(event: Event) {
   <div class="smrt-message-input__bar" data-smrt-part="panel">
     <Textarea
       bind:value={content}
-      {placeholder}
+      placeholder={placeholder ?? t(L['chat.messageinput.type_a_message'])}
       {disabled}
       rows={1}
       onkeydown={handleKeydown}
@@ -139,7 +141,7 @@ function handleInput(event: Event) {
     flex-direction: column;
     gap: var(--smrt-spacing-1);
     min-width: 0;
-    padding-left: var(--smrt-spacing-2, 0.375rem);
+    padding-inline-start: var(--smrt-spacing-2, 0.375rem);
   }
   .smrt-message-input__reply-text {
     white-space: nowrap;
@@ -200,7 +202,7 @@ function handleInput(event: Event) {
     border-bottom: var(--smrt-hairline);
   }
   .smrt-message-input__reply-body {
-    border-left: 2px solid var(--smrt-color-primary);
+    border-inline-start: 2px solid var(--smrt-color-primary);
   }
   .smrt-message-input__reply-name {
     font-size: var(--smrt-typography-body-small-size, 0.75rem);

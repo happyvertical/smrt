@@ -4,8 +4,14 @@ import { messageCatalog } from '../../i18n/catalog.js';
 import type { LanguageSettingsInventory } from '../../settings-types.js';
 import LanguageSettingsPanel from '../LanguageSettingsPanel.svelte';
 
-let { inventory }: { inventory: LanguageSettingsInventory } = $props();
-setI18nContext(
+let {
+  inventory,
+  onpreferences = () => {},
+}: {
+  inventory: LanguageSettingsInventory;
+  onpreferences?: () => void | Promise<void>;
+} = $props();
+const store = setI18nContext(
   createI18nContext({
     locale: 'es',
     messages: Object.fromEntries(
@@ -16,4 +22,5 @@ setI18nContext(
   }),
 );
 </script>
-<LanguageSettingsPanel {inventory} locale="es" onlocalechange={() => {}} onsave={() => {}} onreset={() => {}} onreview={() => {}} onpreferences={() => {}} />
+<button onclick={() => store.snapshot = { locale: 'en', messages: {} }}>Switch interface</button>
+<LanguageSettingsPanel {inventory} locale="es" onlocalechange={() => {}} onsave={() => {}} onreset={() => {}} onreview={() => {}} {onpreferences} />

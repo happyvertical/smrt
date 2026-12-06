@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { NumberInput } from '@happyvertical/smrt-svelte/forms';
 import {
   CurrencySelect,
@@ -7,6 +12,8 @@ import {
   Select,
   Switch,
 } from '@happyvertical/smrt-ui/forms';
+import { getModel } from '../catalog/index.ts';
+import { enumLabel } from '../data/format.ts';
 import {
   defaultTaxCode,
   EXAMPLE_TAX_CODES,
@@ -26,13 +33,13 @@ interface AppSettingsProps {
 let { value, onchange, idPrefix = 'app-settings' }: AppSettingsProps = $props();
 
 /** Suggestions for the payment terms; any text is accepted. */
-const TERMS = [
-  'Due on receipt',
-  'Net 15',
-  'Net 30',
-  'Net 60',
-  '50% deposit, balance on completion',
-];
+const TERMS = $derived([
+  i18n.t(M['planner.copy.due_on_receipt_7bd760']),
+  i18n.t(M['planner.copy.net_15_85758f']),
+  i18n.t(M['planner.copy.net_30_7423c0']),
+  i18n.t(M['planner.copy.net_60_804bac']),
+  i18n.t(M['planner.copy.50_deposit_balance_on_completion_afc864']),
+]);
 
 const set = (patch: Partial<AppSettings>) => onchange({ ...value, ...patch });
 
@@ -44,14 +51,43 @@ const others = $derived(
     (code) => code.id !== fallback.id,
   ),
 );
+const taxKindField = getModel('commerce', 'TaxCode')?.fields.find(
+  (field) => field.name === 'kind',
+);
+const kindLabel = (code: SampleTaxCode) =>
+  enumLabel(code.kind, taxKindField, i18n.t, i18n.hasMessage);
+const generatedTaxPercent = $derived(
+  fallback.components[0]
+    ? new Intl.NumberFormat(i18n.locale, {
+        style: 'percent',
+        maximumFractionDigits: 6,
+      }).format(Number(fallback.components[0].percent) / 100)
+    : undefined,
+);
+const fallbackName = $derived(
+  generatedTaxPercent === undefined
+    ? kindLabel(fallback)
+    : i18n.t(M['planner.settings.tax.default_code'], {
+        rate: generatedTaxPercent,
+      }),
+);
 const rates = (code: SampleTaxCode) =>
   code.components.map((part) => part.name).join(' + ') ||
-  `No tax, reported as ${code.kind.replace(/-/g, ' ')}`;
+  i18n.t(M['planner.copy.no_tax_reported_as_value1_376b6c'], {
+    value1: kindLabel(code),
+  });
+const fallbackRates = $derived(
+  generatedTaxPercent === undefined
+    ? rates(fallback)
+    : i18n.t(M['planner.settings.tax.component'], {
+        rate: generatedTaxPercent,
+      }),
+);
 </script>
 
 <div class="smrt-app-settings__root" data-smrt-component="AppSettings">
   <div class="smrt-app-settings__field" data-smrt-part="field">
-    <FieldLabel for="{idPrefix}-currency" label="Currency" />
+    <FieldLabel for="{idPrefix}-currency" label={i18n.t(M["planner.copy.currency_3ac1a9"])} />
     <CurrencySelect
       id="{idPrefix}-currency"
       value={value.currency}
@@ -62,7 +98,7 @@ const rates = (code: SampleTaxCode) =>
   <div class="smrt-app-settings__percent" data-smrt-part="field">
     <NumberInput
       name="{idPrefix}-tax-rate"
-      label="Default tax rate"
+      label={i18n.t(M["planner.copy.default_tax_rate_40cadb"])}
       min={0}
       step={0.01}
       value={fractionToPercent(value.taxRate)}
@@ -72,15 +108,15 @@ const rates = (code: SampleTaxCode) =>
   </div>
 
   <div class="smrt-app-settings__field" data-smrt-part="field">
-    <FieldLabel for="{idPrefix}-rounding" label="Tax rounding" />
+    <FieldLabel for="{idPrefix}-rounding" label={i18n.t(M["planner.copy.tax_rounding_ab8fb4"])} />
     <Select
       id="{idPrefix}-rounding"
       value={value.taxRounding}
       onchange={(event) =>
         set({ taxRounding: event.currentTarget.value as TaxRounding })}
     >
-      <option value="line">Per line</option>
-      <option value="document">Once per document</option>
+      <option value="line">{i18n.t(M["planner.copy.per_line_141de1"])}</option>
+      <option value="document">{i18n.t(M["planner.copy.once_per_document_0feaeb"])}</option>
     </Select>
   </div>
 
@@ -89,23 +125,23 @@ const rates = (code: SampleTaxCode) =>
       checked={value.pricesIncludeTax}
       onchange={(event) =>
         set({ pricesIncludeTax: event.currentTarget.checked })}
-      label="Prices include tax"
+      label={i18n.t(M["planner.copy.prices_include_tax_a8e706"])}
     />
     <small>
       {value.pricesIncludeTax
-        ? 'A line’s amount is what the customer pays; tax is part of it.'
-        : 'Tax is added on top of each line’s amount.'}
+        ? i18n.t(M["planner.copy.a_line_s_amount_is_what_the_customer_pays_tax_is_part_o_24d409"])
+        : i18n.t(M["planner.copy.tax_is_added_on_top_of_each_line_s_amount_bd0107"])}
     </small>
   </div>
 
   <div class="smrt-app-settings__field" data-smrt-part="field">
-    <FieldLabel for="{idPrefix}-terms" label="Default payment terms" />
+    <FieldLabel for="{idPrefix}-terms" label={i18n.t(M["planner.copy.default_payment_terms_914757"])} />
     <Input
       id="{idPrefix}-terms"
       type="text"
       list="{idPrefix}-terms-options"
       autocomplete="off"
-      placeholder="Not set"
+      placeholder={i18n.t(M["planner.copy.not_set_4895f7"])}
       value={value.paymentTerms}
       oninput={(event) => set({ paymentTerms: event.currentTarget.value })}
     />
@@ -118,22 +154,20 @@ const rates = (code: SampleTaxCode) =>
 </div>
 
 <section class="smrt-app-settings__tax-codes" aria-labelledby="{idPrefix}-tax-codes" data-smrt-component="AppSettings">
-  <h3 id="{idPrefix}-tax-codes">Tax codes</h3>
+  <h3 id="{idPrefix}-tax-codes">{i18n.t(M["planner.copy.tax_codes_4794ed"])}</h3>
   <p class="smrt-app-settings__meta" data-smrt-part="meta">
-    New documents use <strong>{fallback.name}</strong> ({rates(fallback)}),
-    from the default tax rate. A line can choose another code; an exempt
-    customer pays none.
+    {i18n.t(M["planner.copy.new_documents_use_48ade2"])} <strong>{fallbackName}</strong> ({fallbackRates}{i18n.t(M["planner.copy.from_the_default_tax_rate_a_line_can_choose_another_cod_ac2c73"])}
   </p>
   <ul>
     {#each others as code (code.id)}
       <li data-tax-code={code.code}>
-        <span class="smrt-app-settings__name" data-smrt-part="title">{code.name}</span>
+        <span class="smrt-app-settings__name" data-smrt-part="title">{code.components.length ? code.name : kindLabel(code)}</span>
         <span class="smrt-app-settings__rates" data-smrt-part="description">{rates(code)}</span>
       </li>
     {/each}
   </ul>
   <p class="smrt-app-settings__meta" data-smrt-part="meta">
-    The country codes are smrt’s examples; check they apply before using one.
+    {i18n.t(M["planner.copy.the_country_codes_are_smrt_s_examples_check_they_apply__210116"])}
   </p>
 </section>
 

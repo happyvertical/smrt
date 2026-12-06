@@ -8,11 +8,18 @@ import {
   UserCollection,
 } from '@happyvertical/smrt-users';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AppDefinition } from '../../engine/index.ts';
 import {
   GET as accessGET,
   PUT as accessPUT,
 } from '../../routes/api/shell/access/+server.ts';
 import { load as accessPage } from '../../routes/settings/access/+page.server.ts';
+import {
+  guestFieldsForModel,
+  guestModelIneligibleReason,
+  guestModelRestriction,
+  validateGuestAllowedFields,
+} from '../objects/GuestModelConfig.ts';
 import { can } from '../ui/access.ts';
 import { runCommand } from './builder.ts';
 import type { Principal } from './owner.ts';
@@ -249,4 +256,67 @@ describe('recipe-backed models', () => {
       expect(r?.grantable).toBe(!shared.has(name));
     }
   });
+});
+
+it('identifies stock guest restrictions at their producer and preserves legacy refusal text', () => {
+  const def: AppDefinition = {
+    format: 1,
+    name: 'Guest restrictions',
+    recipes: ['profiles'],
+    models: {
+      Chore: { fields: {} },
+      Chores: { fields: {} },
+      Contact: { extends: '@happyvertical/smrt-profiles:Profile', fields: {} },
+      Order: {
+        fields: {
+          email: { type: 'text', required: true },
+          total: { type: 'number', required: true, calculated: { value: 7 } },
+          account: { type: 'reference', ref: 'Contact' },
+          createdAt: { type: 'date' },
+        },
+      },
+    },
+  };
+  expect(guestModelRestriction(def, 'Missing')).toEqual({
+    code: 'unknown',
+    reason: 'unknown model',
+  });
+  expect(guestModelRestriction(def, 'Chore')).toEqual({
+    code: 'shared_table',
+    reason:
+      'Shares its table with another kind of record, so it cannot be shared publicly.',
+  });
+  expect(guestModelRestriction(def, 'Contact')).toEqual({
+    code: 'profile',
+    reason: 'Built-in profile records cannot be shared publicly.',
+  });
+  expect(guestModelRestriction(def, 'Order')).toBeNull();
+  expect(guestModelIneligibleReason(def, 'Contact')).toBe(
+    'Built-in profile records cannot be shared publicly.',
+  );
+  expect(guestFieldsForModel(def, 'Order')).toMatchObject([
+    { name: 'email', required: true, eligible: true },
+    {
+      name: 'total',
+      required: false,
+      eligible: false,
+      reason: 'Calculated field (read-only)',
+      reasonCode: 'calculated',
+    },
+    {
+      name: 'account',
+      eligible: false,
+      reason: 'Links to another record',
+      reasonCode: 'reference',
+    },
+    {
+      name: 'createdAt',
+      eligible: false,
+      reason: 'System field',
+      reasonCode: 'system',
+    },
+  ]);
+  expect(() =>
+    validateGuestAllowedFields(def, 'Order', ['email', 'total']),
+  ).toThrow("field 'total' is calculated and cannot be set by guests");
 });

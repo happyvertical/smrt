@@ -10,8 +10,10 @@ export {
 } from './discovery.js';
 export {
   coercePlaygroundModules,
+  localizePlaygroundModules,
   mergePlaygroundModules,
   normalizePlaygroundModule,
+  playgroundModulesFromExports,
   qualifyPlaygroundEntryId,
 } from './runtime.js';
 export {

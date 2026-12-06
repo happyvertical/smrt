@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import type { BrowserAssistantTransport } from '../assistant/transport.ts';
 import { cookbookStore } from '../cookbook/store.svelte.ts';
 import type {
@@ -66,8 +71,7 @@ $effect(() => {
 <div class="smrt-settings-panel__root" data-smrt-component="SettingsPanel">
   <ProjectControls {projectPersistence} {controller} {nativeAssistant} {onreset} {resetDisabledReason} />
   <p class="smrt-settings-panel__meta" data-smrt-part="meta">
-    Defaults for this app. They apply to new records only; existing records
-    keep their values.
+    {i18n.t(M["planner.copy.defaults_for_this_app_they_apply_to_new_records_only_ex_533fe8"])}
   </p>
   <AppSettings value={draft} onchange={change} idPrefix="app-settings-tab" />
 </div>

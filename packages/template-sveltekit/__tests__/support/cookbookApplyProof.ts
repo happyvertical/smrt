@@ -157,6 +157,15 @@ assert.ok(spanishHtml.includes('<html lang="es" dir="ltr">'));
 assert.ok(spanishHtml.includes('aria-label="Idioma"'), 'actual cookbook Provider uses the Spanish snapshot');
 assert.ok(spanishHtml.includes('Asistente del espacio'), 'CookbookApp itself reads the ancestor locale context');
 assert.equal((await request('/settings/languages?lang=es', cookie)).status, 200);
+const missingModel = await request('/m/profiles/Profile?lang=es', cookie);
+assert.equal(missingModel.status, 404);
+assert.ok((await missingModel.text()).includes('Esta página no pertenece a tu aplicación.'));
+const malformed = await server.respond(new Request(origin + '/settings/inference?/saveKey&lang=es', {
+  method: 'POST',
+  headers: { cookie, origin, 'x-sveltekit-action': 'true' },
+  body: new URLSearchParams({ payload: '{malformed' }),
+}), { getClientAddress: () => '127.0.0.1' });
+assert.equal(malformed.status, 400, 'authorized stock action still validates malformed input');
 const language = await request('/language', cookie, { locale: 'es' });
 assert.equal(language.status, 200);
 const localeCookie = language.headers.getSetCookie().find(value => value.startsWith('smrt-locale='));
@@ -208,7 +217,12 @@ async function proveBakeryHydration(root: string, temp: string) {
       if (child.exitCode !== null) throw new Error(`Bakery adapter exited ${child.exitCode}`);
       try { return (await fetch(origin + '/api/_runtime/health')).status; } catch { return 0; }
     }, { timeout: 30_000 }).toBe(200);
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+        ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+        : {}),
+    });
     const context = await browser.newContext({ baseURL: origin });
     await context.addInitScript(installModelContext);
     const page = await context.newPage();

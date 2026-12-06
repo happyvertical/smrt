@@ -1,8 +1,10 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import { subdivisionSpanish } from '../../../i18n/subdivision-captions.js';
 import CountrySelect from '../CountrySelect.svelte';
 import CurrencySelect from '../CurrencySelect.svelte';
 import ProvinceSelect from '../ProvinceSelect.svelte';
+import Fixture from './code-select.fixture.svelte';
 
 describe('selectors SSR', () => {
   it('localizes labels while preserving exact retained currency', () => {
@@ -28,6 +30,25 @@ describe('selectors SSR', () => {
       render(CountrySelect, { props: { locale: 'bad_locale' } }).body,
     ).toContain('United States');
   });
+  it('renders a localized stock subdivision while retaining its selected code', () => {
+    const html = render(Fixture, {
+      props: {
+        kind: 'province',
+        country: 'CA',
+        initial: 'BC',
+        snapshot: { locale: 'es', messages: subdivisionSpanish },
+      },
+    }).body;
+    expect(html).toMatch(
+      /<option value="BC" selected(?:="")?>Columbia Británica<\/option>/,
+    );
+    expect(
+      render(ProvinceSelect, {
+        props: { country: 'CA', value: 'BC', locale: 'es' },
+      }).body,
+    ).toMatch(/<option value="BC" selected(?:="")?>British Columbia<\/option>/);
+  });
+
   it('renders free-text regions and explicit empty options override', () => {
     expect(
       render(ProvinceSelect, { props: { country: 'GB', value: 'London' } })

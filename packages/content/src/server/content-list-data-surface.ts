@@ -28,6 +28,8 @@ export interface ContentListDataSurfaceOptions {
   collectionName?: string;
   label?: string;
   description?: string;
+  /** Optional request-local translator for discovery chrome only. */
+  translate?: (key: string) => string;
   metadata?: NonNullable<DataSurfaceDefinition['metadata']>;
   /** Host-supplied discovery size hint; never computed by querying. */
   rowCountHint?: DataSurfaceDefinition['rowCountHint'];
@@ -134,10 +136,20 @@ export async function createContentListDataSurfaceDefinition(
       'ContentList permission collection',
     ),
     className: CONTENT_QUERY_CLASS_NAME,
-    label: options.label ?? 'Contents',
+    label:
+      options.label ??
+      discoveryText(
+        'content.content_list.table_caption',
+        'Contents',
+        options.translate,
+      ),
     description:
       options.description ??
-      'Bounded, tenant-safe content rows, counts, facets, and continuations.',
+      discoveryText(
+        'content.descriptor.server_description',
+        'Bounded, tenant-safe content rows, counts, facets, and continuations.',
+        options.translate,
+      ),
     ...(options.rowCountHint !== undefined
       ? { rowCountHint: options.rowCountHint }
       : {}),
@@ -173,4 +185,13 @@ export async function createContentListDataSurfaceDefinition(
       );
     },
   };
+}
+
+function discoveryText(
+  key: string,
+  fallback: string,
+  translate?: (key: string) => string,
+): string {
+  const text = translate?.(key);
+  return text && text !== key ? text : fallback;
 }

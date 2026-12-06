@@ -5,6 +5,7 @@ import { ManifestGenerator } from '@happyvertical/smrt-core/manifest';
 import { ManifestAdapter, OxcScanner } from '@happyvertical/smrt-scanner';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { messageCatalog } from '../i18n/catalog.js';
 import {
   Character,
   Scene,
@@ -101,6 +102,58 @@ describe('video recipes (#4409)', () => {
       expect(recipe?.help?.markdown).toContain('## Tasks');
       expect(recipe?.help?.fieldRefs?.length).toBeGreaterThan(0);
       expect(recipe?.help?.fieldRefs).toContain('VideoShot.scriptText');
+    });
+
+    it('publishes independent title and relationship caption keys with exact stock defaults', () => {
+      const recipe = recipes.find((entry) => entry.id === 'video.library');
+      if (!recipe) throw new Error('Published Video recipe is missing');
+      const sequence = recipe.options?.[`${PACKAGE}:VideoSequence`]?.fields;
+      const shot = recipe.options?.[`${PACKAGE}:VideoShot`]?.fields;
+      const roles = [
+        [recipe, 'video.recipes.library.label', 'Video', 'Vídeo'],
+        [
+          sequence?.compositionId,
+          'video.recipes.library.options.VideoSequence.fields.compositionId.label',
+          'Video',
+          'Vídeo',
+        ],
+        [
+          shot?.sequenceId,
+          'video.recipes.library.options.VideoShot.fields.sequenceId.label',
+          'Sequence',
+          'Secuencia',
+        ],
+        [
+          shot?.sceneId,
+          'video.recipes.library.options.VideoShot.fields.sceneId.label',
+          'Scene',
+          'Escena',
+        ],
+      ] as const;
+      for (const [site, key, en, es] of roles) {
+        expect(site?.label).toBe(en);
+        expect(site?.labelKey).toBe(key);
+        expect(
+          messageCatalog.messages
+            .filter((message) => message.key === key)
+            .map(({ locale, template }) => [locale, template]),
+        ).toEqual([
+          ['en', en],
+          ['es', es],
+        ]);
+      }
+
+      expect(
+        recipe.nav
+          .filter((entry) =>
+            ['video', 'sequence', 'scene'].includes(entry.noun ?? ''),
+          )
+          .map(({ noun, nounKey }) => [noun, nounKey]),
+      ).toEqual([
+        ['video', 'video.recipe.video'],
+        ['sequence', 'video.recipe.sequence'],
+        ['scene', 'video.recipe.scene'],
+      ]);
     });
 
     it('lists every nav model on the generated surface', () => {

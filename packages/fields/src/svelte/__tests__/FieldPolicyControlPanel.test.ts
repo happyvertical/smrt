@@ -12,6 +12,7 @@ import type {
 import FieldPolicyControlPanel from '../components/FieldPolicyControlPanel.svelte';
 import type { FieldPolicyControlPanelAdapter } from '../settings-catalog.js';
 import type { FieldPolicySuggestionAdapter } from '../suggestions.js';
+import PolicyFeedbackFixture from './fixtures/PolicyFeedbackFixture.svelte';
 import SettingsCatalogStub from './fixtures/SettingsCatalogStub.svelte';
 
 const objectRef = '@test/smrt-fields:ControlPanelDocument';
@@ -196,6 +197,73 @@ function renderPanel(
     },
   });
 }
+
+const loadFallback = 'Unable to load field settings.';
+const loadFallbackKey = 'fields.field_policy_control_panel.dynamic_2';
+
+it.each([
+  { delivery: 'malformed', literal: undefined },
+  { delivery: 'returned', literal: loadFallback },
+  { delivery: 'returned', literal: loadFallbackKey },
+  { delivery: 'thrown', literal: loadFallback },
+  { delivery: 'thrown', literal: loadFallbackKey },
+  { delivery: 'thrown', literal: 'constructor' },
+  { delivery: 'thrown', literal: 'A host-owned diagnostic.' },
+])('preserves the provenance of $delivery Fields feedback ($literal)', async ({
+  delivery,
+  literal,
+}) => {
+  const load = vi.fn(async () => {
+    if (delivery === 'thrown') throw new Error(literal);
+    // The generated action client can return malformed data at runtime.
+    return (delivery === 'returned'
+      ? { message: literal }
+      : {}) as unknown as FieldPolicyEditorState;
+  });
+  render(PolicyFeedbackFixture, {
+    props: {
+      panel: {
+        data: data(),
+        adapter: { ...adapter(), load },
+        catalog: SettingsCatalogStub,
+        baseUrl: '/settings/fields',
+      },
+    },
+  });
+
+  const alerts = await screen.findAllByRole('alert');
+  expect(alerts).toHaveLength(2);
+  expect(alerts.map((alert) => alert.textContent)).toEqual([
+    literal ?? loadFallback,
+    literal ?? loadFallback,
+  ]);
+  await userEvent.click(screen.getByRole('button', { name: 'Switch locale' }));
+  expect(alerts.map((alert) => alert.textContent)).toEqual([
+    literal ?? 'No se pudieron cargar los ajustes de campos.',
+    literal ?? 'No se pudieron cargar los ajustes de campos.',
+  ]);
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('keeps an explicitly empty transport message empty after switching locale', async () => {
+  const load = vi.fn(
+    async () => ({ message: '' }) as unknown as FieldPolicyEditorState,
+  );
+  render(PolicyFeedbackFixture, {
+    props: {
+      panel: {
+        data: data(),
+        adapter: { ...adapter(), load },
+        catalog: SettingsCatalogStub,
+        baseUrl: '/settings/fields',
+      },
+    },
+  });
+  await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  await userEvent.click(screen.getByRole('button', { name: 'Switch locale' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(load).toHaveBeenCalledTimes(2);
+});
 
 describe('FieldPolicyControlPanel', () => {
   it('surfaces a reviewed pending-suggestion queue through the structural host adapter', async () => {

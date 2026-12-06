@@ -1,6 +1,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'reports.inspect_column': 'Inspect {column}',
+  'reports.materialized_caption': 'Materialized report',
   'reports.title': 'Saved reports',
   'reports.new': 'New report',
   'reports.new_prompt': 'Make a report of ',

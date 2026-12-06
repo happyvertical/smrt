@@ -53,19 +53,30 @@ export class SubscriptionPlan extends SmrtObject implements PlanTerms {
   @field({
     description:
       'A short code that identifies the plan, such as starter or pro.',
+    descriptionKey: 'subscriptions.fields.subscriptionplan.plankey.description',
   })
   planKey: string = '';
-  @field({ description: 'What the plan is called, as customers see it.' })
+  @field({
+    description: 'What the plan is called, as customers see it.',
+    descriptionKey: 'subscriptions.fields.subscriptionplan.name.description',
+  })
   name: string = '';
-  @field({ description: 'A sentence or two about what the plan offers.' })
+  @field({
+    description: 'A sentence or two about what the plan offers.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.description.description',
+  })
   description: string = '';
   @field({
     description: 'Whether the plan is a draft, on sale (active) or archived.',
+    descriptionKey: 'subscriptions.fields.subscriptionplan.status.description',
   })
   status: SubscriptionPlanStatus = 'active';
   @field({
     description:
       'Where the plan sits when plans are listed; lower numbers come first.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.sortorder.description',
   })
   sortOrder: number = 0;
   /**
@@ -76,28 +87,42 @@ export class SubscriptionPlan extends SmrtObject implements PlanTerms {
   @field({
     description:
       'What the plan costs each billing period, in cents, as a whole number.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.priceamount.description',
   })
   priceAmount: number = 0;
-  @field({ description: 'The currency the price is in, such as USD.' })
+  @field({
+    description: 'The currency the price is in, such as USD.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.currency.description',
+  })
   currency: string = 'USD';
   @field({
     description:
       'How often the subscriber is billed: every day, week, month or year.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.billinginterval.description',
   })
   billingInterval: BillingInterval = 'month';
   @field({
     description:
       'Whether the plan is free, has a fixed price, or lets the subscriber choose what to pay. It cannot change once the plan is saved.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.pricingmode.description',
   })
   pricingMode: PricingMode = 'fixed';
   @field({
     description:
       'For a pay-what-you-can plan, the least a subscriber may pay, in cents.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.minimumamount.description',
   })
   minimumAmount: number = 0;
   @field({
     description:
       'For a pay-what-you-can plan, the amount suggested to the subscriber, in cents.',
+    descriptionKey:
+      'subscriptions.fields.subscriptionplan.suggestedamount.description',
   })
   suggestedAmount: number = 0;
   /** Optional provider binding; plan semantics never require a provider. */

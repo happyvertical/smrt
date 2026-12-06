@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const { t } = useI18n();
+
 /**
  * LeadCreateForm — host-driven manual Lead intake surface.
  *
@@ -59,15 +64,16 @@ function submit() {
   const normalizedName = name.trim();
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedName) {
-    validationError = 'Name is required.';
+    validationError = B['sales.lead_create_form.name_is_required'];
     return;
   }
   if (!normalizedEmail && !phone.trim()) {
-    validationError = 'Enter an email address or phone number.';
+    validationError =
+      B['sales.lead_create_form.enter_an_email_address_or_phone_number'];
     return;
   }
   if (normalizedEmail && !validEmail(normalizedEmail)) {
-    validationError = 'Enter a valid email address.';
+    validationError = B['sales.lead_create_form.enter_a_valid_email_address'];
     return;
   }
   validationError = '';
@@ -84,25 +90,25 @@ function submit() {
 }
 </script>
 
-<section class="smrt-lead-create-form__root" aria-label="Create lead" data-smrt-component="LeadCreateForm">
+<section class="smrt-lead-create-form__root" aria-label={t(B["sales.lead_create_form.create_lead"])} data-smrt-component="LeadCreateForm">
   <Form class="sales-lead-create__form" onsubmit={submit}>
-    <FormGroup label="Lead name" required>
+    <FormGroup label={t(B["sales.lead_create_form.lead_name"])} required>
       <Input value={name} required disabled={busy} oninput={(event) => (name = event.currentTarget.value)} />
     </FormGroup>
-    <FormGroup label="Email">
+    <FormGroup label={t(B["sales.lead_create_form.email"])}>
       <Input type="email" value={email} disabled={busy} oninput={(event) => (email = event.currentTarget.value)} />
     </FormGroup>
-    <FormGroup label="Phone">
+    <FormGroup label={t(B["sales.lead_create_form.phone"])}>
       <Input type="tel" value={phone} disabled={busy} oninput={(event) => (phone = event.currentTarget.value)} />
     </FormGroup>
-    <FormGroup label="Contact name">
+    <FormGroup label={t(B["sales.lead_create_form.contact_name"])}>
       <Input value={contactName} disabled={busy} oninput={(event) => (contactName = event.currentTarget.value)} />
     </FormGroup>
-    <FormGroup label="Organization">
+    <FormGroup label={t(B["sales.lead_create_form.organization"])}>
       <Input value={organizationName} disabled={busy} oninput={(event) => (organizationName = event.currentTarget.value)} />
     </FormGroup>
     {#if sourceOptions.length > 0}
-      <FormGroup label="Source">
+      <FormGroup label={t(B["sales.lead_create_form.source"])}>
         <Select value={sourceKind || sourceOptions[0].value} disabled={busy} onchange={(event) => (sourceKind = event.currentTarget.value)}>
           {#each sourceOptions as option (option.value)}
             <option value={option.value}>{option.label}</option>
@@ -110,13 +116,13 @@ function submit() {
         </Select>
       </FormGroup>
     {/if}
-    <FormGroup label="Source reference">
+    <FormGroup label={t(B["sales.lead_create_form.source_reference"])}>
       <Input value={sourceId} disabled={busy} oninput={(event) => (sourceId = event.currentTarget.value)} />
     </FormGroup>
     {#if reps.length > 0}
-      <FormGroup label="Owner">
+      <FormGroup label={t(B["sales.lead_create_form.owner"])}>
         <Select value={ownerRepId} disabled={busy} onchange={(event) => (ownerRepId = event.currentTarget.value)}>
-          <option value="">Unassigned</option>
+          <option value="">{t(B["sales.lead_create_form.unassigned"])}</option>
           {#each reps as rep (rep.id)}
             <option value={rep.id}>{rep.name}</option>
           {/each}
@@ -124,16 +130,16 @@ function submit() {
       </FormGroup>
     {/if}
     {#if validationError || error}
-      <p class="smrt-lead-create-form__error" data-smrt-part="message" role="alert">{validationError || error}</p>
+      <p class="smrt-lead-create-form__error" data-smrt-part="message" role="alert">{validationError ? t(validationError) : error}</p>
     {/if}
     {#if duplicate}
-      <p class="smrt-lead-create-form__duplicate" data-smrt-part="message" role="status">Possible duplicate: {duplicate.name}</p>
+      <p class="smrt-lead-create-form__duplicate" data-smrt-part="message" role="status">{t(B["sales.lead_create_form.possible_duplicate"])} {duplicate.name}</p>
     {/if}
     <div class="smrt-lead-create-form__actions" data-smrt-part="actions">
       {#if onCancel}
-        <Button type="button" variant="secondary" disabled={busy} onclick={() => onCancel?.()}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={busy} onclick={() => onCancel?.()}>{t(B["sales.lead_create_form.cancel"])}</Button>
       {/if}
-      <Button type="submit" variant="primary" disabled={busy}>Create lead</Button>
+      <Button type="submit" variant="primary" disabled={busy}>{t(B["sales.lead_create_form.create_lead"])}</Button>
     </div>
   </Form>
 </section>

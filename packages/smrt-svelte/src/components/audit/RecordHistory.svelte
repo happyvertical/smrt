@@ -47,7 +47,9 @@ let {
   fieldLabel,
   formatValue,
 }: Props<Entry> = $props();
-const { locale, t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const locale = $derived(i18n.locale);
 const visible = $derived(
   (() => {
     const authorized = entries.filter(

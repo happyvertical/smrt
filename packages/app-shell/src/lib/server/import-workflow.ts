@@ -136,6 +136,7 @@ interface Detail {
   findings?: Finding[];
   proof?: RunImportResult;
   note?: string;
+  noteReason?: ImportState['noteReason'];
   feedback?: WorkflowValidationIssue & { fragment: string; rule: string };
   untranslatedFormulas?: ImportState['untranslatedFormulas'];
   plan?: ImportState['plan'];
@@ -457,6 +458,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 await (options.assistant?.engine ?? assistantEngine)(owner),
               ),
               reason: null,
+              noteReason: undefined,
             },
           );
           try {
@@ -488,6 +490,7 @@ export function createShellImportService(options: ShellImportOptions) {
                 {
                   reason: 'engine',
                   findings: [],
+                  noteReason: 'engine_connection',
                   note: `${details(row).engine ?? 'Your AI engine'} could not plan this import. Check its connection in Assistant settings, then try again. Your workbook is saved.`,
                 },
               );
@@ -655,7 +658,7 @@ export function createShellImportService(options: ShellImportOptions) {
                     stage: 'loading',
                   });
                 },
-                HOLD,
+                { message: HOLD, reason: 'workbook_import' },
               );
               const slot = await getDraftSlot();
               if (!slot?.host || slot.id !== row.draftId)
@@ -954,6 +957,7 @@ export function createShellImportService(options: ShellImportOptions) {
         retry: undefined,
         proof: undefined,
         reason: pending ? 'engine' : 'app',
+        noteReason: pending ? 'restart_failed' : 'recovery_failed',
         note: pending
           ? 'The import could not restart. Your workbook is saved. Make sure AI usage tracking is on and your assistant is connected, then try again or discard this import.'
           : 'The saved import could not be recovered. Discard this import and choose the workbook again.',
@@ -1053,6 +1057,7 @@ export function createShellImportService(options: ShellImportOptions) {
       if (row.status !== 'review' || row.stage !== 'review')
         await save(row, { status: 'review', stage: 'review' });
       slot.hold = null;
+      slot.holdReason = undefined;
     } else if (run.status === 'running' && row.status === 'paused') {
       await save(row, { status: 'running' });
     } else if (run.status === 'failed' || run.status === 'cancelled') {

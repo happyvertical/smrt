@@ -1,3 +1,5 @@
+import { templateText } from '#lib/i18n/messages.js';
+import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { assertOperationPermission } from '@happyvertical/smrt-users';
 import { fail } from '@sveltejs/kit';
 
@@ -14,7 +16,8 @@ export interface NoteRow {
   body: string;
 }
 
-export const load: PageServerLoad = async ({ depends, locals }) => {
+export const load: PageServerLoad = async ({ depends, locals, parent }) => {
+  const { i18n } = await parent();
   depends('smrt:notes');
 
   const authenticated = Boolean(locals.user);
@@ -31,10 +34,10 @@ export const load: PageServerLoad = async ({ depends, locals }) => {
       authenticated,
       loadError: null as string | null,
       accessMessage: !authenticated
-        ? 'Sign in before loading tenant data.'
+        ? templateText(i18n, 'app.notes.signIn')
         : !hasTenant
-          ? 'Select a tenant through a membership-gated session switch.'
-          : `Your active role does not grant ${READ_PERMISSION}.`,
+          ? templateText(i18n, 'app.notes.selectTenant')
+          : templateText(i18n, 'app.notes.roleDenied', { permission: READ_PERMISSION }),
     };
   }
 
@@ -62,16 +65,18 @@ export const load: PageServerLoad = async ({ depends, locals }) => {
       canCreate,
       authenticated,
       loadError:
-        error instanceof Error ? error.message : 'Failed to load notes',
+        error instanceof Error ? error.message : templateText(i18n, 'app.notes.loadFailed'),
       accessMessage: null as string | null,
     };
   }
 };
 
 export const actions: Actions = {
-  create: async ({ request, locals }) => {
+  create: async (event) => {
+    const { request, locals } = event;
+    const i18n = await nativeLanguageSnapshot(event);
     if (!locals.user?.id || !locals.tenantId) {
-      return fail(401, { error: 'Authentication and an active tenant are required.' });
+      return fail(401, { error: templateText(i18n, 'app.notes.authenticationRequired') });
     }
 
     const decision = await assertOperationPermission({
@@ -84,14 +89,14 @@ export const actions: Actions = {
       userId: locals.user.id,
     });
     if (!decision.allowed) {
-      return fail(403, { error: `Missing permission: ${CREATE_PERMISSION}` });
+      return fail(403, { error: templateText(i18n, 'app.notes.permissionMissing', { permission: CREATE_PERMISSION }) });
     }
 
     const form = await request.formData();
     const title = String(form.get('title') ?? '').trim();
     const body = String(form.get('body') ?? '').trim();
     if (!title) {
-      return fail(400, { title, body, error: 'A title is required.' });
+      return fail(400, { title, body, error: templateText(i18n, 'app.notes.titleRequired') });
     }
 
     try {
@@ -102,7 +107,7 @@ export const actions: Actions = {
       return fail(500, {
         title,
         body,
-        error: error instanceof Error ? error.message : 'Failed to create note',
+        error: error instanceof Error ? error.message : templateText(i18n, 'app.notes.createFailed'),
       });
     }
   },

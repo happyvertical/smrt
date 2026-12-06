@@ -5,7 +5,7 @@ import type { ApprovalView } from '#lib/ui/types.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-  await ownerOf(event).catch(loadError);
+  await ownerOf(event).catch((cause) => loadError(cause, event));
   const { parent, depends, fetch } = event;
   depends(DEPENDS.approvals);
   const description = needOwner((await parent()).description);

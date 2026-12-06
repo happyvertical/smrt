@@ -37,6 +37,13 @@ import {
 import { actions, load } from './+page.server';
 
 const API_KEY = 'sk-test-shell-roundtrip-0123456789';
+// Native refusals resolve the current request locale, just like real Kit events.
+const nativeContext = () => ({
+  url: new URL('http://localhost/settings/inference'),
+  cookies: { get: () => undefined },
+  request: new Request('http://localhost/settings/inference'),
+});
+
 const ENV_KEY = 'sk-ant-env-0123456789';
 
 let h: ShellHarness;
@@ -62,6 +69,7 @@ async function saveKey(
   payload: unknown,
 ) {
   return (actions.saveKey as (e: unknown) => Promise<unknown>)({
+    ...nativeContext(),
     request: form(payload),
     locals: localsOf(who),
   });
@@ -69,6 +77,7 @@ async function saveKey(
 
 async function loadAs(who: { id: string; tenantId: string }) {
   return (await (load as (e: unknown) => unknown)({
+    ...nativeContext(),
     locals: localsOf(who),
     url: new URL('http://localhost/settings/inference'),
     depends: () => {},
@@ -98,6 +107,77 @@ afterAll(async () => {
 afterEach(() => getAI.mockReset());
 
 describe('Inference settings for the shell owner', () => {
+  it('uses the native request locale for owned probe details and tier captions before serialization', async () => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        expect(String(input)).toBe('https://probe.example.test/models');
+        return new Response('{}', { status: 200 });
+      });
+    try {
+      const probe = async (
+        name: 'testConnection' | 'testCandidate',
+        locale: 'en' | 'es',
+      ) => {
+        const url = new URL(
+          `http://localhost/settings/inference?/${name}&lang=${locale}`,
+        );
+        const body = new FormData();
+        body.set(
+          'payload',
+          JSON.stringify({
+            provider: 'openai',
+            baseUrl: 'https://probe.example.test',
+          }),
+        );
+        const outcome = await (
+          actions[name] as (event: unknown) => Promise<unknown>
+        )({
+          ...nativeContext(),
+          url,
+          request: new Request(url, { method: 'POST', body }),
+          locals: localsOf(h.owner),
+        });
+        return JSON.parse(JSON.stringify(outcome));
+      };
+      const [connection, candidate] = await Promise.all([
+        probe('testConnection', 'es'),
+        probe('testCandidate', 'en'),
+      ]);
+      expect(connection).toMatchObject({
+        ok: true,
+        result: {
+          reachable: true,
+          detail: 'https://probe.example.test respondió 200',
+        },
+      });
+      expect(candidate).toMatchObject({
+        ok: true,
+        result: {
+          reachable: true,
+          detail: 'https://probe.example.test answered 200',
+        },
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      const page = await (load as (event: unknown) => unknown)({
+        ...nativeContext(),
+        url: new URL('http://localhost/settings/inference?lang=es'),
+        locals: localsOf(h.owner),
+        depends: () => {},
+      });
+      expect(JSON.parse(JSON.stringify(page)).tiers).toContainEqual(
+        expect.objectContaining({
+          effectiveTarget: null,
+          effectiveLabel:
+            'Igual que el valor predeterminado (cliente configurado)',
+        }),
+      );
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it('serves the same owner-scoped historical read through HTTP and MCP', async () => {
     const request = new Request('http://localhost/api/inference/history', {
       method: 'POST',
@@ -142,6 +222,68 @@ describe('Inference settings for the shell owner', () => {
       },
     );
     expect(denied.status).toBe(403);
+  });
+
+  it('rejects historical-read tenant authority supplied by the client', async () => {
+    const request = new Request('http://localhost/api/inference/history', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        promptKey: 'test.history',
+        tenantId: h.stranger.tenantId,
+      }),
+    });
+    const response = await (
+      readHistory as (event: unknown) => Promise<Response>
+    )({
+      request,
+      url: new URL(request.url),
+      locals: localsOf(h.owner),
+    });
+    expect(response.status).toBe(400);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('keeps concurrent native policy refusals request-local and leaves denied payloads unread', async () => {
+    const messages = [
+      'Acceso denegado para esta solicitud.',
+      'This request requires its owner.',
+    ];
+    await Promise.all(
+      messages.map(async (message) => {
+        const request = form({
+          provider: 'openai',
+          key: 'sk-denied-request-local',
+        });
+        const locals = {
+          ...localsOf(h.member),
+          i18n: {
+            messages: {
+              'app_shell.native.policy.owner_only': message,
+              'app_shell.native.policy.not_member': message,
+            },
+          },
+        };
+        await expect(
+          (actions.saveKey as (event: unknown) => Promise<unknown>)({
+            ...nativeContext(),
+            request,
+            locals,
+          }),
+        ).rejects.toMatchObject({ status: 403, body: { message } });
+        expect(request.bodyUsed).toBe(false);
+        await expect(
+          (load as (event: unknown) => Promise<unknown>)({
+            ...nativeContext(),
+            locals,
+            depends: () => {},
+          }),
+        ).rejects.toMatchObject({ status: 403, body: { message } });
+      }),
+    );
   });
 
   it('has no key and an unconfigured assistant on a fresh app', async () => {
@@ -230,6 +372,7 @@ describe('Inference settings for the shell owner', () => {
       });
       await expect(
         (actions.saveKey as (e: unknown) => Promise<unknown>)({
+          ...nativeContext(),
           request,
           locals: localsOf(who),
         }),
@@ -240,6 +383,7 @@ describe('Inference settings for the shell owner', () => {
     // Nobody signed in.
     await expect(
       (actions.saveKey as (e: unknown) => Promise<unknown>)({
+        ...nativeContext(),
         request: form({}),
         locals: { user: null, tenantId: null, permissions: [] },
       }),
@@ -264,6 +408,7 @@ describe('local profile: the one owner is the deployment', () => {
     const outcome = await (
       actions.saveTier as (e: unknown) => Promise<unknown>
     )({
+      ...nativeContext(),
       request: new Request('http://localhost/settings/inference?/saveTier', {
         method: 'POST',
         body,

@@ -1,4 +1,5 @@
 import { isWebGPUAvailable, WebLLMProvider } from '@happyvertical/ai/local';
+import type { PlannerPresenter } from '../i18n/translate.js';
 import type { InferenceMode } from '../inference/config.ts';
 import { getLibraryCookbook, libraryCookbooks } from '../library/index.ts';
 import type { PlannerController } from '../planner/commands/index.ts';
@@ -56,8 +57,8 @@ export interface SessionOptions {
   /** Defaults to the browser's WebGPU check. */
   webgpu?: () => boolean;
   host?: EngineHost;
-  /** Called with each reply the model produced, e.g. to read it aloud. */
-  onReply?: (text: string) => void;
+  /** The native read-aloud consumer renders the reply's authored presentation. */
+  onReplyPresentation?: (text: string, present: PlannerPresenter) => void;
   /** The menu sections the assistant may open; see the transport's `menu`. */
   menu?: () => readonly { id: string; label: string }[];
 }
@@ -117,6 +118,14 @@ export class AssistantSession {
       controller: options.controller,
       themeUndos: this.themeUndos ?? undefined,
       acceptCommands: () => this.mode === 'host',
+      unavailableMessageKey: () =>
+        this.mode === 'byo'
+          ? 'planner.copy.connect_your_model_on_the_ai_page_first_then_i_can_help_663a4d'
+          : this.mode === 'host'
+            ? 'planner.copy.the_assistant_is_not_available_right_now_the_cards_on_t_287cae'
+            : this.mode === 'manual'
+              ? 'planner.copy.inference_is_off_the_cards_on_the_planner_page_work_wit_a072a6'
+              : 'planner.copy.download_a_model_first_then_i_can_help_the_cards_on_the_71875e',
       unavailable: () =>
         this.mode === 'byo'
           ? 'Connect your model on the AI page first, then I can help. The cards on the Planner page work without one.'
@@ -125,7 +134,7 @@ export class AssistantSession {
             : this.mode === 'manual'
               ? 'Inference is off. The cards on the Planner page work without it.'
               : 'Download a model first, then I can help. The cards on the Planner page work without one.',
-      onReply: (text) => options.onReply?.(text),
+      onReplyPresentation: options.onReplyPresentation,
       menu: options.menu,
       reports: () => this.reports,
     });
@@ -173,7 +182,11 @@ export class AssistantSession {
     if (!getModel(modelId)) return;
     this.status = 'loading';
     this.error = '';
-    this.progress = { progress: 0, text: 'Starting' };
+    this.progress = {
+      progress: 0,
+      text: 'Starting',
+      messageKey: 'planner.copy.starting_aeed4d',
+    };
     const abort = new AbortController();
     const generation = ++this.loadGeneration;
     this.abort = abort;

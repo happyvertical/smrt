@@ -2,6 +2,8 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'inference.prompt_history.recorded_cost_basis':
+    'Estimated costs use the provider:model rates in USD per 1K tokens recorded at call time, including configured cost rates. Calls without matching rates are counted as uncosted, not priced at zero.',
   'inference.prompt_history.blocked': 'Blocked',
   'inference.prompt_history.calls': 'Calls',
   'inference.prompt_history.compare': 'Compare',

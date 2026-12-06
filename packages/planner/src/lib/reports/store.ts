@@ -1,3 +1,12 @@
+import {
+  type PlannerFieldTranslator,
+  presentFieldLabel,
+} from '../i18n/fields.js';
+import { localizePlannerRecipe } from '../i18n/recipes.js';
+import type {
+  PlannerMessageReference,
+  PlannerPresenter,
+} from '../i18n/translate.js';
 /**
  * Runtime reports over the planner's sample data (#4100): the browser
  * equivalent of a generated app's report tools and its confirmed save.
@@ -41,6 +50,7 @@ import type { DataSource, ModelRecord } from '../data/source.ts';
 import type { Recipe } from '../recipes/types.ts';
 import {
   questionForError,
+  questionForErrorPresentation,
   type ReportFollowUp,
   type ReportIntent,
   specFromIntent,
@@ -79,8 +89,15 @@ export type DefineResult =
       ok: true;
       proposal: RuntimeReportProposal;
       source: PlannerReportSource;
+      descriptionPresent?: PlannerPresenter;
     }
-  | { ok: false; question: string; followUp?: ReportFollowUp };
+  | {
+      ok: false;
+      question: string;
+      questionMessage?: PlannerMessageReference;
+      questionPresent?: PlannerPresenter;
+      followUp?: ReportFollowUp;
+    };
 
 export interface PlannerReports {
   sources(): PlannerReportSource[];
@@ -91,7 +108,8 @@ export interface PlannerReports {
   /** A source's described fields (labels, money format) for a confirmation card. */
   fieldsFor(sourceId: string): ReportFieldInfo[];
   /** Every offered source by label with its fields, for the report screens. */
-  sourceInfo(): ReportSourceInfo[];
+  sourceInfo(presentation?: PlannerFieldTranslator): ReportSourceInfo[];
+
   client: RuntimeReportsClient;
 }
 
@@ -163,6 +181,9 @@ export function createPlannerReports(
       return {
         ok: true,
         source: built.source,
+        ...(built.descriptionPresent
+          ? { descriptionPresent: built.descriptionPresent }
+          : {}),
         proposal: {
           status: 'awaiting_confirmation',
           specHash: preview.specHash,
@@ -174,7 +195,11 @@ export function createPlannerReports(
       };
     } catch (error) {
       if (error instanceof RuntimeReportError) {
-        return { ok: false, question: questionForError(error, built.source) };
+        return {
+          ok: false,
+          question: questionForError(error, built.source),
+          questionPresent: questionForErrorPresentation(error, built.source),
+        };
       }
       throw error;
     }
@@ -283,17 +308,42 @@ export function createPlannerReports(
     );
   }
 
-  function sourceInfo(): ReportSourceInfo[] {
-    const offered = sources();
+  function sourceInfo(
+    presentation?: PlannerFieldTranslator,
+  ): ReportSourceInfo[] {
+    const offered = presentation
+      ? plannerReportSources(
+          options.recipeIds(),
+          options.recipes.map((recipe) =>
+            localizePlannerRecipe(recipe, presentation.t),
+          ),
+        )
+      : sources();
     return offered.map((source) => {
       const described = describeRuntimeReportMemorySource(offered, source.id);
       return {
         id: described.id,
         label: described.label,
-        fields: fieldInfo(described.fields),
+        fields: fieldInfo(described.fields).map((field) => {
+          const schema = source.model.fields.find((f) => f.name === field.name);
+          return presentation && schema
+            ? {
+                ...field,
+                label: presentFieldLabel(schema, source.model.id, presentation),
+              }
+            : field;
+        }),
       };
     });
   }
 
-  return { sources, define, run, save, client, fieldsFor, sourceInfo };
+  return {
+    sources,
+    define,
+    run,
+    save,
+    client,
+    fieldsFor,
+    sourceInfo,
+  };
 }

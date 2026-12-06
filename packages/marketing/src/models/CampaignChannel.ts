@@ -27,7 +27,10 @@ export class CampaignChannel extends SmrtObject {
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  @field({ description: 'The campaign this channel runs for.' })
+  @field({
+    description: 'The campaign this channel runs for.',
+    descriptionKey: 'marketing.fields.campaignchannel.campaignid.description',
+  })
   @foreignKey(Campaign, { required: true, requiredFor: 'identity' })
   campaignId: string = '';
 
@@ -37,6 +40,7 @@ export class CampaignChannel extends SmrtObject {
     requiredFor: 'identity',
     description:
       'What sort of channel this is, such as an ad group, a social post, a message, content or an event.',
+    descriptionKey: 'marketing.fields.campaignchannel.channelkind.description',
   })
   channelKind: string = '';
 
@@ -46,30 +50,36 @@ export class CampaignChannel extends SmrtObject {
     requiredFor: 'identity',
     description:
       'The name or reference the channel goes by, so its results can be matched to it.',
+    descriptionKey: 'marketing.fields.campaignchannel.channelref.description',
   })
   channelRef: string = '';
 
   @field({
     description:
       'The share of the campaign budget set aside for this channel, in cents.',
+    descriptionKey:
+      'marketing.fields.campaignchannel.allocatedbudgetcents.description',
   })
   allocatedBudgetCents: number = 0;
 
   /** Optional execution-specific override of the Campaign start. */
   @field({
     description: 'When this channel starts, if different from the campaign.',
+    descriptionKey: 'marketing.fields.campaignchannel.startat.description',
   })
   startAt: Date | null = null;
 
   /** Optional execution-specific override of the Campaign end. */
   @field({
     description: 'When this channel ends, if different from the campaign.',
+    descriptionKey: 'marketing.fields.campaignchannel.endat.description',
   })
   endAt: Date | null = null;
 
   @field({
     description:
       'Where this channel stands, from planned through active to completed or cancelled.',
+    descriptionKey: 'marketing.fields.campaignchannel.status.description',
   })
   status: CampaignChannelStatus = 'planned';
 

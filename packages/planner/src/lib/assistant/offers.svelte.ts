@@ -1,3 +1,4 @@
+import type { PlannerTranslate } from '../i18n/translate.js';
 import type { LibraryCookbook } from '../library/types.ts';
 
 export type OfferStatus =
@@ -12,6 +13,7 @@ export interface Offer {
   cookbookId: string;
   status: OfferStatus;
   error: string;
+  errorKey?: string;
 }
 
 /** What a chat message carries (`toolCallData`) to render its offer. */
@@ -38,6 +40,25 @@ export class CookbookOffers {
   offers = $state<Record<string, Offer>>({});
   /** Set by the component that can reach the data source. */
   applier: CookbookApplier | null = null;
+  /** Optional pure display projection for the owning application's validation result. */
+  presentError:
+    | ((
+        cookbook: LibraryCookbook,
+        error: string,
+        t: PlannerTranslate,
+        locale: string,
+      ) => string)
+    | null = null;
+
+  errorFor(id: string, t: PlannerTranslate, locale: string): string {
+    const offer = this.offers[id];
+    if (!offer) return '';
+    if (offer.errorKey) return t(offer.errorKey);
+    const cookbook = this.find(offer.cookbookId);
+    return cookbook && this.presentError
+      ? this.presentError(cookbook, offer.error, t, locale)
+      : offer.error;
+  }
   private counter = 0;
 
   constructor(
@@ -77,6 +98,15 @@ export class CookbookOffers {
     if (error || !cookbook) {
       offer.status = 'failed';
       offer.error = error ?? 'Could not set it up.';
+      const errorKey = !cookbook
+        ? 'planner.copy.unknown_cookbook_ab53db'
+        : !this.applier
+          ? 'planner.copy.not_ready_yet_a5a7fc'
+          : !error
+            ? 'planner.copy.could_not_set_it_up_3b1271'
+            : undefined;
+      if (errorKey) offer.errorKey = errorKey;
+      else delete offer.errorKey;
       return;
     }
     offer.status = 'applied';

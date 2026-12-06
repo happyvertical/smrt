@@ -1,4 +1,5 @@
 <script lang="ts">
+import { enumLabel, L } from './strings.js';
 /**
  * AssetList - Table/list view for assets
  *
@@ -16,13 +17,15 @@ import type {
   PersistedAsset,
 } from './types';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 interface ListAsset extends PersistedAsset {
   alt?: string;
 }
 
 let {
+  timeZone = 'UTC',
   assets,
   selectedIds,
   sort,
@@ -73,7 +76,8 @@ function isImage(asset: ListAsset): boolean {
 
 function formatDate(date: Date | string): string {
   const d = date instanceof Date ? date : new Date(date);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(i18n.locale, {
+    timeZone,
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -120,19 +124,19 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
             aria-label={t(M['assets.asset_list.select_all'])}
           />
         </th>
-        <th class="smrt-asset-list__col-thumb" data-smrt-part="cell">Preview</th>
+        <th class="smrt-asset-list__col-thumb" data-smrt-part="cell">{t(L["assets.ui.preview"])}</th>
         <th class="smrt-asset-list__col-name" data-smrt-part="cell">
           <Button variant="ghost" size="sm" onclick={() => handleSort('name')}>
-            Name <span class="smrt-asset-list__sort-indicator" data-smrt-part="icon">{getSortIndicator('name')}</span>
+            {t(L["assets.ui.name"])} <span class="smrt-asset-list__sort-indicator" data-smrt-part="icon">{getSortIndicator('name')}</span>
           </Button>
         </th>
-        <th class="smrt-asset-list__col-type" data-smrt-part="cell">Type</th>
+        <th class="smrt-asset-list__col-type" data-smrt-part="cell">{t(L["assets.ui.type"])}</th>
         <th class="smrt-asset-list__col-date" data-smrt-part="cell">
           <Button variant="ghost" size="sm" onclick={() => handleSort('createdAt')}>
-            Created <span class="smrt-asset-list__sort-indicator" data-smrt-part="icon">{getSortIndicator('createdAt')}</span>
+            {t(L["assets.ui.created"])} <span class="smrt-asset-list__sort-indicator" data-smrt-part="icon">{getSortIndicator('createdAt')}</span>
           </Button>
         </th>
-        <th class="smrt-asset-list__col-status" data-smrt-part="cell">Status</th>
+        <th class="smrt-asset-list__col-status" data-smrt-part="cell">{t(L["assets.ui.status"])}</th>
       </tr>
     </thead>
     <tbody class="smrt-asset-list__body" data-smrt-part="body">
@@ -198,7 +202,7 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
                 class="smrt-asset-list__row-name"
                 onclick={() => onAssetClick(asset)}
               >
-                {asset.name || 'Untitled'}
+                {asset.name || t(L["assets.ui.untitled"])}
               </Button>
               {#if asset.description}
                 <span class="smrt-asset-list__row-desc" data-smrt-part="body">{asset.description}</span>
@@ -212,7 +216,7 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
             </td>
             <td class="smrt-asset-list__col-status" data-smrt-part="cell">
               <span class="smrt-asset-list__status-dot" class:smrt-asset-list__status-dot-active={asset.statusSlug === 'active' || asset.statusSlug === 'published'} data-smrt-part="status"></span>
-              {asset.statusSlug || 'draft'}
+              {enumLabel(t, asset.statusSlug || 'draft')}
             </td>
           </tr>
         {/each}
@@ -302,7 +306,7 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
     display: inline-block;
     width: 8px;
     height: 8px;
-    margin-right: var(--smrt-spacing-1);
+    margin-inline-end: var(--smrt-spacing-1);
   }
   /* Sort — renders via <Button> (issue #1589). Overrides reset it to an inline
   header-text button and reach the child <button> via :global(). */
@@ -340,7 +344,7 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
     border-bottom: var(--smrt-hairline);
   }
   .smrt-asset-list__head th {
-    text-align: left;
+    text-align: start;
     font-weight: var(--smrt-typography-weight-semibold, 600);
     color: var(--smrt-color-on-surface);
   }
@@ -384,7 +388,7 @@ function setIndeterminate(node: HTMLInputElement, value: boolean) {
     font-family: inherit;
     font-size: inherit;
     color: inherit;
-    text-align: left;
+    text-align: start;
   }
   .smrt-asset-list__col-name :global(.smrt-asset-list__row-name:hover) {
     text-decoration: underline;

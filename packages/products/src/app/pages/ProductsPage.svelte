@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../lib/component-messages.js';
 import ProductCatalog from '../../lib/features/ProductCatalog.svelte';
 import { M } from '../../lib/i18n.js';
 import AppLayout from '../layouts/AppLayout.svelte';
@@ -11,7 +12,7 @@ const { t } = useI18n();
   {#snippet children()}
     <div class="smrt-products-page__root" data-smrt-part="body">
       <div class="smrt-products-page__header" data-smrt-part="header">
-        <h1>Products</h1>
+        <h1>{t(B["products.products_page.products"])}</h1>
         <p class="smrt-products-page__description" data-smrt-part="meta">
           {t(M['products.products_page.description'])}
         </p>
@@ -24,7 +25,7 @@ const { t } = useI18n();
       <div class="smrt-products-page__integration" data-smrt-part="body">
         <div class="smrt-products-page__cards" data-smrt-part="list">
           <div class="smrt-products-page__card" data-smrt-part="item">
-            <h3>🔄 Auto-Generated</h3>
+            <h3>{t(B["products.products_page.auto_generated"])}</h3>
             <p>{t(M['products.products_page.auto_generated_text'])}</p>
           </div>
           
@@ -34,12 +35,12 @@ const { t } = useI18n();
           </div>
           
           <div class="smrt-products-page__card" data-smrt-part="item">
-            <h3>📦 Federatable</h3>
+            <h3>{t(B["products.products_page.federatable"])}</h3>
             <p>{t(M['products.products_page.federatable_text'])}</p>
           </div>
           
           <div class="smrt-products-page__card" data-smrt-part="item">
-            <h3>📚 Library</h3>
+            <h3>{t(B["products.products_page.library"])}</h3>
             <p>{t(M['products.products_page.library_text'])}</p>
           </div>
         </div>

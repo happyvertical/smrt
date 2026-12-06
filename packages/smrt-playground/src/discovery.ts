@@ -10,7 +10,7 @@ import {
 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { glob } from 'tinyglobby';
-import { coercePlaygroundModules } from './runtime.js';
+import { playgroundModulesFromExports } from './runtime.js';
 import type {
   DiscoveredInstalledPlayground,
   DiscoveredPlaygroundTarget,
@@ -209,10 +209,7 @@ export async function importPlaygroundModule(
       ? await importPathModule(resolve(input))
       : await import(input);
 
-  const module = imported.default ?? imported.playground ?? imported;
-  return module && typeof module === 'object'
-    ? coercePlaygroundModules(module as SmrtPlaygroundModule)
-    : [];
+  return playgroundModulesFromExports(imported);
 }
 
 async function importPathModule(inputPath: string): Promise<unknown> {

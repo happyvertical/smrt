@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * ReferrerEarningsSummary — referrer-portal balance tiles (#1933).
  *
@@ -28,16 +34,28 @@ interface Tile {
 const tiles = $derived.by((): Tile[] => {
   if (!balance) return [];
   return [
-    { label: 'Pending (clearing)', amountCents: balance.pendingCents },
-    { label: 'Earned', amountCents: balance.earnedCents },
-    { label: 'Approved', amountCents: balance.approvedCents },
-    { label: 'Payable', amountCents: balance.payableCents },
     {
-      label: 'Unsettled adjustments',
+      label: t(B['sales.referrer_earnings_summary.pending_clearing']),
+      amountCents: balance.pendingCents,
+    },
+    {
+      label: t(B['sales.referrer_earnings_summary.earned']),
+      amountCents: balance.earnedCents,
+    },
+    {
+      label: t(B['sales.referrer_earnings_summary.approved']),
+      amountCents: balance.approvedCents,
+    },
+    {
+      label: t(B['sales.referrer_earnings_summary.payable']),
+      amountCents: balance.payableCents,
+    },
+    {
+      label: t(B['sales.referrer_earnings_summary.unsettled_adjustments']),
       amountCents: balance.unsettledAdjustmentCents,
     },
     {
-      label: 'Net payable',
+      label: t(B['sales.referrer_earnings_summary.net_payable']),
       amountCents: balance.netPayableCents,
       emphasis: true,
     },
@@ -47,14 +65,14 @@ const tiles = $derived.by((): Tile[] => {
 
 <div class="smrt-referrer-earnings-summary__root" data-smrt-component="ReferrerEarningsSummary">
   {#if !balance}
-    <p class="smrt-referrer-earnings-summary__empty" data-smrt-part="empty">No earnings yet.</p>
+    <p class="smrt-referrer-earnings-summary__empty" data-smrt-part="empty">{t(B["sales.referrer_earnings_summary.no_earnings_yet"])}</p>
   {:else}
     <dl class="smrt-referrer-earnings-summary__tiles" data-smrt-part="list">
       {#each tiles as tile (tile.label)}
         <div class="smrt-referrer-earnings-summary__tile" class:smrt-referrer-earnings-summary__emphasis={tile.emphasis} data-smrt-part="item">
           <dt>{tile.label}</dt>
           <dd class:smrt-referrer-earnings-summary__negative={tile.amountCents < 0} data-smrt-part="value">
-            {formatCents(tile.amountCents, balance.currency, locale)}
+            {formatCents(tile.amountCents, balance.currency, locale ?? i18n.locale)}
           </dd>
         </div>
       {/each}

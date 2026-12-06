@@ -115,7 +115,7 @@ describe('CustomerSelect', () => {
     const onchange = vi.fn();
     render(CustomerSelect, { props: customerProps({ onCreate, onchange }) });
     await userEvent.type(screen.getByRole('combobox', { name: 'Customer' }), 'umb');
-    await userEvent.click(screen.getByRole('button', { name: '+ New customer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New customer' }));
     await waitFor(() => expect(onchange).toHaveBeenCalledWith('c9'));
     expect(onCreate).toHaveBeenCalledWith('umb');
     expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveValue('Umbrella');
@@ -156,7 +156,7 @@ describe('CustomerSelect', () => {
     expect(await screen.findByRole('option', { name: /Acme Corp/ })).toHaveTextContent(
       'Aktiv · Großhandel',
     );
-    expect(screen.getByRole('button', { name: '+ Neuer Kunde' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Neuer Kunde' })).toBeInTheDocument();
   });
 });
 
@@ -186,6 +186,6 @@ describe('VendorSelect', () => {
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: 'Vendor' })).toHaveValue('Northstar Supply'),
     );
-    expect(screen.getByRole('button', { name: '+ New vendor' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New vendor' })).toBeInTheDocument();
   });
 });

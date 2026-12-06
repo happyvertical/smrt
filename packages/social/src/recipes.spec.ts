@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localizeRecipeDefinition } from '@happyvertical/smrt-core/cookbook/engine';
 import { ManifestGenerator } from '@happyvertical/smrt-core/manifest';
 import { ManifestAdapter, OxcScanner } from '@happyvertical/smrt-scanner';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { messageCatalog } from './i18n/catalog.js';
 import {
   SocialAccount,
   SocialPost,
@@ -85,6 +87,43 @@ describe('social recipes (#4409)', () => {
       expect(recipe?.label).toBe('Social');
       expect(recipe?.help?.markdown).toContain('## Overview');
       expect(recipe?.help?.fieldRefs.length).toBeGreaterThan(0);
+    });
+
+    it.each([
+      ['en', 'Account', 'Post', 'account', 'post'],
+      ['es', 'Cuenta', 'Publicación', 'cuenta', 'publicación'],
+    ])('projects the %s relationship captions independently from navigation nouns', (locale, account, post, accountNoun, postNoun) => {
+      expect(recipe).toBeDefined();
+      if (!recipe) return;
+      const messages = new Map(
+        messageCatalog.messages
+          .filter((message) => message.locale === locale)
+          .map(({ key, template }) => [key, template]),
+      );
+      const projected = localizeRecipeDefinition(
+        recipe,
+        (key) => messages.get(key) ?? key,
+      );
+      expect(projected.id).toBe(recipe.id);
+      expect(projected.models).toBe(recipe.models);
+      expect(projected.nav?.map((entry) => entry.noun)).toEqual([
+        postNoun,
+        accountNoun,
+      ]);
+      expect(
+        projected.options?.[`${PACKAGE}:SocialPost`]?.fields?.socialAccountId,
+      ).toEqual({
+        ...recipe.options?.[`${PACKAGE}:SocialPost`]?.fields?.socialAccountId,
+        label: account,
+      });
+      expect(
+        projected.options?.[`${PACKAGE}:SocialPostAnalyticsSnapshot`]?.fields
+          ?.socialPostId,
+      ).toEqual({
+        ...recipe.options?.[`${PACKAGE}:SocialPostAnalyticsSnapshot`]?.fields
+          ?.socialPostId,
+        label: post,
+      });
     });
 
     it('exposes every nav model to the generated surface', () => {

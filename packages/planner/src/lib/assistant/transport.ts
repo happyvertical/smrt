@@ -13,6 +13,14 @@ import {
 } from '@happyvertical/smrt-chat/svelte';
 import { resolveRuntimeReportTimeRange } from '@happyvertical/smrt-reports/spec';
 import { applySampleContext } from '../data/sample-context.ts';
+import { formatPlannerReceipt } from '../i18n/receipts.js';
+import { plannerErrorMessage, renderPlannerMessage } from '../i18n/stock.js';
+import {
+  english,
+  type PlannerMessageReference,
+  type PlannerPresenter,
+  type PlannerTranslate,
+} from '../i18n/translate.js';
 import {
   createSliceController,
   type PlannerController,
@@ -20,6 +28,8 @@ import {
 import type { CommandResult } from '../planner/commands/types.ts';
 import type { Recipe } from '../recipes/types.ts';
 import {
+  mergeReportIntent,
+  presentReportTemplate,
   type ReportFollowUp,
   type ReportFollowUpOption,
   type ReportIntent,
@@ -111,9 +121,13 @@ export interface BrowserTransportOptions {
   acceptCommands?: boolean | (() => boolean);
   /** Said when `model()` is null; the default asks for a download. */
   unavailable?: string | (() => string);
+  /** Optional key for a planner-authored unavailable notice; custom messages have none. */
+  unavailableMessageKey?: string | (() => string);
   now?: () => number;
   /** Called with each reply the model produced (not errors), e.g. to read it aloud. */
   onReply?: (text: string) => void;
+  /** Native read-aloud can present the same authored reply as the dock. */
+  onReplyPresentation?: (text: string, present: PlannerPresenter) => void;
   /**
    * The menu sections the assistant may open (`focus` with a `section`):
    * only where the running app navigates to them. Omitted or empty, the
@@ -135,7 +149,33 @@ export interface PlannerConversationSeed {
   messages: readonly { role: 'user' | 'assistant'; content: string }[];
 }
 
+interface ReportDescriptionPresentation {
+  specHash: string;
+  present: PlannerPresenter;
+}
+
+interface PlannerTurnReply {
+  reportDescription?: ReportDescriptionPresentation;
+  content: string;
+  refs?: unknown;
+  localization?: PlannerMessageReference;
+  present?: PlannerPresenter;
+}
+
 export interface BrowserAssistantTransport extends AssistantTransport {
+  /** Sidecar registered only for an authored tool message, preserved across owned transcript clones by message ID plus validated spec hash. */
+  presentReportDescription?(
+    messageId: string | undefined,
+    specHash: string,
+    t: PlannerTranslate,
+    locale: string,
+  ): string | undefined;
+  /** Present only explicitly authored interface messages; model/user text stays verbatim. */
+  presentMessage?(
+    message: Pick<AssistantMessage, 'id' | 'content' | 'toolCallData'>,
+    t: PlannerTranslate,
+    locale?: string,
+  ): string;
   /** The actual native thread, without the inference wire's history limits. */
   conversation(): AssistantMessage[];
   /** Observe cloned transcript snapshots, including tool outcomes and busy changes. */
@@ -178,18 +218,20 @@ function runCommand(
   controller: PlannerController,
   name: 'set_settings' | 'set_theme',
   input: object,
-): { summary: string; undoId?: string } {
+): {
+  summary: string;
+  undoId?: string;
+  receipt?: import('../planner/commands/types.ts').CommandReceipt;
+} {
   const result = controller.run({ name, input });
   return result.ok
-    ? { summary: result.receipt.summary, undoId: result.receipt.undoId }
+    ? {
+        summary: result.receipt.summary,
+        undoId: result.receipt.undoId,
+        receipt: result.receipt,
+      }
     : { summary: '' };
 }
-
-const runSummary = (
-  controller: PlannerController,
-  name: 'set_settings' | 'set_theme',
-  input: object,
-) => runCommand(controller, name, input).summary;
 
 /**
  * Command calls from a host server, in order. A refused one is said once and
@@ -198,7 +240,7 @@ const runSummary = (
 function runCommands(
   controller: PlannerController,
   calls: readonly { name: string; input: unknown }[],
-): { summary: string; results: CommandResult[] } {
+): { summary: string; results: CommandResult[]; present?: PlannerPresenter } {
   const lines: string[] = [];
   const results: CommandResult[] = [];
   for (const call of calls) {
@@ -212,7 +254,22 @@ function runCommands(
     }
     if (result.receipt.summary) lines.push(result.receipt.summary);
   }
-  return { summary: lines.join(' '), results };
+  return {
+    summary: lines.join(' '),
+    results,
+    present: (t, locale) =>
+      results
+        .map((result, index) =>
+          result.ok
+            ? formatPlannerReceipt(result.receipt, t, locale)
+            : t('planner.copy.the_server_s_command_was_refused_detail_2de817', {
+                command: calls[index].name,
+                detail: result.error.message,
+              }),
+        )
+        .filter(Boolean)
+        .join(' '),
+  };
 }
 
 /** Said when a turn changed nothing and the model's sentence was not a question. */
@@ -225,6 +282,27 @@ export const REPORTS_UNAVAILABLE =
 /** The tool call a report preview rides on, as smrt-chat names it. */
 export const REPORT_DEFINE_TOOL = 'reports.runtime.define';
 
+function presentReportQuestion(
+  followUp: ReportFollowUp,
+  t: PlannerTranslate,
+): string {
+  if (!followUp.promptKey) return followUp.prompt;
+  const value = presentReportTemplate(
+    t,
+    followUp.promptKey,
+    followUp.variables,
+  );
+  return value === followUp.promptKey ? followUp.prompt : value;
+}
+function presentReportOption(
+  option: ReportFollowUpOption,
+  t: PlannerTranslate,
+): string {
+  if (!option.labelKey) return option.label;
+  const value = presentReportTemplate(t, option.labelKey, option.variables);
+  return value === option.labelKey ? option.label : value;
+}
+
 /** A report follow-up as smrt-chat's structured question (a form in the dock). */
 export function reportQuestion(
   followUp: ReportFollowUp,
@@ -234,34 +312,29 @@ export function reportQuestion(
     kind: ASSISTANT_QUESTION_KIND,
     id,
     prompt: followUp.prompt,
+    ...(followUp.promptKey ? { promptKey: followUp.promptKey } : {}),
+    ...(followUp.variables ? { variables: followUp.variables } : {}),
     fields: [
       {
         name: followUp.field,
         label: followUp.label,
+        ...(followUp.labelKey ? { labelKey: followUp.labelKey } : {}),
+        ...(followUp.variables ? { variables: followUp.variables } : {}),
         type: 'choice',
-        options: followUp.options.map(({ value, label, keywords }) => ({
-          value,
-          label,
-          ...(keywords ? { keywords } : {}),
-        })),
+        options: followUp.options.map(
+          ({ value, label, labelKey, variables, keywords }) => ({
+            value,
+            label,
+            ...(labelKey ? { labelKey } : {}),
+            ...(variables ? { variables } : {}),
+            ...(keywords ? { keywords } : {}),
+          }),
+        ),
         default: followUp.default,
         required: true,
       },
     ],
   };
-}
-
-/** Merge a follow-up pick or a model's partial answer into a pending intent. */
-function mergeIntent(
-  base: ReportIntent,
-  patch: Partial<ReportIntent>,
-): ReportIntent {
-  const out: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) delete out[key];
-    else out[key] = value;
-  }
-  return out as unknown as ReportIntent;
 }
 
 /** Words that are filler, or time words the report reads itself. */
@@ -360,8 +433,21 @@ const sameFollowUp = (a: ReportFollowUp, b: ReportFollowUp) =>
     b.options.map((o) => o.value).join('|');
 
 /** What the chat says under a report preview. */
-export function reportPreviewText(title: string, rows: number): string {
-  return `Here is a preview of ${title} (${rows} ${rows === 1 ? 'row' : 'rows'}). Approve it to save it under Saved reports.`;
+export function reportPreviewText(
+  title: string,
+  rows: number,
+  t: PlannerTranslate = english,
+  locale?: string,
+): string {
+  return t(
+    rows === 1
+      ? 'planner.copy.here_is_a_preview_of_title_count_row_approve_it_to_save_5184ca'
+      : 'planner.copy.here_is_a_preview_of_title_count_rows_approve_it_to_sav_38b3be',
+    {
+      title,
+      count: locale ? new Intl.NumberFormat(locale).format(rows) : rows,
+    },
+  );
 }
 
 /** The Reports menu entry (reports.runtime's RuntimeReport). */
@@ -378,10 +464,13 @@ export function honestReply(
   line: string,
   summary: string,
   offered: boolean,
+  t: PlannerTranslate = english,
 ): string {
   if (summary) return summary;
   if (offered || line.trim().endsWith('?')) return line;
-  return [line, NOTHING_CHANGED].filter(Boolean).join(' ');
+  return [line, t('planner.copy.nothing_in_the_app_changed_bc4607')]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Open a menu section through `focus`; what happened, failure included. */
@@ -389,9 +478,18 @@ function openSection(
   controller: PlannerController,
   id: string,
   menu: readonly { id: string; label: string }[],
+  onPresentation?: (present: PlannerPresenter) => void,
 ): string {
   const label = menu.find((section) => section.id === id)?.label ?? id;
   const result = controller.run({ name: 'focus', input: { section: id } });
+  onPresentation?.((t) =>
+    result.ok
+      ? t('planner.copy.opened_label_968f56', { label })
+      : t('planner.copy.could_not_open_label_detail_d71ea4', {
+          label,
+          detail: result.error.message,
+        }),
+  );
   return result.ok
     ? `Opened ${label}.`
     : `Could not open ${label}: ${result.error.message}`;
@@ -444,6 +542,12 @@ export function createBrowserAssistantTransport(
     lastMessageAt: null,
   };
   const messages: AssistantMessage[] = [];
+  const presenters = new Map<string, PlannerPresenter>();
+  const reportDescriptions = new Map<string, ReportDescriptionPresentation>();
+  const authoredMessages = new Map<
+    string,
+    NonNullable<PlannerTurnReply['localization']>
+  >();
   const seen = new Map<string, AssistantSendMessageResult>();
   const seeds = new Set<string>();
   const listeners = new Set<(messages: AssistantMessage[]) => void>();
@@ -504,9 +608,20 @@ export function createBrowserAssistantTransport(
     text: string,
     previous: ReportFollowUp | null,
     current: () => boolean,
-  ): Promise<{ text: string; ref?: unknown; added: string[] }> {
+  ): Promise<{
+    text: string;
+    ref?: unknown;
+    added: string[];
+    present?: PlannerPresenter;
+    reportDescription?: ReportDescriptionPresentation;
+  }> {
     const defined = await reports.define(intent, text);
-    if (!current()) return { added: [], text: 'Stopped.' };
+    if (!current())
+      return {
+        added: [],
+        text: 'Stopped.',
+        present: (t) => t('planner.copy.stopped_f8ec77'),
+      };
     if (defined.ok) {
       pending = null;
       // Reports must be on to keep the report; turning it on is a command
@@ -516,11 +631,26 @@ export function createBrowserAssistantTransport(
         : applyRecipes(planner, { add: [REPORTS_RECIPE], remove: [] }).added;
       return {
         added,
+        ...(defined.descriptionPresent
+          ? {
+              reportDescription: {
+                specHash: defined.proposal.specHash,
+                present: defined.descriptionPresent,
+              },
+            }
+          : {}),
         ref: {
           name: REPORT_DEFINE_TOOL,
           phase: 'preview',
           result: defined.proposal,
         },
+        present: (t, locale) =>
+          reportPreviewText(
+            defined.proposal.spec.title,
+            defined.proposal.preview.rowCount,
+            t,
+            locale,
+          ),
         text: reportPreviewText(
           defined.proposal.spec.title,
           defined.proposal.preview.rowCount,
@@ -530,25 +660,56 @@ export function createBrowserAssistantTransport(
     const followUp = defined.followUp;
     if (!followUp) {
       pending = null;
-      return { added: [], text: defined.question };
+      return {
+        added: [],
+        text: defined.question,
+        present:
+          defined.questionPresent ??
+          (defined.questionMessage
+            ? (t) => {
+                const reference = defined.questionMessage;
+                return reference
+                  ? t(reference.key, reference.vars)
+                  : defined.question;
+              }
+            : undefined),
+      };
     }
     if (previous && sameFollowUp(previous, followUp)) {
       const pick = followUp.options.find((o) => o.value === followUp.default);
       if (pick) {
         const next = await buildReport(
           reports,
-          mergeIntent(intent, pick.apply),
+          mergeReportIntent(intent, pick.apply),
           text,
           followUp,
           current,
         );
-        if (!current()) return { added: [], text: 'Stopped.' };
-        return { ...next, text: `I went with ${pick.label}. ${next.text}` };
+        if (!current())
+          return {
+            added: [],
+            text: 'Stopped.',
+            present: (t) => t('planner.copy.stopped_f8ec77'),
+          };
+        return {
+          ...next,
+          text: `I went with ${pick.label}. ${next.text}`,
+          present: (t, locale) =>
+            t('planner.copy.i_went_with_option_reply_9d2b3b', {
+              option: presentReportOption(pick, t),
+              reply: next.present?.(t, locale) ?? next.text,
+            }),
+        };
       }
     }
     const question = reportQuestion(followUp, `report-${++questions}`);
     pending = { intent, followUp, question, text };
-    return { added: [], ref: question, text: followUp.prompt };
+    return {
+      added: [],
+      ref: question,
+      text: followUp.prompt,
+      present: (t) => presentReportQuestion(followUp, t),
+    };
   }
 
   /** The option a form submission or a typed answer picked. */
@@ -567,17 +728,21 @@ export function createBrowserAssistantTransport(
     option: ReportFollowUpOption,
     reply: string,
     isCurrent: () => boolean,
-  ): Promise<{ content: string; refs?: unknown }> {
+  ): Promise<PlannerTurnReply> {
     const current = pending;
     if (!current) return { content: '' };
     const built = await buildReport(
       reports,
-      mergeIntent(current.intent, option.apply),
+      mergeReportIntent(current.intent, option.apply),
       `${current.text} ${reply}`.trim(),
       current.followUp,
       isCurrent,
     );
-    if (!isCurrent()) return { content: 'Stopped.' };
+    if (!isCurrent())
+      return {
+        content: 'Stopped.',
+        localization: { key: 'planner.copy.stopped_f8ec77' },
+      };
     const content = [
       describeChange(
         { added: built.added, removed: [], kept: [] },
@@ -587,8 +752,28 @@ export function createBrowserAssistantTransport(
     ]
       .filter(Boolean)
       .join(' ');
-    if (content) options.onReply?.(content);
-    return { content, refs: built.ref };
+    const present: PlannerPresenter = (t, locale) =>
+      [
+        describeChange(
+          { added: built.added, removed: [], kept: [] },
+          options.recipes,
+          t,
+          locale,
+        ),
+        built.present?.(t, locale) ?? built.text,
+      ]
+        .filter(Boolean)
+        .join(' ');
+    if (content) {
+      options.onReply?.(content);
+      options.onReplyPresentation?.(content, present);
+    }
+    return {
+      content,
+      refs: built.ref,
+      reportDescription: built.reportDescription,
+      present,
+    };
   }
 
   const reportsHost = () =>
@@ -616,6 +801,22 @@ export function createBrowserAssistantTransport(
     thread.messageCount = messages.length;
     thread.lastMessageAt = message.createdAt;
     if (notifyChange) notify();
+    return message;
+  };
+  const pushAuthored = (
+    role: 'assistant',
+    content: string,
+    clientRequestId?: string,
+    refs?: unknown,
+    localization?: PlannerTurnReply['localization'],
+    present?: PlannerPresenter,
+    reportDescription?: ReportDescriptionPresentation,
+  ) => {
+    const message = push(role, content, clientRequestId, refs);
+    if (localization) authoredMessages.set(message.id, localization);
+    if (present) presenters.set(message.id, present);
+    if (reportDescription)
+      reportDescriptions.set(message.id, reportDescription);
     return message;
   };
   const planner =
@@ -682,7 +883,7 @@ export function createBrowserAssistantTransport(
     controller = operation.controller;
     try {
       const userMessage = push('user', input.content, input.clientRequestId);
-      let reply: { content: string; refs?: unknown } | null = null;
+      let reply: PlannerTurnReply | null = null;
       if (!host && options.hostTurn) {
         try {
           reply = await options.hostTurn({
@@ -694,22 +895,31 @@ export function createBrowserAssistantTransport(
           reply = {
             content:
               'Your request could not be confirmed. Please retry the same request.',
+            localization: {
+              key: 'planner.copy.your_request_could_not_be_confirmed_please_retry_the_sa_beb65b',
+            },
           };
         }
         if (!owns(operation)) return { inProgress: false };
         if (operation.controller.signal.aborted)
-          reply = { content: 'Stopped.' };
+          reply = {
+            content: 'Stopped.',
+            localization: { key: 'planner.copy.stopped_f8ec77' },
+          };
       }
       reply ??= await turn(input.content, operation);
       if (!owns(operation)) return { inProgress: false };
       const result: AssistantSendMessageResult = {
         inProgress: false,
         userMessage,
-        assistantMessage: push(
+        assistantMessage: pushAuthored(
           'assistant',
           reply.content,
           undefined,
           reply.refs,
+          reply.localization,
+          reply.present,
+          reply.reportDescription,
         ),
       };
       seen.set(input.clientRequestId, result);
@@ -726,7 +936,7 @@ export function createBrowserAssistantTransport(
   async function turn(
     text: string,
     operation: Operation,
-  ): Promise<{ content: string; refs?: unknown }> {
+  ): Promise<PlannerTurnReply> {
     // A typed answer to the pending report question resolves against its
     // options in code: no model turn, and "the date month" means the date by
     // month whatever the model would have made of it.
@@ -747,6 +957,18 @@ export function createBrowserAssistantTransport(
             ? options.unavailable()
             : options.unavailable) ??
           'Download a model first, then I can help. The cards on the Planner page work without one.',
+        localization: options.unavailableMessageKey
+          ? {
+              key:
+                typeof options.unavailableMessageKey === 'function'
+                  ? options.unavailableMessageKey()
+                  : options.unavailableMessageKey,
+            }
+          : !options.unavailable
+            ? {
+                key: 'planner.copy.download_a_model_first_then_i_can_help_the_cards_on_the_71875e',
+              }
+            : undefined,
       };
     }
     try {
@@ -814,7 +1036,11 @@ export function createBrowserAssistantTransport(
         signal: operation.controller.signal,
       });
       // A provider may resolve after abort instead of rejecting. Never apply it.
-      if (!active(operation)) return { content: 'Stopped.' };
+      if (!active(operation))
+        return {
+          content: 'Stopped.',
+          localization: { key: 'planner.copy.stopped_f8ec77' },
+        };
       if (
         inferenceRevision !== undefined &&
         planner.snapshot().revision !== inferenceRevision
@@ -822,6 +1048,9 @@ export function createBrowserAssistantTransport(
         return {
           content:
             'The app changed while I was preparing that reply. I have kept your newer changes and applied nothing from this reply. Please try again.',
+          localization: {
+            key: 'planner.copy.the_app_changed_while_i_was_preparing_that_reply_i_have_dac947',
+          },
         };
       }
       const change = parseChange(raw, options.recipes, cookbooks, {
@@ -842,10 +1071,11 @@ export function createBrowserAssistantTransport(
       }
       const beforeCommands = planner.snapshot();
       const applied = applyRecipes(planner, change);
-      const settingsText =
+      const settingsRun =
         options.settings && hasKeys(change.settings)
-          ? runSummary(planner, 'set_settings', change.settings)
-          : '';
+          ? runCommand(planner, 'set_settings', change.settings)
+          : null;
+      const settingsText = settingsRun?.summary ?? '';
       const previousTheme = options.theme?.read();
       const themed =
         options.theme && hasKeys(change.theme)
@@ -867,9 +1097,10 @@ export function createBrowserAssistantTransport(
         applySampleContext(change.sampleContext);
       }
       const commandText = commandRun.summary;
+      const coachingAfter = planner.snapshot();
       const coaching = appliedCoaching(
         beforeCommands,
-        planner.snapshot(),
+        coachingAfter,
         commandRun.results,
         options.recipes,
       );
@@ -886,17 +1117,24 @@ export function createBrowserAssistantTransport(
         change.open && (!reportRequest || change.open === reportsSection)
           ? change.open
           : undefined;
-      const openText = open ? openSection(planner, open, menu) : '';
+      let openPresent: PlannerPresenter | undefined;
+      const openText = open
+        ? openSection(planner, open, menu, (present) => {
+            openPresent = present;
+          })
+        : '';
       // `reports.runtime.define` (preview) then `reports.runtime.run`, by code
       // (`buildReport`). An answer to a pending follow-up merges into its
       // intent; a turn that answers nothing takes the sensible default rather
       // than asking the same question again.
       let reportText = '';
+      let reportPresent: PlannerPresenter | undefined;
+      let reportDescription: ReportDescriptionPresentation | undefined;
       let reportRef: unknown;
       let reportIntent: ReportIntent | null = null;
       let reportWords = text;
       if (asked && change.report) {
-        reportIntent = mergeIntent(asked.intent, change.report);
+        reportIntent = mergeReportIntent(asked.intent, change.report);
         reportWords = `${asked.text} ${text}`;
       } else if (change.report) {
         reportIntent = change.report;
@@ -917,9 +1155,15 @@ export function createBrowserAssistantTransport(
           asked?.followUp ?? null,
           () => active(operation),
         );
-        if (!active(operation)) return { content: 'Stopped.' };
+        if (!active(operation))
+          return {
+            content: 'Stopped.',
+            localization: { key: 'planner.copy.stopped_f8ec77' },
+          };
         applied.added.push(...built.added);
         reportText = built.text;
+        reportPresent = built.present;
+        reportDescription = built.reportDescription;
         reportRef = built.ref;
       } else if (reports && asked && !didOther) {
         // A second miss: never the identical question again.
@@ -929,14 +1173,24 @@ export function createBrowserAssistantTransport(
         if (pick) {
           const built = await buildReport(
             reports,
-            mergeIntent(asked.intent, pick.apply),
+            mergeReportIntent(asked.intent, pick.apply),
             asked.text,
             asked.followUp,
             () => active(operation),
           );
-          if (!active(operation)) return { content: 'Stopped.' };
+          if (!active(operation))
+            return {
+              content: 'Stopped.',
+              localization: { key: 'planner.copy.stopped_f8ec77' },
+            };
           applied.added.push(...built.added);
           reportText = `I went with ${pick.label}. ${built.text}`;
+          reportPresent = (t, locale) =>
+            t('planner.copy.i_went_with_option_reply_9d2b3b', {
+              option: presentReportOption(pick, t),
+              reply: built.present?.(t, locale) ?? built.text,
+            });
+          reportDescription = built.reportDescription;
           reportRef = built.ref;
         }
       } else if (asked) {
@@ -970,11 +1224,22 @@ export function createBrowserAssistantTransport(
           const question = reportQuestion(followUp, `report-${++questions}`);
           pending = { intent: { source: '' }, followUp, question, text };
           reportText = followUp.prompt;
+          reportPresent = (t) => presentReportQuestion(followUp, t);
           reportRef = question;
         } else {
           reportText = reports
             ? whichSourceQuestion(reportSources)
             : REPORTS_UNAVAILABLE;
+          reportPresent = (t) =>
+            reports
+              ? t(
+                  reportSources.length
+                    ? 'planner.copy.which_records_should_the_report_cover_ed36d0'
+                    : 'planner.copy.which_records_should_the_report_cover_add_a_recipe_with_668061',
+                )
+              : t(
+                  'planner.copy.building_a_report_needs_the_planner_app_and_its_sample__8b9c84',
+                );
         }
       }
       const summary = [ran, reportText].filter(Boolean).join(' ');
@@ -1000,20 +1265,92 @@ export function createBrowserAssistantTransport(
       const reply = [honestReply(line, summary, !!offer), coaching]
         .filter(Boolean)
         .join(' ');
-      if (reply) options.onReply?.(reply);
+      const present: PlannerPresenter = (t, locale) => {
+        const displayedRan = [
+          describeChange(applied, options.recipes, t, locale),
+          settingsRun?.receipt
+            ? formatPlannerReceipt(settingsRun.receipt, t, locale)
+            : settingsText,
+          themed?.receipt
+            ? formatPlannerReceipt(themed.receipt, t, locale)
+            : (themed?.summary ?? ''),
+          commandRun.present?.(t, locale) ?? commandText,
+          openPresent?.(t, locale) ?? openText,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const displayedSummary = [
+          displayedRan,
+          reportPresent?.(t, locale) ?? reportText,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const displayedLine =
+          (change.replyKey ? t(change.replyKey) : change.reply) ||
+          (offered
+            ? t('planner.copy.set_up_name_aba2e0', { name: offered.name })
+            : '');
+        return [
+          honestReply(displayedLine, displayedSummary, !!offer, t),
+          appliedCoaching(
+            beforeCommands,
+            coachingAfter,
+            commandRun.results,
+            options.recipes,
+            t,
+          ),
+        ]
+          .filter(Boolean)
+          .join(' ');
+      };
+      if (reply) {
+        options.onReply?.(reply);
+        options.onReplyPresentation?.(reply, present);
+      }
       // One ref renders as is; several in one turn (a cookbook offer, a theme
       // Undo, a report preview) ride together.
       const all = [offer, undo, reportRef].filter(Boolean);
-      const refs = all.length > 1 ? all : all[0];
-      return { content: reply, refs };
+      return {
+        content: reply,
+        refs: all.length > 1 ? all : all[0],
+        reportDescription,
+        present,
+      };
     } catch (error) {
-      if (!active(operation)) return { content: 'Stopped.' };
+      if (!active(operation))
+        return {
+          content: 'Stopped.',
+          localization: { key: 'planner.copy.stopped_f8ec77' },
+        };
       const detail = error instanceof Error ? error.message : String(error);
-      return { content: `Sorry, the model could not answer: ${detail}` };
+      return {
+        content: `Sorry, the model could not answer: ${detail}`,
+        present: (t, locale) =>
+          t('planner.copy.sorry_the_model_could_not_answer_detail_8ed9f1', {
+            detail: renderPlannerMessage(plannerErrorMessage(error), t, locale),
+          }),
+      };
     }
   }
 
   return {
+    presentReportDescription(messageId, specHash, t, locale) {
+      const registered = messageId
+        ? reportDescriptions.get(messageId)
+        : undefined;
+      return registered?.specHash === specHash
+        ? registered.present(t, locale)
+        : undefined;
+    },
+    presentMessage(message, t, locale = 'en') {
+      const presenter = presenters.get(message.id);
+      if (presenter) return presenter(t, locale);
+      const ref = authoredMessages.get(message.id);
+      if (ref) return t(ref.key, ref.vars);
+      return message.id === greeting.id && message.content === GREETING
+        ? t('planner.copy.what_would_you_like_to_build_43083d')
+        : message.content;
+    },
     conversation,
     get resetRevision() {
       return generation;
@@ -1070,6 +1407,9 @@ export function createBrowserAssistantTransport(
       controller = null;
       pending = null;
       messages.splice(0);
+      authoredMessages.clear();
+      reportDescriptions.clear();
+      presenters.clear();
       seen.clear();
       seeds.clear();
       sent = false;
@@ -1129,11 +1469,14 @@ export function createBrowserAssistantTransport(
         const result: AssistantSendMessageResult = {
           inProgress: false,
           ...(asked ? { messages: [asked] } : {}),
-          assistantMessage: push(
+          assistantMessage: pushAuthored(
             'assistant',
             reply.content,
             undefined,
             reply.refs,
+            reply.localization,
+            reply.present,
+            reply.reportDescription,
           ),
         };
         seen.set(input.clientRequestId, result);

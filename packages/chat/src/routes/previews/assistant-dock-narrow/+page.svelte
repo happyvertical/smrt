@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../../../svelte/strings.js';
+
+const { t } = useI18n();
+
 /**
  * AssistantDock width fixture (#3000).
  *
@@ -21,7 +26,7 @@ const docks = [250, 285, 800].map((width) => ({
 </script>
 
 <svelte:head>
-  <title>AssistantDock width fixture</title>
+  <title>{t(L['chat.page.assistantdock_width_fixture'])}</title>
 </svelte:head>
 
 <ThemeProvider colorScheme="light">

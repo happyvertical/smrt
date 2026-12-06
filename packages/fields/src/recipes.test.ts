@@ -86,6 +86,7 @@ describe('fields recipes (#3719)', () => {
           kind: 'settings-panel',
           export: `${PACKAGE}/svelte#FieldPolicyControlPanel`,
           label: 'Form defaults',
+          labelKey: 'fields.recipe.label_3',
         },
       ]);
       expect(recipe.runtime).toBe('server');

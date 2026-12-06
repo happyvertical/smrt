@@ -18,7 +18,8 @@ export interface Props {
   disabled?: boolean;
 }
 let { onsubmit, disabled = false }: Props = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 let type = $state('feature');
 let title = $state('');
 let description = $state('');

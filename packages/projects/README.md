@@ -313,3 +313,11 @@ This additive contract adds `question_options` and `selected_option_id` columns
 to `project_questions`, and `answer_selection` to `project_governance_events`.
 Consumers must run their normal manifest-driven database migration before using
 the new released surface. It introduces no new model or table.
+
+## Localization
+
+The pure `@happyvertical/smrt-projects/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
+
+Date-bearing components use the active locale and accept a `timeZone` display override, defaulting to UTC for stable server/client output. Wire dates and monetary minor units are unchanged.
+
+The catalog also exports pure `fieldEnglishMessages` and `fieldSpanishMessages` for code-owned generated model labels and declared help. Keys use the owning npm identity and exact concrete class/field case (`projects.fields.ClassName.fieldName.label` and `.description`). This display metadata does not change model values, schema defaults, or stored content; explicit/custom presentation keys retain priority in the generated-field renderer.

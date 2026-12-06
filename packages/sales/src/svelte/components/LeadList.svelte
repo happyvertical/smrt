@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B, localizeStatus } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * LeadList — CRM lead worklist (#1924).
  *
@@ -84,16 +90,16 @@ let {
   onDisqualify,
 }: Props = $props();
 
-const filters: { value: LeadInboxFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'new', label: 'New' },
-  { value: 'working', label: 'Working' },
-  { value: 'qualified', label: 'Qualified' },
-  { value: 'disqualified', label: 'Disqualified' },
-  { value: 'merged', label: 'Merged' },
-  { value: 'unassigned', label: 'Unassigned' },
-  { value: 'overdue', label: 'Overdue' },
-];
+const filters: { value: LeadInboxFilter; label: string }[] = $derived([
+  { value: 'all', label: t(B['sales.lead_list.all']) },
+  { value: 'new', label: t(B['sales.lead_list.new']) },
+  { value: 'working', label: t(B['sales.lead_list.working']) },
+  { value: 'qualified', label: t(B['sales.lead_list.qualified']) },
+  { value: 'disqualified', label: t(B['sales.lead_list.disqualified']) },
+  { value: 'merged', label: t(B['sales.lead_list.merged']) },
+  { value: 'unassigned', label: t(B['sales.lead_list.unassigned']) },
+  { value: 'overdue', label: t(B['sales.lead_list.overdue']) },
+]);
 
 const pageCount = $derived(
   Math.max(1, Math.ceil(total / Math.max(1, pageSize))),
@@ -106,8 +112,8 @@ function handleAssign(leadId: string, event: Event) {
 </script>
 
 <div class="smrt-lead-list__root" data-smrt-component="LeadList">
-  <nav class="smrt-lead-list__toolbar" data-smrt-part="actions" aria-label="Lead inbox filters">
-    <div class="smrt-lead-list__filters" data-smrt-part="filters" role="group" aria-label="Filter leads">
+  <nav class="smrt-lead-list__toolbar" data-smrt-part="actions" aria-label={t(B["sales.lead_list.lead_inbox_filters"])}>
+    <div class="smrt-lead-list__filters" data-smrt-part="filters" role="group" aria-label={t(B["sales.lead_list.filter_leads"])}>
       {#each filters as filter (filter.value)}
         <Button
           variant="ghost"
@@ -120,27 +126,27 @@ function handleAssign(leadId: string, event: Event) {
         </Button>
       {/each}
     </div>
-    <label class="smrt-lead-list__sort" data-smrt-part="field">Sort
+    <label class="smrt-lead-list__sort" data-smrt-part="field">{t(B["sales.lead_list.sort"])}
       <Select value={sort} disabled={!onSortChange} onchange={(event) => onSortChange?.((event.currentTarget as HTMLSelectElement).value as LeadInboxSort)}>
-        <option value="created">Recently received</option>
-        <option value="next_action">Next action due</option>
-        <option value="name">Name</option>
+        <option value="created">{t(B["sales.lead_list.recently_received"])}</option>
+        <option value="next_action">{t(B["sales.lead_list.next_action_due"])}</option>
+        <option value="name">{t(B["sales.lead_list.name"])}</option>
       </Select>
     </label>
   </nav>
   {#if leads.length === 0}
-    <p class="smrt-lead-list__empty" data-smrt-part="empty">No leads yet.</p>
+    <p class="smrt-lead-list__empty" data-smrt-part="empty">{t(B["sales.lead_list.no_leads_yet"])}</p>
   {:else}
     <table>
       <thead data-smrt-part="header">
         <tr>
-          <th scope="col">Lead</th>
-          <th scope="col">Contact</th>
-          <th scope="col">Source</th>
-          <th scope="col">Owner</th>
-          <th scope="col">Status</th>
-          <th scope="col">Next action</th>
-          <th scope="col"><span class="smrt-lead-list__visually-hidden" data-smrt-part="label">Actions</span></th>
+          <th scope="col">{t(B["sales.lead_list.lead"])}</th>
+          <th scope="col">{t(B["sales.lead_list.contact"])}</th>
+          <th scope="col">{t(B["sales.lead_list.source"])}</th>
+          <th scope="col">{t(B["sales.lead_list.owner"])}</th>
+          <th scope="col">{t(B["sales.lead_list.status"])}</th>
+          <th scope="col">{t(B["sales.lead_list.next_action"])}</th>
+          <th scope="col"><span class="smrt-lead-list__visually-hidden" data-smrt-part="label">{t(B["sales.lead_list.actions"])}</span></th>
         </tr>
       </thead>
       <tbody data-smrt-part="body">
@@ -167,11 +173,11 @@ function handleAssign(leadId: string, event: Event) {
                 <span class="smrt-lead-list__secondary" data-smrt-part="meta">{lead.organizationName}</span>
               {/if}
               {#if lead.receivedLabel || lead.createdAt}
-                <span class="smrt-lead-list__secondary" data-smrt-part="meta">{lead.receivedLabel ?? `Received ${formatDate(lead.createdAt, locale)}`}</span>
+                <span class="smrt-lead-list__secondary" data-smrt-part="meta">{lead.receivedLabel ?? t(B["sales.lead_list.received_date"], {date: formatDate(lead.createdAt, locale ?? i18n.locale)})}</span>
               {/if}
               {#if merged && lead.mergedIntoId}
                 <span class="smrt-lead-list__merged-note" data-smrt-part="meta">
-                  merged into <code>{lead.mergedIntoId.slice(0, 8)}</code>
+                  {t(B["sales.lead_list.merged_into"])} <code>{lead.mergedIntoId.slice(0, 8)}</code>
                 </span>
               {/if}
             </td>
@@ -192,10 +198,10 @@ function handleAssign(leadId: string, event: Event) {
                 <Select
                   value={lead.ownerRepId ?? ''}
                   disabled={busy}
-                  aria-label={`Assign owner for ${lead.name}`}
+                  aria-label={t(B["sales.lead_list.assign_owner_for_name"], {name: lead.name})}
                   onchange={(event) => handleAssign(lead.id, event)}
                 >
-                  <option value="" disabled>Unassigned</option>
+                  <option value="" disabled>{t(B["sales.lead_list.unassigned"])}</option>
                   {#each reps as rep (rep.id)}
                     <option value={rep.id}>{rep.name}</option>
                   {/each}
@@ -206,7 +212,7 @@ function handleAssign(leadId: string, event: Event) {
             </td>
             <td>
               <Badge variant={leadStatusBadgeVariant(lead.status)} size="sm">
-                {lead.status}
+                {localizeStatus(lead.status, t)}
               </Badge>
             </td>
             <td>
@@ -216,7 +222,7 @@ function handleAssign(leadId: string, event: Event) {
                 </span>
                 {#if lead.nextAction.dueAt}
                   <span class="smrt-lead-list__secondary" data-smrt-part="meta">
-                    due {formatDate(lead.nextAction.dueAt, locale)}
+                    {t(B["sales.lead_list.due"])} {formatDate(lead.nextAction.dueAt, locale ?? i18n.locale)}
                   </span>
                 {/if}
               {:else}
@@ -231,14 +237,14 @@ function handleAssign(leadId: string, event: Event) {
                   disabled={busy}
                   onclick={() => onQualify?.(lead.id)}
                 >
-                  Qualify
+                  {t(B["sales.lead_list.qualify"])}
                 </Button>
               {/if}
               {#if onStartWorking && lead.status === 'new'}
-                <Button variant="secondary" size="sm" disabled={busy} onclick={() => onStartWorking?.(lead.id)}>Start</Button>
+                <Button variant="secondary" size="sm" disabled={busy} onclick={() => onStartWorking?.(lead.id)}>{t(B["sales.lead_list.start"])}</Button>
               {/if}
               {#if onDisqualify && (lead.status === 'new' || lead.status === 'working')}
-                <Button variant="danger" size="sm" disabled={busy} onclick={() => onDisqualify?.(lead.id)}>Disqualify</Button>
+                <Button variant="danger" size="sm" disabled={busy} onclick={() => onDisqualify?.(lead.id)}>{t(B["sales.lead_list.disqualify"])}</Button>
               {/if}
             </td>
           </tr>
@@ -247,10 +253,10 @@ function handleAssign(leadId: string, event: Event) {
     </table>
   {/if}
   {#if total > pageSize || page > 1}
-    <div class="smrt-lead-list__pagination" data-smrt-part="footer" aria-label="Lead list pagination">
-      <Button variant="secondary" size="sm" disabled={busy || page <= 1} onclick={() => onPageChange?.(page - 1)}>Previous</Button>
-      <span>Page {page} of {pageCount} · {total} leads</span>
-      <Button variant="secondary" size="sm" disabled={busy || page >= pageCount} onclick={() => onPageChange?.(page + 1)}>Next</Button>
+    <div class="smrt-lead-list__pagination" data-smrt-part="footer" aria-label={t(B["sales.lead_list.lead_list_pagination"])}>
+      <Button variant="secondary" size="sm" disabled={busy || page <= 1} onclick={() => onPageChange?.(page - 1)}>{t(B["sales.lead_list.previous"])}</Button>
+      <span>{t(B[new Intl.PluralRules(locale ?? i18n.locale).select(total) === 'one' ? 'sales.count.page_one' : 'sales.count.page_other'], {count:new Intl.NumberFormat(locale ?? i18n.locale).format(total),page:new Intl.NumberFormat(locale ?? i18n.locale).format(page),pages:new Intl.NumberFormat(locale ?? i18n.locale).format(pageCount)})}</span>
+      <Button variant="secondary" size="sm" disabled={busy || page >= pageCount} onclick={() => onPageChange?.(page + 1)}>{t(B["sales.lead_list.next"])}</Button>
     </div>
   {/if}
 </div>

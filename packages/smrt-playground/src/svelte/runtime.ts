@@ -1,1 +1,4 @@
-export { mergePlaygroundModules } from '../runtime.js';
+export {
+  localizePlaygroundModules,
+  mergePlaygroundModules,
+} from '../runtime.js';

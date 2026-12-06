@@ -53,28 +53,38 @@ export class TaxComponent extends SmrtObject {
   @tenantId()
   tenantId = '';
 
-  @field({ description: 'The name of this tax component, for example GST.' })
+  @field({
+    description: 'The name of this tax component, for example GST.',
+    descriptionKey: 'commerce.fields.taxcomponent.name.description',
+  })
   name = '';
 
   /** Percent, not a fraction: 7.125 means 7.125%. Stored as DECIMAL. */
   @field({
     type: 'decimal',
     description: 'The tax percentage, for example 7.125 for 7.125 percent.',
+    descriptionKey: 'commerce.fields.taxcomponent.percent.description',
   })
   percent = '0.0';
 
   @crossPackageRef('@happyvertical/smrt-ledgers:Account', {
     description: 'The liability account that receives this tax component.',
+    descriptionKey:
+      'commerce.fields.taxcomponent.liabilityaccountid.description',
   })
   liabilityAccountId = '';
 
   @field({
     description:
       'Whether purchases using this component may recover the full input tax. Partial recovery is not supported.',
+    descriptionKey: 'commerce.fields.taxcomponent.recoverable.description',
   })
   recoverable = false;
 
-  @field({ description: 'Whether new tax codes and overrides may select it.' })
+  @field({
+    description: 'Whether new tax codes and overrides may select it.',
+    descriptionKey: 'commerce.fields.taxcomponent.active.description',
+  })
   active = true;
 
   constructor(options: TaxComponentOptions = {}) {

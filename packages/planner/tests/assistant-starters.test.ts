@@ -1,7 +1,12 @@
+import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { expect, it } from 'vitest';
 import { plannerConversationStarters } from '../src/lib/assistant/starters.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
 import { recipes } from '../src/lib/recipes/index.ts';
-import { plannerReportSources } from '../src/lib/reports/sources.ts';
+import {
+  plannerReportSources,
+  sourceCaptionKey,
+} from '../src/lib/reports/sources.ts';
 
 it('offers an intentional planning start for an empty app', () => {
   const result = plannerConversationStarters([]);
@@ -27,4 +32,25 @@ it('uses only real source fields for runtime report questions', () => {
   expect(result.some((value) => value.label.endsWith('totals'))).toBe(
     !!sources[0].amountField,
   );
+});
+
+it('uses only an explicit available source key for starter captions while preserving raw prompt text', () => {
+  const [source] = plannerReportSources(['commerce.invoicing'], recipes);
+  if (!source) throw new Error('No stock invoice report source');
+  const key = sourceCaptionKey(source);
+  if (!key) throw new Error('No stock invoice report caption key');
+  const store = createI18nContext(resolvePlannerSnapshot('es', { [key]: key }));
+  const caption = (name: string) =>
+    store.t('planner.copy.report_on_source_8e09ee', { source: name });
+  const starters = (input: typeof source, hasMessage = store.hasMessage) =>
+    plannerConversationStarters([input], store.t, hasMessage)[1];
+  expect(starters(source)).toEqual({
+    label: caption(key),
+    prompt: 'Create a runtime report counting Invoices in the sample data.',
+  });
+  expect(starters(source, () => false)?.label).toBe(caption('Invoices'));
+  expect(starters({ ...source, label: key })).toEqual({
+    label: caption(key),
+    prompt: `Create a runtime report counting ${key} in the sample data.`,
+  });
 });

@@ -155,6 +155,11 @@ describe('template runtime entry', () => {
         },
       }),
       cookies: {
+        get: () => undefined,
+        getAll: () => [],
+        parse() { throw new Error('no cookie parser may be used'); },
+        serialize: () => '',
+        delete() { throw new Error('no cookie may be deleted'); },
         set() {
           throw new Error('no session may be issued');
         },

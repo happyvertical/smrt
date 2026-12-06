@@ -1,15 +1,17 @@
 <script lang="ts">
 import { FieldLabel } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedMoney, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { useAppState } from '../../hooks/useAppState.svelte.js';
 import { M } from '../../i18n/strings.forms.js';
+import { L } from '../../i18n/strings.localization.js';
 import {
   type FieldDefinition,
   tryGetFormContext,
 } from '../../state/form-context.js';
 import { invalidStagedValue } from './prepare-field-value.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Field name */
@@ -231,17 +233,26 @@ $effect(() => {
         return label;
       },
       get description() {
-        let rangeDescription = '';
-        if (min !== undefined && max !== undefined) {
-          rangeDescription = ` (between $${(min / 100).toFixed(2)} and $${(max / 100).toFixed(2)})`;
-        } else if (min !== undefined) {
-          rangeDescription = ` (minimum $${(min / 100).toFixed(2)})`;
-        } else if (max !== undefined) {
-          rangeDescription = ` (maximum $${(max / 100).toFixed(2)})`;
-        }
-        return (
-          (description || 'A monetary amount in dollars') + rangeDescription
-        );
+        const text = description || t(L['ui.field_description.moneyinput']);
+        const formatBound = (bound: number) =>
+          formatLocalizedMoney(bound, { locale: i18n.locale, currency });
+        if (min !== undefined && max !== undefined)
+          return t(L['ui.field_description.range'], {
+            description: text,
+            min: formatBound(min),
+            max: formatBound(max),
+          });
+        if (min !== undefined)
+          return t(L['ui.field_description.min'], {
+            description: text,
+            min: formatBound(min),
+          });
+        if (max !== undefined)
+          return t(L['ui.field_description.max'], {
+            description: text,
+            max: formatBound(max),
+          });
+        return text;
       },
       setValue: (v: unknown) => {
         if (v === null || v === undefined || v === '') {
@@ -345,9 +356,9 @@ function handleBlur() {
   {:else if showInvalid && !isInRange}
     <div id={`${name}-error`} class="smrt-money-input__validation-error" data-smrt-part="error" role="alert">
       {#if min !== undefined && value !== null && value < min}
-        {t(M['ui.money_input.value_at_least'], { min: `${currencySymbol}${(min / 100).toFixed(2)}` })}
+        {t(M['ui.money_input.value_at_least'], { min: formatLocalizedMoney(min, { locale: i18n.locale, currency }) })}
       {:else if max !== undefined && value !== null && value > max}
-        {t(M['ui.money_input.value_at_most'], { max: `${currencySymbol}${(max / 100).toFixed(2)}` })}
+        {t(M['ui.money_input.value_at_most'], { max: formatLocalizedMoney(max, { locale: i18n.locale, currency }) })}
       {/if}
     </div>
   {/if}

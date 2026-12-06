@@ -739,12 +739,18 @@ export interface AwardValidation {
  * at least one award, distinct referrers, every fraction in (0, 1], and the
  * fractions summing to 1.0 (±{@link AWARD_FRACTION_TOLERANCE}).
  */
-export function validateAwards(awards: AttributionAward[]): AwardValidation {
+export function validateAwards(
+  awards: AttributionAward[],
+  translate?: (key: string, variables?: Record<string, string>) => string,
+  locale?: string,
+): AwardValidation {
   if (awards.length === 0) {
     return {
       valid: false,
       totalFraction: 0,
-      message: 'At least one award is required.',
+      message: translate
+        ? translate('sales.awards.required')
+        : 'At least one award is required.',
     };
   }
   const seen = new Set<string>();
@@ -754,14 +760,18 @@ export function validateAwards(awards: AttributionAward[]): AwardValidation {
       return {
         valid: false,
         totalFraction: sum,
-        message: 'Every award needs a referrer.',
+        message: translate
+          ? translate('sales.awards.referrer')
+          : 'Every award needs a referrer.',
       };
     }
     if (seen.has(award.referrerId)) {
       return {
         valid: false,
         totalFraction: sum,
-        message: 'Each referrer may receive at most one award.',
+        message: translate
+          ? translate('sales.awards.unique')
+          : 'Each referrer may receive at most one award.',
       };
     }
     seen.add(award.referrerId);
@@ -773,7 +783,9 @@ export function validateAwards(awards: AttributionAward[]): AwardValidation {
       return {
         valid: false,
         totalFraction: sum,
-        message: 'Each credit fraction must be greater than 0 and at most 1.',
+        message: translate
+          ? translate('sales.awards.fraction')
+          : 'Each credit fraction must be greater than 0 and at most 1.',
       };
     }
     sum += award.creditFraction;
@@ -782,7 +794,11 @@ export function validateAwards(awards: AttributionAward[]): AwardValidation {
     return {
       valid: false,
       totalFraction: sum,
-      message: `Credit fractions must sum to 100% — currently ${formatPercent(sum)}.`,
+      message: translate
+        ? translate('sales.awards.total', {
+            percent: formatPercent(sum, locale),
+          })
+        : `Credit fractions must sum to 100% — currently ${formatPercent(sum)}.`,
     };
   }
   return { valid: true, totalFraction: sum };
@@ -847,12 +863,13 @@ export interface CommissionFormulaParts {
 export function formatCommissionFormula(
   parts: CommissionFormulaParts,
   locale?: string,
+  fixedLabel = 'fixed',
 ): string {
   const base = formatCents(parts.baseAmountCents, parts.currency, locale);
   const share = formatPercent(parts.shareFraction, locale);
   const amount = formatCents(parts.amountCents, parts.currency, locale);
   if (parts.basis === 'fixed') {
-    return `${base} (fixed) × ${share} = ${amount}`;
+    return `${base} (${fixedLabel}) × ${share} = ${amount}`;
   }
   return `${base} × ${formatPercent(parts.rate, locale)} × ${share} = ${amount}`;
 }

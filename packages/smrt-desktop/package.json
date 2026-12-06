@@ -48,7 +48,12 @@
       "types": "./dist/launcher.d.ts",
       "import": "./dist/launcher.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
+    }
   },
   "scripts": {
     "build": "vite build",

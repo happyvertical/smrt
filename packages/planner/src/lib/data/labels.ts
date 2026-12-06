@@ -68,6 +68,7 @@ export async function recordLabel(
   record: ModelRecord,
   depth = 0,
   omitParty?: string,
+  locale?: string,
 ): Promise<string> {
   if (isProfileLabelled(model)) {
     const profile = await profileOf(source, record);
@@ -76,7 +77,7 @@ export async function recordLabel(
   }
   const party = partyField(model.fields, record);
   if (party && party.name === omitParty) {
-    const own = recordName(model, record, () => undefined);
+    const own = recordName(model, record, () => undefined, undefined, locale);
     if (own) return own;
   }
   const target = party?.related
@@ -86,10 +87,20 @@ export async function recordLabel(
   if (party && target && depth < LABEL_DEPTH) {
     const found = await source.get(target, String(record[party.name]));
     if (found) {
-      partyLabel = await recordLabel(source, target, found, depth + 1);
+      partyLabel = await recordLabel(
+        source,
+        target,
+        found,
+        depth + 1,
+        undefined,
+        locale,
+      );
     }
   }
-  return recordName(model, record, () => partyLabel) ?? shortId(record.id);
+  return (
+    recordName(model, record, () => partyLabel, undefined, locale) ??
+    shortId(record.id)
+  );
 }
 
 /**
@@ -101,6 +112,7 @@ export async function relationLabels(
   source: DataSource,
   fields: readonly CatalogField[],
   rows: readonly ModelRecord[],
+  locale?: string,
 ): Promise<Map<string, string>> {
   const labels = new Map<string, string>();
   for (const field of fields) {
@@ -119,7 +131,7 @@ export async function relationLabels(
       if (record) {
         labels.set(
           labelKey(targetId, id),
-          await recordLabel(source, target, record),
+          await recordLabel(source, target, record, 0, undefined, locale),
         );
       }
     }
@@ -135,10 +147,18 @@ export async function searchRelated(
   source: DataSource,
   target: CatalogModel,
   query: string,
+  locale?: string,
 ): Promise<RelationOption[]> {
   const found: RelationOption[] = [];
   for (const record of await source.list(target)) {
-    const label = await recordLabel(source, target, record);
+    const label = await recordLabel(
+      source,
+      target,
+      record,
+      0,
+      undefined,
+      locale,
+    );
     if (matches(label, query)) found.push({ id: record.id, label });
     if (found.length >= SEARCH_LIMIT) break;
   }
@@ -150,10 +170,14 @@ export async function resolveRelated(
   source: DataSource,
   target: CatalogModel,
   id: string,
+  locale?: string,
 ): Promise<{ id: string; label: string } | null> {
   const record = await source.get(target, id);
   return record
-    ? { id: record.id, label: await recordLabel(source, target, record) }
+    ? {
+        id: record.id,
+        label: await recordLabel(source, target, record, 0, undefined, locale),
+      }
     : null;
 }
 

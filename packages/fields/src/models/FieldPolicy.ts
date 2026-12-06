@@ -223,6 +223,7 @@ export class FieldPolicy extends SmrtObject {
     type: 'text',
     nullable: true,
     description: 'The value a new record starts with for this field.',
+    descriptionKey: 'fields.schema.FieldPolicy.defaultValue.description',
   })
   defaultValue: string | null = null;
 
@@ -232,6 +233,7 @@ export class FieldPolicy extends SmrtObject {
     nullable: true,
     description:
       'Whether the field is always shown, tucked under advanced, or hidden.',
+    descriptionKey: 'fields.schema.FieldPolicy.visibility.description',
   })
   visibility: FieldPolicyVisibility | null = null;
 
@@ -240,6 +242,7 @@ export class FieldPolicy extends SmrtObject {
     type: 'text',
     nullable: true,
     description: 'The hint shown beside the field on the form.',
+    descriptionKey: 'fields.schema.FieldPolicy.help.description',
   })
   help: string | null = null;
 
@@ -248,6 +251,7 @@ export class FieldPolicy extends SmrtObject {
     type: 'text',
     nullable: true,
     description: 'The name people see for the field on forms.',
+    descriptionKey: 'fields.schema.FieldPolicy.label.description',
   })
   label: string | null = null;
 
@@ -261,6 +265,7 @@ export class FieldPolicy extends SmrtObject {
     nullable: true,
     description:
       'Where the field appears on the form; lower numbers come first.',
+    descriptionKey: 'fields.schema.FieldPolicy.displayOrder.description',
   })
   displayOrder: number | null = null;
 
@@ -274,6 +279,7 @@ export class FieldPolicy extends SmrtObject {
     nullable: true,
     description:
       'Stops individual people from changing this field for themselves.',
+    descriptionKey: 'fields.schema.FieldPolicy.locked.description',
   })
   locked: boolean | null = null;
 

@@ -149,3 +149,19 @@ Part of the [planner guidance](../AGENTS.md). Paths are relative to `packages/pl
   `/packages/` and `/packages/[id]/` the package browser, `/m/[package]/[model]/` (and `/[view]/`:
   a keyed nav entry, else a record's view page; `/[view]/edit/` its edit page).
   All prerendered but the record pages; `entries()` come from the catalog.
+
+## Qualified catalog captions
+
+The catalog extractor attaches optional `labelKey`, `pluralLabelKey` and
+`descriptionKey` UI hints only at the matching original qualified manifest
+producer, and package hints from its original npm metadata. These hints survive
+UI overlays and serialization; host overrides clear the relevant hint, and
+explicit title/noun props win even when empty or equal to stock English.
+`i18n/models.ts` and `i18n/packages.ts` check the active `hasMessage` before
+resolving them. Missing hints/messages and unknown hosts keep their fallbacks.
+Child captions use separate authored singular/plural keys scoped by both child
+and parent identities; never singularize or pluralize translated captions.
+The stock English display corrections are EventSeries plural `Event series`
+and OAuthState singular/plural `OAuth state`/`OAuth states`. Raw model names,
+package descriptions, record data, routes, tool names and report specs remain
+canonical. See `agents/caption-validation.md` for the regression contract.

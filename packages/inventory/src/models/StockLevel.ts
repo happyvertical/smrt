@@ -42,7 +42,12 @@ export interface StockLevelOptions extends SmrtObjectOptions {
 @smrt({
   display: {
     references: { skuId: '@happyvertical/smrt-products:Sku' },
-    label: { via: 'skuId', field: 'name', fallback: 'Unknown item' },
+    label: {
+      via: 'skuId',
+      field: 'name',
+      fallback: 'Unknown item',
+      fallbackKey: 'inventory.display.unknown_item',
+    },
     list: ['displayLabel', 'state', 'qty'],
   },
   tableName: 'inventory_stock_levels',
@@ -69,6 +74,7 @@ export class StockLevel extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The item being counted.',
+    descriptionKey: 'inventory.fields.stocklevel.skuid.description',
   })
   skuId: string = '';
 
@@ -77,6 +83,7 @@ export class StockLevel extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'Where the stock is kept.',
+    descriptionKey: 'inventory.fields.stocklevel.locationid.description',
   })
   locationId: string = '';
 
@@ -85,6 +92,7 @@ export class StockLevel extends SmrtObject {
     required: true,
     description:
       'The state of this stock: available, allocated, wip, qc_hold or damaged.',
+    descriptionKey: 'inventory.fields.stocklevel.state.description',
   })
   state: StockState = 'available';
 
@@ -93,7 +101,11 @@ export class StockLevel extends SmrtObject {
    * domains that count in units of measure other than whole pieces
    * (kilograms, litres, metres).
    */
-  @field({ type: 'decimal', description: 'How many are on hand.' })
+  @field({
+    type: 'decimal',
+    description: 'How many are on hand.',
+    descriptionKey: 'inventory.fields.stocklevel.qty.description',
+  })
   qty: number = 0.0;
 
   /** Available-stock threshold; null disables reorder monitoring. */

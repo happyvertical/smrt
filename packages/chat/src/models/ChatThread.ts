@@ -22,7 +22,10 @@ export class ChatThread extends SmrtObject {
   tenantId: string = '';
 
   @foreignKey('ChatRoom', { required: true, requiredFor: 'identity' })
-  @field({ description: 'The room containing this discussion thread.' })
+  @field({
+    description: 'The room containing this discussion thread.',
+    descriptionKey: 'chat.fields.ChatThread.roomId.description',
+  })
   roomId: string = '';
   // Nullable FK (S5 #1392): a thread can be opened WITHOUT a root message (e.g.
   // a content/agent-editor thread). The previous `= ''` default wrote an empty
@@ -32,21 +35,33 @@ export class ChatThread extends SmrtObject {
   @field({
     description:
       'The message that started this thread, when it began as a reply.',
+    descriptionKey: 'chat.fields.ChatThread.rootMessageId.description',
   })
   rootMessageId: string | null = null;
   @field({
     description: 'A short title describing the subject of this thread.',
+    descriptionKey: 'chat.fields.ChatThread.title.description',
   })
   title: string = '';
-  @field({ description: 'Whether the discussion has reached a resolution.' })
+  @field({
+    description: 'Whether the discussion has reached a resolution.',
+    descriptionKey: 'chat.fields.ChatThread.isResolved.description',
+  })
   isResolved: boolean = false;
-  @field({ description: 'The number of messages in this thread.' })
+  @field({
+    description: 'The number of messages in this thread.',
+    descriptionKey: 'chat.fields.ChatThread.messageCount.description',
+  })
   messageCount: number = 0;
   @field({
     description: 'When the most recent message was sent in this thread.',
+    descriptionKey: 'chat.fields.ChatThread.lastMessageAt.description',
   })
   lastMessageAt: Date | null = null;
-  @field({ description: 'The number of people participating in this thread.' })
+  @field({
+    description: 'The number of people participating in this thread.',
+    descriptionKey: 'chat.fields.ChatThread.participantCount.description',
+  })
   participantCount: number = 0;
 
   constructor(options: ChatThreadOptions = {}) {

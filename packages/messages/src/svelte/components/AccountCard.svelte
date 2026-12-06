@@ -1,4 +1,10 @@
 <script lang="ts">
+import { formatLocalizedDate, useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../strings.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * AccountCard - Individual account card with status and actions
  */
@@ -7,6 +13,10 @@ import type { AccountData } from '../types.js';
 import AccountAvatar from './AccountAvatar.svelte';
 
 export interface Props {
+  /** Explicit user format locale; defaults to the active interface locale. */
+  formatLocale?: string;
+  /** Explicit user time zone; never inferred from language. */
+  timeZone?: string;
   /** Account data to display with its status and sync history. */
   account: AccountData;
   /** Called when user clicks the sync button to refresh the account. */
@@ -19,15 +29,38 @@ export interface Props {
   onremove?: (account: AccountData) => void;
 }
 
-const { account, onsync, onactivate, ondeactivate, onremove }: Props = $props();
+const {
+  formatLocale,
+  timeZone,
+  account,
+  onsync,
+  onactivate,
+  ondeactivate,
+  onremove,
+}: Props = $props();
 
 const _lastSyncFormatted = $derived.by(() => {
-  if (!account.lastSyncAt) return 'Never synced';
+  if (!account.lastSyncAt) return t(L['messages.accountcard.never_synced']);
   const d =
     typeof account.lastSyncAt === 'string'
       ? new Date(account.lastSyncAt)
       : account.lastSyncAt;
-  return `Last sync: ${d.toLocaleString()}`;
+  return t(L['messages.account.last_sync'], {
+    date: formatLocalizedDate(d, {
+      locale: i18n.locale,
+      formatLocale,
+      timeZone,
+      options: {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        second: 'numeric',
+        ...{ timeZone },
+      },
+    }),
+  });
 });
 </script>
 
@@ -46,33 +79,33 @@ const _lastSyncFormatted = $derived.by(() => {
 
     <div class="smrt-account-card__meta" data-smrt-part="meta">
       <span class="smrt-account-card__status" class:smrt-account-card__status--active={account.isActive} class:smrt-account-card__status--inactive={!account.isActive} data-smrt-part="badge">
-        {account.isActive ? 'Active' : 'Inactive'}
+        {account.isActive ? t(L['messages.accountcard.active']) : t(L['messages.accountcard.inactive'])}
       </span>
       <span class="smrt-account-card__sync-time" data-smrt-part="time">{_lastSyncFormatted}</span>
       {#if account.unreadCount !== undefined}
-        <span class="smrt-account-card__unread-count" data-smrt-part="count">{account.unreadCount} unread</span>
+        <span class="smrt-account-card__unread-count" data-smrt-part="count">{t(L['messages.accountcard.unread'], { unreadCount: account.unreadCount })}</span>
       {/if}
     </div>
 
     <div class="smrt-account-card__actions" data-smrt-part="actions">
       {#if onsync && account.isActive}
         <Button variant="ghost" size="sm" class="action-btn" onclick={() => onsync?.(account)}>
-          Sync
+          {t(L['messages.accountcard.sync'])}
         </Button>
       {/if}
       {#if account.isActive && ondeactivate}
         <Button variant="ghost" size="sm" class="action-btn" onclick={() => ondeactivate?.(account)}>
-          Deactivate
+          {t(L['messages.accountcard.deactivate'])}
         </Button>
       {/if}
       {#if !account.isActive && onactivate}
         <Button variant="ghost" size="sm" class="action-btn" onclick={() => onactivate?.(account)}>
-          Activate
+          {t(L['messages.accountcard.activate'])}
         </Button>
       {/if}
       {#if onremove}
         <Button variant="ghost" size="sm" class="action-btn action-btn--danger" onclick={() => onremove?.(account)}>
-          Remove
+          {t(L['messages.accountcard.remove'])}
         </Button>
       {/if}
     </div>

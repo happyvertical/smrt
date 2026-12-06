@@ -3,7 +3,8 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import { M } from './messages.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 import type {
   LanguagePreferencesValue,
@@ -38,7 +39,7 @@ let search = $state('');
 let packageName = $state('');
 let drafts = $state<Record<string, string>>({});
 let preview = $state<string | null>(null);
-let error = $state('');
+let error = $state(false);
 let busy = $state(false);
 let defaultLocale = $state('');
 let enabledLocales = $state('');
@@ -62,6 +63,9 @@ const rows = $derived(
       ].some((text) => text?.toLowerCase().includes(search.toLowerCase())),
   ),
 );
+function formatCount(value: number): string {
+  return new Intl.NumberFormat(i18n.locale).format(value);
+}
 function canonicalLocale(value: string): string {
   try {
     return Intl.getCanonicalLocales(value)[0] ?? '';
@@ -77,11 +81,11 @@ const inventoryIsCurrent = $derived(
 );
 async function run(action: () => void | Promise<void>) {
   busy = true;
-  error = '';
+  error = false;
   try {
     await action();
   } catch {
-    error = t(M['languages.settings.error']);
+    error = true;
   } finally {
     busy = false;
   }
@@ -99,8 +103,8 @@ async function run(action: () => void | Promise<void>) {
   <label>{t(M['languages.settings.locale'])} <input value={locale} onchange={event => onlocalechange(event.currentTarget.value)} /></label>
   <label>{t(M['languages.settings.search'])} <input type="search" bind:value={search} /></label>
   <label>{t(M['languages.settings.package'])} <select bind:value={packageName}><option value="">{t(M['languages.settings.all_packages'])}</option>{#each packages as name}<option value={name}>{name}</option>{/each}</select></label>
-  <p aria-live="polite">{t(M['languages.settings.coverage'], inventory.coverage)}</p>
-  {#if error}<p role="alert">{error}</p>{/if}
+  <p aria-live="polite">{t(M['languages.settings.coverage'], { exact: formatCount(inventory.coverage.exact), total: formatCount(inventory.coverage.total), missing: formatCount(inventory.coverage.missing), pendingReview: formatCount(inventory.coverage.pendingReview) })}</p>
+  {#if error}<p role="alert">{t(M['languages.settings.error'])}</p>{/if}
   {#if children && inventoryIsCurrent}{@render children({keys: rows.map(row => row.key), search, packageName})}{/if}
   {#each rows as row (`${row.key}:${row.locale}`)}
     {@const identity = `${row.key}:${row.locale}`}

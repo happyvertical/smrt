@@ -12,7 +12,9 @@ test('create, toggle, replay, and safe mutation failures use the real admin comp
   await expect(page.getByRole('alert')).toContainText('could not be completed');
   await expect(page.getByText('private failure')).toHaveCount(0);
   await page.getByLabel('Fail operations').uncheck();
+  await expect(page.getByTestId('delivery-status')).toHaveText('failed');
   await page.getByRole('button', { name: 'Retry delivery' }).click();
-  await expect(page.getByRole('cell', { name: 'pending', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Pending', exact: true })).toBeVisible();
+  await expect(page.getByTestId('delivery-status')).toHaveText('pending');
   await expect(page.getByRole('button', { name: 'Retry delivery' })).toHaveCount(0);
 });

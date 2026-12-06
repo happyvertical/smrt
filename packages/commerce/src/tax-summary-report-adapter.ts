@@ -17,6 +17,7 @@ import { withTenant } from '@happyvertical/smrt-tenancy';
 import {
   type TaxSummaryContributorDrilldown,
   type TaxSummaryContributorDrilldownOptions,
+  type TaxSummaryDrilldownPending,
   type TaxSummaryExpenseSource,
   type TaxSummaryInvoiceDrilldownOptions,
   type TaxSummaryLedgerDrilldownSource,
@@ -89,17 +90,55 @@ const MEASURE_LABELS: Record<TaxSummaryReportMeasure, string> = {
   warning: 'Warning evidence',
 };
 
-function warningPresentation(
-  pending: readonly string[],
-): MaterializedReportDrilldownWarning[] {
-  return pending.map((code) => ({
-    code,
-    kind: code === 'source-state-diverged' ? 'drift' : 'incomplete',
+const INCOMPLETE_WARNINGS: Partial<
+  Record<TaxSummaryDrilldownPending, { messageKey: string; message: string }>
+> = {
+  'expense-source': {
+    messageKey: 'commerce.tax_summary.warning.expense_source',
     message:
-      code === 'source-state-diverged'
-        ? 'The current source evidence no longer matches this materialized report cell.'
-        : `This drilldown is incomplete: ${code.replaceAll('-', ' ')}.`,
-  }));
+      'This drilldown is incomplete because the expense source is unavailable.',
+  },
+  'ledger-source': {
+    messageKey: 'commerce.tax_summary.warning.ledger_source',
+    message:
+      'This drilldown is incomplete because the ledger source is unavailable.',
+  },
+  'source-provenance-missing': {
+    messageKey: 'commerce.tax_summary.warning.source_provenance_missing',
+    message:
+      'This drilldown is incomplete because the source of the underlying data could not be verified.',
+  },
+  'materialized-incomplete': {
+    messageKey: 'commerce.tax_summary.warning.materialized_incomplete',
+    message:
+      'This drilldown is incomplete because the saved report data is incomplete.',
+  },
+};
+
+function warningPresentation(
+  pending: readonly TaxSummaryDrilldownPending[],
+): MaterializedReportDrilldownWarning[] {
+  return pending.map<MaterializedReportDrilldownWarning>((code) => {
+    if (code === 'source-state-diverged') {
+      return {
+        code,
+        kind: 'drift',
+        messageKey: 'commerce.tax_summary.warning.drift',
+        messageVariables: undefined,
+        message:
+          'The current source evidence no longer matches this materialized report cell.',
+      };
+    }
+    const warning = Object.hasOwn(INCOMPLETE_WARNINGS, code)
+      ? INCOMPLETE_WARNINGS[code]
+      : undefined;
+    return {
+      code,
+      kind: 'incomplete',
+      messageVariables: { code },
+      ...(warning ?? { message: code }),
+    };
+  });
 }
 
 function presentContributor(
@@ -154,6 +193,7 @@ export function presentTaxSummaryDrilldown(
     selectedMeasure: {
       id: drilldown.measure,
       label: MEASURE_LABELS[drilldown.measure],
+      labelKey: 'commerce.tax_summary.measure.' + drilldown.measure,
     },
     currency: drilldown.row.currency,
     contributors: drilldown.contributors.map(presentContributor),

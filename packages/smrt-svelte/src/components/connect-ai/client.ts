@@ -5,15 +5,33 @@ export function createConnectAiClient(options: {
   endpoint: string;
   fetch?: typeof fetch;
 }): ConnectAiClient {
-  if (!/^\/(?!\/)[^?#]*$/.test(options.endpoint))
+  const endpoint = options.endpoint;
+  if (
+    !/^\/(?!\/)[^?#]*$/.test(endpoint) ||
+    endpoint.includes('\\') ||
+    Array.from(endpoint).some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
+  ) {
     throw new Error('Connect AI requires a same-origin route path.');
+  }
   const doFetch = options.fetch ?? fetch;
   const call = async <T>(
     body?: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<T> => {
-    const response = await doFetch(options.endpoint, {
+    const page = globalThis.location;
+    if (
+      page &&
+      new URL(endpoint, globalThis.document?.baseURI ?? page.href).origin !==
+        page.origin
+    ) {
+      throw new Error('Connect AI requires a same-origin route path.');
+    }
+    const response = await doFetch(endpoint, {
       method: body ? 'POST' : 'GET',
+      mode: 'same-origin',
       credentials: 'same-origin',
       cache: 'no-store',
       signal,
@@ -103,52 +121,131 @@ export type ChatGPTAction =
   | { kind: 'sign-in'; label: string }
   | { kind: 'waiting'; label: string };
 
+/** A request-local presentation translator; tool/account values stay literal. */
+export type ConnectAiTranslator = (
+  key: string,
+  variables?: Record<string, unknown>,
+) => string;
+function words(
+  translate: ConnectAiTranslator | undefined,
+  key: string,
+  fallback: string,
+  variables?: Record<string, unknown>,
+): string {
+  const value = translate?.(key, variables);
+  return value === undefined || value === key ? fallback : value;
+}
 /** The one button the ChatGPT row gets, and its words. */
-export function chatgptAction(info: OnboardingInfo): ChatGPTAction {
+export function chatgptAction(
+  info: OnboardingInfo,
+  translate?: ConnectAiTranslator,
+): ChatGPTAction {
   const chatgpt = info.chatgpt;
   if (chatgpt?.signedIn)
     return info.engine === 'chatgpt'
-      ? { kind: 'in-use', label: 'In use' }
-      : { kind: 'use', label: 'Use ChatGPT' };
+      ? {
+          kind: 'in-use',
+          label: words(translate, 'ui.connect_ai.in_use', 'In use'),
+        }
+      : {
+          kind: 'use',
+          label: words(translate, 'ui.connect_ai.compact_use', 'Use ChatGPT', {
+            tool: 'ChatGPT',
+          }),
+        };
   if (chatgpt?.signingIn)
-    return { kind: 'waiting', label: 'Waiting for sign-in…' };
-  return { kind: 'sign-in', label: 'Sign in with ChatGPT' };
+    return {
+      kind: 'waiting',
+      label: words(translate, 'ui.connect_ai.waiting', 'Waiting for sign-in…'),
+    };
+  return {
+    kind: 'sign-in',
+    label: words(translate, 'ui.connect_ai.sign_in', 'Sign in with ChatGPT', {
+      tool: 'ChatGPT',
+    }),
+  };
 }
-
 /** The line under the ChatGPT row's name. */
-export function chatgptDescription(info: OnboardingInfo): string {
+export function chatgptDescription(
+  info: OnboardingInfo,
+  translate?: ConnectAiTranslator,
+): string {
   const chatgpt = info.chatgpt;
   if (chatgpt?.signedIn)
-    return `Signed in${chatgpt.account ? ` as ${chatgpt.account.label}` : ''}.`;
-  if (chatgpt?.signingIn) return 'Finish signing in in your browser.';
+    return chatgpt.account
+      ? words(
+          translate,
+          'ui.connect_ai.compact_signed_in_as',
+          `Signed in as ${chatgpt.account.label}.`,
+          { account: chatgpt.account.label },
+        )
+      : words(translate, 'ui.connect_ai.chatgpt_signed_in', 'Signed in.');
+  if (chatgpt?.signingIn)
+    return words(
+      translate,
+      'ui.connect_ai.compact_finish',
+      'Finish signing in in your browser.',
+    );
   if (chatgpt?.error?.message) return chatgpt.error.message;
-  return 'Use your own ChatGPT plan. A preview for open source apps.';
+  return words(
+    translate,
+    'ui.connect_ai.compact_description',
+    'Use your own ChatGPT plan. A preview for open source apps.',
+  );
 }
-
-export type ToolAction =
-  | { kind: 'in-use'; label: string }
-  | { kind: 'use'; label: string }
-  | { kind: 'sign-in'; label: string }
-  | { kind: 'waiting'; label: string }
-  | { kind: 'install'; label: string }
-  | { kind: 'retry'; label: string };
-
+export type ToolAction = {
+  kind: 'in-use' | 'use' | 'sign-in' | 'waiting' | 'install' | 'retry';
+  label: string;
+};
 /** The one button a tool gets, and its words. */
-export function toolAction(tool: ToolInfo, info: OnboardingInfo): ToolAction {
-  if (!tool.installed) return { kind: 'install', label: 'How to install' };
+export function toolAction(
+  tool: ToolInfo,
+  info: OnboardingInfo,
+  translate?: ConnectAiTranslator,
+): ToolAction {
+  const label = tool.label ?? (tool.tool === 'codex' ? 'Codex' : 'Claude Code');
+  if (!tool.installed)
+    return {
+      kind: 'install',
+      label: words(
+        translate,
+        'ui.connect_ai.compact_install',
+        'How to install',
+      ),
+    };
   if (tool.signedIn === null || (tool.signedIn === true && tool.ready !== true))
-    return { kind: 'retry', label: 'Check again' };
+    return {
+      kind: 'retry',
+      label: words(translate, 'ui.connect_ai.retry', 'Check again'),
+    };
   if (tool.signedIn === false)
     return tool.login === 'running'
-      ? { kind: 'waiting', label: 'Waiting for sign-in…' }
+      ? {
+          kind: 'waiting',
+          label: words(
+            translate,
+            'ui.connect_ai.waiting',
+            'Waiting for sign-in…',
+          ),
+        }
       : {
           kind: 'sign-in',
-          label: `Sign in with ${tool.label ?? (tool.tool === 'codex' ? 'Codex' : 'Claude Code')}`,
+          label: words(
+            translate,
+            'ui.connect_ai.sign_in',
+            `Sign in with ${label}`,
+            { tool: label },
+          ),
         };
   return info.engine === tool.tool
-    ? { kind: 'in-use', label: 'In use' }
+    ? {
+        kind: 'in-use',
+        label: words(translate, 'ui.connect_ai.in_use', 'In use'),
+      }
     : {
         kind: 'use',
-        label: `Use ${tool.label ?? (tool.tool === 'codex' ? 'Codex' : 'Claude Code')}`,
+        label: words(translate, 'ui.connect_ai.compact_use', `Use ${label}`, {
+          tool: label,
+        }),
       };
 }

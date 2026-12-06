@@ -325,13 +325,26 @@ async function tryEnqueueTranslation(args: {
     return;
   }
 
+  const ambientTenant = getTenantId();
+  const tenantId =
+    args.options.tenantId !== undefined
+      ? args.options.tenantId
+      : (ambientTenant ?? null);
+  // The resolver can still show an app fallback for this malformed scope.
+  if (tenantId === '') return;
+
+  // An app lookup does not authorize leaving the active tenant for enqueue.
+  // Superadmin bypass retains that tenant and the job insert can still stamp
+  // it on the row. Stop before preparing revisions for an app-scoped job.
+  if (tenantId === null && ambientTenant) return;
+
   try {
     const { enqueueTranslationJob } = await import('./jobs/translation-job.js');
     await enqueueTranslationJob({
       key: args.key,
       targetLocale: args.requestedLocale,
       sourceLocale: args.defaultLocale,
-      tenantId: args.options.tenantId ?? getTenantId() ?? null,
+      tenantId,
       db: args.options.db,
     });
   } catch {

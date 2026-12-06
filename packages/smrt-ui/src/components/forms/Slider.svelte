@@ -1,4 +1,9 @@
 <script lang="ts">
+import { useI18n } from '../../i18n/use-i18n.js';
+import '../../i18n/strings.foundation.js';
+
+const i18n = useI18n();
+
 import type { HTMLInputAttributes } from 'svelte/elements';
 import {
   emitControlChange,
@@ -13,6 +18,7 @@ import {
   validatesSteppedNumber,
 } from './control-value-validation.js';
 import { tryGetFormGroupContext } from './form-group-context.js';
+import { formatSliderNumber } from './slider-number-display.js';
 import { useControlRegistration } from './use-control-registration.svelte.js';
 export interface Props
   extends Omit<
@@ -48,7 +54,7 @@ let {
   label,
   unit,
   showInput = true,
-  formatValue = (next) => `${next}${unit ?? ''}`,
+  formatValue,
   id,
   name,
   disabled = false,
@@ -75,6 +81,11 @@ const controlId = $derived(
     : (resolvedInteraction.id ?? name ?? resolvedId),
 );
 const percent = $derived(max === min ? 0 : ((value - min) / (max - min)) * 100);
+const readout = $derived(
+  formatValue
+    ? formatValue(value)
+    : `${formatSliderNumber(value, i18n.locale)}${unit ?? ''}`,
+);
 function clamp(next: number) {
   return snapSteppedNumber(next, min, max, step);
 }
@@ -140,13 +151,13 @@ useControlRegistration(() => {
 <div class="smrt-slider__root {className}" data-smrt-control={controlId} data-smrt-form={interactionContext?.formId}
   data-smrt-subject-type={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.type}
   data-smrt-subject-id={resolvedInteraction === false ? undefined : resolvedInteraction.subject?.id} data-smrt-component="Slider">
-  {#if label}<div class="smrt-slider__header" data-smrt-part="header"><label for={resolvedId}>{label}</label><output for={resolvedId}>{formatValue(value)}</output></div>{/if}
+  {#if label}<div class="smrt-slider__header" data-smrt-part="header"><label for={resolvedId}>{label}</label><output for={resolvedId}>{readout}</output></div>{/if}
   <div class="smrt-slider__controls" data-smrt-part="control">
     <input bind:this={rangeEl} id={resolvedId} type="range" {name} {min} {max} {step} {disabled} value={value}
-      style={`--smrt-slider-percent: ${percent}%`} aria-valuetext={formatValue(value)} aria-describedby={formGroup?.().describedBy}
+      style={`--smrt-slider-percent: ${percent}%`} aria-valuetext={readout} aria-describedby={formGroup?.().describedBy}
       oninput={handleInput} onchange={handleChange} {...rest} />
     {#if showInput}<input class="smrt-slider__number" data-smrt-part="input" type="number" {min} {max} {step} {disabled} value={value}
-      aria-label={label ? `${label} value` : 'Slider value'} onchange={(event) => setValue(event.currentTarget.value)} />{/if}
+      aria-label={label ? i18n.t('ui.slider.value_label', {label}) : i18n.t('ui.slider.default_value_label')} onchange={(event) => setValue(event.currentTarget.value)} />{/if}
   </div>
 </div>
 <style>

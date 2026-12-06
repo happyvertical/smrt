@@ -11,6 +11,7 @@
  */
 import { untrack } from 'svelte';
 import {
+  clearWidgetTitleHints,
   diffOverview,
   isEmptyOverride,
   nextWidgetId,
@@ -60,7 +61,7 @@ export type OverviewOpResult =
     };
 
 export interface OverviewControllerOptions {
-  definition: OverviewDefinition;
+  definition: OverviewDefinition | (() => OverviewDefinition);
   /** Defaults to the shared registry. */
   registry?: WidgetRegistry;
   /**
@@ -93,6 +94,8 @@ interface KeyedEntry extends OverviewWidgetEntry {
   key: string;
 }
 
+export const overviewTitleEdited = Symbol('overview-title-edited');
+
 export class OverviewController {
   readonly #options: OverviewControllerOptions;
   readonly #registry: WidgetRegistry;
@@ -112,7 +115,7 @@ export class OverviewController {
   } | null = null;
   readonly #resolved = $derived.by(() => {
     const resolved = resolveOverview(
-      this.#options.definition,
+      this.definition,
       this.#options.override ? this.#options.override() : this.#local,
       this.#registry,
     );
@@ -159,7 +162,8 @@ export class OverviewController {
   }
 
   get definition(): OverviewDefinition {
-    return this.#options.definition;
+    const definition = this.#options.definition;
+    return typeof definition === 'function' ? definition() : definition;
   }
 
   get registry(): WidgetRegistry {
@@ -255,13 +259,13 @@ export class OverviewController {
 
   /** Whether another widget fits under the cap. */
   get full(): boolean {
-    const cap = this.#options.definition.maxWidgets ?? 24;
+    const cap = this.definition.maxWidgets ?? 24;
     return this.document.widgets.length >= cap;
   }
 
   /** Registered widget types this overview allows, in registration order. */
   get addable(): RegisteredWidget[] {
-    const { allowed, id } = this.#options.definition;
+    const { allowed, id } = this.definition;
     return this.#registry
       .list()
       .filter(
@@ -283,7 +287,7 @@ export class OverviewController {
   }
 
   #models(): readonly string[] | undefined {
-    return this.#options.definition.models;
+    return this.definition.models;
   }
 
   #gate(): OverviewOpResult | null {
@@ -293,7 +297,7 @@ export class OverviewController {
   #commit(next: OverviewDocument, id: string): OverviewOpResult {
     const sanitized = sanitizeOverview(next, {
       registry: this.#registry,
-      definition: this.#options.definition,
+      definition: this.definition,
     });
     const override = diffOverview(this.#resolved.base, sanitized.document);
     if (sameJson(override, this.committedOverride)) {
@@ -392,7 +396,14 @@ export class OverviewController {
   }
 
   /** Replace a widget's options after validating them against its schema. */
-  setOptions(id: string, options: OverviewOptions): OverviewOpResult {
+  setOptions(
+    id: string,
+    options: OverviewOptions,
+    edit: {
+      preserveTitlePresentation?: boolean;
+      [overviewTitleEdited]?: boolean;
+    } = {},
+  ): OverviewOpResult {
     const denied = this.#gate();
     if (denied) return denied;
     const widget = this.#find(id);
@@ -408,7 +419,15 @@ export class OverviewController {
       {
         widgets: this.document.widgets.map((entry) =>
           entry.id === id
-            ? { ...entry, options: checked.options, version: def.version }
+            ? {
+                ...(edit[overviewTitleEdited] ||
+                (Object.hasOwn(options, 'title') &&
+                  !edit.preserveTitlePresentation)
+                  ? clearWidgetTitleHints(entry)
+                  : entry),
+                options: checked.options,
+                version: def.version,
+              }
             : entry,
         ),
       },
@@ -456,11 +475,7 @@ export class OverviewController {
     const denied = this.#gate();
     if (denied) return denied;
     const { override: parsed } = parseOverviewOverride(override);
-    const next = resolveOverview(
-      this.#options.definition,
-      parsed,
-      this.#registry,
-    );
+    const next = resolveOverview(this.definition, parsed, this.#registry);
     const canonical = diffOverview(next.base, next.document);
     if (sameJson(canonical, this.committedOverride)) {
       return { ok: false, reason: 'unchanged' };

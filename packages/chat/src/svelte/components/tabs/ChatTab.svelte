@@ -11,7 +11,8 @@ import type { ChatMessageData, ChatTabState } from '../../types.js';
 import Avatar from '../shared/Avatar.svelte';
 import MiniChat from './MiniChat.svelte';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 export interface Props {
   /** Tab state */
@@ -112,7 +113,7 @@ const {
     />
     <span class="smrt-chat-tab__title" data-smrt-part="title">{tab.room.name}</span>
     {#if tab.unreadCount > 0}
-      <span class="smrt-chat-tab__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab.unread'], { count: tab.unreadCount })}>{tab.unreadCount}</span>
+      <span class="smrt-chat-tab__badge" data-smrt-part="badge" aria-label={t(M['chat.chat_tab.unread'], { count: new Intl.NumberFormat(i18n.locale).format(tab.unreadCount) })}>{new Intl.NumberFormat(i18n.locale).format(tab.unreadCount)}</span>
     {/if}
   </button>
 {/if}

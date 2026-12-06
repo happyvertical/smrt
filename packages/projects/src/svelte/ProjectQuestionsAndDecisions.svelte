@@ -6,6 +6,7 @@ import {
 import { Form, Input, Select, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import type { ProjectContextReference } from '../project-governance-types.js';
 import { M } from './i18n.js';
 import type {
   ProjectDecisionResolveInput,
@@ -13,6 +14,7 @@ import type {
   ProjectQuestionAnswerInput,
   ProjectQuestionView,
 } from './project-governance-types.js';
+import { enumLabel, L } from './strings.js';
 
 export interface Props {
   /** Authorized question projections to display and resolve. */
@@ -35,7 +37,8 @@ let {
   ondecide,
 }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 const analytics = getAnalyticsContext();
 const observeQuestions = createAnalyticsTransitions(analytics);
 const observeDecisions = createAnalyticsTransitions(analytics);
@@ -49,6 +52,17 @@ $effect(() =>
 );
 
 let selections = $state<Record<string, string>>({});
+
+function keyedReferences(references: readonly ProjectContextReference[]) {
+  const occurrences = new Map<string, number>();
+  return references.map((reference) => {
+    const { kind, ref } = reference;
+    const pair = JSON.stringify([kind, ref]);
+    const occurrence = occurrences.get(pair) ?? 0;
+    occurrences.set(pair, occurrence + 1);
+    return { reference, key: JSON.stringify([kind, ref, occurrence]) };
+  });
+}
 
 function submitAnswer(event: SubmitEvent, question: ProjectQuestionView) {
   event.preventDefault();
@@ -92,7 +106,7 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
       <h2>{t(M['projects.governance.questions'])}</h2>
       <p>{t(M['projects.governance.questions_description'])}</p>
     </div>
-    <span>{t(M['projects.governance.open_count'], { count: questions.filter((item) => item.status === 'open').length })}</span>
+    <span>{t(L[questions.filter(item => item.status === 'open').length === 1 ? "projects.ui.open_question_one" : "projects.ui.open_question_other"], { count: questions.filter(item => item.status === 'open').length.toLocaleString(i18n.locale) })}</span>
   </div>
 
   {#if questions.length === 0}
@@ -106,13 +120,13 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
               <h3>{question.prompt}</h3>
               {#if question.ownerLabel}<small>{t(M['projects.governance.owner'])} {question.ownerLabel}</small>{/if}
             </div>
-            <span class="smrt-project-questions-and-decisions__status" data-smrt-part="status">{question.status}</span>
+            <span class="smrt-project-questions-and-decisions__status" data-smrt-part="status">{enumLabel(t, question.status)}</span>
           </header>
           {#if question.answer}<p class="smrt-project-questions-and-decisions__response" data-smrt-part="body">{question.answer}</p>{/if}
           {#if question.contextReferences?.length}
             <ul class="smrt-project-questions-and-decisions__references" data-smrt-part="list" aria-label={t(M['projects.governance.question_context'])}>
-              {#each question.contextReferences as reference (`${reference.kind}:${reference.ref}`)}
-                <li>{reference.label ?? reference.ref} <small>{reference.kind}</small></li>
+              {#each keyedReferences(question.contextReferences) as { reference, key } (key)}
+                <li>{reference.label ?? reference.ref} <small>{enumLabel(t, reference.kind)}</small></li>
               {/each}
             </ul>
           {/if}
@@ -153,7 +167,7 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
       <h2>{t(M['projects.governance.decisions'])}</h2>
       <p>{t(M['projects.governance.decisions_description'])}</p>
     </div>
-    <span>{t(M['projects.governance.open_count'], { count: decisions.filter((item) => item.status === 'open').length })}</span>
+    <span>{t(L[decisions.filter(item => item.status === 'open').length === 1 ? "projects.ui.open_decision_one" : "projects.ui.open_decision_other"], { count: decisions.filter(item => item.status === 'open').length.toLocaleString(i18n.locale) })}</span>
   </div>
 
   {#if decisions.length === 0}
@@ -167,7 +181,7 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
               <h3>{decision.question}</h3>
               {#if decision.ownerLabel}<small>{t(M['projects.governance.owner'])} {decision.ownerLabel}</small>{/if}
             </div>
-            <span class="smrt-project-questions-and-decisions__status" data-smrt-part="status">{decision.status}</span>
+            <span class="smrt-project-questions-and-decisions__status" data-smrt-part="status">{enumLabel(t, decision.status)}</span>
           </header>
           {#if decision.outcome}
             <p class="smrt-project-questions-and-decisions__response" data-smrt-part="body">
@@ -177,8 +191,8 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
           {/if}
           {#if decision.contextReferences?.length}
             <ul class="smrt-project-questions-and-decisions__references" data-smrt-part="list" aria-label={t(M['projects.governance.decision_context'])}>
-              {#each decision.contextReferences as reference (`${reference.kind}:${reference.ref}`)}
-                <li>{reference.label ?? reference.ref} <small>{reference.kind}</small></li>
+              {#each keyedReferences(decision.contextReferences) as { reference, key } (key)}
+                <li>{reference.label ?? reference.ref} <small>{enumLabel(t, reference.kind)}</small></li>
               {/each}
             </ul>
           {/if}

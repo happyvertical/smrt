@@ -5,6 +5,15 @@
 
 import type { SmrtManifest } from '@happyvertical/smrt-virt-manifest';
 
+// The Core emitter provides these browser-only bindings before this template.
+declare const smrtDevelopmentUiLanguage: 'en' | 'es';
+declare const smrtDevelopmentUiText: (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
+declare const smrtDevelopmentUiEscape: (value: string) => string;
+declare const smrtDevelopmentUiHtml: typeof smrtDevelopmentUiText;
+
 // Deliberately NOT importing CRUD_OPERATIONS/isCrudOperation from
 // `generators/custom-action.js` (#2665): `src/vite-plugin/templates/**` is
 // excluded from both `tsconfig.json` and `tsconfig.typecheck.json`, and from
@@ -59,8 +68,8 @@ async function createUI() {
     app.innerHTML = `
       <div class="container">
         <div class="error">
-          <strong>Error loading SMRT UI</strong>
-          <p>${error instanceof Error ? error.message : String(error)}</p>
+          <strong>${smrtDevelopmentUiHtml('dashboard_error')}</strong>
+          <p>${smrtDevelopmentUiEscape(error instanceof Error ? error.message : String(error))}</p>
         </div>
       </div>
     `;
@@ -82,8 +91,8 @@ function renderDashboard(manifest: SmrtManifest, client: ApiClient): string {
   return `
     <header>
       <div class="container">
-        <h1>🎯 SMRT Development UI</h1>
-        <div class="subtitle">Auto-generated dashboard for your SMRT objects</div>
+        <h1>🎯 ${smrtDevelopmentUiHtml('title')}</h1>
+        <div class="subtitle">${smrtDevelopmentUiHtml('dashboard_subtitle')}</div>
       </div>
     </header>
 
@@ -91,15 +100,15 @@ function renderDashboard(manifest: SmrtManifest, client: ApiClient): string {
       <div class="stats">
         <div class="stat-card">
           <div class="stat-value">${totalObjects}</div>
-          <div class="stat-label">Objects</div>
+          <div class="stat-label">${smrtDevelopmentUiHtml('objects')}</div>
         </div>
         <div class="stat-card">
           <div class="stat-value">${totalFields}</div>
-          <div class="stat-label">Fields</div>
+          <div class="stat-label">${smrtDevelopmentUiHtml('fields')}</div>
         </div>
         <div class="stat-card">
           <div class="stat-value">${totalMethods}</div>
-          <div class="stat-label">Methods</div>
+          <div class="stat-label">${smrtDevelopmentUiHtml('methods')}</div>
         </div>
       </div>
 
@@ -121,8 +130,8 @@ function renderEmptyState(): string {
         <circle cx="50" cy="50" r="40" stroke="currentColor" stroke-width="2" fill="none"/>
         <text x="50" y="60" text-anchor="middle" font-size="50">?</text>
       </svg>
-      <h2>No SMRT Objects Found</h2>
-      <p>Create a class that extends SmrtObject and decorate it with @smrt()</p>
+      <h2>${smrtDevelopmentUiHtml('empty_title')}</h2>
+      <p>${smrtDevelopmentUiHtml('empty_instruction')}</p>
     </div>
   `;
 }
@@ -143,20 +152,20 @@ function renderCollection(
     <div class="collection-card" data-collection="${obj.collection}">
       <div class="collection-header">
         <div class="collection-title">${obj.className}</div>
-        <div class="collection-count" data-count="${obj.collection}">Loading...</div>
+        <div class="collection-count" data-count="${obj.collection}">${smrtDevelopmentUiHtml('collection_loading')}</div>
       </div>
       <div class="collection-body">
         ${
           fields.length > 0
             ? `
-          <h3 style="margin-bottom: 15px; color: #555;">Fields</h3>
+          <h3 style="margin-bottom: 15px; color: #555;">${smrtDevelopmentUiHtml('fields')}</h3>
           <div class="field-list">
             ${fields
               .map(
                 ([fieldName, field]) => `
               <div class="field">
                 <div class="field-name">${fieldName}</div>
-                <div class="field-type">${field.type}${field.required ? ' (required)' : ''}</div>
+                <div class="field-type">${field.type}${field.required ? ' ' + smrtDevelopmentUiHtml('required') : ''}</div>
               </div>
             `,
               )
@@ -169,7 +178,7 @@ function renderCollection(
         ${
           customMethods.length > 0
             ? `
-          <h3 style="margin-bottom: 15px; color: #555;">Custom Actions</h3>
+          <h3 style="margin-bottom: 15px; color: #555;">${smrtDevelopmentUiHtml('custom_actions')}</h3>
           <div class="actions" style="margin-bottom: 20px;">
             ${customMethods
               .map(
@@ -192,13 +201,13 @@ function renderCollection(
 
         <div class="actions">
           <button class="btn btn-primary" data-action="list" data-collection="${obj.collection}">
-            📋 List All
+            📋 ${smrtDevelopmentUiHtml('list_all')}
           </button>
           <button class="btn btn-primary" data-action="create" data-collection="${obj.collection}">
-            ➕ Create New
+            ➕ ${smrtDevelopmentUiHtml('create_new')}
           </button>
           <a href="/api/v1/${obj.collection}" target="_blank" class="btn btn-secondary">
-            🔗 API Endpoint
+            🔗 ${smrtDevelopmentUiHtml('api_endpoint')}
           </a>
         </div>
       </div>
@@ -217,7 +226,10 @@ function attachEventListeners(manifest: SmrtManifest, client: ApiClient) {
           `[data-count="${obj.collection}"]`,
         );
         if (countEl) {
-          countEl.textContent = `${count} items`;
+          countEl.textContent = smrtDevelopmentUiText(
+            count === 1 ? 'item_count_one' : 'item_count',
+            { count },
+          );
         }
       } catch (error) {
         console.error(`Error loading count for ${obj.collection}:`, error);
@@ -225,7 +237,7 @@ function attachEventListeners(manifest: SmrtManifest, client: ApiClient) {
           `[data-count="${obj.collection}"]`,
         );
         if (countEl) {
-          countEl.textContent = 'Error';
+          countEl.textContent = smrtDevelopmentUiText('error');
         }
       }
     }),
@@ -254,7 +266,11 @@ function attachEventListeners(manifest: SmrtManifest, client: ApiClient) {
       }
     } catch (error) {
       console.error(`Error executing ${action} on ${collection}:`, error);
-      alert(`Error: ${error instanceof Error ? error.message : String(error)}`);
+      alert(
+        smrtDevelopmentUiText('error_message', {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
     }
   });
 }
@@ -277,9 +293,10 @@ async function handleList(collection: string, client: ApiClient) {
     if (newWindow) {
       newWindow.document.write(`
         <!DOCTYPE html>
-        <html>
+        <html lang="${smrtDevelopmentUiLanguage}">
         <head>
-          <title>${collection} - List</title>
+          <meta charset="UTF-8">
+          <title>${smrtDevelopmentUiHtml('list_title', { collection })}</title>
           <style>
             body {
               font-family: monospace;
@@ -297,8 +314,8 @@ async function handleList(collection: string, client: ApiClient) {
           </style>
         </head>
         <body>
-          <h1>${collection}</h1>
-          <pre>${data}</pre>
+          <h1>${smrtDevelopmentUiEscape(collection)}</h1>
+          <pre>${smrtDevelopmentUiEscape(data)}</pre>
         </body>
         </html>
       `);
@@ -355,9 +372,10 @@ async function handleCreate(
 
   newWindow.document.write(`
     <!DOCTYPE html>
-    <html>
+    <html lang="${smrtDevelopmentUiLanguage}">
     <head>
-      <title>Create ${obj.className}</title>
+      <meta charset="UTF-8">
+      <title>${smrtDevelopmentUiHtml('create_title', { model: obj.className })}</title>
       <style>
         body {
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -385,13 +403,19 @@ async function handleCreate(
       </style>
     </head>
     <body>
-      <h1>Create ${obj.className}</h1>
-      <form id="createForm">
+      <h1>${smrtDevelopmentUiHtml('create_title', { model: obj.className })}</h1>
+      <form id="createForm"
+        data-created="${smrtDevelopmentUiHtml('created')}"
+        data-create-failed="${smrtDevelopmentUiHtml('create_failed')}"
+        data-error-message="${smrtDevelopmentUiHtml('error_message', { message: '{message}' })}">
         ${formFields}
-        <button type="submit">Create</button>
+        <button type="submit">${smrtDevelopmentUiHtml('create_submit')}</button>
       </form>
       <script>
-        document.getElementById('createForm').addEventListener('submit', async (e) => {
+        const form = document.getElementById('createForm');
+        const showError = (message) =>
+          alert(form.dataset.errorMessage.replace('{message}', () => message));
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const formData = new FormData(e.target);
           const data = Object.fromEntries(formData);
@@ -404,15 +428,15 @@ async function handleCreate(
             });
 
             if (response.ok) {
-              alert('Created successfully!');
+              alert(form.dataset.created);
               window.close();
               window.opener.location.reload();
             } else {
               const error = await response.json();
-              alert('Error: ' + (error.message || 'Failed to create'));
+              showError(error.message || form.dataset.createFailed);
             }
           } catch (error) {
-            alert('Error: ' + error.message);
+            showError(error.message);
           }
         });
       </script>
@@ -428,13 +452,13 @@ async function handleCustomAction(
 ) {
   // For custom actions, we need to get an item first
   const shouldContinue = confirm(
-    `This will execute the '${action}' action on the first item in ${collection}. Continue?`,
+    smrtDevelopmentUiText('action_confirm', { action, collection }),
   );
   if (!shouldContinue) return;
 
   const items = await client[collection].list();
   if (items.length === 0) {
-    alert('No items found in collection');
+    alert(smrtDevelopmentUiText('action_empty'));
     return;
   }
 
@@ -444,9 +468,7 @@ async function handleCustomAction(
 
   // Custom actions would need to be called via API
   // This is a placeholder for the actual implementation
-  alert(
-    `Custom action '${action}' would be executed here. Check console for details.`,
-  );
+  alert(smrtDevelopmentUiText('action_placeholder', { action }));
 }
 
 function getInputType(fieldType: string): string {

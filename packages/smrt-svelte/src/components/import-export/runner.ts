@@ -1,3 +1,4 @@
+import { importExportFailure } from './failure.js';
 import type { ImportIssue, ImportRunResult, ValidRecord } from './types.js';
 
 export interface RunImportOptions {
@@ -8,10 +9,6 @@ export interface RunImportOptions {
   concurrency?: number;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -41,7 +38,7 @@ export async function runImport(
         failed.push({
           code: 'import-failed',
           line: record.line,
-          detail: messageOf(error),
+          ...importExportFailure(error),
         });
       }
       done++;

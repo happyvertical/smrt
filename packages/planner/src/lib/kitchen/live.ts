@@ -1,3 +1,4 @@
+import { PlannerPresentationError } from '../i18n/translate.js';
 /** Development preview binding: a single Kitchen plan and loopback bridge. */
 export interface LiveKitchenBinding {
   planId: string;
@@ -44,7 +45,9 @@ export async function callLiveKitchen(
   args: Record<string, unknown>,
 ): Promise<unknown> {
   if (args.planId !== binding.planId)
-    throw new Error('Preview plan id changed.');
+    throw new PlannerPresentationError('Preview plan id changed.', {
+      key: 'planner.copy.preview_plan_id_changed_f5a473',
+    });
   const root = `http://127.0.0.1:${binding.port}/plans/${binding.planId}`;
   const response =
     name === 'get_plan'
@@ -56,8 +59,18 @@ export async function callLiveKitchen(
             body: JSON.stringify(args),
           })
         : null;
-  if (!response) throw new Error(`Preview tool ${name} is unavailable.`);
+  if (!response)
+    throw new PlannerPresentationError(`Preview tool ${name} is unavailable.`, {
+      key: 'planner.copy.preview_tool_name_is_unavailable_5f637c',
+      vars: { name },
+    });
   if (!response.ok)
-    throw new Error(`Kitchen preview answered ${response.status}.`);
+    throw new PlannerPresentationError(
+      `Kitchen preview answered ${response.status}.`,
+      {
+        key: 'planner.copy.kitchen_preview_answered_status_7c343d',
+        vars: { status: response.status },
+      },
+    );
   return response.json() as Promise<unknown>;
 }

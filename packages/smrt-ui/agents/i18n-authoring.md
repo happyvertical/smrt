@@ -95,6 +95,69 @@ also include this pure entry in their build configuration. Run the generator
 with `--check` in validation to reject stale snapshots. The UI catalog unit test
 checks both foundation manifests. Never edit `catalog.generated.ts` manually.
 
-Shipped Spanish coverage here includes the stock table, pagination and modal
-accessible controls. It does not claim Spanish coverage for the entire library.
-App starter and domain packages declare their own supported-locale coverage.
+The UI catalog ships matching English and Spanish defaults for every owned
+primitive and lazy foundation preview, including accessible names and interface
+metadata. `getLocalizedPlayground(t)` returns translated manifest metadata while
+preserving preview identifiers and loaders. Hosts must derive it from the active
+translator when rendering the foundation manifest. App starter and domain
+packages declare their own supported-locale coverage.
+
+`Form` localizes built-in native constraint reasons through its active snapshot,
+and refreshes already visible errors on a locale change without clearing touched
+state. Custom `setCustomValidity` messages remain caller-owned plain text. Direct
+users of `validateBeforeSubmit` can pass `{ translate, locale }` and call the
+returned handle's `update()` when those settings change; without a translator the
+action retains registered English defaults.
+
+
+## Nested request contexts
+
+`createI18nContext(snapshot, inheritedStore)` creates an independent child store.
+When its snapshot is omitted, locale and translations follow the supplied parent
+reactively. Assigning a child snapshot overrides that child only; assigning
+`undefined` restores inheritance. Capture the parent before installing the child
+context. Keep parent stores request-local and never reuse a mutable request store
+across tenants. An explicit child snapshot resolves missing keys through shipped
+English defaults, without borrowing the parent's message dictionary.
+
+`I18nStore.hasMessage(key)` checks exact own-string or registered-default
+membership and follows the same scoped inheritance as `t`. Use it before
+resolving an explicitly keyed metadata fallback; never identify user text by
+comparing it with a translated/default string. Explicit child snapshots do not
+probe their parent's dictionary. Non-string and inherited object properties are
+not messages.
+
+Toasts may carry `titleKey`/`titleVariables`, `messageKey`/`messageVariables`, and
+action `labelKey`/`labelVariables`. The viewport resolves those explicit hints
+reactively while keeping the canonical fallback strings and ordinary caller
+messages unchanged. Unknown keys retain their supplied fallback text.
+
+## Helper-only consumers
+
+Import `assembleApplicationCatalog`, placeholder validation and plural/select
+helpers (and their inventory types) from
+`@happyvertical/smrt-ui/i18n/catalog-tools` when shipped UI defaults are not
+needed. This public leaf has no default-message, registry or component imports.
+`./i18n/catalog` keeps its existing helper exports and complete bilingual
+`messageCatalog` for compatibility and consumers that need the UI inventory.
+
+After `pnpm --filter @happyvertical/smrt-ui build`, run
+`pnpm --filter @happyvertical/smrt-ui test:catalog-tools` to exercise the installed
+Node/browser export and declaration contracts. The test bundles public imports
+without aliases, records the actual browser/SSR module graphs, and uses the old
+catalog import as a positive control for default-data retention. This small
+consumer proof does not replace the application's widget size gate.
+
+Registry-only producers can import `defineMessages`, `getRegisteredDefault`,
+`getRegisteredDefaults`, and `MessageCatalog` from
+`@happyvertical/smrt-ui/i18n/registry`. This is the same registry used by the
+existing i18n and server entries, without importing components, rune contexts,
+or shipped catalog data. The registry holds English code defaults; request and
+tenant translations belong in scoped snapshots. Its existing
+`clearRegisteredMessages` test API remains available.
+
+After the normal package build, run
+`pnpm --filter @happyvertical/smrt-ui test:i18n-registry` for plain Node identity,
+namespace/conflict/snapshot tests, public declarations, and actual alias-free
+browser/SSR dependency graphs. Application backend and widget builds remain
+separate integration gates.

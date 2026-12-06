@@ -5,6 +5,7 @@ import {
   createI18nContext,
   type I18nSnapshot,
   setI18nContext,
+  tryGetI18nContext,
 } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import { onDestroy, untrack } from 'svelte';
@@ -20,7 +21,7 @@ import { createAppState } from './state/app-state.svelte.js';
 import { setAppStateContext } from './state/context.js';
 import { setWebMcpBespokeContext } from './web/webmcp-bespoke-context.js';
 import type { WebMcpProviderConfig } from './web/webmcp-provider.js';
-import { registerWebMcpUiTools } from './web/webmcp-ui.js';
+import { registerWebMcpUiToolsWithPresentation } from './web/webmcp-ui.js';
 import { setWebMcpUiContext } from './web/webmcp-ui-context.js';
 
 interface Props {
@@ -189,11 +190,14 @@ $effect(() => {
 $effect(() => {
   if (typeof window === 'undefined' || !webmcp || !webMcpUiConfig) return;
   try {
-    return registerWebMcpUiTools({
-      controlRegistry: resolvedControlRegistry,
-      dataSurfaceRegistry: resolvedDataSurfaceRegistry,
-      ...(webMcpUiConfig.prefix ? { prefix: webMcpUiConfig.prefix } : {}),
-    });
+    return registerWebMcpUiToolsWithPresentation(
+      {
+        controlRegistry: resolvedControlRegistry,
+        dataSurfaceRegistry: resolvedDataSurfaceRegistry,
+        ...(webMcpUiConfig.prefix ? { prefix: webMcpUiConfig.prefix } : {}),
+      },
+      (key, vars) => untrack(() => i18nStore.t(key, vars)),
+    );
   } catch (error) {
     logger.warn('Provider: WebMCP UI tool registration rejected', { error });
   }
@@ -263,12 +267,11 @@ setAppStateContext(appState);
 // the server), then keep it in sync when the `i18n` prop changes (locale
 // switch). Reads stay synchronous on the client; all async resolution happened
 // server-side in buildI18nSnapshot.
-const i18nStore = untrack(() => createI18nContext(i18n));
+const parentI18n = tryGetI18nContext();
+const i18nStore = untrack(() => createI18nContext(i18n, parentI18n));
 setI18nContext(i18nStore);
 $effect(() => {
-  if (i18n) {
-    i18nStore.snapshot = i18n;
-  }
+  i18nStore.snapshot = i18n;
 });
 
 // Initialize on mount (untrack to prevent infinite loop)

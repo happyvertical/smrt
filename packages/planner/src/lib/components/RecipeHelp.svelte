@@ -1,4 +1,9 @@
 <script lang="ts">
+import { M } from '../i18n/strings.js';
+import { usePlannerI18n } from '../i18n/use-planner-i18n.js';
+
+const i18n = usePlannerI18n();
+
 import { renderHelp } from '../recipes/help.ts';
 import { helpModels } from '../recipes/index.ts';
 import { recipeState } from '../recipes/state.svelte.ts';
@@ -13,7 +18,7 @@ interface RecipeHelpProps {
 
 let { recipe, titled = false }: RecipeHelpProps = $props();
 
-const applied = $derived(helpModels(recipe, recipeState.rows));
+const applied = $derived(helpModels(recipe, recipeState.rows, i18n));
 // Re-rendered whenever the app's options change.
 const rendered = $derived(
   recipe.help ? renderHelp(recipe.help, applied) : undefined,
@@ -33,7 +38,7 @@ const rendered = $derived(
       startLevel={titled ? 3 : 2}
     />
   {:else}
-    <p>There is no help for {recipe.label} yet.</p>
+    <p>{i18n.t(M["planner.copy.there_is_no_help_for_04baf8"])} {recipe.label} {i18n.t(M["planner.copy.yet_f55f49"])}</p>
   {/if}
 </section>
 

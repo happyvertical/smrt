@@ -1,4 +1,9 @@
 <script lang="ts">
+import { L } from '../../i18n/strings.localization.js';
+
+const packageI18n = useI18n();
+const { t } = packageI18n;
+
 /**
  * ModulePanel - Shell component for rendering module UI slots
  *
@@ -11,14 +16,9 @@
  * 3. Use ModulePanel with moduleName and slotId props
  */
 
-import type {
-  ModuleUIBaseProps,
-  SmrtModuleMeta,
-} from '@happyvertical/smrt-types';
+import type { ModuleUIBaseProps } from '@happyvertical/smrt-types';
 import { M, useI18n } from '@happyvertical/smrt-ui/i18n';
 import { ModuleUIRegistry } from '@happyvertical/smrt-ui/registry';
-
-const { t } = useI18n();
 
 interface Props extends ModuleUIBaseProps {
   /** Module name (e.g., '@happyvertical/smrt-commerce') */
@@ -43,6 +43,27 @@ const {
 const Component = $derived(ModuleUIRegistry.get(moduleName, slotId));
 const moduleMeta = $derived(ModuleUIRegistry.getModuleMeta(moduleName));
 const slotMeta = $derived(moduleMeta?.uiSlots?.[slotId]);
+function localizedMetadata(
+  slot:
+    | {
+        label: string;
+        description?: string;
+        labelKey?: string;
+        descriptionKey?: string;
+      }
+    | undefined,
+) {
+  const resolve = (key: string | undefined, fallback: string | undefined) => {
+    if (!key) return fallback;
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
+  return {
+    label: resolve(slot?.labelKey, slot?.label),
+    description: resolve(slot?.descriptionKey, slot?.description),
+  };
+}
+const localizedSlot = $derived(localizedMetadata(slotMeta));
 </script>
 
 {#if Component}
@@ -75,9 +96,9 @@ const slotMeta = $derived(moduleMeta?.uiSlots?.[slotId]);
     </p>
     {#if slotMeta}
       <p class="smrt-module-panel__placeholder-meta" data-smrt-part="meta">
-        Expected: <strong>{slotMeta.label}</strong>
-        {#if slotMeta.description}
-          — {slotMeta.description}
+        <strong>{t(L['ui.module_panel.expected_label'], {label: localizedSlot.label ?? ''})}</strong>
+        {#if localizedSlot.description}
+          — {localizedSlot.description}
         {/if}
       </p>
     {/if}

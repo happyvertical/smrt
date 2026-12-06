@@ -1,0 +1,358 @@
+{
+  "ads": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "affiliates": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "agents": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "analytics": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "app-cli": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "app-runtime": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "app-shell": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "approvals": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "assets": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "assets-ergot": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "assets-local": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "bookings": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "bundle-gate": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "chat": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "cli": {
+    "kind": "interface",
+    "reason": "Published MCP desktop capability probe contains3human title/status/help templates, now pure en/es catalog +validated per-view hostlocale rendering. Canonical SMRT Kitchen brand, resourceURI, bridge tools/protocol and terminal developer diagnostics remain data/contracts. Publiccatalog imports no executableCLI/bridge entry."
+  },
+  "comments": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "commerce": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "config": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "content": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "core": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "education": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "events": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "expenses": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "facts": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "features": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "fields": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "gnode": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "human-resources": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "images": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "inference": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "ingestion": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "inventory": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "jobs": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "languages": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "ledgers": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "manufacturing": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "marketing": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "mcp-apps": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "mcp-conformance-fixture": {
+    "kind": "framework",
+    "reason": "Private CI-only executable MCP conformance fixture, expressly never published per owning AGENTS.md. Synthetic ConformanceGadget/Widget objects validate protocol generation and have no shipped interface host; pure test dictionaries do not become application inventory."
+  },
+  "mcp-openai": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "messages": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "personas": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "places": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "planner": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "playbooks": {
+    "kind": "interface",
+    "reason": "Actual published manifests expose code-owned models to stock Cookbook feature menus; pure model captions/sourced help now ship exact en/es templates. Internal persisted field/property data and caller custom catalogs remain literal. Eligibility is verified by the owning stock catalog factory, independent of field-policy table filters."
+  },
+  "preferences": {
+    "kind": "interface",
+    "reason": "Actual published manifests expose code-owned models to stock Cookbook feature menus; pure model captions/sourced help now ship exact en/es templates. Internal persisted field/property data and caller custom catalogs remain literal. Eligibility is verified by the owning stock catalog factory, independent of field-policy table filters."
+  },
+  "products": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "profiles": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "projects": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "prompts": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "properties": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "reactions": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "reports": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "sales": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "scanner": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "secrets": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "sites": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "smrt-android": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-app-mcp": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "smrt-capacitor-session": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-desktop": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-dev-mcp": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-ios": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-mobile": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-mobile-contract": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-playground": {
+    "kind": "interface",
+    "reason": "Published ./svelte exports PlaygroundHost, so its search, theme, loading/error, mode and plural-count chrome is shipped interface copy. Pure catalog added; standalone host/src preview routes remain developer application demonstrations. App-supplied titles, descriptions and mock records remain caller content."
+  },
+  "smrt-product-kit": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "smrt-support-contract": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-svelte": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "smrt-ui": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "smrt-web": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-workbench": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "social": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "spreadsheets": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "subscriptions": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "support": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "tags": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "template-site-static-json": {
+    "kind": "interface",
+    "reason": "Published native-JavaScript ./i18n/catalog owns4exact scaffold chrome templates used by WeatherHeader, root layout and home route; isolated copied scaffold SSR/browser/Node tests prove active locale. About/contact sample editorial body and community/news records remain caller-owned starter content; SDK imports/URLs are transport data."
+  },
+  "template-sveltekit": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "tenancy": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "timesheets": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "types": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "users": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "vault-relay": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "video": {
+    "kind": "interface",
+    "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."
+  },
+  "vitest": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "voice": {
+    "kind": "interface",
+    "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."
+  },
+  "webhooks": {
+    "kind": "interface",
+    "reason": "Shipped package interface, script-derived labels, library metadata and recipe presentation belong to its explicit English/Spanish catalog. User records, field-policy data, protocol values and fixture records remain supplied content."
+  },
+  "workflows": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  }
+}

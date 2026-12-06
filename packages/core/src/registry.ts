@@ -4030,7 +4030,41 @@ export class ObjectRegistry {
     // omitted the SmrtHierarchical `parentId` normalization the module applies,
     // so inherited self-FK fields could surface with the wrong shape. Removing
     // the duplicate keeps field merging consistent everywhere.
-    return _getAllFields(className);
+    const fields = await _getAllFields(className);
+    // Runtime decorators keep presentation hints in _meta; manifests can
+    // provide them top-level. Clone the public result without rewriting the
+    // registry's merged descriptors or their schema/security metadata.
+    return new Map(
+      [...fields].map(([name, field]) => {
+        const normalized = { ...field };
+        for (const key of [
+          'description',
+          'descriptionKey',
+          'labelKey',
+        ] as const) {
+          const isValid = (value: unknown) =>
+            value === null ||
+            (typeof value === 'string' &&
+              (key === 'description' || value.trim().length > 0));
+          const value = isValid(field[key]) ? field[key] : field._meta?.[key];
+          if (typeof value === 'string' && isValid(value)) {
+            normalized[key] = value;
+          } else if (
+            key !== 'description' &&
+            (value === null ||
+              (field[key] === undefined &&
+                field._meta?.[key] === undefined &&
+                Array.isArray(field._meta?.__statedOptions) &&
+                field._meta.__statedOptions.includes(key)))
+          ) {
+            normalized[key] = null;
+          } else {
+            delete normalized[key];
+          }
+        }
+        return [name, normalized];
+      }),
+    );
   }
 
   /**

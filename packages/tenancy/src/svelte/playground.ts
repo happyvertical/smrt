@@ -33,12 +33,16 @@ const loadTenantSwitcher = () => import('./components/TenantSwitcher.svelte');
 
 export default {
   packageName: '@happyvertical/smrt-tenancy',
+  displayNameKey: 'tenancy.metadata.displayName',
+  descriptionKey: 'tenancy.metadata.description',
   displayName: TENANCY_MODULE_META.displayName,
   description: TENANCY_MODULE_META.description,
   moduleMeta: TENANCY_MODULE_META,
   entries: [
     {
       id: 'tenant-card',
+      titleKey: 'tenancy.playground.tenant-card.title',
+      descriptionKey: 'tenancy.playground.tenant-card.description',
       title: 'Tenant Card',
       description:
         'Tenant identity and status card with optional membership count and actions.',
@@ -56,11 +60,14 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'tenancy.playground.mock',
         },
       },
     },
     {
       id: 'tenant-switcher',
+      titleKey: 'tenancy.playground.tenant-switcher.title',
+      descriptionKey: 'tenancy.playground.tenant-switcher.description',
       title: 'Tenant Switcher',
       description:
         'Membership-aware tenant selector used for multi-tenant application shells.',
@@ -75,6 +82,7 @@ export default {
       modes: {
         mock: {
           label: 'Mock',
+          labelKey: 'tenancy.playground.mock',
         },
       },
     },

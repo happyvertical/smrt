@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import Checkbox from '../forms/Checkbox.svelte';
 import Input from '../forms/Input.svelte';
 
@@ -28,6 +33,7 @@ export interface Props {
 }
 
 interface PermissionGroup {
+  category: string | null;
   id: string;
   label: string;
   items: readonly PermissionPickerItem[];
@@ -37,11 +43,16 @@ let {
   permissions,
   selected = [],
   name = 'permission',
-  label = 'Permissions',
+  label: providedLabel,
   description,
-  searchLabel = 'Search permissions',
+  searchLabel: providedSearchLabel,
   disabled = false,
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.permission_picker.label'));
+const searchLabel = $derived(
+  providedSearchLabel ?? t('ui.permission_picker.search_label'),
+);
 
 let query = $state('');
 let localSelection = $state.raw<{
@@ -73,6 +84,19 @@ function updateSelection(slug: string, checked: boolean): void {
   localSelection = { source: selected, slugs: next };
 }
 
+// Only a search transition should change a group's native disclosure state.
+function syncSearchDisclosure(
+  element: HTMLDetailsElement,
+  matchingQuery: string,
+) {
+  if (matchingQuery) element.open = true;
+  return {
+    update(matchingQuery: string) {
+      element.open = matchingQuery !== '';
+    },
+  };
+}
+
 function normalize(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
@@ -81,21 +105,19 @@ function words(value: string): string {
   const spaced = value
     .replace(/[._-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2');
-  return spaced
-    ? spaced.charAt(0).toLocaleUpperCase() + spaced.slice(1)
-    : 'Other';
+  return spaced.charAt(0).toLocaleUpperCase() + spaced.slice(1);
 }
 
-function categoryOf(permission: PermissionPickerItem): string {
+function categoryOf(permission: PermissionPickerItem): string | null {
   const category = permission.category?.trim();
   if (category) return category;
-  return words(permission.slug.split('.')[0] ?? '');
+  return words(permission.slug.split('.')[0] ?? '') || null;
 }
 
 function groupPermissions(
   catalog: readonly PermissionPickerItem[],
 ): PermissionGroup[] {
-  const byCategory = new Map<string, PermissionPickerItem[]>();
+  const byCategory = new Map<string | null, PermissionPickerItem[]>();
   for (const permission of catalog) {
     const category = categoryOf(permission);
     const group = byCategory.get(category) ?? [];
@@ -103,10 +125,17 @@ function groupPermissions(
     byCategory.set(category, group);
   }
   return [...byCategory.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => {
+      if (left === right) return 0;
+      // Keep the stock fallback in place when its localized caption changes.
+      if (left === null) return 1;
+      if (right === null) return -1;
+      return left.localeCompare(right);
+    })
     .map(([category, items], index) => ({
+      category,
       id: `permission-group-${index}`,
-      label: category,
+      label: category ?? t('ui.permission_picker.other'),
       items: [...items].sort((left, right) =>
         left.slug.localeCompare(right.slug),
       ),
@@ -114,7 +143,11 @@ function groupPermissions(
 }
 
 function displayName(permission: PermissionPickerItem): string {
-  return permission.name?.trim() || words(permission.slug);
+  return (
+    permission.name?.trim() ||
+    words(permission.slug) ||
+    t('ui.permission_picker.other')
+  );
 }
 
 function matches(permission: PermissionPickerItem, category: string): boolean {
@@ -148,17 +181,16 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
     </label>
   </div>
 
-  {#key selected}
   <fieldset {disabled}>
     <legend class="smrt-permission-picker__visually-hidden" data-smrt-part="description">{label}</legend>
     <div class="smrt-permission-picker__groups" data-smrt-part="list">
-      {#each groups as group (group.label)}
+      {#each groups as group (group.category)}
         {@const groupVisible = group.items.some((permission) => matches(permission, group.label))}
         {@const selectedCount = group.items.filter((permission) => currentSelectedSlugs.has(permission.slug)).length}
-        <details class="smrt-permission-picker__group" data-smrt-part="group" open={normalizedQuery ? groupVisible : undefined} hidden={!groupVisible}>
+        <details class="smrt-permission-picker__group" data-smrt-part="group" use:syncSearchDisclosure={groupVisible ? normalizedQuery : ''} hidden={!groupVisible}>
           <summary id={group.id}>
             <span>{group.label}</span>
-            <span class="smrt-permission-picker__count" data-smrt-part="count">{selectedCount} selected</span>
+            <span class="smrt-permission-picker__count" data-smrt-part="count">{t('ui.permission_picker.selected', {count: selectedCount})}</span>
           </summary>
           <div class="smrt-permission-picker__choices" data-smrt-part="list">
             {#each group.items as permission (permission.id ?? permission.slug)}
@@ -166,7 +198,7 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
                 <Checkbox
                   {name}
                   value={permission.slug}
-                  checked={selectedSlugs.has(permission.slug)}
+                  checked={currentSelectedSlugs.has(permission.slug)}
                   onchange={(event) => updateSelection(permission.slug, event.currentTarget.checked)}
                   label={displayName(permission)}
                   {disabled}
@@ -180,10 +212,9 @@ function matches(permission: PermissionPickerItem, category: string): boolean {
       {/each}
     </div>
   </fieldset>
-  {/key}
 
   {#if normalizedQuery && visibleCount === 0}
-    <p class="smrt-permission-picker__no-results" data-smrt-part="empty" role="status">No permissions match “{query.trim()}”.</p>
+    <p class="smrt-permission-picker__no-results" data-smrt-part="empty" role="status">{t('ui.permission_picker.no_match', {query: query.trim()})}</p>
   {/if}
 </section>
 

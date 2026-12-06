@@ -44,8 +44,8 @@ describe('PersonQualifications', () => {
     expect(screen.getByText('Certification')).toBeInTheDocument();
     expect(screen.getByText('Red Cross')).toBeInTheDocument();
     expect(screen.getByText('Certificate FA-77')).toBeInTheDocument();
-    expect(screen.getByText('Issued 2025-11-01')).toBeInTheDocument();
-    expect(screen.getByText('Expires 2027-11-01')).toBeInTheDocument();
+    expect(screen.getByText('Issued Nov 1, 2025')).toBeInTheDocument();
+    expect(screen.getByText('Expires Nov 1, 2027')).toBeInTheDocument();
     expect(screen.getByText('In 394 days')).toBeInTheDocument();
     expect(screen.getByText('Valid')).toBeInTheDocument();
   });

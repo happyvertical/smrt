@@ -1,4 +1,5 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 /**
  * The `saved-reports` overview widget: the Reports section page's default
  * (`sectionDefault`), the team's saved reports as cards with their headline
@@ -17,7 +18,7 @@ export interface Props {
   options?: Record<string, string | number | boolean | null>;
   /** The widget's heading as set in the host's layout. This widget does not render it; the host places it. */
   title?: string;
-  /** BCP 47 locale for dates, numbers and relative times; default `en`. */
+  /** BCP 47 locale for dates, numbers and relative times; default the active interface locale. */
   locale?: string;
   /** A host-owned transport; omitted, the app's shared browser client. */
   client?: RuntimeReportsClient;
@@ -34,7 +35,7 @@ export interface Props {
 }
 let {
   options = {},
-  locale = 'en',
+  locale: requestedLocale,
   client,
   reportHref,
   listHref = '/reports',
@@ -49,6 +50,9 @@ onMount(() => {
 const limit = $derived(
   typeof options.limit === 'number' && options.limit > 0 ? options.limit : 6,
 );
+
+const i18n = useI18n();
+const locale = $derived(requestedLocale ?? i18n.locale);
 </script>
 
 <div data-smrt-component="SavedReportsWidget">

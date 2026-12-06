@@ -34,7 +34,7 @@ export function formatCents(
   const wholeCents = sign * Math.round(Math.abs(amountCents));
   const major = wholeCents / 100;
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(locale ?? 'en', {
       style: 'currency',
       currency,
     }).format(major);
@@ -61,7 +61,10 @@ export function formatDate(
   if (d == null || d === '') return EMPTY_VALUE_PLACEHOLDER;
   const date = d instanceof Date ? d : new Date(d);
   if (Number.isNaN(date.getTime())) return EMPTY_VALUE_PLACEHOLDER;
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  return new Intl.DateTimeFormat(locale ?? 'en', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 /**
@@ -74,7 +77,7 @@ export function formatDate(
  */
 export function formatPercent(fraction: number, locale?: string): string {
   if (!Number.isFinite(fraction)) return EMPTY_VALUE_PLACEHOLDER;
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(locale ?? 'en', {
     style: 'percent',
     maximumFractionDigits: 1,
   }).format(fraction);

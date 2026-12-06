@@ -19,8 +19,11 @@ export class AnalyticsReportsRecipe extends SmrtRecipe {
   static id = 'analytics.reports';
   static help = './reports.recipe.md';
   static label = 'Analytics';
+  static labelKey = 'analytics.recipe.analytics';
   static summary =
     'Save traffic reports for your websites and apps and get a plain-language read on the results.';
+  static summaryKey =
+    'analytics.recipe.save_traffic_reports_for_your_websites_and_apps_and_get_a_plain_language_read_on_the_results';
   static synonyms = [
     'analytics',
     'traffic',
@@ -34,8 +37,10 @@ export class AnalyticsReportsRecipe extends SmrtRecipe {
   static section = {
     id: 'analytics',
     label: 'Analytics',
+    labelKey: 'analytics.recipe.analytics',
     icon: 'layers',
     description: 'How your websites and apps are doing.',
+    descriptionKey: 'analytics.recipe.how_your_websites_and_apps_are_doing',
   };
   static models = [AnalyticsProperty, AnalyticsReport];
   // Stored reports and their AI summaries need the app database and a server
@@ -51,6 +56,7 @@ export class AnalyticsReportsRecipe extends SmrtRecipe {
       path: '/analytics/summary',
       export: '@happyvertical/smrt-analytics/svelte#AnalyticsSummary',
       label: 'Traffic summary',
+      labelKey: 'analytics.recipe.traffic_summary',
     },
   ] as const;
   // Icons are shell icon names (`SHELL_ICON_PATHS` in smrt-svelte), which have
@@ -58,15 +64,21 @@ export class AnalyticsReportsRecipe extends SmrtRecipe {
   static nav = [
     {
       label: 'Analytics properties',
+      labelKey: 'analytics.recipe.analytics_properties',
       model: AnalyticsProperty,
       icon: 'home',
       description: 'The websites and apps you track, and who tracks them.',
+      descriptionKey:
+        'analytics.recipe.the_websites_and_apps_you_track_and_who_tracks_them',
     },
     {
       label: 'Analytics reports',
+      labelKey: 'analytics.recipe.analytics_reports',
       model: AnalyticsReport,
       icon: 'fileText',
       description: 'Saved reports, how often they run and what they found.',
+      descriptionKey:
+        'analytics.recipe.saved_reports_how_often_they_run_and_what_they_found',
     },
   ];
   // Literal values (`as const` keeps `visibility` a literal type): the scanner

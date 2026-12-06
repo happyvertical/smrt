@@ -20,7 +20,9 @@ export interface RecipeFieldHint {
   /** `hidden` removes the parameter from the options form and the views. */
   visibility?: 'basic' | 'advanced' | 'hidden';
   label?: string;
+  labelKey?: string;
   help?: string;
+  helpKey?: string;
   order?: number;
   /** The planner may not change this field's policy. */
   locked?: boolean;
@@ -40,6 +42,7 @@ export interface RecipeModelHints {
 
 export interface RecipeNavEntry {
   label: string;
+  labelKey?: string;
   /**
    * A shell icon name (`users`, `calendar`...) drawn on the entry's row.
    * Optional in smrt; the planner draws a generic record icon without one.
@@ -50,6 +53,7 @@ export interface RecipeNavEntry {
    * Optional in smrt; the planner falls back to the model's description.
    */
   description?: string;
+  descriptionKey?: string;
   /** Qualified model name, `@scope/pkg:Class`. */
   model: string;
   /**
@@ -62,6 +66,7 @@ export interface RecipeNavEntry {
    * -> "stock entry"). Without it, the label's singular is used.
    */
   noun?: string;
+  nounKey?: string;
   /**
    * LOCAL. Narrows the entry to rows whose `field` equals `value` (an
    * Ingredients entry over Products: `productType` = `material`). Needs a
@@ -81,7 +86,9 @@ export interface RecipeNavEntry {
 export interface RecipeGroup {
   id: string;
   label: string;
+  labelKey?: string;
   summary?: string;
+  summaryKey?: string;
 }
 
 /**
@@ -96,6 +103,7 @@ export interface RecipeGroup {
 export interface RecipeNavSection {
   id: string;
   label: string;
+  labelKey?: string;
   /**
    * LOCAL: the section's icon, a shell icon name (`shoppingBag`, `receipt`...).
    * The sidebar shows only sections, so every suggested section has one; the
@@ -104,6 +112,7 @@ export interface RecipeNavSection {
   icon?: string;
   /** LOCAL: one line for the section's page, under its title. */
   description?: string;
+  descriptionKey?: string;
 }
 
 /** A value in a form record: a literal, a `{ref}` to another record's id, or a template. */
@@ -138,10 +147,12 @@ export interface RecipeFormRecord {
 export interface RecipeFormField {
   id: string;
   label: string;
+  labelKey?: string;
   /** `alias.field`, e.g. `product.price`. */
   to: string;
   required?: boolean;
   help?: string;
+  helpKey?: string;
   /** Starting value for a new row. */
   default?: unknown;
 }
@@ -151,8 +162,10 @@ interface RecipeFormBase {
   id: string;
   /** What New offers and the edit form is titled, e.g. "Simple product". */
   label: string;
+  labelKey?: string;
   /** The Kind column's text for a row this form edits, e.g. "Simple". */
   kindLabel: string;
+  kindLabelKey?: string;
   /** Qualified model the form creates and edits; its list is the one shown. */
   model: string;
 }
@@ -170,6 +183,7 @@ export interface VariantAxis {
   name: string;
   /** Label of the chip input, e.g. "Sizes". */
   label: string;
+  labelKey?: string;
   /** Values offered to start with. */
   values: string[];
 }
@@ -236,7 +250,9 @@ export interface RecipeWidgetSurface {
   type: string;
   export: RecipeExportRef;
   label: string;
+  labelKey?: string;
   description?: string;
+  descriptionKey?: string;
   icon?: string;
   [key: string]: unknown;
 }
@@ -248,6 +264,7 @@ export type RecipeSurface =
       slot: RecipeShellSlot;
       export: RecipeExportRef;
       label: string;
+      labelKey?: string;
       icon?: string;
     }
   | { kind: 'route'; path: string; export: RecipeExportRef; label: string }
@@ -308,7 +325,9 @@ export interface Recipe {
   /** Unique, e.g. `commerce.sales`. */
   id: string;
   label: string;
+  labelKey?: string;
   summary: string;
+  summaryKey?: string;
   synonyms: string[];
   /** Qualified model names, all owned by the recipe's package. */
   models: string[];

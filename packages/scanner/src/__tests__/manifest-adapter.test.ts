@@ -20,7 +20,7 @@ describe('ManifestAdapter', () => {
             {
               name: 'field',
               arguments: [
-                "{ required: true, unique: true, description: 'Replay nonce' }",
+                "{ required: true, unique: true, description: 'Replay nonce', descriptionKey: 'app.nonce.help', labelKey: 'app.nonce.label' }",
               ],
             },
           ],
@@ -35,6 +35,8 @@ describe('ManifestAdapter', () => {
         expect(result?.type).toBe('text');
         expect(result?.required).toBe(true);
         expect(result?.description).toBe('Replay nonce');
+        expect(result?.descriptionKey).toBe('app.nonce.help');
+        expect(result?.labelKey).toBe('app.nonce.label');
         expect(result?._meta?.required).toBe(true);
         expect(result?._meta?.unique).toBe(true);
       });

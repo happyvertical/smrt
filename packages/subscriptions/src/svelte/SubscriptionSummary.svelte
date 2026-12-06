@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B, localizeStatus } from '../i18n/component-messages.js';
 import type { EntitlementResolution } from '../types.js';
 import { M } from './i18n.js';
 import { formatPeriodDate } from './subscription-summary.js';
@@ -53,15 +54,15 @@ const periodLabel = $derived(
   </div>
   <dl>
     <div>
-      <dt>Status</dt>
-      <dd>{resolution?.status ?? 'none'}</dd>
+      <dt>{t(B["subscriptions.subscription_summary.status"])}</dt>
+      <dd>{localizeStatus(resolution?.status ?? 'none', t)}</dd>
     </div>
     <div>
-      <dt>Features</dt>
+      <dt>{t(B["subscriptions.subscription_summary.features"])}</dt>
       <dd>{resolution?.featureKeys.length ?? 0}</dd>
     </div>
     <div>
-      <dt>Thresholds</dt>
+      <dt>{t(B["subscriptions.subscription_summary.thresholds"])}</dt>
       <dd>{resolution?.thresholds.length ?? 0}</dd>
     </div>
     {#if periodLabel}

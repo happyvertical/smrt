@@ -80,21 +80,39 @@ export function guestModelConfigId(tenantId: string, model: string): string {
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
 }
 
+const guestModelRestrictions = {
+  unknown: 'unknown model',
+  shared_table:
+    'Shares its table with another kind of record, so it cannot be shared publicly.',
+  profile: 'Built-in profile records cannot be shared publicly.',
+};
+export type GuestModelRestriction = keyof typeof guestModelRestrictions;
+export type GuestFieldRestriction = 'system' | 'calculated' | 'reference';
+
 /**
  * Why a model of `def` cannot be opened to guests, or `null` when it can.
  * Shared-table models and shipped recipe subclasses (`Profile`, STI) stay closed.
  */
+export function guestModelRestriction(
+  def: AppDefinition,
+  model: string,
+): { code: GuestModelRestriction; reason: string } | null {
+  const md = Object.hasOwn(def.models, model) ? def.models[model] : undefined;
+  const code = !md
+    ? 'unknown'
+    : sharedTableModels(def).has(model)
+      ? 'shared_table'
+      : md.extends || recipeModelFor(model, md)
+        ? 'profile'
+        : null;
+  return code ? { code, reason: guestModelRestrictions[code] } : null;
+}
+
 export function guestModelIneligibleReason(
   def: AppDefinition,
   model: string,
 ): string | null {
-  const md = Object.hasOwn(def.models, model) ? def.models[model] : undefined;
-  if (!md) return 'unknown model';
-  if (sharedTableModels(def).has(model))
-    return 'Shares its table with another kind of record, so it cannot be shared publicly.';
-  if (md.extends || recipeModelFor(model, md))
-    return 'Built-in profile records cannot be shared publicly.';
-  return null;
+  return guestModelRestriction(def, model)?.reason ?? null;
 }
 
 export interface GuestFieldEligibility {
@@ -103,6 +121,7 @@ export interface GuestFieldEligibility {
   required: boolean;
   eligible: boolean;
   reason?: string;
+  reasonCode?: GuestFieldRestriction;
 }
 
 /** Per-field public-submission eligibility for one model of `def`. */
@@ -123,6 +142,7 @@ export function guestFieldsForModel(
         required,
         eligible: false,
         reason: 'System field',
+        reasonCode: 'system',
       };
     if (fd.calculated)
       return {
@@ -131,6 +151,7 @@ export function guestFieldsForModel(
         required: false,
         eligible: false,
         reason: 'Calculated field (read-only)',
+        reasonCode: 'calculated',
       };
     if (fd.type === 'reference' || fd.ref)
       return {
@@ -139,6 +160,7 @@ export function guestFieldsForModel(
         required,
         eligible: false,
         reason: 'Links to another record',
+        reasonCode: 'reference',
       };
     return { name, label, required, eligible: true };
   });

@@ -45,8 +45,8 @@ async function initData() {
   console.log('\n✅ Data initialization complete!');
   console.log('\nNext steps:');
   console.log('  1. Configure smrt.config.js with your council sources');
-  console.log('  2. Run pnpm workflow:caelus to fetch weather data');
-  console.log('  3. Run pnpm workflow:praeco to generate articles');
+  console.log('  2. Add JSON content or implement your optional ingestion workflows');
+  console.log('  3. workflow:caelus and workflow:praeco are placeholders that exit 1');
   console.log('  4. Run pnpm dev to start the development server');
 }
 

@@ -15,6 +15,11 @@ import type {
   AiPromptComparison,
   AiPromptTemplateHistory,
 } from '@happyvertical/smrt-core';
+import {
+  type InferenceTranslate,
+  knownInferenceText,
+  translateInferenceText,
+} from '../i18n/presentation.js';
 import { APP_INFERENCE_SCOPE_ID } from '../models/InferenceOverride.js';
 import {
   assertInferenceHistoryPermission,
@@ -33,7 +38,10 @@ import {
   type InferencePreferenceStoreLike,
   PERSONALIZE_INFERENCE_PERMISSION,
 } from './preferences.js';
-import type { InferenceUsageReportDimension } from './settings-service.js';
+import type {
+  InferenceConnectionResult,
+  InferenceUsageReportDimension,
+} from './settings-service.js';
 import type { InferenceMode } from './targets.js';
 
 const USAGE_DIMENSIONS: readonly InferenceUsageReportDimension[] = [
@@ -55,7 +63,7 @@ async function loadPage(
     session,
     CUSTOMIZE_INFERENCE_PERMISSION,
   );
-  const tenantId = session.tenantId;
+  const { tenantId, translate } = session;
   const requested = (by ?? '')
     .split(',')
     .filter((value): value is InferenceUsageReportDimension =>
@@ -78,10 +86,47 @@ async function loadPage(
       keySet: await inferenceKeyIsSet(host.userResolver()),
     },
     providers: settings.listProviderOptions(),
-    tiers: await settings.listInferenceSettings({ tenantId }),
+    tiers: (await settings.listInferenceSettings({ tenantId })).map((row) =>
+      translate
+        ? {
+            ...row,
+            effectiveLabel: translateInferenceText(
+              row.effectiveLabel,
+              translate,
+              row,
+              'effectiveLabel',
+            ),
+            appRevertLabel: translateInferenceText(
+              row.appRevertLabel,
+              translate,
+              row,
+              'appRevertLabel',
+            ),
+            inheritedLabel:
+              row.inheritedLabel === null
+                ? null
+                : translateInferenceText(
+                    row.inheritedLabel,
+                    translate,
+                    row,
+                    'inheritedLabel',
+                  ),
+          }
+        : row,
+    ),
     defaultTier: await settings.getDefaultTierSetting({ tenantId }),
     aliases: await settings.listInferenceAliases(),
-    fusions: await settings.listInferenceFusions(),
+    fusions: (await settings.listInferenceFusions()).map((fusion) =>
+      translate && fusion.issues
+        ? {
+            ...fusion,
+            issues: fusion.issues.map((issue) => ({
+              ...issue,
+              message: translateInferenceText(issue.message, translate, issue),
+            })),
+          }
+        : fusion,
+    ),
     transcripts: await settings.getTranscriptSettings(),
     usage,
   };
@@ -94,6 +139,8 @@ type Tier = 'cheap' | 'good' | 'great' | 'best';
 
 /** The principal of a settings request. */
 export interface InferenceControllerSession {
+  /** Request-local UI translation; omitted for protocol-only consumers. */
+  translate?: InferenceTranslate;
   /** Required for audited historical reads. */
   userId?: string;
   tenantId: string;
@@ -221,23 +268,42 @@ export function createInferenceSettingsController(
     try {
       await run(await service(session));
     } catch (cause) {
-      const failure = inferenceSettingsFailure(cause);
+      const failure = inferenceSettingsFailure(cause, session.translate);
       return { ok: false, ...failure };
     }
-    return { ok: true, message: 'Saved.' };
+    return {
+      ok: true,
+      message: knownInferenceText('Saved.', session.translate),
+    };
   };
 
   const probe = async (
     session: InferenceControllerSession,
-    run: (settings: Awaited<ReturnType<typeof service>>) => Promise<unknown>,
+    run: (
+      settings: Awaited<ReturnType<typeof service>>,
+    ) => Promise<InferenceConnectionResult>,
   ): Promise<InferenceSettingsOutcome<{ result: unknown }>> => {
     try {
-      return { ok: true, result: await run(await service(session)) };
+      const result = await run(await service(session));
+      return {
+        ok: true,
+        result: session.translate
+          ? {
+              ...result,
+              detail: translateInferenceText(
+                result.detail,
+                session.translate,
+                result,
+                'detail',
+              ),
+            }
+          : result,
+      };
     } catch (cause) {
       return {
         ok: false,
         status: 400,
-        error: inferenceSettingsFailure(cause).error,
+        error: inferenceSettingsFailure(cause, session.translate).error,
       };
     }
   };
@@ -284,21 +350,39 @@ export function createInferenceSettingsController(
             status: result.reason === 'not_allowed' ? 403 : 400,
             error:
               result.reason === 'conflict'
-                ? 'These settings changed elsewhere. Reload and try again.'
-                : 'These choices were refused.',
+                ? knownInferenceText(
+                    'These settings changed elsewhere. Reload and try again.',
+                    session.translate,
+                  )
+                : knownInferenceText(
+                    'These choices were refused.',
+                    session.translate,
+                  ),
           };
         }
       } catch (cause) {
-        return { ok: false, ...inferenceSettingsFailure(cause) };
+        return {
+          ok: false,
+          ...inferenceSettingsFailure(cause, session.translate),
+        };
       }
-      return { ok: true, message: 'Saved.' };
+      return {
+        ok: true,
+        message: knownInferenceText('Saved.', session.translate),
+      };
     },
 
     // Owner only: the key is stored through the user resolver (as the
     // `inference.provider-config` secret) and never comes back to the browser.
     async saveKey(session, change) {
       if (!session.can(CUSTOMIZE_INFERENCE_PERMISSION)) {
-        return { ...NOT_ALLOWED_OUTCOME };
+        return {
+          ...NOT_ALLOWED_OUTCOME,
+          error: knownInferenceText(
+            NOT_ALLOWED_OUTCOME.error,
+            session.translate,
+          ),
+        };
       }
       try {
         // A preset key needs a model: the owner's saved default.
@@ -311,9 +395,15 @@ export function createInferenceSettingsController(
           saved.choices.model,
         );
       } catch (cause) {
-        return { ok: false, ...inferenceSettingsFailure(cause) };
+        return {
+          ok: false,
+          ...inferenceSettingsFailure(cause, session.translate),
+        };
       }
-      return { ok: true, message: 'Saved.' };
+      return {
+        ok: true,
+        message: knownInferenceText('Saved.', session.translate),
+      };
     },
 
     saveTier: (session, change) =>

@@ -13,6 +13,14 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
+  'ui.activity_status.completed': 'Completed',
+  'ui.activity_status.canceled': 'Canceled',
+  'ui.workspace_shell.mode_active': 'Active',
+  'ui.workspace_shell.mode_offline': 'Offline',
+  'ui.workspace_shell.mode_local_only': 'Local only',
+  'ui.workspace_shell.mode_attention': 'Needs attention',
+  'ui.tools_dock.tool_button': '{label} tool',
+  'ui.phone_top_bar.default_back': 'Back',
   'ui.cookbook.assistant': 'Assistant',
   // browser-ai/svelte/components/STTTest.svelte
   'ui.stt_test.heading': 'STT Adapter Test',
@@ -288,4 +296,25 @@ export const M = defineMessages({
 
   // components/app/DockToggles not-ready state (issue #3860)
   'ui.dock_toggles.set_up': 'Set up {label}',
+  'ui.shell_icon.folder': 'folder',
+  'ui.shell_icon.home': 'home',
+  'ui.shell_icon.calendar': 'calendar',
+  'ui.shell_icon.users': 'users',
+  'ui.shell_icon.school': 'school',
+  'ui.shell_icon.shopping_bag': 'shopping bag',
+  'ui.shell_icon.truck': 'truck',
+  'ui.shell_icon.package': 'package',
+  'ui.shell_icon.receipt': 'receipt',
+  'ui.shell_icon.credit_card': 'credit card',
+  'ui.shell_icon.bank': 'bank',
+  'ui.shell_icon.book': 'book',
+  'ui.shell_icon.file_text': 'file text',
+  'ui.shell_icon.briefcase': 'briefcase',
+  'ui.shell_icon.wrench': 'wrench',
+  'ui.shell_icon.layers': 'layers',
+  'ui.shell_icon.repeat': 'repeat',
+  'ui.shell_icon.tag': 'tag',
+  'ui.shell_icon.archive': 'archive',
+  'ui.shell_icon.settings': 'settings',
+  'ui.manifest_nav.resources': 'Resources',
 });

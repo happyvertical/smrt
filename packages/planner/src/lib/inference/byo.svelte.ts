@@ -1,4 +1,9 @@
 import type { ChatModel } from '../assistant/transport.ts';
+import { translatePlannerStock } from '../i18n/stock.js';
+import type {
+  PlannerMessageReference,
+  PlannerTranslate,
+} from '../i18n/translate.js';
 import type { ByoPresetDefinition, CredentialPersistence } from './config.ts';
 import {
   type ConnectionResult,
@@ -122,6 +127,20 @@ export class ByoModel {
   active = $state(false);
   testStatus = $state<ByoTestStatus>('idle');
   testMessage = $state('');
+  testMessageRef = $state<PlannerMessageReference | undefined>(undefined);
+
+  testMessageFor(t: PlannerTranslate): string {
+    if (!this.testMessage) return '';
+    const ref = this.testMessageRef;
+    return ref
+      ? t(ref.key, {
+          ...ref.vars,
+          ...(typeof ref.vars?.detail === 'string'
+            ? { detail: translatePlannerStock(ref.vars.detail, t) }
+            : {}),
+        })
+      : translatePlannerStock(this.testMessage, t);
+  }
 
   private readonly options: ByoOptions;
   private readonly credentialStorage: Storage | null;
@@ -242,6 +261,7 @@ export class ByoModel {
   }
 
   async test(): Promise<ConnectionResult> {
+    this.testMessageRef = undefined;
     const baseUrl = normalizeBaseUrl(this.baseUrl);
     if (!baseUrl || !this.model.trim()) {
       this.testStatus = 'failed';
@@ -263,12 +283,17 @@ export class ByoModel {
     }
     this.testStatus = 'testing';
     this.testMessage = '';
-    const result = await testConnection({
-      baseUrl,
-      model: this.model.trim(),
-      apiKey: this.preset?.keyless ? undefined : this.key,
-      fetch: this.options.fetch,
-    });
+    const result = await testConnection(
+      {
+        baseUrl,
+        model: this.model.trim(),
+        apiKey: this.preset?.keyless ? undefined : this.key,
+        fetch: this.options.fetch,
+      },
+      (message) => {
+        this.testMessageRef = message;
+      },
+    );
     this.testStatus = result.ok ? 'ok' : 'failed';
     this.testMessage = result.message;
     return result;

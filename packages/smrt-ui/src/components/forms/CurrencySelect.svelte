@@ -1,4 +1,8 @@
 <script lang="ts">
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const i18n = useI18n();
+
 import CodeSelect from './CodeSelect.svelte';
 import { currencyOptions } from './code-select-options.js';
 import type { CurrencySelectProps } from './code-select-types.js';
@@ -6,9 +10,12 @@ export interface Props extends CurrencySelectProps {}
 let {
   value = $bindable(''),
   options,
-  locale = 'en',
+  locale: providedLocale,
   ...rest
 }: Props = $props();
+
+const locale = $derived(providedLocale ?? i18n.locale);
+
 let control: CodeSelect | undefined = $state();
 const choices = $derived(options ?? currencyOptions(locale));
 /** Focus the active native control. */

@@ -14,4 +14,6 @@ export const M = defineMessages({
   'ui.sortable.failed': 'Could not move {item}. The list was restored.',
   'ui.sortable.cancel': 'Cancelled moving {item}.',
   'ui.sortable.unavailable': '{container} is unavailable.',
+  'ui.sortable.group_one': '{label}, {count} item',
+  'ui.sortable.group_other': '{label}, {count} items',
 });

@@ -1,3 +1,4 @@
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type {
   PackageBrowserCapability,
   Recipe,
@@ -79,15 +80,22 @@ export function demoBadge(demo: RecipeDemo | undefined): DemoBadge | undefined {
  */
 export function browserNote(
   capability: PackageBrowserCapability | undefined,
+  t: PlannerTranslate = english,
 ): string | undefined {
   if (!capability) return undefined;
   if (capability.status === 'browser-safe') {
-    return 'Its package builds for a browser.';
+    return t('planner.copy.its_package_builds_for_a_browser_7ae7ac');
   }
-  const parts = ['Its package does not build for a browser yet'];
+  const parts = [
+    t('planner.copy.its_package_does_not_build_for_a_browser_yet_1f2d08'),
+  ];
   if (capability.reason) parts.push(`(${capability.reason})`);
   if (capability.issues?.length) {
-    parts.push(`and is tracked in ${capability.issues.join(', ')}`);
+    parts.push(
+      t('planner.copy.and_is_tracked_in_issues_ff5fcc', {
+        issues: capability.issues.join(', '),
+      }),
+    );
   }
   return `${parts.join(' ')}.`;
 }

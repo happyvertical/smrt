@@ -50,6 +50,8 @@ function post(name: keyof typeof actions, who: typeof h.a, payload: unknown) {
       method: 'POST',
       body,
     }),
+    url: new URL('http://localhost/settings/inference'),
+    cookies: { get: () => undefined },
     locals: localsOf(who),
   }) as Promise<{ status?: number; ok?: boolean }>;
 }
@@ -58,6 +60,8 @@ const loadAs = async (who: typeof h.a) =>
   (await (load as (e: unknown) => unknown)({
     locals: localsOf(who),
     url: new URL('http://localhost/settings/inference'),
+    request: new Request('http://localhost/settings/inference'),
+    cookies: { get: () => undefined },
     depends: () => {},
   })) as {
     tiers: { tier: string; tenantTarget: unknown; appTarget: unknown }[];
@@ -357,6 +361,12 @@ describe('cloud: settings authority is the tenant’s own', () => {
       ).toMatchObject({ status: 403 });
     expect(
       await (actions.discoverModels as (e: unknown) => Promise<unknown>)({
+        url: new URL('http://localhost/settings/inference?/discoverModels'),
+        request: new Request(
+          'http://localhost/settings/inference?/discoverModels',
+          { method: 'POST' },
+        ),
+        cookies: { get: () => undefined },
         locals: localsOf(h.a),
       }),
     ).toMatchObject({ discovered: [] });

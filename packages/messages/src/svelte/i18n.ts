@@ -42,6 +42,7 @@ export const M = defineMessages({
   'messages.email_account_manager.username_placeholder': 'user@example.com',
   'messages.email_account_manager.connection_successful':
     'Connection successful',
+  // Deprecated public lookup. The stock alert uses connection_failure_detail.
   'messages.email_account_manager.connection_failed': 'Connection failed:',
   'messages.email_account_manager.empty': 'No mail accounts configured yet.',
   'messages.email_account_manager.imap_host_title': 'IMAP: {host}:{port}',

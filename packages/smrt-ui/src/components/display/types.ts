@@ -16,6 +16,7 @@ export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 /** Text overrides for `DocumentViewer`; defaults come from the `ui` i18n catalog. */
 export interface DocumentViewerLabels {
+  /** Overrides the outer group name, which normally uses the document label. */
   region: string;
   pages: string;
   zoom: string;

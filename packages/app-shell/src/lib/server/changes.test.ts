@@ -81,6 +81,33 @@ beforeEach(async () => {
   if ((await state()).batchId) await asOwner(() => discardChanges());
 });
 
+it.each([
+  true,
+  false,
+])('projects workbook hold provenance from the draft, tagged = %s', async (tagged) => {
+  const message =
+    'The workbook import is still being checked. Return to Import to finish or discard it.';
+  const draft = await asOwner(() =>
+    startDraft(
+      'Workbook',
+      h.owner,
+      undefined,
+      tagged ? { message, reason: 'workbook_import' } : message,
+    ),
+  );
+  try {
+    const held = await asOwner(() => changesState());
+    expect(held).toMatchObject({
+      status: 'held',
+      held: message,
+      canApply: false,
+    });
+    expect(held.heldReason).toBe(tagged ? 'workbook_import' : undefined);
+  } finally {
+    await asOwner(() => discardNow(draft.id));
+  }
+});
+
 const addField = (field: string, extra: object = {}) =>
   runCommand(
     {

@@ -3,6 +3,7 @@ import {
   createModelProviders,
   createNavigationProvider,
   type PaletteManifestLike,
+  type PaletteRecordSearch,
   paletteModelsFromManifest,
 } from '../providers.js';
 import type { PaletteItem, PaletteProvider } from '../types.js';
@@ -402,4 +403,136 @@ describe('model records provider', () => {
       records.search?.('acme', { signal: controller.signal, limit: 8 }),
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
+});
+
+it('uses only eligible manifest fields for blank record title fallback', async () => {
+  const customer = manifest.objects['@acme/billing:Customer'];
+  const [, records] = createModelProviders({
+    manifest: {
+      objects: {
+        [customer.qualifiedName!]: {
+          ...customer,
+          fields: {
+            title: text(),
+            name: text(),
+            email: text({ sensitive: true }),
+            headline: text({ transient: true }),
+          },
+        },
+      },
+    },
+    perModelLimit: 4,
+    searchRows: async () => [
+      {
+        id: 'no-title',
+        title: '',
+        label: 'Undeclared label',
+        headline: 'Transient label',
+        email: 'Sensitive label',
+      },
+      { id: 0, title: ' ', email: 'Sensitive label' },
+      { id: 27, title: '', label: 'Undeclared label' },
+      {
+        id: 'known-title',
+        title: '',
+        name: 'Visible name',
+        email: 'Sensitive label',
+      },
+    ],
+  });
+  expect(
+    (await search(records, 'acme')).map(({ title, href }) => [title, href]),
+  ).toEqual([
+    ['no-title', '/customers/no-title'],
+    ['0', '/customers/0'],
+    ['27', '/customers/27'],
+    ['Visible name', '/customers/known-title'],
+  ]);
+});
+
+it('keeps the canonical capped collection when stock labels reverse across locales', async () => {
+  const entries = ['Aardvark', 'Abacus', 'Alpha', 'Zulu'].map(
+    (name) =>
+      [
+        `@happyvertical/smrt-catalog:${name}`,
+        {
+          className: name,
+          qualifiedName: `@happyvertical/smrt-catalog:${name}`,
+          collection: name.toLowerCase(),
+          fields: { title: text() },
+          decoratorConfig: {},
+        },
+      ] as const,
+  );
+  const calls: string[] = [];
+  for (const reverse of [false, true]) {
+    const options = {
+      manifest: { objects: Object.fromEntries(entries) },
+      permittedResources: entries.slice(1).map(([qualifier]) => qualifier),
+      searchModels: ['Aardvark', 'Alpha', 'Zulu'],
+      hasMessage: () => true,
+      translate: (key: string) =>
+        key.includes('Alpha') === reverse ? 'Zebra' : 'Anvil',
+    };
+    expect(
+      paletteModelsFromManifest(options)
+        .map((model) => model.collection)
+        .filter((collection) => collection !== 'abacus'),
+    ).toEqual(reverse ? ['zulu', 'alpha'] : ['alpha', 'zulu']);
+    const [, records] = createModelProviders({
+      ...options,
+      maxModels: 1,
+      searchRows: async ({ model }) => {
+        calls.push(model.collection);
+        return [];
+      },
+    });
+    await search(records, 'same query');
+  }
+  expect(calls).toEqual(['alpha', 'alpha']);
+});
+
+it.each([
+  false,
+  true,
+])('caps final record membership before ordering translated captions (reverse=%s)', async (reverse) => {
+  const entries = ['Alpha', 'Zulu'].map((name) => {
+    const qualifier = `@happyvertical/smrt-catalog:${name}`;
+    return [
+      qualifier,
+      {
+        className: name,
+        qualifiedName: qualifier,
+        collection: name.toLowerCase(),
+        fields: { title: text() },
+        decoratorConfig: {},
+      },
+    ] as const;
+  });
+  const searchRows = vi.fn(async ({ model }: PaletteRecordSearch) => [
+    { id: 'first', title: model.collection },
+    { id: 'second', title: model.collection },
+  ]);
+  const [, records] = createModelProviders({
+    manifest: { objects: Object.fromEntries(entries) },
+    maxModels: 2,
+    perModelLimit: 2,
+    hasMessage: () => true,
+    translate: (key) => (key.includes('Alpha') === reverse ? 'Zebra' : 'Anvil'),
+    searchRows,
+  });
+  const request = async (limit: number) =>
+    (await records.search?.('same query', { ...ctx(), limit }))?.map(
+      ({ id, href }) => [id, href],
+    );
+  const alpha = ['@happyvertical/smrt-catalog:Alpha:first', '/alpha/first'];
+  const zulu = ['@happyvertical/smrt-catalog:Zulu:first', '/zulu/first'];
+  expect.soft(await request(1)).toEqual([alpha]);
+  expect(
+    searchRows.mock.calls.map(([{ model }]) => model.collection).sort(),
+  ).toEqual(['alpha', 'zulu']);
+  expect(await request(3)).toEqual([
+    ...(reverse ? [zulu, alpha] : [alpha, zulu]),
+    ['@happyvertical/smrt-catalog:Alpha:second', '/alpha/second'],
+  ]);
 });

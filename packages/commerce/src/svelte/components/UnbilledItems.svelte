@@ -1,4 +1,5 @@
 <script lang="ts">
+import { M as B } from '../../i18n/component-messages.js';
 /**
  * UnbilledItems - Selectable list of unbilled expenses/time
  *
@@ -10,7 +11,16 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
 import type { UnbilledItem } from '../types.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+const itemTypeLabels = {
+  expense: B['commerce.invoice_line_items.source_expense'],
+  time: B['commerce.invoice_line_items.source_time'],
+} satisfies Record<UnbilledItem['type'], string>;
+
+function itemTypeLabel(type: UnbilledItem['type']): string {
+  return Object.hasOwn(itemTypeLabels, type) ? t(itemTypeLabels[type]) : type;
+}
 
 /** Props for UnbilledItems component */
 export interface Props {
@@ -31,7 +41,7 @@ let {
   currency = 'CAD',
   onselectionchange,
   oncreate,
-  emptyMessage = 'No unbilled items',
+  emptyMessage,
 }: Props = $props();
 
 // Track selection state
@@ -47,7 +57,7 @@ $effect(() => {
 // Format money. Amounts are decimal dollars (the commerce models store DECIMAL
 // dollars — AGENTS.md "Currency in decimal fields"), not integer cents.
 function formatMoney(amount: number): string {
-  return new Intl.NumberFormat('en-CA', {
+  return new Intl.NumberFormat(i18n.locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,
@@ -57,9 +67,10 @@ function formatMoney(amount: number): string {
 // Format date
 function formatDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat(i18n.locale, {
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   }).format(d);
 }
 
@@ -101,7 +112,7 @@ const someSelected = $derived(
 <div class="smrt-unbilled-items__root" data-smrt-component="UnbilledItems">
   {#if items.length === 0}
     <div class="smrt-unbilled-items__empty" data-smrt-part="empty">
-      <p>{emptyMessage}</p>
+      <p>{emptyMessage ?? t(B["commerce.defaults.no_unbilled_items"])}</p>
     </div>
   {:else}
     <div class="smrt-unbilled-items__header" data-smrt-part="header">
@@ -131,7 +142,7 @@ const someSelected = $derived(
           />
           <div class="smrt-unbilled-items__content" data-smrt-part="body">
             <div class="smrt-unbilled-items__main" data-smrt-part="row">
-              <span class="smrt-unbilled-items__type smrt-unbilled-items__type-{item.type}" data-smrt-part="badge">{item.type}</span>
+              <span class="smrt-unbilled-items__type smrt-unbilled-items__type-{item.type}" data-stock-type={item.type === 'time' || item.type === 'expense' ? item.type : undefined} data-smrt-part="badge">{itemTypeLabel(item.type)}</span>
               <span class="smrt-unbilled-items__description" data-smrt-part="title">{item.description}</span>
             </div>
             <div class="smrt-unbilled-items__meta" data-smrt-part="meta">
@@ -290,9 +301,11 @@ const someSelected = $derived(
   .smrt-unbilled-items__type {
     font: var(--smrt-typography-label-small-font);
     font-weight: var(--smrt-typography-weight-medium, 500);
-    text-transform: uppercase;
     letter-spacing: 0.025em;
     border-radius: var(--smrt-radius-full);
+  }
+  .smrt-unbilled-items__type[data-stock-type] {
+    text-transform: uppercase;
   }
   .smrt-unbilled-items__type-expense {
     background: var(--smrt-color-tertiary-container);

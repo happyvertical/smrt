@@ -6,6 +6,7 @@
  * #4092: "a summary of all sales last month" could not be built at all.
  */
 
+import { createServer } from 'node:http';
 import { assistantQuestionFromMessage } from '@happyvertical/smrt-chat/svelte';
 import {
   parseRuntimeReportSpec,
@@ -20,19 +21,29 @@ import {
 } from '../src/lib/assistant/transport.ts';
 import { getModelByQualifiedName } from '../src/lib/catalog/index.ts';
 import { CookbookStore } from '../src/lib/cookbook/store.svelte.ts';
+import { parseHostReply } from '../src/lib/core/reply.ts';
 import { EPOCH } from '../src/lib/data/fakes.ts';
 import { setSamplePack } from '../src/lib/data/packs.ts';
 import { createMemoryDataSource } from '../src/lib/data/source.ts';
+import { resolvePlannerSnapshot } from '../src/lib/i18n/snapshot.ts';
+import { withPlannerMessageMembership } from '../src/lib/i18n/translate.ts';
+import { createHostChat } from '../src/lib/inference/host.ts';
 import { applyLibraryCookbook } from '../src/lib/library/apply.ts';
 import { getLibraryCookbook } from '../src/lib/library/index.ts';
 import { createPlannerController } from '../src/lib/planner/commands/index.ts';
 import { plannerRuntime } from '../src/lib/planner/instance.ts';
 import { recipes } from '../src/lib/recipes/index.ts';
 import { recipeState } from '../src/lib/recipes/state.svelte.ts';
+import {
+  mergeReportIntent,
+  parseReportIntent,
+  specFromIntent,
+} from '../src/lib/reports/intent.ts';
 import { openSavedReport } from '../src/lib/reports/planner.ts';
 import {
   REPORTS_RECIPE,
   RUNTIME_REPORT_MODEL,
+  reportCaption,
 } from '../src/lib/reports/sources.ts';
 import { createPlannerReports, reportPath } from '../src/lib/reports/store.ts';
 
@@ -105,6 +116,127 @@ function mechanic(...replies: object[]) {
     transport,
   };
 }
+
+const es = resolvePlannerSnapshot('es');
+const esText = withPlannerMessageMembership(
+  (key, variables) =>
+    (es.messages[key] ?? key).replace(/\{([^{}]+)\}/g, (token, name) =>
+      variables && Object.hasOwn(variables, name)
+        ? String(variables[name])
+        : token,
+    ),
+  (key) => Object.hasOwn(es.messages, key),
+);
+
+it('resolves report captions by membership and preserves a literal fallback', () => {
+  const key = 'commerce.recipes.invoices';
+  const translate = vi.fn().mockReturnValue(key);
+  const available = withPlannerMessageMembership(translate, () => true);
+  expect(reportCaption(available, key, 'Invoices')).toBe(key);
+  translate.mockClear();
+  const missing = withPlannerMessageMembership(translate, () => false);
+  expect(reportCaption(missing, key, 'Invoices')).toBe('Invoices');
+  expect(reportCaption(available, undefined, 'User {label}')).toBe(
+    'User {label}',
+  );
+  expect(translate).not.toHaveBeenCalled();
+  expect(reportCaption(() => key, key, 'Invoices')).toBe(key);
+  expect(reportCaption(() => '', key, 'Invoices')).toBe('');
+});
+
+it('keeps explicit report fragment origin across a real pending-follow-up merge', async () => {
+  const t = mechanic(
+    { reply: '', report: { source: 'invoices', groupBy: 'flavour' } },
+    {
+      reply: '',
+      report: {
+        source: 'invoices',
+        period: 'unknown-period',
+        unreadable: ['the period'],
+      },
+    },
+  );
+  const asked = await t.say('Group invoices');
+  expect(asked && assistantQuestionFromMessage(asked)?.fields[0].name).toBe(
+    'groupBy',
+  );
+  const result = await t.say('Several moon cycles');
+  expect(result?.content).toContain('the period and the period');
+  const visible = result && t.transport.presentMessage?.(result, esText, 'es');
+  expect(visible).toContain('the period y el período');
+
+  const generated = parseReportIntent({
+    source: 'invoices',
+    period: 'unknown-period',
+  })!;
+  const opaque = parseReportIntent({
+    source: 'invoices',
+    unreadable: ['the period'],
+  })!;
+  const display = (intent: typeof generated) => {
+    const view = specFromIntent(intent, t.reports.sources(), new Date(EPOCH));
+    return view.ok ? '' : view.questionPresent?.(esText, 'es');
+  };
+  expect(display(mergeReportIntent(generated, opaque))).toContain('the period');
+  expect(display(mergeReportIntent(generated, opaque))).not.toContain(
+    'el período',
+  );
+  expect(display(mergeReportIntent(opaque, generated))).toContain('el período');
+  expect(display(mergeReportIntent(generated, { title: 'Ignored' }))).toContain(
+    'el período',
+  );
+});
+
+it('treats indistinguishable hosted JSON fragments literally while the app prompt is localized', async () => {
+  const authored = parseHostReply(
+    JSON.stringify({
+      reply: 'Report',
+      report: { source: 'invoices', range: 5 },
+    }),
+  );
+  const literal = parseHostReply(
+    JSON.stringify({
+      reply: 'Report',
+      report: { source: 'invoices', unreadable: ['the period'] },
+    }),
+  );
+  const wire = JSON.stringify(authored.reply);
+  expect(wire).toBe(JSON.stringify(literal.reply));
+
+  const server = createServer((request, response) => {
+    request.resume();
+    response.writeHead(200, { 'content-type': 'application/json' }).end(wire);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') throw new Error('No fixture port');
+    const h = mechanic();
+    const host = createHostChat({
+      endpoint: `http://127.0.0.1:${addr.port}/`,
+      snapshot: () => h.controller.snapshot(),
+    });
+    const transport = createBrowserAssistantTransport({
+      model: () => host,
+      store: recipeState,
+      recipes,
+      reports: () => h.reports,
+    });
+    const result = await transport.sendMessage({
+      threadId: 'planner',
+      clientRequestId: 'report-http',
+      content: 'Report invoices',
+    });
+    const message = result.assistantMessage!;
+    expect(message.content).toContain('the period');
+    const visible = transport.presentMessage?.(message, esText, 'es');
+    expect(visible).toContain('the period');
+    expect(visible).toMatch(/No (pude|he podido) interpretar/i);
+    expect(visible).not.toContain('el período');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
 
 /** Sample invoices issued in December 2025, as the report should count them. */
 async function decemberInvoices(
@@ -529,4 +661,131 @@ describe('the assistant builds runtime reports (#4100)', () => {
       status: 'declined',
     });
   });
+});
+
+it('localizes only the originating report tool message across cloned snapshots, never an imported same-hash proposal', async () => {
+  const { createI18nContext } = await import('@happyvertical/smrt-ui/i18n');
+  const { messageCatalog } = await import('../src/lib/i18n/catalog.ts');
+  const i18n = createI18nContext({
+    locale: 'es',
+    messages: Object.fromEntries(
+      messageCatalog.messages
+        .filter((m) => m.locale === 'es')
+        .map((m) => [m.key, m.template]),
+    ),
+  });
+  const t = withPlannerMessageMembership(i18n.t, i18n.hasMessage);
+  const { transport, say, reports } = mechanic({
+    reply: 'Here it is.',
+    report: {
+      source: 'invoices',
+      filters: [{ field: 'totalAmount', op: 'gt', value: '$500' }],
+    },
+  });
+  await say('Show invoices over $500');
+  const clone = transport.conversation();
+  const tool = clone.find((message) =>
+    runtimeReportProposalFromMessage(message),
+  );
+  if (!tool) throw new Error('Missing authored report tool');
+  const proposal = runtimeReportProposalFromMessage(tool);
+  if (!proposal) throw new Error('Missing proposal');
+  const original = JSON.stringify(proposal);
+  expect(
+    transport.presentReportDescription?.(tool.id, proposal.specHash, t, 'es'),
+  ).toBe('Total amount supera 500,00');
+  expect(
+    transport.presentReportDescription?.(
+      'imported-message',
+      proposal.specHash,
+      t,
+      'es',
+    ),
+  ).toBeUndefined();
+  expect(
+    transport.presentReportDescription?.(tool.id, 'b'.repeat(64), t, 'es'),
+  ).toBeUndefined();
+  expect(JSON.stringify(proposal)).toBe(original);
+  expect(JSON.stringify(clone)).not.toContain('planner.copy.');
+  const saved = await reports.save(proposal);
+  expect(saved.spec.description).toBe('Total amount over 500.00');
+  const cells = new Map<string, string>([
+    [
+      'smrt-planner:conversation:v1',
+      JSON.stringify({
+        version: 1,
+        counter: 3,
+        sent: true,
+        messages: [{ ...tool, id: 'imported-tool' }],
+      }),
+    ],
+  ]);
+  const storage: Storage = {
+    get length() {
+      return cells.size;
+    },
+    key: (index) => [...cells.keys()][index] ?? null,
+    getItem: (key) => cells.get(key) ?? null,
+    setItem: (key, value) => {
+      cells.set(key, value);
+    },
+    removeItem: (key) => {
+      cells.delete(key);
+    },
+    clear: () => cells.clear(),
+  };
+  const restored = createBrowserAssistantTransport({
+    conversationStorage: storage,
+    model: () => ({
+      message: async () =>
+        JSON.stringify({
+          reply: 'Here it is.',
+          report: {
+            source: 'invoices',
+            filters: [{ field: 'totalAmount', op: 'gt', value: '$500' }],
+          },
+        }),
+    }),
+    store: recipeState,
+    recipes,
+    reports: () => reports,
+  });
+  await restored.sendMessage({
+    threadId: 'planner',
+    content: 'Show invoices over $500',
+    clientRequestId: 'restored-negative',
+  });
+  const afterRestore = restored.conversation();
+  const imported = afterRestore.find(
+    (message) => message.id === 'imported-tool',
+  );
+  const authored = afterRestore.find(
+    (message) =>
+      message.id !== 'imported-tool' &&
+      runtimeReportProposalFromMessage(message),
+  );
+  if (!imported || !authored) throw new Error('Missing provenance fixtures');
+  const importedProposal = runtimeReportProposalFromMessage(imported);
+  const authoredProposal = runtimeReportProposalFromMessage(authored);
+  expect(importedProposal?.specHash).toBe(authoredProposal?.specHash);
+  expect(
+    restored.presentReportDescription?.(
+      imported.id,
+      proposal.specHash,
+      t,
+      'es',
+    ),
+  ).toBeUndefined();
+  expect(
+    restored.presentReportDescription?.(
+      authored.id,
+      proposal.specHash,
+      t,
+      'es',
+    ),
+  ).toBe('Total amount supera 500,00');
+  transport.reset();
+  expect(
+    transport.presentReportDescription?.(tool.id, proposal.specHash, t, 'es'),
+  ).toBeUndefined();
 });

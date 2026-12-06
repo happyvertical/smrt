@@ -1,8 +1,14 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * MessageTypeBadge - Icon + label badge for message types
  */
 import { Badge } from '@happyvertical/smrt-ui/ui';
+import { L } from '../strings.js';
 import type { MessageType } from '../types.js';
 
 export interface Props {
@@ -17,13 +23,13 @@ const { type, size = 'sm' }: Props = $props();
 const _label = $derived.by(() => {
   switch (type) {
     case 'email':
-      return 'Email';
+      return t(L['messages.messagetypebadge.email']);
     case 'tweet':
-      return 'Tweet';
+      return t(L['messages.messagetypebadge.tweet']);
     case 'slack':
-      return 'Slack';
+      return t(L['messages.messagetypebadge.slack']);
     default:
-      return type;
+      return type?.trim() ? type : t(L['messages.type.other']);
   }
 });
 

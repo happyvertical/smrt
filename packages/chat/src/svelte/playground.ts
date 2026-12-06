@@ -113,14 +113,19 @@ const loadRoomList = () => import('./components/layout/RoomList.svelte');
 export default {
   packageName: '@happyvertical/smrt-chat',
   displayName: CHAT_MODULE_META.displayName,
+  displayNameKey: CHAT_MODULE_META.displayNameKey,
   description: CHAT_MODULE_META.description,
+  descriptionKey: CHAT_MODULE_META.descriptionKey,
   moduleMeta: CHAT_MODULE_META,
   entries: [
     {
       id: 'room-list',
       title: 'Room List',
+      titleKey: 'chat.metadata.room_list',
       description:
         'Sidebar navigation for rooms, DMs, and agent conversations with unread state.',
+      descriptionKey:
+        'chat.metadata.sidebar_navigation_for_rooms_dms_and_agent_conversations_with_unread_state',
       loadComponent: loadRoomList,
       order: 1,
       props: {
@@ -132,16 +137,22 @@ export default {
       modes: {
         mock: {
           label: 'Static mock fixture',
+          labelKey: 'chat.metadata.static_mock_fixture',
           description:
             'Static room data only; no live chat service is connected.',
+          descriptionKey:
+            'chat.metadata.static_room_data_only_no_live_chat_service_is_connected',
         },
       },
     },
     {
       id: 'message-list',
       title: 'Message List',
+      titleKey: 'chat.metadata.message_list',
       description:
         'Grouped chat transcript with replies and reactions for a conversation thread.',
+      descriptionKey:
+        'chat.metadata.grouped_chat_transcript_with_replies_and_reactions_for_a_conversation_threa',
       loadComponent: loadMessageList,
       order: 2,
       props: {
@@ -153,21 +164,26 @@ export default {
       modes: {
         mock: {
           label: 'Static mock fixture',
+          labelKey: 'chat.metadata.static_mock_fixture',
           description:
             'Static transcript data only; no live chat service is connected.',
+          descriptionKey:
+            'chat.metadata.static_transcript_data_only_no_live_chat_service_is_connected',
         },
       },
     },
     {
       id: 'message-input',
       title: 'Message Input',
+      titleKey: 'chat.metadata.message_input',
       description:
         'Chat composer with reply context and keyboard send affordance.',
+      descriptionKey:
+        'chat.metadata.chat_composer_with_reply_context_and_keyboard_send_affordance',
       loadComponent: loadMessageInput,
       order: 3,
       props: {
         onsend: noop,
-        placeholder: 'Reply to Editorial Ops…',
         replyTo: {
           id: 'chat-message-1',
           senderName: 'Taylor Rowan',
@@ -178,8 +194,11 @@ export default {
       modes: {
         mock: {
           label: 'Static mock fixture',
+          labelKey: 'chat.metadata.static_mock_fixture',
           description:
             'Static composer state only; no live chat service is connected.',
+          descriptionKey:
+            'chat.metadata.static_composer_state_only_no_live_chat_service_is_connected',
         },
       },
     },

@@ -17,8 +17,11 @@ export class SupportTicketsRecipe extends SmrtRecipe {
   static id = 'support.tickets';
   static help = './tickets.recipe.md';
   static label = 'Support';
+  static labelKey = 'support.recipe.support';
   static summary =
     'Keep every customer request for help in one place until it is solved.';
+  static summaryKey =
+    'support.recipe.keep_every_customer_request_for_help_in_one_place_until_it_is_solved';
   static synonyms = [
     'support tickets',
     'tickets',
@@ -30,45 +33,72 @@ export class SupportTicketsRecipe extends SmrtRecipe {
   static section = {
     id: 'support',
     label: 'Support',
+    labelKey: 'support.recipe.support',
     icon: 'users',
     description: 'Help your customers and keep track of every request.',
+    descriptionKey:
+      'support.recipe.help_your_customers_and_keep_track_of_every_request',
   };
   static models = [SupportCase, SupportInteraction, SupportSpecialist];
   static nav = [
     {
       label: 'Tickets',
+      labelKey: 'support.recipe.tickets',
       model: SupportCase,
       icon: 'fileText',
       description:
         'Every request for help, who is handling it and where it stands.',
+      descriptionKey:
+        'support.recipe.every_request_for_help_who_is_handling_it_and_where_it_stands',
       noun: 'ticket',
+      nounKey: 'support.recipe.ticket',
     },
     {
       label: 'Messages',
+      labelKey: 'support.recipe.messages',
       model: SupportInteraction,
       icon: 'book',
       description:
         'What was said on each ticket, by the customer or your team.',
+      descriptionKey:
+        'support.recipe.what_was_said_on_each_ticket_by_the_customer_or_your_team',
       noun: 'message',
+      nounKey: 'support.recipe.message',
     },
     {
       label: 'Support team',
+      labelKey: 'support.recipe.support_team',
       model: SupportSpecialist,
       icon: 'users',
       description: 'The people who answer tickets and when they are available.',
+      descriptionKey:
+        'support.recipe.the_people_who_answer_tickets_and_when_they_are_available',
       noun: 'team member',
+      nounKey: 'support.recipe.team_member',
     },
   ];
   static options = {
     SupportCase: {
       fields: {
-        caseNumber: { label: 'Ticket number', order: 1 },
+        caseNumber: {
+          label: 'Ticket number',
+          labelKey: 'support.recipe.ticket_number',
+          order: 1,
+        },
         subject: { order: 2 },
         description: { order: 3 },
         status: { order: 4 },
         priority: { order: 5 },
-        clientProfileId: { label: 'Customer', order: 6 },
-        assignedSpecialistId: { label: 'Assigned to', order: 7 },
+        clientProfileId: {
+          label: 'Customer',
+          labelKey: 'support.recipe.customer',
+          order: 6,
+        },
+        assignedSpecialistId: {
+          label: 'Assigned to',
+          labelKey: 'support.recipe.assigned_to',
+          order: 7,
+        },
         tenantId: { visibility: 'hidden' },
         assignedAt: { visibility: 'hidden' },
         escalatedAt: { visibility: 'hidden' },
@@ -100,8 +130,16 @@ export class SupportTicketsRecipe extends SmrtRecipe {
     },
     SupportInteraction: {
       fields: {
-        body: { label: 'Message', order: 1 },
-        caseId: { label: 'Ticket', order: 2 },
+        body: {
+          label: 'Message',
+          labelKey: 'support.recipe.message_field',
+          order: 1,
+        },
+        caseId: {
+          label: 'Ticket',
+          labelKey: 'support.recipe.ticket_field',
+          order: 2,
+        },
         direction: { order: 3 },
         tenantId: { visibility: 'hidden' },
         channelKind: { visibility: 'advanced' },
@@ -116,7 +154,11 @@ export class SupportTicketsRecipe extends SmrtRecipe {
     },
     SupportSpecialist: {
       fields: {
-        displayName: { label: 'Name', order: 1 },
+        displayName: {
+          label: 'Name',
+          labelKey: 'support.recipe.name',
+          order: 1,
+        },
         status: { order: 2 },
         tenantId: { visibility: 'hidden' },
         profileId: { visibility: 'advanced' },
@@ -124,6 +166,7 @@ export class SupportTicketsRecipe extends SmrtRecipe {
         timezone: { visibility: 'advanced' },
         maxConcurrentCases: {
           label: 'Most tickets at once',
+          labelKey: 'support.recipe.most_tickets_at_once',
           visibility: 'advanced',
         },
         onCallPriority: { visibility: 'hidden' },

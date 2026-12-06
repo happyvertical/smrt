@@ -5,10 +5,11 @@ import {
   screen,
   userEvent,
 } from '@happyvertical/smrt-vitest/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FieldPolicyEditorState } from '../../types.js';
 import FieldPolicyEditor from '../components/FieldPolicyEditor.svelte';
 import {
+  draftFromRow,
   editorStateErrorMessage,
   type FieldPolicyEditorAdapter,
   isFieldPolicyEditorState,
@@ -129,6 +130,72 @@ class InMemoryPolicyTransport {
 }
 
 describe('FieldPolicy gear', () => {
+  it('preserves existing blank copy on reorder and inherits when text is cleared', async () => {
+    const state = stateFor();
+    const row = {
+      id: 'local-title',
+      fieldName: 'title',
+      scopeType: 'tenant' as const,
+      tenantId: 'tenant',
+      userId: null,
+      updatedBy: null,
+      defaultValue: null,
+      displayOrder: 1,
+      help: '  ',
+      label: '',
+      locked: null,
+      visibility: null,
+    };
+    const draft = { ...draftFromRow(row), displayOrder: 9 };
+    expect
+      .soft(mutationFromDraft('@test:Widget', 'title', 'tenant', draft))
+      .toMatchObject({ displayOrder: 9, help: '  ', label: '' });
+
+    state.rows.tenant.push(row);
+    const update = vi.fn<FieldPolicyEditorAdapter['update']>(
+      async () => undefined,
+    );
+    render(FieldPolicyEditor, {
+      props: {
+        state,
+        fields,
+        adapter: { ...adapter(), update },
+        onclose: () => undefined,
+        onmutated: async () => undefined,
+      },
+    });
+    const group = screen.getByRole('group', { name: 'Title' });
+    const order = group.querySelector(
+      'input[type="number"]',
+    ) as HTMLInputElement;
+    await userEvent.clear(order);
+    await userEvent.type(order, '9');
+    const save = group.querySelector(
+      'button[type="button"]',
+    ) as HTMLButtonElement;
+    await userEvent.click(save);
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect.soft(update.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        id: row.id,
+        displayOrder: 9,
+        help: '  ',
+        label: '',
+      }),
+    ]);
+
+    const label = group.querySelectorAll(
+      'input[type="text"]',
+    )[0] as HTMLInputElement;
+    await userEvent.type(label, 'Replacement');
+    await userEvent.clear(label);
+    await userEvent.click(save);
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update.mock.calls[1]).toEqual([
+      expect.objectContaining({ id: row.id, label: null, help: '  ' }),
+    ]);
+  });
+
   it('keeps mutation identities context-derived and JSON encodes defaults', () => {
     expect(
       mutationFromDraft('@test:Widget', 'title', 'user', {

@@ -1,4 +1,10 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { getRegisteredDefault } from '../../i18n/registry.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 /**
  * PasswordInput — a password field with an accessible "Show password" toggle
  * and an optional "Confirm password" field (happyvertical/smrt#5346).
@@ -51,13 +57,13 @@ let {
   name,
   id,
   value = $bindable(''),
-  label = 'Password',
+  label: providedLabel,
   confirm = false,
-  confirmLabel = 'Confirm password',
+  confirmLabel: providedConfirmLabel,
   confirmName,
   confirmValue = $bindable(''),
-  mismatchMessage = 'Passwords do not match',
-  showLabel = 'Show password',
+  mismatchMessage: providedMismatchMessage,
+  showLabel: providedShowLabel,
   required = false,
   minlength,
   maxlength,
@@ -65,6 +71,17 @@ let {
   disabled = false,
   class: className = '',
 }: Props = $props();
+
+const label = $derived(providedLabel ?? t('ui.password_input.label'));
+const confirmLabel = $derived(
+  providedConfirmLabel ?? t('ui.password_input.confirm_label'),
+);
+const mismatchMessage = $derived(
+  providedMismatchMessage ?? t('ui.password_input.mismatch_message'),
+);
+const showLabel = $derived(
+  providedShowLabel ?? t('ui.password_input.show_label'),
+);
 
 const instanceId = $props.id();
 const baseId = $derived(id ?? `smrt-password-${instanceId}`);
@@ -84,7 +101,12 @@ function syncMatch() {
   if (!confirmEl) return;
   const mismatch =
     confirm && confirmEl.value !== '' && confirmEl.value !== passwordEl?.value;
-  confirmEl.setCustomValidity(mismatch ? mismatchMessage : '');
+  // The browser treats an empty custom message as a valid field.
+  const nativeMessage = mismatchMessage.trim()
+    ? mismatchMessage
+    : getRegisteredDefault('ui.password_input.mismatch_message') ||
+      'Passwords do not match';
+  confirmEl.setCustomValidity(mismatch ? nativeMessage : '');
 }
 
 $effect(() => {

@@ -727,18 +727,22 @@ const routeModule = {
 export default {
   packageName: '@happyvertical/smrt-content',
   displayName: 'Content',
+  displayNameKey: 'content.metadata.module_displayName_7',
   description:
     'Workbench surfaces for content authoring, governance, facts, contributions, articles, and package previews.',
+  descriptionKey: 'content.workbench.description',
   routeModules: [routeModule],
   recommendedCommands: [
     {
       id: 'content:test',
       label: 'Test',
+      labelKey: 'content.workbench.test',
       command: 'pnpm --filter @happyvertical/smrt-content test',
     },
     {
       id: 'content:typecheck',
       label: 'Typecheck',
+      labelKey: 'content.workbench.typecheck',
       command: 'pnpm --filter @happyvertical/smrt-content typecheck',
     },
   ],
@@ -746,6 +750,7 @@ export default {
     {
       id: 'content:playground',
       title: 'Content playground module',
+      titleKey: 'content.workbench.playground',
       path: 'src/svelte/playground.ts',
       source: 'playground',
     },

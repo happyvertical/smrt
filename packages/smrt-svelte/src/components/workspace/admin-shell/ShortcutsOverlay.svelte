@@ -1,10 +1,11 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { L } from '../../../i18n/strings.localization.js';
 import { M } from '../../../i18n/strings.workspace.js';
 import { useAdminShell } from './context.js';
 import { formatHotkeyBinding } from './hotkeys.js';
-import { resolveHotkey } from './settings.js';
+import { resolveHotkey, resolveShellPanelLabel } from './settings.js';
 import type { PanelEdge } from './types.js';
 
 interface Props {
@@ -36,10 +37,11 @@ const edges: PanelEdge[] = ['top', 'left', 'bottom', 'right'];
   <dl>
     {#each edges as edge}
       <div>
-        <dt>{shell.config.panels[edge].label}</dt>
+        <dt>{resolveShellPanelLabel(shell.config.panels[edge], t)}</dt>
         <dd>
           {formatHotkeyBinding(
             resolveHotkey(edge, shell.config.panels[edge], shell.settings),
+            t(L['ui.hotkey_input.off']),
           )}
         </dd>
       </div>

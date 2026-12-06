@@ -1,0 +1,205 @@
+{
+  "source": "template-sveltekit/host/workflow-runs.ts",
+  "vectors": [
+    {
+      "runId": "run-1",
+      "status": "running",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "I’m working through your request.",
+      "noteKey": "template_sveltekit.workflow.note.running"
+    },
+    {
+      "runId": "run-1",
+      "status": "checking",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "I’m checking the proposed changes.",
+      "noteKey": "template_sveltekit.workflow.note.checking"
+    },
+    {
+      "runId": "run-1",
+      "status": "waiting-approval",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "Your changes are ready for your review.",
+      "noteKey": "template_sveltekit.workflow.note.waiting_approval"
+    },
+    {
+      "runId": "run-1",
+      "status": "stopped",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "This work is paused.",
+      "noteKey": "template_sveltekit.workflow.note.stopped"
+    },
+    {
+      "runId": "run-1",
+      "status": "stopped",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "This work is paused.",
+      "noteKey": "template_sveltekit.workflow.note.stopped"
+    },
+    {
+      "runId": "run-1",
+      "status": "failed",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "I couldn’t finish this request. Please try again.",
+      "noteKey": "template_sveltekit.workflow.note.failed"
+    },
+    {
+      "runId": "run-1",
+      "status": "failed",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "No changes were made. I need a little more information.",
+      "noteKey": "template_sveltekit.workflow.note.needs_information"
+    },
+    {
+      "runId": "run-1",
+      "status": "done",
+      "step": {
+        "index": 1,
+        "count": 1,
+        "name": "Planning your changes",
+        "nameKey": "template_sveltekit.workflow.step.plan"
+      },
+      "note": "This work is complete.",
+      "noteKey": "template_sveltekit.workflow.note.done"
+    }
+  ],
+  "checkingStep": {
+    "runId": "run-1",
+    "status": "running",
+    "step": {
+      "index": 2,
+      "count": 4,
+      "name": "Checking the proposed changes",
+      "nameKey": "template_sveltekit.workflow.step.check"
+    },
+    "note": "I’m working through your request.",
+    "noteKey": "template_sveltekit.workflow.note.running"
+  },
+  "messages": [
+    {
+      "key": "template_sveltekit.workflow.note.checking",
+      "locale": "en",
+      "template": "I’m checking the proposed changes."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.done",
+      "locale": "en",
+      "template": "This work is complete."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.failed",
+      "locale": "en",
+      "template": "I couldn’t finish this request. Please try again."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.needs_information",
+      "locale": "en",
+      "template": "No changes were made. I need a little more information."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.running",
+      "locale": "en",
+      "template": "I’m working through your request."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.stopped",
+      "locale": "en",
+      "template": "This work is paused."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.waiting_approval",
+      "locale": "en",
+      "template": "Your changes are ready for your review."
+    },
+    {
+      "key": "template_sveltekit.workflow.step.check",
+      "locale": "en",
+      "template": "Checking the proposed changes"
+    },
+    {
+      "key": "template_sveltekit.workflow.step.plan",
+      "locale": "en",
+      "template": "Planning your changes"
+    },
+    {
+      "key": "template_sveltekit.workflow.step.plan",
+      "locale": "es",
+      "template": "Planificando tus cambios"
+    },
+    {
+      "key": "template_sveltekit.workflow.step.check",
+      "locale": "es",
+      "template": "Comprobando los cambios propuestos"
+    },
+    {
+      "key": "template_sveltekit.workflow.note.running",
+      "locale": "es",
+      "template": "Estoy trabajando en tu solicitud."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.checking",
+      "locale": "es",
+      "template": "Estoy comprobando los cambios propuestos."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.waiting_approval",
+      "locale": "es",
+      "template": "Tus cambios están listos para que los revises."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.stopped",
+      "locale": "es",
+      "template": "Este trabajo está en pausa."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.failed",
+      "locale": "es",
+      "template": "No he podido completar esta solicitud. Inténtalo de nuevo."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.done",
+      "locale": "es",
+      "template": "Este trabajo está terminado."
+    },
+    {
+      "key": "template_sveltekit.workflow.note.needs_information",
+      "locale": "es",
+      "template": "No se ha realizado ningún cambio. Necesito un poco más de información."
+    }
+  ]
+}

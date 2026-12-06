@@ -1,4 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M as B } from '../../i18n/component-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
+
 /**
  * CommissionExpenseSummary — operator reconciliation of commission expense
  * vs. payouts (#1933).
@@ -28,36 +34,35 @@ const totals = $derived(sumExpenseRowsByCurrency(rows));
 
 <div class="smrt-commission-expense-summary__root" data-smrt-component="CommissionExpenseSummary">
   <header class="smrt-commission-expense-summary__header" data-smrt-part="header">
-    <h3 data-smrt-part="title">Commission expense{periodLabel ? ` — ${periodLabel}` : ''}</h3>
+    <h3 data-smrt-part="title">{t(B["sales.commission_expense_summary.commission_expense"])}{periodLabel ? ` — ${periodLabel}` : ''}</h3>
     <p class="smrt-commission-expense-summary__note" data-smrt-part="description">
-      Amounts owed to earners (operator reconciliation). This is commission
-      expense — distinct from client invoices and client revenue.
+      {t(B["sales.commission_expense_summary.amounts_owed_to_earners_operator_reconciliation_this_is_commissio"])}
     </p>
   </header>
 
   {#if rows.length === 0}
-    <p class="smrt-commission-expense-summary__empty" data-smrt-part="empty">Nothing to reconcile for this period.</p>
+    <p class="smrt-commission-expense-summary__empty" data-smrt-part="empty">{t(B["sales.commission_expense_summary.nothing_to_reconcile_for_this_period"])}</p>
   {:else}
     <dl class="smrt-commission-expense-summary__tiles" data-smrt-part="list">
       {#each totals as total (total.currency)}
         <div class="smrt-commission-expense-summary__tile" data-smrt-part="item">
-          <dt>Expense ({total.currency})</dt>
-          <dd>{formatCents(total.commissionExpenseCents, total.currency, locale)}</dd>
+          <dt>{t(B["sales.commission_expense_summary.expense_cf964a"])}{total.currency})</dt>
+          <dd>{formatCents(total.commissionExpenseCents, total.currency, locale ?? i18n.locale)}</dd>
         </div>
         <div class="smrt-commission-expense-summary__tile" data-smrt-part="item">
-          <dt>Adjustments ({total.currency})</dt>
+          <dt>{t(B["sales.commission_expense_summary.adjustments_25740b"])}{total.currency})</dt>
           <dd class:smrt-commission-expense-summary__negative={total.adjustmentCents < 0} data-smrt-part="value">
-            {formatCents(total.adjustmentCents, total.currency, locale)}
+            {formatCents(total.adjustmentCents, total.currency, locale ?? i18n.locale)}
           </dd>
         </div>
         <div class="smrt-commission-expense-summary__tile" data-smrt-part="item">
-          <dt>Paid out ({total.currency})</dt>
-          <dd>{formatCents(total.payoutCents, total.currency, locale)}</dd>
+          <dt>{t(B["sales.commission_expense_summary.paid_out_029ebc"])}{total.currency})</dt>
+          <dd>{formatCents(total.payoutCents, total.currency, locale ?? i18n.locale)}</dd>
         </div>
         <div class="smrt-commission-expense-summary__tile smrt-commission-expense-summary__tile--net" data-smrt-part="item">
-          <dt>Net accrued ({total.currency})</dt>
+          <dt>{t(B["sales.commission_expense_summary.net_accrued_983ca8"])}{total.currency})</dt>
           <dd class:smrt-commission-expense-summary__negative={total.netAccruedCents < 0} data-smrt-part="value">
-            {formatCents(total.netAccruedCents, total.currency, locale)}
+            {formatCents(total.netAccruedCents, total.currency, locale ?? i18n.locale)}
           </dd>
         </div>
       {/each}
@@ -66,11 +71,11 @@ const totals = $derived(sumExpenseRowsByCurrency(rows));
     <table data-smrt-part="table">
       <thead>
         <tr>
-          <th scope="col">Segment</th>
-          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">Expense</th>
-          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">Adjustments</th>
-          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">Paid out</th>
-          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">Net accrued</th>
+          <th scope="col">{t(B["sales.commission_expense_summary.segment"])}</th>
+          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">{t(B["sales.commission_expense_summary.expense_a0417b"])}</th>
+          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">{t(B["sales.commission_expense_summary.adjustments_d4c74a"])}</th>
+          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">{t(B["sales.commission_expense_summary.paid_out_feb08d"])}</th>
+          <th scope="col" class="smrt-commission-expense-summary__number" data-smrt-part="cell">{t(B["sales.commission_expense_summary.net_accrued_f2124a"])}</th>
         </tr>
       </thead>
       <tbody data-smrt-part="body">
@@ -79,14 +84,14 @@ const totals = $derived(sumExpenseRowsByCurrency(rows));
           <tr data-smrt-part="row">
             <td>{row.label}</td>
             <td class="smrt-commission-expense-summary__number" data-smrt-part="cell">
-              {formatCents(row.commissionExpenseCents, row.currency, locale)}
+              {formatCents(row.commissionExpenseCents, row.currency, locale ?? i18n.locale)}
             </td>
             <td class="smrt-commission-expense-summary__number" class:smrt-commission-expense-summary__negative={row.adjustmentCents < 0} data-smrt-part="cell">
-              {formatCents(row.adjustmentCents, row.currency, locale)}
+              {formatCents(row.adjustmentCents, row.currency, locale ?? i18n.locale)}
             </td>
-            <td class="smrt-commission-expense-summary__number" data-smrt-part="cell">{formatCents(row.payoutCents, row.currency, locale)}</td>
+            <td class="smrt-commission-expense-summary__number" data-smrt-part="cell">{formatCents(row.payoutCents, row.currency, locale ?? i18n.locale)}</td>
             <td class="smrt-commission-expense-summary__number smrt-commission-expense-summary__net" class:smrt-commission-expense-summary__negative={net < 0} data-smrt-part="cell">
-              {formatCents(net, row.currency, locale)}
+              {formatCents(net, row.currency, locale ?? i18n.locale)}
             </td>
           </tr>
         {/each}

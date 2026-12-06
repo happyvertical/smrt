@@ -591,7 +591,7 @@ describe('snapshot', () => {
     for (const id of ['bakery', 'mechanic', 'welder', 'yoga-studio']) {
       ok(controller, 'apply_cookbook', { id, replace: true });
       const size = JSON.stringify(controller.snapshot()).length;
-      expect(size, id).toBeLessThan(3500);
+      expect(size, id).toBeLessThan(3900);
     }
     // Every recipe on at once: still a prompt-sized document, not the catalog
     // (it grows with the catalog's recipes: 6.6k at smrt 0.56's 37, 8.3k at
@@ -604,7 +604,7 @@ describe('snapshot', () => {
         }
       ).ids.items.enum,
     });
-    expect(JSON.stringify(controller.snapshot()).length).toBeLessThan(14000);
+    expect(JSON.stringify(controller.snapshot()).length).toBeLessThan(18500);
   });
 });
 

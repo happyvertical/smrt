@@ -330,5 +330,6 @@ and ignores responses from the previous context. The host chooses promotion
 buttons; server authorization applies independently to every surface.
 The panel reads `prompts.arena.*` messages from the host's i18n context
 and falls back to its registered English defaults. Use
-`@happyvertical/smrt-prompts/i18n/catalog` to include these messages in the
-host's application catalog.
+`@happyvertical/smrt-prompts/i18n/catalog` to include the shipped English and
+Spanish Arena messages in the host's application catalog. The host supplies
+prompt templates, fixture labels, and model output.

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { M as B, localizeStatus } from '../../i18n/component-messages.js';
 /**
  * TimeEntryList - List of time entries with optional selection
  * Supports bulk selection and grouping
@@ -17,7 +18,8 @@ import {
   type TimeEntry,
 } from './utils.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 /** Props for TimeEntryList component */
 export interface Props {
@@ -48,7 +50,7 @@ let {
   selectable = false,
   selectedIds = [],
   onselectionchange,
-  emptyMessage = 'No time entries',
+  emptyMessage,
   baseHref,
   currency = 'CAD',
   hoursFormatter = formatHours,
@@ -93,7 +95,7 @@ function getEntryHref(entry: TimeEntry): string | undefined {
 
 {#if entries.length === 0}
   <div class="smrt-time-entry-list__empty" data-smrt-component="TimeEntryList">
-    <p>{emptyMessage}</p>
+    <p>{emptyMessage ?? t(B["timesheets.defaults.no_time_entries"])}</p>
   </div>
 {:else}
   <div class="smrt-time-entry-list__root" data-smrt-component="TimeEntryList">
@@ -158,7 +160,7 @@ function getEntryHref(entry: TimeEntry): string | undefined {
 
 {#snippet entryDetails(entry: TimeEntry)}
   <div class="smrt-time-entry-list__cell-date" data-smrt-part="cell">
-    {formatDate(entry.date)}
+    {formatDate(entry.date, i18n.locale)}
   </div>
 
   <div class="smrt-time-entry-list__cell-description" data-smrt-part="cell">
@@ -169,18 +171,18 @@ function getEntryHref(entry: TimeEntry): string | undefined {
   </div>
 
   <div class="smrt-time-entry-list__cell-hours" data-smrt-part="cell">
-    {hoursFormatter(entry.hours)}
+    {(hoursFormatter === formatHours ? formatHours(entry.hours, i18n.locale) : hoursFormatter(entry.hours))}
   </div>
 
   <div class="smrt-time-entry-list__cell-status" data-smrt-part="cell">
     <span class="smrt-time-entry-list__status" data-smrt-part="badge" style="--smrt-time-entry-list-status-color: {statusColors[entry.status]}">
-      {entry.status}
+      {localizeStatus(entry.status, t)}
     </span>
   </div>
 
   {#if entry.amount !== undefined}
     <div class="smrt-time-entry-list__cell-amount" data-smrt-part="cell">
-      {formatCurrency(entry.amount, currency)}
+      {formatCurrency(entry.amount, currency, i18n.locale)}
     </div>
   {/if}
 

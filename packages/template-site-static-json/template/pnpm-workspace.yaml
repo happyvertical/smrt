@@ -1,0 +1,6 @@
+# Explicit dependency lifecycle approvals for pnpm 11, matching the SMRT workspace.
+allowBuilds:
+  esbuild: true
+  onnxruntime-node: true
+  protobufjs: true
+  tesseract.js: true

@@ -1,3 +1,4 @@
+import { english, type PlannerTranslate } from '../i18n/translate.js';
 import type { Cookbook } from './types.ts';
 
 export const DEFAULT_EXPORT_NAME = 'my-app';
@@ -23,10 +24,22 @@ export function exportFileSize(cookbook: Cookbook): number {
 }
 
 /** "3.6 KB" / "12 KB" / "640 bytes", for a note beside a file or a prompt. */
-export function formatSize(bytes: number): string {
-  if (bytes < 1000) return `${bytes} bytes`;
+export function formatSize(
+  bytes: number,
+  locale = 'en-US',
+  t: PlannerTranslate = english,
+): string {
+  if (bytes < 1000)
+    return t('planner.copy.size_bytes_6a73dc', {
+      size: new Intl.NumberFormat(locale).format(bytes),
+    });
   const kb = bytes / 1024;
-  return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
+  return t('planner.copy.size_kb_9d5d72', {
+    size: new Intl.NumberFormat(locale, {
+      minimumFractionDigits: kb < 10 ? 1 : 0,
+      maximumFractionDigits: kb < 10 ? 1 : 0,
+    }).format(kb),
+  });
 }
 
 export function serializeCookbook(cookbook: Cookbook): string {

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import type { PhotoCutoutRig } from '@happyvertical/animation';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountLocalized } from './__tests__/localized-mount.js';
 import PhotoCutoutSetup from './PhotoCutoutSetup.svelte';
 
 let component: ReturnType<typeof mount>;
@@ -21,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   detectFaceLandmarks: vi.fn(),
   mouth: vi.fn(),
   expression: vi.fn(),
+  mountPreview: vi.fn(),
   destroy: vi.fn(),
 }));
 vi.mock('../head-isolation.ts', () => ({ isolatePhotoHead: mocks.isolate }));
@@ -29,11 +32,14 @@ vi.mock('@happyvertical/images/segmentation', () => ({
 }));
 vi.mock('@happyvertical/animation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@happyvertical/animation')>()),
-  mountPhotoCutout: () => ({
-    setMouthOpen: mocks.mouth,
-    setExpression: mocks.expression,
-    destroy: mocks.destroy,
-  }),
+  mountPhotoCutout: (...args: unknown[]) => {
+    mocks.mountPreview(...args);
+    return {
+      setMouthOpen: mocks.mouth,
+      setExpression: mocks.expression,
+      destroy: mocks.destroy,
+    };
+  },
 }));
 
 beforeEach(() => {
@@ -42,6 +48,8 @@ beforeEach(() => {
     'Image',
     class {
       src = '';
+      naturalWidth = 0;
+      naturalHeight = 0;
       decode = async () => {};
     },
   );
@@ -324,5 +332,232 @@ describe('photo picker drop', () => {
     expect(
       document.querySelector('img[alt="Selected character source"]'),
     ).toBeTruthy();
+  });
+});
+
+describe('localized cutout feedback and speech', () => {
+  const saved = {
+    pngDataUrl: 'data:image/png;base64,c3ludGhldGlj',
+    rig: {} as PhotoCutoutRig,
+    savedAt: '2026-10-08T15:00:00.000Z',
+  };
+  const englishSpeech = 'Hello, I am your HappyVertical assistant.';
+  const spanishSpeech = 'Hola, soy tu asistente de HappyVertical.';
+  const status = () =>
+    document.querySelector('[data-smrt-part="status"]')?.textContent;
+  function textarea() {
+    const control = document.querySelector('textarea');
+    if (!control) throw new Error('Speech textarea is missing');
+    return control;
+  }
+
+  it('switches the untouched stock sample and submits it in the current locale', async () => {
+    const speechPreview = vi.fn().mockResolvedValue(undefined);
+    const loadSetup = vi.fn().mockResolvedValue(saved);
+    const { harness, switchLocale } = mountLocalized(PhotoCutoutSetup, {
+      loadSetup,
+      speechPreview,
+    });
+    component = harness;
+    await click('Load saved character');
+    await vi.waitFor(() => expect(textarea().value).toBe(englishSpeech));
+
+    switchLocale('es');
+    expect(textarea().value).toBe(spanishSpeech);
+    expect(speechPreview).not.toHaveBeenCalled();
+    await click('Reproducir voz');
+    expect(speechPreview).toHaveBeenCalledExactlyOnceWith(spanishSpeech, {
+      signal: expect.any(AbortSignal),
+      onStart: expect.any(Function),
+      onLevel: expect.any(Function),
+    });
+    switchLocale('en');
+    expect(textarea().value).toBe(englishSpeech);
+    expect(loadSetup).toHaveBeenCalledTimes(1);
+    expect(speechPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves an explicit edit matching the EN sample, and a later empty edit', async () => {
+    const speechPreview = vi.fn().mockResolvedValue(undefined);
+    const { harness, switchLocale } = mountLocalized(PhotoCutoutSetup, {
+      loadSetup: vi.fn().mockResolvedValue(saved),
+      speechPreview,
+    });
+    component = harness;
+    await click('Load saved character');
+    await vi.waitFor(() => expect(textarea().value).toBe(englishSpeech));
+
+    textarea().value = englishSpeech;
+    textarea().dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    switchLocale('es');
+    expect(textarea().value).toBe(englishSpeech);
+    expect(speechPreview).not.toHaveBeenCalled();
+    await click('Reproducir voz');
+    await vi.waitFor(() =>
+      expect(speechPreview).toHaveBeenCalledExactlyOnceWith(
+        englishSpeech,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
+
+    textarea().value = '';
+    textarea().dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    switchLocale('en');
+    expect(textarea().value).toBe('');
+    expect(button('Play speech')?.disabled).toBe(true);
+    expect(speechPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'images.ui.cancel',
+    'Choose a photo below 16 megapixels.',
+  ])('treats colliding save and load callback diagnostics as literal: %s', async (diagnostic) => {
+    const saveSetup = vi.fn().mockRejectedValue(new Error(diagnostic));
+    const loadSetup = vi
+      .fn()
+      .mockResolvedValueOnce(saved)
+      .mockRejectedValueOnce(new Error(diagnostic));
+    const { harness, switchLocale } = mountLocalized(PhotoCutoutSetup, {
+      loadSetup,
+      saveSetup,
+    });
+    component = harness;
+    await click('Load saved character');
+    await click('Save character');
+    await vi.waitFor(() =>
+      expect(status()).toBe(
+        `Character save failed. Please retry. ${diagnostic}`,
+      ),
+    );
+    switchLocale('es');
+    expect(status()).toBe(
+      `No se pudo guardar el personaje. Inténtalo de nuevo. ${diagnostic}`,
+    );
+    switchLocale('en');
+    await click('Load saved character');
+    await vi.waitFor(() =>
+      expect(status()).toBe(
+        `Character load failed. Please retry. ${diagnostic}`,
+      ),
+    );
+    switchLocale('es');
+    expect(status()).toBe(
+      `No se pudo cargar el personaje. Inténtalo de nuevo. ${diagnostic}`,
+    );
+    expect(saveSetup).toHaveBeenCalledExactlyOnceWith({
+      pngDataUrl: saved.pngDataUrl,
+      rig: saved.rig,
+    });
+    expect(loadSetup).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    'data:image/jpeg;base64,AA==',
+    'data:image/png;base64,A',
+  ])('replaces the prior status with owning feedback for current malformed data %s', async (pngDataUrl) => {
+    const { promise, resolve } = Promise.withResolvers<typeof saved>();
+    const loadSetup = vi
+      .fn()
+      .mockResolvedValueOnce(saved)
+      .mockReturnValueOnce(promise);
+    const { harness, switchLocale } = mountLocalized(PhotoCutoutSetup, {
+      loadSetup,
+    });
+    component = harness;
+
+    await click('Load saved character');
+    await vi.waitFor(() =>
+      expect(status()).toContain('Saved character loaded'),
+    );
+    await click('Load saved character');
+    expect(button('Loading…')?.disabled).toBe(true);
+    resolve({ ...saved, pngDataUrl });
+    await vi.waitFor(() =>
+      expect(status()).toBe(
+        'Character load failed. Please retry. Saved character cutout is not a PNG.',
+      ),
+    );
+    switchLocale('es');
+    expect(status()).toBe(
+      'No se pudo cargar el personaje. Inténtalo de nuevo. El recorte del personaje guardado no es un PNG.',
+    );
+    expect(mocks.mountPreview).toHaveBeenCalledTimes(1);
+    expect(loadSetup).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    'success',
+    'malformed data',
+    'callback rejection',
+  ] as const)('ignores %s from a load superseded by active isolation', async (result) => {
+    const load = Promise.withResolvers<typeof saved>();
+    const isolation =
+      Promise.withResolvers<
+        Awaited<
+          ReturnType<typeof import('../head-isolation.js').isolatePhotoHead>
+        >
+      >();
+    const loadSetup = vi.fn().mockReturnValue(load.promise);
+    mocks.isolate.mockReturnValueOnce(isolation.promise);
+    const { harness, switchLocale } = mountLocalized(PhotoCutoutSetup, {
+      loadSetup,
+    });
+    component = harness;
+
+    const photo = new File(['selected'], 'original.png', { type: 'image/png' });
+    dropPhoto(photo);
+    await click('Load saved character');
+    await click('Isolate head');
+    await vi.waitFor(() => expect(mocks.isolate).toHaveBeenCalledTimes(1));
+    const { signal, onProgress } = mocks.isolate.mock.calls[0][1];
+
+    if (result === 'callback rejection')
+      load.reject(new Error('stale diagnostic'));
+    else
+      load.resolve(
+        result === 'malformed data'
+          ? { ...saved, pngDataUrl: 'invalid' }
+          : saved,
+      );
+    await tick();
+    expect(status()).toContain('Isolating head on a transparent background');
+    expect(mocks.mountPreview).not.toHaveBeenCalled();
+    switchLocale('es');
+    expect(status()).toContain('Aislando la cabeza');
+    switchLocale('en');
+
+    await click('Cancel');
+    expect(signal.aborted).toBe(true);
+    onProgress('loading');
+    isolation.reject(new Error('stale isolation diagnostic'));
+    await tick();
+    expect(status()).toBe(
+      'Head isolation cancelled. Your photo is still selected.',
+    );
+    expect(button('Load saved character')?.disabled).toBe(false);
+    expect(URL.createObjectURL).toHaveBeenLastCalledWith(photo);
+    expect(loadSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it('translates a stock diagnostic from the actual head-isolation validation', async () => {
+    const { isolatePhotoHead } = await vi.importActual<
+      typeof import('../head-isolation.js')
+    >('../head-isolation.js');
+    mocks.isolate.mockImplementationOnce(isolatePhotoHead);
+    const { harness, switchLocale } = mountLocalized(PhotoCutoutSetup, {});
+    component = harness;
+    dropPhoto(
+      new File(['empty dimensions'], 'original.png', { type: 'image/png' }),
+    );
+    await click('Isolate head');
+
+    await vi.waitFor(() =>
+      expect(status()).toContain('Choose a photo below 16 megapixels.'),
+    );
+    switchLocale('es');
+    expect(status()).toContain('Elige una foto de menos de 16 megapíxeles.');
+    expect(mocks.isolate).toHaveBeenCalledTimes(1);
   });
 });

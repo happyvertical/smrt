@@ -6,7 +6,7 @@
  * Render it in AdminShell's `phoneBottomBar` snippet: the shell hides it
  * while a form's action bar is on screen or the keyboard is open.
  */
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { formatLocalizedNumber, useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Component } from 'svelte';
 import { M } from '../../../i18n/strings.workspace.js';
 import type { PhoneBottomBarItem } from './mobile-shell.js';
@@ -29,7 +29,8 @@ interface Props {
 
 let { items, label, iconComponent }: Props = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 function accessibleName(item: PhoneBottomBarEntry): string {
   const parts = [item.label];
@@ -53,7 +54,7 @@ function accessibleName(item: PhoneBottomBarEntry): string {
     {/if}
     {#if item.badge}
       <span class="smrt-phone-bottom-bar__badge" data-smrt-part="badge">
-        {item.badge > 9 ? '9+' : item.badge}
+        {formatLocalizedNumber(Math.min(9, item.badge), { locale: i18n.locale })}{item.badge > 9 ? '+' : ''}
       </span>
     {:else if item.dot}
       <span class="smrt-phone-bottom-bar__dot" data-smrt-part="indicator"></span>

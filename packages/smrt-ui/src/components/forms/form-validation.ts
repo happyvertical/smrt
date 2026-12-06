@@ -1,3 +1,6 @@
+import '../../i18n/strings.foundation.js';
+import { getRegisteredDefault } from '../../i18n/registry.js';
+import { type LanguageVariables, renderTemplate } from '../../i18n/render.js';
 /**
  * Validate-before-submit for native forms (happyvertical/smrt#5346).
  *
@@ -19,7 +22,14 @@
  * form falls back to the browser's native validation.
  */
 
+export interface FormValidationOptions {
+  /** Request-local translator; custom validity messages remain caller-owned. */
+  translate?: (key: string, variables?: LanguageVariables) => string;
+  /** Active locale for lengths interpolated into complete messages. */
+  locale?: string;
+}
 export interface FormValidationHandle {
+  update(options: FormValidationOptions): void;
   destroy(): void;
 }
 
@@ -55,30 +65,41 @@ function isField(el: Element): el is Field {
 }
 
 /** Words for a field's current problem; empty when it is valid. */
-function reasonFor(field: Field): string {
+function reasonFor(field: Field, options: FormValidationOptions): string {
   if (field.validity.valid) return '';
-  if (field.validationMessage) return field.validationMessage;
+  const t =
+    options.translate ??
+    ((key: string, vars?: LanguageVariables) =>
+      renderTemplate(getRegisteredDefault(key) ?? key, vars));
   const v = field.validity;
-  if (v.customError) return 'This value is not valid.';
-  if (v.valueMissing) return 'Please fill out this field.';
-  if (v.typeMismatch) {
-    return field instanceof HTMLInputElement && field.type === 'email'
-      ? 'Please enter an email address.'
-      : 'Please enter a valid value.';
-  }
+  if (v.customError)
+    return field.validationMessage || t('ui.form_validation.invalid');
+  if (v.valueMissing) return t('ui.form_validation.required');
+  if (v.typeMismatch)
+    return t(
+      field instanceof HTMLInputElement && field.type === 'email'
+        ? 'ui.form_validation.email'
+        : 'ui.form_validation.valid_value',
+    );
+  const number = new Intl.NumberFormat(options.locale ?? 'en');
   if (v.tooShort)
-    return `Use at least ${(field as HTMLInputElement).minLength} characters.`;
+    return t('ui.form_validation.too_short', {
+      min: number.format((field as HTMLInputElement).minLength),
+    });
   if (v.tooLong)
-    return `Use at most ${(field as HTMLInputElement).maxLength} characters.`;
-  if (v.patternMismatch) return 'Please match the requested format.';
-  if (v.rangeUnderflow || v.rangeOverflow) return 'The value is out of range.';
-  return 'This value is not valid.';
+    return t('ui.form_validation.too_long', {
+      max: number.format((field as HTMLInputElement).maxLength),
+    });
+  if (v.patternMismatch) return t('ui.form_validation.pattern');
+  if (v.rangeUnderflow || v.rangeOverflow) return t('ui.form_validation.range');
+  return t('ui.form_validation.invalid');
 }
 
 export function validateBeforeSubmit(
   form: HTMLFormElement,
-  _options?: Record<string, never>,
+  initialOptions: FormValidationOptions = {},
 ): FormValidationHandle {
+  let options = initialOptions;
   const doc = form.ownerDocument;
   ensureStyles(doc);
   const touched = new WeakSet<Element>();
@@ -154,7 +175,7 @@ export function validateBeforeSubmit(
     }
     let valid = true;
     for (const field of current) {
-      const reason = reasonFor(field);
+      const reason = reasonFor(field, options);
       if (reason) valid = false;
       if (reason && (attempted || touched.has(field))) {
         showMessage(field, reason);
@@ -232,6 +253,10 @@ export function validateBeforeSubmit(
   update();
 
   return {
+    update(nextOptions) {
+      options = nextOptions;
+      update();
+    },
     destroy() {
       form.removeEventListener('focusout', onTouch);
       form.removeEventListener('input', onInput);

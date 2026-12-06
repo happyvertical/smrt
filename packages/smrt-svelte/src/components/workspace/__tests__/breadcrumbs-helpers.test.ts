@@ -161,3 +161,21 @@ describe('deriveCrumbsFromNav', () => {
     ]);
   });
 });
+
+it('retains nested empty labels and path identity', () => {
+  const hiddenText = [
+    {
+      href: '/content',
+      label: 'Content',
+      children: [{ href: '/content/articles', label: '' }],
+    },
+  ];
+  expect(findLabelInNav(hiddenText, '/content/articles')).toBe('');
+  expect(deriveCrumbsFromNav('/content/articles/fallback', hiddenText)).toEqual(
+    [
+      { href: '/content', label: 'Content' },
+      { href: '/content/articles', label: '' },
+      { href: '/content/articles/fallback', label: 'Fallback' },
+    ],
+  );
+});

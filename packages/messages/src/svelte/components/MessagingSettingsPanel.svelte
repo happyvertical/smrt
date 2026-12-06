@@ -11,10 +11,13 @@ import type {
   MessagingEndpointView,
   PersonaMessageRouteInput,
 } from '../../services/MessagingSettingsService.js';
+import { captureMessagingFeedback, messagingFeedback } from '../feedback.js';
 import { M } from '../i18n.messages.js';
 import { coerceMessagingProviderValues } from '../messaging-settings.js';
+import { L } from '../strings.js';
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 type PublicProvider = Omit<MessagingProviderDefinition, 'createSender'>;
 
@@ -56,7 +59,7 @@ let {
 
 let openForm = $state<'account' | 'endpoint' | 'route' | null>(null);
 let saving = $state(false);
-let error = $state('');
+let error = $state<Error | string | null>(null);
 
 let accountId = $state<string | undefined>();
 let accountName = $state('');
@@ -104,7 +107,7 @@ function selectEndpointProvider(event: Event) {
 
 function reset() {
   openForm = null;
-  error = '';
+  error = null;
   accountId = undefined;
   accountName = '';
   accountProviderId = '';
@@ -166,7 +169,7 @@ function editRoute(route: PersonaMessageRoute) {
 async function saveAccount() {
   if (!onSaveAccount || !activeAccountProvider) return;
   saving = true;
-  error = '';
+  error = null;
   try {
     const credentials = coerceMessagingProviderValues(
       accountCredentials,
@@ -186,7 +189,7 @@ async function saveAccount() {
     });
     reset();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+    error = captureMessagingFeedback(cause);
   } finally {
     saving = false;
   }
@@ -195,7 +198,7 @@ async function saveAccount() {
 async function saveEndpoint() {
   if (!onSaveEndpoint || !activeEndpointProvider) return;
   saving = true;
-  error = '';
+  error = null;
   try {
     await onSaveEndpoint({
       id: endpointId,
@@ -210,7 +213,7 @@ async function saveEndpoint() {
     });
     reset();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+    error = captureMessagingFeedback(cause);
   } finally {
     saving = false;
   }
@@ -219,7 +222,7 @@ async function saveEndpoint() {
 async function saveRoute() {
   if (!onSaveRoute) return;
   saving = true;
-  error = '';
+  error = null;
   try {
     await onSaveRoute({
       id: routeId,
@@ -232,7 +235,7 @@ async function saveRoute() {
     });
     reset();
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
+    error = captureMessagingFeedback(cause);
   } finally {
     saving = false;
   }
@@ -293,15 +296,15 @@ async function saveRoute() {
       <label for="messaging-account-provider">{t(M['messages.messaging_settings.provider'])}</label>
       <Select id="messaging-account-provider" value={accountProviderId} onchange={selectAccountProvider} required disabled={saving || Boolean(accountId)}>
         <option value="">{t(M['messages.messaging_settings.select'])}</option>
-        {#each providers.filter((provider) => provider.available) as provider}<option value={provider.id}>{provider.label}</option>{/each}
+        {#each providers.filter((provider) => provider.available) as provider}<option value={provider.id}>{provider.labelKey ? t(provider.labelKey) : provider.label}</option>{/each}
       </Select>
       {#if activeAccountProvider}
         {#each activeAccountProvider.configurationFields as field (field.id)}
-          <label for={`account-config-${field.id}`}>{field.label}</label>
+          <label for={`account-config-${field.id}`}>{field.labelKey ? t(field.labelKey) : field.label}</label>
           {#if field.type === 'select'}
             <Select id={`account-config-${field.id}`} value={accountConfiguration[field.id] ?? ''} onchange={(event) => setValue(accountConfiguration, field.id, event)} required={field.required} disabled={saving}>
               <option value="">{t(M['messages.messaging_settings.select'])}</option>
-              {#each field.options ?? [] as option}<option value={option.value}>{option.label}</option>{/each}
+              {#each field.options ?? [] as option}<option value={option.value}>{option.labelKey ? t(option.labelKey) : option.label}</option>{/each}
             </Select>
           {:else}
             <Input id={`account-config-${field.id}`} type={field.type === 'string' ? 'text' : field.type} value={accountConfiguration[field.id] ?? ''} oninput={(event) => setValue(accountConfiguration, field.id, event)} required={field.required} disabled={saving} />
@@ -310,11 +313,11 @@ async function saveRoute() {
         <h4>{t(M['messages.messaging_settings.credentials'])}</h4>
         {#if accountId}<p class="smrt-messaging-settings-panel__note" data-smrt-part="description">{t(M['messages.messaging_settings.credentials_note'])}</p>{/if}
         {#each activeAccountProvider.credentialFields as field (field.id)}
-          <label for={`account-secret-${field.id}`}>{field.label}</label>
+          <label for={`account-secret-${field.id}`}>{field.labelKey ? t(field.labelKey) : field.label}</label>
           {#if field.type === 'select'}
             <Select id={`account-secret-${field.id}`} value={accountCredentials[field.id] ?? ''} onchange={(event) => setValue(accountCredentials, field.id, event)} required={field.required && !accountId} disabled={saving}>
               <option value="">{t(M['messages.messaging_settings.select'])}</option>
-              {#each field.options ?? [] as option}<option value={option.value}>{option.label}</option>{/each}
+              {#each field.options ?? [] as option}<option value={option.value}>{option.labelKey ? t(option.labelKey) : option.label}</option>{/each}
             </Select>
           {:else}
             <Input id={`account-secret-${field.id}`} type={field.type === 'password' ? 'password' : field.type === 'string' ? 'text' : field.type} value={accountCredentials[field.id] ?? ''} oninput={(event) => setValue(accountCredentials, field.id, event)} required={field.required && !accountId} disabled={saving} autocomplete="new-password" />
@@ -337,15 +340,15 @@ async function saveRoute() {
       <label for="messaging-endpoint-provider">{t(M['messages.messaging_settings.provider'])}</label>
       <Select id="messaging-endpoint-provider" value={endpointProviderId} onchange={selectEndpointProvider} required disabled={saving || Boolean(endpointId)}>
         <option value="">{t(M['messages.messaging_settings.select'])}</option>
-        {#each providers.filter((provider) => provider.available) as provider}<option value={provider.id}>{provider.label}</option>{/each}
+        {#each providers.filter((provider) => provider.available) as provider}<option value={provider.id}>{provider.labelKey ? t(provider.labelKey) : provider.label}</option>{/each}
       </Select>
       {#if activeEndpointProvider}
         {#each activeEndpointProvider.endpointFields as field (field.id)}
-          <label for={`endpoint-${field.id}`}>{field.label}</label>
+          <label for={`endpoint-${field.id}`}>{field.labelKey ? t(field.labelKey) : field.label}</label>
           {#if field.type === 'select'}
             <Select id={`endpoint-${field.id}`} value={endpointAddress[field.id] ?? ''} onchange={(event) => setValue(endpointAddress, field.id, event)} required={field.required} disabled={saving}>
               <option value="">{t(M['messages.messaging_settings.select'])}</option>
-              {#each field.options ?? [] as option}<option value={option.value}>{option.label}</option>{/each}
+              {#each field.options ?? [] as option}<option value={option.value}>{option.labelKey ? t(option.labelKey) : option.label}</option>{/each}
             </Select>
           {:else}
             <Input id={`endpoint-${field.id}`} type={field.type === 'string' ? 'text' : field.type} value={endpointAddress[field.id] ?? ''} oninput={(event) => setValue(endpointAddress, field.id, event)} required={field.required} disabled={saving} />
@@ -385,7 +388,7 @@ async function saveRoute() {
     </Form>
   {/if}
 
-  {#if error}<p class="smrt-messaging-settings-panel__error" data-smrt-part="message" role="alert">{error}</p>{/if}
+  {#if error}<p class="smrt-messaging-settings-panel__error" data-smrt-part="message" role="alert">{t(L['messages.messagingsettingspanel.could_not_save_messaging_settings'], { message: messagingFeedback(error, t, i18n.hasMessage) })}</p>{/if}
 </div>
 
 <style>
@@ -450,7 +453,7 @@ async function saveRoute() {
     color: var(--smrt-color-on-surface-variant);
   }
   :global(.item) {
-    text-align: left;
+    text-align: start;
     background: var(--smrt-color-surface);
     color: inherit;
     border: var(--smrt-hairline);

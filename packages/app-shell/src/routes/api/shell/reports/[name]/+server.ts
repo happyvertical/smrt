@@ -13,6 +13,7 @@ import {
 import { runAs } from '#lib/server/owner.js';
 import { reportFailure } from '#lib/server/report-display.js';
 import { assertStaffReport } from '#lib/server/staff-access.js';
+import { REPORT_FAILURE_HEADER } from '#lib/ui/report-failure.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {
@@ -27,7 +28,12 @@ export const GET: RequestHandler = guarded(async (event) => {
       await host.runReport(await principalOfCaller(who, host.def), name),
     );
   } catch (error) {
-    throw reportFailure(error, host.def, host.def.reports?.[name]);
+    const failure = reportFailure(error, host.def, host.def.reports?.[name]);
+    return json(
+      { error: failure.message },
+      failure.status,
+      failure.reason ? { [REPORT_FAILURE_HEADER]: failure.reason } : {},
+    );
   }
 });
 

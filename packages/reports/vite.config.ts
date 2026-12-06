@@ -3,6 +3,7 @@ import { createPackageConfig } from '../../vite.config.base.js';
 export default createPackageConfig('reports', {
   svelte: 'svelte',
   entries: [
+    'i18n/catalog',
     'playground',
     'aggregate',
     'compiler',
@@ -12,5 +13,6 @@ export default createPackageConfig('reports', {
     'state',
     'spec',
     'display',
+    'i18n/catalogs',
   ],
 });

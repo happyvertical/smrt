@@ -188,7 +188,7 @@ describe('ContentList trash lifecycle integration', () => {
     expect(target.textContent).toContain('Deleted document');
     expect(target.textContent).toContain('audit-restore');
     expect(target.textContent).toContain(
-      'document-2: publish_readiness_failed',
+      'document-2: publication requirements were not met',
     );
   });
 

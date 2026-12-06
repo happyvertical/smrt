@@ -2,6 +2,7 @@
 import { Form, Input, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { M as B } from '../component-messages.js';
 import { M } from '../i18n.js';
 import type { ProductData } from '../types';
 
@@ -35,11 +36,11 @@ function validateForm() {
   errors = {};
 
   if (!formData.name.trim()) {
-    errors.name = 'Product name is required';
+    errors.name = B['products.product_form.product_name_is_required'];
   }
 
   if (formData.price < 0) {
-    errors.price = 'Price must be non-negative';
+    errors.price = B['products.product_form.price_must_be_non_negative'];
   }
 
   return Object.keys(errors).length === 0;
@@ -84,12 +85,12 @@ function handleSubmit(event: Event) {
         placeholder={t(M['products.product_form.name_placeholder'])}
       />
       {#if errors.name}
-        <span class="smrt-product-form__error-message" data-smrt-part="error">{errors.name}</span>
+        <span class="smrt-product-form__error-message" data-smrt-part="error">{Object.hasOwn(B, errors.name) ? t(errors.name) : errors.name}</span>
       {/if}
     </div>
 
     <div class="smrt-product-form__field" data-smrt-part="field">
-      <label for="description">Description</label>
+      <label for="description">{t(B["products.product_form.description"])}</label>
       <Textarea
         id="description"
         bind:value={formData.description}
@@ -101,7 +102,7 @@ function handleSubmit(event: Event) {
 
     <div class="smrt-product-form__row" data-smrt-part="row">
       <div class="smrt-product-form__field" data-smrt-part="field">
-        <label for="price">Price *</label>
+        <label for="price">{t(B["products.product_form.price"])}</label>
         <Input
           id="price"
           type="number"
@@ -113,12 +114,12 @@ function handleSubmit(event: Event) {
           placeholder="0.00"
         />
         {#if errors.price}
-          <span class="smrt-product-form__error-message" data-smrt-part="error">{errors.price}</span>
+          <span class="smrt-product-form__error-message" data-smrt-part="error">{Object.hasOwn(B, errors.price) ? t(errors.price) : errors.price}</span>
         {/if}
       </div>
 
       <div class="smrt-product-form__field" data-smrt-part="field">
-        <label for="category">Category</label>
+        <label for="category">{t(B["products.product_form.category"])}</label>
         <Input
           id="category"
           type="text"
@@ -130,7 +131,7 @@ function handleSubmit(event: Event) {
     </div>
 
     <div class="smrt-product-form__field" data-smrt-part="field">
-      <label for="tags">Tags</label>
+      <label for="tags">{t(B["products.product_form.tags"])}</label>
       <Input
         id="tags"
         type="text"
@@ -157,15 +158,15 @@ function handleSubmit(event: Event) {
     <div class="smrt-product-form__actions" data-smrt-part="actions">
       {#if onCancel}
         <Button type="button" variant="secondary" onclick={onCancel} disabled={loading}>
-          Cancel
+          {t(B["products.product_form.cancel"])}
         </Button>
       {/if}
 
       <Button type="submit" variant="primary" disabled={loading}>
         {#if loading}
-          Saving...
+          {t(B["products.product_form.saving"])}
         {:else}
-          {product.id ? 'Update Product' : 'Create Product'}
+          {product.id ? t(B["products.product_form.update_product"]) : t(B["products.product_form.create_product"])}
         {/if}
       </Button>
     </div>

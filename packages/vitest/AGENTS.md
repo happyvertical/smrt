@@ -84,7 +84,11 @@ Measured on a 333-file, 3,259-test unit suite, 16 cores (follow-up to #2893):
   workspace package exports from `dist/` to the source it is built from,
   derived from that package's own `exports` map (`dist/<p>.js` ←
   `src/<p>.ts`, `src/<p>.svelte.ts`, `src/<p>/index.ts`, or the same under
-  `src/lib/`). Hand-written entries in `src/index.ts` win, for layouts the
+  `src/lib/`). If build output relocates an entry, the declared public
+  subpath is also checked under `src/`, `src/lib/`, and the package root
+  (products' `dist/lib/i18n` and the template's `dist/host/i18n`). These are
+  test source aliases; published export maps and packed-consumer proof remain
+  independent. Hand-written entries in `src/index.ts` win, for layouts the
   rule cannot infer. A new export is covered with no plugin edit;
   `issue-2954-workspace-source-resolution.test.ts` fails if any dist export
   has no derivable source.

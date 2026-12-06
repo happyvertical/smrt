@@ -19,6 +19,7 @@ it('requires authorized audit data for the activity route and offers only presen
       path: '/activity',
       export: '@happyvertical/smrt-svelte#ActivityList',
       label: 'Activity log',
+      labelKey: 'profiles.recipes.audit_log.surfaces.0.label',
     },
   ]);
   expect(AuditLogRecipe.providers).toEqual([

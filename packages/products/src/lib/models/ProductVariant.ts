@@ -64,6 +64,7 @@ export class ProductVariant extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'The product this choice belongs to.',
+    descriptionKey: 'products.fields.productvariant.productid.description',
   })
   productId: string = '';
 
@@ -75,6 +76,7 @@ export class ProductVariant extends SmrtObject {
     required: true,
     requiredFor: 'identity',
     description: 'What the product varies by, for example size or color.',
+    descriptionKey: 'products.fields.productvariant.axisname.description',
   })
   axisName: string = '';
 
@@ -90,6 +92,7 @@ export class ProductVariant extends SmrtObject {
   @field({
     description:
       'The values on offer, for example S, M and L, stored as a JSON list.',
+    descriptionKey: 'products.fields.productvariant.allowedvalues.description',
   })
   allowedValues: string = '[]';
 

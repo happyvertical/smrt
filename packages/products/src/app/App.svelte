@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { onMount } from 'svelte';
+import { M as B } from '../lib/component-messages.js';
 import { M } from '../lib/i18n.js';
 import DemoPage from './pages/DemoPage.svelte';
 // LiveProductsPage is itself engine-FREE: it reaches the `@happyvertical/smrt-web`
@@ -39,12 +40,12 @@ onMount(() => {
     <LiveProductsPage />
   {:else if currentPage === 'categories'}
     <div class="smrt-app__placeholder" data-smrt-part="body">
-      <h2>Categories</h2>
+      <h2>{t(B["products.app.categories"])}</h2>
       <p>{t(M['products.app.categories_coming_soon'])}</p>
     </div>
   {:else if currentPage === 'dashboard'}
     <div class="smrt-app__placeholder" data-smrt-part="body">
-      <h2>Dashboard</h2>
+      <h2>{t(B["products.app.dashboard"])}</h2>
       <p>{t(M['products.app.analytics_coming_soon'])}</p>
     </div>
   {:else}

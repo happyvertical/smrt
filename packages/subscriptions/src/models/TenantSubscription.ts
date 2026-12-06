@@ -71,6 +71,8 @@ export class TenantSubscription extends SmrtObject {
   @field({
     description:
       'Whether the subscriber is your own workspace (tenant) or an outside customer (external).',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.subscriberkind.description',
   })
   subscriberKind: SubscriberKind = 'tenant';
 
@@ -85,40 +87,70 @@ export class TenantSubscription extends SmrtObject {
   @field({
     description:
       'Who the outside subscriber is, when the subscriber type is external.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.subscriberexternalid.description',
   })
   subscriberExternalId: string = '';
 
-  @field({ description: 'The plan this subscription is for.' })
+  @field({
+    description: 'The plan this subscription is for.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.planid.description',
+  })
   @foreignKey('SubscriptionPlan')
   planId: string = '';
 
   @field({
     description:
       'Where the subscription stands: incomplete, trialing, active, past due, unpaid or cancelled.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.status.description',
   })
   status: SubscriptionStatus = 'incomplete';
-  @field({ description: 'The day the subscription began.' })
+  @field({
+    description: 'The day the subscription began.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.startedat.description',
+  })
   startedAt: Date = new Date();
-  @field({ description: 'When the current billing period began.' })
+  @field({
+    description: 'When the current billing period began.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.currentperiodstart.description',
+  })
   currentPeriodStart: Date | null = null;
   @field({
     description:
       'When the current billing period ends and the next one is due.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.currentperiodend.description',
   })
   currentPeriodEnd: Date | null = null;
-  @field({ description: 'When the free trial ends, if there is one.' })
+  @field({
+    description: 'When the free trial ends, if there is one.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.trialendsat.description',
+  })
   trialEndsAt: Date | null = null;
   @field({
     description:
       'Tick to let the subscription run out at the end of the current period instead of renewing.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.cancelatperiodend.description',
   })
   cancelAtPeriodEnd: boolean = false;
-  @field({ description: 'When the subscription was cancelled.' })
+  @field({
+    description: 'When the subscription was cancelled.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.canceledat.description',
+  })
   canceledAt: Date | null = null;
   /** Amount selected for this subscription, in integer minor units. */
   @field({
     description:
       'For a pay-what-you-can plan, the amount the subscriber chose to pay, in cents.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.agreedamount.description',
   })
   agreedAmount: number | null = null;
   /**
@@ -131,6 +163,8 @@ export class TenantSubscription extends SmrtObject {
   @field({
     description:
       'The version of the plan terms this subscription is held to for the current period. It is kept up to date automatically.',
+    descriptionKey:
+      'subscriptions.fields.tenantsubscription.planversionid.description',
   })
   @foreignKey('SubscriptionPlanVersion')
   planVersionId: string | null = null;

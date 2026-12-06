@@ -21,6 +21,7 @@ import {
   SPLIT_FILE_MINIMUMS,
   TEMPLATE_SHARD_FILES,
   templateShardFiles,
+  templateVitestRuns,
   vocabularyViolations,
 } from '../packages/template-sveltekit/e2e/support/gateSpec.mjs';
 
@@ -129,6 +130,67 @@ test('the shard definitions cover the include glob, each file once', () => {
   assert.equal(new Set(union).size, union.length);
   for (const file of Object.keys(SPLIT_FILE_MINIMUMS))
     assert.ok(expectedFiles.includes(file), `${file} is a real test file`);
+});
+
+test('template run plans execute the real DOM inventory through its existing config exactly once', () => {
+  const domFiles = expectedFiles.filter((file) => /^__tests__\/i18n\/[^/]+\.dom\.test\.ts$/.test(file));
+  for (const file of ['drilldown', 'native-feedback', 'neutral', 'title']) {
+    assert.ok(domFiles.includes(`__tests__/i18n/${file}.dom.test.ts`));
+  }
+  // Pin the planning rule to the real configs' include/exclude contract.
+  assert.match(readFileSync(join(packageRoot, 'vitest.config.ts'), 'utf8'), /exclude:\s*\[\s*['"]__tests__\/i18n\/\*\.dom\.test\.ts['"]\s*\]/);
+  assert.match(readFileSync(join(packageRoot, 'vitest.dom.config.ts'), 'utf8'), /include:\s*\[\s*['"]__tests__\/i18n\/\*\.dom\.test\.ts['"]\s*\]/);
+  const plans = ['template-1', 'template-2', 'template-3'].flatMap((id) => templateVitestRuns(id, expectedFiles));
+  const planned = plans.flatMap((run) => run.files);
+  assert.deepEqual([...planned].sort(), expectedFiles.filter((file) => !file.endsWith(POSTGRES_FILES)));
+  assert.equal(new Set(planned).size, planned.length);
+  for (const run of plans) {
+    assert.deepEqual(run.args.slice(0, 2), ['--config', run.config]);
+    for (const file of run.files) {
+      assert.equal(run.config, domFiles.includes(file) ? 'vitest.dom.config.ts' : 'vitest.config.ts', file);
+    }
+  }
+  const third = templateVitestRuns('template-3', expectedFiles);
+  assert.deepEqual(third.map((run) => run.config), ['vitest.config.ts', 'vitest.dom.config.ts']);
+  assert.deepEqual(third[1].files, domFiles);
+  assert.deepEqual(third[1].args, ['--config', 'vitest.dom.config.ts', ...domFiles]);
+  for (const file of domFiles) assert.ok(third[0].args.includes(`--exclude=**/${file}`), file);
+  // Existing part count and public result version do not change for a config run.
+  assert.equal(PARTS.length, 5);
+  assert.equal(SCHEMA_VERSION, 2);
+});
+
+test('a newly added DOM file is planned in the serial DOM run, not silently omitted', () => {
+  const file = '__tests__/i18n/future.dom.test.ts';
+  const all = [...expectedFiles, file].sort();
+  const runs = templateVitestRuns('template-3', all);
+  assert.ok(runs.find((run) => run.config === 'vitest.dom.config.ts').files.includes(file));
+  assert.ok(runs.find((run) => run.config === 'vitest.config.ts').args.includes(`--exclude=**/${file}`));
+  assert.equal(runs.flatMap((run) => run.files).filter((selected) => selected === file).length, 1);
+});
+
+test('missing, duplicated, failed or entirely skipped DOM files cannot pass the verdict', () => {
+  const domFiles = expectedFiles.filter((file) => file.endsWith('.dom.test.ts'));
+  for (const file of domFiles) {
+    for (const state of ['missing', 'duplicate', 'failed', 'skipped']) {
+      const parts = healthyParts();
+      const owner = parts.find((part) => part.part === 'template-3');
+      const entry = owner.files.find((entry) => entry.file === file);
+      assert.ok(entry, file);
+      if (state === 'missing') owner.files = owner.files.filter((entry) => entry.file !== file);
+      if (state === 'duplicate') owner.files.push(structuredClone(entry));
+      if (state === 'failed') entry.failed = 1;
+      if (state === 'skipped') entry.passed = 0;
+      const verdict = run({ parts });
+      assert.equal(verdict.passed, false, `${file}: ${state}`);
+      assert.ok(messages(verdict).includes(file), `${file}: ${state}`);
+    }
+  }
+  // The combined part's sticky nonzero status rejects a failed DOM invocation
+  // even when its prior node invocation and all reported files passed.
+  const parts = healthyParts();
+  parts.find((part) => part.part === 'template-3').exits.vitest = 1;
+  assert.match(messages(run({ parts })), /part template-3: the vitest run exited 1/);
 });
 
 test('a missing part fails', () => {

@@ -161,6 +161,8 @@ export interface DraftForkContext {
   live: AppHost;
 }
 
+type DraftHold = string | { message: string; reason: 'workbook_import' };
+
 /**
  * Start a working copy with `fork` making the host (a plain `forkDraft`, or a
  * rebuild that replays commands). Live structure is frozen from here until it
@@ -171,7 +173,7 @@ export function startDraftWith(
   name: unknown,
   ownerId: string,
   beforeFork?: (id: string) => Promise<void>,
-  hold?: string,
+  hold?: DraftHold,
 ): Promise<DraftInfo> {
   return exclusive(async () => {
     const live = await getHost();
@@ -236,7 +238,15 @@ export function startDraftWith(
       throw e;
     }
     wireHostEvents(host, 'draft', tenantId);
-    setDraftSlot({ id, name: row.name, dir, host, problem: null, hold });
+    setDraftSlot({
+      id,
+      name: row.name,
+      dir,
+      host,
+      problem: null,
+      hold: typeof hold === 'string' ? hold : hold?.message,
+      holdReason: typeof hold === 'object' ? hold.reason : undefined,
+    });
     publish({ type: 'draft', status: 'started', id, name: row.name });
     return (await draftInfo()) as DraftInfo;
   });
@@ -247,7 +257,7 @@ export function startDraft(
   name: unknown,
   owner: Principal,
   beforeFork?: (id: string) => Promise<void>,
-  hold?: string,
+  hold?: DraftHold,
 ): Promise<DraftInfo> {
   return startDraftWith(
     ({ dir, store, live }) =>

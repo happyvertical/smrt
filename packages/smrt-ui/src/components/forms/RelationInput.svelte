@@ -1,4 +1,9 @@
 <script lang="ts">
+import '../../i18n/strings.foundation.js';
+import { useI18n } from '../../i18n/use-i18n.js';
+
+const { t } = useI18n();
+
 import { untrack } from 'svelte';
 import Button from '../ui/Button.svelte';
 import Combobox from './Combobox.svelte';
@@ -97,21 +102,41 @@ let {
   search,
   loadMore,
   hasMore = false,
-  moreLabel = 'Load more',
+  moreLabel: providedMoreLabel,
   resolve,
   onCreate,
   debounceMs = 250,
   interaction,
   createLabel,
   clearLabel,
-  loadingText = 'Searching…',
-  emptyText = 'No matches',
-  errorText = 'Search failed. Try again.',
-  resultsText = (count: number) =>
-    `${count} ${count === 1 ? 'result' : 'results'} available`,
+  loadingText: providedLoadingText,
+  emptyText: providedEmptyText,
+  errorText: providedErrorText,
+  resultsText: providedResultsText,
   onchange,
 }: Props = $props();
 
+const moreLabel = $derived(
+  providedMoreLabel ?? t('ui.relation_input.more_label'),
+);
+const loadingText = $derived(
+  providedLoadingText ?? t('ui.relation_input.loading_text'),
+);
+const emptyText = $derived(
+  providedEmptyText ?? t('ui.relation_input.empty_text'),
+);
+const errorText = $derived(
+  providedErrorText ?? t('ui.relation_input.error_text'),
+);
+
+const resultsText = (count: number) =>
+  providedResultsText?.(count) ??
+  t(
+    count === 1
+      ? 'ui.relation_input.results_one'
+      : 'ui.relation_input.results_other',
+    { count },
+  );
 const instanceId = $props.id();
 const errorId = `${instanceId}-error`;
 const hintId = `${instanceId}-hint`;
@@ -155,7 +180,7 @@ const controlId = $derived(
   interaction === false ? undefined : (interaction?.id ?? name),
 );
 const canClear = $derived(!required && !disabled && value !== '');
-const newLabel = $derived(createLabel ?? `New ${label.toLowerCase()}`);
+const newLabel = $derived(createLabel ?? t('ui.relation_input.new', { label }));
 
 async function runSearch(query: string) {
   const seq = ++searchSeq;
@@ -355,7 +380,7 @@ $effect(() => () => clearTimeout(timer));
         variant="ghost"
         size="sm"
         class="smrt-relation-input__clear"
-        aria-label={clearLabel ?? `Clear ${label}`}
+        aria-label={clearLabel ?? t('ui.relation_input.clear', {label})}
         onclick={clear}
       >
         &times;
@@ -368,6 +393,7 @@ $effect(() => () => clearTimeout(timer));
       variant="ghost"
       size="sm"
       class="smrt-relation-input__create"
+      aria-label={newLabel}
       disabled={disabled || creating}
       onclick={create}
     >

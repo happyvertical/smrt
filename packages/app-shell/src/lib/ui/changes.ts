@@ -1,95 +1,16 @@
-// Changes waiting (#5178), browser side: the JSON client for
-// `/api/shell/changes*` and the pure rules the header pill, the changes view
-// and History read. Shapes live in `types.ts`; the routes' headers
-// (`routes/api/shell/changes/**`) are the contract. The server module
-// `lib/server/changes.ts` owns the batch; nothing here decides anything.
+import { interfaceCount } from '../../i18n/count.js';
 import { api } from './api.ts';
-import { plainStep } from './command-summary.ts';
+import { createLocalizedCommandSummary, plainStep } from './command-summary.ts';
 import type { ChangeCardView, ChangesState } from './types.ts';
 
-/** The working copy's name: History titles an applied batch from it. */
-export const CHANGES_WAITING_NAME = 'Changes waiting';
-
-/** The summary the owner's Apply approval is recorded with (and recognized by). */
-export function applySummary(count: number): string {
-  return `Apply ${count} waiting change${count === 1 ? '' : 's'}`;
-}
-
-/** The owner's own Apply already says "Applied"; its approval is not announced again. */
-export function isApplySummary(summary: string): boolean {
-  return /^Apply \d+ waiting changes?$/.test(summary);
-}
-
-export const plural = (count: number, word: string): string =>
-  `${count} ${word}${count === 1 ? '' : 's'}`;
-
-// ---------- the client ----------
-
 type Write = { generation?: number };
-const call = <T>(path: string, method: string, body?: unknown) =>
-  api<T>(`/api/shell/changes${path}`, { method, body, target: null });
-
 export interface QuickEdit {
   label?: string;
   choices?: string[];
   /** Which field of a "new table" change. */
   field?: string;
 }
-
-export const changesApi = {
-  get: () => call<ChangesState>('', 'GET'),
-  removeCard: (id: string, w: Write = {}) =>
-    call<ChangesState>(`/cards/${encodeURIComponent(id)}/remove`, 'POST', w),
-  restoreCard: (id: string, w: Write = {}) =>
-    call<ChangesState>(`/cards/${encodeURIComponent(id)}/restore`, 'POST', w),
-  editCard: (id: string, edit: QuickEdit, w: Write = {}) =>
-    call<ChangesState>(`/cards/${encodeURIComponent(id)}`, 'PATCH', {
-      ...edit,
-      ...w,
-    }),
-  /** `expect` is the digest of the state the owner reviewed (409: review again). */
-  apply: (expect: string, w: Write = {}, source?: 'chat') =>
-    call<{ id: string; status: string }>('/apply', 'POST', {
-      expect,
-      ...w,
-      ...(source ? { source } : {}),
-    }),
-  /** Comment on one change: the assistant revises that card (never applies). */
-  comment: (id: string, text: string) =>
-    call<ChangesState>(`/cards/${encodeURIComponent(id)}/comment`, 'POST', {
-      text,
-    }),
-  /** Click a choice of a review question (`choice` is its index). */
-  answer: (questionId: string, choice: number, w: Write = {}) =>
-    call<ChangesState>(
-      `/questions/${encodeURIComponent(questionId)}/answer`,
-      'POST',
-      { choice, ...w },
-    ),
-  /** "Remove those too": the flagged change and every other that needs the same removed one. */
-  removeDependents: (id: string, w: Write = {}) =>
-    call<ChangesState>(
-      `/cards/${encodeURIComponent(id)}/remove-dependents`,
-      'POST',
-      w,
-    ),
-  discard: (w: Write = {}) => call<ChangesState>('/discard', 'POST', w),
-  /** "Put them back" after a discard. */
-  restoreDiscarded: (w: Write = {}) =>
-    call<ChangesState>('/restore', 'POST', w),
-  /** `expect` is `lastApplied.undoDigest`. */
-  undo: (batchId: string, expect: string) =>
-    call<{ batchId: string; version: number; summary: string }>(
-      '/undo',
-      'POST',
-      { batchId, expect },
-    ),
-};
-
-// ---------- the header pill ----------
-
 export type PillState = 'ready' | 'checking' | 'blocked';
-
 export interface PillPlan {
   count: number;
   state: PillState;
@@ -100,71 +21,7 @@ export interface PillPlan {
   /** Screen readers hear one stable sentence whatever the width. */
   label: string;
 }
-
-/** Null when nothing waits: then there is no pill and no bar at all. */
-export function planPill(
-  changes: ChangesState | null | undefined,
-): PillPlan | null {
-  if (!changes || changes.count <= 0) return null;
-  const count = changes.count;
-  const state: PillState =
-    changes.checkState === 'blocked' || changes.blockers.length
-      ? 'blocked'
-      : changes.checkState === 'stale' || changes.checkState === 'checking'
-        ? 'checking'
-        : 'ready';
-  const waiting = `${plural(count, 'change')} waiting`;
-  return {
-    count,
-    state,
-    // The count rides in the pill's own number chip, except while checking.
-    long:
-      state === 'blocked'
-        ? `${waiting} · needs a look`
-        : state === 'checking'
-          ? waiting
-          : `${count === 1 ? 'change' : 'changes'} waiting`,
-    short:
-      state === 'blocked'
-        ? 'Needs a look'
-        : state === 'checking'
-          ? `${count} waiting`
-          : 'waiting',
-    label:
-      state === 'blocked'
-        ? `${waiting}. Needs a look. Review.`
-        : state === 'checking'
-          ? `${waiting}. Checking. Review.`
-          : `${waiting}. Review.`,
-  };
-}
-
-// ---------- cards ----------
-
 export type CardKind = 'table' | 'field' | 'data' | 'report' | 'other';
-
-const KIND: Record<string, CardKind> = {
-  defineModel: 'table',
-  removeModel: 'table',
-  addField: 'field',
-  renameField: 'field',
-  removeField: 'field',
-  hideField: 'field',
-  changeFieldType: 'field',
-  setCalculation: 'field',
-  loadRecords: 'data',
-  mergeRecords: 'data',
-  extractModel: 'data',
-  defineReport: 'report',
-  renameReport: 'report',
-  removeReport: 'report',
-};
-
-export function cardKind(card: ChangeCardView): CardKind {
-  const type = card.commands[0]?.type;
-  return (typeof type === 'string' && KIND[type]) || 'other';
-}
-
 export interface QuickEditField {
   /** `field` of the PATCH (a "new table" change names one of its fields). */
   field?: string;
@@ -172,182 +29,15 @@ export interface QuickEditField {
   name: string;
   choices: string[];
 }
-
 export interface QuickEditPlan {
   /** The current name (label) of the new thing, or null when it has none to edit. */
   label: string | null;
   labelName: string;
   fields: QuickEditField[];
 }
-
-const text = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() ? value : null;
-
-/**
- * What Quick edit offers for a card, or null when the server would refuse it:
- * one command of a whitelisted kind, never an adopted (opaque) change. Mirrors
- * `patchCommand` in `lib/server/changes.ts`. No default is offered (slice 2).
- */
-export function planQuickEdit(card: ChangeCardView): QuickEditPlan | null {
-  if (card.status !== 'active' || card.opaque || !card.editable) return null;
-  // An imported table is its definition plus its loads: only the definition is edited.
-  if (
-    card.commands.length !== 1 &&
-    !(card.source === 'import' && card.commands[0]?.type === 'defineModel')
-  )
-    return null;
-  const command = card.commands[0];
-  const choicesOf = (def: unknown): string[] | null => {
-    const d = def as { type?: unknown; choices?: unknown } | null;
-    return d?.type === 'choice' &&
-      Array.isArray(d.choices) &&
-      d.choices.every((c) => typeof c === 'string')
-      ? (d.choices as string[])
-      : null;
-  };
-  if (command.type === 'addField' || command.type === 'changeFieldType') {
-    const def = (
-      command.type === 'addField' ? command.definition : command.to
-    ) as { label?: unknown } | undefined;
-    const name = text(def?.label) ?? text(command.field) ?? '';
-    const choices = choicesOf(def);
-    return {
-      label: name,
-      labelName: 'Name',
-      fields: choices ? [{ name: 'Choices', choices }] : [],
-    };
-  }
-  if (command.type === 'defineModel') {
-    const fields = Object.entries(
-      (command.fields ?? {}) as Record<string, unknown>,
-    ).flatMap(([field, def]) => {
-      const choices = choicesOf(def);
-      const label = text((def as { label?: unknown }).label) ?? field;
-      return choices ? [{ field, name: `${label} choices`, choices }] : [];
-    });
-    return {
-      label: text(command.label) ?? text(command.name) ?? '',
-      labelName: 'Name',
-      fields,
-    };
-  }
-  return null;
-}
-
-/** The PATCH bodies a Quick edit save needs, one per changed piece (none when nothing changed). */
-export function quickEditCalls(
-  plan: QuickEditPlan,
-  next: { label: string; choices: string[][] },
-): QuickEdit[] {
-  const calls: QuickEdit[] = [];
-  const addField = plan.fields.length > 0 && plan.fields[0].field === undefined;
-  const label = next.label.trim();
-  if (plan.label !== null && label && label !== plan.label) {
-    // A "new field" change keeps its label and choices in one command; a "new
-    // table" change sends the table's name without `field`.
-    calls.push({ label });
-  }
-  plan.fields.forEach((f, i) => {
-    const choices = (next.choices[i] ?? f.choices)
-      .map((c) => c.trim())
-      .filter(Boolean);
-    if (JSON.stringify(choices) === JSON.stringify(f.choices)) return;
-    calls.push(addField ? { choices } : { field: f.field, choices });
-  });
-  return calls;
-}
-
-/** One line for the screen: what Apply replaces and what Undo can bring back. */
-export function overwriteLines(changes: ChangesState): string[] {
-  const o = changes.overwrites;
-  const replaced = (o?.recordsUpdated ?? 0) + (o?.recordsMerged ?? 0);
-  const lines = [
-    replaced === 0
-      ? 'No existing records are replaced'
-      : `${plural(replaced, 'existing record')} replaced`,
-  ];
-  if (o && (o.archivedValues > 0 || o.archivedTables > 0))
-    lines.push(
-      `${plural(o.archivedValues, 'value')} kept aside so Undo can bring them back`,
-    );
-  return lines;
-}
-
-/** True while a check is queued or running (Apply waits for it). */
-export const isChecking = (changes: ChangesState): boolean =>
-  changes.checkState === 'stale' || changes.checkState === 'checking';
-
-/**
- * What a card that needs a removed change offers: "Put it back" (restores the
- * removed change named by `cause`, when known) and "Remove those too".
- */
-export function dependencyActions(
-  card: ChangeCardView,
-): { putBack: string | null } | null {
-  const flag = card.checks.find((c) => c.code === 'depends_on_removed');
-  if (!flag || card.status !== 'active') return null;
-  return { putBack: flag.cause || null };
-}
-
-/** Cards in the order they were made. */
-export const activeCards = (changes: ChangesState): ChangeCardView[] =>
-  changes.cards
-    .filter((c) => c.status === 'active')
-    .sort((a, b) => a.position - b.position);
-
-export const removedCards = (changes: ChangesState): ChangeCardView[] =>
-  changes.cards
-    .filter((c) => c.status === 'removed')
-    .sort((a, b) => a.position - b.position);
-
-/** What /changes lists: a lone card, or an import's cards under one collapsible header. */
 export type CardRow =
   | { kind: 'card'; card: ChangeCardView }
   | { kind: 'group'; id: string; title: string; cards: ChangeCardView[] };
-
-/** The words on a group's header: `import:<id>` is a workbook import. */
-export const groupTitle = (group: string): string =>
-  group.startsWith('import:') ? 'Imported from your workbook' : 'Changes';
-
-/**
- * Cards in order, with each run of cards sharing a group key collapsed into
- * one row. A card whose group is empty stands alone, so ordinary changes keep
- * their order and look.
- */
-export function groupCards(cards: ChangeCardView[]): CardRow[] {
-  const rows: CardRow[] = [];
-  for (const card of cards) {
-    const last = rows[rows.length - 1];
-    if (card.group && last?.kind === 'group' && last.id === card.group)
-      last.cards.push(card);
-    else if (card.group)
-      rows.push({
-        kind: 'group',
-        id: card.group,
-        title: groupTitle(card.group),
-        cards: [card],
-      });
-    else rows.push({ kind: 'card', card });
-  }
-  return rows;
-}
-
-/** Why Apply cannot be used right now, in plain words; null when it can. */
-export function applyBlock(changes: ChangesState): string | null {
-  if (changes.held) return changes.held;
-  if (changes.blockers.length) return "Can't apply yet";
-  if (changes.checkState === 'stale' || changes.checkState === 'checking')
-    return 'Checking your changes…';
-  if (!changes.canApply) return 'These changes are not ready to apply yet.';
-  return null;
-}
-
-/** The note beside a disabled History Undo while changes wait. */
-export const undoBlockedNote = (count: number): string =>
-  `Apply or discard your ${plural(count, 'waiting change')} first.`;
-
-// ---------- the assistant's reply block ----------
-
 export interface ReplyBlock {
   count: number;
   /** What each change is, plain words (the first few). */
@@ -367,35 +57,425 @@ export interface ReplyBlock {
   label: string;
 }
 
-/** Null when nothing waits: the block then shows nothing (no stale status). */
-export function planReplyBlock(
-  changes: ChangesState | null | undefined,
-): ReplyBlock | null {
-  if (!changes || changes.count <= 0) return null;
-  const active = changes.cards.filter((c) => c.status === 'active');
-  const open = active.flatMap((c) =>
-    c.questions.filter((q) => q.state === 'open'),
-  );
-  const questions = open.length;
-  const lines = active
-    .slice(0, 4)
-    .map((c) => plainStep(c.summary || 'A change'));
+import {
+  englishTranslate,
+  type InterfaceTranslator,
+} from '../../i18n/translate.js';
+/** Request-local presentation helpers. Canonical persisted command grammar stays unchanged. */
+export function createLocalizedChanges(
+  shellTranslate: InterfaceTranslator = englishTranslate,
+  locale = 'en',
+) {
+  const { plainStep } = createLocalizedCommandSummary(shellTranslate, locale);
+  const CHANGES_WAITING_NAME = 'Changes waiting';
+  function applySummary(count: number): string {
+    return `Apply ${count} waiting change${count === 1 ? '' : 's'}`;
+  }
+  function isApplySummary(summary: string): boolean {
+    return /^Apply \d+ waiting changes?$/.test(summary);
+  }
+  const plural = (count: number, word: string): string =>
+    interfaceCount(count, word, shellTranslate, locale);
+  const batchUndoConfirmation = (count: number): string =>
+    shellTranslate(
+      new Intl.PluralRules(locale).select(count) === 'one'
+        ? 'app_shell.history.batch_undo_one'
+        : 'app_shell.history.batch_undo_other',
+      { count: new Intl.NumberFormat(locale).format(count) },
+    );
+  const call = <T>(path: string, method: string, body?: unknown) =>
+    api<T>(`/api/shell/changes${path}`, { method, body, target: null });
+  const changesApi = {
+    get: () => call<ChangesState>('', 'GET'),
+    removeCard: (id: string, w: Write = {}) =>
+      call<ChangesState>(`/cards/${encodeURIComponent(id)}/remove`, 'POST', w),
+    restoreCard: (id: string, w: Write = {}) =>
+      call<ChangesState>(`/cards/${encodeURIComponent(id)}/restore`, 'POST', w),
+    editCard: (id: string, edit: QuickEdit, w: Write = {}) =>
+      call<ChangesState>(`/cards/${encodeURIComponent(id)}`, 'PATCH', {
+        ...edit,
+        ...w,
+      }),
+    /** `expect` is the digest of the state the owner reviewed (409: review again). */
+    apply: (expect: string, w: Write = {}, source?: 'chat') =>
+      call<{ id: string; status: string }>('/apply', 'POST', {
+        expect,
+        ...w,
+        ...(source ? { source } : {}),
+      }),
+    /** Comment on one change: the assistant revises that card (never applies). */
+    comment: (id: string, text: string) =>
+      call<ChangesState>(`/cards/${encodeURIComponent(id)}/comment`, 'POST', {
+        text,
+      }),
+    /** Click a choice of a review question (`choice` is its index). */
+    answer: (questionId: string, choice: number, w: Write = {}) =>
+      call<ChangesState>(
+        `/questions/${encodeURIComponent(questionId)}/answer`,
+        'POST',
+        { choice, ...w },
+      ),
+    /** "Remove those too": the flagged change and every other that needs the same removed one. */
+    removeDependents: (id: string, w: Write = {}) =>
+      call<ChangesState>(
+        `/cards/${encodeURIComponent(id)}/remove-dependents`,
+        'POST',
+        w,
+      ),
+    discard: (w: Write = {}) => call<ChangesState>('/discard', 'POST', w),
+    /** "Put them back" after a discard. */
+    restoreDiscarded: (w: Write = {}) =>
+      call<ChangesState>('/restore', 'POST', w),
+    /** `expect` is `lastApplied.undoDigest`. */
+    undo: (batchId: string, expect: string) =>
+      call<{ batchId: string; version: number; summary: string }>(
+        '/undo',
+        'POST',
+        { batchId, expect },
+      ),
+  };
+  function planPill(changes: ChangesState | null | undefined): PillPlan | null {
+    if (!changes || changes.count <= 0) return null;
+    const count = changes.count;
+    const state: PillState =
+      changes.checkState === 'blocked' || changes.blockers.length
+        ? 'blocked'
+        : changes.checkState === 'stale' || changes.checkState === 'checking'
+          ? 'checking'
+          : 'ready';
+    const one = new Intl.PluralRules(locale).select(count) === 'one';
+    const waiting = shellTranslate(
+      one ? 'app_shell.count.waiting_one' : 'app_shell.count.waiting_other',
+      {
+        count: new Intl.NumberFormat(locale).format(count),
+      },
+    );
+    const label = shellTranslate(
+      one
+        ? 'app_shell.count.waiting_label_one'
+        : 'app_shell.count.waiting_label_other',
+    );
+    return {
+      count,
+      state,
+      // The count rides in the pill's own number chip, except while checking.
+      long:
+        state === 'blocked'
+          ? shellTranslate('app_shell.changes.needs_a_look_7c7e1f', {
+              waiting: waiting,
+            })
+          : state === 'checking'
+            ? waiting
+            : label,
+      short:
+        state === 'blocked'
+          ? shellTranslate('app_shell.changes.needs_a_look_5ce96f')
+          : state === 'checking'
+            ? waiting
+            : label,
+      label:
+        state === 'blocked'
+          ? shellTranslate('app_shell.changes.needs_a_look_review_e3ead4', {
+              waiting: waiting,
+            })
+          : state === 'checking'
+            ? shellTranslate('app_shell.changes.checking_review_c90978', {
+                waiting: waiting,
+              })
+            : shellTranslate('app_shell.changes.review_2ed2e4', {
+                waiting: waiting,
+              }),
+    };
+  }
+  const KIND: Record<string, CardKind> = {
+    defineModel: 'table',
+    removeModel: 'table',
+    addField: 'field',
+    renameField: 'field',
+    removeField: 'field',
+    hideField: 'field',
+    changeFieldType: 'field',
+    setCalculation: 'field',
+    loadRecords: 'data',
+    mergeRecords: 'data',
+    extractModel: 'data',
+    defineReport: 'report',
+    renameReport: 'report',
+    removeReport: 'report',
+  };
+  function cardKind(card: ChangeCardView): CardKind {
+    const type = card.commands[0]?.type;
+    return (typeof type === 'string' && KIND[type]) || 'other';
+  }
+  const text = (value: unknown): string | null =>
+    typeof value === 'string' && value.trim() ? value : null;
+  function planQuickEdit(card: ChangeCardView): QuickEditPlan | null {
+    if (card.status !== 'active' || card.opaque || !card.editable) return null;
+    // An imported table is its definition plus its loads: only the definition is edited.
+    if (
+      card.commands.length !== 1 &&
+      !(card.source === 'import' && card.commands[0]?.type === 'defineModel')
+    )
+      return null;
+    const command = card.commands[0];
+    const choicesOf = (def: unknown): string[] | null => {
+      const d = def as { type?: unknown; choices?: unknown } | null;
+      return d?.type === 'choice' &&
+        Array.isArray(d.choices) &&
+        d.choices.every((c) => typeof c === 'string')
+        ? (d.choices as string[])
+        : null;
+    };
+    if (command.type === 'addField' || command.type === 'changeFieldType') {
+      const def = (
+        command.type === 'addField' ? command.definition : command.to
+      ) as { label?: unknown } | undefined;
+      const name = text(def?.label) ?? text(command.field) ?? '';
+      const choices = choicesOf(def);
+      return {
+        label: name,
+        labelName: shellTranslate('app_shell.changes.name_dcd1d5'),
+        fields: choices
+          ? [
+              {
+                name: shellTranslate('app_shell.changes.choices_2f75b6'),
+                choices,
+              },
+            ]
+          : [],
+      };
+    }
+    if (command.type === 'defineModel') {
+      const fields = Object.entries(
+        (command.fields ?? {}) as Record<string, unknown>,
+      ).flatMap(([field, def]) => {
+        const choices = choicesOf(def);
+        const label = text((def as { label?: unknown }).label) ?? field;
+        return choices
+          ? [
+              {
+                field,
+                name: shellTranslate('app_shell.changes.choices_93e9b7', {
+                  label: label,
+                }),
+                choices,
+              },
+            ]
+          : [];
+      });
+      return {
+        label: text(command.label) ?? text(command.name) ?? '',
+        labelName: shellTranslate('app_shell.changes.name_dcd1d5'),
+        fields,
+      };
+    }
+    return null;
+  }
+  function quickEditCalls(
+    plan: QuickEditPlan,
+    next: { label: string; choices: string[][] },
+  ): QuickEdit[] {
+    const calls: QuickEdit[] = [];
+    const addField =
+      plan.fields.length > 0 && plan.fields[0].field === undefined;
+    const label = next.label.trim();
+    if (plan.label !== null && label && label !== plan.label) {
+      // A "new field" change keeps its label and choices in one command; a "new
+      // table" change sends the table's name without `field`.
+      calls.push({ label });
+    }
+    plan.fields.forEach((f, i) => {
+      const choices = (next.choices[i] ?? f.choices)
+        .map((c) => c.trim())
+        .filter(Boolean);
+      if (JSON.stringify(choices) === JSON.stringify(f.choices)) return;
+      calls.push(addField ? { choices } : { field: f.field, choices });
+    });
+    return calls;
+  }
+  function overwriteLines(changes: ChangesState): string[] {
+    const o = changes.overwrites;
+    const replaced = (o?.recordsUpdated ?? 0) + (o?.recordsMerged ?? 0);
+    const lines = [
+      replaced === 0
+        ? shellTranslate(
+            'app_shell.changes.no_existing_records_are_replaced_6d57d2',
+          )
+        : shellTranslate('app_shell.changes.replaced_8219d8', {
+            value1: plural(replaced, 'existing record'),
+          }),
+    ];
+    if (o && (o.archivedValues > 0 || o.archivedTables > 0))
+      lines.push(
+        shellTranslate(
+          'app_shell.changes.kept_aside_so_undo_can_bring_them_back_7eb7e4',
+          { value1: plural(o.archivedValues, 'value') },
+        ),
+      );
+    return lines;
+  }
+  const isChecking = (changes: ChangesState): boolean =>
+    changes.checkState === 'stale' || changes.checkState === 'checking';
+  function dependencyActions(
+    card: ChangeCardView,
+  ): { putBack: string | null } | null {
+    const flag = card.checks.find((c) => c.code === 'depends_on_removed');
+    if (!flag || card.status !== 'active') return null;
+    return { putBack: flag.cause || null };
+  }
+  const activeCards = (changes: ChangesState): ChangeCardView[] =>
+    changes.cards
+      .filter((c) => c.status === 'active')
+      .sort((a, b) => a.position - b.position);
+  const removedCards = (changes: ChangesState): ChangeCardView[] =>
+    changes.cards
+      .filter((c) => c.status === 'removed')
+      .sort((a, b) => a.position - b.position);
+  const groupTitle = (group: string): string =>
+    group.startsWith('import:')
+      ? shellTranslate('app_shell.changes.imported_from_your_workbook_a0d96a')
+      : shellTranslate('app_shell.changes.changes_bbd4b6');
+  function groupCards(cards: ChangeCardView[]): CardRow[] {
+    const rows: CardRow[] = [];
+    for (const card of cards) {
+      const last = rows[rows.length - 1];
+      if (card.group && last?.kind === 'group' && last.id === card.group)
+        last.cards.push(card);
+      else if (card.group)
+        rows.push({
+          kind: 'group',
+          id: card.group,
+          title: groupTitle(card.group),
+          cards: [card],
+        });
+      else rows.push({ kind: 'card', card });
+    }
+    return rows;
+  }
+  function cardSummary(card: ChangeCardView): string {
+    if (!card.workbookTable) return card.summary;
+    const { label, fields, rows } = card.workbookTable;
+    const plural = new Intl.PluralRules(locale);
+    const fieldForm = plural.select(fields) === 'one' ? 'one' : 'other';
+    const rowForm = plural.select(rows) === 'one' ? 'one' : 'other';
+    const number = new Intl.NumberFormat(locale);
+    return shellTranslate(
+      rows
+        ? `app_shell.changes.workbook_table_${fieldForm}_${rowForm}`
+        : `app_shell.changes.workbook_table_${fieldForm}`,
+      {
+        label,
+        fields: number.format(fields),
+        ...(rows ? { rows: number.format(rows) } : {}),
+      },
+    );
+  }
+  function heldDetail(changes: ChangesState): string | null {
+    return changes.heldReason === 'workbook_import'
+      ? shellTranslate('app_shell.changes.workbook_hold')
+      : changes.held;
+  }
+  function applyBlock(changes: ChangesState): string | null {
+    if (changes.held) return heldDetail(changes);
+    if (changes.blockers.length)
+      return shellTranslate('app_shell.changes.cant_apply_yet_923996');
+    if (changes.checkState === 'stale' || changes.checkState === 'checking')
+      return shellTranslate('app_shell.changes.checking_your_changes_05dedc');
+    if (!changes.canApply)
+      return shellTranslate(
+        'app_shell.changes.these_changes_are_not_ready_to_apply_yet_454ddf',
+      );
+    return null;
+  }
+  const undoBlockedNote = (count: number): string =>
+    shellTranslate('app_shell.changes.apply_or_discard_your_first_e57d9b', {
+      value1: plural(count, 'waiting change'),
+    });
+  function planReplyBlock(
+    changes: ChangesState | null | undefined,
+  ): ReplyBlock | null {
+    if (!changes || changes.count <= 0) return null;
+    const active = changes.cards.filter((c) => c.status === 'active');
+    const open = active.flatMap((c) =>
+      c.questions.filter((q) => q.state === 'open'),
+    );
+    const questions = open.length;
+    const lines = active
+      .slice(0, 4)
+      .map((c) =>
+        plainStep(
+          cardSummary(c) || shellTranslate('app_shell.changes.a_change_207f6b'),
+        ),
+      );
+    return {
+      count: changes.count,
+      lines,
+      more: Math.max(0, active.length - lines.length),
+      questions,
+      questionTexts: open.map((q) => q.text),
+      lead: questions > 0 || !changes.canApply ? 'review' : 'apply',
+      // A question open means Review leads, even for a small addition.
+      applyNow: changes.applyNow && questions === 0,
+      canApply: changes.canApply,
+      label: shellTranslate(
+        new Intl.PluralRules(locale).select(changes.count) === 'one'
+          ? 'app_shell.count.waiting_one'
+          : 'app_shell.count.waiting_other',
+        {
+          count: new Intl.NumberFormat(locale).format(changes.count),
+        },
+      ),
+    };
+  }
+  const openQuestions = (changes: ChangesState) =>
+    changes.cards
+      .filter((c) => c.status === 'active')
+      .flatMap((c) => c.questions.filter((q) => q.state === 'open'));
   return {
-    count: changes.count,
-    lines,
-    more: Math.max(0, active.length - lines.length),
-    questions,
-    questionTexts: open.map((q) => q.text),
-    lead: questions > 0 || !changes.canApply ? 'review' : 'apply',
-    // A question open means Review leads, even for a small addition.
-    applyNow: changes.applyNow && questions === 0,
-    canApply: changes.canApply,
-    label: `${plural(changes.count, 'change')} waiting`,
+    CHANGES_WAITING_NAME,
+    applySummary,
+    isApplySummary,
+    plural,
+    batchUndoConfirmation,
+    changesApi,
+    planPill,
+    cardKind,
+    planQuickEdit,
+    quickEditCalls,
+    overwriteLines,
+    isChecking,
+    dependencyActions,
+    activeCards,
+    removedCards,
+    groupTitle,
+    groupCards,
+    applyBlock,
+    cardSummary,
+    heldDetail,
+    undoBlockedNote,
+    planReplyBlock,
+    openQuestions,
   };
 }
-
-/** The open questions of the whole batch, in card order. */
-export const openQuestions = (changes: ChangesState) =>
-  changes.cards
-    .filter((c) => c.status === 'active')
-    .flatMap((c) => c.questions.filter((q) => q.state === 'open'));
+export const {
+  CHANGES_WAITING_NAME,
+  applySummary,
+  isApplySummary,
+  plural,
+  changesApi,
+  planPill,
+  cardKind,
+  planQuickEdit,
+  quickEditCalls,
+  overwriteLines,
+  isChecking,
+  dependencyActions,
+  activeCards,
+  removedCards,
+  groupTitle,
+  groupCards,
+  applyBlock,
+  undoBlockedNote,
+  planReplyBlock,
+  openQuestions,
+} = createLocalizedChanges();

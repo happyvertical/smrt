@@ -21,6 +21,7 @@ import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import { M } from '../../i18n/strings.overview.js';
 import type { WidgetOptionsFormProps } from './grid-types.js';
+import { widgetText } from './presentation.js';
 import type { OverviewOptions, WidgetOptionField } from './types.js';
 
 let {
@@ -30,9 +31,11 @@ let {
   onsave,
   oncancel,
   optionsEditor,
+  titlePresentation,
 }: WidgetOptionsFormProps = $props();
 
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
 
 const fields = $derived(definition.options);
 
@@ -57,6 +60,25 @@ let text = $state<Record<string, string>>(seeded.text);
 let flags = $state<Record<string, boolean>>(seeded.flags);
 let issues = $state<Record<string, string>>({});
 let failed = $state(false);
+let edited = $state<Record<string, boolean>>({});
+function fieldText(key: string): string {
+  if (
+    key === 'title' &&
+    titlePresentation &&
+    !edited.title &&
+    i18n.hasMessage(titlePresentation.key)
+  )
+    return t(titlePresentation.key, titlePresentation.variables);
+  return text[key] ?? '';
+}
+function setText(key: string, value: string) {
+  text[key] = value;
+  edited[key] = true;
+}
+function setFlag(key: string, value: boolean) {
+  flags[key] = value;
+  edited[key] = true;
+}
 
 function toOptions(): OverviewOptions {
   const options: OverviewOptions = {};
@@ -91,24 +113,29 @@ const ISSUE_TEXT: Record<string, string> = {
 };
 
 function issueText(code: string): string {
-  return t(ISSUE_TEXT[code] ?? M['ui.overview.issue_invalid_type']);
+  return t(
+    Object.hasOwn(ISSUE_TEXT, code)
+      ? ISSUE_TEXT[code]
+      : M['ui.overview.issue_invalid_type'],
+  );
 }
 
 function submit(): void {
   const options = toOptions();
-  const problems = onsave(options);
+  const problems = onsave(options, { changedKeys: Object.keys(edited) });
   if (problems === null) return;
   const next: Record<string, string> = {};
   for (const problem of problems) {
-    next[problem.key] ??= issueText(problem.code);
+    next[problem.key] ??= problem.code;
   }
   issues = next;
   failed = true;
 }
 
-const label = (field: WidgetOptionField): string => t(field.label);
+const label = (field: WidgetOptionField): string =>
+  widgetText(t, field.label, field.labelKey);
 const hint = (field: WidgetOptionField): string | undefined =>
-  field.help ? t(field.help) : undefined;
+  field.help ? widgetText(t, field.help, field.helpKey) : undefined;
 const optionalChoice = (field: WidgetOptionField): boolean =>
   !field.required && (field.default === undefined || field.default === null);
 const modelValues = $derived(
@@ -133,35 +160,35 @@ const CustomEditor = $derived(optionsEditor ?? definition.optionsEditor);
         <Checkbox
           name={field.key}
           label={label(field)}
-          bind:checked={() => flags[field.key] === true, (v) => (flags[field.key] = v)}
+          bind:checked={() => flags[field.key] === true, (v) => setFlag(field.key,v)}
         />
         {#if hint(field)}<small class="smrt-widget-form__hint" data-smrt-part="description">{hint(field)}</small>{/if}
-        {#if issues[field.key]}<small class="smrt-widget-form__error" data-smrt-part="error" role="alert">{issues[field.key]}</small>{/if}
+        {#if issues[field.key]}<small class="smrt-widget-form__error" data-smrt-part="error" role="alert">{issueText(issues[field.key])}</small>{/if}
       </div>
     {:else}
-      <FormGroup label={label(field)} hint={hint(field)} error={issues[field.key]} required={field.required}>
+      <FormGroup label={label(field)} hint={hint(field)} error={issues[field.key] ? issueText(issues[field.key]) : undefined} required={field.required}>
         {#if field.type === 'markdown'}
           <Textarea
             name={field.key}
             rows={6}
-            bind:value={() => text[field.key] ?? '', (v) => (text[field.key] = v)}
+            bind:value={() => fieldText(field.key), (v) => setText(field.key, v)}
           />
         {:else if field.type === 'enum'}
           <Select
             name={field.key}
-            bind:value={() => text[field.key] ?? '', (v) => (text[field.key] = v)}
+            bind:value={() => fieldText(field.key), (v) => setText(field.key, v)}
           >
             {#if optionalChoice(field)}
               <option value="">{t(M['ui.overview.options_choose'])}</option>
             {/if}
             {#each field.choices ?? [] as choice (choice.value)}
-              <option value={choice.value}>{t(choice.label)}</option>
+              <option value={choice.value}>{widgetText(t, choice.label, choice.labelKey)}</option>
             {/each}
           </Select>
         {:else if field.type === 'model' && models && models.length > 0}
           <Select
             name={field.key}
-            bind:value={() => text[field.key] ?? '', (v) => (text[field.key] = v)}
+            bind:value={() => fieldText(field.key), (v) => setText(field.key, v)}
           >
             <option value="">{t(M['ui.overview.options_choose'])}</option>
             {#if text[field.key] && !modelValues.has(text[field.key])}
@@ -179,7 +206,7 @@ const CustomEditor = $derived(optionsEditor ?? definition.optionsEditor);
             min={field.min}
             max={field.max}
             maxlength={field.type === 'text' ? (field.maxLength ?? 200) : undefined}
-            bind:value={() => text[field.key] ?? '', (v) => (text[field.key] = String(v))}
+            bind:value={() => fieldText(field.key), (v) => setText(field.key, String(v))}
           />
         {/if}
       </FormGroup>

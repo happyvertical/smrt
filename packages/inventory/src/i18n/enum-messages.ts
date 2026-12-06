@@ -1,0 +1,35 @@
+/** English captions for canonical stock enum values; values remain unchanged. */
+export const enumEnglishMessages = {
+  'inventory.fields.Lot.kind.values.lot.label': 'LOT',
+  'inventory.fields.Lot.kind.values.serial.label': 'Serial',
+  'inventory.fields.LotCorrection.kind.values.lot_number.label': 'Lot number',
+  'inventory.fields.LotCorrection.kind.values.attribute.label': 'Attribute',
+  'inventory.fields.LotCorrection.kind.values.status.label': 'Status',
+  'inventory.fields.LotCorrection.kind.values.unlink.label': 'Unlink',
+  'inventory.fields.LotCorrection.kind.values.document_detach.label':
+    'Document detach',
+  'inventory.fields.LotStockLevel.state.values.available.label': 'Available',
+  'inventory.fields.LotStockLevel.state.values.allocated.label': 'Allocated',
+  'inventory.fields.LotStockLevel.state.values.wip.label': 'WIP',
+  'inventory.fields.LotStockLevel.state.values.qc_hold.label': 'Qc hold',
+  'inventory.fields.LotStockLevel.state.values.damaged.label': 'Damaged',
+  'inventory.fields.LotUsage.status.values.active.label': 'Active',
+  'inventory.fields.LotUsage.status.values.unlinked.label': 'Unlinked',
+  'inventory.fields.StockLevel.state.values.available.label': 'Available',
+  'inventory.fields.StockLevel.state.values.allocated.label': 'Allocated',
+  'inventory.fields.StockLevel.state.values.wip.label': 'WIP',
+  'inventory.fields.StockLevel.state.values.qc_hold.label': 'Qc hold',
+  'inventory.fields.StockLevel.state.values.damaged.label': 'Damaged',
+  'inventory.fields.StockMovement.fromState.values.available.label':
+    'Available',
+  'inventory.fields.StockMovement.fromState.values.allocated.label':
+    'Allocated',
+  'inventory.fields.StockMovement.fromState.values.wip.label': 'WIP',
+  'inventory.fields.StockMovement.fromState.values.qc_hold.label': 'Qc hold',
+  'inventory.fields.StockMovement.fromState.values.damaged.label': 'Damaged',
+  'inventory.fields.StockMovement.toState.values.available.label': 'Available',
+  'inventory.fields.StockMovement.toState.values.allocated.label': 'Allocated',
+  'inventory.fields.StockMovement.toState.values.wip.label': 'WIP',
+  'inventory.fields.StockMovement.toState.values.qc_hold.label': 'Qc hold',
+  'inventory.fields.StockMovement.toState.values.damaged.label': 'Damaged',
+} as const;

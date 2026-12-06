@@ -2,6 +2,7 @@
   import type { LayoutData } from './$types';
   import '../app.css';
   import { Masthead, Footer, Container } from '@happyvertical/smrt-ui';
+  import SiteLocaleProvider from '#lib/i18n/SiteLocaleProvider.svelte';
   import WeatherHeader from '#lib/components/WeatherHeader.svelte';
 
   let { children, data }: { children: any; data: LayoutData } = $props();
@@ -23,10 +24,15 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {/if}
 </svelte:head>
 
+<SiteLocaleProvider locale={data.locale}>
 <div class="layout">
   <div class="weather-header">
     <Container>
-      <WeatherHeader forecast={weather?.[0]?.periods[0] ? { location: siteConfig.location.name, summary: weather[0].periods[0].conditions, temperatureC: weather[0].periods[0].temperature } : null} />
+      <WeatherHeader forecast={weather?.[0]?.periods[0] ? {
+        location: siteConfig.location.name,
+        summary: weather[0].periods[0].conditions,
+        temperatureC: weather[0].periods[0].temperature,
+      } : null} />
     </Container>
   </div>
 
@@ -53,6 +59,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     {/snippet}
   </Footer>
 </div>
+
+</SiteLocaleProvider>
 
 <style>
   .layout {

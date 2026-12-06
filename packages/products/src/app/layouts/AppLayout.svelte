@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
+import { M as B } from '../../lib/component-messages.js';
 import { M } from '../../lib/i18n.js';
 
 interface Props {
@@ -20,16 +21,16 @@ const { t } = useI18n();
       </h1>
       
       <nav class="smrt-app-layout__nav" data-smrt-part="nav">
-        <a href="#products" class="smrt-app-layout__nav-link" data-smrt-part="item">Products</a>
-        <a href="#live" class="smrt-app-layout__nav-link" data-smrt-part="item">Live</a>
-        <a href="#categories" class="smrt-app-layout__nav-link" data-smrt-part="item">Categories</a>
-        <a href="#dashboard" class="smrt-app-layout__nav-link" data-smrt-part="item">Dashboard</a>
+        <a href="#products" class="smrt-app-layout__nav-link" data-smrt-part="item">{t(B["products.app_layout.products"])}</a>
+        <a href="#live" class="smrt-app-layout__nav-link" data-smrt-part="item">{t(B["products.app_layout.live"])}</a>
+        <a href="#categories" class="smrt-app-layout__nav-link" data-smrt-part="item">{t(B["products.app_layout.categories"])}</a>
+        <a href="#dashboard" class="smrt-app-layout__nav-link" data-smrt-part="item">{t(B["products.app_layout.dashboard"])}</a>
       </nav>
       
       <div class="smrt-app-layout__actions" data-smrt-part="actions">
         <span class="smrt-app-layout__status" data-smrt-part="status">
           <span class="smrt-app-layout__status-dot smrt-app-layout__online" data-smrt-part="icon"></span>
-          Online
+          {t(B["products.app_layout.online"])}
         </span>
       </div>
     </div>
@@ -44,7 +45,7 @@ const { t } = useI18n();
       <p>&copy; {t(M['products.app_layout.footer_copyright'])}</p>
       <div class="smrt-app-layout__footer-links" data-smrt-part="nav">
         <a href="#api-docs">{t(M['products.app_layout.api_docs'])}</a>
-        <a href="#federation">Federation</a>
+        <a href="#federation">{t(B["products.app_layout.federation"])}</a>
         <a href="#mcp-tools">{t(M['products.app_layout.mcp_tools'])}</a>
       </div>
     </div>
