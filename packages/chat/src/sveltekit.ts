@@ -2189,7 +2189,10 @@ export function mountAssistantRoutes(
       actorProfileId: principal.profileId,
       tenantId: principal.tenantId,
     });
-    const scopes = readThreadContextScopes(session);
+    // Reload session after listing room threads so any thread committed before
+    // or during listRoomThreads always pairs with its committed scope snapshot.
+    const latestSession = (await findSession(chat, principal)) ?? session;
+    const scopes = readThreadContextScopes(latestSession);
     return json({
       items: threads.map((thread) =>
         toAssistantThreadWire(thread, scopes[String(thread.id)] ?? null),

@@ -5789,5 +5789,49 @@ describe('mountAssistantRoutes', () => {
     } finally {
       persistentFailSpy.mockRestore();
     }
+
+    // A thread committed between initial session read and listRoomThreads still pairs with its scope.
+    const origListRoomThreads = ChatService.prototype.listRoomThreads;
+    let committedMidList = false;
+    const listRaceSpy = vi
+      .spyOn(ChatService.prototype, 'listRoomThreads')
+      .mockImplementation(async function (this: ChatService, params) {
+        if (!committedMidList) {
+          committedMidList = true;
+          await this.startScopedAgentThread({
+            tenantId,
+            agentId: DEFAULT_ASSISTANT_AGENT_ID,
+            actorProfileId: ownerA.user.profileId,
+            allowedTools: [],
+            sessionKey: 'server-dock-key',
+            title: 'Committed Mid List',
+            contextUpdater: (s, t) => ({
+              __threadContextScopes: {
+                ...((s.getSessionContext().__threadContextScopes as Record<
+                  string,
+                  unknown
+                >) ?? {}),
+                [String(t.id)]: {
+                  sectionId: 'projects',
+                  label: 'Mid List Scope',
+                },
+              },
+            }),
+          });
+        }
+        return await origListRoomThreads.call(this, params);
+      });
+    try {
+      const listedMidCommit = await transport.listThreads();
+      const midCommitThread = listedMidCommit.find(
+        (t) => t.title === 'Committed Mid List',
+      );
+      expect(midCommitThread?.contextScope).toEqual({
+        sectionId: 'projects',
+        label: 'Mid List Scope',
+      });
+    } finally {
+      listRaceSpy.mockRestore();
+    }
   });
 });

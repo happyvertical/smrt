@@ -16,7 +16,7 @@ import { ChatReactionCollection } from '../collections/ChatReactionCollection.js
 import { ChatRoomCollection } from '../collections/ChatRoomCollection.js';
 import { ChatThreadCollection } from '../collections/ChatThreadCollection.js';
 import { VoiceSessionCollection } from '../collections/VoiceSessionCollection.js';
-import type { AgentSession } from '../models/AgentSession.js';
+import { AgentSession } from '../models/AgentSession.js';
 import type { ChatMessage } from '../models/ChatMessage.js';
 import type { ChatThread } from '../models/ChatThread.js';
 import type {
@@ -680,35 +680,62 @@ export class ChatService {
 
     const MAX_ATTEMPTS = 8;
     let lastError: unknown;
+    let committedIds: { sessionId: string; threadId: string } | undefined;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       try {
-        return await session.withTransaction(async (boundSession) => {
+        committedIds = await session.withTransaction(async (boundSession) => {
           const tx = boundSession.db;
-          return await this.#participants.withDatabase(tx, async () => {
-            return await this.#threads.withDatabase(tx, async () => {
-              return await this.#agentSessions.withDatabase(tx, async () => {
-                const reloaded = await this.#agentSessions.get({
-                  id: boundSession.id,
-                  tenantId: boundSession.tenantId,
-                });
-                const activeSession = reloaded ?? boundSession;
-                const thread = await this.startThread({
-                  tenantId: params.tenantId,
-                  roomId,
-                  actorProfileId: params.actorProfileId,
-                  title: params.title,
-                });
-                const updates = params.contextUpdater?.(activeSession, thread);
-                if (updates) {
-                  await activeSession.withDatabase(tx, () =>
-                    activeSession.updateSessionContext(updates),
-                  );
-                }
-                return { session: activeSession, thread };
-              });
-            });
+          const [participants, threads, agentSessions] = await Promise.all([
+            ChatParticipantCollection.create({
+              db: tx,
+              _reuseInitializedDb: true,
+            }),
+            ChatThreadCollection.create({ db: tx, _reuseInitializedDb: true }),
+            AgentSessionCollection.create({
+              db: tx,
+              _reuseInitializedDb: true,
+            }),
+          ]);
+          const isMember = await participants.isActiveMember(
+            roomId,
+            params.actorProfileId,
+            params.tenantId,
+          );
+          if (!isMember) {
+            throw new Error(
+              'Caller is not an active member of the room (authorization denied)',
+            );
+          }
+          const reloaded = await agentSessions.get({
+            id: boundSession.id,
+            tenantId: boundSession.tenantId,
           });
+          const activeSession = reloaded ?? boundSession;
+          const thread = await threads.create({
+            tenantId: params.tenantId,
+            roomId,
+            rootMessageId: null,
+            title: params.title ?? '',
+            messageCount: 0,
+          });
+          const rawUpdates = params.contextUpdater?.(activeSession, thread);
+          if (rawUpdates) {
+            const {
+              [AgentSession.SESSION_KEY_CONTEXT_FIELD]: _ignoredSessionKey,
+              ...safeUpdates
+            } = rawUpdates;
+            if (Object.keys(safeUpdates).length > 0) {
+              await activeSession.withDatabase(tx, () =>
+                activeSession.updateSessionContext(safeUpdates),
+              );
+            }
+          }
+          return {
+            sessionId: String(activeSession.id),
+            threadId: String(thread.id),
+          };
         });
+        break;
       } catch (error) {
         lastError = error;
         if (
@@ -718,7 +745,23 @@ export class ChatService {
         }
       }
     }
-    throw lastError;
+    if (!committedIds) throw lastError;
+    const [committedSession, committedThread] = await Promise.all([
+      this.#agentSessions.get({
+        id: committedIds.sessionId,
+        tenantId: session.tenantId,
+      }),
+      this.#threads.get({
+        id: committedIds.threadId,
+        tenantId: params.tenantId,
+      }),
+    ]);
+    if (!committedSession || !committedThread) {
+      throw new Error(
+        'Committed scoped assistant thread could not be reloaded',
+      );
+    }
+    return { session: committedSession, thread: committedThread };
   }
 
   /**
