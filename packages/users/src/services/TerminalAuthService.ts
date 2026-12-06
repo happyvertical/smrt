@@ -349,7 +349,7 @@ export class TerminalAuthService {
   async getDeviceEnrollmentRequest(
     userCode: string,
   ): Promise<{ deviceId: string } | null> {
-    const request = await this.getRequestForUserCode(userCode);
+    const request = await this.findRequestForUserCode(userCode);
     if (request?.status !== 'pending') return null;
     const deviceId = this.enrollmentDeviceId(request.enrollmentIntent);
     return deviceId ? { deviceId } : null;
@@ -398,10 +398,17 @@ export class TerminalAuthService {
   }
 
   /**
-   * Look up a request by user code. Performs lazy expiry: pending requests
-   * past their TTL are flipped to `expired` and persisted.
+   * Look up an ordinary terminal login request by its displayed user code.
    */
   async getRequestForUserCode(
+    userCode: string,
+  ): Promise<UsersCliAuthRequest | null> {
+    const request = await this.findRequestForUserCode(userCode);
+    return request?.enrollmentIntent === null ? request : null;
+  }
+
+  /** Shared internal lookup, including atomic lazy expiry of a pending grant. */
+  private async findRequestForUserCode(
     userCode: string,
   ): Promise<UsersCliAuthRequest | null> {
     const request = await this.requestCollection.findByUserCode(userCode);
@@ -513,7 +520,7 @@ export class TerminalAuthService {
       // error hands it back untouched (release).
       let settle: 'fail' | 'succeed' | 'release' = 'release';
       try {
-        const request = await this.getRequestForUserCode(input.userCode);
+        const request = await this.findRequestForUserCode(input.userCode);
         const intent = enrollment
           ? encodeEnrollmentIntent(enrollment.audience, enrollment.deviceId)
           : null;

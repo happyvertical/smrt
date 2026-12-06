@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, vi } from 'vitest';
 import { UsersCliAuthRequestCollection } from '../collections/CliAuthRequestCollection.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
@@ -224,16 +224,11 @@ export async function exerciseDeviceEnrollment(
   }
 
   // The mint actually writes using the owning transaction before we fail it.
-  const createDeviceEnrollment =
-    SessionCollection.prototype.createDeviceEnrollment;
+  const createSession = SessionCollection.prototype.createSession;
   const injectFailure = vi
-    .spyOn(SessionCollection.prototype, 'createDeviceEnrollment')
-    .mockImplementationOnce(async function (
-      this: SessionCollection,
-      scope,
-      ttl,
-    ) {
-      await createDeviceEnrollment.call(this, scope, ttl);
+    .spyOn(SessionCollection.prototype, 'createSession')
+    .mockImplementationOnce(async function (this: SessionCollection, input) {
+      await createSession.call(this, input);
       throw new Error('mint rollback probe');
     });
   try {
@@ -251,13 +246,9 @@ export async function exerciseDeviceEnrollment(
 
   // Simulate authority changing between validation and the final write.
   const loseBrowser = vi
-    .spyOn(SessionCollection.prototype, 'createDeviceEnrollment')
-    .mockImplementationOnce(async function (
-      this: SessionCollection,
-      scope,
-      ttl,
-    ) {
-      const credential = await createDeviceEnrollment.call(this, scope, ttl);
+    .spyOn(SessionCollection.prototype, 'createSession')
+    .mockImplementationOnce(async function (this: SessionCollection, input) {
+      const credential = await createSession.call(this, input);
       await this.db.query(
         'UPDATE sessions SET status = ? WHERE id = ?',
         SessionStatus.REVOKED,
@@ -278,6 +269,10 @@ export async function exerciseDeviceEnrollment(
     sessionId: null,
   });
 
+  expect
+    .soft((await terminal.getRequestForUserCode(grant.userCode)) === null)
+    .toBe(true);
+
   const approvals = await Promise.allSettled([
     terminal.approveDeviceEnrollment(browser, approvedDevice),
     replica.approveDeviceEnrollment(browser, approvedDevice),
@@ -290,6 +285,19 @@ export async function exerciseDeviceEnrollment(
     approvals.find((result) => result.status === 'rejected'),
   ).toMatchObject({ reason: expect.any(TerminalAuthError) });
   expect(await sessionRows.findByUser(userId)).toHaveLength(5);
+  const staged = await requests.findByUserCode(grant.userCode);
+  expect(staged?.status).toBe('approved');
+  expect(typeof staged?.sessionId).toBe('string');
+  // Assert on a boolean so a regression log cannot serialize the bearer row.
+  expect
+    .soft((await terminal.getRequestForUserCode(grant.userCode)) === null)
+    .toBe(true);
+  expect
+    .soft((await disabled.getRequestForUserCode(grant.userCode)) === null)
+    .toBe(true);
+  await expect(
+    terminal.getDeviceEnrollmentRequest(grant.userCode),
+  ).resolves.toBeNull();
   await expect(terminal.exchangeDeviceCode(grant.deviceCode)).resolves.toEqual({
     status: 'expired',
   });
@@ -373,15 +381,27 @@ export async function exerciseDeviceEnrollment(
   await expect(sessions.switchTenant(token, tenantId)).resolves.toMatchObject({
     switched: false,
   });
-  await expect(
-    sessions.createSession(userId, tenantId, {
+  await expect
+    .soft(sessions.setSessionData(browser, 'deviceEnrollment', scope))
+    .resolves.toBe(true);
+  const ordinaryCustom = await sessions
+    .createSession(userId, tenantId, {
       authMethod: 'device-enrollment',
       data: { deviceEnrollment: scope },
-    }),
-  ).rejects.toThrow('requires an approved device code');
-  await expect(
-    sessions.setSessionData(browser, 'deviceEnrollment', scope),
-  ).resolves.toBe(false);
+    })
+    .catch(() => null);
+  expect.soft(typeof ordinaryCustom).toBe('string');
+  if (ordinaryCustom) {
+    await expect(
+      sessions.loadSessionContext(ordinaryCustom),
+    ).resolves.toMatchObject({ tenantId });
+    await expect(
+      sessions.resolveDeviceEnrollment(ordinaryCustom, {
+        ...scope,
+        enrollmentId: createHash('sha256').update(ordinaryCustom).digest('hex'),
+      }),
+    ).resolves.toBeNull();
+  }
   await expect(sessions.loadSessionContext(browser)).resolves.toMatchObject({
     tenantId,
   });
@@ -498,4 +518,69 @@ export async function exerciseDeviceEnrollment(
   await expect(
     sessions.resolveDeviceEnrollment(expiring.accessToken, replacementScope),
   ).resolves.toBeNull();
+  await (
+    await memberships.create({ tenantId: otherTenantId, userId, roleId })
+  ).save();
+  const legacyBinding = {
+    audience,
+    deviceId,
+    tenantId,
+    userId,
+    membershipId: replacementId,
+  };
+  for (const authMethod of ['oidc', 'device-enrollment']) {
+    const legacyToken = randomUUID();
+    const now = new Date().toISOString();
+    // This is the pre-upgrade row shape. The new field is deliberately absent.
+    await sessionRows.db.query(
+      `INSERT INTO sessions (
+        id, slug, user_id, tenant_id, status, expires_at, last_accessed_at,
+        auth_method, data, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      legacyToken,
+      legacyToken,
+      userId,
+      tenantId,
+      SessionStatus.ACTIVE,
+      new Date(Date.now() + 3600_000).toISOString(),
+      now,
+      authMethod,
+      JSON.stringify({ deviceEnrollment: legacyBinding }),
+      now,
+      now,
+    );
+    const forgedScope = {
+      ...legacyBinding,
+      enrollmentId: createHash('sha256').update(legacyToken).digest('hex'),
+    };
+    await expect
+      .soft(disabled.loadBearerSession(legacyToken))
+      .resolves.toMatchObject({ authMethod, tenantId });
+    expect
+      .soft(
+        (await sessions.resolveDeviceEnrollment(legacyToken, forgedScope)) ===
+          null,
+      )
+      .toBe(true);
+    await expect
+      .soft(sessions.revokeDeviceEnrollment(forgedScope))
+      .resolves.toBe(false);
+    const rotated = await sessions
+      .switchTenant(legacyToken, otherTenantId)
+      .catch(() => null);
+    expect.soft(rotated?.switched).toBe(true);
+    if (!rotated?.sessionId) continue;
+    expect(rotated).toMatchObject({ rotated: true });
+    expect(rotated.sessionId).not.toBe(legacyToken);
+    await expect(sessions.loadSessionContext(legacyToken)).resolves.toBeNull();
+    await expect(
+      sessions.loadSessionContext(rotated.sessionId),
+    ).resolves.toMatchObject({
+      authMethod,
+      tenantId: otherTenantId,
+    });
+    await expect(
+      sessions.getSessionData(rotated.sessionId, 'deviceEnrollment'),
+    ).resolves.toEqual(legacyBinding);
+  }
 }

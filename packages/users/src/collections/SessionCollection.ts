@@ -14,18 +14,15 @@ import {
 } from '../models/Session.js';
 import { ServicePrincipalError } from '../models/User.js';
 import {
-  DEVICE_ENROLLMENT_AUTH_METHOD,
-  DEVICE_ENROLLMENT_DATA_KEY,
+  DEVICE_ENROLLMENT_MINT,
   type DeviceEnrollmentBinding,
   type DeviceEnrollmentScope,
   deviceEnrollmentId,
   isDeviceEnrollmentBinding,
   matchesDeviceEnrollment,
+  readDeviceEnrollmentBinding,
 } from '../services/device-enrollment.js';
 import { SessionStatus } from '../types/index.js';
-
-// Only the dedicated enrollment entry point can set this mint option.
-const DEVICE_ENROLLMENT_MINT = Symbol('device enrollment mint');
 
 /**
  * Options for creating a new session
@@ -116,20 +113,17 @@ export class SessionCollection extends SmrtCollection<Session> {
    * session, terminal approval, tenant switch or host call can mint one.
    */
   async createSession(
-    options: CreateSessionOptions & { [DEVICE_ENROLLMENT_MINT]?: true },
+    options: CreateSessionOptions & {
+      [DEVICE_ENROLLMENT_MINT]?: DeviceEnrollmentBinding;
+    },
   ): Promise<Session> {
     if (await this.isSessionlessPrincipal(options.userId))
       throw new ServicePrincipalError(
         'A service principal can never hold a session',
       );
-    if (
-      options[DEVICE_ENROLLMENT_MINT] !== true &&
-      (options.authMethod === DEVICE_ENROLLMENT_AUTH_METHOD ||
-        (options.data &&
-          Object.hasOwn(options.data, DEVICE_ENROLLMENT_DATA_KEY)))
-    ) {
-      throw new Error('Device enrollment requires an approved device code.');
-    }
+    const binding = options[DEVICE_ENROLLMENT_MINT];
+    if (binding !== undefined && !isDeviceEnrollmentBinding(binding))
+      throw new Error('Invalid device enrollment scope.');
     const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
     const session = await this.create({
       id: generateSessionId(),
@@ -143,27 +137,11 @@ export class SessionCollection extends SmrtCollection<Session> {
       lastAccessedAt: new Date(),
       data: options.data ?? {},
       authMethod: options.authMethod ?? null,
+      deviceEnrollmentBinding: binding ? JSON.stringify(binding) : null,
       parentSessionId: options.parentSessionId ?? null,
     });
     await session.save();
     return session;
-  }
-
-  /** Internal mint for use by the terminal approval transaction. */
-  async createDeviceEnrollment(
-    scope: DeviceEnrollmentBinding,
-    ttl: number,
-  ): Promise<Session> {
-    if (!isDeviceEnrollmentBinding(scope))
-      throw new Error('Invalid device enrollment scope.');
-    return this.createSession({
-      [DEVICE_ENROLLMENT_MINT]: true,
-      authMethod: DEVICE_ENROLLMENT_AUTH_METHOD,
-      data: { [DEVICE_ENROLLMENT_DATA_KEY]: { ...scope } },
-      tenantId: scope.tenantId,
-      ttl,
-      userId: scope.userId,
-    });
   }
 
   /**
@@ -256,8 +234,7 @@ export class SessionCollection extends SmrtCollection<Session> {
    */
   async findValidSession(sessionId: string): Promise<Session | null> {
     const session = await this.findLiveSession(sessionId);
-    if (!session || session.authMethod === DEVICE_ENROLLMENT_AUTH_METHOD)
-      return null;
+    if (!session || session.deviceEnrollmentBinding != null) return null;
     return session;
   }
 
@@ -269,12 +246,12 @@ export class SessionCollection extends SmrtCollection<Session> {
     if (deviceEnrollmentId(sessionId) !== expected.enrollmentId) return null;
     const session = await this.findLiveSession(sessionId);
     if (
-      session?.authMethod !== DEVICE_ENROLLMENT_AUTH_METHOD ||
+      !session ||
       session.isLayered() ||
       session.userId !== expected.userId ||
       session.tenantId !== expected.tenantId ||
       !matchesDeviceEnrollment(
-        session.getData(DEVICE_ENROLLMENT_DATA_KEY),
+        readDeviceEnrollmentBinding(session.deviceEnrollmentBinding),
         expected,
       )
     )
@@ -286,13 +263,15 @@ export class SessionCollection extends SmrtCollection<Session> {
   async revokeDeviceEnrollment(
     expected: DeviceEnrollmentScope,
   ): Promise<boolean> {
-    const candidates = await this.activeSessionIds('user_id', expected.userId, {
-      column: 'auth_method',
-      value: DEVICE_ENROLLMENT_AUTH_METHOD,
-    });
-    const candidate = candidates.find(
-      (id) => deviceEnrollmentId(id) === expected.enrollmentId,
+    const result = await this.db.query(
+      `SELECT id FROM ${this.tableName}
+       WHERE user_id = ? AND status = ? AND device_enrollment_binding IS NOT NULL`,
+      expected.userId,
+      SessionStatus.ACTIVE,
     );
+    const candidate = (result.rows ?? [])
+      .map((row) => String(row.id))
+      .find((id) => deviceEnrollmentId(id) === expected.enrollmentId);
     if (!candidate || !(await this.findDeviceEnrollment(candidate, expected)))
       return false;
     return this.revokeSession(candidate);
@@ -641,7 +620,6 @@ export class SessionCollection extends SmrtCollection<Session> {
     // Server-set: tenant-switch rotation writes the authentication time and
     // passkey sign-in writes the passkey row id; neither is caller data.
     if (
-      key === DEVICE_ENROLLMENT_DATA_KEY ||
       key === SESSION_DATA_KEYS.authenticatedAt ||
       key === SESSION_DATA_KEYS.reauthenticatedAt ||
       key === SESSION_DATA_KEYS.oidcStepUpIntent ||

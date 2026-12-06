@@ -12,7 +12,9 @@ export interface DeviceEnrollmentScope {
 }
 
 export const DEVICE_ENROLLMENT_AUTH_METHOD = 'device-enrollment';
-export const DEVICE_ENROLLMENT_DATA_KEY = 'deviceEnrollment';
+
+// This internal capability is used only by the terminal approval transaction.
+export const DEVICE_ENROLLMENT_MINT = Symbol('device enrollment mint');
 
 export function isDeviceEnrollmentIdentifier(value: unknown): value is string {
   return (
@@ -65,6 +67,15 @@ export function isDeviceEnrollmentBinding(
     isDeviceEnrollmentIdentifier(binding.tenantId) &&
     isDeviceEnrollmentIdentifier(binding.userId)
   );
+}
+
+export function readDeviceEnrollmentBinding(value: string | null): unknown {
+  if (value === null) return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }
 
 export function matchesDeviceEnrollment(

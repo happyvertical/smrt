@@ -30,7 +30,9 @@ the flow.
    Applications can map this handle to their own device execution epoch.
 3. The device polls its enrollment endpoint, which calls
    `exchangeDeviceEnrollmentCode(deviceCode)`. The approved code can be used
-   once before the request expires.
+   once before the request expires. The ordinary terminal request lookup omits
+   device enrollment grants, and the enrollment lookup only describes pending
+   requests.
 4. At each protected operation, call
    `SessionService.resolveDeviceEnrollment(token, expectedScope)`. Build the
    expected scope from the configured audience and the server's target record
@@ -48,11 +50,13 @@ against only the current generation. An unapproved code has no credential and
 expires on its own. Cookie auth, ordinary terminal bearer auth,
 session renewal, and tenant switching reject enrollment credentials.
 
-Apply the generated schema migration for the nullable
-`users_cli_auth_requests.enrollment_intent` column before deploying this
-version. Older requests have a null intent and continue through the ordinary
-terminal flow. Coordinate the rollout so every replica that can resolve a
-session uses this version before enabling enrollment.
+Before deploying, apply the generated schema migration for the nullable
+`users_cli_auth_requests.enrollment_intent` and
+`sessions.device_enrollment_binding` columns. The new fields are null on
+existing requests and sessions. Hosts keep their custom session data and authentication
+methods, including a method named `device-enrollment`. Only the dedicated
+binding identifies an enrolled session. Coordinate the rollout so every
+replica that can resolve a session uses this version before enabling enrollment.
 
 
 ## Usage

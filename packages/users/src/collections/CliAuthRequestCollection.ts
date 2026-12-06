@@ -9,6 +9,7 @@ import { UsersCliAuthRequest } from '../models/CliAuthRequest.js';
 import type { Session } from '../models/Session.js';
 import {
   DEVICE_ENROLLMENT_AUTH_METHOD,
+  DEVICE_ENROLLMENT_MINT,
   type DeviceEnrollmentBinding,
   type DeviceEnrollmentScope,
   deviceEnrollmentId,
@@ -137,20 +138,18 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
           };
         }
 
-        const session = binding
-          ? await sessions.createDeviceEnrollment(
-              binding,
-              input.sessionTtlSeconds,
-            )
-          : await sessions.createSession({
-              authMethod: 'terminal',
-              data: { approvedBy: input.approvedBy, kind: 'terminal' },
-              ipAddress: input.ipAddress,
-              tenantId: input.tenantId,
-              ttl: input.sessionTtlSeconds,
-              userAgent: input.userAgent,
-              userId: input.userId,
-            });
+        const session = await sessions.createSession({
+          [DEVICE_ENROLLMENT_MINT]: binding ?? undefined,
+          authMethod: binding ? DEVICE_ENROLLMENT_AUTH_METHOD : 'terminal',
+          data: binding
+            ? undefined
+            : { approvedBy: input.approvedBy, kind: 'terminal' },
+          ipAddress: input.ipAddress,
+          tenantId: input.tenantId,
+          ttl: input.sessionTtlSeconds,
+          userAgent: input.userAgent,
+          userId: input.userId,
+        });
         const createdSessionId = session.id;
         if (!createdSessionId) {
           throw new Error('Terminal approval failed to mint a session.');
@@ -260,13 +259,13 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
                 AND EXISTS (
                   SELECT 1 FROM sessions
                   WHERE sessions.id = ${this.tableName}.session_id
-                    AND sessions.auth_method = ? AND sessions.status = ?
+                    AND sessions.device_enrollment_binding IS NOT NULL
+                    AND sessions.status = ?
                     AND sessions.expires_at > ?
                 )`,
               values: [
                 enrollmentIntent,
                 new Date().toISOString(),
-                DEVICE_ENROLLMENT_AUTH_METHOD,
                 SessionStatus.ACTIVE,
                 new Date().toISOString(),
               ],
