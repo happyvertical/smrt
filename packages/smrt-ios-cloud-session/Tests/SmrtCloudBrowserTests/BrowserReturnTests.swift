@@ -200,6 +200,21 @@ final class BrowserReturnTests: XCTestCase {
         XCTAssertEqual(recovered.accept(returned(), now: now), .ignored)
     }
 
+    func testConsumeAndRemovalFailureKeepCurrentFlowBlocked() throws {
+        let config = try configuration()
+        let store = MemoryStore()
+        var flow = BrowserReturnFlow(configuration: config, store: store, now: now)
+        XCTAssertTrue(flow.start(now: now))
+        XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+
+        store.denied = true
+        store.deniedDeletes = true
+        XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
+        XCTAssertEqual(flow.status, .storageUnavailable)
+        XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
+        XCTAssertEqual(store.value?.phase, .awaitingReturn)
+    }
+
     func testAtomicFileAndStorageFailureGateSideEffects() throws {
         let config = try configuration()
         let memory = MemoryStore()
@@ -212,17 +227,24 @@ final class BrowserReturnTests: XCTestCase {
         memory.denied = false
         XCTAssertTrue(flow.start(now: now))
         XCTAssertNotNil(flow.prepareHandoff(authorization(), now: now))
+        let pending = try XCTUnwrap(memory.value)
         memory.denied = true
         XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
         XCTAssertEqual(flow.status, .storageUnavailable)
-        XCTAssertEqual(memory.value?.phase, .awaitingReturn)
+        XCTAssertNil(memory.value)
+        XCTAssertEqual(flow.accept(returned(), now: now), .restartRequired)
+
+        memory.denied = false
+        var cold = BrowserReturnFlow(configuration: config, store: memory, now: now)
+        XCTAssertEqual(cold.status, .idle)
+        XCTAssertEqual(cold.accept(returned(), now: now), .ignored)
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let disk = FileBrowserReturnStore(file: directory.appendingPathComponent("pending.json"))
         XCTAssertNil(try disk.read())
-        try disk.write(XCTUnwrap(memory.value))
+        try disk.write(pending)
         XCTAssertEqual(try disk.read()?.stateDigest, digest("valid-state"))
         try disk.write(nil)
         XCTAssertNil(try disk.read())

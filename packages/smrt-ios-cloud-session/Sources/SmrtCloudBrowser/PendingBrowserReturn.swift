@@ -162,7 +162,12 @@ struct BrowserReturnFlow {
 
         current.phase = .returning
         current.stateDigest = nil
-        return persist(current, then: .finishing) ? .load(url) : .restartRequired
+        guard persist(current, then: .finishing) else {
+            // A failed consume must not leave a return armed for a cold launch.
+            _ = persist(nil, then: .storageUnavailable)
+            return .restartRequired
+        }
+        return .load(url)
     }
 
     mutating func expire(now: Date) {
