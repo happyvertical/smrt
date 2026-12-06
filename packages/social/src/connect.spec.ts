@@ -735,6 +735,88 @@ describe('smrt-social connect flow (YouTube)', () => {
           dup2.account.getCredentials(),
         ),
       ).toMatchObject({ refreshToken: 'refresh-dup-2', channelId: 'UC-dup-2' });
+
+      // Case-sensitive and punctuation-equivalent YouTube channel IDs
+      // (`UC_Abc_1` vs `UC-abc-1`) must not collide on normalized slugs.
+      const norm1 = await completeSocialConnect({
+        db,
+        platform: 'youtube',
+        tenantId: 'tenant-a',
+        redirectUri: YT_REDIRECT,
+        env: ytEnv,
+        fetch: ytFetch({
+          channelId: 'UC_Abc_1',
+          title: 'Channel One',
+          customUrl: null,
+          refreshToken: 'refresh-norm-1',
+        }) as unknown as typeof fetch,
+        query: { code: 'c5', state: await start() },
+      });
+      const norm2 = await completeSocialConnect({
+        db,
+        platform: 'youtube',
+        tenantId: 'tenant-a',
+        redirectUri: YT_REDIRECT,
+        env: ytEnv,
+        fetch: ytFetch({
+          channelId: 'UC-abc-1',
+          title: 'Channel Two',
+          customUrl: null,
+          refreshToken: 'refresh-norm-2',
+        }) as unknown as typeof fetch,
+        query: { code: 'c6', state: await start() },
+      });
+      expect(norm1.created).toBe(true);
+      expect(norm2.created).toBe(true);
+      expect(norm2.account.id).not.toBe(norm1.account.id);
+      expect(norm2.account.slug).not.toBe(norm1.account.slug);
+      expect(
+        await withTenant({ tenantId: 'tenant-a' }, () =>
+          norm1.account.getCredentials(),
+        ),
+      ).toMatchObject({
+        refreshToken: 'refresh-norm-1',
+        channelId: 'UC_Abc_1',
+      });
+      expect(
+        await withTenant({ tenantId: 'tenant-a' }, () =>
+          norm2.account.getCredentials(),
+        ),
+      ).toMatchObject({
+        refreshToken: 'refresh-norm-2',
+        channelId: 'UC-abc-1',
+      });
+
+      // Reconnecting UC_Abc_1 updates norm1 without touching norm2.
+      const norm1Reconnect = await completeSocialConnect({
+        db,
+        platform: 'youtube',
+        tenantId: 'tenant-a',
+        redirectUri: YT_REDIRECT,
+        env: ytEnv,
+        fetch: ytFetch({
+          channelId: 'UC_Abc_1',
+          title: 'Channel One Updated',
+          customUrl: null,
+          refreshToken: null,
+          tokenBody: {
+            access_token: 'yt-access-norm1-rotated',
+            token_type: 'Bearer',
+            expires_in: 3600,
+          },
+        }) as unknown as typeof fetch,
+        query: { code: 'c7', state: await start() },
+      });
+      expect(norm1Reconnect.created).toBe(false);
+      expect(norm1Reconnect.account.id).toBe(norm1.account.id);
+      expect(
+        await withTenant({ tenantId: 'tenant-a' }, () =>
+          norm1Reconnect.account.getCredentials(),
+        ),
+      ).toMatchObject({
+        accessToken: 'yt-access-norm1-rotated',
+        refreshToken: 'refresh-norm-1',
+      });
     });
   });
 

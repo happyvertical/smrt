@@ -9,6 +9,7 @@
  * No role checks live here; authorize before calling.
  */
 
+import { createHash } from 'node:crypto';
 import {
   beginConnect,
   ConnectError,
@@ -186,6 +187,27 @@ function inTenant<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
     : withTenant({ tenantId }, fn);
 }
 
+/**
+ * Collision-resistant slug for newly connected accounts so case-sensitive
+ * platform IDs differing only in case or punctuation (`UC_a` vs `UC-A`) never
+ * fold to the same `(slug, context)` upsert key in `SocialAccount.getSlug()`.
+ */
+function connectAccountSlug(
+  tenantId: string,
+  platform: string,
+  platformUserId: string,
+): string {
+  const digest = createHash('sha256')
+    .update(JSON.stringify([tenantId, platform, platformUserId]))
+    .digest('hex')
+    .slice(0, 32);
+  const prefix = `${tenantId}-${platform}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  return `tenant-${prefix}-${digest}`;
+}
+
 /** Whether the provider's client credentials are available (for UI gating). */
 export function isSocialConnectConfigured(
   platform: string,
@@ -312,9 +334,10 @@ export async function completeSocialConnect(
             provider.platform,
             `@${profile.username}`,
           ),
+        slug: connectAccountSlug(tenantId, provider.platform, profile.id),
         platform: provider.platform,
-        // Pass platformUserId/username/url at creation time so SocialAccount.getSlug()
-        // keys the initial save by platformUserId instead of falling back to name.
+        // Pass platformUserId/username/url at creation time alongside the
+        // collision-resistant slug so initial save is bound to exact identity.
         platformUserId: profile.id,
         platformUsername: profile.username,
         platformUrl: profile.url ?? null,
