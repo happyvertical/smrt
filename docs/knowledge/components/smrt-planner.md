@@ -5,10 +5,10 @@ description: "The smrt planner as a mountable Svelte component with a typed comm
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T18:39:56Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:c7c6f10ca1592fb7a40386cb7930cb10a1b81581110059ab42e5a2cda1e9d6a3"
+source_revision: "sha256:eb2c60ef0167d4dbe71a662099c8e4ffa8e97d11b5e83d87e7d8b3d483cd1518"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/package.json"
@@ -121,4 +121,7 @@ sources:
 - `./app/*`
 - `./commands`
 - `./core`
+- `./i18n/catalog`
+- `./i18n/catalogs`
+- `./i18n/compressed-catalogs`
 - `./package.json`

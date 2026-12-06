@@ -5,10 +5,10 @@ description: "SMRT browser client data runtime: typed collection factory wrappin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-22T06:47:32Z"
+  at: "2026-12-04T08:35:28Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:d1fe6cb854482063ae34c335c4f81057eb6b4abfb2a2fefe1c33243d9c6a7ea7"
+source_revision: "sha256:bfca0c313fb1db705720af40fe364559e97df7d4174c491285f680ae73ccb812"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-web/package.json"

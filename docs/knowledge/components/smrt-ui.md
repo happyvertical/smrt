@@ -5,10 +5,10 @@ description: "Domain-agnostic Svelte 5 UI runtime for SMRT: primitives, i18n cli
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-16T22:12:38Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:bf51cf52386fbef695e8f9954d419087370225c42cba25295efc0a84b95db02e"
+source_revision: "sha256:abd70c5b398e252eaf1376d551b3110c5fe3da4703693515261d516a4ebf075a"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ui/package.json"
@@ -20,6 +20,9 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ui/agents/data-table.md"
     title: "@happyvertical/smrt-ui packages/smrt-ui/agents/data-table.md"
   - id: "agents-3"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ui/agents/i18n-authoring.md"
+    title: "@happyvertical/smrt-ui packages/smrt-ui/agents/i18n-authoring.md"
+  - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-ui/agents/styling.md"
     title: "@happyvertical/smrt-ui packages/smrt-ui/agents/styling.md"
 ---
@@ -37,6 +40,7 @@ sources:
 
 - `packages/smrt-ui/AGENTS.md`
 - `packages/smrt-ui/agents/data-table.md`
+- `packages/smrt-ui/agents/i18n-authoring.md`
 - `packages/smrt-ui/agents/styling.md`
 
 ## Framework dependencies
@@ -60,6 +64,12 @@ sources:
 - `./forms`
 - `./forms/hands-free`
 - `./i18n`
+- `./i18n/catalog`
+- `./i18n/catalog-tools`
+- `./i18n/catalogs`
+- `./i18n/format`
+- `./i18n/registry`
+- `./i18n/server`
 - `./layout`
 - `./playground`
 - `./registry`

@@ -5,10 +5,10 @@ description: "Developer CLI for SMRT framework - introspection, testing, and pro
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T19:33:02Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:716111df224484094ea35ec095b136a6c34c16659d639d36c482fcb2606bfe52"
+source_revision: "sha256:d6dc3e0730c15dbd402af55cd16362be04e2c9a30439958b12bb0fae25e5cf23"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/cli/package.json"
@@ -59,4 +59,6 @@ sources:
 
 - `.`
 - `./app`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./source-checkout`
