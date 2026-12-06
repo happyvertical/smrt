@@ -196,6 +196,9 @@
       "@happyvertical/smrt-bookings": [
         "./packages/bookings/src/index.ts"
       ],
+      "@happyvertical/smrt-budgets": [
+        "./packages/budgets/src/index.ts"
+      ],
       "@happyvertical/smrt-chat": [
         "./packages/chat/src/index.ts"
       ],
