@@ -42,3 +42,5 @@ device/LLM adapters against real shared logic (no `.sample` stubs).
 
 Design record and decisions: see `AGENTS.md` here, ADR 0001 (+ extraction plan)
 in `docs/content/adr/`, and the locked Phase 6 design record on issue #1743.
+
+For a cloud site using WKWebView and native OIDC browser return, use the independent [SmrtCloudBrowser SwiftPM product](../smrt-ios-cloud-session/README.md).
