@@ -20,8 +20,10 @@ import {
   type ChatUnavailableStatus,
   readChatUnavailableStatus,
 } from '../../../client.js';
+import { sanitizeAssistantThreadContextScope } from '../../../interface-messages.js';
 import {
   type AssistantAttachmentRef,
+  type AssistantCreateThreadOptions,
   type AssistantMessage,
   type AssistantMessageWire,
   type AssistantResumeTurnInput,
@@ -221,8 +223,17 @@ export function createAssistantHttpTransport(
       request(String(url), init)) as typeof fetch,
     ...(options.models ? { models: options.models } : {}),
     writeEndpoint: {
-      async createThread(title: string) {
-        const response = await postJson('/threads', { title });
+      async createThread(
+        title: string,
+        createOptions?: AssistantCreateThreadOptions,
+      ) {
+        const contextScope = sanitizeAssistantThreadContextScope(
+          createOptions?.contextScope,
+        );
+        const response = await postJson('/threads', {
+          title,
+          ...(contextScope ? { contextScope } : {}),
+        });
         if (!response.ok) throw await failure(response);
         const body = (await response.json()) as {
           thread: Parameters<typeof normalizeAssistantThreadSummary>[0];

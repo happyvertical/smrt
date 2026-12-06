@@ -1439,5 +1439,60 @@ describe('AssistantDock (mounted component)', () => {
         },
       });
     });
+
+    it('handles an unavailable requestedThreadId once without re-triggering loadThreads/openThread loops', async () => {
+      const transport = createInMemoryAssistantTransport();
+      const existing = await transport.createThread('Existing thread');
+      const registry = createDataSurfaceRegistry();
+      const listSpy = vi.spyOn(transport, 'listThreads');
+      const openSpy = vi.spyOn(transport, 'loadMessages');
+      const onthreadopen = vi.fn();
+
+      const view = render(AssistantDock, {
+        props: {
+          transport,
+          registry,
+          contextMode: 'server',
+          requestedThreadId: 'missing-thread-id',
+          onthreadopen,
+        },
+      });
+
+      await vi.waitFor(() => {
+        expect(openSpy).toHaveBeenCalledWith('missing-thread-id');
+      });
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      // Mount loads threads once, missing-id fallback reloads once, openThread runs once.
+      expect(listSpy).toHaveBeenCalledTimes(2);
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(onthreadopen).not.toHaveBeenCalled();
+
+      // Explicit new request after settling opens cleanly with delayed loadMessages.
+      let resolveMessages!: (messages: []) => void;
+      openSpy.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveMessages = resolve;
+          }),
+      );
+      await view.rerender({
+        transport,
+        registry,
+        contextMode: 'server',
+        requestedThreadId: existing.id,
+        onthreadopen,
+      });
+
+      await vi.waitFor(() => {
+        expect(openSpy).toHaveBeenCalledWith(existing.id);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(openSpy).toHaveBeenCalledTimes(2);
+      resolveMessages([]);
+      await vi.waitFor(() => {
+        expect(onthreadopen).toHaveBeenCalledWith(existing.id);
+      });
+    });
   });
 });

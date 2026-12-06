@@ -563,34 +563,27 @@ const entries = $derived.by(() => {
   }
   return out;
 });
-/** The right edge's phone presentation from `phoneDock` / `phoneTabBar`, plus top header opt-out. */
-function withEffectiveConfig(
-  base: ShellPanelDefaults | undefined,
-  headerAllowed: boolean,
-) {
+/** The right edge's phone presentation from `phoneDock` / `phoneTabBar`. */
+function withEffectiveConfig(base: ShellPanelDefaults | undefined) {
   const mode =
     phoneDock ?? (resolvePhoneTabBar(phoneTabBar) ? 'sheet' : undefined);
   const right = base?.right;
-  const withDock =
-    !mode || right === false || (!phoneDock && right?.phone !== undefined)
-      ? base
-      : { ...base, right: { ...right, phone: mode } };
-  if (headerAllowed) return withDock;
-  return { ...withDock, top: false as const };
+  return !mode || right === false || (!phoneDock && right?.phone !== undefined)
+    ? base
+    : { ...base, right: { ...right, phone: mode } };
 }
 // The shell state lives here (not inside AdminShell) so the layout can reach
 // it: panel overrides apply to it, and the user's layout is stored in it when
-// the host does not own persistence.
-const shell = untrack(() => {
-  const headerInit =
-    header !== false && normalizeShellLayout(layout).header !== false;
-  return createShellState({
-    config: withEffectiveConfig(config, headerInit),
+// the host does not own persistence. Keep `top` configurable so clearing a
+// headerless override or resetting layout restores the header without remounting.
+const shell = untrack(() =>
+  createShellState({
+    config: withEffectiveConfig(config),
     phoneNavigation: true,
     storageKey,
     layoutPanels: normalizeShellLayout(layout).panels,
-  });
-});
+  }),
+);
 // Context belongs to the state owner, including hosts that supply their own chrome.
 setAdminShell(shell);
 

@@ -91,6 +91,7 @@ export class AgentSessionCollection extends SmrtCollection<AgentSession> {
     const mergedContext: Record<string, unknown> = {
       ...(params.sessionContext ?? {}),
     };
+    delete mergedContext[AgentSession.SESSION_KEY_CONTEXT_FIELD];
     if (params.sessionKey != null) {
       mergedContext[AgentSession.SESSION_KEY_CONTEXT_FIELD] = params.sessionKey;
     }

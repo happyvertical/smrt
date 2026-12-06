@@ -1,4 +1,8 @@
-import { isAssistantContentKey } from '../../../interface-messages.js';
+import {
+  type AssistantThreadContextScope,
+  isAssistantContentKey,
+  sanitizeAssistantThreadContextScope,
+} from '../../../interface-messages.js';
 /**
  * AssistantDock transport contract (#2904).
  *
@@ -49,15 +53,7 @@ import {
  */
 import type { AssistantAnswerQuestionInput } from './assistant-question.js';
 
-/** Contextual form/record/section binding stored with an assistant thread. */
-export interface AssistantThreadContextScope {
-  sectionId?: string;
-  parentType?: string;
-  parentId?: string;
-  surfaceId?: string;
-  label?: string;
-  href?: string;
-}
+export type { AssistantThreadContextScope };
 
 /** Optional metadata when creating a contextual assistant thread. */
 export interface AssistantCreateThreadOptions {
@@ -560,10 +556,14 @@ export interface AssistantThreadSummaryWire {
   isResolved?: boolean;
   messageCount?: number;
   lastMessageAt?: string | Date | null;
+  contextScope?: AssistantThreadContextScope | null;
+  isCurrentContext?: boolean;
   // Defensive snake_case fallbacks a raw generated-model JSON response uses.
   is_resolved?: boolean;
   message_count?: number;
   last_message_at?: string | Date | null;
+  context_scope?: AssistantThreadContextScope | null;
+  is_current_context?: boolean;
 }
 
 export interface AssistantMessageWire {
@@ -644,12 +644,18 @@ function normalizeAssistantAttachments(
 export function normalizeAssistantThreadSummary(
   raw: AssistantThreadSummaryWire,
 ): AssistantThreadSummary {
+  const contextScope = sanitizeAssistantThreadContextScope(
+    raw.contextScope ?? raw.context_scope,
+  );
+  const isCurrentContext = raw.isCurrentContext ?? raw.is_current_context;
   return {
     id: raw.id,
     title: raw.title,
     isResolved: raw.isResolved ?? raw.is_resolved ?? false,
     messageCount: raw.messageCount ?? raw.message_count ?? 0,
     lastMessageAt: raw.lastMessageAt ?? raw.last_message_at ?? null,
+    ...(contextScope ? { contextScope } : {}),
+    ...(typeof isCurrentContext === 'boolean' ? { isCurrentContext } : {}),
   };
 }
 
@@ -710,7 +716,10 @@ export interface SmrtAssistantTransportOptions {
    * attachment upload are optional capabilities; omitting either callback
    * omits its corresponding dock control. */
   writeEndpoint?: {
-    createThread?: (title: string) => Promise<AssistantThreadSummary>;
+    createThread?: (
+      title: string,
+      options?: AssistantCreateThreadOptions,
+    ) => Promise<AssistantThreadSummary>;
     sendMessage: (
       input: AssistantSendMessageInput,
     ) => Promise<AssistantSendMessageResult>;

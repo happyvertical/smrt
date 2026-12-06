@@ -651,5 +651,55 @@ describe('ChatService', () => {
         parentId: 'lead-1',
       });
     });
+
+    it('strips caller-supplied __sessionKey from sessionContext across omitted, null, and conflicting sessionKey values', async () => {
+      const omitted = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        createNew: true,
+        sessionContext: {
+          __sessionKey: 'spoofed-omitted',
+          sectionId: 'sales',
+        },
+      });
+      expect(omitted.session.getSessionKey()).toBeNull();
+      expect(omitted.session.getSessionContext()).toEqual({
+        sectionId: 'sales',
+      });
+
+      const nulled = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: null,
+        createNew: true,
+        sessionContext: {
+          __sessionKey: 'spoofed-null',
+          sectionId: 'support',
+        },
+      });
+      expect(nulled.session.getSessionKey()).toBeNull();
+      expect(nulled.session.getSessionContext()).toEqual({
+        sectionId: 'support',
+      });
+
+      const conflicting = await chat.createAgentSession({
+        tenantId: 'tenant-1',
+        agentId: 'content_editor',
+        actorProfileId: 'profile-1',
+        sessionKey: 'authoritative-key',
+        createNew: true,
+        sessionContext: {
+          __sessionKey: 'spoofed-conflict',
+          parentId: 'rec-42',
+        },
+      });
+      expect(conflicting.session.getSessionKey()).toBe('authoritative-key');
+      expect(conflicting.session.getSessionContext()).toEqual({
+        __sessionKey: 'authoritative-key',
+        parentId: 'rec-42',
+      });
+    });
   });
 });

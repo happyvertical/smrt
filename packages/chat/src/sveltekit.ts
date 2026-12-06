@@ -6,7 +6,10 @@ import type {
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
 import {
   ASSISTANT_INTERFACE_MESSAGE_METADATA,
+  type AssistantThreadContextScope,
   ownedAssistantContentKey,
+  parseAssistantThreadContextScope,
+  sanitizeAssistantThreadContextScope,
 } from './interface-messages.js';
 import type {
   AssistantModelSelection,
@@ -591,6 +594,7 @@ export interface AssistantThreadWire {
   isResolved: boolean;
   messageCount: number;
   lastMessageAt: string | null;
+  contextScope?: AssistantThreadContextScope | null;
 }
 
 /** Message as the routes send it (chronological in lists). */
@@ -951,14 +955,36 @@ function parseArray(value: unknown): unknown[] {
   }
 }
 
+const SESSION_THREAD_SCOPES_FIELD = '__threadContextScopes';
+
+function readThreadContextScopes(
+  session: AgentSession | null,
+): Record<string, AssistantThreadContextScope> {
+  if (!session) return {};
+  const raw = session.getSessionContext()[SESSION_THREAD_SCOPES_FIELD];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, AssistantThreadContextScope> = {};
+  for (const [threadId, value] of Object.entries(
+    raw as Record<string, unknown>,
+  )) {
+    const scope = sanitizeAssistantThreadContextScope(value);
+    if (scope) out[threadId] = scope;
+  }
+  return out;
+}
+
 /** Map a persisted thread to the wire. */
-export function toAssistantThreadWire(thread: ChatThread): AssistantThreadWire {
+export function toAssistantThreadWire(
+  thread: ChatThread,
+  contextScope?: AssistantThreadContextScope | null,
+): AssistantThreadWire {
   return {
     id: String(thread.id),
     title: thread.title ?? '',
     isResolved: Boolean(thread.isResolved),
     messageCount: Number(thread.messageCount) || 0,
     lastMessageAt: toIso(thread.lastMessageAt),
+    ...(contextScope ? { contextScope } : {}),
   };
 }
 
@@ -2128,7 +2154,12 @@ export function mountAssistantRoutes(
       actorProfileId: context.principal.profileId,
       tenantId: context.principal.tenantId,
     });
-    return json({ items: threads.map(toAssistantThreadWire) });
+    const scopes = readThreadContextScopes(session);
+    return json({
+      items: threads.map((thread) =>
+        toAssistantThreadWire(thread, scopes[String(thread.id)] ?? null),
+      ),
+    });
   };
 
   const createThread = async (context: AssistantRequestContext) => {
@@ -2138,6 +2169,10 @@ export function mountAssistantRoutes(
       throw badRequest(
         `A title of 1 to ${MAX_TITLE_LENGTH} characters is required.`,
       );
+    }
+    const parsedScope = parseAssistantThreadContextScope(body.contextScope);
+    if (parsedScope.error) {
+      throw badRequest(parsedScope.error);
     }
     const { principal } = context;
     const chat = await chatFor(context);
@@ -2156,7 +2191,19 @@ export function mountAssistantRoutes(
       actorProfileId: principal.profileId,
       title,
     });
-    return json({ thread: toAssistantThreadWire(thread) }, 201);
+    if (parsedScope.scope) {
+      const existingScopes = readThreadContextScopes(session);
+      await session.updateSessionContext({
+        [SESSION_THREAD_SCOPES_FIELD]: {
+          ...existingScopes,
+          [String(thread.id)]: parsedScope.scope,
+        },
+      });
+    }
+    return json(
+      { thread: toAssistantThreadWire(thread, parsedScope.scope) },
+      201,
+    );
   };
 
   const loadMessages = async (

@@ -1,7 +1,9 @@
 import { expectNoA11yViolations } from '@happyvertical/smrt-ui/test-support/a11y';
+import { render } from '@testing-library/svelte';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminShell from '../../workspace/admin-shell/AdminShell.svelte';
+import { createShellLayout } from '../../workspace/admin-shell/layout.js';
 import Harness from './app-shell-headerless-harness.svelte';
 
 let container: HTMLDivElement;
@@ -240,5 +242,29 @@ describe('accountMenu={{ compact: true }} and single-row leftSidebar.footer', ()
     expect(accountMenu).toBeTruthy();
     expect(follows(assistantBtn, accountMenu)).toBe(true);
     await expectNoA11yViolations(container);
+  });
+
+  it('restores the top header on the same mounted shell when a headerless layout override is cleared', async () => {
+    const view = render(Harness, {
+      props: {
+        layout: { ...createShellLayout(), header: false },
+      },
+    });
+    try {
+      for (let i = 0; i < 4; i++) await tick();
+      expect(
+        view.container.querySelector('#smrt-admin-shell-top-panel'),
+      ).toBeNull();
+
+      await view.rerender({
+        layout: createShellLayout(),
+      });
+      for (let i = 0; i < 4; i++) await tick();
+      expect(
+        view.container.querySelector('#smrt-admin-shell-top-panel'),
+      ).not.toBeNull();
+    } finally {
+      view.unmount();
+    }
   });
 });

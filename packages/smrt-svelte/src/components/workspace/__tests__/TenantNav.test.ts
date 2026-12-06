@@ -782,5 +782,141 @@ describe('TenantNav', () => {
         unmount(component);
       }
     });
+
+    it('keeps project sublayers collapsed by default and toggles them in both contextual-tree and palette modes', () => {
+      for (const navPresentation of ['contextual-tree', 'palette'] as const) {
+        const component = mount(TenantNav, {
+          target: container,
+          props: {
+            navPresentation,
+            currentHref: '/projects/p1',
+            groups: [
+              {
+                id: 'projects',
+                heading: 'Projects',
+                href: '/projects',
+                items: [
+                  {
+                    id: 'project:p1',
+                    href: '/projects/p1',
+                    label: 'Alpha Site',
+                    kind: 'project',
+                    children: [
+                      {
+                        id: 'chat:s1',
+                        href: '/projects/p1?thread=s1',
+                        label: 'Checkout bug triage',
+                        kind: 'session',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+        try {
+          const toggle = container.querySelector(
+            'button[aria-label="Expand Alpha Site"]',
+          ) as HTMLButtonElement;
+          expect(toggle).not.toBeNull();
+          expect(toggle.getAttribute('aria-expanded')).toBe('false');
+          expect(
+            container.querySelector('a[href="/projects/p1?thread=s1"]'),
+          ).toBeNull();
+
+          fireEvent.click(toggle);
+          flushSync();
+          expect(
+            container
+              .querySelector('button[aria-label="Collapse Alpha Site"]')
+              ?.getAttribute('aria-expanded'),
+          ).toBe('true');
+          expect(
+            container.querySelector('a[href="/projects/p1?thread=s1"]'),
+          ).not.toBeNull();
+        } finally {
+          unmount(component);
+        }
+      }
+    });
+
+    it('honors explicit ShellNavGroup.current overrides over URL matching in both presentations', () => {
+      const groups = [
+        {
+          id: 'projects',
+          heading: 'Projects',
+          href: '/projects',
+          current: false,
+          items: [{ href: '/projects/p1', label: 'Alpha Site' }],
+        },
+        {
+          id: 'inbox',
+          heading: 'Inbox',
+          href: '/inbox',
+          current: true,
+          items: [{ href: '/inbox/1', label: 'Question' }],
+        },
+      ];
+
+      // Palette presentation: top tools & layer headers respect current=false/true.
+      const paletteComp = mount(TenantNav, {
+        target: container,
+        props: {
+          navPresentation: 'palette',
+          currentHref: '/projects',
+          groups,
+        },
+      });
+      try {
+        const projectsTool = container.querySelector(
+          '.smrt-tenant-nav__tool[href="/projects"]',
+        );
+        const inboxTool = container.querySelector(
+          '.smrt-tenant-nav__tool[href="/inbox"]',
+        );
+        const projectsLayerLink = container.querySelector(
+          '.smrt-tenant-nav__layer-link[href="/projects"]',
+        );
+        const inboxLayerLink = container.querySelector(
+          '.smrt-tenant-nav__layer-link[href="/inbox"]',
+        );
+        expect(projectsTool).not.toHaveAttribute('aria-current');
+        expect(projectsTool).not.toHaveClass(
+          'smrt-tenant-nav__link--visible-active',
+        );
+        expect(projectsLayerLink).not.toHaveAttribute('aria-current');
+        expect(inboxTool).toHaveAttribute('aria-current', 'page');
+        expect(inboxLayerLink).toHaveAttribute('aria-current', 'true');
+      } finally {
+        unmount(paletteComp);
+      }
+
+      // Contextual-tree sections presentation: section links respect current=false/true.
+      const treeComp = mount(TenantNav, {
+        target: container,
+        props: {
+          navPresentation: 'contextual-tree',
+          navMode: 'sections',
+          currentHref: '/projects',
+          groups,
+        },
+      });
+      try {
+        const projectsSection = container.querySelector(
+          '.smrt-tenant-nav__section-link[href="/projects"]',
+        );
+        const inboxSection = container.querySelector(
+          '.smrt-tenant-nav__section-link[href="/inbox"]',
+        );
+        expect(projectsSection).not.toHaveAttribute('aria-current');
+        expect(projectsSection).not.toHaveClass(
+          'smrt-tenant-nav__link--visible-active',
+        );
+        expect(inboxSection).toHaveAttribute('aria-current', 'true');
+      } finally {
+        unmount(treeComp);
+      }
+    });
   });
 });

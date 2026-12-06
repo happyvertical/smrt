@@ -234,6 +234,7 @@ const paletteTools = $derived.by((): PaletteToolItem[] => {
       badge: group.badge,
       badgeLabel: group.badgeLabel,
       tone: group.tone,
+      ...(group.current !== undefined ? { current: group.current } : {}),
       attention: hasAttention ? true : undefined,
       sectionCurrent: isSectionCurrent(group),
     });
@@ -250,14 +251,20 @@ const paletteLayers = $derived(
 );
 
 function hasSubLayerContent(item: ShellNavItem): boolean {
-  return (
-    navPresentation === 'palette' &&
-    Boolean(
-      item.children?.length ||
-        item.kind === 'project' ||
-        item.kind === 'context',
-    )
+  return Boolean(
+    item.kind === 'project' ||
+      item.kind === 'context' ||
+      (navPresentation === 'palette' && item.children?.length),
   );
+}
+
+function sectionAriaCurrent(
+  group: ShellNavGroup,
+  href: string,
+  current: boolean,
+): 'page' | 'true' | undefined {
+  if (group.current === false) return undefined;
+  return href === currentHref ? 'page' : current ? 'true' : undefined;
 }
 
 /** Accessible label of an item's attention dot, or null when it has none. */
@@ -510,8 +517,12 @@ function layerPanelId(id: string): string {
       >
         <div class="smrt-tenant-nav__palette-grid" data-smrt-part="list">
           {#each paletteTools as tool (tool.id ?? tool.href)}
-            {@const toolExact = isActive(tool)}
-            {@const toolSectionActive = Boolean(tool.sectionCurrent) || isItemCurrent(tool)}
+            {@const toolExact =
+              tool.current !== undefined ? tool.current : isActive(tool)}
+            {@const toolSectionActive =
+              tool.current !== undefined
+                ? tool.current
+                : Boolean(tool.sectionCurrent) || isItemCurrent(tool)}
             <a
               use:target={tool.id ?? tool.href}
               href={tool.href}
@@ -563,7 +574,7 @@ function layerPanelId(id: string): string {
                 {href}
                 class="smrt-tenant-nav__layer-rail-link"
                 class:smrt-tenant-nav__link--visible-active={current}
-                aria-current={href === currentHref ? 'page' : current ? 'true' : undefined}
+                aria-current={sectionAriaCurrent(group, href, current)}
                 title={group.heading}
                 onclick={onNavigate}
                 data-smrt-part="link"
@@ -614,7 +625,7 @@ function layerPanelId(id: string): string {
                       {href}
                       class="smrt-tenant-nav__layer-link"
                       class:smrt-tenant-nav__link--visible-active={current}
-                      aria-current={href === currentHref ? 'page' : current ? 'true' : undefined}
+                      aria-current={sectionAriaCurrent(group, href, current)}
                       onclick={onNavigate}
                       data-smrt-part="link"
                     >
@@ -652,7 +663,7 @@ function layerPanelId(id: string): string {
                 {href}
                 class="smrt-tenant-nav__section-link"
                 class:smrt-tenant-nav__link--visible-active={current}
-                aria-current={href === currentHref ? 'page' : current ? 'true' : undefined}
+                aria-current={sectionAriaCurrent(group, href, current)}
                 title={collapsed ? group.heading : undefined}
                 onclick={onNavigate} data-smrt-part="link"
               >

@@ -437,58 +437,6 @@ $effect(() => {
   return () => controller.dispose();
 });
 
-let lastRequestedThreadId: string | null = null;
-$effect(() => {
-  const target = requestedThreadId;
-  if (!target) {
-    lastRequestedThreadId = null;
-    return;
-  }
-  if (controller.threadsLoading) return;
-  if (
-    lastRequestedThreadId === target &&
-    controller.activeThreadId === target
-  ) {
-    return;
-  }
-  lastRequestedThreadId = target;
-  const currentTransport = transport;
-  void untrack(async () => {
-    if (!controller.threads.some((candidate) => candidate.id === target)) {
-      await controller.loadThreads();
-    }
-    if (transport !== currentTransport || requestedThreadId !== target) return;
-    await controller.openThread(target);
-    if (
-      transport === currentTransport &&
-      controller.activeThreadId === target
-    ) {
-      onthreadopen?.(target);
-    }
-  });
-});
-
-const attentionRequired = $derived(
-  controller.run?.waitingFor?.kind === 'choice' ||
-    controller.toolRequests.some((request) => request.status === 'waiting') ||
-    [...controller.actions.values()].some(
-      (action) => action.status === 'previewed' || action.outcomeUnknown,
-    ),
-);
-
-$effect(() => {
-  onattentionchange?.(attentionRequired);
-});
-
-// Finding B (#2904 review, third final pass): a SEPARATE effect, scoped to
-// only the `registry` prop, so reassigning it (a host swapping
-// tenant/workspace context) is actually observed — the getter passed to
-// createAssistantDockController above makes `options.registry` return the
-// new value, but nothing previously re-subscribed to it. `registry` is read
-// directly here (a tracked dependency) so this effect reruns on a prop
-// swap; everything inside stays `untrack`-ed so it does NOT also rerun on
-// unrelated $state changes elsewhere (preserving the F1 guarantee that the
-// mount effect above runs exactly once per mount).
 let uploadContextEpoch = $state(0);
 
 $effect(() => {
@@ -528,6 +476,69 @@ $effect(() => {
     uploadContextEpoch++;
     controller.syncTransport();
   });
+});
+
+// Runs AFTER syncRegistry/syncTransport so any simultaneous context swap resets
+// conversation state before opening `requestedThreadId`.
+let handledRequestedThreadKey: {
+  transport: AssistantTransport;
+  registry: DataSurfaceRegistry;
+  threadId: string;
+} | null = null;
+$effect(() => {
+  const target = requestedThreadId;
+  if (!target) {
+    handledRequestedThreadKey = null;
+    return;
+  }
+  const currentTransport = transport;
+  const currentRegistry = registry;
+  if (
+    handledRequestedThreadKey?.transport === currentTransport &&
+    handledRequestedThreadKey.registry === currentRegistry &&
+    handledRequestedThreadKey.threadId === target
+  ) {
+    return;
+  }
+  if (controller.threadsLoading) return;
+  handledRequestedThreadKey = {
+    transport: currentTransport,
+    registry: currentRegistry,
+    threadId: target,
+  };
+  void untrack(async () => {
+    if (!controller.threads.some((candidate) => candidate.id === target)) {
+      await controller.loadThreads();
+    }
+    if (
+      transport !== currentTransport ||
+      registry !== currentRegistry ||
+      requestedThreadId !== target
+    ) {
+      return;
+    }
+    await controller.openThread(target);
+    if (
+      transport === currentTransport &&
+      registry === currentRegistry &&
+      requestedThreadId === target &&
+      controller.activeThreadId === target
+    ) {
+      onthreadopen?.(target);
+    }
+  });
+});
+
+const attentionRequired = $derived(
+  controller.run?.waitingFor?.kind === 'choice' ||
+    controller.toolRequests.some((request) => request.status === 'waiting') ||
+    [...controller.actions.values()].some(
+      (action) => action.status === 'previewed' || action.outcomeUnknown,
+    ),
+);
+
+$effect(() => {
+  onattentionchange?.(attentionRequired);
 });
 
 // #3000: in a narrow container (below the `@container` breakpoint in the

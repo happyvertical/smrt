@@ -72,6 +72,7 @@ import {
   type AssistantMessageWire,
   type AssistantRouteEvent,
   type AssistantRoutes,
+  DEFAULT_ASSISTANT_AGENT_ID,
   type MountAssistantRoutesOptions,
   mountAssistantRoutes,
 } from './sveltekit.js';
@@ -5575,5 +5576,74 @@ describe('mountAssistantRoutes', () => {
     expect(response.status).toBe(200);
     expect((await response.json()).approval.status).toBe('failed');
     expect(ran).not.toHaveBeenCalled();
+  });
+
+  it('persists and lists validated contextScope through HTTP assistant transport while keeping server sessionKey authoritative', async () => {
+    const routes = await mount({
+      allowedTools: [],
+      sessionKey: 'server-dock-key',
+    });
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(
+        typeof input === 'string' ? input : String(input),
+        ORIGIN,
+      );
+      const prefix = '/api/assistant/';
+      const path = url.pathname.startsWith(prefix)
+        ? url.pathname.slice(prefix.length)
+        : url.pathname;
+      const headers = new Headers(init?.headers);
+      headers.set('origin', ORIGIN);
+      const request = new Request(url, { ...init, headers });
+      return routes.handle({
+        request,
+        url,
+        params: { path },
+        locals: locals(ownerA),
+      });
+    }) as typeof fetch;
+
+    const transport = createAssistantHttpTransport({
+      endpoint: '/api/assistant/',
+      fetchImpl,
+    });
+    const scope = {
+      sectionId: 'projects',
+      parentType: 'project',
+      parentId: 'proj-9',
+      surfaceId: 'overview',
+      label: 'Alpha Project',
+      href: '/app/projects/proj-9',
+    };
+    const created = await transport.createThread('Review Alpha', {
+      contextScope: scope,
+      sessionKey: 'client-spoofed-key',
+    });
+    expect(created.contextScope).toEqual(scope);
+
+    const listed = await transport.listThreads();
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.id).toBe(created.id);
+    expect(listed[0]?.contextScope).toEqual(scope);
+
+    // Server-owned sessionKey stays intact; malformed contextScope fails closed (400).
+    const chat = await ChatService.create({ tenantId, db });
+    await chat.initialize();
+    const sessions = await chat.findActiveAgentSessions({
+      tenantId,
+      agentId: DEFAULT_ASSISTANT_AGENT_ID,
+      participantProfileId: ownerA.user.profileId,
+    });
+    expect(sessions.some((s) => s.getSessionKey() === 'server-dock-key')).toBe(
+      true,
+    );
+    expect(
+      sessions.some((s) => s.getSessionKey() === 'client-spoofed-key'),
+    ).toBe(false);
+
+    const badScope = await call(routes, 'POST', 'threads', {
+      body: { title: 'Bad scope', contextScope: ['not-an-object'] },
+    });
+    expect(badScope.status).toBe(400);
   });
 });
